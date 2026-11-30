@@ -8115,5 +8115,56 @@
     }
   },
   "zusfZurueckgeholt": "Genau dieses Bild lag im Papierkorb; es ist zurückgeholt.",
-  "zusfLaeuftSchon": "Es wird schon zusammengefügt. Das nächste lässt sich starten, sobald dieses Bild fertig ist."
+  "zusfLaeuftSchon": "Es wird schon zusammengefügt. Das nächste lässt sich starten, sobald dieses Bild fertig ist.",
+  "angabenMenue": "Angaben übertragen",
+  "angabenKopieren": "Angaben dieses Fotos kopieren",
+  "angabenEinfuegenMenue": "Kopierte Angaben übertragen …",
+  "angabenKopiert": "Angaben von „{datei}“ kopiert.",
+  "@angabenKopiert": {
+    "placeholders": {
+      "datei": {
+        "type": "String"
+      }
+    }
+  },
+  "angabenTitel": "Angaben übertragen",
+  "angabenUntertitel": "Von „{datei}“ auf {anzahl, plural, =1{ein Foto} other{{anzahl} Fotos}}",
+  "@angabenUntertitel": {
+    "placeholders": {
+      "datei": {
+        "type": "String"
+      },
+      "anzahl": {
+        "type": "int"
+      }
+    }
+  },
+  "angabenBewertung": "Bewertung",
+  "angabenFarbe": "Farbmarkierung",
+  "angabenFavorit": "Favorit",
+  "angabenSchlagwoerter": "Schlagwörter (kommen hinzu)",
+  "angabenBeschreibung": "Beschreibung",
+  "angabenDatum": "Aufnahmezeit",
+  "angabenDatumHinweis": "Alle bekommen genau diesen Zeitpunkt.",
+  "angabenOrt": "Ort",
+  "angabenKeine": "keine",
+  "angabenJa": "ja",
+  "angabenNein": "nein",
+  "angabenUebertragen": "Übertragen",
+  "angabenRueck": "Angaben auf {anzahl, plural, =1{ein Foto} other{{anzahl} Fotos}} übertragen.",
+  "@angabenRueck": {
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      }
+    }
+  },
+  "auswRueckMetadaten": "Angaben für {anzahl, plural, =1{1 Foto} other{{anzahl} Fotos}} geändert",
+  "@auswRueckMetadaten": {
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      }
+    }
+  }
 }

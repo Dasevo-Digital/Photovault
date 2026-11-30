@@ -1280,6 +1280,25 @@ class _MiniLocationMapState extends State<MiniLocationMap> {
     setState(() {});
   }
 
+  /// Kommt der Ort von aussen (Ortssuche, #511) und liegt er nicht im
+  /// sichtbaren Ausschnitt, fährt die Karte hin. Ein Tipp auf die Karte
+  /// selbst liegt immer im Ausschnitt und bewegt deshalb nichts.
+  @override
+  void didUpdateWidget(MiniLocationMap alt) {
+    super.didUpdateWidget(alt);
+    final breite = widget.latitude, laenge = widget.longitude;
+    if (breite == null || laenge == null) return;
+    if (breite == alt.latitude && laenge == alt.longitude) return;
+    final punkt = ll.LatLng(breite, laenge);
+    try {
+      final kamera = _steuerung.camera;
+      if (kamera.visibleBounds.contains(punkt)) return;
+      _steuerung.move(punkt, kamera.zoom < 9 ? 11 : kamera.zoom);
+    } catch (_) {
+      // Die Karte ist noch nicht aufgebaut; sie startet dann ohnehin dort.
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final center = _hasLocation

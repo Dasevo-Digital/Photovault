@@ -12566,4 +12566,90 @@ class AppTexteDe extends AppTexte {
   @override
   String get zusfLaeuftSchon =>
       'Es wird schon zusammengefügt. Das nächste lässt sich starten, sobald dieses Bild fertig ist.';
+
+  @override
+  String get angabenMenue => 'Angaben übertragen';
+
+  @override
+  String get angabenKopieren => 'Angaben dieses Fotos kopieren';
+
+  @override
+  String get angabenEinfuegenMenue => 'Kopierte Angaben übertragen …';
+
+  @override
+  String angabenKopiert(String datei) {
+    return 'Angaben von „$datei“ kopiert.';
+  }
+
+  @override
+  String get angabenTitel => 'Angaben übertragen';
+
+  @override
+  String angabenUntertitel(String datei, int anzahl) {
+    String _temp0 = intl.Intl.pluralLogic(
+      anzahl,
+      locale: localeName,
+      other: '$anzahl Fotos',
+      one: 'ein Foto',
+    );
+    return 'Von „$datei“ auf $_temp0';
+  }
+
+  @override
+  String get angabenBewertung => 'Bewertung';
+
+  @override
+  String get angabenFarbe => 'Farbmarkierung';
+
+  @override
+  String get angabenFavorit => 'Favorit';
+
+  @override
+  String get angabenSchlagwoerter => 'Schlagwörter (kommen hinzu)';
+
+  @override
+  String get angabenBeschreibung => 'Beschreibung';
+
+  @override
+  String get angabenDatum => 'Aufnahmezeit';
+
+  @override
+  String get angabenDatumHinweis => 'Alle bekommen genau diesen Zeitpunkt.';
+
+  @override
+  String get angabenOrt => 'Ort';
+
+  @override
+  String get angabenKeine => 'keine';
+
+  @override
+  String get angabenJa => 'ja';
+
+  @override
+  String get angabenNein => 'nein';
+
+  @override
+  String get angabenUebertragen => 'Übertragen';
+
+  @override
+  String angabenRueck(int anzahl) {
+    String _temp0 = intl.Intl.pluralLogic(
+      anzahl,
+      locale: localeName,
+      other: '$anzahl Fotos',
+      one: 'ein Foto',
+    );
+    return 'Angaben auf $_temp0 übertragen.';
+  }
+
+  @override
+  String auswRueckMetadaten(int anzahl) {
+    String _temp0 = intl.Intl.pluralLogic(
+      anzahl,
+      locale: localeName,
+      other: '$anzahl Fotos',
+      one: '1 Foto',
+    );
+    return 'Angaben für $_temp0 geändert';
+  }
 }

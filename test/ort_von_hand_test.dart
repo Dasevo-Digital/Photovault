@@ -102,6 +102,26 @@ void main() {
     );
   });
 
+  test(
+    'verbunden gehen die Namen im Befehl mit, nicht daneben (#511)',
+    () async {
+      // Mit Server nimmt der Abgleich jeden Befehl vorweg, und jeder
+      // Schreibvorgang daneben scheitert an der Serversperre. Vorher kamen
+      // die Namen in einem zweiten Schritt ohne Befehl – und gingen verloren.
+      await phantom('a');
+      final befehle = <Befehl<Object?>>[];
+      db.umleitung = <T>(Befehl<T> b) async {
+        befehle.add(b);
+        return b.anwenden(db);
+      };
+      await library.setzeOrtVonHand(['a'], 52.37052, 9.73322);
+      final ort = befehle.whereType<OrtSetzen>().single;
+      expect(ort.stadt, 'Hannover');
+      expect(ort.land, 'Germany');
+      expect((await zeile('a')).locationCity, 'Hannover');
+    },
+  );
+
   test('ein entfernter Ort laesst auch keinen Namen zurueck', () async {
     await phantom('a');
     await library.setzeOrtVonHand(['a'], null, null);

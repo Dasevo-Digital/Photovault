@@ -406,6 +406,23 @@ extension AlbenAbfragen on AppDatabase {
   Stream<List<TagData>> watchAllTags() =>
       (select(tags)..orderBy([(t) => OrderingTerm.asc(t.name)])).watch();
 
+  /// Die von Hand vergebenen Schlagwörter einer Aufnahme, nach Namen
+  /// geordnet – ohne die der Bilderkennung ([Tagquelle.ki]). Für
+  /// „Angaben übertragen“: Was die Bilderkennung an einem Foto sah, gilt
+  /// nicht für ein anderes, und sie vergibt es dort selbst.
+  Future<List<String>> handSchlagwoerter(String assetId) async {
+    final abfrage =
+        select(tags).join([
+            innerJoin(assetTags, assetTags.tagId.equalsExp(tags.id)),
+          ])
+          ..where(
+            assetTags.assetId.equals(assetId) &
+                assetTags.quelle.equals(Tagquelle.hand),
+          )
+          ..orderBy([OrderingTerm.asc(tags.name)]);
+    return [for (final z in await abfrage.get()) z.readTable(tags).name];
+  }
+
   /// Dasselbe als einmalige Abfrage.
   ///
   /// Ein `watch(...).first` sieht danach aus, als täte es dasselbe, tut es

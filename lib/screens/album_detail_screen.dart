@@ -384,6 +384,26 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen>
                         SelectionActionBar(
                           count: _selected.length,
                           onClear: () => setState(_selected.clear),
+                          // Angaben übertragen (#511): kopieren nur bei genau einem
+                          // Foto, übertragen nur, wenn etwas kopiert wurde.
+                          onAngabenKopieren: _selected.length == 1
+                              ? () => angabenKopieren(
+                                  context,
+                                  widget.library,
+                                  _selected.single,
+                                )
+                              : null,
+                          onAngabenUebertragen:
+                              widget.library.kopierteAngaben != null
+                              ? () async {
+                                  final ok = await runAngabenUebertragen(
+                                    context,
+                                    widget.library,
+                                    _selected.toList(),
+                                  );
+                                  if (mounted && ok) setState(_selected.clear);
+                                }
+                              : null,
                           onCompare: vergleichsAktion(
                             context,
                             widget.library,

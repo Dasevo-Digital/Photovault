@@ -8,6 +8,7 @@ import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
 
 import 'package:kern/db/database.dart';
+import 'package:kern/services/reverse_geocoder.dart';
 import 'package:kern/services/asset_display_path.dart';
 import 'package:kern/services/collage.dart';
 import 'package:kern/services/zusammenfuegen/zusammenfuegen.dart' show Fuegeart;
@@ -33,6 +34,7 @@ import 'color_label_picker.dart';
 import 'mini_location_map.dart';
 import 'star_rating.dart';
 import '../services/meldungsdienst.dart';
+import '../services/angaben_uebertragen.dart';
 import 'einfuegbares_menue.dart';
 
 /// Schwebende Aktionsleiste am unteren Rand, sichtbar sobald in einem
@@ -86,6 +88,14 @@ class SelectionActionBar extends StatelessWidget {
   /// Ins Archiv oder heraus (#304) – siehe [runBatchArchiv].
   final VoidCallback? onArchive;
 
+  /// Angaben des einen ausgewählten Fotos in die Zwischenablage (#511).
+  /// Nur bei genau einem Foto gesetzt.
+  final VoidCallback? onAngabenKopieren;
+
+  /// Kopierte Angaben auf die Auswahl übertragen (#511). Nur gesetzt,
+  /// wenn etwas kopiert wurde.
+  final VoidCallback? onAngabenUebertragen;
+
   const SelectionActionBar({
     super.key,
     required this.count,
@@ -106,6 +116,8 @@ class SelectionActionBar extends StatelessWidget {
     this.onArchive,
     this.onPasteDevelop,
     this.onApplyPreset,
+    this.onAngabenKopieren,
+    this.onAngabenUebertragen,
   });
 
   @override
@@ -167,6 +179,26 @@ class SelectionActionBar extends StatelessWidget {
                   tooltip: t.auswMetadaten,
                   onPressed: onEditMetadata,
                 ),
+                if (onAngabenKopieren != null || onAngabenUebertragen != null)
+                  PopupMenuButton<bool>(
+                    icon: const Icon(Icons.content_paste_go_outlined),
+                    tooltip: t.angabenMenue,
+                    onSelected: (uebertragen) =>
+                        (uebertragen ? onAngabenUebertragen : onAngabenKopieren)
+                            ?.call(),
+                    itemBuilder: (context) => [
+                      PopupMenuItem(
+                        value: false,
+                        enabled: onAngabenKopieren != null,
+                        child: Text(t.angabenKopieren),
+                      ),
+                      PopupMenuItem(
+                        value: true,
+                        enabled: onAngabenUebertragen != null,
+                        child: Text(t.angabenEinfuegenMenue),
+                      ),
+                    ],
+                  ),
                 if (onPasteDevelop != null)
                   IconButton(
                     icon: const Icon(Icons.auto_fix_high_outlined),
@@ -541,6 +573,145 @@ void _rueckgaengigAnbieten(
   );
 }
 
+/// Legt die Angaben eines Fotos in die Zwischenablage (#511).
+Future<void> angabenKopieren(
+  BuildContext context,
+  LibraryState library,
+  String assetId,
+) async {
+  final t = AppTexte.of(context);
+  if (!await library.kopiereAngabenVon(assetId)) return;
+  final datei = library.kopierteAngaben?.dateiname ?? '';
+  melde.erfolg(t.angabenKopiert(datei));
+}
+
+/// Fragt, welche der kopierten Angaben auf [assetIds] übergehen, und
+/// überträgt sie (#511). Liefert, ob übertragen wurde.
+Future<bool> runAngabenUebertragen(
+  BuildContext context,
+  LibraryState library,
+  List<String> assetIds,
+) async {
+  final angaben = library.kopierteAngaben;
+  if (angaben == null || assetIds.isEmpty) return false;
+  final auswahl = await showDialog<Set<Angabe>>(
+    context: context,
+    builder: (context) =>
+        AngabenDialog(angaben: angaben, anzahl: assetIds.length),
+  );
+  if (auswahl == null || auswahl.isEmpty || !context.mounted) return false;
+  final t = AppTexte.of(context);
+  final zurueck = await uebertrageAngaben(library, angaben, assetIds, auswahl);
+  _rueckgaengigAnbieten(t, t.angabenRueck(assetIds.length), zurueck);
+  return true;
+}
+
+/// Die Angaben des kopierten Fotos mit je einem Häkchen. Was das Foto
+/// nicht hat, steht ausgegraut da – so sieht man, warum es fehlt.
+@visibleForTesting
+class AngabenDialog extends StatefulWidget {
+  const AngabenDialog({super.key, required this.angaben, required this.anzahl});
+
+  final KopierteAngaben angaben;
+  final int anzahl;
+
+  @override
+  State<AngabenDialog> createState() => _AngabenDialogState();
+}
+
+class _AngabenDialogState extends State<AngabenDialog> {
+  late final Set<Angabe> _auswahl = widget.angaben.vorauswahl;
+
+  String _wert(BuildContext context, Angabe angabe) {
+    final t = AppTexte.of(context);
+    final a = widget.angaben;
+    final sprache = Localizations.localeOf(context).toString();
+    return switch (angabe) {
+      Angabe.bewertung => a.bewertung == 0 ? t.angabenKeine : '★' * a.bewertung,
+      Angabe.farbe => a.farbe ?? t.angabenKeine,
+      Angabe.favorit => a.favorit ? t.angabenJa : t.angabenNein,
+      Angabe.schlagwoerter =>
+        a.schlagwoerter.isEmpty ? t.angabenKeine : a.schlagwoerter.join(', '),
+      Angabe.beschreibung => a.beschreibung ?? t.angabenKeine,
+      Angabe.datum => DateFormat.yMd(sprache).add_Hm().format(a.zeitpunkt),
+      Angabe.ort =>
+        !a.hatOrt
+            ? t.angabenKeine
+            : [a.stadt, a.land].whereType<String>().join(', ').isNotEmpty
+            ? [a.stadt, a.land].whereType<String>().join(', ')
+            : '${a.breite!.toStringAsFixed(5)}, ${a.laenge!.toStringAsFixed(5)}',
+    };
+  }
+
+  String _name(AppTexte t, Angabe angabe) => switch (angabe) {
+    Angabe.bewertung => t.angabenBewertung,
+    Angabe.farbe => t.angabenFarbe,
+    Angabe.favorit => t.angabenFavorit,
+    Angabe.schlagwoerter => t.angabenSchlagwoerter,
+    Angabe.beschreibung => t.angabenBeschreibung,
+    Angabe.datum => t.angabenDatum,
+    Angabe.ort => t.angabenOrt,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppTexte.of(context);
+    final verfuegbar = widget.angaben.verfuegbar;
+    return AlertDialog(
+      title: Text(t.angabenTitel),
+      content: SizedBox(
+        width: 420,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                t.angabenUntertitel(widget.angaben.dateiname, widget.anzahl),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              for (final angabe in Angabe.values)
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  dense: true,
+                  value: _auswahl.contains(angabe),
+                  onChanged: verfuegbar.contains(angabe)
+                      ? (an) => setState(
+                          () => an == true
+                              ? _auswahl.add(angabe)
+                              : _auswahl.remove(angabe),
+                        )
+                      : null,
+                  title: Text(_name(t, angabe)),
+                  subtitle: Text(
+                    angabe == Angabe.datum
+                        ? '${_wert(context, angabe)} – ${t.angabenDatumHinweis}'
+                        : _wert(context, angabe),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(t.allgAbbrechen),
+        ),
+        FilledButton(
+          onPressed: _auswahl.isEmpty
+              ? null
+              : () => Navigator.pop(context, Set.of(_auswahl)),
+          child: Text(t.angabenUebertragen),
+        ),
+      ],
+    );
+  }
+}
+
 /// Legt die Auswahl ins Archiv – oder holt sie heraus, wenn schon alles
 /// darin liegt (#304). Wie beim Favoriten entscheidet die Auswahl selbst.
 Future<void> runBatchArchiv(
@@ -671,25 +842,62 @@ Future<void> runBatchEditMetadataDialog(
 ) async {
   final result = await showDialog<_BatchMetadataResult>(
     context: context,
-    builder: (context) => _BatchMetadataDialog(count: assetIds.length),
+    builder: (context) => _BatchMetadataDialog(
+      count: assetIds.length,
+      geocoder: library.geocoder,
+    ),
   );
   if (result == null) return;
+  final t = context.mounted ? AppTexte.of(context) : null;
+  // Für „Rückgängig“ je Foto, wie bei den übrigen Stapelaktionen (#511).
+  // Bis dahin liessen sich Beschreibung, Datum und Ort einer Auswahl nicht
+  // zurücknehmen – gerade ein falsch gesetzter Ort für 300 Fotos tut weh.
+  final vorher = await library.db.assetsByIds(assetIds);
+  final zurueck = <Future<void> Function()>[];
   if (result.description != null) {
     await library.db.fuehreAus(
       BeschreibungSetzen(assetIds, result.description!),
     );
+    final nachText = <String, List<String>>{};
+    for (final a in vorher) {
+      (nachText[a.description ?? ''] ??= []).add(a.id);
+    }
+    zurueck.add(() async {
+      for (final MapEntry(key: text, value: ids) in nachText.entries) {
+        await library.db.fuehreAus(BeschreibungSetzen(ids, text));
+      }
+    });
   }
   if (result.date != null) {
     // Über LibraryState und nicht über die Datenbankschicht: Das Datum
     // bestimmt den Ablageort, und die Datei muss mit (siehe
     // [LibraryState.setzeAufnahmedatumVonHand]).
     await library.setzeAufnahmedatumVonHand(assetIds, result.date!);
+    final alt = [
+      for (final a in vorher)
+        (id: a.id, zeitpunkt: a.fileCreatedAt, geschaetzt: a.datumGeschaetzt),
+    ];
+    zurueck.add(() => library.uebernimmAufnahmedaten(alt));
   }
+  final ortGeaendert =
+      result.ortEntfernen ||
+      (result.latitude != null && result.longitude != null);
   if (result.ortEntfernen) {
     await library.setzeOrtVonHand(assetIds, null, null);
   } else if (result.latitude != null && result.longitude != null) {
     await library.setzeOrtVonHand(assetIds, result.latitude, result.longitude);
   }
+  if (ortGeaendert) zurueck.add(() => stelleOrteWiederHer(library.db, vorher));
+  if (zurueck.isEmpty) return;
+  _rueckgaengigAnbieten(
+    t,
+    t?.auswRueckMetadaten(assetIds.length) ?? '',
+    () async {
+      for (final schritt in zurueck.reversed) {
+        await schritt();
+      }
+    },
+  );
 }
 
 class _BatchMetadataResult {
@@ -717,7 +925,10 @@ class _BatchMetadataResult {
 
 class _BatchMetadataDialog extends StatefulWidget {
   final int count;
-  const _BatchMetadataDialog({required this.count});
+
+  /// Für die Ortssuche; ohne eingespieltes Ortsverzeichnis `null`.
+  final ReverseGeocoder? geocoder;
+  const _BatchMetadataDialog({required this.count, this.geocoder});
 
   @override
   State<_BatchMetadataDialog> createState() => _BatchMetadataDialogState();
@@ -725,16 +936,41 @@ class _BatchMetadataDialog extends StatefulWidget {
 
 class _BatchMetadataDialogState extends State<_BatchMetadataDialog> {
   final _descriptionCtrl = TextEditingController();
+  final _ortCtrl = TextEditingController();
   DateTime? _date;
   double? _latitude;
   double? _longitude;
   bool _ortEntfernen = false;
+  List<OrtsTreffer> _vorschlaege = const [];
 
   @override
   void dispose() {
     _descriptionCtrl.dispose();
+    _ortCtrl.dispose();
     super.dispose();
   }
+
+  /// Wie die Ortssuche im Infoblatt: Vorschläge bei jedem Tastendruck aus
+  /// dem Ortsverzeichnis im Speicher, ausgewählt wird von Hand (#511).
+  void _ortEingabe(String eingabe) {
+    final geo = widget.geocoder;
+    final text = eingabe.trim();
+    setState(
+      () => _vorschlaege = geo == null || text.length < 2
+          ? const []
+          : geo.vorschlaege(text).take(6).toList(),
+    );
+  }
+
+  void _ortUebernehmen(OrtsTreffer treffer) => setState(() {
+    _latitude = treffer.breite;
+    _longitude = treffer.laenge;
+    _ortEntfernen = false;
+    _vorschlaege = const [];
+    _ortCtrl.text = treffer.herkunft.isEmpty
+        ? treffer.name
+        : '${treffer.name}, ${treffer.herkunft}';
+  });
 
   Future<void> _pickDate() async {
     final picked = await showDatePicker(
@@ -766,7 +1002,7 @@ class _BatchMetadataDialogState extends State<_BatchMetadataDialog> {
     return AlertDialog(
       title: Text(AppTexte.of(context).auswMetadatenTitel(widget.count)),
       content: SizedBox(
-        width: 360,
+        width: 480,
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -802,7 +1038,37 @@ class _BatchMetadataDialogState extends State<_BatchMetadataDialog> {
               const SizedBox(height: 12),
               Text(AppTexte.of(context).auswOrtHinweis),
               const SizedBox(height: 8),
+              if (widget.geocoder != null) ...[
+                TextField(
+                  contextMenuBuilder: einfuegbaresMenue,
+                  controller: _ortCtrl,
+                  decoration: InputDecoration(
+                    isDense: true,
+                    labelText: AppTexte.of(context).infoOrtSuchen,
+                    hintText: AppTexte.of(context).infoOrtSuchenBeispiel,
+                    prefixIcon: const Icon(Icons.travel_explore, size: 20),
+                    border: const OutlineInputBorder(),
+                  ),
+                  onChanged: _ortEingabe,
+                  onSubmitted: (_) {
+                    if (_vorschlaege.isNotEmpty) {
+                      _ortUebernehmen(_vorschlaege.first);
+                    }
+                  },
+                ),
+                for (final v in _vorschlaege)
+                  ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.place_outlined, size: 20),
+                    title: Text(v.name),
+                    subtitle: v.herkunft.isEmpty ? null : Text(v.herkunft),
+                    onTap: () => _ortUebernehmen(v),
+                  ),
+                const SizedBox(height: 8),
+              ],
               MiniLocationMap(
+                height: 260,
                 latitude: _ortEntfernen ? null : _latitude,
                 longitude: _ortEntfernen ? null : _longitude,
                 onLocationChanged: (lat, lon) => setState(() {

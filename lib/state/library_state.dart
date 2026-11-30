@@ -46,6 +46,7 @@ import 'package:kern/services/import_koordinator.dart';
 import 'package:kern/services/raw_formats.dart';
 import '../services/klartextstand.dart';
 import '../services/kopie_neu_laden.dart';
+import '../services/angaben_uebertragen.dart';
 import '../services/library_location.dart';
 import '../services/tokenablage.dart';
 import '../services/ordner_gesehen.dart';
@@ -2654,13 +2655,20 @@ class LibraryState extends ChangeNotifier {
   /// auch die Namen leer, und das ist die Wahrheit: Es ist keiner bekannt.
   ///
   /// Ohne eingespielten GeoNames-Datensatz bleibt es bei der Koordinate.
+  ///
+  /// **Die Namen gehen im selben Befehl mit** (#511). Vorher kam erst der
+  /// Befehl und danach ein eigener Schreibvorgang für die Namen. In einer
+  /// verbundenen Bibliothek lehnt die Serversperre jeden Schreibvorgang
+  /// ausserhalb eines Befehls ab; die Namen gingen dort verloren.
   Future<void> setzeOrtVonHand(
     List<String> assetIds,
     double? breite,
     double? laenge,
   ) async {
-    await db.fuehreAus(OrtSetzen(assetIds, breite, laenge));
-    if (breite == null || laenge == null) return;
+    if (breite == null || laenge == null) {
+      await db.fuehreAus(OrtSetzen(assetIds, null, null));
+      return;
+    }
     // **Kein `await geoBereit` hier**, anders als beim Import. Der wartet
     // darauf, weil er in der ersten halben Sekunde nach dem Start laufen
     // kann; ein Handgriff am Bildschirm kann das nicht. Und der Preis wäre
@@ -2670,17 +2678,20 @@ class LibraryState extends ChangeNotifier {
     // Ist das Verzeichnis wirklich noch nicht da, trägt der Nachtrag die
     // Namen später ein.
     final treffer = geocoder?.lookup(breite, laenge);
-    if (treffer == null) return;
     // **Eine Anweisung, keine Schleife.** Alle bekommen denselben Ort –
     // es gibt also nichts, was je Aufnahme verschieden wäre. Vorher stand
     // hier ein UPDATE je Foto; bei 500 Fotos gemessen 163 ms gegen 2 ms.
     // Wichtiger als die Zeit: Eine Schleife, die in der Mitte scheitert,
     // lässt die eine Hälfte am neuen Ort und die andere am alten stehen.
-    await db.setLocationNamesBulk(
-      assetIds,
-      country: treffer.country,
-      state: treffer.state,
-      city: treffer.city,
+    await db.fuehreAus(
+      OrtSetzen(
+        assetIds,
+        breite,
+        laenge,
+        land: treffer?.country,
+        region: treffer?.state,
+        stadt: treffer?.city,
+      ),
     );
   }
 
@@ -3733,6 +3744,20 @@ class LibraryState extends ChangeNotifier {
   /// Vorbild von Lightrooms "Einstellungen kopieren/einfügen". Bewusst nur
   /// im Speicher: Sie soll wie eine Zwischenablage wirken und nicht über
   /// einen Programmstart hinaus überraschen.
+  /// Die Zwischenablage für „Angaben übertragen“ (#511): Bewertung,
+  /// Farbe, Favorit, Schlagwörter, Beschreibung, Datum und Ort eines
+  /// Fotos. Wie die Entwicklung nur für diese Sitzung.
+  KopierteAngaben? _kopierteAngaben;
+  KopierteAngaben? get kopierteAngaben => _kopierteAngaben;
+
+  Future<bool> kopiereAngabenVon(String assetId) async {
+    final angaben = await KopierteAngaben.von(db, assetId);
+    if (angaben == null) return false;
+    _kopierteAngaben = angaben;
+    notifyListeners();
+    return true;
+  }
+
   DevelopSettingsData? _kopierteEntwicklung;
   DevelopSettingsData? get kopierteEntwicklung => _kopierteEntwicklung;
   bool get hatKopierteEntwicklung => _kopierteEntwicklung != null;

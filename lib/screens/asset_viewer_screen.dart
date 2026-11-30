@@ -40,7 +40,11 @@ import '../widgets/panorama_360_view.dart';
 import '../widgets/person_picker_dialog.dart';
 import '../widgets/video_playback.dart';
 import '../widgets/selection_action_bar.dart'
-    show confirmDialog, runBatchPasteDevelop;
+    show
+        angabenKopieren,
+        confirmDialog,
+        runAngabenUebertragen,
+        runBatchPasteDevelop;
 import 'develop_screen.dart';
 import 'person_detail_screen.dart';
 import 'image_editor_screen.dart';
@@ -62,6 +66,8 @@ enum _ContextMenuAction {
   entwicklungEinfuegen,
   originalHerstellen,
   hochskalieren,
+  angabenKopieren,
+  angabenEinfuegen,
 }
 
 /// Obergrenze für die Dekodierauflösung (längste Kante) in der
@@ -1172,6 +1178,21 @@ class _AssetViewerScreenState extends State<AssetViewerScreen> {
         Icons.edit_note_outlined,
         t.viewerMetadatenBearbeiten,
       ),
+      // Angaben übertragen (#511): von diesem Foto kopieren, oder kopierte
+      // hierher übertragen – nicht auf das Foto, von dem sie stammen.
+      if (widget.library != null && _bearbeitbar)
+        punkt(
+          _ContextMenuAction.angabenKopieren,
+          Icons.content_copy_outlined,
+          t.angabenKopieren,
+        ),
+      if (widget.library?.kopierteAngaben case final k?
+          when k.quelleId != _currentAsset.id && _bearbeitbar)
+        punkt(
+          _ContextMenuAction.angabenEinfuegen,
+          Icons.content_paste_go_outlined,
+          t.angabenEinfuegenMenue,
+        ),
       // Alles, was die Gesichts-Bearbeitung an Gesichtern kann, hier – in
       // einem Untermenü unter dem Namen, unter dem bisher der Sprung
       // dorthin stand (#495).
@@ -1309,6 +1330,13 @@ class _AssetViewerScreenState extends State<AssetViewerScreen> {
         await _refreshAsset(id);
       case _ContextMenuAction.originalHerstellen:
         await _originalWiederherstellen();
+      case _ContextMenuAction.angabenKopieren:
+        await angabenKopieren(context, widget.library!, _currentAsset.id);
+      case _ContextMenuAction.angabenEinfuegen:
+        final id = _currentAsset.id;
+        if (await runAngabenUebertragen(context, widget.library!, [id])) {
+          await _refreshAsset(id);
+        }
       case _ContextMenuAction.hochskalieren:
         await hochskalierenAnbieten(
           context,

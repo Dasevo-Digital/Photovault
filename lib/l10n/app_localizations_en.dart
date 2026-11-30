@@ -12491,4 +12491,90 @@ class AppTexteEn extends AppTexte {
   @override
   String get zusfLaeuftSchon =>
       'A merge is already running. The next one can start once this image is finished.';
+
+  @override
+  String get angabenMenue => 'Copy metadata';
+
+  @override
+  String get angabenKopieren => 'Copy this photo\'s metadata';
+
+  @override
+  String get angabenEinfuegenMenue => 'Paste copied metadata …';
+
+  @override
+  String angabenKopiert(String datei) {
+    return 'Metadata of “$datei” copied.';
+  }
+
+  @override
+  String get angabenTitel => 'Paste metadata';
+
+  @override
+  String angabenUntertitel(String datei, int anzahl) {
+    String _temp0 = intl.Intl.pluralLogic(
+      anzahl,
+      locale: localeName,
+      other: '$anzahl photos',
+      one: 'one photo',
+    );
+    return 'From “$datei” to $_temp0';
+  }
+
+  @override
+  String get angabenBewertung => 'Rating';
+
+  @override
+  String get angabenFarbe => 'Color label';
+
+  @override
+  String get angabenFavorit => 'Favorite';
+
+  @override
+  String get angabenSchlagwoerter => 'Keywords (added)';
+
+  @override
+  String get angabenBeschreibung => 'Description';
+
+  @override
+  String get angabenDatum => 'Capture time';
+
+  @override
+  String get angabenDatumHinweis => 'All photos get exactly this time.';
+
+  @override
+  String get angabenOrt => 'Location';
+
+  @override
+  String get angabenKeine => 'none';
+
+  @override
+  String get angabenJa => 'yes';
+
+  @override
+  String get angabenNein => 'no';
+
+  @override
+  String get angabenUebertragen => 'Paste';
+
+  @override
+  String angabenRueck(int anzahl) {
+    String _temp0 = intl.Intl.pluralLogic(
+      anzahl,
+      locale: localeName,
+      other: '$anzahl photos',
+      one: 'one photo',
+    );
+    return 'Metadata pasted to $_temp0.';
+  }
+
+  @override
+  String auswRueckMetadaten(int anzahl) {
+    String _temp0 = intl.Intl.pluralLogic(
+      anzahl,
+      locale: localeName,
+      other: '$anzahl photos',
+      one: '1 photo',
+    );
+    return 'Metadata changed for $_temp0';
+  }
 }

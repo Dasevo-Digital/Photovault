@@ -18981,6 +18981,126 @@ abstract class AppTexte {
   /// In de, this message translates to:
   /// **'Es wird schon zusammengefügt. Das nächste lässt sich starten, sobald dieses Bild fertig ist.'**
   String get zusfLaeuftSchon;
+
+  /// No description provided for @angabenMenue.
+  ///
+  /// In de, this message translates to:
+  /// **'Angaben übertragen'**
+  String get angabenMenue;
+
+  /// No description provided for @angabenKopieren.
+  ///
+  /// In de, this message translates to:
+  /// **'Angaben dieses Fotos kopieren'**
+  String get angabenKopieren;
+
+  /// No description provided for @angabenEinfuegenMenue.
+  ///
+  /// In de, this message translates to:
+  /// **'Kopierte Angaben übertragen …'**
+  String get angabenEinfuegenMenue;
+
+  /// No description provided for @angabenKopiert.
+  ///
+  /// In de, this message translates to:
+  /// **'Angaben von „{datei}“ kopiert.'**
+  String angabenKopiert(String datei);
+
+  /// No description provided for @angabenTitel.
+  ///
+  /// In de, this message translates to:
+  /// **'Angaben übertragen'**
+  String get angabenTitel;
+
+  /// No description provided for @angabenUntertitel.
+  ///
+  /// In de, this message translates to:
+  /// **'Von „{datei}“ auf {anzahl, plural, =1{ein Foto} other{{anzahl} Fotos}}'**
+  String angabenUntertitel(String datei, int anzahl);
+
+  /// No description provided for @angabenBewertung.
+  ///
+  /// In de, this message translates to:
+  /// **'Bewertung'**
+  String get angabenBewertung;
+
+  /// No description provided for @angabenFarbe.
+  ///
+  /// In de, this message translates to:
+  /// **'Farbmarkierung'**
+  String get angabenFarbe;
+
+  /// No description provided for @angabenFavorit.
+  ///
+  /// In de, this message translates to:
+  /// **'Favorit'**
+  String get angabenFavorit;
+
+  /// No description provided for @angabenSchlagwoerter.
+  ///
+  /// In de, this message translates to:
+  /// **'Schlagwörter (kommen hinzu)'**
+  String get angabenSchlagwoerter;
+
+  /// No description provided for @angabenBeschreibung.
+  ///
+  /// In de, this message translates to:
+  /// **'Beschreibung'**
+  String get angabenBeschreibung;
+
+  /// No description provided for @angabenDatum.
+  ///
+  /// In de, this message translates to:
+  /// **'Aufnahmezeit'**
+  String get angabenDatum;
+
+  /// No description provided for @angabenDatumHinweis.
+  ///
+  /// In de, this message translates to:
+  /// **'Alle bekommen genau diesen Zeitpunkt.'**
+  String get angabenDatumHinweis;
+
+  /// No description provided for @angabenOrt.
+  ///
+  /// In de, this message translates to:
+  /// **'Ort'**
+  String get angabenOrt;
+
+  /// No description provided for @angabenKeine.
+  ///
+  /// In de, this message translates to:
+  /// **'keine'**
+  String get angabenKeine;
+
+  /// No description provided for @angabenJa.
+  ///
+  /// In de, this message translates to:
+  /// **'ja'**
+  String get angabenJa;
+
+  /// No description provided for @angabenNein.
+  ///
+  /// In de, this message translates to:
+  /// **'nein'**
+  String get angabenNein;
+
+  /// No description provided for @angabenUebertragen.
+  ///
+  /// In de, this message translates to:
+  /// **'Übertragen'**
+  String get angabenUebertragen;
+
+  /// No description provided for @angabenRueck.
+  ///
+  /// In de, this message translates to:
+  /// **'Angaben auf {anzahl, plural, =1{ein Foto} other{{anzahl} Fotos}} übertragen.'**
+  String angabenRueck(int anzahl);
+
+  /// No description provided for @auswRueckMetadaten.
+  ///
+  /// In de, this message translates to:
+  /// **'Angaben für {anzahl, plural, =1{1 Foto} other{{anzahl} Fotos}} geändert'**
+  String auswRueckMetadaten(int anzahl);
 }
 
 class _AppTexteDelegate extends LocalizationsDelegate<AppTexte> {
