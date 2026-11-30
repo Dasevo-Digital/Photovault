@@ -412,9 +412,9 @@ extension AlbenAbfragen on AppDatabase {
   /// nicht für ein anderes, und sie vergibt es dort selbst.
   Future<List<String>> handSchlagwoerter(String assetId) async {
     final abfrage =
-        select(tags).join([
-            innerJoin(assetTags, assetTags.tagId.equalsExp(tags.id)),
-          ])
+        select(
+            tags,
+          ).join([innerJoin(assetTags, assetTags.tagId.equalsExp(tags.id))])
           ..where(
             assetTags.assetId.equals(assetId) &
                 assetTags.quelle.equals(Tagquelle.hand),
