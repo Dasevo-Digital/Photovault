@@ -59,6 +59,7 @@ import '../services/darktable_bruecke.dart';
 import '../services/fremdprogramme.dart';
 import '../services/xmp_writer.dart';
 import '../services/meldungsdienst.dart';
+import '../services/zweitfenster.dart';
 import '../widgets/bibliotheksbild.dart';
 
 enum _ContextMenuAction {
@@ -148,7 +149,8 @@ class AssetViewerScreen extends StatefulWidget {
   State<AssetViewerScreen> createState() => _AssetViewerScreenState();
 }
 
-class _AssetViewerScreenState extends State<AssetViewerScreen> {
+class _AssetViewerScreenState extends State<AssetViewerScreen>
+    implements Zweitquelle {
   late final PageController _controller = PageController(
     initialPage: widget.initialIndex,
   );
@@ -274,10 +276,44 @@ class _AssetViewerScreenState extends State<AssetViewerScreen> {
     _programme.addListener(_programmeGeaendert);
     unawaited(_programme.laden());
     unawaited(_ermittleArbeitsstaende(_currentAsset));
+    Zweitfenster.instanz.addListener(_zweitfensterGeaendert);
+    _zweitfensterNachfuehren();
   }
+
+  // ---- Zweites Fenster (#511) ----
+
+  /// Ist das zweite Fenster offen, zeigt es das Foto dieser Seite.
+  void _zweitfensterNachfuehren() {
+    final z = Zweitfenster.instanz;
+    if (!z.offen || _assets.isEmpty || _currentAsset.isLocked) return;
+    z.zeige(_currentAsset.id, db: widget.db, pfade: widget.paths, quelle: this);
+  }
+
+  /// Für den Knopf, der sein Symbol wechselt.
+  void _zweitfensterGeaendert() {
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _zweitfensterUmschalten() async {
+    final z = Zweitfenster.instanz;
+    await z.umschalten(titel: AppTexte.of(context).zweitTitel);
+    _zweitfensterNachfuehren();
+  }
+
+  /// Nur für die Unterschrift von [_handleKeyEvent], die den Knoten
+  /// nicht braucht.
+  final _zweitKnoten = FocusNode(skipTraversal: true);
+
+  @override
+  KeyEventResult zweitTaste(KeyEvent event) =>
+      mounted ? _handleKeyEvent(_zweitKnoten, event) : KeyEventResult.ignored;
 
   @override
   void dispose() {
+    Zweitfenster.instanz
+      ..removeListener(_zweitfensterGeaendert)
+      ..meldeAb(this);
+    _zweitKnoten.dispose();
     _programme.removeListener(_programmeGeaendert);
     _slideshowTimer?.cancel();
     // Der PageController haengt als ChangeNotifier an der PageView; ohne
@@ -457,6 +493,14 @@ class _AssetViewerScreenState extends State<AssetViewerScreen> {
     }
     if (event.logicalKey == LogicalKeyboardKey.keyP) {
       setState(() => _focusPeakingEnabled = !_focusPeakingEnabled);
+      return KeyEventResult.handled;
+    }
+    // Das zweite Fenster der Sichtung (#511), auf einer Taste wie die
+    // Sichthilfen.
+    if (event.logicalKey == LogicalKeyboardKey.keyZ &&
+        event is KeyDownEvent &&
+        Zweitfenster.verfuegbar) {
+      unawaited(_zweitfensterUmschalten());
       return KeyEventResult.handled;
     }
     return KeyEventResult.ignored;
@@ -1636,6 +1680,16 @@ class _AssetViewerScreenState extends State<AssetViewerScreen> {
                     : AppTexte.of(context).viewerTextZeigen,
                 onPressed: () => setState(() => _textZeigen = !_textZeigen),
               ),
+            if (Zweitfenster.verfuegbar && !asset.isLocked)
+              IconButton(
+                isSelected: Zweitfenster.instanz.offen,
+                icon: const Icon(Icons.present_to_all),
+                selectedIcon: const Icon(Icons.cancel_presentation),
+                tooltip: Zweitfenster.instanz.offen
+                    ? AppTexte.of(context).viewerZweitfensterSchliessen
+                    : AppTexte.of(context).viewerZweitfensterOeffnen,
+                onPressed: _zweitfensterUmschalten,
+              ),
             if (asset.type == 'IMAGE' && !asset.isLocked)
               IconButton(
                 isSelected: _fokusZeigen,
@@ -1756,6 +1810,7 @@ class _AssetViewerScreenState extends State<AssetViewerScreen> {
                               itemCount: _assets.length,
                               onPageChanged: (i) {
                                 setState(() => _currentIndex = i);
+                                _zweitfensterNachfuehren();
                                 unawaited(_pruefeGesichtsschaerfe());
                                 unawaited(_ermittleArbeitsstaende(_assets[i]));
                               },

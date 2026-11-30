@@ -286,6 +286,12 @@ extension AuswertungsAbfragen on AppDatabase {
     return abfrage.get();
   }
 
+  /// Eine Aufnahme, fortlaufend – für das zweite Fenster der Sichtung
+  /// (#511): Bewertung, Farbe und Favorit, die im Hauptfenster gesetzt
+  /// werden, erscheinen dort sofort.
+  Stream<AssetData?> beobachteAufnahme(String id) =>
+      (select(assets)..where((t) => t.id.equals(id))).watchSingleOrNull();
+
   Future<List<AssetData>> assetsForCulling({int limit = 500}) =>
       (select(assets)
             ..where(

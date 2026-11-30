@@ -3692,7 +3692,7 @@ class AppTexteEn extends AppTexte {
       'Choose the folder of the second PhotoVault library';
 
   @override
-  String get zweitTitel => 'Compare against a second library';
+  String get zweitTitel => 'Photo Vault – Culling';
 
   @override
   String get allgErneutVersuchen => 'Try again';
@@ -12788,4 +12788,16 @@ class AppTexteEn extends AppTexte {
 
   @override
   String get entwMaskeSchaerfe => 'Blur ← → Sharpness';
+
+  @override
+  String get zweitLeer => 'Select a photo in the main window.';
+
+  @override
+  String get viewerZweitfensterOeffnen => 'Show on second screen (Z)';
+
+  @override
+  String get viewerZweitfensterSchliessen => 'Close second screen (Z)';
+
+  @override
+  String get kuerzelZweitfenster => 'Open or close the second window or screen';
 }

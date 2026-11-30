@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 
 import 'package:kern/db/database.dart';
+import 'package:kern/services/storage_paths.dart';
 import 'package:kern/db/rasterzeile.dart';
 import '../l10n/app_localizations.dart';
 import '../widgets/namens_dialog.dart' show MitTextsteuerung;
@@ -124,6 +125,9 @@ class _SearchScreenState extends State<SearchScreen>
 
   @override
   AppDatabase get rasterDb => widget.library.db;
+
+  @override
+  StoragePaths get rasterPfade => widget.library.paths;
 
   @override
   List<AssetData> get rasterAssets => _results;

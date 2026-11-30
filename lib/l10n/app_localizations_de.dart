@@ -3717,7 +3717,7 @@ class AppTexteDe extends AppTexte {
       'Ordner der zweiten PhotoVault-Bibliothek wählen';
 
   @override
-  String get zweitTitel => 'Zweite Bibliothek vergleichen';
+  String get zweitTitel => 'Photo Vault – Sichtung';
 
   @override
   String get allgErneutVersuchen => 'Erneut versuchen';
@@ -12864,4 +12864,18 @@ class AppTexteDe extends AppTexte {
 
   @override
   String get entwMaskeSchaerfe => 'Weichzeichnen ← → Schärfe';
+
+  @override
+  String get zweitLeer => 'Wähle im Hauptfenster ein Foto aus.';
+
+  @override
+  String get viewerZweitfensterOeffnen => 'Auf zweitem Bildschirm zeigen (Z)';
+
+  @override
+  String get viewerZweitfensterSchliessen =>
+      'Zweiten Bildschirm schliessen (Z)';
+
+  @override
+  String get kuerzelZweitfenster =>
+      'Zweites Fenster bzw. zweiten Bildschirm öffnen oder schliessen';
 }

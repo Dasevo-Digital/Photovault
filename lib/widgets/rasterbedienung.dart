@@ -1,7 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'package:kern/db/database.dart';
+import 'package:kern/services/storage_paths.dart';
+import '../l10n/app_localizations.dart';
+import '../services/zweitfenster.dart';
 import '../services/rasterauswahl.dart';
 import '../theme/app_spacing.dart';
 import 'tastenkuerzel.dart' show schreibtGerade;
@@ -27,13 +32,18 @@ import 'tastenkuerzel.dart' show schreibtGerade;
 /// schmalen [Rasterzeile], Alben und Suche mit der vollen `AssetData` –
 /// beide auf einen Typ zu zwingen hiesse, an einer der beiden Stellen bei
 /// jedem Tastendruck eine Liste umzuwandeln.
-mixin Rasterbedienung<T extends StatefulWidget, Z extends Object> on State<T> {
+mixin Rasterbedienung<T extends StatefulWidget, Z extends Object> on State<T>
+    implements Zweitquelle {
   // ---- vom Bildschirm zu liefern ----
 
   /// Die Auswahlmenge des Bildschirms. Wird von hier aus verändert.
   Set<String> get auswahl;
 
   AppDatabase get rasterDb;
+
+  /// Für das zweite Fenster der Sichtung (#511), das die aktive Kachel
+  /// gross zeigt. Ohne Angabe bleibt es dem Raster fern.
+  StoragePaths? get rasterPfade => null;
 
   /// Die Fotos in Anzeigereihenfolge. Leer, solange nichts geladen ist.
   List<Z> get rasterAssets;
@@ -77,8 +87,39 @@ mixin Rasterbedienung<T extends StatefulWidget, Z extends Object> on State<T> {
   /// Wo ein mit der Umschalttaste aufgezogener Bereich beginnt.
   String? anker;
 
-  /// Die Kachel, auf der die Tastatur steht (bekommt den Rahmen).
-  String? aktiveKachel;
+  /// Die Kachel, auf der die Tastatur steht (bekommt den Rahmen). Ist das
+  /// zweite Fenster offen, zeigt es genau dieses Foto (#511).
+  String? get aktiveKachel => _aktiveKachel;
+  set aktiveKachel(String? kennung) {
+    _aktiveKachel = kennung;
+    _zweitfensterNachfuehren();
+  }
+
+  String? _aktiveKachel;
+
+  void _zweitfensterNachfuehren() {
+    final z = Zweitfenster.instanz;
+    final pfade = rasterPfade, kennung = _aktiveKachel;
+    if (!z.offen || pfade == null || kennung == null) return;
+    z.zeige(kennung, db: rasterDb, pfade: pfade, quelle: this);
+  }
+
+  /// Öffnet oder schliesst das zweite Fenster; beim Öffnen zeigt es die
+  /// aktive Kachel, sonst das erste Foto.
+  Future<void> _zweitfensterUmschalten() async {
+    final z = Zweitfenster.instanz;
+    await z.umschalten(titel: AppTexte.of(context).zweitTitel);
+    if (!mounted || !z.offen) return;
+    if (_aktiveKachel == null && rasterAssets.isNotEmpty) {
+      setState(() => aktiveKachel = rasterKennung(rasterAssets.first));
+    } else {
+      _zweitfensterNachfuehren();
+    }
+  }
+
+  @override
+  KeyEventResult zweitTaste(KeyEvent event) =>
+      mounted ? rasterTaste(rasterFokus, event) : KeyEventResult.ignored;
 
   /// Wird nach jeder Änderung an Bewertung/Farbmarke/Favorit aufgerufen –
   /// Bildschirme mit einem Datenstrom brauchen nichts zu tun, Bildschirme mit
@@ -274,6 +315,14 @@ mixin Rasterbedienung<T extends StatefulWidget, Z extends Object> on State<T> {
     final richtung = richtungen[taste];
     if (richtung != null) {
       _bewegeZeiger(richtung, mitUmschalt: mitUmschalt);
+      return KeyEventResult.handled;
+    }
+
+    if (taste == LogicalKeyboardKey.keyZ &&
+        event is KeyDownEvent &&
+        Zweitfenster.verfuegbar &&
+        rasterPfade != null) {
+      unawaited(_zweitfensterUmschalten());
       return KeyEventResult.handled;
     }
 

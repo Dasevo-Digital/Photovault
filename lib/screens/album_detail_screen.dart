@@ -6,6 +6,7 @@ import 'package:teilen_ui/geteilte_alben.dart';
 import '../l10n/app_localizations.dart';
 
 import 'package:kern/db/database.dart';
+import 'package:kern/services/storage_paths.dart';
 import 'package:kern/db/rasterzeile.dart';
 import '../services/export_service.dart';
 import '../state/library_state.dart';
@@ -56,6 +57,9 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen>
 
   @override
   AppDatabase get rasterDb => widget.library.db;
+
+  @override
+  StoragePaths get rasterPfade => widget.library.paths;
 
   @override
   List<AssetData> get rasterAssets => _geladen;

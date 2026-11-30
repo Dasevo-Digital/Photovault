@@ -6236,7 +6236,7 @@ abstract class AppTexte {
   /// No description provided for @zweitTitel.
   ///
   /// In de, this message translates to:
-  /// **'Zweite Bibliothek vergleichen'**
+  /// **'Photo Vault – Sichtung'**
   String get zweitTitel;
 
   /// No description provided for @allgErneutVersuchen.
@@ -19323,6 +19323,30 @@ abstract class AppTexte {
   /// In de, this message translates to:
   /// **'Weichzeichnen ← → Schärfe'**
   String get entwMaskeSchaerfe;
+
+  /// No description provided for @zweitLeer.
+  ///
+  /// In de, this message translates to:
+  /// **'Wähle im Hauptfenster ein Foto aus.'**
+  String get zweitLeer;
+
+  /// No description provided for @viewerZweitfensterOeffnen.
+  ///
+  /// In de, this message translates to:
+  /// **'Auf zweitem Bildschirm zeigen (Z)'**
+  String get viewerZweitfensterOeffnen;
+
+  /// No description provided for @viewerZweitfensterSchliessen.
+  ///
+  /// In de, this message translates to:
+  /// **'Zweiten Bildschirm schliessen (Z)'**
+  String get viewerZweitfensterSchliessen;
+
+  /// No description provided for @kuerzelZweitfenster.
+  ///
+  /// In de, this message translates to:
+  /// **'Zweites Fenster bzw. zweiten Bildschirm öffnen oder schliessen'**
+  String get kuerzelZweitfenster;
 }
 
 class _AppTexteDelegate extends LocalizationsDelegate<AppTexte> {

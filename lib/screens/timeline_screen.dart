@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'package:kern/db/database.dart';
+import 'package:kern/services/storage_paths.dart';
 import 'package:kern/db/rasterzeile.dart';
 import '../l10n/app_localizations.dart';
 import '../services/asset_grouping.dart';
@@ -107,6 +108,9 @@ class _TimelineScreenState extends State<TimelineScreen>
 
   @override
   AppDatabase get rasterDb => widget.library.db;
+
+  @override
+  StoragePaths get rasterPfade => widget.library.paths;
 
   @override
   List<Rasterzeile> get rasterAssets => _geladen;

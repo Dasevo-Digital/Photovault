@@ -8310,5 +8310,10 @@
     }
   },
   "ausrKeinModell": "Dafür braucht es die Gesichtserkennung. Lade sie unter Einstellungen → Modelle.",
-  "entwMaskeSchaerfe": "Weichzeichnen ← → Schärfe"
+  "entwMaskeSchaerfe": "Weichzeichnen ← → Schärfe",
+  "zweitLeer": "Wähle im Hauptfenster ein Foto aus.",
+  "zweitTitel": "Photo Vault – Sichtung",
+  "viewerZweitfensterOeffnen": "Auf zweitem Bildschirm zeigen (Z)",
+  "viewerZweitfensterSchliessen": "Zweiten Bildschirm schliessen (Z)",
+  "kuerzelZweitfenster": "Zweites Fenster bzw. zweiten Bildschirm öffnen oder schliessen"
 }

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:photo_vault/l10n/app_localizations.dart';
+import 'package:photo_vault/services/zweitfenster.dart';
 import 'package:photo_vault/widgets/tastenkuerzel.dart';
 
 /// **Jede Taste, die etwas tut, muss in der Tafel stehen.**
@@ -45,6 +46,8 @@ void main() {
     'enter': '⏎',
     'numpadEnter': '⏎',
     'keyF': 'F',
+    // Zweites Fenster der Sichtung (#511), nur unter macOS.
+    'keyZ': 'Z',
     '_ziffern0bis5': '0 – 5',
     '_ziffern6bis9': '6 – 9',
   };
@@ -70,6 +73,9 @@ void main() {
 
     final fehlen = <String>[];
     for (final taste in behandelteRastertasten()) {
+      // Das zweite Fenster gibt es nur unter macOS (#511); anderswo
+      // steht Z zu Recht nicht auf der Tafel.
+      if (taste == 'keyZ' && !Zweitfenster.verfuegbar) continue;
       final zeichen = erwartet[taste];
       // Eine Taste, die dieser Prüfstand nicht kennt, ist ebenfalls ein
       // Befund: Sie kam dazu, ohne dass jemand an die Tafel dachte.
@@ -118,6 +124,7 @@ void main() {
       'keyF': 'F',
       'keyR': 'R',
       'keyP': 'P',
+      'keyZ': 'Z',
       '_ziffern0bis5': '0 – 5',
       '_ziffern6bis9': '6 – 9',
     };
@@ -148,6 +155,7 @@ void main() {
 
     final fehlen = <String>[];
     for (final taste in behandelt) {
+      if (taste == 'keyZ' && !Zweitfenster.verfuegbar) continue;
       final z = zeichen[taste];
       if (z == null) {
         fehlen.add('$taste (in diesem Prüfstand nicht eingetragen)');

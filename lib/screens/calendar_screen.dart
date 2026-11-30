@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import 'package:kern/db/database.dart';
+import 'package:kern/services/storage_paths.dart';
 import 'package:kern/db/rasterzeile.dart';
 import '../l10n/app_localizations.dart';
 import '../state/library_state.dart';
@@ -329,6 +330,9 @@ class _YearDetailScreenState extends State<YearDetailScreen>
 
   @override
   AppDatabase get rasterDb => widget.library.db;
+
+  @override
+  StoragePaths get rasterPfade => widget.library.paths;
 
   @override
   List<AssetData> get rasterAssets => _geladen;

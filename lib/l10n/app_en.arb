@@ -6181,5 +6181,10 @@
   "ausrGedreht": "{anzahl, plural, =1{One photo rotated.} other{{anzahl} photos rotated.}}",
   "ausrGedrehtMitFehlern": "{gedreht, plural, =1{One photo rotated} other{{gedreht} photos rotated}}, {fehler, plural, =1{one failed} other{{fehler} failed}}.",
   "ausrKeinModell": "This needs face detection. Download it under Settings → Models.",
-  "entwMaskeSchaerfe": "Blur ← → Sharpness"
+  "entwMaskeSchaerfe": "Blur ← → Sharpness",
+  "zweitLeer": "Select a photo in the main window.",
+  "zweitTitel": "Photo Vault – Culling",
+  "viewerZweitfensterOeffnen": "Show on second screen (Z)",
+  "viewerZweitfensterSchliessen": "Close second screen (Z)",
+  "kuerzelZweitfenster": "Open or close the second window or screen"
 }

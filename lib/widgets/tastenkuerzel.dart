@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
+import '../services/zweitfenster.dart';
 import '../theme/app_spacing.dart';
 
 /// Ob gerade in ein Textfeld geschrieben wird.
@@ -58,6 +59,7 @@ class Tastenkuerzeltafel extends StatelessWidget {
             ('F', t.kuerzelFavoritUmschalten),
             ('Esc', t.kuerzelAuswahlLeeren),
             ('⏎', t.kuerzelFotoOeffnen),
+            if (Zweitfenster.verfuegbar) ('Z', t.kuerzelZweitfenster),
           ],
         ),
         const SizedBox(height: AppSpacing.xs),
@@ -81,6 +83,7 @@ class Tastenkuerzeltafel extends StatelessWidget {
             // stünden sie in keiner Übersicht.
             ('R', t.kuerzelDrittelRaster),
             ('P', t.kuerzelFokusPeaking),
+            if (Zweitfenster.verfuegbar) ('Z', t.kuerzelZweitfenster),
             ('⌫ / Delete', t.kuerzelPapierkorbMitBestaetigung),
             // Eine Magic Mouse kann nicht kneifen - siehe
             // [BildZoomGesten]. Ohne diese Zeile waere der Zoom dort eine

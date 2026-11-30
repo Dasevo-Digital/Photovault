@@ -18,6 +18,7 @@ import 'l10n/app_localizations.dart';
 import 'screens/bibliothek_belegt_screen.dart';
 import 'screens/bibliothek_unerreichbar_screen.dart';
 import 'screens/fruehere_daten_screen.dart';
+import 'services/zweitfenster.dart';
 import 'screens/home_shell.dart';
 import 'screens/initialisierungsfehler_screen.dart';
 import 'services/tokenablage.dart';
@@ -43,6 +44,12 @@ import 'widgets/beenden_dialog.dart';
 import 'widgets/meldungsfenster.dart';
 import 'widgets/schwebevorschau.dart';
 import 'widgets/stromhalter.dart';
+
+/// Einstieg der zweiten Engine für das Fenster der Sichtung (#511), siehe
+/// [Zweitfenster]. Sie zeigt nur an, was ihr das Hauptprogramm schickt, und
+/// öffnet keine Bibliothek.
+@pragma('vm:entry-point')
+void zweitfensterEinstieg() => zweitfensterStarten();
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
