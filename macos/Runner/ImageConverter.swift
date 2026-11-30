@@ -1100,6 +1100,21 @@ class ImageConverterChannel: NSObject {
         // Schärfe und Entrauschen schon vor seiner Ausgabe erledigt.
         image = applyCurveAndMixer(image, a)
 
+        // Negative Schärfe zeichnet weich (#511) – in einer Maske um den
+        // Hintergrund ergibt das künstliche Tiefenschärfe. Der Radius folgt
+        // der Bildgrösse wie in weichzeichnenRadius (entwicklungswerte.dart):
+        // 1,5 % der langen Seite bei −1. Am Rand gestreckt, sonst zöge der
+        // Weichzeichner Schwarz von ausserhalb ins Bild.
+        if a.sharpness < 0, let f = CIFilter(name: "CIGaussianBlur") {
+            let seite = max(image.extent.width, image.extent.height)
+            let radius = Double(-a.sharpness) * 0.015 * Double(seite)
+            if radius > 0.3 {
+                let rahmen = image.extent
+                f.setValue(image.clampedToExtent(), forKey: kCIInputImageKey)
+                f.setValue(radius, forKey: kCIInputRadiusKey)
+                image = f.outputImage?.cropped(to: rahmen) ?? image
+            }
+        }
         if a.sharpness > 0, let f = CIFilter(name: "CISharpenLuminance") {
             f.setValue(image, forKey: kCIInputImageKey)
             f.setValue(a.sharpness * 2.0, forKey: kCIInputSharpnessKey)

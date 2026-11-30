@@ -38,11 +38,21 @@ void main() {
       isFalse,
     );
     expect(brauchtNachbarn(const DevelopAdjustments(sharpness: 0.1)), isTrue);
+    expect(brauchtNachbarn(const DevelopAdjustments(sharpness: -0.1)), isTrue);
     expect(
       brauchtNachbarn(const DevelopAdjustments(noiseReduction: 0.1)),
       isTrue,
     );
     expect(brauchtNachbarn(const DevelopAdjustments(clarity: -0.1)), isTrue);
     expect(brauchtNachbarn(const DevelopAdjustments(vignette: -0.1)), isTrue);
+  });
+
+  test('der Weichzeichner wächst mit dem Bild und ist nur für negative '
+      'Schärfe da (#511)', () {
+    expect(weichzeichnenRadius(-1, 1600, 1067), closeTo(24, 1e-9));
+    expect(weichzeichnenRadius(-1, 4096, 2731), closeTo(61.44, 1e-9));
+    expect(weichzeichnenRadius(-0.5, 1600, 1067), closeTo(12, 1e-9));
+    expect(weichzeichnenRadius(0.5, 1600, 1067), 0);
+    expect(weichzeichnenRadius(0, 1600, 1067), 0);
   });
 }

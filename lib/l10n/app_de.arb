@@ -8309,5 +8309,6 @@
       }
     }
   },
-  "ausrKeinModell": "Dafür braucht es die Gesichtserkennung. Lade sie unter Einstellungen → Modelle."
+  "ausrKeinModell": "Dafür braucht es die Gesichtserkennung. Lade sie unter Einstellungen → Modelle.",
+  "entwMaskeSchaerfe": "Weichzeichnen ← → Schärfe"
 }

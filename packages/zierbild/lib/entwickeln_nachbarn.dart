@@ -103,7 +103,7 @@ double vignettenFaktor(double r, double vignette) {
 
 /// Ob einer der vier Regler gesetzt ist.
 bool brauchtNachbarn(DevelopAdjustments a) =>
-    a.sharpness > 0 ||
+    a.sharpness != 0 ||
     a.noiseReduction > 0 ||
     a.clarity != 0 ||
     a.vignette != 0;
@@ -124,6 +124,11 @@ Future<ui.Image> wendeNachbarnAn(
   bool beschneidungZeigen = false,
 }) async {
   var x = bild;
+  // Negative Schärfe zeichnet weich (#511), wie CIGaussianBlur unter macOS.
+  if (a.sharpness < 0) {
+    final sigma = weichzeichnenRadius(a.sharpness, x.width, x.height);
+    if (sigma > 0.3) x = await _weich(x, sigma, shader, aufraeumen);
+  }
   if (a.sharpness > 0) {
     final weich = await _weich(x, schaerfeSigma, shader, aufraeumen);
     x = await _stufe(

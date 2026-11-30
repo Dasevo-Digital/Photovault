@@ -12785,4 +12785,7 @@ class AppTexteEn extends AppTexte {
   @override
   String get ausrKeinModell =>
       'This needs face detection. Download it under Settings → Models.';
+
+  @override
+  String get entwMaskeSchaerfe => 'Blur ← → Sharpness';
 }

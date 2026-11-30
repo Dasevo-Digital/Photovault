@@ -356,6 +356,66 @@ void main() {
     expect(rechts, closeTo(128, 6), reason: 'ausserhalb der Maske unverändert');
   });
 
+  test('negative Schärfe zeichnet unter der Maske weich (#511)', () async {
+    // Ein Schachbrett: scharfe Kanten überall. Links deckt die Maske, und
+    // dort soll nach dem Weichzeichnen kaum Kontrast übrig sein.
+    final brett = img.Image(width: 400, height: 400);
+    for (var y = 0; y < 400; y++) {
+      for (var x = 0; x < 400; x++) {
+        final weiss = ((x ~/ 8) + (y ~/ 8)).isEven;
+        brett.setPixelRgb(
+          x,
+          y,
+          weiss ? 230 : 25,
+          weiss ? 230 : 25,
+          weiss ? 230 : 25,
+        );
+      }
+    }
+    final quelle = File(p.join(temp.path, 'brett.png'))
+      ..writeAsBytesSync(img.encodePng(brett));
+    final maske = img.Image(width: 400, height: 400);
+    img.fill(maske, color: img.ColorRgb8(0, 0, 0));
+    img.fillRect(
+      maske,
+      x1: 0,
+      y1: 0,
+      x2: 199,
+      y2: 399,
+      color: img.ColorRgb8(255, 255, 255),
+    );
+    final maskeDatei = File(p.join(temp.path, 'maske_weich.png'))
+      ..writeAsBytesSync(img.encodePng(maske));
+
+    final bytes = await DevelopRender.rendere(
+      quelle,
+      adjustments: const DevelopAdjustments(),
+      masks: [
+        MaskAdjustmentLayer(
+          maskFilePath: maskeDatei.path,
+          adjustments: const DevelopAdjustments(sharpness: -1),
+        ),
+      ],
+    );
+    final bild = img.decodeImage(bytes!)!;
+    double streuung(int x0, int x1) {
+      final werte = [
+        for (var y = 100; y < 300; y += 3)
+          for (var x = x0; x < x1; x += 3)
+            bild.getPixel(x, y).luminance.toDouble(),
+      ];
+      final mittel = werte.reduce((a, b) => a + b) / werte.length;
+      return math.sqrt(
+        werte.map((w) => (w - mittel) * (w - mittel)).reduce((a, b) => a + b) /
+            werte.length,
+      );
+    }
+
+    final links = streuung(40, 160), rechts = streuung(240, 360);
+    expect(rechts, greaterThan(80), reason: 'ausserhalb bleibt es scharf');
+    expect(links, lessThan(rechts / 4), reason: 'unter der Maske weich');
+  });
+
   test('Lichter senken helle Flaechen, Schatten lassen sie in Ruhe', () async {
     // Der Regler, der bis 1.9.5 fehlte. Geprueft an einer hellen Flaeche:
     // Dort greift die Lichter-Gewichtung voll, die Schatten-Gewichtung gar

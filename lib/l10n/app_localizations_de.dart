@@ -12861,4 +12861,7 @@ class AppTexteDe extends AppTexte {
   @override
   String get ausrKeinModell =>
       'Dafür braucht es die Gesichtserkennung. Lade sie unter Einstellungen → Modelle.';
+
+  @override
+  String get entwMaskeSchaerfe => 'Weichzeichnen ← → Schärfe';
 }

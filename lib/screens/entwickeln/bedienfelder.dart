@@ -1309,10 +1309,12 @@ mixin _Bedienfelder on _EntwickelnBasis {
       (v) => setState(() => _maskShadows = v),
       imShader: false,
     ),
+    // Links der Mitte zeichnet die Maske weich (#511): Motivmaske
+    // umkehren, nach links ziehen – künstliche Tiefenschärfe.
     _slider(
-      AppTexte.of(context).entwSchaerfe,
+      AppTexte.of(context).entwMaskeSchaerfe,
       _maskSharpness,
-      0,
+      -1,
       1,
       (v) => setState(() => _maskSharpness = v),
       imShader: false,

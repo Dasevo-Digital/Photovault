@@ -19317,6 +19317,12 @@ abstract class AppTexte {
   /// In de, this message translates to:
   /// **'Dafür braucht es die Gesichtserkennung. Lade sie unter Einstellungen → Modelle.'**
   String get ausrKeinModell;
+
+  /// No description provided for @entwMaskeSchaerfe.
+  ///
+  /// In de, this message translates to:
+  /// **'Weichzeichnen ← → Schärfe'**
+  String get entwMaskeSchaerfe;
 }
 
 class _AppTexteDelegate extends LocalizationsDelegate<AppTexte> {

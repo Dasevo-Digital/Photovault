@@ -6180,5 +6180,6 @@
   "ausrDrehenHinweis": "Photos already edited in Develop are not included; rotate them there.",
   "ausrGedreht": "{anzahl, plural, =1{One photo rotated.} other{{anzahl} photos rotated.}}",
   "ausrGedrehtMitFehlern": "{gedreht, plural, =1{One photo rotated} other{{gedreht} photos rotated}}, {fehler, plural, =1{one failed} other{{fehler} failed}}.",
-  "ausrKeinModell": "This needs face detection. Download it under Settings → Models."
+  "ausrKeinModell": "This needs face detection. Download it under Settings → Models.",
+  "entwMaskeSchaerfe": "Blur ← → Sharpness"
 }

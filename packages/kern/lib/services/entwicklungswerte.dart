@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import '../db/database.dart';
 import '../protokoll.dart';
 import 'cube_lut.dart';
@@ -30,7 +31,11 @@ class DevelopAdjustments {
   /// Lichter, -1..1 – das Gegenstück zu [shadows]. Negativ holt einen
   /// überstrahlten Himmel zurück.
   final double highlights;
-  final double sharpness; // 0..1
+
+  /// 0..1 schärft. In einer Maske auch −1..0: weichzeichnen (#511), etwa
+  /// den Hintergrund hinter der Motivmaske für künstliche Tiefenschärfe.
+  /// Die Stärke folgt der Bildgrösse, siehe [weichzeichnenRadius].
+  final double sharpness;
   final double noiseReduction; // 0..1
 
   /// Lokaler Mikrokontrast, -1..1. Negativ weicht auf, positiv arbeitet
@@ -224,3 +229,15 @@ Future<CubeLut?> ladeFarbtabelle(
     return null;
   }
 }
+
+/// Radius des Weichzeichners (Standardabweichung in Bildpunkten) für eine
+/// negative Schärfe [staerke] (−1..0) auf einem Bild dieser Grösse (#511).
+///
+/// **Mit der Bildgrösse**, wie die Klarheit: Die Vorschau rechnet mit 1600
+/// Punkten Kante, das Speichern mit 4096. Ein fester Radius sähe im
+/// gespeicherten Bild nur halb so weich aus wie beim Einstellen. Bei −1
+/// sind es 1,5 % der langen Seite – 24 Punkte in der Vorschau, deutlich
+/// wie ein offenes Objektiv, ohne das Motiv zu verschmieren, wenn die
+/// Maske nicht ganz sitzt.
+double weichzeichnenRadius(double staerke, int breite, int hoehe) =>
+    staerke >= 0 ? 0 : -staerke * 0.015 * math.max(breite, hoehe);
