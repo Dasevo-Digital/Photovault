@@ -4534,6 +4534,8 @@
   "unerreichbarKeineBibliothek": "This folder holds no library (no library.sqlite). Please choose the folder the library is in – not the one above or below it.",
   "fruehereTitel": "Grant access to your previous data",
   "fruehereText": "This version of Photo Vault has a new app identifier. Your library, settings and models are still in the folder of the previous version, and the system only grants access to it once you select it.\n\nThe next dialog already shows that folder. Do not click anything in it, just confirm with “Open”. Photo Vault then only renames the folder: nothing is copied and nothing is deleted.",
+  "fruehereTextAndere": "The data of the previous version is still in the folder below, but Photo Vault is not allowed to read it. Check the access rights of the folder and then try again.",
+  "fruehereFehler": "That did not work: {fehler}",
   "fruehereFreigeben": "Grant access to folder …",
   "fruehereDialog": "Confirm the folder shown with “Open”",
   "fruehereAndererOrdner": "That was a different folder. Please do not click anything in the dialog and confirm the folder shown directly with “Open”.",

@@ -13999,6 +13999,18 @@ abstract class AppTexte {
   /// **'Diese Fassung von Photo Vault hat eine neue Programmkennung. Deine Bibliothek, die Einstellungen und die Modelle liegen noch im Ordner der bisherigen Fassung, und das System gibt ihn erst frei, wenn du ihn einmal auswählst.\n\nDer folgende Dialog zeigt den Ordner schon. Klicke darin nichts an und bestätige direkt mit „Öffnen“. Photo Vault benennt den Ordner dann nur um: Es wird nichts kopiert und nichts gelöscht.'**
   String get fruehereText;
 
+  /// No description provided for @fruehereTextAndere.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Daten der bisherigen Fassung liegen noch im unten genannten Ordner, aber Photo Vault darf ihn nicht lesen. Prüfe die Zugriffsrechte des Ordners und versuche es dann erneut.'**
+  String get fruehereTextAndere;
+
+  /// No description provided for @fruehereFehler.
+  ///
+  /// In de, this message translates to:
+  /// **'Das hat nicht geklappt: {fehler}'**
+  String fruehereFehler(String fehler);
+
   /// No description provided for @fruehereFreigeben.
   ///
   /// In de, this message translates to:

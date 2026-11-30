@@ -9078,6 +9078,15 @@ class AppTexteEn extends AppTexte {
       'This version of Photo Vault has a new app identifier. Your library, settings and models are still in the folder of the previous version, and the system only grants access to it once you select it.\n\nThe next dialog already shows that folder. Do not click anything in it, just confirm with “Open”. Photo Vault then only renames the folder: nothing is copied and nothing is deleted.';
 
   @override
+  String get fruehereTextAndere =>
+      'The data of the previous version is still in the folder below, but Photo Vault is not allowed to read it. Check the access rights of the folder and then try again.';
+
+  @override
+  String fruehereFehler(String fehler) {
+    return 'That did not work: $fehler';
+  }
+
+  @override
   String get fruehereFreigeben => 'Grant access to folder …';
 
   @override

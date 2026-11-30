@@ -5,6 +5,7 @@
 // An der Kennung hängt auf allen drei Plattformen der Datenordner. Ohne
 // diesen Umzug stünde jeder bisherige Nutzer nach dem Update vor einer
 // leeren App, während seine Bibliothek unauffindbar daneben liegt.
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -411,6 +412,82 @@ void main() {
       expect(
         Directory(p.join(beiseite.single.path, 'geodata')).existsSync(),
         isTrue,
+      );
+    });
+
+    test('MSIX ohne Umbenennen: keine Frage, denn die Freigabe führte ins '
+        'Paket – es bleibt beim Fehler', () async {
+      final alt = mitDaten('alt/PhotoVault');
+      final neu = ordner('neu/PhotoVault');
+      sperre(alt, '000');
+      await expectLater(
+        LibraryLocation.uebernimmFruehereKennung(neu, [alt], umbenennen: false),
+        throwsA(isA<FileSystemException>()),
+      );
+    }, skip: Platform.isWindows);
+
+    test('nach dem Umzug zeigen Einträge im alten Datenordner auf den neuen, '
+        'externe bleiben', () async {
+      final alt = mitDaten('alt/PhotoVault');
+      final neu = ordner('neu/PhotoVault');
+      final kopie = p.join(alt.path, 'verbunden', 'Familie');
+      File(p.join(alt.path, 'location.json')).writeAsStringSync(
+        jsonEncode({
+          'aktiv': kopie,
+          'bibliotheken': [
+            {'path': kopie, 'token': null, 'name': 'Familie'},
+            {'path': '/Volumes/Platte/Fotos', 'token': 'x', 'name': 'Platte'},
+          ],
+        }),
+      );
+
+      final gewaehlt = await LibraryLocation.uebernimmFruehereKennung(neu, [
+        alt,
+      ]);
+      expect(gewaehlt.path, neu.path);
+      final json =
+          jsonDecode(File(p.join(neu.path, 'location.json')).readAsStringSync())
+              as Map<String, dynamic>;
+      final erwartet = p.join(neu.path, 'verbunden', 'Familie');
+      expect(json['aktiv'], erwartet);
+      final liste = json['bibliotheken'] as List;
+      expect(liste[0]['path'], erwartet);
+      expect(liste[0]['name'], 'Familie');
+      expect(liste[1]['path'], '/Volumes/Platte/Fotos');
+      expect(liste[1]['token'], 'x');
+    });
+
+    test('auch nach der Freigabe und im alten Format {path, token}', () async {
+      final alt = mitDaten('alt/PhotoVault');
+      final neu = ordner('neu/PhotoVault');
+      File(
+        p.join(alt.path, 'location.json'),
+      ).writeAsStringSync(jsonEncode({'path': alt.path, 'token': null}));
+
+      expect(
+        await LibraryLocation.uebernimmNachFreigabe(
+          FruehereDatenGesperrt(alt, neu),
+          alt.path,
+        ),
+        Freigabeergebnis.uebernommen,
+      );
+      final json = jsonDecode(
+        File(p.join(neu.path, 'location.json')).readAsStringSync(),
+      );
+      expect(json['path'], neu.path);
+    });
+
+    test('eine unlesbare location.json hält den Umzug nicht auf', () async {
+      final alt = mitDaten('alt/PhotoVault');
+      final neu = ordner('neu/PhotoVault');
+      File(p.join(alt.path, 'location.json')).writeAsStringSync('{kaputt');
+      final gewaehlt = await LibraryLocation.uebernimmFruehereKennung(neu, [
+        alt,
+      ]);
+      expect(gewaehlt.path, neu.path);
+      expect(
+        File(p.join(neu.path, 'location.json')).readAsStringSync(),
+        '{kaputt',
       );
     });
 

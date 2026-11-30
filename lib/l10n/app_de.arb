@@ -5913,6 +5913,15 @@
   "unerreichbarKeineBibliothek": "In diesem Ordner liegt keine Bibliothek (keine library.sqlite). Bitte den Ordner wählen, in dem die Bibliothek liegt – nicht den darüber oder darunter.",
   "fruehereTitel": "Bisherige Daten freigeben",
   "fruehereText": "Diese Fassung von Photo Vault hat eine neue Programmkennung. Deine Bibliothek, die Einstellungen und die Modelle liegen noch im Ordner der bisherigen Fassung, und das System gibt ihn erst frei, wenn du ihn einmal auswählst.\n\nDer folgende Dialog zeigt den Ordner schon. Klicke darin nichts an und bestätige direkt mit „Öffnen“. Photo Vault benennt den Ordner dann nur um: Es wird nichts kopiert und nichts gelöscht.",
+  "fruehereTextAndere": "Die Daten der bisherigen Fassung liegen noch im unten genannten Ordner, aber Photo Vault darf ihn nicht lesen. Prüfe die Zugriffsrechte des Ordners und versuche es dann erneut.",
+  "fruehereFehler": "Das hat nicht geklappt: {fehler}",
+  "@fruehereFehler": {
+    "placeholders": {
+      "fehler": {
+        "type": "String"
+      }
+    }
+  },
   "fruehereFreigeben": "Ordner freigeben …",
   "fruehereDialog": "Den angezeigten Ordner direkt mit „Öffnen“ bestätigen",
   "fruehereAndererOrdner": "Das war ein anderer Ordner. Bitte im Dialog nichts anklicken und den angezeigten Ordner direkt mit „Öffnen“ bestätigen.",

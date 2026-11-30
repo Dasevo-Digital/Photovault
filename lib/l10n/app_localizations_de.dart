@@ -9129,6 +9129,15 @@ class AppTexteDe extends AppTexte {
       'Diese Fassung von Photo Vault hat eine neue Programmkennung. Deine Bibliothek, die Einstellungen und die Modelle liegen noch im Ordner der bisherigen Fassung, und das System gibt ihn erst frei, wenn du ihn einmal auswählst.\n\nDer folgende Dialog zeigt den Ordner schon. Klicke darin nichts an und bestätige direkt mit „Öffnen“. Photo Vault benennt den Ordner dann nur um: Es wird nichts kopiert und nichts gelöscht.';
 
   @override
+  String get fruehereTextAndere =>
+      'Die Daten der bisherigen Fassung liegen noch im unten genannten Ordner, aber Photo Vault darf ihn nicht lesen. Prüfe die Zugriffsrechte des Ordners und versuche es dann erneut.';
+
+  @override
+  String fruehereFehler(String fehler) {
+    return 'Das hat nicht geklappt: $fehler';
+  }
+
+  @override
   String get fruehereFreigeben => 'Ordner freigeben …';
 
   @override

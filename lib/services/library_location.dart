@@ -506,6 +506,10 @@ class LibraryLocation {
       try {
         if (!await _siehtNachDatenAus(alt)) continue;
       } on FileSystemException {
+        // Ohne Umbenennen (MSIX-Paket) gibt es nichts zu fragen: Die
+        // Freigabe führte zum Umbenennen, und das landete im Paketbehälter,
+        // der beim Deinstallieren mitgeht. Dann bleibt es beim Fehler.
+        if (!umbenennen) rethrow;
         // Nicht einmal die Einträge lassen sich abfragen. Ob dort Daten
         // liegen, ist offen – also fragen, statt still neu zu beginnen.
         throw FruehereDatenGesperrt(alt, neu);
@@ -531,6 +535,56 @@ class LibraryLocation {
     if (await neu.exists()) await neu.delete();
     await neu.parent.create(recursive: true);
     await alt.rename(neu.path);
+    await schreibePfadeUm(neu, von: alt.path);
+  }
+
+  /// Nach dem Umbenennen: Einträge in `location.json`, die im alten
+  /// Datenordner lagen, zeigen auf den neuen.
+  ///
+  /// Die Liste speichert absolute Pfade, auch für Bibliotheken im eigenen
+  /// Datenordner – die Kopien verbundener Bibliotheken unter `verbunden/…`
+  /// (siehe [fuegeEigenenOrdnerHinzu]). Ohne das Umschreiben zeigten sie
+  /// nach dem Umzug in den alten Ordner, der nicht mehr existiert, und der
+  /// Start meldete die eigene Bibliothek als nicht erreichbar.
+  ///
+  /// Gelingt das Umschreiben nicht, bleibt die Datei, wie sie war; der
+  /// Umzug selbst ist dann trotzdem geschehen.
+  @visibleForTesting
+  static Future<void> schreibePfadeUm(
+    Directory datenordner, {
+    required String von,
+  }) async {
+    final datei = File(p.join(datenordner.path, 'location.json'));
+    try {
+      if (!await datei.exists()) return;
+      final json = jsonDecode(await datei.readAsString());
+      if (json is! Map<String, dynamic>) return;
+      var geaendert = false;
+      String? verlegt(Object? pfad) {
+        if (pfad is! String) return null;
+        if (!p.equals(pfad, von) && !p.isWithin(von, pfad)) return null;
+        geaendert = true;
+        if (p.equals(pfad, von)) return datenordner.path;
+        return p.join(datenordner.path, p.relative(pfad, from: von));
+      }
+
+      for (final schluessel in const ['aktiv', 'path']) {
+        if (verlegt(json[schluessel]) case final neu?) json[schluessel] = neu;
+      }
+      final liste = json['bibliotheken'];
+      if (liste is List) {
+        for (final eintrag in liste) {
+          if (eintrag is! Map) continue;
+          if (verlegt(eintrag['path']) case final neu?) eintrag['path'] = neu;
+        }
+      }
+      if (!geaendert) return;
+      final teil = File('${datei.path}.neu');
+      await teil.writeAsString(jsonEncode(json), flush: true);
+      await teil.rename(datei.path);
+    } catch (e) {
+      debugPrint('location.json nach dem Umzug nicht umgeschrieben: $e');
+    }
   }
 
   /// Ob die App in [ordner] wirklich lesen darf.

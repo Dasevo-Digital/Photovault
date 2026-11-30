@@ -17,10 +17,14 @@ class _Zustand extends LibraryState {
   _Zustand(this._sperre);
   final FruehereDatenGesperrt _sperre;
   int geklaert = 0;
+  Object? fehler;
   @override
   FruehereDatenGesperrt? get fruehereGesperrt => _sperre;
   @override
-  Future<void> fruehereDatenGeklaert() async => geklaert++;
+  Future<void> fruehereDatenGeklaert() async {
+    geklaert++;
+    if (fehler case final f?) throw f;
+  }
 }
 
 class _Dialog implements FolderAccess {
@@ -61,7 +65,7 @@ void main() {
     tmp.deleteSync(recursive: true);
   });
 
-  Future<_Zustand> zeige(WidgetTester tester) async {
+  Future<_Zustand> zeige(WidgetTester tester, {bool macos = true}) async {
     final zustand = _Zustand(FruehereDatenGesperrt(alt, neu));
     // Der Text ist lang; im kleinen Testfenster lägen die Knöpfe sonst
     // unterhalb des sichtbaren Bereichs.
@@ -74,7 +78,7 @@ void main() {
         localizationsDelegates: AppTexte.localizationsDelegates,
         supportedLocales: AppTexte.supportedLocales,
         theme: buildLightTheme(),
-        home: FruehereDatenScreen(library: zustand),
+        home: FruehereDatenScreen(library: zustand, macos: macos),
       ),
     );
     return zustand;
@@ -158,5 +162,33 @@ void main() {
       isA<Directory>().having((d) => d.path, 'path', neu.path),
       reason: 'der nächste Start fragt nicht wieder',
     );
+  });
+
+  testWidgets('außerhalb von macOS: kein Ordnerdialog, sondern Erneut '
+      'versuchen', (tester) async {
+    final zustand = await zeige(tester, macos: false);
+    expect(find.text('Ordner freigeben …'), findsNothing);
+    expect(find.textContaining('Prüfe die Zugriffsrechte'), findsOneWidget);
+    await tester.tap(find.text('Erneut versuchen'));
+    await tester.pump();
+    expect(zustand.geklaert, 1);
+    expect(dialog.startOrdner, isNull);
+  });
+
+  testWidgets('ein Fehler danach steht da, und die Knöpfe gehen wieder', (
+    tester,
+  ) async {
+    final zustand = await zeige(tester, macos: false);
+    zustand.fehler = StateError('kaputt');
+    await tester.tap(find.text('Erneut versuchen'));
+    await tester.pump();
+    expect(find.textContaining('Das hat nicht geklappt'), findsOneWidget);
+    final knopf = tester.widget<ButtonStyleButton>(
+      find.ancestor(
+        of: find.text('Erneut versuchen'),
+        matching: find.bySubtype<ButtonStyleButton>(),
+      ),
+    );
+    expect(knopf.onPressed, isNotNull);
   });
 }

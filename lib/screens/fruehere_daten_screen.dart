@@ -22,7 +22,14 @@ import '../theme/app_spacing.dart';
 /// Dahinter ist nichts geöffnet.
 class FruehereDatenScreen extends StatefulWidget {
   final LibraryState library;
-  const FruehereDatenScreen({super.key, required this.library});
+
+  /// Nur unter macOS hebt die Auswahl im Ordnerdialog eine Sperre auf.
+  /// Unter Linux und Windows ändert sie an den Rechten nichts; dort bietet
+  /// der Bildschirm „Erneut versuchen“ an.
+  final bool macos;
+
+  FruehereDatenScreen({super.key, required this.library, bool? macos})
+    : macos = macos ?? Platform.isMacOS;
 
   @override
   State<FruehereDatenScreen> createState() => _FruehereDatenScreenState();
@@ -31,26 +38,52 @@ class FruehereDatenScreen extends StatefulWidget {
 class _FruehereDatenScreenState extends State<FruehereDatenScreen> {
   bool _laeuft = false;
   Freigabeergebnis? _ergebnis;
+  String? _fehler;
 
-  Future<void> _freigeben(FruehereDatenGesperrt sperre) async {
-    final texte = AppTexte.of(context);
+  /// Führt [schritt] aus und gibt die Knöpfe danach in jedem Fall wieder
+  /// frei. Ein Fehler steht dann auf dem Bildschirm, statt dass der Knopf
+  /// sich endlos dreht.
+  Future<void> _lauf(Future<Freigabeergebnis?> Function() schritt) async {
     setState(() {
       _laeuft = true;
       _ergebnis = null;
+      _fehler = null;
     });
-    final ergebnis = await LibraryLocation.gibFruehereDatenFrei(
-      sperre,
-      dialogMessage: texte.fruehereDialog,
-    );
-    if (ergebnis == Freigabeergebnis.uebernommen) {
-      await widget.library.fruehereDatenGeklaert();
+    Freigabeergebnis? ergebnis;
+    String? fehler;
+    try {
+      ergebnis = await schritt();
+    } catch (e) {
+      fehler = '$e';
     }
     if (!mounted) return;
     setState(() {
       _laeuft = false;
       _ergebnis = ergebnis;
+      _fehler = fehler;
     });
   }
+
+  Future<void> _freigeben(FruehereDatenGesperrt sperre) {
+    final texte = AppTexte.of(context);
+    return _lauf(() async {
+      final ergebnis = await LibraryLocation.gibFruehereDatenFrei(
+        sperre,
+        dialogMessage: texte.fruehereDialog,
+      );
+      if (ergebnis == Freigabeergebnis.uebernommen) {
+        await widget.library.fruehereDatenGeklaert();
+      }
+      return ergebnis;
+    });
+  }
+
+  /// Außerhalb von macOS: den Start einfach wiederholen, etwa nachdem die
+  /// Rechte des Ordners geändert wurden.
+  Future<void> _erneut() => _lauf(() async {
+    await widget.library.fruehereDatenGeklaert();
+    return null;
+  });
 
   Future<void> _neuBeginnen(FruehereDatenGesperrt sperre) async {
     final texte = AppTexte.of(context);
@@ -72,13 +105,11 @@ class _FruehereDatenScreenState extends State<FruehereDatenScreen> {
       ),
     );
     if (ja != true || !mounted) return;
-    setState(() {
-      _laeuft = true;
-      _ergebnis = null;
+    await _lauf(() async {
+      await LibraryLocation.verzichteAufFruehereDaten(sperre);
+      await widget.library.fruehereDatenGeklaert();
+      return null;
     });
-    await LibraryLocation.verzichteAufFruehereDaten(sperre);
-    await widget.library.fruehereDatenGeklaert();
-    if (mounted) setState(() => _laeuft = false);
   }
 
   @override
@@ -87,11 +118,13 @@ class _FruehereDatenScreenState extends State<FruehereDatenScreen> {
     final farben = Theme.of(context).colorScheme;
     final sperre = widget.library.fruehereGesperrt;
     if (sperre == null) return const SizedBox.shrink();
-    final hinweis = switch (_ergebnis) {
-      Freigabeergebnis.andererOrdner => texte.fruehereAndererOrdner,
-      Freigabeergebnis.gescheitert => texte.fruehereGescheitert,
-      _ => null,
-    };
+    final hinweis = _fehler != null
+        ? texte.fruehereFehler(_fehler!)
+        : switch (_ergebnis) {
+            Freigabeergebnis.andererOrdner => texte.fruehereAndererOrdner,
+            Freigabeergebnis.gescheitert => texte.fruehereGescheitert,
+            _ => null,
+          };
 
     return Scaffold(
       body: Center(
@@ -116,7 +149,7 @@ class _FruehereDatenScreenState extends State<FruehereDatenScreen> {
                 ),
                 const SizedBox(height: AppSpacing.lg),
                 Text(
-                  texte.fruehereText,
+                  widget.macos ? texte.fruehereText : texte.fruehereTextAndere,
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.bodyMedium,
                 ),
@@ -154,15 +187,25 @@ class _FruehereDatenScreenState extends State<FruehereDatenScreen> {
                 ],
                 const SizedBox(height: AppSpacing.xxl),
                 FilledButton.icon(
-                  onPressed: _laeuft ? null : () => _freigeben(sperre),
+                  onPressed: _laeuft
+                      ? null
+                      : widget.macos
+                      ? () => _freigeben(sperre)
+                      : _erneut,
                   icon: _laeuft
                       ? const SizedBox(
                           width: 16,
                           height: 16,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : const Icon(Icons.folder_open_outlined),
-                  label: Text(texte.fruehereFreigeben),
+                      : Icon(
+                          widget.macos
+                              ? Icons.folder_open_outlined
+                              : Icons.refresh,
+                        ),
+                  label: Text(
+                    widget.macos ? texte.fruehereFreigeben : texte.sperreErneut,
+                  ),
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 TextButton(
