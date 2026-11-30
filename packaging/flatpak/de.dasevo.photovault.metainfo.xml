@@ -75,6 +75,15 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="3.71.0" date="2026-11-30">
+      <description>
+        <p>Copy metadata from one photo to a selection: rating, colour label, favourite, keywords, description, capture time and location, each optional, with undo.</p>
+        <p>Find rotated photos, such as scanned prints, by their faces and rotate them non-destructively; the scan workspace suggests the rotation of each print.</p>
+        <p>Show the camera's focus point in the full-screen view (Fujifilm, OM System, Canon, Sony, Panasonic, EXIF subject area).</p>
+        <p>Blur the background through a mask, import and export keyword lists in Lightroom format, and place several photos at once with a place search.</p>
+        <p>On macOS, culling on a second screen; the Mac app now has its own identifier and moves its data on first start.</p>
+      </description>
+    </release>
     <release version="3.70.0" date="2026-11-27">
       <description>
         <p>Watermarks (text or logo) in export presets, photo books and public links.</p>
