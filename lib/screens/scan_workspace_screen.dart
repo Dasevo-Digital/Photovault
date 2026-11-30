@@ -8,6 +8,8 @@ import 'package:uuid/uuid.dart';
 
 import 'package:kern/berechne.dart';
 import 'package:kern/db/database.dart';
+import 'package:kern/services/ausrichtung.dart';
+import 'package:kern/services/bild_lesen.dart';
 import '../l10n/app_localizations.dart';
 import '../services/meldungsdienst.dart';
 import '../services/scan_workspace.dart';
@@ -90,9 +92,36 @@ class _ScanWorkspaceScreenState extends State<ScanWorkspaceScreen> {
         }
         if (mounted) setState(() => _fortschritt++);
       }
+      await _erkenneDrehungen([for (final q in neu) ...q.kandidaten]);
       if (mounted) setState(() => _quellen.addAll(neu));
     } finally {
       if (mounted) setState(() => _beschaeftigt = false);
+    }
+  }
+
+  /// Trägt für jedes erkannte Bild die Drehung ein, die es aufrecht stellt
+  /// (#511) – erkannt an den Gesichtern, siehe kern/services/ausrichtung.dart.
+  /// Eine Vorgabe, keine Entscheidung: Die Drehknöpfe der Karte bleiben,
+  /// und ohne Gesicht oder ohne Modell bleibt es bei 0.
+  Future<void> _erkenneDrehungen(List<_ScanKandidat> kandidaten) async {
+    if (kandidaten.isEmpty) return;
+    final halter = widget.library.faceEngineHalter;
+    if (!halter.installiert) return;
+    final engine = await halter.leihen();
+    if (engine == null) return;
+    try {
+      for (final k in kandidaten) {
+        try {
+          final bild = await berechne(decodeImageBytes, k.vorschau);
+          if (bild == null) continue;
+          final befund = await erkenneAusrichtung(bild, engine);
+          if (befund != null) k.drehungen = befund.vierteldrehungen;
+        } catch (_) {
+          // Ohne Befund bleibt die Karte, wie sie ist.
+        }
+      }
+    } finally {
+      halter.zurueckgeben();
     }
   }
 
@@ -106,11 +135,13 @@ class _ScanWorkspaceScreenState extends State<ScanWorkspaceScreen> {
         hoehe: quelle.hoehe,
       );
       final vorschau = await berechne(_vorschau, (quelle.bytes, bereich));
+      final kandidat = _ScanKandidat(bereich, vorschau);
+      await _erkenneDrehungen([kandidat]);
       if (mounted) {
         setState(() {
           quelle.kandidaten
             ..clear()
-            ..add(_ScanKandidat(bereich, vorschau));
+            ..add(kandidat);
         });
       }
     } finally {

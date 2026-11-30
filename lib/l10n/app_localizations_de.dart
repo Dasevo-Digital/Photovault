@@ -12766,4 +12766,99 @@ class AppTexteDe extends AppTexte {
   @override
   String get viewerFokusNurOriginal =>
       'Den Fokuspunkt gibt es nur für das Original, nicht für eine bearbeitete Fassung';
+
+  @override
+  String get werkzAusrichtungTitel => 'Gedrehte Fotos finden';
+
+  @override
+  String get werkzAusrichtungText =>
+      'Findet Fotos, deren Inhalt quer oder auf dem Kopf steht, etwa eingescannte Papierbilder, und dreht die bestätigten.';
+
+  @override
+  String get ausrTitel => 'Gedrehte Fotos finden';
+
+  @override
+  String get ausrText =>
+      'Photo Vault erkennt die Lage an den Gesichtern: In einem aufrechten Foto liegen die Augen über dem Mund. Fotos ohne Gesicht bekommen deshalb keinen Vorschlag. Gedreht wird erst, wenn du bestätigst, und zwar wie in Entwickeln: Das Original bleibt unverändert.';
+
+  @override
+  String get ausrNurOhneGesichter => 'Nur Fotos ohne erkannte Gesichter';
+
+  @override
+  String get ausrNurOhneGesichterText =>
+      'Ein gedrehtes Foto fällt beim Import durch die Gesichtserkennung. Das sind weit weniger Fotos, die Suche geht schneller.';
+
+  @override
+  String get ausrSuchen => 'Suchen';
+
+  @override
+  String ausrFortschritt(int erledigt, int gesamt) {
+    return '$erledigt von $gesamt';
+  }
+
+  @override
+  String get ausrKeine => 'Keine gedrehten Fotos gefunden.';
+
+  @override
+  String ausrGefunden(int anzahl) {
+    String _temp0 = intl.Intl.pluralLogic(
+      anzahl,
+      locale: localeName,
+      other: '$anzahl Fotos stehen vermutlich verkehrt',
+      one: 'Ein Foto steht vermutlich verkehrt',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ausrUmGrad(int grad) {
+    return 'um $grad° im Uhrzeigersinn drehen';
+  }
+
+  @override
+  String ausrDrehen(int anzahl) {
+    String _temp0 = intl.Intl.pluralLogic(
+      anzahl,
+      locale: localeName,
+      other: '$anzahl Fotos drehen',
+      one: 'Ein Foto drehen',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get ausrDrehenHinweis =>
+      'Fotos, die schon in Entwickeln bearbeitet wurden, sind nicht dabei; sie drehst du dort.';
+
+  @override
+  String ausrGedreht(int anzahl) {
+    String _temp0 = intl.Intl.pluralLogic(
+      anzahl,
+      locale: localeName,
+      other: '$anzahl Fotos gedreht.',
+      one: 'Ein Foto gedreht.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ausrGedrehtMitFehlern(int gedreht, int fehler) {
+    String _temp0 = intl.Intl.pluralLogic(
+      gedreht,
+      locale: localeName,
+      other: '$gedreht Fotos gedreht',
+      one: 'Ein Foto gedreht',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      fehler,
+      locale: localeName,
+      other: '$fehler gingen nicht',
+      one: 'eins ging nicht',
+    );
+    return '$_temp0, $_temp1.';
+  }
+
+  @override
+  String get ausrKeinModell =>
+      'Dafür braucht es die Gesichtserkennung. Lade sie unter Einstellungen → Modelle.';
 }

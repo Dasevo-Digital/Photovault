@@ -36,6 +36,7 @@ import 'datierung_screen.dart';
 import 'aufnahmedaten_screen.dart';
 import '../services/meldungsdienst.dart';
 import '../widgets/stichwortliste_karten.dart';
+import 'ausrichtung_screen.dart';
 import '../widgets/pin_dialogs.dart';
 
 /// Eigenständiger Bereich für Werkzeuge, die nicht Teil des normalen
@@ -555,6 +556,20 @@ class _ToolsScreenState extends State<ToolsScreen> {
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute(
                       builder: (_) => StaubsucheScreen(library: widget.library),
+                    ),
+                  ),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.screen_rotation_alt_outlined),
+                  title: Text(t.werkzAusrichtungTitel),
+                  subtitle: Text(t.werkzAusrichtungText),
+                  isThreeLine: true,
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) =>
+                          AusrichtungScreen(library: widget.library),
                     ),
                   ),
                 ),

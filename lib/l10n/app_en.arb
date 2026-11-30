@@ -6164,5 +6164,21 @@
   "viewerFokusVerbergen": "Hide focus point",
   "viewerFokusQuelle": "Focus point from {quelle}",
   "viewerKeinFokus": "The file contains no focus point",
-  "viewerFokusNurOriginal": "The focus point exists only for the original, not for an edited version"
+  "viewerFokusNurOriginal": "The focus point exists only for the original, not for an edited version",
+  "werkzAusrichtungTitel": "Find rotated photos",
+  "werkzAusrichtungText": "Finds photos whose content is sideways or upside down, such as scanned prints, and rotates the ones you confirm.",
+  "ausrTitel": "Find rotated photos",
+  "ausrText": "Photo Vault recognizes the orientation from faces: in an upright photo the eyes are above the mouth. Photos without a face therefore get no suggestion. Nothing is rotated until you confirm, and it works like Develop: the original stays unchanged.",
+  "ausrNurOhneGesichter": "Only photos without detected faces",
+  "ausrNurOhneGesichterText": "A rotated photo slips through face detection on import. These are far fewer photos, so the search is faster.",
+  "ausrSuchen": "Search",
+  "ausrFortschritt": "{erledigt} of {gesamt}",
+  "ausrKeine": "No rotated photos found.",
+  "ausrGefunden": "{anzahl, plural, =1{One photo is probably the wrong way round} other{{anzahl} photos are probably the wrong way round}}",
+  "ausrUmGrad": "rotate {grad}° clockwise",
+  "ausrDrehen": "{anzahl, plural, =1{Rotate one photo} other{Rotate {anzahl} photos}}",
+  "ausrDrehenHinweis": "Photos already edited in Develop are not included; rotate them there.",
+  "ausrGedreht": "{anzahl, plural, =1{One photo rotated.} other{{anzahl} photos rotated.}}",
+  "ausrGedrehtMitFehlern": "{gedreht, plural, =1{One photo rotated} other{{gedreht} photos rotated}}, {fehler, plural, =1{one failed} other{{fehler} failed}}.",
+  "ausrKeinModell": "This needs face detection. Download it under Settings → Models."
 }

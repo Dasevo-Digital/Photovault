@@ -19221,6 +19221,102 @@ abstract class AppTexte {
   /// In de, this message translates to:
   /// **'Den Fokuspunkt gibt es nur für das Original, nicht für eine bearbeitete Fassung'**
   String get viewerFokusNurOriginal;
+
+  /// No description provided for @werkzAusrichtungTitel.
+  ///
+  /// In de, this message translates to:
+  /// **'Gedrehte Fotos finden'**
+  String get werkzAusrichtungTitel;
+
+  /// No description provided for @werkzAusrichtungText.
+  ///
+  /// In de, this message translates to:
+  /// **'Findet Fotos, deren Inhalt quer oder auf dem Kopf steht, etwa eingescannte Papierbilder, und dreht die bestätigten.'**
+  String get werkzAusrichtungText;
+
+  /// No description provided for @ausrTitel.
+  ///
+  /// In de, this message translates to:
+  /// **'Gedrehte Fotos finden'**
+  String get ausrTitel;
+
+  /// No description provided for @ausrText.
+  ///
+  /// In de, this message translates to:
+  /// **'Photo Vault erkennt die Lage an den Gesichtern: In einem aufrechten Foto liegen die Augen über dem Mund. Fotos ohne Gesicht bekommen deshalb keinen Vorschlag. Gedreht wird erst, wenn du bestätigst, und zwar wie in Entwickeln: Das Original bleibt unverändert.'**
+  String get ausrText;
+
+  /// No description provided for @ausrNurOhneGesichter.
+  ///
+  /// In de, this message translates to:
+  /// **'Nur Fotos ohne erkannte Gesichter'**
+  String get ausrNurOhneGesichter;
+
+  /// No description provided for @ausrNurOhneGesichterText.
+  ///
+  /// In de, this message translates to:
+  /// **'Ein gedrehtes Foto fällt beim Import durch die Gesichtserkennung. Das sind weit weniger Fotos, die Suche geht schneller.'**
+  String get ausrNurOhneGesichterText;
+
+  /// No description provided for @ausrSuchen.
+  ///
+  /// In de, this message translates to:
+  /// **'Suchen'**
+  String get ausrSuchen;
+
+  /// No description provided for @ausrFortschritt.
+  ///
+  /// In de, this message translates to:
+  /// **'{erledigt} von {gesamt}'**
+  String ausrFortschritt(int erledigt, int gesamt);
+
+  /// No description provided for @ausrKeine.
+  ///
+  /// In de, this message translates to:
+  /// **'Keine gedrehten Fotos gefunden.'**
+  String get ausrKeine;
+
+  /// No description provided for @ausrGefunden.
+  ///
+  /// In de, this message translates to:
+  /// **'{anzahl, plural, =1{Ein Foto steht vermutlich verkehrt} other{{anzahl} Fotos stehen vermutlich verkehrt}}'**
+  String ausrGefunden(int anzahl);
+
+  /// No description provided for @ausrUmGrad.
+  ///
+  /// In de, this message translates to:
+  /// **'um {grad}° im Uhrzeigersinn drehen'**
+  String ausrUmGrad(int grad);
+
+  /// No description provided for @ausrDrehen.
+  ///
+  /// In de, this message translates to:
+  /// **'{anzahl, plural, =1{Ein Foto drehen} other{{anzahl} Fotos drehen}}'**
+  String ausrDrehen(int anzahl);
+
+  /// No description provided for @ausrDrehenHinweis.
+  ///
+  /// In de, this message translates to:
+  /// **'Fotos, die schon in Entwickeln bearbeitet wurden, sind nicht dabei; sie drehst du dort.'**
+  String get ausrDrehenHinweis;
+
+  /// No description provided for @ausrGedreht.
+  ///
+  /// In de, this message translates to:
+  /// **'{anzahl, plural, =1{Ein Foto gedreht.} other{{anzahl} Fotos gedreht.}}'**
+  String ausrGedreht(int anzahl);
+
+  /// No description provided for @ausrGedrehtMitFehlern.
+  ///
+  /// In de, this message translates to:
+  /// **'{gedreht, plural, =1{Ein Foto gedreht} other{{gedreht} Fotos gedreht}}, {fehler, plural, =1{eins ging nicht} other{{fehler} gingen nicht}}.'**
+  String ausrGedrehtMitFehlern(int gedreht, int fehler);
+
+  /// No description provided for @ausrKeinModell.
+  ///
+  /// In de, this message translates to:
+  /// **'Dafür braucht es die Gesichtserkennung. Lade sie unter Einstellungen → Modelle.'**
+  String get ausrKeinModell;
 }
 
 class _AppTexteDelegate extends LocalizationsDelegate<AppTexte> {

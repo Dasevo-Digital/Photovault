@@ -12690,4 +12690,99 @@ class AppTexteEn extends AppTexte {
   @override
   String get viewerFokusNurOriginal =>
       'The focus point exists only for the original, not for an edited version';
+
+  @override
+  String get werkzAusrichtungTitel => 'Find rotated photos';
+
+  @override
+  String get werkzAusrichtungText =>
+      'Finds photos whose content is sideways or upside down, such as scanned prints, and rotates the ones you confirm.';
+
+  @override
+  String get ausrTitel => 'Find rotated photos';
+
+  @override
+  String get ausrText =>
+      'Photo Vault recognizes the orientation from faces: in an upright photo the eyes are above the mouth. Photos without a face therefore get no suggestion. Nothing is rotated until you confirm, and it works like Develop: the original stays unchanged.';
+
+  @override
+  String get ausrNurOhneGesichter => 'Only photos without detected faces';
+
+  @override
+  String get ausrNurOhneGesichterText =>
+      'A rotated photo slips through face detection on import. These are far fewer photos, so the search is faster.';
+
+  @override
+  String get ausrSuchen => 'Search';
+
+  @override
+  String ausrFortschritt(int erledigt, int gesamt) {
+    return '$erledigt of $gesamt';
+  }
+
+  @override
+  String get ausrKeine => 'No rotated photos found.';
+
+  @override
+  String ausrGefunden(int anzahl) {
+    String _temp0 = intl.Intl.pluralLogic(
+      anzahl,
+      locale: localeName,
+      other: '$anzahl photos are probably the wrong way round',
+      one: 'One photo is probably the wrong way round',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ausrUmGrad(int grad) {
+    return 'rotate $grad° clockwise';
+  }
+
+  @override
+  String ausrDrehen(int anzahl) {
+    String _temp0 = intl.Intl.pluralLogic(
+      anzahl,
+      locale: localeName,
+      other: 'Rotate $anzahl photos',
+      one: 'Rotate one photo',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get ausrDrehenHinweis =>
+      'Photos already edited in Develop are not included; rotate them there.';
+
+  @override
+  String ausrGedreht(int anzahl) {
+    String _temp0 = intl.Intl.pluralLogic(
+      anzahl,
+      locale: localeName,
+      other: '$anzahl photos rotated.',
+      one: 'One photo rotated.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ausrGedrehtMitFehlern(int gedreht, int fehler) {
+    String _temp0 = intl.Intl.pluralLogic(
+      gedreht,
+      locale: localeName,
+      other: '$gedreht photos rotated',
+      one: 'One photo rotated',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      fehler,
+      locale: localeName,
+      other: '$fehler failed',
+      one: 'one failed',
+    );
+    return '$_temp0, $_temp1.';
+  }
+
+  @override
+  String get ausrKeinModell =>
+      'This needs face detection. Download it under Settings → Models.';
 }

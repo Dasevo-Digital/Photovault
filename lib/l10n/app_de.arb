@@ -8245,5 +8245,69 @@
     }
   },
   "viewerKeinFokus": "Die Datei enthält keinen Fokuspunkt",
-  "viewerFokusNurOriginal": "Den Fokuspunkt gibt es nur für das Original, nicht für eine bearbeitete Fassung"
+  "viewerFokusNurOriginal": "Den Fokuspunkt gibt es nur für das Original, nicht für eine bearbeitete Fassung",
+  "werkzAusrichtungTitel": "Gedrehte Fotos finden",
+  "werkzAusrichtungText": "Findet Fotos, deren Inhalt quer oder auf dem Kopf steht, etwa eingescannte Papierbilder, und dreht die bestätigten.",
+  "ausrTitel": "Gedrehte Fotos finden",
+  "ausrText": "Photo Vault erkennt die Lage an den Gesichtern: In einem aufrechten Foto liegen die Augen über dem Mund. Fotos ohne Gesicht bekommen deshalb keinen Vorschlag. Gedreht wird erst, wenn du bestätigst, und zwar wie in Entwickeln: Das Original bleibt unverändert.",
+  "ausrNurOhneGesichter": "Nur Fotos ohne erkannte Gesichter",
+  "ausrNurOhneGesichterText": "Ein gedrehtes Foto fällt beim Import durch die Gesichtserkennung. Das sind weit weniger Fotos, die Suche geht schneller.",
+  "ausrSuchen": "Suchen",
+  "ausrFortschritt": "{erledigt} von {gesamt}",
+  "@ausrFortschritt": {
+    "placeholders": {
+      "erledigt": {
+        "type": "int"
+      },
+      "gesamt": {
+        "type": "int"
+      }
+    }
+  },
+  "ausrKeine": "Keine gedrehten Fotos gefunden.",
+  "ausrGefunden": "{anzahl, plural, =1{Ein Foto steht vermutlich verkehrt} other{{anzahl} Fotos stehen vermutlich verkehrt}}",
+  "@ausrGefunden": {
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      }
+    }
+  },
+  "ausrUmGrad": "um {grad}° im Uhrzeigersinn drehen",
+  "@ausrUmGrad": {
+    "placeholders": {
+      "grad": {
+        "type": "int"
+      }
+    }
+  },
+  "ausrDrehen": "{anzahl, plural, =1{Ein Foto drehen} other{{anzahl} Fotos drehen}}",
+  "@ausrDrehen": {
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      }
+    }
+  },
+  "ausrDrehenHinweis": "Fotos, die schon in Entwickeln bearbeitet wurden, sind nicht dabei; sie drehst du dort.",
+  "ausrGedreht": "{anzahl, plural, =1{Ein Foto gedreht.} other{{anzahl} Fotos gedreht.}}",
+  "@ausrGedreht": {
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      }
+    }
+  },
+  "ausrGedrehtMitFehlern": "{gedreht, plural, =1{Ein Foto gedreht} other{{gedreht} Fotos gedreht}}, {fehler, plural, =1{eins ging nicht} other{{fehler} gingen nicht}}.",
+  "@ausrGedrehtMitFehlern": {
+    "placeholders": {
+      "gedreht": {
+        "type": "int"
+      },
+      "fehler": {
+        "type": "int"
+      }
+    }
+  },
+  "ausrKeinModell": "Dafür braucht es die Gesichtserkennung. Lade sie unter Einstellungen → Modelle."
 }

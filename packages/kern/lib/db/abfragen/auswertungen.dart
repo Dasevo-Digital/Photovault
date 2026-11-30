@@ -253,6 +253,39 @@ extension AuswertungsAbfragen on AppDatabase {
   /// Ablehnung (Papierkorb) erhalten hat, verschwindet es automatisch aus
   /// dieser Liste. Neueste zuerst, da frisch importierte Fotos der
   /// Hauptanwendungsfall sind.
+  /// Fotos für die Suche nach gedrehten Aufnahmen (#511): offen, im
+  /// Original gezeigt (nicht entwickelt, restauriert oder zugeschnitten –
+  /// dort ist schon eine Fassung angelegt, die gedreht werden müsste) und
+  /// keine Hälfte eines Formatstapels. Mit [nurOhneGesichter] nur die, in
+  /// denen die Erkennung beim Import keins fand – genau das passiert bei
+  /// einem gedrehten Foto, und es sind weit weniger.
+  Future<List<AssetData>> kandidatenFuerAusrichtung({
+    required bool nurOhneGesichter,
+  }) {
+    final abfrage = select(assets)
+      ..where(
+        (t) =>
+            t.type.equals('IMAGE') &
+            t.isTrashed.equals(false) &
+            t.isLocked.equals(false) &
+            t.developedRelativePath.isNull() &
+            t.restoredRelativePath.isNull() &
+            t.trimmedRelativePath.isNull() &
+            (t.stackId.isNull() |
+                t.isStackCover.equals(true) |
+                t.stackId.like('$formatstapelPraefix%').not()),
+      )
+      ..orderBy([(t) => OrderingTerm.desc(t.fileCreatedAt)]);
+    if (nurOhneGesichter) {
+      abfrage.where(
+        (t) => notExistsQuery(
+          select(faces)..where((f) => f.assetId.equalsExp(t.id)),
+        ),
+      );
+    }
+    return abfrage.get();
+  }
+
   Future<List<AssetData>> assetsForCulling({int limit = 500}) =>
       (select(assets)
             ..where(
