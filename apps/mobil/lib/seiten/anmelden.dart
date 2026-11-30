@@ -65,6 +65,12 @@ class _AnmeldenState extends State<Anmelden> {
   var _arbeitet = false;
   String? _fehler;
 
+  /// Der technische Grund zu [_fehler], klein darunter – für die
+  /// Fehlersuche. „Unter dieser Adresse antwortet kein Server.“ allein sagte
+  /// nicht, ob der Name nicht aufgelöst wurde, das Zertifikat nicht passte
+  /// oder ein grosser Download abriss.
+  String? _grund;
+
   /// Ob der Server gemeldet hat, dass er noch kein Konto hat – sonst ist
   /// das erste Konto ein Versuch (siehe [_neuerServer]).
   var _erstesSicher = true;
@@ -95,13 +101,16 @@ class _AnmeldenState extends State<Anmelden> {
     setState(() {
       _arbeitet = true;
       _fehler = null;
+      _grund = null;
     });
     try {
       await arbeit();
-    } on KeineVerbindung {
+    } on KeineVerbindung catch (e) {
       _fehler = t.anmeldenNichtErreichbar;
-    } on Serverfehler {
+      _grund = technischerGrund(e);
+    } on Serverfehler catch (e) {
       _fehler = t.anmeldenKeinServer;
+      _grund = technischerGrund(e);
     } catch (e) {
       // Sonst bliebe die Seite ohne Meldung im letzten Schritt stehen.
       _fehler = fehlertext(t, e);
@@ -306,6 +315,7 @@ class _AnmeldenState extends State<Anmelden> {
     _vorgang = null;
     _einrichten = null;
     _fehler = null;
+    _grund = null;
     _schritt = _Schritt.eingabe;
   });
 
@@ -325,8 +335,19 @@ class _AnmeldenState extends State<Anmelden> {
                 _fehler!,
                 style: TextStyle(color: Theme.of(context).colorScheme.error),
               ),
+              if (_grund != null) ...[
+                const SizedBox(height: 6),
+                SelectableText(
+                  t.fehlerTechnisch(_grund!),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
             ],
-            if (_arbeitet) ...[
+            // Beim Holen der Bibliothek zeigt der Schritt selbst, wie weit
+            // es ist.
+            if (_arbeitet && _schritt != _Schritt.laden) ...[
               const SizedBox(height: 12),
               const LinearProgressIndicator(),
             ],
@@ -415,6 +436,7 @@ class _AnmeldenState extends State<Anmelden> {
             : () => setState(() {
                 _passwort2.clear();
                 _fehler = null;
+                _grund = null;
                 _schritt = _Schritt.eingabe;
               }),
         child: Text(t.abbrechen),
@@ -488,6 +510,43 @@ class _AnmeldenState extends State<Anmelden> {
     ],
     _Schritt.laden => [
       Text(t.anmeldenLaedt, textAlign: TextAlign.center),
+      ValueListenableBuilder(
+        valueListenable: widget.sitzung.abzug,
+        // Nach dem Stand, nicht nach [_arbeitet]: Das Holen beginnt in der
+        // Arbeit der Anmeldung (_verarbeite → _hole), und deren Ende setzt
+        // [_arbeitet] zurück, während das Holen noch läuft. Deshalb fehlte
+        // hier bisher sogar der Balken.
+        builder: (context, stand, _) {
+          if (stand == null) return const SizedBox.shrink();
+          final gesamt = stand.gesamt;
+          final mb = (stand.erhalten / 1000000).round();
+          return Padding(
+            padding: const EdgeInsets.only(top: 16),
+            child: Column(
+              children: [
+                LinearProgressIndicator(
+                  value: gesamt == null || gesamt == 0
+                      ? null
+                      : stand.erhalten / gesamt,
+                ),
+                const SizedBox(height: 8),
+                if (stand.erhalten > 0)
+                  Text(
+                    gesamt == null
+                        ? t.anmeldenLaedtMb(mb)
+                        : t.anmeldenLaedtMbVon(mb, (gesamt / 1000000).round()),
+                    textAlign: TextAlign.center,
+                  ),
+                if (stand.versuch > 1)
+                  Text(
+                    t.anmeldenNeuerVersuch(stand.versuch, stand.von),
+                    textAlign: TextAlign.center,
+                  ),
+              ],
+            ),
+          );
+        },
+      ),
       if (_fehler != null && !_arbeitet) ...[
         const SizedBox(height: 20),
         FilledButton(onPressed: _hole, child: Text(t.startfehlerErneut)),

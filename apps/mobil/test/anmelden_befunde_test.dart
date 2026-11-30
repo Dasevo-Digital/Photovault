@@ -1,5 +1,6 @@
 // Anmeldung: behobene Befunde aus dem Prüfkatalog der Handy-App (MOB,
 // Issue #418): je Befund ein Test, der ohne die Korrektur scheitert.
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -81,6 +82,31 @@ class _ScheiterndeSitzung extends Sitzung {
   }) async {
     versuche++;
     if (versuche == 1) throw KeineVerbindung('Verbindung abgerissen');
+  }
+}
+
+/// Holt die Bibliothek langsam, meldet den Stand und reisst dann ab.
+class _LangsameSitzung extends Sitzung {
+  final weiter = Completer<void>();
+
+  @override
+  Future<void> verbinde({
+    required Uri server,
+    required String konto,
+    required String geraet,
+    required String token,
+  }) async {
+    abzug.value = (
+      erhalten: 52 * 1000 * 1000,
+      gesamt: 105 * 1000 * 1000,
+      versuch: 2,
+      von: 3,
+    );
+    await weiter.future;
+    abzug.value = null;
+    throw KeineVerbindung(
+      TimeoutException('Download stockt', const Duration(seconds: 60)),
+    );
   }
 }
 
@@ -180,5 +206,47 @@ void main() {
     expect(find.text(t.anmeldenErstesNurHeimnetz), findsOneWidget);
     expect(find.textContaining('fehler'), findsNothing, reason: 'kein JSON');
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Build 62: beim Holen der Bibliothek steht, wie weit es ist '
+      'und der wievielte Versuch; reisst es ab, auch der technische Grund', (
+    tester,
+  ) async {
+    final sitzung = _LangsameSitzung();
+    final t = await _anmeldeseite(
+      tester,
+      sitzung,
+      MockClient((r) async => _photoVault(r)),
+    );
+    await tester.tap(find.widgetWithText(FilledButton, t.anmeldenAnmelden));
+    // Anmeldung und Zustand laufen über den nachgestellten Server; erst
+    // danach beginnt das Holen.
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 10));
+      if (find.text(t.anmeldenLaedtMbVon(52, 105)).evaluate().isNotEmpty) {
+        break;
+      }
+    }
+    expect(find.text(t.anmeldenLaedt), findsOneWidget);
+    expect(find.text(t.anmeldenLaedtMbVon(52, 105)), findsOneWidget);
+    expect(find.text(t.anmeldenNeuerVersuch(2, 3)), findsOneWidget);
+    final balken = tester.widget<LinearProgressIndicator>(
+      find.byType(LinearProgressIndicator),
+    );
+    expect(balken.value, closeTo(52 / 105, 0.001));
+
+    sitzung.weiter.complete();
+    await tester.pumpAndSettle();
+    expect(find.text(t.anmeldenNichtErreichbar), findsOneWidget);
+    expect(
+      find.text(
+        t.fehlerTechnisch(
+          'TimeoutException after 0:01:00.000000: Download stockt',
+        ),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text(t.anmeldenLaedtMbVon(52, 105)), findsNothing);
+    expect(find.text(t.startfehlerErneut), findsOneWidget);
   });
 }

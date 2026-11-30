@@ -117,6 +117,44 @@
   "anmeldenCodesTitel": "Recovery codes",
   "anmeldenCodesText": "Each code works once if the phone with the authenticator app is missing. Store them safely now – they will not be shown again.",
   "anmeldenLaedt": "Loading the library from the server …",
+  "anmeldenLaedtMb": "{mb} MB received",
+  "@anmeldenLaedtMb": {
+    "placeholders": {
+      "mb": {
+        "type": "int"
+      }
+    }
+  },
+  "anmeldenLaedtMbVon": "{mb} of {gesamt} MB",
+  "@anmeldenLaedtMbVon": {
+    "placeholders": {
+      "mb": {
+        "type": "int"
+      },
+      "gesamt": {
+        "type": "int"
+      }
+    }
+  },
+  "anmeldenNeuerVersuch": "Connection lost – trying again ({versuch} of {von})",
+  "@anmeldenNeuerVersuch": {
+    "placeholders": {
+      "versuch": {
+        "type": "int"
+      },
+      "von": {
+        "type": "int"
+      }
+    }
+  },
+  "fehlerTechnisch": "Technical reason: {grund}",
+  "@fehlerTechnisch": {
+    "placeholders": {
+      "grund": {
+        "type": "String"
+      }
+    }
+  },
   "anmeldenErstesTitel": "Create the first account",
   "anmeldenErstesText": "This server has no account yet. The first one will be created with the name “{name}” and the password you just entered. It becomes the administrator and can add more accounts later.",
   "@anmeldenErstesText": {

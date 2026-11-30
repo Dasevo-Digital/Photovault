@@ -225,9 +225,41 @@ class Abgleich {
 
   /// Lädt die Bibliothek vom Server nach [ziel] und bereitet sie als Kopie
   /// vor. Gibt den Stand zurück, ab dem sie dem Server folgt.
-  static Future<int> holeAbzug(Serververbindung v, File ziel) async {
+  ///
+  /// **Mehrere Versuche.** Die Kopie ist schnell 100 MB gross, und über das
+  /// WLAN eines Telefons reisst so ein Download leichter ab als die kleinen
+  /// Anfragen davor; das erste Gerät, das die Handy-App über TestFlight neu
+  /// anlegte, scheiterte genau hier. Ein abgerissener Download
+  /// ([KeineVerbindung]) und ein belegter Server (503, `pv_abzug_belegt`)
+  /// werden deshalb nach [pausen] wiederholt, von vorn – der Server legt
+  /// jedes Mal eine frische Kopie an. Erst wenn alle scheitern, kommt der
+  /// letzte Fehler zurück. [neuerVersuch] erfährt, der wievielte gleich
+  /// beginnt, [fortschritt] die empfangenen und gesamten Bytes.
+  static Future<int> holeAbzug(
+    Serververbindung v,
+    File ziel, {
+    void Function(int erhalten, int? gesamt)? fortschritt,
+    void Function(int versuch, int von)? neuerVersuch,
+    List<Duration> pausen = const [Duration(seconds: 2), Duration(seconds: 5)],
+  }) async {
     final teil = File('${ziel.path}.abzug');
-    await v.ladeHerunter('api/v1/abgleich/abzug', teil);
+    final von = pausen.length + 1;
+    for (var versuch = 1; ; versuch++) {
+      try {
+        await v.ladeHerunter(
+          'api/v1/abgleich/abzug',
+          teil,
+          fortschritt: fortschritt,
+        );
+        break;
+      } on Object catch (e) {
+        final wiederholbar =
+            e is KeineVerbindung || (e is Serverfehler && e.status == 503);
+        if (!wiederholbar || versuch >= von) rethrow;
+        await Future<void>.delayed(pausen[versuch - 1]);
+        neuerVersuch?.call(versuch + 1, von);
+      }
+    }
     final db = roh.sqlite3.open(teil.path);
     final int stand;
     try {

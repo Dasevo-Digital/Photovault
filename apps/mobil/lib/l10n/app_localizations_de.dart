@@ -358,6 +358,26 @@ class AppTexteDe extends AppTexte {
   String get anmeldenLaedt => 'Die Bibliothek kommt vom Server …';
 
   @override
+  String anmeldenLaedtMb(int mb) {
+    return '$mb MB empfangen';
+  }
+
+  @override
+  String anmeldenLaedtMbVon(int mb, int gesamt) {
+    return '$mb von $gesamt MB';
+  }
+
+  @override
+  String anmeldenNeuerVersuch(int versuch, int von) {
+    return 'Verbindung abgerissen – neuer Versuch ($versuch von $von)';
+  }
+
+  @override
+  String fehlerTechnisch(String grund) {
+    return 'Technischer Grund: $grund';
+  }
+
+  @override
   String get anmeldenErstesTitel => 'Erstes Konto anlegen';
 
   @override

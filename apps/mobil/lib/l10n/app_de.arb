@@ -163,6 +163,44 @@
   "anmeldenCodesTitel": "Wiederherstellungscodes",
   "anmeldenCodesText": "Jeder Code gilt einmal, wenn das Telefon mit der Authenticator-App fehlt. Jetzt sicher aufbewahren – sie werden nicht noch einmal gezeigt.",
   "anmeldenLaedt": "Die Bibliothek kommt vom Server …",
+  "anmeldenLaedtMb": "{mb} MB empfangen",
+  "@anmeldenLaedtMb": {
+    "placeholders": {
+      "mb": {
+        "type": "int"
+      }
+    }
+  },
+  "anmeldenLaedtMbVon": "{mb} von {gesamt} MB",
+  "@anmeldenLaedtMbVon": {
+    "placeholders": {
+      "mb": {
+        "type": "int"
+      },
+      "gesamt": {
+        "type": "int"
+      }
+    }
+  },
+  "anmeldenNeuerVersuch": "Verbindung abgerissen – neuer Versuch ({versuch} von {von})",
+  "@anmeldenNeuerVersuch": {
+    "placeholders": {
+      "versuch": {
+        "type": "int"
+      },
+      "von": {
+        "type": "int"
+      }
+    }
+  },
+  "fehlerTechnisch": "Technischer Grund: {grund}",
+  "@fehlerTechnisch": {
+    "placeholders": {
+      "grund": {
+        "type": "String"
+      }
+    }
+  },
   "anmeldenErstesTitel": "Erstes Konto anlegen",
   "anmeldenErstesText": "Dieser Server hat noch kein Konto. Mit dem Namen „{name}“ und dem Passwort von eben wird das erste angelegt. Es wird Verwalter und kann später weitere Konten anlegen.",
   "@anmeldenErstesText": {

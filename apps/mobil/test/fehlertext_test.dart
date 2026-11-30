@@ -1,5 +1,6 @@
 // Rohe Fehlertexte in der Oberfläche (Prüfkatalog MOB, Issue #418): statt
 // „KeineVerbindung(…)“ oder dem JSON-Körper eine verständliche Meldung.
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -78,4 +79,27 @@ void main() {
     expect(find.text(t.fehlerOhneServer), findsOneWidget);
     expect(find.textContaining('KeineVerbindung'), findsNothing);
   });
+
+  test(
+    'der technische Grund steht in einer Zeile, nur für Netz und Server',
+    () {
+      expect(
+        technischerGrund(
+          KeineVerbindung(
+            TimeoutException('Download stockt', const Duration(seconds: 60)),
+          ),
+        ),
+        'TimeoutException after 0:01:00.000000: Download stockt',
+      );
+      expect(
+        technischerGrund(Serverfehler(503, '{"fehler":\n "pv_abzug_belegt"}')),
+        'HTTP 503 {"fehler": "pv_abzug_belegt"}',
+      );
+      expect(technischerGrund(Serverfehler(502, '  ')), 'HTTP 502');
+      expect(technischerGrund(StateError('x')), isNull);
+      final lang = technischerGrund(KeineVerbindung('a' * 500))!;
+      expect(lang.length, 300);
+      expect(lang, endsWith('…'));
+    },
+  );
 }

@@ -158,7 +158,15 @@ class Serververbindung {
   /// Platz, damit nie eine halbe Datei als ganze dasteht. Stockt der Inhalt
   /// länger als [downloadStille], bricht der Download ab und lässt nichts
   /// liegen (#391); ein neuer Versuch holt die Datei von vorn.
-  Future<void> ladeHerunter(String pfad, File ziel) async {
+  ///
+  /// [fortschritt] bekommt die empfangenen Bytes und, wenn der Server sie
+  /// nennt, die gesamten. Kommen weniger an, als der Server angekündigt
+  /// hat, ist das ein Abbruch ([KeineVerbindung]) und keine fertige Datei.
+  Future<void> ladeHerunter(
+    String pfad,
+    File ziel, {
+    void Function(int erhalten, int? gesamt)? fortschritt,
+  }) async {
     final abbruch = Completer<void>();
     void brichAb() {
       if (!abbruch.isCompleted) abbruch.complete();
@@ -208,9 +216,29 @@ class Serververbindung {
     }
     final teil = File('${ziel.path}.teil');
     final aus = teil.openWrite();
+    final gesamt = r.contentLength;
+    var erhalten = 0;
     try {
-      await inhalt.pipe(aus);
+      // Über addStream wie zuvor pipe: Die Platte bremst das Netz, statt
+      // dass 100 MB im Speicher auf das Schreiben warten.
+      await aus.addStream(
+        inhalt.map((stueck) {
+          erhalten += stueck.length;
+          fortschritt?.call(erhalten, gesamt);
+          return stueck;
+        }),
+      );
+      await aus.close();
+      if (gesamt != null && erhalten != gesamt) {
+        throw StateError('unvollständig: $erhalten von $gesamt Bytes');
+      }
     } catch (e) {
+      try {
+        await aus.close();
+      } on Object {
+        // Schon geschlossen oder nicht zu schliessen; gemeldet wird der
+        // Abbruch.
+      }
       brichAb();
       try {
         if (await teil.exists()) await teil.delete();

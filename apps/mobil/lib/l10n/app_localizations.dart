@@ -655,6 +655,30 @@ abstract class AppTexte {
   /// **'Die Bibliothek kommt vom Server …'**
   String get anmeldenLaedt;
 
+  /// No description provided for @anmeldenLaedtMb.
+  ///
+  /// In de, this message translates to:
+  /// **'{mb} MB empfangen'**
+  String anmeldenLaedtMb(int mb);
+
+  /// No description provided for @anmeldenLaedtMbVon.
+  ///
+  /// In de, this message translates to:
+  /// **'{mb} von {gesamt} MB'**
+  String anmeldenLaedtMbVon(int mb, int gesamt);
+
+  /// No description provided for @anmeldenNeuerVersuch.
+  ///
+  /// In de, this message translates to:
+  /// **'Verbindung abgerissen – neuer Versuch ({versuch} von {von})'**
+  String anmeldenNeuerVersuch(int versuch, int von);
+
+  /// No description provided for @fehlerTechnisch.
+  ///
+  /// In de, this message translates to:
+  /// **'Technischer Grund: {grund}'**
+  String fehlerTechnisch(String grund);
+
   /// No description provided for @anmeldenErstesTitel.
   ///
   /// In de, this message translates to:

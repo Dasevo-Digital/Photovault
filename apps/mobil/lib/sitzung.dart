@@ -105,6 +105,14 @@ class Sitzung extends ChangeNotifier {
     kammerErinnerung.value = d.faelligeErinnerung();
   }
 
+  /// Wie weit das Holen der Bibliothek beim Anmelden ist ([verbinde]):
+  /// empfangene und gesamte Bytes und der wievielte Versuch. `null`, wenn
+  /// gerade nichts geholt wird. Die Kopie ist schnell 100 MB gross; ohne
+  /// Anzeige sah man minutenlang nur „Die Bibliothek kommt vom Server …“
+  /// und wusste nicht, ob überhaupt etwas ankommt.
+  final abzug =
+      ValueNotifier<({int erhalten, int? gesamt, int versuch, int von})?>(null);
+
   /// Zählt hoch, wenn der Server Änderungen abgelehnt hat (#340): Sie sind
   /// dann hier schon zurückgedreht, und ohne Hinweis wären sie einfach weg.
   final neueFaelle = ValueNotifier<int>(0);
@@ -193,10 +201,37 @@ class Sitzung extends ChangeNotifier {
     }
     await ordner.create(recursive: true);
     final s = Serververbindung(server, token);
+    abzug.value = (erhalten: 0, gesamt: null, versuch: 1, von: 1);
     try {
-      await Abgleich.holeAbzug(s, File(p.join(ordner.path, 'library.sqlite')));
+      await Abgleich.holeAbzug(
+        s,
+        File(p.join(ordner.path, 'library.sqlite')),
+        fortschritt: (erhalten, gesamt) {
+          final vorher = abzug.value;
+          // Je Viertelmegabyte, nicht je Stück: Sonst baute die Anzeige
+          // für 100 MB über tausend Mal neu auf.
+          if (vorher != null &&
+              erhalten - vorher.erhalten < 256 * 1024 &&
+              erhalten != gesamt) {
+            return;
+          }
+          abzug.value = (
+            erhalten: erhalten,
+            gesamt: gesamt,
+            versuch: vorher?.versuch ?? 1,
+            von: vorher?.von ?? 1,
+          );
+        },
+        neuerVersuch: (versuch, von) => abzug.value = (
+          erhalten: 0,
+          gesamt: null,
+          versuch: versuch,
+          von: von,
+        ),
+      );
     } finally {
       s.schliesse();
+      abzug.value = null;
     }
     final v = Verbindungsdatei(
       server: server,
