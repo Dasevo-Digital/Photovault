@@ -21,6 +21,7 @@ import '../services/bilddekodierung.dart';
 import 'package:kern/services/blur_detection.dart';
 import '../services/export_service.dart';
 import '../services/rasterauswahl.dart';
+import 'package:kern/services/fokuspunkt.dart';
 import 'package:kern/services/textstellen.dart';
 import 'package:kern/services/storage_paths.dart';
 import '../state/library_state.dart';
@@ -33,6 +34,7 @@ import '../widgets/gesichtsmenue.dart';
 import '../widgets/gesichtsrahmen.dart';
 import '../widgets/hochskalieren_dialog.dart';
 import '../services/gesicht_von_hand.dart';
+import '../widgets/fokusrahmen.dart';
 import '../widgets/textrahmen.dart';
 import '../widgets/live_photo_view.dart';
 import '../widgets/metadata_editor_dialog.dart';
@@ -209,6 +211,11 @@ class _AssetViewerScreenState extends State<AssetViewerScreen> {
   /// [Textrahmen]). Wie bei den Gesichtern eine Sitzungseinstellung: Man
   /// schaltet sie für ein Schild ein und gleich danach wieder aus.
   bool _textZeigen = false;
+
+  /// Wo die Kamera scharfgestellt hat, als Rahmen über dem Foto (#511).
+  /// Für die Sitzung, wie die Textkästen – gerade beim Aussortieren
+  /// schaltet man ihn an und lässt ihn an.
+  bool _fokusZeigen = false;
 
   /// Fokus-Peaking (nur im Sichtungs-Modus verfügbar, siehe _CullingHintBar):
   /// hebt lokal scharfe Kanten farbig hervor, ergänzt den reinen
@@ -1629,6 +1636,16 @@ class _AssetViewerScreenState extends State<AssetViewerScreen> {
                     : AppTexte.of(context).viewerTextZeigen,
                 onPressed: () => setState(() => _textZeigen = !_textZeigen),
               ),
+            if (asset.type == 'IMAGE' && !asset.isLocked)
+              IconButton(
+                isSelected: _fokusZeigen,
+                icon: const Icon(Icons.filter_center_focus_outlined),
+                selectedIcon: const Icon(Icons.filter_center_focus),
+                tooltip: _fokusZeigen
+                    ? AppTexte.of(context).viewerFokusVerbergen
+                    : AppTexte.of(context).viewerFokusZeigen,
+                onPressed: () => setState(() => _fokusZeigen = !_fokusZeigen),
+              ),
             // Unter Linux kann share_plus keine Dateien teilen.
             if (!Platform.isLinux)
               IconButton(
@@ -1773,6 +1790,7 @@ class _AssetViewerScreenState extends State<AssetViewerScreen> {
                                   beiGesichtAngelegt: () =>
                                       setState(() => _gesichtAufziehen = false),
                                   textZeigen: _textZeigen,
+                                  fokusZeigen: _fokusZeigen,
                                   focusPeakingEnabled: _focusPeakingEnabled,
                                   drittelRaster: _drittelRaster,
                                 );
@@ -2176,6 +2194,9 @@ class _AssetPage extends StatefulWidget {
 
   /// Ob die gelesenen Textstellen als Kästen über dem Foto liegen.
   final bool textZeigen;
+
+  /// Ob der Fokuspunkt aus der Originaldatei über dem Foto liegt (#511).
+  final bool fokusZeigen;
   final bool focusPeakingEnabled;
 
   /// Linien bei einem und zwei Dritteln – auf dem Foto, nicht dem Fenster.
@@ -2195,6 +2216,7 @@ class _AssetPage extends StatefulWidget {
     this.gesichtAufziehen = false,
     this.beiGesichtAngelegt,
     this.textZeigen = false,
+    this.fokusZeigen = false,
     this.focusPeakingEnabled = false,
     this.drittelRaster = false,
   });
@@ -2245,6 +2267,63 @@ class _AssetPageState extends State<_AssetPage> {
   /// Die Masse des angezeigten Bildes. Gebraucht, weil die Kästen als
   /// Anteile davon gespeichert sind – ohne sie liegt jeder Rahmen falsch.
   Size? _bildmasse;
+
+  /// Der Fokuspunkt (#511), gelesen beim ersten Einschalten. `null` mit
+  /// [_fokusGeladen] heisst: Die Datei hat keinen.
+  Fokusangabe? _fokus;
+  bool _fokusGeladen = false;
+
+  /// Gelesen wird je Foto einmal je Programmlauf – beim Blättern mit
+  /// eingeschaltetem Rahmen sonst bei jedem Seitenwechsel neu.
+  static final _fokusSpeicher = <String, Fokusangabe?>{};
+
+  /// Nur das Original trägt den Fokuspunkt der Kamera. Eine entwickelte,
+  /// restaurierte oder zugeschnittene Fassung zeigt einen anderen
+  /// Ausschnitt; der Rahmen läge daneben.
+  bool get _fokusFaehig {
+    final a = widget.asset;
+    return a.type == 'IMAGE' &&
+        !a.isLocked &&
+        a.restoredRelativePath == null &&
+        a.developedRelativePath == null &&
+        a.trimmedRelativePath == null;
+  }
+
+  Future<void> _fokusLaden() async {
+    final asset = widget.asset;
+    if (!_fokusFaehig) {
+      if (!_fokusGeladen) setState(() => _fokusGeladen = true);
+      return;
+    }
+    Fokusangabe? fokus;
+    if (_fokusSpeicher.containsKey(asset.id)) {
+      fokus = _fokusSpeicher[asset.id];
+    } else {
+      try {
+        // Das Original, nicht die Vorschau: Nur dort stehen die
+        // Herstellerangaben. Verbunden holt `bereit` es vom Server.
+        final datei = await widget.paths.bereit(asset.relativePath);
+        fokus = await liesFokuspunkt(datei);
+      } catch (_) {
+        fokus = null;
+      }
+      _fokusSpeicher[asset.id] = fokus;
+    }
+    if (!mounted || widget.asset.id != asset.id) return;
+    setState(() {
+      _fokus = fokus;
+      _fokusGeladen = true;
+    });
+  }
+
+  /// Was die Fahne zum Fokuspunkt sagt – oder `null`, solange es nichts
+  /// zu sagen gibt.
+  String? _fokusHinweis(AppTexte t) {
+    if (!widget.fokusZeigen || !_fokusGeladen) return null;
+    final f = _fokus;
+    if (f != null) return t.viewerFokusQuelle(f.quelle);
+    return _fokusFaehig ? t.viewerKeinFokus : t.viewerFokusNurOriginal;
+  }
 
   /// Für als 360° erkannte Fotos (siehe isEquirectangular360): zeigt per
   /// Default die Kugel-Ansicht, `true` schaltet auf die flache Vorschau um
@@ -2317,6 +2396,7 @@ class _AssetPageState extends State<_AssetPage> {
     _maybeScheduleFocusPeaking();
     if (widget.gesichterZeigen) unawaited(_gesichterLaden());
     if (_brauchtMasse(widget)) unawaited(_masseSicherstellen());
+    if (widget.fokusZeigen) unawaited(_fokusLaden());
   }
 
   /// Raster, Textkästen und der Rahmen zum Nachtragen brauchen die Masse
@@ -2330,6 +2410,7 @@ class _AssetPageState extends State<_AssetPage> {
   bool _brauchtMasse(_AssetPage w) =>
       w.drittelRaster ||
       (w.textZeigen && _stellen.isNotEmpty) ||
+      w.fokusZeigen ||
       w.gesichtAufziehen;
 
   /// Nur mit den Massen ist das Kind der Zoomfläche genau das Foto, und
@@ -2361,6 +2442,9 @@ class _AssetPageState extends State<_AssetPage> {
       _gesichter = const [];
       _gesichtsnamen = const {};
       _bildmasse = null;
+      _fokus = null;
+      _fokusGeladen = false;
+      if (widget.fokusZeigen) unawaited(_fokusLaden());
       if (widget.gesichterZeigen) unawaited(_gesichterLaden());
     } else if (widget.gesichterZeigen &&
         (!oldWidget.gesichterZeigen ||
@@ -2370,6 +2454,11 @@ class _AssetPageState extends State<_AssetPage> {
     if (_brauchtMasse(widget) &&
         (!_brauchtMasse(oldWidget) || widget.asset.id != oldWidget.asset.id)) {
       unawaited(_masseSicherstellen());
+    }
+    if (widget.fokusZeigen &&
+        !oldWidget.fokusZeigen &&
+        widget.asset.id == oldWidget.asset.id) {
+      unawaited(_fokusLaden());
     }
     if (widget.focusPeakingEnabled && widget.isCurrent) {
       if (!oldWidget.focusPeakingEnabled || !oldWidget.isCurrent) {
@@ -2395,6 +2484,7 @@ class _AssetPageState extends State<_AssetPage> {
       widget.gesichterZeigen ||
       widget.gesichtAufziehen ||
       widget.textZeigen ||
+      widget.fokusZeigen ||
       widget.focusPeakingEnabled ||
       widget.drittelRaster;
 
@@ -2717,6 +2807,21 @@ class _AssetPageState extends State<_AssetPage> {
             widget.gesichterZeigen && masse != null && _gesichter.isNotEmpty;
         final textkaesten =
             widget.textZeigen && masse != null && _stellen.isNotEmpty;
+        final fokuskaesten =
+            widget.fokusZeigen &&
+            masse != null &&
+            (_fokus?.bereiche.isNotEmpty ?? false);
+        final fokusHinweis = _fokusHinweis(AppTexte.of(context));
+        final fokusFahne = fokusHinweis == null || !widget.isCurrent
+            ? null
+            : Positioned(
+                left: AppSpacing.md,
+                right: AppSpacing.md,
+                top: AppSpacing.md,
+                child: IgnorePointer(
+                  child: Center(child: _Hinweisfahne(text: fokusHinweis)),
+                ),
+              );
         // Der Malmodus zählt mit: Gerade auf einem Foto, auf dem die
         // Erkennung NICHTS gefunden hat, will man nachtragen – und dort ist
         // `rahmen` falsch, weil es keine Rahmen gibt. Ohne diese Zeile wäre
@@ -2724,7 +2829,8 @@ class _AssetPageState extends State<_AssetPage> {
         final malen = widget.gesichtAufziehen && masse != null;
         final raster = widget.drittelRaster && masse != null;
         // Eine Überlagerung genügt, damit das Kind genau das Bild sein muss.
-        final ueberlagert = rahmen || textkaesten || malen || raster;
+        final ueberlagert =
+            rahmen || textkaesten || fokuskaesten || malen || raster;
         if (overlay == null && !ueberlagert) {
           return Stack(
             children: [
@@ -2776,6 +2882,7 @@ class _AssetPageState extends State<_AssetPage> {
                     ),
                   ),
                 ),
+              ?fokusFahne,
               // Oben links wie die Knöpfe der Kugel – siehe dort.
               if (isEquirectangular360(asset))
                 Positioned(
@@ -2938,6 +3045,9 @@ class _AssetPageState extends State<_AssetPage> {
                                   flaeche: masse,
                                   beiTipp: _zeileKopieren,
                                 ),
+                            if (fokuskaesten)
+                              for (final bereich in _fokus!.bereiche)
+                                Fokusrahmen(bereich: bereich, flaeche: masse),
                             // Der Rahmen, der gerade gezogen wird. Ohne ihn zöge man
                             // blind und sähe erst nach dem Loslassen, was man getroffen
                             // hat.
@@ -2976,6 +3086,7 @@ class _AssetPageState extends State<_AssetPage> {
                     ),
                   ),
                 ),
+                ?fokusFahne,
                 // Im Malmodus sagt die Fahne, was zu tun ist. Sie stand
                 // bisher nur im Zweig ohne Überlagerung – den der Malmodus
                 // nie erreicht.

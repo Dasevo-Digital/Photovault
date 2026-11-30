@@ -8233,5 +8233,17 @@
         "type": "String"
       }
     }
-  }
+  },
+  "viewerFokusZeigen": "Fokuspunkt zeigen",
+  "viewerFokusVerbergen": "Fokuspunkt verbergen",
+  "viewerFokusQuelle": "Fokuspunkt laut {quelle}",
+  "@viewerFokusQuelle": {
+    "placeholders": {
+      "quelle": {
+        "type": "String"
+      }
+    }
+  },
+  "viewerKeinFokus": "Die Datei enthält keinen Fokuspunkt",
+  "viewerFokusNurOriginal": "Den Fokuspunkt gibt es nur für das Original, nicht für eine bearbeitete Fassung"
 }

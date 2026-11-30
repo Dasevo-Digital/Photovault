@@ -6159,5 +6159,10 @@
   "stichwortLeer": "The file contains no keyword list.",
   "stichwortGespeichert": "{anzahl, plural, =1{One keyword} other{{anzahl} keywords}} saved.",
   "stichwortKeine": "There are no keywords yet.",
-  "stichwortFehler": "That did not work: {fehler}"
+  "stichwortFehler": "That did not work: {fehler}",
+  "viewerFokusZeigen": "Show focus point",
+  "viewerFokusVerbergen": "Hide focus point",
+  "viewerFokusQuelle": "Focus point from {quelle}",
+  "viewerKeinFokus": "The file contains no focus point",
+  "viewerFokusNurOriginal": "The focus point exists only for the original, not for an edited version"
 }

@@ -19191,6 +19191,36 @@ abstract class AppTexte {
   /// In de, this message translates to:
   /// **'Das ging nicht: {fehler}'**
   String stichwortFehler(String fehler);
+
+  /// No description provided for @viewerFokusZeigen.
+  ///
+  /// In de, this message translates to:
+  /// **'Fokuspunkt zeigen'**
+  String get viewerFokusZeigen;
+
+  /// No description provided for @viewerFokusVerbergen.
+  ///
+  /// In de, this message translates to:
+  /// **'Fokuspunkt verbergen'**
+  String get viewerFokusVerbergen;
+
+  /// No description provided for @viewerFokusQuelle.
+  ///
+  /// In de, this message translates to:
+  /// **'Fokuspunkt laut {quelle}'**
+  String viewerFokusQuelle(String quelle);
+
+  /// No description provided for @viewerKeinFokus.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Datei enthält keinen Fokuspunkt'**
+  String get viewerKeinFokus;
+
+  /// No description provided for @viewerFokusNurOriginal.
+  ///
+  /// In de, this message translates to:
+  /// **'Den Fokuspunkt gibt es nur für das Original, nicht für eine bearbeitete Fassung'**
+  String get viewerFokusNurOriginal;
 }
 
 class _AppTexteDelegate extends LocalizationsDelegate<AppTexte> {

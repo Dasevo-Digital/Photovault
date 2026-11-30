@@ -12748,4 +12748,22 @@ class AppTexteDe extends AppTexte {
   String stichwortFehler(String fehler) {
     return 'Das ging nicht: $fehler';
   }
+
+  @override
+  String get viewerFokusZeigen => 'Fokuspunkt zeigen';
+
+  @override
+  String get viewerFokusVerbergen => 'Fokuspunkt verbergen';
+
+  @override
+  String viewerFokusQuelle(String quelle) {
+    return 'Fokuspunkt laut $quelle';
+  }
+
+  @override
+  String get viewerKeinFokus => 'Die Datei enthält keinen Fokuspunkt';
+
+  @override
+  String get viewerFokusNurOriginal =>
+      'Den Fokuspunkt gibt es nur für das Original, nicht für eine bearbeitete Fassung';
 }
