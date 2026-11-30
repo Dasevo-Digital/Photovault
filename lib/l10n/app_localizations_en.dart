@@ -12577,4 +12577,99 @@ class AppTexteEn extends AppTexte {
     );
     return 'Metadata changed for $_temp0';
   }
+
+  @override
+  String get werkzStichwortImportTitel => 'Import keyword list';
+
+  @override
+  String get werkzStichwortImportText =>
+      'Take over keywords from a keyword list of Lightroom, digiKam or Bridge. The hierarchy is flattened: every term becomes a keyword of its own.';
+
+  @override
+  String get werkzStichwortExportTitel => 'Save keyword list';
+
+  @override
+  String get werkzStichwortExportText =>
+      'All keywords as a text file that Lightroom, digiKam and Bridge can import.';
+
+  @override
+  String stichwortFrage(int neu) {
+    String _temp0 = intl.Intl.pluralLogic(
+      neu,
+      locale: localeName,
+      other: 'Create $neu new keywords?',
+      one: 'Create one new keyword?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String stichwortFrageText(int gesamt, int vorhanden) {
+    return 'The list contains $gesamt terms, $vorhanden of them exist already.';
+  }
+
+  @override
+  String stichwortOrdnung(int anzahl) {
+    String _temp0 = intl.Intl.pluralLogic(
+      anzahl,
+      locale: localeName,
+      other:
+          '$anzahl category terms in square brackets are skipped; Lightroom does not write such terms into photos.',
+      one:
+          'One category term in square brackets is skipped; Lightroom does not write such terms into photos.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String stichwortSynonyme(int anzahl) {
+    String _temp0 = intl.Intl.pluralLogic(
+      anzahl,
+      locale: localeName,
+      other:
+          '$anzahl synonyms are not taken over because Photo Vault has no synonyms.',
+      one: 'One synonym is not taken over because Photo Vault has no synonyms.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get stichwortAnlegen => 'Create';
+
+  @override
+  String stichwortAngelegt(int anzahl) {
+    String _temp0 = intl.Intl.pluralLogic(
+      anzahl,
+      locale: localeName,
+      other: '$anzahl keywords created.',
+      one: 'One keyword created.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get stichwortNichtsNeues =>
+      'All terms of the list already exist as keywords.';
+
+  @override
+  String get stichwortLeer => 'The file contains no keyword list.';
+
+  @override
+  String stichwortGespeichert(int anzahl) {
+    String _temp0 = intl.Intl.pluralLogic(
+      anzahl,
+      locale: localeName,
+      other: '$anzahl keywords',
+      one: 'One keyword',
+    );
+    return '$_temp0 saved.';
+  }
+
+  @override
+  String get stichwortKeine => 'There are no keywords yet.';
+
+  @override
+  String stichwortFehler(String fehler) {
+    return 'That did not work: $fehler';
+  }
 }

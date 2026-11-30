@@ -38,6 +38,32 @@ final class SchlagwortAnheften extends Befehl<void> {
   }
 }
 
+/// Schlagwörter anlegen, ohne sie an ein Foto zu hängen – für das
+/// Einlesen einer Stichwortliste (#511). Danach stehen sie in jeder
+/// Schlagwortauswahl zur Wahl. Vorhandene bleiben, wie sie sind.
+final class SchlagwoerterAnlegen extends Befehl<void> {
+  const SchlagwoerterAnlegen(this.namen);
+
+  static SchlagwoerterAnlegen aus(Map<String, Object?> w) =>
+      SchlagwoerterAnlegen((w['namen']! as List).cast<String>());
+
+  final List<String> namen;
+
+  @override
+  String get art => 'schlagwoerterAnlegen';
+
+  @override
+  Map<String, Object?> get werte => {'namen': namen};
+
+  @override
+  Future<void> anwenden(AppDatabase db) => db.transaction(() async {
+    for (final name in namen) {
+      final sauber = name.trim();
+      if (sauber.isNotEmpty) await db.ensureTag(sauber);
+    }
+  });
+}
+
 /// Ein schon angelegtes Schlagwort über seine Kennung anhängen – so, wie
 /// Kameravorgaben und Regeln es beim Import tun.
 final class SchlagwortAnheftenPerKennung extends Befehl<void> {

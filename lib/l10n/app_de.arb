@@ -8166,5 +8166,72 @@
         "type": "int"
       }
     }
+  },
+  "werkzStichwortImportTitel": "Stichwortliste einlesen",
+  "werkzStichwortImportText": "Schlagwörter aus einer Stichwortliste von Lightroom, digiKam oder Bridge übernehmen. Die Hierarchie wird aufgelöst: Jeder Begriff wird ein eigenes Schlagwort.",
+  "werkzStichwortExportTitel": "Stichwortliste speichern",
+  "werkzStichwortExportText": "Alle Schlagwörter als Textdatei, die Lightroom, digiKam und Bridge einlesen.",
+  "stichwortFrage": "{neu, plural, =1{Ein neues Schlagwort anlegen?} other{{neu} neue Schlagwörter anlegen?}}",
+  "@stichwortFrage": {
+    "placeholders": {
+      "neu": {
+        "type": "int"
+      }
+    }
+  },
+  "stichwortFrageText": "In der Liste stehen {gesamt} Begriffe, {vorhanden} davon gibt es schon.",
+  "@stichwortFrageText": {
+    "placeholders": {
+      "gesamt": {
+        "type": "int"
+      },
+      "vorhanden": {
+        "type": "int"
+      }
+    }
+  },
+  "stichwortOrdnung": "{anzahl, plural, =1{Ein Ordnungsbegriff in eckigen Klammern wird übersprungen; Lightroom schreibt solche nicht in die Fotos.} other{{anzahl} Ordnungsbegriffe in eckigen Klammern werden übersprungen; Lightroom schreibt solche nicht in die Fotos.}}",
+  "@stichwortOrdnung": {
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      }
+    }
+  },
+  "stichwortSynonyme": "{anzahl, plural, =1{Ein Synonym wird nicht übernommen, weil Photo Vault keine Synonyme kennt.} other{{anzahl} Synonyme werden nicht übernommen, weil Photo Vault keine Synonyme kennt.}}",
+  "@stichwortSynonyme": {
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      }
+    }
+  },
+  "stichwortAnlegen": "Anlegen",
+  "stichwortAngelegt": "{anzahl, plural, =1{Ein Schlagwort angelegt.} other{{anzahl} Schlagwörter angelegt.}}",
+  "@stichwortAngelegt": {
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      }
+    }
+  },
+  "stichwortNichtsNeues": "Alle Begriffe der Liste gibt es schon als Schlagwort.",
+  "stichwortLeer": "In der Datei steht keine Stichwortliste.",
+  "stichwortGespeichert": "{anzahl, plural, =1{Ein Schlagwort} other{{anzahl} Schlagwörter}} gespeichert.",
+  "@stichwortGespeichert": {
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      }
+    }
+  },
+  "stichwortKeine": "Es gibt noch keine Schlagwörter.",
+  "stichwortFehler": "Das ging nicht: {fehler}",
+  "@stichwortFehler": {
+    "placeholders": {
+      "fehler": {
+        "type": "String"
+      }
+    }
   }
 }

@@ -19101,6 +19101,96 @@ abstract class AppTexte {
   /// In de, this message translates to:
   /// **'Angaben für {anzahl, plural, =1{1 Foto} other{{anzahl} Fotos}} geändert'**
   String auswRueckMetadaten(int anzahl);
+
+  /// No description provided for @werkzStichwortImportTitel.
+  ///
+  /// In de, this message translates to:
+  /// **'Stichwortliste einlesen'**
+  String get werkzStichwortImportTitel;
+
+  /// No description provided for @werkzStichwortImportText.
+  ///
+  /// In de, this message translates to:
+  /// **'Schlagwörter aus einer Stichwortliste von Lightroom, digiKam oder Bridge übernehmen. Die Hierarchie wird aufgelöst: Jeder Begriff wird ein eigenes Schlagwort.'**
+  String get werkzStichwortImportText;
+
+  /// No description provided for @werkzStichwortExportTitel.
+  ///
+  /// In de, this message translates to:
+  /// **'Stichwortliste speichern'**
+  String get werkzStichwortExportTitel;
+
+  /// No description provided for @werkzStichwortExportText.
+  ///
+  /// In de, this message translates to:
+  /// **'Alle Schlagwörter als Textdatei, die Lightroom, digiKam und Bridge einlesen.'**
+  String get werkzStichwortExportText;
+
+  /// No description provided for @stichwortFrage.
+  ///
+  /// In de, this message translates to:
+  /// **'{neu, plural, =1{Ein neues Schlagwort anlegen?} other{{neu} neue Schlagwörter anlegen?}}'**
+  String stichwortFrage(int neu);
+
+  /// No description provided for @stichwortFrageText.
+  ///
+  /// In de, this message translates to:
+  /// **'In der Liste stehen {gesamt} Begriffe, {vorhanden} davon gibt es schon.'**
+  String stichwortFrageText(int gesamt, int vorhanden);
+
+  /// No description provided for @stichwortOrdnung.
+  ///
+  /// In de, this message translates to:
+  /// **'{anzahl, plural, =1{Ein Ordnungsbegriff in eckigen Klammern wird übersprungen; Lightroom schreibt solche nicht in die Fotos.} other{{anzahl} Ordnungsbegriffe in eckigen Klammern werden übersprungen; Lightroom schreibt solche nicht in die Fotos.}}'**
+  String stichwortOrdnung(int anzahl);
+
+  /// No description provided for @stichwortSynonyme.
+  ///
+  /// In de, this message translates to:
+  /// **'{anzahl, plural, =1{Ein Synonym wird nicht übernommen, weil Photo Vault keine Synonyme kennt.} other{{anzahl} Synonyme werden nicht übernommen, weil Photo Vault keine Synonyme kennt.}}'**
+  String stichwortSynonyme(int anzahl);
+
+  /// No description provided for @stichwortAnlegen.
+  ///
+  /// In de, this message translates to:
+  /// **'Anlegen'**
+  String get stichwortAnlegen;
+
+  /// No description provided for @stichwortAngelegt.
+  ///
+  /// In de, this message translates to:
+  /// **'{anzahl, plural, =1{Ein Schlagwort angelegt.} other{{anzahl} Schlagwörter angelegt.}}'**
+  String stichwortAngelegt(int anzahl);
+
+  /// No description provided for @stichwortNichtsNeues.
+  ///
+  /// In de, this message translates to:
+  /// **'Alle Begriffe der Liste gibt es schon als Schlagwort.'**
+  String get stichwortNichtsNeues;
+
+  /// No description provided for @stichwortLeer.
+  ///
+  /// In de, this message translates to:
+  /// **'In der Datei steht keine Stichwortliste.'**
+  String get stichwortLeer;
+
+  /// No description provided for @stichwortGespeichert.
+  ///
+  /// In de, this message translates to:
+  /// **'{anzahl, plural, =1{Ein Schlagwort} other{{anzahl} Schlagwörter}} gespeichert.'**
+  String stichwortGespeichert(int anzahl);
+
+  /// No description provided for @stichwortKeine.
+  ///
+  /// In de, this message translates to:
+  /// **'Es gibt noch keine Schlagwörter.'**
+  String get stichwortKeine;
+
+  /// No description provided for @stichwortFehler.
+  ///
+  /// In de, this message translates to:
+  /// **'Das ging nicht: {fehler}'**
+  String stichwortFehler(String fehler);
 }
 
 class _AppTexteDelegate extends LocalizationsDelegate<AppTexte> {

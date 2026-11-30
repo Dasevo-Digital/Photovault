@@ -93,6 +93,7 @@ const Map<String, Befehl<Object?> Function(Map<String, Object?>)> _arten = {
   'markierungenSetzen': MarkierungenSetzen.aus,
   'schlagwortAnheften': SchlagwortAnheften.aus,
   'schlagwortAnheftenPerKennung': SchlagwortAnheftenPerKennung.aus,
+  'schlagwoerterAnlegen': SchlagwoerterAnlegen.aus,
   'schlagwortLoesen': SchlagwortLoesen.aus,
   'schlagwortAbnehmen': SchlagwortAbnehmen.aus,
   'schlagwortUmbenennen': SchlagwortUmbenennen.aus,

@@ -6144,5 +6144,20 @@
   "angabenNein": "no",
   "angabenUebertragen": "Paste",
   "angabenRueck": "Metadata pasted to {anzahl, plural, =1{one photo} other{{anzahl} photos}}.",
-  "auswRueckMetadaten": "Metadata changed for {anzahl, plural, =1{1 photo} other{{anzahl} photos}}"
+  "auswRueckMetadaten": "Metadata changed for {anzahl, plural, =1{1 photo} other{{anzahl} photos}}",
+  "werkzStichwortImportTitel": "Import keyword list",
+  "werkzStichwortImportText": "Take over keywords from a keyword list of Lightroom, digiKam or Bridge. The hierarchy is flattened: every term becomes a keyword of its own.",
+  "werkzStichwortExportTitel": "Save keyword list",
+  "werkzStichwortExportText": "All keywords as a text file that Lightroom, digiKam and Bridge can import.",
+  "stichwortFrage": "{neu, plural, =1{Create one new keyword?} other{Create {neu} new keywords?}}",
+  "stichwortFrageText": "The list contains {gesamt} terms, {vorhanden} of them exist already.",
+  "stichwortOrdnung": "{anzahl, plural, =1{One category term in square brackets is skipped; Lightroom does not write such terms into photos.} other{{anzahl} category terms in square brackets are skipped; Lightroom does not write such terms into photos.}}",
+  "stichwortSynonyme": "{anzahl, plural, =1{One synonym is not taken over because Photo Vault has no synonyms.} other{{anzahl} synonyms are not taken over because Photo Vault has no synonyms.}}",
+  "stichwortAnlegen": "Create",
+  "stichwortAngelegt": "{anzahl, plural, =1{One keyword created.} other{{anzahl} keywords created.}}",
+  "stichwortNichtsNeues": "All terms of the list already exist as keywords.",
+  "stichwortLeer": "The file contains no keyword list.",
+  "stichwortGespeichert": "{anzahl, plural, =1{One keyword} other{{anzahl} keywords}} saved.",
+  "stichwortKeine": "There are no keywords yet.",
+  "stichwortFehler": "That did not work: {fehler}"
 }

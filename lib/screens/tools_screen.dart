@@ -35,6 +35,7 @@ import 'xmp_import_screen.dart';
 import 'datierung_screen.dart';
 import 'aufnahmedaten_screen.dart';
 import '../services/meldungsdienst.dart';
+import '../widgets/stichwortliste_karten.dart';
 import '../widgets/pin_dialogs.dart';
 
 /// Eigenständiger Bereich für Werkzeuge, die nicht Teil des normalen
@@ -795,6 +796,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
               ),
             ),
           ),
+          StichwortlisteKarten(library: widget.library),
         ],
       ),
     );

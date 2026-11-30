@@ -12652,4 +12652,100 @@ class AppTexteDe extends AppTexte {
     );
     return 'Angaben für $_temp0 geändert';
   }
+
+  @override
+  String get werkzStichwortImportTitel => 'Stichwortliste einlesen';
+
+  @override
+  String get werkzStichwortImportText =>
+      'Schlagwörter aus einer Stichwortliste von Lightroom, digiKam oder Bridge übernehmen. Die Hierarchie wird aufgelöst: Jeder Begriff wird ein eigenes Schlagwort.';
+
+  @override
+  String get werkzStichwortExportTitel => 'Stichwortliste speichern';
+
+  @override
+  String get werkzStichwortExportText =>
+      'Alle Schlagwörter als Textdatei, die Lightroom, digiKam und Bridge einlesen.';
+
+  @override
+  String stichwortFrage(int neu) {
+    String _temp0 = intl.Intl.pluralLogic(
+      neu,
+      locale: localeName,
+      other: '$neu neue Schlagwörter anlegen?',
+      one: 'Ein neues Schlagwort anlegen?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String stichwortFrageText(int gesamt, int vorhanden) {
+    return 'In der Liste stehen $gesamt Begriffe, $vorhanden davon gibt es schon.';
+  }
+
+  @override
+  String stichwortOrdnung(int anzahl) {
+    String _temp0 = intl.Intl.pluralLogic(
+      anzahl,
+      locale: localeName,
+      other:
+          '$anzahl Ordnungsbegriffe in eckigen Klammern werden übersprungen; Lightroom schreibt solche nicht in die Fotos.',
+      one:
+          'Ein Ordnungsbegriff in eckigen Klammern wird übersprungen; Lightroom schreibt solche nicht in die Fotos.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String stichwortSynonyme(int anzahl) {
+    String _temp0 = intl.Intl.pluralLogic(
+      anzahl,
+      locale: localeName,
+      other:
+          '$anzahl Synonyme werden nicht übernommen, weil Photo Vault keine Synonyme kennt.',
+      one:
+          'Ein Synonym wird nicht übernommen, weil Photo Vault keine Synonyme kennt.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get stichwortAnlegen => 'Anlegen';
+
+  @override
+  String stichwortAngelegt(int anzahl) {
+    String _temp0 = intl.Intl.pluralLogic(
+      anzahl,
+      locale: localeName,
+      other: '$anzahl Schlagwörter angelegt.',
+      one: 'Ein Schlagwort angelegt.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get stichwortNichtsNeues =>
+      'Alle Begriffe der Liste gibt es schon als Schlagwort.';
+
+  @override
+  String get stichwortLeer => 'In der Datei steht keine Stichwortliste.';
+
+  @override
+  String stichwortGespeichert(int anzahl) {
+    String _temp0 = intl.Intl.pluralLogic(
+      anzahl,
+      locale: localeName,
+      other: '$anzahl Schlagwörter',
+      one: 'Ein Schlagwort',
+    );
+    return '$_temp0 gespeichert.';
+  }
+
+  @override
+  String get stichwortKeine => 'Es gibt noch keine Schlagwörter.';
+
+  @override
+  String stichwortFehler(String fehler) {
+    return 'Das ging nicht: $fehler';
+  }
 }
