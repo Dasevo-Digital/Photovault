@@ -301,6 +301,14 @@ echter Hardware.
   festhalten
 - **Favoriten, Sternebewertung (1–5) & Farbmarkierungen** (Lightroom-Stil),
   einzeln oder als Stapelaktion auf eine Auswahl
+- **Angaben übertragen** – Bewertung, Farbmarkierung, Favorit, die von Hand
+  vergebenen Schlagwörter, Beschreibung, Aufnahmezeit und Ort eines Fotos
+  kopieren und auf eine Auswahl übertragen, je Angabe abwählbar
+  (Auswahlleiste und Kontextmenü im Vollbild). Schlagwörter kommen hinzu,
+  der Rest wird ersetzt; „Rückgängig“ stellt jedes Foto für sich wieder
+  her
+- **Mehrere Fotos auf einmal verorten** – in „Metadaten bearbeiten“ über
+  Ortssuche oder Karte, mit „Rückgängig“
 - **Rückgängig für Stapelaktionen** – nach Favorit, Bewertung, Farbe,
   Schlagwort oder Album auf einer Auswahl steht eine Meldung mit
   „Rückgängig". Zurück kommt der Zustand je Foto, nicht ein gemeinsamer
@@ -651,6 +659,9 @@ echter Hardware.
 - **Erweiterte RAW-Unterstützung** – alle Hersteller-RAW-Formate (nicht nur
   DNG), die macOS über ImageIO/CIRAWFilter beziehungsweise LibRaw unter
   Linux kennt
+- **Hintergrund weichzeichnen** – der Regler „Weichzeichnen ← → Schärfe“
+  einer Maske zeichnet links der Mitte weich; mit der umgekehrten
+  Motivmaske ergibt das künstliche Tiefenschärfe
 - **Nicht-destruktive Entwicklung** (Develop-Screen) – Anpassungen
   (Belichtung, Kontrast, Objektivkorrektur über CIRAWFilter, Masken-basierte
   gezielte Korrekturen) werden als Verlauf gespeichert, das Original bleibt
@@ -862,6 +873,16 @@ echter Hardware.
   Befehlspalette, F (Favorit), ⌫ (Löschen mit Bestätigung),
   Escape/Leertaste im Vollbild-Viewer, "?" öffnet eine Übersicht aller
   Kürzel
+- **Sichtung auf dem zweiten Bildschirm (macOS)** – Z oder der Knopf im
+  Vollbild öffnet ein zweites Fenster, auf einem zweiten Bildschirm im
+  Vollbild. Es zeigt gross das Foto, auf dem das Hauptfenster steht
+  (Vollbild oder die Kachel mit dem Tastaturrahmen), samt Sternen, Farbe
+  und Favorit; Tasten wirken dort wie im Hauptfenster. Es läuft in einer
+  eigenen kleinen Engine, die nur anzeigt und keine Bibliothek öffnet
+- **Fokuspunkt im Vollbild** – ein Rahmen, wo die Kamera scharfgestellt
+  hat: Fujifilm, OM System/Olympus, Canon, Sony, Panasonic, sonst EXIF
+  `SubjectArea` (etwa iPhone). Gelesen beim Einschalten aus der
+  Originaldatei, also auch für alle vorhandenen Fotos
 - Einheitliches Design-Token-System für Abstände/Radien
 
 ## Aus dem Quellcode bauen
@@ -1088,6 +1109,16 @@ im Hintergrund laufen sollen:
   30 Sekunden Abstand, und diese Bedingung ist exakt statt geschätzt
 - **Unbewertete Fotos sichten** – geführtes Durchgehen noch nicht bewerteter
   Fotos (Culling)
+- **Gedrehte Fotos finden** – erkennt an den Gesichtern (Augen über dem
+  Mund), welche Fotos quer oder auf dem Kopf stehen, etwa eingescannte
+  Papierbilder, zeigt sie schon gedreht zum Abhaken und dreht die
+  bestätigten nicht-destruktiv über Entwickeln. Ohne Gesicht kein
+  Vorschlag. Im Scan-Arbeitsplatz gibt dieselbe Erkennung die Drehung
+  jedes Papierbilds vor
+- **Stichwortliste einlesen und speichern** – im Textformat von Lightroom,
+  digiKam und Bridge. Die Hierarchie wird beim Einlesen aufgelöst, weil
+  Photo Vault flache Schlagwörter hat; Ordnungsbegriffe in eckigen Klammern
+  und Synonyme werden nicht übernommen
 - **Vorschaubilder neu erstellen** – *nur fehlende* oder *alle neu
   erstellen*, für HEIC/RAW-Fotos, die vor Einrichtung der nativen
   Bildkonvertierung importiert wurden; ebenso **entwickelte Fotos neu
