@@ -449,7 +449,9 @@ class _Angaben extends StatelessWidget {
               width: 14,
               height: 14,
               decoration: BoxDecoration(
-                color: colorLabelSwatches[farbe] ?? Colors.grey,
+                color:
+                    colorLabelSwatches[farbe] ??
+                    Theme.of(context).colorScheme.outline,
                 shape: BoxShape.circle,
               ),
             ),
