@@ -17,6 +17,7 @@ import 'package:kern/protokoll.dart';
 import 'l10n/app_localizations.dart';
 import 'screens/bibliothek_belegt_screen.dart';
 import 'screens/bibliothek_unerreichbar_screen.dart';
+import 'screens/fruehere_daten_screen.dart';
 import 'screens/home_shell.dart';
 import 'screens/initialisierungsfehler_screen.dart';
 import 'services/tokenablage.dart';
@@ -261,11 +262,15 @@ class _PhotoVaultAppState extends State<PhotoVaultApp> {
                   GlobalWidgetsLocalizations.delegate,
                   GlobalCupertinoLocalizations.delegate,
                 ],
-                // Reihenfolge mit Bedacht: Die belegte Bibliothek zuerst.
-                // `isReady` bleibt in diesem Fall dauerhaft falsch – wer
+                // Reihenfolge mit Bedacht: Gesperrte Daten einer früheren
+                // Kennung zuerst (vor ihnen ist nichts bestimmt, nicht
+                // einmal der Datenordner), dann die belegte Bibliothek.
+                // `isReady` bleibt in diesen Fällen dauerhaft falsch – wer
                 // nur darauf prüft, zeigt einen Ladekreis, der sich nie
                 // dreht (siehe LibraryState.initialize).
-                home: library.bibliothekBelegt
+                home: library.fruehereGesperrt != null
+                    ? FruehereDatenScreen(library: library)
+                    : library.bibliothekBelegt
                     ? BibliothekBelegtScreen(library: library)
                     : library.unerreichbar != null
                     ? BibliothekUnerreichbarScreen(library: library)

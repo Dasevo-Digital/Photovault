@@ -9071,6 +9071,40 @@ class AppTexteEn extends AppTexte {
       'This folder holds no library (no library.sqlite). Please choose the folder the library is in – not the one above or below it.';
 
   @override
+  String get fruehereTitel => 'Grant access to your previous data';
+
+  @override
+  String get fruehereText =>
+      'This version of Photo Vault has a new app identifier. Your library, settings and models are still in the folder of the previous version, and the system only grants access to it once you select it.\n\nThe next dialog already shows that folder. Do not click anything in it, just confirm with “Open”. Photo Vault then only renames the folder: nothing is copied and nothing is deleted.';
+
+  @override
+  String get fruehereFreigeben => 'Grant access to folder …';
+
+  @override
+  String get fruehereDialog => 'Confirm the folder shown with “Open”';
+
+  @override
+  String get fruehereAndererOrdner =>
+      'That was a different folder. Please do not click anything in the dialog and confirm the folder shown directly with “Open”.';
+
+  @override
+  String get fruehereGescheitert =>
+      'Access to the folder was granted, but it could not be taken over. The data is unchanged in its previous location.';
+
+  @override
+  String get fruehereNeuBeginnen => 'Start without the previous data';
+
+  @override
+  String get fruehereNeuFrage => 'Start without the previous data?';
+
+  @override
+  String get fruehereNeuText =>
+      'Photo Vault then starts with an empty library and will not ask again. The previous data stays unchanged in its old location. You can open a library in it later in the settings under “Libraries” with “Add library…”.';
+
+  @override
+  String get fruehereNeuBestaetigen => 'Start over';
+
+  @override
   String get stammbaumAnsichtLebensbaum => 'Tree of life';
 
   @override

@@ -88,6 +88,51 @@ class BibliotheksVerschiebefehler implements Exception {
       'BibliotheksVerschiebefehler(${problem.name}, $ziel, $grund)';
 }
 
+/// Unter [alt] liegen die Daten einer früheren Kennung, aber das System
+/// gibt sie dieser Fassung nicht frei (#510). Nichts wurde angefasst, auch
+/// [neu] nicht.
+///
+/// Unter macOS gehört jeder Datenordner zum Container einer App. Eine App
+/// mit anderer Kennung darf ihn nur öffnen, wenn sie vom selben Team
+/// signiert ist wie die App, der er gehört – sonst nicht einmal lesen.
+/// `exists()` meldet ihn trotzdem: Die Abfrage der Eigenschaften lässt
+/// macOS durch. Bis #510 arbeitete die App dann „am alten Ort weiter“,
+/// konnte dort aber nichts öffnen und blieb auf der Ladeanzeige stehen.
+///
+/// Der Start zeigt stattdessen den `FruehereDatenScreen`: Den Ordner
+/// einmal im Ordnerdialog auswählen hebt die Sperre auf
+/// ([gibFruehereDatenFrei]), oder man beginnt bewusst neu
+/// ([verzichteAufFruehereDaten]).
+class FruehereDatenGesperrt implements Exception {
+  const FruehereDatenGesperrt(this.alt, this.neu);
+
+  /// Der Datenordner der früheren Kennung.
+  final Directory alt;
+
+  /// Wohin er gehört: der Datenordner dieser Fassung.
+  final Directory neu;
+
+  @override
+  String toString() => 'FruehereDatenGesperrt(${alt.path})';
+}
+
+/// Was aus der Freigabe im Ordnerdialog wurde, siehe
+/// [LibraryLocation.gibFruehereDatenFrei].
+enum Freigabeergebnis {
+  /// Umbenannt; die Daten liegen jetzt im Ordner dieser Fassung.
+  uebernommen,
+
+  /// Der Dialog wurde abgebrochen.
+  abgebrochen,
+
+  /// Gewählt wurde ein anderer Ordner. Die Freigabe gilt nur für ihn und
+  /// was darunter liegt, nicht für den alten Datenordner.
+  andererOrdner,
+
+  /// Freigegeben, aber das Umbenennen scheiterte trotzdem.
+  gescheitert,
+}
+
 @immutable
 class BibliotheksVerschiebefortschritt {
   const BibliotheksVerschiebefortschritt({
@@ -279,12 +324,14 @@ class LibraryLocation {
       );
     }
     final neu = Directory(p.join(support.path, 'PhotoVault'));
-    // Wo die Daten unter der früheren Kennung lagen – im Paket und
-    // ausserhalb, siehe [fruehererSupportordner].
+    // Wo die Daten unter früheren Kennungen lagen – im Paket und
+    // ausserhalb, die jüngste zuerst, siehe [fruehereSupportordner].
     final frueher = <Directory>[
       for (final ort in [support.path, ?alt])
-        if (fruehererSupportordner(ort, plattform: Platform.operatingSystem)
-            case final f?)
+        for (final f in fruehereSupportordner(
+          ort,
+          plattform: Platform.operatingSystem,
+        ))
           Directory(p.join(f, 'PhotoVault')),
     ];
     final gewaehlt = await uebernimmFruehereKennung(
@@ -331,22 +378,26 @@ class LibraryLocation {
       Directory(p.windows.join(f, 'PhotoVault')),
   ];
 
-  /// Die Kennung, unter der die App bis 3.19 lief, je Plattform.
+  /// Die Kennung, unter der die App vorher lief, je Plattform.
   ///
-  /// Seit 3.20 heisst sie überall `de.dasevo.photovault` (die
-  /// Testvariante `de.dasevo.photovault.test`). Vorher stand dort der
-  /// Platzhalter aus der Flutter-Vorlage – und an der Kennung hängt der
-  /// Datenordner:
+  /// Seit 3.20 heisst sie `de.dasevo.photovault` (die Testvariante
+  /// `de.dasevo.photovault.test`). Vorher stand dort der Platzhalter aus
+  /// der Flutter-Vorlage. Seit 3.71 heisst die Mac-App
+  /// `de.dasevo.photovault.mac` (Test: `de.dasevo.photovault.mac.test`):
+  /// Mit derselben Kennung wie die Handy-App lief deren iPad-Fassung auf
+  /// einem Mac mit Apple-Chip im Container der Mac-App (#509). An der
+  /// Kennung hängt der Datenordner:
   ///
   /// - macOS: der Container `~/Library/Containers/<Kennung>/…`
   /// - Windows: `%APPDATA%\<CompanyName>\<ProductName>`
   /// - Linux: `~/.local/share/<GTK-Kennung>`, im Flatpak zusätzlich
   ///   `~/.var/app/<Flatpak-Kennung>/…`
   ///
-  /// Liefert den Support-Ordner, den die frühere Kennung an derselben
-  /// Stelle hatte, oder `null`, wenn [supportPfad] nicht nach der neuen
-  /// Kennung aussieht. Reine Zeichenkettenarbeit, damit sie für alle drei
-  /// Plattformen auf einem Rechner prüfbar ist.
+  /// Liefert den Support-Ordner, den die unmittelbar vorige Kennung an
+  /// derselben Stelle hatte, oder `null`, wenn [supportPfad] nicht nach
+  /// einer späteren Kennung aussieht. Reine Zeichenkettenarbeit, damit sie
+  /// für alle drei Plattformen auf einem Rechner prüfbar ist. Alle
+  /// früheren Orte liefert [fruehereSupportordner].
   @visibleForTesting
   static String? fruehererSupportordner(
     String supportPfad, {
@@ -360,6 +411,8 @@ class LibraryLocation {
       switch (plattform) {
         case 'macos':
           const kennungen = {
+            'de.dasevo.photovault.mac': 'de.dasevo.photovault',
+            'de.dasevo.photovault.mac.test': 'de.dasevo.photovault.test',
             'de.dasevo.photovault': 'com.example.photoVault',
             'de.dasevo.photovault.test': 'com.example.photoVault.test',
           };
@@ -399,6 +452,31 @@ class LibraryLocation {
     return geaendert ? ergebnis.join(trenner) : null;
   }
 
+  /// Alle früheren Support-Ordner zu [supportPfad], der jüngsten Kennung
+  /// zuerst: unter macOS für `de.dasevo.photovault.mac` erst
+  /// `de.dasevo.photovault`, dann `com.example.photoVault`.
+  ///
+  /// Die ältere bleibt in der Liste, falls der Umzug 3.20 nicht
+  /// umbenennen konnte und die App seither am alten Ort weiterarbeitet.
+  /// [uebernimmFruehereKennung] nimmt den ersten Ort, an dem Daten liegen.
+  @visibleForTesting
+  static List<String> fruehereSupportordner(
+    String supportPfad, {
+    required String plattform,
+  }) {
+    final ergebnis = <String>[];
+    var ort = supportPfad;
+    // Jede Stufe ersetzt eine Kennung durch ihre Vorgängerin; mehr als
+    // drei Stufen gibt es nicht, die Grenze schützt nur vor einem Kreis.
+    for (var stufe = 0; stufe < 4; stufe++) {
+      final vorher = fruehererSupportordner(ort, plattform: plattform);
+      if (vorher == null || ergebnis.contains(vorher)) break;
+      ergebnis.add(vorher);
+      ort = vorher;
+    }
+    return ergebnis;
+  }
+
   /// Holt die Daten der früheren Kennung an den neuen Ort.
   ///
   /// Liegen unter [neu] schon Daten, bleibt alles, wie es ist. Sonst wird
@@ -411,6 +489,11 @@ class LibraryLocation {
   /// oder [umbenennen] ist aus), arbeitet die App einfach am alten Ort
   /// weiter – dieselbe Lösung wie beim MSIX-Paket. Dann liefert die
   /// Funktion den alten Ordner.
+  ///
+  /// Nur wenn sie dort auch lesen darf. Sonst wirft sie
+  /// [FruehereDatenGesperrt], und der Start fragt, was geschehen soll
+  /// (#510). Hat man dort einmal bewusst neu begonnen
+  /// ([verzichteAufFruehereDaten]), bleibt es bei [neu].
   @visibleForTesting
   static Future<Directory> uebernimmFruehereKennung(
     Directory neu,
@@ -418,24 +501,133 @@ class LibraryLocation {
     bool umbenennen = true,
   }) async {
     if (await _siehtNachDatenAus(neu)) return neu;
+    if (await _verzichtVermerkt(neu)) return neu;
     for (final alt in frueher) {
-      if (!await _siehtNachDatenAus(alt)) continue;
+      try {
+        if (!await _siehtNachDatenAus(alt)) continue;
+      } on FileSystemException {
+        // Nicht einmal die Einträge lassen sich abfragen. Ob dort Daten
+        // liegen, ist offen – also fragen, statt still neu zu beginnen.
+        throw FruehereDatenGesperrt(alt, neu);
+      }
       if (!umbenennen) return alt;
       try {
-        // Ein leerer neuer Ordner (etwa von einem abgebrochenen Start)
-        // stünde dem Umbenennen im Weg. Ein nicht leerer wird nicht
-        // angefasst – `delete` ohne `recursive` scheitert dann, und die
-        // App bleibt beim alten Ort.
-        if (await neu.exists()) await neu.delete();
-        await neu.parent.create(recursive: true);
-        await alt.rename(neu.path);
+        await _benenneUm(alt, neu);
         return neu;
       } catch (e) {
+        if (!await _lesbar(alt)) throw FruehereDatenGesperrt(alt, neu);
         debugPrint('Daten der früheren Kennung bleiben unter ${alt.path}: $e');
         return alt;
       }
     }
     return neu;
+  }
+
+  static Future<void> _benenneUm(Directory alt, Directory neu) async {
+    // Ein leerer neuer Ordner (etwa von einem abgebrochenen Start) stünde
+    // dem Umbenennen im Weg. Ein nicht leerer wird nicht angefasst –
+    // `delete` ohne `recursive` scheitert dann, und die App bleibt beim
+    // alten Ort.
+    if (await neu.exists()) await neu.delete();
+    await neu.parent.create(recursive: true);
+    await alt.rename(neu.path);
+  }
+
+  /// Ob die App in [ordner] wirklich lesen darf.
+  ///
+  /// `exists()` reicht dafür nicht: Den Container einer fremden App lässt
+  /// macOS abfragen (`stat`), aber nicht öffnen – weder das Verzeichnis
+  /// noch eine Datei darin (#510, gemessen mit Probe-Apps). Geprüft wird
+  /// deshalb beides, das Verzeichnis und die Datei, die der Start als
+  /// Erstes liest.
+  static Future<bool> _lesbar(Directory ordner) async {
+    try {
+      await ordner.list().take(1).toList();
+      for (final name in const ['location.json', 'library.sqlite']) {
+        final datei = File(p.join(ordner.path, name));
+        if (!await datei.exists()) continue;
+        final zugriff = await datei.open();
+        await zugriff.close();
+        break;
+      }
+      return true;
+    } on FileSystemException {
+      return false;
+    }
+  }
+
+  /// Vermerk in [neu], dass man ohne die früheren Daten begonnen hat.
+  static const _verzichtsvermerk = '.ohne_fruehere_daten';
+
+  static Future<bool> _verzichtVermerkt(Directory neu) =>
+      File(p.join(neu.path, _verzichtsvermerk)).exists();
+
+  /// Nach der Auswahl im Ordnerdialog: Die Freigabe gilt für den gewählten
+  /// Ordner und alles darunter, solange die App läuft. Damit lässt sich
+  /// der alte Datenordner jetzt umbenennen (#510, mit Probe-Apps gemessen:
+  /// lesen, schreiben und umbenennen gehen danach).
+  ///
+  /// [gewaehlt] muss deshalb der alte Ordner selbst sein oder ein Ordner
+  /// darüber. Der Dialog öffnet ihn schon; „Öffnen“ ohne Auswahl wählt
+  /// genau ihn.
+  @visibleForTesting
+  static Future<Freigabeergebnis> uebernimmNachFreigabe(
+    FruehereDatenGesperrt sperre,
+    String gewaehlt,
+  ) async {
+    final alt = sperre.alt.path;
+    if (!p.equals(gewaehlt, alt) && !p.isWithin(gewaehlt, alt)) {
+      return Freigabeergebnis.andererOrdner;
+    }
+    try {
+      // Reste ohne Datenbestand im neuen Ordner, etwa von einem früheren
+      // Startversuch, kommen beiseite statt in den Weg: Man hat den Umzug
+      // eben ausdrücklich bestätigt. Gelöscht wird auch hier nichts.
+      final neu = sperre.neu;
+      if (await neu.exists() && !await _siehtNachDatenAus(neu)) {
+        try {
+          await neu.delete();
+        } on FileSystemException {
+          final stempel = DateTime.now().millisecondsSinceEpoch;
+          await neu.rename('${neu.path}.vorher-$stempel');
+        }
+      }
+      await _benenneUm(sperre.alt, sperre.neu);
+    } catch (e) {
+      debugPrint('Daten der früheren Kennung nicht übernommen: $e');
+      return Freigabeergebnis.gescheitert;
+    }
+    _datenordner = null;
+    return Freigabeergebnis.uebernommen;
+  }
+
+  /// Zeigt den Ordnerdialog am alten Datenordner und übernimmt ihn, wenn
+  /// er gewählt wurde (siehe [uebernimmNachFreigabe]).
+  static Future<Freigabeergebnis> gibFruehereDatenFrei(
+    FruehereDatenGesperrt sperre, {
+    String? dialogMessage,
+  }) async {
+    final gewaehlt = await _access.gibOrdnerFrei(
+      sperre.alt.path,
+      message: dialogMessage,
+    );
+    if (gewaehlt == null) return Freigabeergebnis.abgebrochen;
+    return uebernimmNachFreigabe(sperre, gewaehlt);
+  }
+
+  /// Ohne die früheren Daten beginnen. Sie bleiben unverändert, wo sie
+  /// sind; der Vermerk in [FruehereDatenGesperrt.neu] sorgt dafür, dass
+  /// der nächste Start nicht wieder fragt. Eine Bibliothek darin lässt
+  /// sich später unter Speicherort hinzufügen – deren Ordnerdialog hebt
+  /// die Sperre genauso auf.
+  static Future<void> verzichteAufFruehereDaten(
+    FruehereDatenGesperrt sperre,
+  ) async {
+    await sperre.neu.create(recursive: true);
+    await File(
+      p.join(sperre.neu.path, _verzichtsvermerk),
+    ).writeAsString('${sperre.alt.path}\n', flush: true);
+    _datenordner = null;
   }
 
   /// Die Entscheidung selbst, getrennt davon, *wo* die beiden Orte

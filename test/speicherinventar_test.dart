@@ -17,6 +17,8 @@ class _Zugriff extends FolderAccess {
   @override
   Future<PickedFolder?> pickFolder({String? message}) async => null;
   @override
+  Future<String?> gibOrdnerFrei(String ordner, {String? message}) async => null;
+  @override
   Future<String?> resolveRoot({String? path, String? token}) async =>
       token == 'gesperrt' ? null : path;
 }

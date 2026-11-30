@@ -117,7 +117,7 @@ class MacInstallation(Dateischritte):
 
     def vorpruefen(self):
         neu, alt = self._info(self.quelle), self._info(self.ziel)
-        if neu['CFBundleShortVersionString'] != self.zustand['version'] or neu['CFBundleIdentifier'] != 'de.dasevo.photovault':
+        if neu['CFBundleShortVersionString'] != self.zustand['version'] or neu['CFBundleIdentifier'] != 'de.dasevo.photovault.mac':
             raise Installationsfehler('Das App-Bündel gehört nicht zur gewünschten Version.')
         paket = self.quelle.parent / ('PhotoVault-' + self.zustand['version'] + '-macos.zip')
         self.zustand['paketHash'] = pruefe_paket(paket)

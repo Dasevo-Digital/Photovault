@@ -9122,6 +9122,41 @@ class AppTexteDe extends AppTexte {
       'In diesem Ordner liegt keine Bibliothek (keine library.sqlite). Bitte den Ordner wählen, in dem die Bibliothek liegt – nicht den darüber oder darunter.';
 
   @override
+  String get fruehereTitel => 'Bisherige Daten freigeben';
+
+  @override
+  String get fruehereText =>
+      'Diese Fassung von Photo Vault hat eine neue Programmkennung. Deine Bibliothek, die Einstellungen und die Modelle liegen noch im Ordner der bisherigen Fassung, und das System gibt ihn erst frei, wenn du ihn einmal auswählst.\n\nDer folgende Dialog zeigt den Ordner schon. Klicke darin nichts an und bestätige direkt mit „Öffnen“. Photo Vault benennt den Ordner dann nur um: Es wird nichts kopiert und nichts gelöscht.';
+
+  @override
+  String get fruehereFreigeben => 'Ordner freigeben …';
+
+  @override
+  String get fruehereDialog =>
+      'Den angezeigten Ordner direkt mit „Öffnen“ bestätigen';
+
+  @override
+  String get fruehereAndererOrdner =>
+      'Das war ein anderer Ordner. Bitte im Dialog nichts anklicken und den angezeigten Ordner direkt mit „Öffnen“ bestätigen.';
+
+  @override
+  String get fruehereGescheitert =>
+      'Der Ordner ist freigegeben, ließ sich aber nicht übernehmen. Die Daten liegen unverändert am bisherigen Ort.';
+
+  @override
+  String get fruehereNeuBeginnen => 'Ohne die bisherigen Daten beginnen';
+
+  @override
+  String get fruehereNeuFrage => 'Ohne die bisherigen Daten beginnen?';
+
+  @override
+  String get fruehereNeuText =>
+      'Photo Vault beginnt dann mit einer leeren Bibliothek und fragt nicht wieder. Die bisherigen Daten bleiben unverändert am alten Ort. Eine Bibliothek darin kannst du später in den Einstellungen unter „Bibliotheken“ mit „Bibliothek hinzufügen…“ öffnen.';
+
+  @override
+  String get fruehereNeuBestaetigen => 'Neu beginnen';
+
+  @override
   String get stammbaumAnsichtLebensbaum => 'Lebensbaum';
 
   @override

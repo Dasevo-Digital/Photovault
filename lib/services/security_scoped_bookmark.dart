@@ -42,6 +42,23 @@ class SecurityScopedBookmark {
     }
   }
 
+  /// Zeigt den Ordnerdialog gleich an [ordner] und liefert den gewählten
+  /// Pfad, ohne ein Lesezeichen anzulegen (siehe
+  /// `FolderAccess.gibOrdnerFrei`). `null` bei Abbruch oder ohne native
+  /// Anbindung.
+  static Future<String?> gibOrdnerFrei(String ordner, {String? message}) async {
+    try {
+      return await _channel.invokeMethod<String>('gibOrdnerFrei', {
+        'ordner': ordner,
+        'message': message,
+      });
+    } on PlatformException {
+      return null;
+    } on MissingPluginException {
+      return null;
+    }
+  }
+
   /// Löst ein zuvor erzeugtes Bookmark auf und stellt den Sandbox-Zugriff
   /// wieder her – liefert den aufgelösten Pfad, oder `null`, falls das
   /// Bookmark ungültig geworden ist (z.B. Ordner gelöscht/umbenannt oder

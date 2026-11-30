@@ -23,12 +23,13 @@
 	<array>
 		<string>/Volumes/</string>
 	</array>
-	<!-- Nur für den Umzug von der früheren Kennung (bis 3.19): Der
-	     erste Start unter der neuen Kennung holt die Daten aus dem alten
-	     Container. Vor einer Store-Fassung entfernen; siehe
+	<!-- Nur für den Umzug von früheren Kennungen (bis 3.70 bzw. bis
+	     3.19): Der erste Start unter der neuen Kennung holt die Daten aus
+	     dem alten Container. Vor einer Store-Fassung entfernen; siehe
 	     LibraryLocation.uebernimmFruehereKennung. -->
 	<key>com.apple.security.temporary-exception.files.home-relative-path.read-write</key>
 	<array>
+		<string>/Library/Containers/de.dasevo.photovault/</string>
 		<string>/Library/Containers/com.example.photoVault/</string>
 	</array>
 </dict>

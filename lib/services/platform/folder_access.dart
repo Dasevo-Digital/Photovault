@@ -80,6 +80,17 @@ abstract class FolderAccess {
   /// abbricht oder die Auswahl fehlschlägt.
   Future<PickedFolder?> pickFolder({String? message});
 
+  /// Zeigt den Ordnerdialog gleich an [ordner] und liefert den gewählten
+  /// Pfad, oder `null` bei Abbruch. „Öffnen“ ohne Auswahl wählt genau
+  /// [ordner].
+  ///
+  /// Für die einmalige Freigabe der Daten einer früheren Kennung (#510):
+  /// Den Container einer anderen App öffnet die macOS-Sandbox erst nach
+  /// der Auswahl hier, und dann bis zum Ende des Programms. Ein
+  /// Lesezeichen entsteht dabei nicht: Die App benennt den Ordner sofort
+  /// um und braucht später keinen Zugriff mehr darauf.
+  Future<String?> gibOrdnerFrei(String ordner, {String? message});
+
   /// Stellt den Zugriff auf einen früher gewählten Ordner wieder her.
   ///
   /// Bekommt beides, was gespeichert wurde: den zuletzt bekannten [path] und

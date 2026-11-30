@@ -32,6 +32,18 @@ class DesktopFolderAccess implements FolderAccess {
   }
 
   @override
+  Future<String?> gibOrdnerFrei(String ordner, {String? message}) async {
+    try {
+      return await FilePicker.getDirectoryPath(
+        dialogTitle: message,
+        initialDirectory: ordner,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
   Future<String?> resolveRoot({String? path, String? token}) async {
     if (path == null || path.isEmpty) return null;
     // Ohne Sandbox zählt nur, ob der Ordner überhaupt (noch) existiert –

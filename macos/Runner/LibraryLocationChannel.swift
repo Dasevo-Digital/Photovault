@@ -65,6 +65,16 @@ class LibraryLocationChannel: NSObject {
                 DispatchQueue.main.async {
                     pickFolderAndCreateBookmark(message: message, result: result)
                 }
+            case "gibOrdnerFrei":
+                let args = call.arguments as? [String: Any]
+                guard let ordner = args?["ordner"] as? String, ordner.hasPrefix("/") else {
+                    result(FlutterError(code: "bad_args", message: "ordner fehlt", details: nil))
+                    return
+                }
+                let message = args?["message"] as? String
+                DispatchQueue.main.async {
+                    gibOrdnerFrei(ordner: ordner, message: message, result: result)
+                }
             case "resolveBookmark":
                 guard
                     let args = call.arguments as? [String: Any],
@@ -134,6 +144,33 @@ class LibraryLocationChannel: NSObject {
                 "path": url.path,
                 "bookmark": data.base64EncodedString(),
             ])
+        }
+    }
+
+    /// Zeigt den Ordnerdialog gleich an `ordner`; „Öffnen“ ohne Auswahl
+    /// wählt genau diesen Ordner. Liefert den gewählten Pfad oder `nil`.
+    ///
+    /// Für die Daten einer früheren Kennung (#510): Den Container einer
+    /// anderen App darf die Sandbox sonst nicht öffnen, nach der Auswahl
+    /// hier schon, bis zum Ende des Programms. Ohne Lesezeichen und ohne
+    /// „Neuer Ordner“: Die App benennt den Ordner sofort um, eine spätere
+    /// Freigabe braucht es nicht.
+    private static func gibOrdnerFrei(ordner: String, message: String?, result: @escaping FlutterResult) {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.canCreateDirectories = false
+        panel.allowsMultipleSelection = false
+        panel.directoryURL = URL(fileURLWithPath: ordner, isDirectory: true)
+        if let message = message {
+            panel.message = message
+        }
+        panel.begin { response in
+            guard response == .OK, let url = panel.url else {
+                result(nil)
+                return
+            }
+            result(url.path)
         }
     }
 

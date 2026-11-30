@@ -201,7 +201,7 @@ class MacVertrag(unittest.TestCase):
         self.ablage = self.root / 'vorversionen'
         for app, version, daten in [(self.quelle, '3.49.4', b'neu'), (self.ziel, '3.49.3', b'alt')]:
             (app / 'Contents/MacOS').mkdir(parents=True)
-            (app / 'Contents/Info.plist').write_bytes(plistlib.dumps({'CFBundleIdentifier': 'de.dasevo.photovault', 'CFBundleShortVersionString': version, 'CFBundleExecutable': 'probe'}))
+            (app / 'Contents/Info.plist').write_bytes(plistlib.dumps({'CFBundleIdentifier': 'de.dasevo.photovault.mac', 'CFBundleShortVersionString': version, 'CFBundleExecutable': 'probe'}))
             (app / 'Contents/MacOS/probe').write_bytes(daten)
         self.paket = self.root / 'PhotoVault-3.49.4-macos.zip'
         self.zip(self.quelle, self.paket)

@@ -13987,6 +13987,66 @@ abstract class AppTexte {
   /// **'In diesem Ordner liegt keine Bibliothek (keine library.sqlite). Bitte den Ordner wählen, in dem die Bibliothek liegt – nicht den darüber oder darunter.'**
   String get unerreichbarKeineBibliothek;
 
+  /// No description provided for @fruehereTitel.
+  ///
+  /// In de, this message translates to:
+  /// **'Bisherige Daten freigeben'**
+  String get fruehereTitel;
+
+  /// No description provided for @fruehereText.
+  ///
+  /// In de, this message translates to:
+  /// **'Diese Fassung von Photo Vault hat eine neue Programmkennung. Deine Bibliothek, die Einstellungen und die Modelle liegen noch im Ordner der bisherigen Fassung, und das System gibt ihn erst frei, wenn du ihn einmal auswählst.\n\nDer folgende Dialog zeigt den Ordner schon. Klicke darin nichts an und bestätige direkt mit „Öffnen“. Photo Vault benennt den Ordner dann nur um: Es wird nichts kopiert und nichts gelöscht.'**
+  String get fruehereText;
+
+  /// No description provided for @fruehereFreigeben.
+  ///
+  /// In de, this message translates to:
+  /// **'Ordner freigeben …'**
+  String get fruehereFreigeben;
+
+  /// No description provided for @fruehereDialog.
+  ///
+  /// In de, this message translates to:
+  /// **'Den angezeigten Ordner direkt mit „Öffnen“ bestätigen'**
+  String get fruehereDialog;
+
+  /// No description provided for @fruehereAndererOrdner.
+  ///
+  /// In de, this message translates to:
+  /// **'Das war ein anderer Ordner. Bitte im Dialog nichts anklicken und den angezeigten Ordner direkt mit „Öffnen“ bestätigen.'**
+  String get fruehereAndererOrdner;
+
+  /// No description provided for @fruehereGescheitert.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Ordner ist freigegeben, ließ sich aber nicht übernehmen. Die Daten liegen unverändert am bisherigen Ort.'**
+  String get fruehereGescheitert;
+
+  /// No description provided for @fruehereNeuBeginnen.
+  ///
+  /// In de, this message translates to:
+  /// **'Ohne die bisherigen Daten beginnen'**
+  String get fruehereNeuBeginnen;
+
+  /// No description provided for @fruehereNeuFrage.
+  ///
+  /// In de, this message translates to:
+  /// **'Ohne die bisherigen Daten beginnen?'**
+  String get fruehereNeuFrage;
+
+  /// No description provided for @fruehereNeuText.
+  ///
+  /// In de, this message translates to:
+  /// **'Photo Vault beginnt dann mit einer leeren Bibliothek und fragt nicht wieder. Die bisherigen Daten bleiben unverändert am alten Ort. Eine Bibliothek darin kannst du später in den Einstellungen unter „Bibliotheken“ mit „Bibliothek hinzufügen…“ öffnen.'**
+  String get fruehereNeuText;
+
+  /// No description provided for @fruehereNeuBestaetigen.
+  ///
+  /// In de, this message translates to:
+  /// **'Neu beginnen'**
+  String get fruehereNeuBestaetigen;
+
   /// No description provided for @stammbaumAnsichtLebensbaum.
   ///
   /// In de, this message translates to:

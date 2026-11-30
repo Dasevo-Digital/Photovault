@@ -24,6 +24,10 @@ class MacOsFolderAccess implements FolderAccess {
   }
 
   @override
+  Future<String?> gibOrdnerFrei(String ordner, {String? message}) =>
+      native.SecurityScopedBookmark.gibOrdnerFrei(ordner, message: message);
+
+  @override
   Future<String?> resolveRoot({String? path, String? token}) async {
     if (token == null || token.isEmpty) return null;
     try {

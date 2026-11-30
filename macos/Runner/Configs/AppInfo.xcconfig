@@ -35,13 +35,16 @@ PRODUCT_NAME[config=Profile] = Photo Vault (Test)
 // Profile hätte die echten Fotos angefasst.
 //
 // Bis 3.19 stand hier der Platzhalter `com.example.photoVault` (bzw.
-// `.test`). Beim ersten Start unter der neuen Kennung holt
-// LibraryLocation.uebernimmFruehereKennung die Daten aus dem alten
-// Container; dafür tragen beide Entitlements eine Ausnahme für genau
-// diesen Ordner.
-PRODUCT_BUNDLE_IDENTIFIER = de.dasevo.photovault
-PRODUCT_BUNDLE_IDENTIFIER[config=Debug] = de.dasevo.photovault.test
-PRODUCT_BUNDLE_IDENTIFIER[config=Profile] = de.dasevo.photovault.test
+// `.test`), bis 3.70 `de.dasevo.photovault` (bzw. `.test`). Die Handy-App
+// heisst seither `de.dasevo.photovault.mobil`: Mit derselben Kennung lief
+// deren iPad-Fassung auf einem Mac mit Apple-Chip im Container der
+// Mac-App, also auf der echten Bibliothek (#509). Beim ersten Start unter
+// der neuen Kennung holt LibraryLocation.uebernimmFruehereKennung die
+// Daten aus dem jüngsten alten Container, in dem welche liegen; dafür
+// tragen beide Entitlements eine Ausnahme für genau diese Ordner.
+PRODUCT_BUNDLE_IDENTIFIER = de.dasevo.photovault.mac
+PRODUCT_BUNDLE_IDENTIFIER[config=Debug] = de.dasevo.photovault.mac.test
+PRODUCT_BUNDLE_IDENTIFIER[config=Profile] = de.dasevo.photovault.mac.test
 
 // The copyright displayed in application information
 PRODUCT_COPYRIGHT = Copyright © 2026 Photo Vault. All rights reserved.

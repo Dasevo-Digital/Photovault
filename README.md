@@ -1368,7 +1368,7 @@ Einstellungen auf einen beliebigen anderen Ordner verlegbar:
 
 | Plattform | Ort |
 |---|---|
-| macOS | `~/Library/Containers/de.dasevo.photovault/Data/Library/Application Support/de.dasevo.photovault/PhotoVault/` |
+| macOS | `~/Library/Containers/de.dasevo.photovault.mac/Data/Library/Application Support/de.dasevo.photovault.mac/PhotoVault/` |
 | Linux (Flatpak) | `~/.var/app/de.dasevo.photovault/data/de.dasevo.photovault/PhotoVault/` |
 | Windows | `%LOCALAPPDATA%\de.dasevo\photovault\PhotoVault\` |
 
@@ -1380,6 +1380,22 @@ die App die Daten von dort, ohne etwas zu löschen. Unter macOS muss eine
 Bibliothek ausserhalb des Programmordners danach einmal neu freigegeben
 werden: Die Freigabe gilt nur für die Kennung, die sie angelegt hat. Die
 App fragt beim Start danach.
+
+Seit 3.71 heisst die Mac-App `de.dasevo.photovault.mac`, die Handy-App
+unter iOS `de.dasevo.photovault.mobil`. Mit derselben Kennung hätte die
+iPad-Fassung der Handy-App auf einem Mac mit Apple-Chip den Container der
+Mac-App benutzt. Der erste Start der Mac-App holt die Daten aus dem
+Container `de.dasevo.photovault` wie oben beschrieben; eine externe
+Bibliothek ist danach wieder einmal freizugeben.
+
+Den Container einer anderen App darf eine App unter macOS nur öffnen, wenn
+sie vom selben Team signiert ist wie die App, der er gehört (#510, mit
+Probe-Apps gemessen). Für die mit Developer ID signierte Fassung gilt das,
+der Umzug läuft ohne Rückfrage. Eine anders signierte Fassung, etwa die
+Testfassung, sieht den alten Ordner zwar, darf ihn aber nicht lesen. Dann
+fragt die App beim Start: Im Ordnerdialog, der den alten Ordner schon
+zeigt, „Öffnen“ wählen, und die Sperre ist aufgehoben; oder bewusst ohne
+die bisherigen Daten beginnen.
 
 Der Sandbox-Container unter macOS und der Flatpak-Datenordner unter Linux
 sind keine Willkür: Beide entstehen aus der Bundle-Kennung, und beide

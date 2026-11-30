@@ -47,6 +47,7 @@ import 'package:kern/services/raw_formats.dart';
 import '../services/klartextstand.dart';
 import '../services/kopie_neu_laden.dart';
 import '../services/library_location.dart';
+import '../services/tokenablage.dart';
 import '../services/ordner_gesehen.dart';
 import '../services/rechnerzustand.dart';
 import 'package:kern/services/model_catalog.dart';
@@ -360,6 +361,23 @@ class LibraryState extends ChangeNotifier {
   /// bleibt [isReady] falsch, und der Start fragt nach.
   Bibliothekseintrag? _unerreichbar;
   Bibliothekseintrag? get unerreichbar => _unerreichbar;
+
+  /// Gesetzt, wenn die Daten einer früheren Kennung im Container der
+  /// alten App liegen und macOS sie dieser Fassung nicht freigibt (#510,
+  /// siehe [FruehereDatenGesperrt]). Der Start fragt dann im
+  /// `FruehereDatenScreen`, statt am alten Ort hängen zu bleiben.
+  FruehereDatenGesperrt? _fruehereGesperrt;
+  FruehereDatenGesperrt? get fruehereGesperrt => _fruehereGesperrt;
+
+  /// Nach der Freigabe im Ordnerdialog oder dem bewussten Neubeginn.
+  ///
+  /// Die Tokenablage holt [main] vor dem ersten Bild aus dem Datenordner;
+  /// war der gesperrt, fehlt sie noch.
+  Future<void> fruehereDatenGeklaert() async {
+    _fruehereGesperrt = null;
+    Verbindungsdatei.tokenablage ??= await AppTokenablage.imDatenordner();
+    await initialize();
+  }
 
   /// Für diese Sitzung bewusst den Standardordner nehmen, obwohl die
   /// eingestellte Bibliothek nicht erreichbar ist. Beim nächsten Start
@@ -890,6 +908,12 @@ class LibraryState extends ChangeNotifier {
     _ready = false;
     try {
       await _initialize();
+    } on FruehereDatenGesperrt catch (e) {
+      // Vor allem anderen geworfen, beim ersten Blick in den Datenordner:
+      // Es ist nichts geöffnet und nichts geschrieben.
+      await _raeumeFehlgeschlagenenStartAuf();
+      _fruehereGesperrt = e;
+      notifyListeners();
     } catch (e, spur) {
       debugPrint('Photo Vault konnte nicht initialisiert werden: $e');
       debugPrintStack(stackTrace: spur);
