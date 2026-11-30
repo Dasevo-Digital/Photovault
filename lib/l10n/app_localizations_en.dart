@@ -956,7 +956,7 @@ class AppTexteEn extends AppTexte {
 
   @override
   String get einstFormateStapelnText =>
-      'If a photo exists as both HEIC and JPG or RAW and JPG, the timeline shows one version. The others stay behind it. Switching this off shows them separately again.';
+      'If a photo exists as both HEIC and JPG or RAW and JPG, the timeline shows one version. A downsized copy from a messenger app also goes behind its original, recognised by the picture itself. The others stay behind it. Switching this off shows them separately again.';
 
   @override
   String get einstAutoAnalyseTitel =>
@@ -10717,7 +10717,20 @@ class AppTexteEn extends AppTexte {
 
   @override
   String get duplRegelHinweis =>
-      'The outlined photo would be kept when tidying up; groups with several favourites or ratings stay untouched. Tags, albums and stars of the copies move to the one kept.';
+      'The outlined photos are kept. “Keep” adds or removes photos, and the group’s button tidies them up. “Move copies to trash” skips groups with several favourites or ratings. Tags, albums and stars of the copies move to the best photo kept.';
+
+  @override
+  String duplAuswahlInPapierkorb(int n) {
+    return 'Move $n to trash';
+  }
+
+  @override
+  String get duplAlleBehalten => 'Keep all';
+
+  @override
+  String duplAuswahlBehalten(int behalten, int weg) {
+    return 'Keep $behalten photos and move $weg to the trash? The kept photos will no longer count as duplicates of each other.';
+  }
 
   @override
   String duplKopienInPapierkorb(int n) {

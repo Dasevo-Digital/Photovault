@@ -165,8 +165,9 @@ Future<Bearbeitungsergebnis> speichereBearbeitung({
         // Aus einem Formatstapel wird ein gewöhnlicher (#363): Das Original
         // vor der Bearbeitung ist kein weiteres Format derselben Aufnahme,
         // und Ausschalten der Formatstapel stellte es sonst neben seine
-        // Bearbeitung in die Zeitleiste.
-        istFormatstapel(stapel)
+        // Bearbeitung in die Zeitleiste. Dasselbe für einen Stapel mit
+        // Messenger-Kopien (#513).
+        istSchalterstapel(stapel)
             ? VariantenBilden(const Uuid().v4(), ids, titel)
             : istVariantenstapel(stapel)
             ? VariantenBilden(

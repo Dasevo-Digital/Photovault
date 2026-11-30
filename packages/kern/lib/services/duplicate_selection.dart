@@ -122,3 +122,45 @@ LoeschVorschau berechneLoeschVorschau(List<List<AssetData>> gruppen) {
     uebersprungeneGruppen: uebersprungen,
   );
 }
+
+/// Was „Behalten“ in einer Gruppe vorschlägt, bevor jemand wählt (#514):
+/// das beste Foto ([besterDerGruppe]) – oder, wenn mehrere ausgezeichnet
+/// sind, alle ausgezeichneten. Dort entscheiden die Regeln nicht
+/// ([zuLoeschendeDerGruppe]), und was jemand mit Favorit oder Sternen
+/// versehen hat, soll nicht als Erstes zum Wegwerfen dastehen.
+Set<String> vorgeschlageneAuswahl(List<AssetData> gruppe) {
+  if (gruppe.isEmpty) return const {};
+  final ausgezeichnet = {
+    for (final a in gruppe)
+      if (a.isFavorite || a.rating > 0) a.id,
+  };
+  if (ausgezeichnet.length > 1) return ausgezeichnet;
+  return {besterDerGruppe(gruppe).id};
+}
+
+/// Was das Aufräumen einer Gruppe mit der Auswahl [behalten] tut (#514).
+///
+/// [weg] geht in den Papierkorb, und seine Angaben (Schlagwörter, Alben,
+/// Favorit, Sterne, Beschreibung) bekommt [behaltenId], das beste der
+/// behaltenen. Bleiben mehrere, sind sie damit ausdrücklich keine
+/// Duplikate voneinander: [alleBehalten] nimmt die Suche künftig aus,
+/// sonst stünden sie beim nächsten Mal wieder als Gruppe da.
+///
+/// `null`, wenn nichts behalten würde – eine Gruppe ganz wegzuwerfen ist
+/// kein Aufräumen von Duplikaten.
+({String behaltenId, List<String> weg, List<String> alleBehalten})?
+aufraeumplan(List<AssetData> gruppe, Set<String> behalten) {
+  final bleiben = [
+    for (final a in gruppe)
+      if (behalten.contains(a.id)) a,
+  ];
+  if (bleiben.isEmpty) return null;
+  return (
+    behaltenId: besterDerGruppe(bleiben).id,
+    weg: [
+      for (final a in gruppe)
+        if (!behalten.contains(a.id)) a.id,
+    ],
+    alleBehalten: [for (final a in bleiben) a.id],
+  );
+}

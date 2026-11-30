@@ -4,6 +4,7 @@ import 'package:drift/native.dart';
 import 'package:kern/abgleich/protokoll.dart';
 import 'package:kern/auswertung/auswertungen.dart';
 import 'package:kern/auswertung/herkunft.dart';
+import 'package:kern/auswertung/kopienstapeln.dart';
 import 'package:kern/auswertung/rechenhilfe.dart' show Vergabe;
 import 'package:kern/auswertung/modelle.dart';
 import 'package:kern/auswertung/nachbearbeitung.dart';
@@ -44,6 +45,12 @@ class Bibliothek {
       };
       for (final pfad in weg) {
         pfade.deletePermanently(pfad).catchError((Object _) {});
+      }
+      // Eingeschaltete Formatstapel: Die Messenger-Kopien (#513) erkennt
+      // erst, wer die Bilddateien hat – der Befehl selbst stapelt nur die
+      // Formate.
+      if (befehl case FormateStapelnSetzen(an: true)) {
+        _stapleKopienNebenher();
       }
     });
     final modellstand = ModelProcessingState(pfade.modelProcessingStateFile);
@@ -144,7 +151,7 @@ class Bibliothek {
         stderr.writeln('Formatstapel beim Öffnen: $e');
       }
     }
-    return Bibliothek._(
+    final bibliothek = Bibliothek._(
       ordner,
       db,
       pfade,
@@ -162,7 +169,34 @@ class Bibliothek {
       protokoll,
       vergabe,
     );
+    // Messenger-Kopien (#513) aus demselben Grund, aber nebenher: Sie
+    // brauchen die Bildeinbettungen aller Fotos und ihre Miniaturen, und
+    // der Server soll gleich antworten.
+    if (await db.formateStapeln()) bibliothek._stapleKopienNebenher();
+    return bibliothek;
   }
+
+  /// Sucht Messenger-Kopien in der ganzen Bibliothek und stapelt sie
+  /// ([stapleMessengerKopien]), ohne darauf zu warten. Läufe kommen
+  /// nacheinander, und [schliesse] wartet auf den laufenden.
+  ///
+  /// Ohne vorherigen Lauf beginnt er sofort, nicht erst in einer späteren
+  /// Runde: Sonst setzte ein gleich folgendes [schliesse] erst
+  /// [wirdGeschlossen], und der Lauf fiele still aus.
+  void _stapleKopienNebenher() {
+    final vorher = _kopienlauf;
+    _kopienlauf = () async {
+      if (vorher != null) await vorher;
+      if (wirdGeschlossen) return;
+      try {
+        await stapleMessengerKopien(db, pfade);
+      } on Object catch (e) {
+        if (!wirdGeschlossen) stderr.writeln('Messenger-Kopien: $e');
+      }
+    }();
+  }
+
+  Future<void>? _kopienlauf;
 
   final Directory ordner;
   final AppDatabase db;
@@ -209,6 +243,7 @@ class Bibliothek {
 
   Future<void> schliesse() async {
     wirdGeschlossen = true;
+    await _kopienlauf;
     await db.close();
   }
 }

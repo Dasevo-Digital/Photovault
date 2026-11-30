@@ -1102,7 +1102,16 @@ im Hintergrund laufen sollen:
   das am besten bewertete, dann die volle Auflösung (eine Fassung mit
   weniger als 1/1,2 der Pixel gilt als verkleinerte Kopie), dann ein RAW,
   dann das schärfere. Varianten eines Stapels suchen nur mit ihrer
-  Hauptversion mit
+  Hauptversion mit. Mit „Behalten“ lassen sich auch mehrere Fotos einer
+  Gruppe auswählen; der Knopf der Gruppe legt die übrigen in den Papierkorb,
+  und die behaltenen gelten danach nicht mehr als Duplikate voneinander
+- **Messenger-Kopien stapeln** – mit dem Schalter „Gleiche Aufnahme in
+  mehreren Formaten stapeln“ kommt eine verkleinerte Kopie aus einem
+  Messenger (ohne Kamera, Ort und Aufnahmezeit, mit Zufallsnamen) verdeckt
+  hinter ihr Original. Erkannt wird am Bildinhalt: erst die Bildeinbettung,
+  dann ein Pixelvergleich der Miniaturen (32 × 32 Graustufen), dazu
+  gleiches Seitenverhältnis, nicht grösser und nicht entfärbt. An einer
+  echten Bibliothek fand das alle 20 Kopien und kein falsches Paar
 - **Serienbilder gruppieren** – gruppiert visuell ähnliche UND zeitlich nah
   beieinander aufgenommene Fotos zur Durchsicht. Hier ist die **Zeit** der
   Vorfilter, nicht die Ähnlichkeit: Eine Serie verlangt ohnehin höchstens

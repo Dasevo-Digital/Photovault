@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'package:kern/db/database.dart';
@@ -84,6 +86,9 @@ class ErscheinungsbildGruppe extends StatelessWidget {
                 final bote = ScaffoldMessenger.of(context);
                 try {
                   await stand.library.db.fuehreAus(FormateStapelnSetzen(an));
+                  // Die Messenger-Kopien (#513) brauchen die Bilddateien;
+                  // das kann der Befehl nicht, und es darf dauern.
+                  if (an) unawaited(stand.library.stapleMessengerKopien());
                 } on Object catch (e) {
                   bote.showSnackBar(
                     SnackBar(content: Text(t.einstFormateStapelnFehler('$e'))),

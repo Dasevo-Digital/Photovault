@@ -2934,7 +2934,7 @@ function zeichneDuplikate() {
   const d = duplikate;
   const ziel = $('dupl-gruppen');
   ziel.replaceChildren();
-  const loeschbar = d.gruppen.reduce((n, g) => n + g.loeschbar.length, 0);
+  const loeschbar = d.gruppen.reduce((n, g) => n + (planFuerAlle(g)?.weg.length ?? 0), 0);
   $('dupl-alle').hidden = loeschbar === 0;
   $('dupl-alle').textContent = t('{n} Kopien in den Papierkorb', { n: loeschbar });
   if (d.einbettungen === 0) {
@@ -2942,29 +2942,97 @@ function zeichneDuplikate() {
   } else if (d.gruppen.length === 0) {
     $('dupl-hinweis').textContent = t('Keine Duplikate bei {p} Ähnlichkeit.', { p: prozent(d.schwelle) }) + (d.ausnahmen ? ` ${t('{n} Paare sind ausgenommen.', { n: d.ausnahmen })}` : '');
   } else {
-    $('dupl-hinweis').textContent = t('{n} Gruppen bei {p} Ähnlichkeit. Das umrandete Foto würde beim Aufräumen behalten; Gruppen mit mehreren Favoriten oder Bewertungen bleiben unangetastet.', { n: d.gruppen.length, p: prozent(d.schwelle) });
+    $('dupl-hinweis').textContent = t('{n} Gruppen bei {p} Ähnlichkeit. Umrandet ist, was behalten wird; „Behalten“ wählt weitere Fotos dazu oder ab, der Knopf der Gruppe räumt sie auf. Gruppen mit mehreren Favoriten oder Bewertungen lässt „Kopien in den Papierkorb“ aus.', { n: d.gruppen.length, p: prozent(d.schwelle) });
   }
   for (const g of d.gruppen) ziel.append(duplikatgruppe(g));
+}
+
+// Mehrere Fotos einer Gruppe behalten (#514), wie am Rechner
+// (duplicates_screen.dart, duplicate_selection.dart): „Behalten“ ist ein
+// Schalter, der Knopf der Gruppe räumt auf. Ohne Wahl gilt der Vorschlag:
+// das umrandete Foto, oder alle ausgezeichneten, wenn es mehrere sind.
+function duplAuswahl(g) {
+  if (g.auswahl) return g.auswahl;
+  const ausgezeichnet = g.aufnahmen.filter((a) => a.favorit || a.bewertung > 0).map((a) => a.id);
+  return new Set(ausgezeichnet.length > 1 ? ausgezeichnet : [g.behalten]);
+}
+
+// Das beste der behaltenen bekommt die Angaben der übrigen – dieselbe
+// Rangfolge wie am Server, soweit die Liste sie kennt.
+function besterUnter(g, ids) {
+  if (ids.includes(g.behalten)) return g.behalten;
+  const pixel = (a) => (a.breite || 0) * (a.hoehe || 0);
+  const kandidaten = g.aufnahmen.filter((a) => ids.includes(a.id));
+  kandidaten.sort((a, b) => (b.favorit - a.favorit) || ((b.bewertung || 0) - (a.bewertung || 0)) || (pixel(b) - pixel(a)));
+  return kandidaten[0].id;
+}
+
+function duplPlan(g, auswahl) {
+  const behalten = g.aufnahmen.filter((a) => auswahl.has(a.id)).map((a) => a.id);
+  if (!behalten.length) return null;
+  return {
+    behaltenId: besterUnter(g, behalten),
+    weg: g.aufnahmen.filter((a) => !auswahl.has(a.id)).map((a) => a.id),
+    alleBehalten: behalten,
+  };
+}
+
+// Für „Kopien in den Papierkorb“: nach der Wahl, wenn es eine gibt, sonst
+// nach den Regeln des Servers.
+function planFuerAlle(g) {
+  if (g.auswahl) {
+    const plan = duplPlan(g, g.auswahl);
+    return plan && plan.weg.length ? plan : null;
+  }
+  return g.loeschbar.length ? { behaltenId: g.behalten, weg: g.loeschbar, alleBehalten: [g.behalten] } : null;
+}
+
+async function raeumeAuf(plan) {
+  await befehl('duplikateZusammenfuehren', { behaltenId: plan.behaltenId, duplikatIds: plan.weg, beschreibungenVerbinden: true });
+  if (plan.alleBehalten.length > 1) await befehl('duplikatgruppeIgnorieren', { ids: plan.alleBehalten });
 }
 
 function duplikatgruppe(g) {
   const box = el('div', 'gruppe');
   const ids = g.aufnahmen.map((a) => a.id);
   const entferne = () => { duplikate.gruppen = duplikate.gruppen.filter((x) => x !== g); zeichneDuplikate(); };
+  const auswahl = duplAuswahl(g);
+  const plan = duplPlan(g, auswahl);
   const kopf = el('div', 'gruppenkopf');
   const ignorieren = el('button', null, t('Keine Duplikate'));
   ignorieren.type = 'button';
   ignorieren.addEventListener('click', async () => {
     try { await befehl('duplikatgruppeIgnorieren', { ids }); entferne(); } catch (x) { $('dupl-hinweis').textContent = x.message; }
   });
-  kopf.append(el('span', null, g.loeschbar.length ? anzahlText(g.aufnahmen.length) : t('{n} Aufnahmen · mehrere ausgezeichnet, nur von Hand', { n: g.aufnahmen.length })), ignorieren);
+  const weg = ids.filter((id) => !auswahl.has(id)).length;
+  const aufraeumen = el('button', 'aufraeumen', plan && !plan.weg.length ? t('Alle behalten') : t('{n} in den Papierkorb', { n: weg }));
+  aufraeumen.type = 'button';
+  aufraeumen.disabled = !plan;
+  aufraeumen.addEventListener('click', async () => {
+    if (!plan) return;
+    try {
+      if (!plan.weg.length) {
+        await befehl('duplikatgruppeIgnorieren', { ids });
+        entferne();
+        return;
+      }
+      const name = g.aufnahmen.find((a) => a.id === plan.behaltenId).name;
+      const frage = plan.alleBehalten.length > 1
+        ? t('{behalten} Fotos behalten und {weg} in den Papierkorb legen? Die behaltenen gelten danach nicht mehr als Duplikate voneinander.', { behalten: plan.alleBehalten.length, weg: plan.weg.length })
+        : plan.weg.length === 1 ? t('„{name}“ behalten und die andere Aufnahme in den Papierkorb legen?', { name }) : t('„{name}“ behalten und die {n} anderen in den Papierkorb legen?', { name, n: plan.weg.length });
+      if (!confirm(frage)) return;
+      await raeumeAuf(plan);
+      entferne();
+    } catch (x) { $('dupl-hinweis').textContent = x.message; }
+  });
+  kopf.append(el('span', null, g.loeschbar.length ? anzahlText(g.aufnahmen.length) : t('{n} Aufnahmen · mehrere ausgezeichnet, nur von Hand', { n: g.aufnahmen.length })), ignorieren, aufraeumen);
   box.append(kopf);
   const reihe = el('div', 'reihe');
   g.aufnahmen.forEach((a, i) => {
     // Nicht „t“: Das verdeckte die Übersetzung, und schon „Behalten“
     // brach mit „t is not a function“ ab.
     const zelle = el('div', 'dupl');
-    if (a.id === g.behalten) zelle.classList.add('beste');
+    if (auswahl.has(a.id)) zelle.classList.add('beste');
     const img = el('img');
     img.loading = 'lazy';
     img.alt = '';
@@ -2972,13 +3040,12 @@ function duplikatgruppe(g) {
     img.addEventListener('click', () => { liste = { aufnahmen: g.aufnahmen, nachTagen: false, mehr: null }; oeffne(i); });
     const knopf = el('button', null, t('Behalten'));
     knopf.type = 'button';
-    knopf.addEventListener('click', async () => {
-      const andere = ids.filter((x) => x !== a.id);
-      if (!confirm(andere.length === 1 ? t('„{name}“ behalten und die andere Aufnahme in den Papierkorb legen?', { name: a.name }) : t('„{name}“ behalten und die {n} anderen in den Papierkorb legen?', { name: a.name, n: andere.length }))) return;
-      try {
-        await befehl('duplikateZusammenfuehren', { behaltenId: a.id, duplikatIds: andere, beschreibungenVerbinden: true });
-        entferne();
-      } catch (x) { $('dupl-hinweis').textContent = x.message; }
+    knopf.setAttribute('aria-pressed', String(auswahl.has(a.id)));
+    knopf.addEventListener('click', () => {
+      const neu = new Set(duplAuswahl(g));
+      if (!neu.delete(a.id)) neu.add(a.id);
+      g.auswahl = neu;
+      zeichneDuplikate();
     });
     const angaben = [a.breite && a.hoehe ? `${a.breite} × ${a.hoehe}` : '', aufnahmedatumText(a,datumZeit), a.favorit ? '♥' : '', a.bewertung ? '★'.repeat(a.bewertung) : ''].filter(Boolean).join(' · ');
     const name = el('div', 'name', a.name);
@@ -2991,13 +3058,11 @@ function duplikatgruppe(g) {
 }
 
 $('dupl-alle').addEventListener('click', async () => {
-  const faellig = duplikate.gruppen.filter((g) => g.loeschbar.length);
-  const n = faellig.reduce((s, g) => s + g.loeschbar.length, 0);
-  if (!confirm(t('{n} Kopien aus {g} Gruppen in den Papierkorb legen? Je Gruppe bleibt das umrandete Foto.', { n, g: faellig.length }))) return;
+  const plaene = duplikate.gruppen.map(planFuerAlle).filter(Boolean);
+  const n = plaene.reduce((s, p) => s + p.weg.length, 0);
+  if (!confirm(t('{n} Kopien aus {g} Gruppen in den Papierkorb legen? Je Gruppe bleibt das umrandete Foto.', { n, g: plaene.length }))) return;
   try {
-    for (const g of faellig) {
-      await befehl('duplikateZusammenfuehren', { behaltenId: g.behalten, duplikatIds: g.loeschbar, beschreibungenVerbinden: true });
-    }
+    for (const plan of plaene) await raeumeAuf(plan);
     await sucheDuplikate();
   } catch (x) { $('dupl-hinweis').textContent = x.message; }
 });

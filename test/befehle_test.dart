@@ -1149,6 +1149,10 @@ const _einordnung = <String, _Art>{
   'setzeFormateStapeln': _Art.befehl,
   'loeseFormatstapelAuf': _Art.befehl,
   'stapleFormate': _Art.ergebnis,
+  // Messenger-Kopien (#513): Erkennen und Stapeln ist ein Ergebnis der
+  // Auswertung, das Auflösen gehört zum Befehl FormateStapelnSetzen.
+  'stapleKopien': _Art.ergebnis,
+  'loeseKopienstapelAuf': _Art.befehl,
   'setzeUebersetzeSucheUndTags': _Art.befehl,
   'setzeUebersetzeBeschreibungen': _Art.nutzer,
   // Gesperrter Ordner: Inhalte werden auf dem Gerät verschlüsselt

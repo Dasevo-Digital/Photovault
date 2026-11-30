@@ -18,6 +18,18 @@ extension EinbettungsAbfragen on AppDatabase {
       ),
     );
     _embeddingsGeneration++;
+    _neueEinbettungen.add(assetId);
+  }
+
+  /// Welche Aufnahmen seit dem letzten Aufruf eine Bildeinbettung bekommen
+  /// haben – und vergisst sie. Daran prüft die Auswertung nach ihrem Lauf,
+  /// ob eine neue Datei eine Messenger-Kopie ist oder das Original einer
+  /// schon vorhandenen (#513). Gleich, wer die Einbettung gerechnet hat:
+  /// dieser Rechner, der Server oder ein Rechner für den Server.
+  Set<String> nimmNeueEinbettungen() {
+    final neu = Set.of(_neueEinbettungen);
+    _neueEinbettungen.clear();
+    return neu;
   }
 
   /// Einzelnes gespeichertes CLIP-Embedding (falls vorhanden) – für das
@@ -45,6 +57,10 @@ extension EinbettungsAbfragen on AppDatabase {
   /// Nur die mit Vektor: Ohne ihn gibt es nichts zu schätzen, und das
   /// Bild dafür eigens zu öffnen hiesse, die Bildsuche ein zweites Mal
   /// zu rechnen.
+  ///
+  /// Ohne die Messenger-Kopien hinter ihrem Original (#513): Ihnen fehlt
+  /// das Datum, weil der Messenger es gestrichen hat, und das Original
+  /// darüber hat es.
   Future<List<({AssetData asset, Float32List vektor})>>
   datierungskandidaten() async {
     final zeilen =
@@ -58,6 +74,9 @@ extension EinbettungsAbfragen on AppDatabase {
                 assets.type.equals('IMAGE') &
                     assets.isLocked.equals(false) &
                     assets.isTrashed.equals(false) &
+                    (assets.stackId.isNull() |
+                        assets.isStackCover.equals(true) |
+                        assets.stackId.like('$kopienstapelPraefix%').not()) &
                     (assets.datumGeschaetzt.equals(true) |
                         assets.cameraModel.lower().like('%scan%') |
                         assets.cameraModel.lower().like('%perfection%') |

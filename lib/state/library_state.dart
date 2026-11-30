@@ -96,6 +96,7 @@ import 'package:kern/abgleich/verbindung.dart';
 import 'package:kern/abgleich/verbindungsdatei.dart';
 import 'package:kern/abgleich/zwischenspeicher.dart';
 import 'package:kern/auswertung/auswertungen.dart';
+import 'package:kern/auswertung/kopienstapeln.dart' as kopien;
 import 'package:kern/auswertung/modelle.dart';
 import 'package:kern/auswertung/nachbearbeitung.dart';
 import 'package:kern/auswertung/rechenhilfe.dart'
@@ -1234,6 +1235,20 @@ class LibraryState extends ChangeNotifier {
           onError: (Object e) => debugPrint('Formatstapel beim Start: $e'),
         ),
       );
+      unawaited(stapleMessengerKopien());
+    }
+  }
+
+  /// Sucht Messenger-Kopien in der ganzen Bibliothek und legt sie unter ihr
+  /// Original (#513) – beim Start und nach dem Einschalten der
+  /// Formatstapel. Verbunden tut es der Server. Ein Fehler bleibt im
+  /// Protokoll: Es ist eine Aufräumarbeit, kein Auftrag des Nutzers.
+  Future<void> stapleMessengerKopien() async {
+    if (verbunden) return;
+    try {
+      await kopien.stapleMessengerKopien(db, paths);
+    } on Object catch (e) {
+      debugPrint('Messenger-Kopien: $e');
     }
   }
 

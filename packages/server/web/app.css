@@ -489,6 +489,8 @@ dialog menu button[type=submit], dialog menu button.primaer { background: var(--
 .dupl .angaben { color: var(--leise); }
 .dupl button { margin-top: 6px; }
 .dupl.beste button { background: var(--akzent); color: var(--auf-akzent); border-color: var(--akzent); }
+.gruppenkopf button.aufraeumen { background: var(--akzent); color: var(--auf-akzent); border-color: var(--akzent); }
+.gruppenkopf button.aufraeumen:disabled { opacity: .45; }
 
 /* --- Angaben im Betrachter, Serien ---------------------------------------- */
 #info { font-size: 20px; font-weight: 700; font-family: Georgia, serif; }

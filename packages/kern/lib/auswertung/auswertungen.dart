@@ -31,6 +31,7 @@ import '../services/whisper_service.dart';
 import 'fortschritt.dart';
 import 'modelle.dart';
 import 'herkunft.dart';
+import 'kopienstapeln.dart';
 import 'rechenhilfe.dart';
 
 /// Die Stufen der Hintergrundanalyse nach dem Import – **in der
@@ -201,15 +202,37 @@ class Auswertungen {
   /// Der Lauf einer Stufe der Hintergrundanalyse (siehe [Analysestufe]).
   /// [backfillClipEmbeddings] gehört nicht dazu – es bleibt für den Aufruf
   /// von Hand.
-  Stream<ImportProgress> stufe(Analysestufe stufe) => switch (stufe) {
-    Analysestufe.bildanalyse => bildinhaltsAnalyse(),
-    Analysestufe.videobilder => backfillVideobilder(),
-    Analysestufe.texterkennung => backfillOcrText(),
-    Analysestufe.schlagwoerter => backfillAiTags(onlyUntagged: true),
-    Analysestufe.bildbeschreibung => backfillCaptions(),
-    Analysestufe.spracherkennung => transkribiereVideos(),
-    Analysestufe.wiedererkennung => backfillWiedererkennung(),
-  };
+  ///
+  /// Nach jeder Stufe prüft sie, ob eine Aufnahme mit neuer Bildeinbettung
+  /// eine Messenger-Kopie ist ([kopienNachpruefen]) – auch nach einer Stufe,
+  /// die selbst nichts zu tun hatte: Am Server liefern die Einbettungen oft
+  /// verbundene Rechner.
+  Stream<ImportProgress> stufe(Analysestufe stufe) async* {
+    yield* switch (stufe) {
+      Analysestufe.bildanalyse => bildinhaltsAnalyse(),
+      Analysestufe.videobilder => backfillVideobilder(),
+      Analysestufe.texterkennung => backfillOcrText(),
+      Analysestufe.schlagwoerter => backfillAiTags(onlyUntagged: true),
+      Analysestufe.bildbeschreibung => backfillCaptions(),
+      Analysestufe.spracherkennung => transkribiereVideos(),
+      Analysestufe.wiedererkennung => backfillWiedererkennung(),
+    };
+    await kopienNachpruefen();
+  }
+
+  /// Prüft die Aufnahmen, die seit dem letzten Mal eine Bildeinbettung
+  /// bekommen haben, auf Messenger-Kopien und stapelt sie (#513, siehe
+  /// [stapleMessengerKopien]). Ein Fehler darf die Auswertung nicht
+  /// aufhalten.
+  Future<void> kopienNachpruefen() async {
+    final neu = db.nimmNeueEinbettungen();
+    if (neu.isEmpty) return;
+    try {
+      await stapleMessengerKopien(db, paths, nur: neu);
+    } on Object catch (e) {
+      protokoll('Messenger-Kopien nicht geprüft: $e');
+    }
+  }
 
   /// Datei, die tatsächlich dekodiert werden kann: die konvertierte
   /// Vorschau, falls das Originalformat (HEIC/DNG & Co.) von Flutter bzw.
@@ -1172,6 +1195,7 @@ class Auswertungen {
       clipBildHalter.zurueckgeben();
     }
     if (alle && !failed) await _pipelineAktuell('clip');
+    await kopienNachpruefen();
   }
 
   /// Berechnet automatische KI-Tags nachträglich (siehe [AiTaggingService])

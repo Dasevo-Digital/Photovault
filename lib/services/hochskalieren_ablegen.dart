@@ -414,7 +414,9 @@ Future<Befehl<void>> _stapelbefehl(
   // Der Formatstapel zuerst: Sein Vorsatz `variante:format-` beginnt mit
   // dem der Varianten, die Prüfung darunter träfe also auch ihn – und das
   // Ergebnis landete im Formatstapel, als wäre es ein weiteres Format.
-  if (istFormatstapel(stapel)) {
+  // Ebenso ein Stapel mit Messenger-Kopien (#513): Beide löst das
+  // Ausschalten der Formatstapel auf.
+  if (istSchalterstapel(stapel)) {
     return VariantenBilden(const Uuid().v4(), ids, titel);
   }
   if (istVariantenstapel(stapel)) {

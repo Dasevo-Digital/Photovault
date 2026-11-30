@@ -301,7 +301,7 @@ final class SucheUebersetzenSetzen extends Befehl<void> {
 }
 
 /// Ob dieselbe Aufnahme in mehreren Dateiformaten als ein Stapel erscheint
-/// (#361).
+/// (#361), samt ihren Messenger-Kopien (#513).
 ///
 /// Mit einem Server schaltet das Gerät nur um: Die Stapel bildet der Server
 /// aus seinem Stand, und sie kommen im Abgleich zurück. Die Kopie des Geräts
@@ -326,9 +326,12 @@ final class FormateStapelnSetzen extends Befehl<void> {
     await db.setzeFormateStapeln(an);
     if (db.umleitung != null) return;
     if (an) {
+      // Die Messenger-Kopien (#513) erkennt erst, wer die Bilddateien hat:
+      // Server und Rechner stapeln sie nach diesem Befehl selbst.
       await db.stapleFormate();
     } else {
       await db.loeseFormatstapelAuf();
+      await db.loeseKopienstapelAuf();
     }
   });
 }

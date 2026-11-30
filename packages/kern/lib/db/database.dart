@@ -85,6 +85,7 @@ part 'abfragen/auswertungen.dart';
 part 'abfragen/orte_und_erinnerungen.dart';
 part 'abfragen/serien.dart';
 part 'abfragen/formatstapel.dart';
+part 'abfragen/kopienstapel.dart';
 part 'abfragen/bearbeitung.dart';
 part 'abfragen/alben_und_tags.dart';
 part 'abfragen/vorgaben.dart';
@@ -316,6 +317,9 @@ class AppDatabase extends _$AppDatabase {
   /// hunderte MB bei großen Bibliotheken) aus der DB laden zu müssen.
   int _embeddingsGeneration = 0;
   int get embeddingsGeneration => _embeddingsGeneration;
+
+  /// Siehe [EinbettungsAbfragen.nimmNeueEinbettungen].
+  final _neueEinbettungen = <String>{};
 
   /// Für Änderungen, die an den Abfragen vorbei geschrieben werden: Der
   /// Abgleich übernimmt die Zeilen des Servers als fertige Zeilen

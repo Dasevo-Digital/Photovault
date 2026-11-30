@@ -40,6 +40,60 @@ class _DuplicatesScreenState extends State<DuplicatesScreen> {
   /// Kopfzeile und den Knopf zum Zurücknehmen.
   int _ausnahmen = 0;
 
+  /// Was in einer Gruppe behalten werden soll, sobald jemand mit
+  /// „Behalten“ gewählt hat (#514). Gruppen ohne Eintrag folgen dem
+  /// Vorschlag ([vorgeschlageneAuswahl]). Nach Gruppe, nicht nach Inhalt:
+  /// Papierkorb und Tresor nehmen Fotos aus der Liste der Gruppe.
+  final Map<List<AssetData>, Set<String>> _auswahl = Map.identity();
+
+  Set<String> _auswahlVon(List<AssetData> gruppe) =>
+      _auswahl[gruppe] ?? vorgeschlageneAuswahl(gruppe);
+
+  void _umschalten(List<AssetData> gruppe, AssetData a) => setState(() {
+    final neu = {..._auswahlVon(gruppe)};
+    if (!neu.remove(a.id)) neu.add(a.id);
+    _auswahl[gruppe] = neu;
+  });
+
+  /// Was „Kopien in den Papierkorb“ mit einer Gruppe täte: nach der
+  /// Auswahl, wenn jemand gewählt hat, sonst nach den Regeln – die lassen
+  /// Gruppen mit mehreren ausgezeichneten Fotos aus. `null`: nichts.
+  ({String behaltenId, List<String> weg, List<String> alleBehalten})?
+  _planFuerAlle(List<AssetData> gruppe) {
+    final vonHand = _auswahl[gruppe];
+    if (vonHand != null) {
+      final plan = aufraeumplan(gruppe, vonHand);
+      return plan == null || plan.weg.isEmpty ? null : plan;
+    }
+    final weg = zuLoeschendeDerGruppe(gruppe);
+    if (weg.isEmpty) return null;
+    final beste = besterDerGruppe(gruppe);
+    return (
+      behaltenId: beste.id,
+      weg: [for (final a in weg) a.id],
+      alleBehalten: [beste.id],
+    );
+  }
+
+  /// Räumt eine Gruppe nach [plan] auf: zusammenführen, und mehrere
+  /// behaltene künftig nicht mehr als Duplikate voneinander zeigen.
+  Future<void> _fuehreAus(
+    ({String behaltenId, List<String> weg, List<String> alleBehalten}) plan,
+  ) async {
+    await widget.library.db.fuehreAus(
+      DuplikateZusammenfuehren(
+        behaltenId: plan.behaltenId,
+        duplikatIds: plan.weg,
+        beschreibungenVerbinden: true,
+      ),
+    );
+    if (plan.alleBehalten.length > 1) {
+      await widget.library.db.fuehreAus(
+        DuplikatgruppeIgnorieren(plan.alleBehalten),
+      );
+    }
+  }
+
   /// Fotos in allen Gruppen zusammen. Die zweite Zahl neben der Zahl der
   /// Gruppen: „7 Gruppen" allein sagt nicht, ob dahinter 14 oder 60 Fotos
   /// stehen.
@@ -92,6 +146,7 @@ class _DuplicatesScreenState extends State<DuplicatesScreen> {
       if (!mounted) return;
       setState(() {
         _groups = groups;
+        _auswahl.clear();
         _ausnahmen = ausnahmen.length;
         _error = null;
       });
@@ -106,9 +161,14 @@ class _DuplicatesScreenState extends State<DuplicatesScreen> {
   /// Behält je Gruppe das beste Foto und verschiebt den Rest in den
   /// Papierkorb – erst nach Vorschau und Bestätigung. Die Regeln stehen in
   /// kern/services/duplicate_selection.dart; Gruppen mit mehreren favorisierten
-  /// oder bewerteten Fotos bleiben bewusst unangetastet.
+  /// oder bewerteten Fotos bleiben bewusst unangetastet. Wo jemand mit
+  /// „Behalten“ gewählt hat, gilt seine Auswahl (#514).
   Future<void> _alleKopienLoeschen() async {
-    final vorschau = berechneLoeschVorschau(_groups);
+    final plaene = [for (final g in _groups) ?_planFuerAlle(g)];
+    final vorschau = (
+      zuLoeschen: [for (final plan in plaene) ...plan.weg],
+      uebersprungeneGruppen: _groups.length - plaene.length,
+    );
 
     if (vorschau.zuLoeschen.isEmpty) {
       if (!mounted) return;
@@ -172,16 +232,8 @@ class _DuplicatesScreenState extends State<DuplicatesScreen> {
     // Wie im Browser: je Gruppe zusammenführen statt nur wegwerfen –
     // Schlagwörter, Alben, Favorit und Sterne der Kopien gehen auf das
     // behaltene Foto über (#208).
-    for (final gruppe in _groups) {
-      final weg = zuLoeschendeDerGruppe(gruppe);
-      if (weg.isEmpty) continue;
-      await widget.library.db.fuehreAus(
-        DuplikateZusammenfuehren(
-          behaltenId: besterDerGruppe(gruppe).id,
-          duplikatIds: [for (final a in weg) a.id],
-          beschreibungenVerbinden: true,
-        ),
-      );
+    for (final plan in plaene) {
+      await _fuehreAus(plan);
     }
     if (!mounted) return;
     melde.erfolg(
@@ -261,23 +313,26 @@ class _DuplicatesScreenState extends State<DuplicatesScreen> {
     });
   }
 
-  /// „Behalten“ wie im Browser: Dieses Foto bleibt, die übrigen der Gruppe
-  /// gehen in den Papierkorb – zusammengeführt, also mit ihren
-  /// Schlagwörtern, Alben, Favoriten und Sternen auf diesem Foto.
-  Future<void> _behalten(List<AssetData> gruppe, AssetData asset) async {
+  /// Räumt eine Gruppe nach der Auswahl „Behalten“ auf (#514): Die
+  /// gewählten Fotos bleiben, die übrigen gehen in den Papierkorb –
+  /// zusammengeführt, also mit ihren Schlagwörtern, Alben, Favoriten und
+  /// Sternen auf dem besten der behaltenen. Bleiben alle, ist die Gruppe
+  /// keine Duplikatgruppe ([_gruppeIgnorieren]).
+  Future<void> _aufraeumen(List<AssetData> gruppe) async {
     final t = AppTexte.of(context);
-    final andere = [
-      for (final a in gruppe)
-        if (a.id != asset.id) a.id,
-    ];
+    final plan = aufraeumplan(gruppe, _auswahlVon(gruppe));
+    if (plan == null) return;
+    if (plan.weg.isEmpty) return _gruppeIgnorieren(gruppe);
+    final bester = gruppe.firstWhere((a) => a.id == plan.behaltenId);
+    final frage = plan.alleBehalten.length > 1
+        ? t.duplAuswahlBehalten(plan.alleBehalten.length, plan.weg.length)
+        : plan.weg.length == 1
+        ? t.duplBehaltenEine(bester.originalFileName)
+        : t.duplBehaltenMehrere(bester.originalFileName, plan.weg.length);
     final bestaetigt = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        content: Text(
-          andere.length == 1
-              ? t.duplBehaltenEine(asset.originalFileName)
-              : t.duplBehaltenMehrere(asset.originalFileName, andere.length),
-        ),
+        content: Text(frage),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -285,22 +340,19 @@ class _DuplicatesScreenState extends State<DuplicatesScreen> {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: Text(t.duplBehalten),
+            child: Text(t.duplInPapierkorb),
           ),
         ],
       ),
     );
     if (bestaetigt != true) return;
-    await widget.library.db.fuehreAus(
-      DuplikateZusammenfuehren(
-        behaltenId: asset.id,
-        duplikatIds: andere,
-        beschreibungenVerbinden: true,
-      ),
-    );
+    await _fuehreAus(plan);
     if (!mounted) return;
-    setState(() => _groups.remove(gruppe));
-    melde.erfolg(t.duplZusammengefuehrt(andere.length));
+    setState(() {
+      _groups.remove(gruppe);
+      _auswahl.remove(gruppe);
+    });
+    melde.erfolg(t.duplZusammengefuehrt(plan.weg.length));
   }
 
   static String _prozent(double w) => '${(w * 100).round()} %';
@@ -311,7 +363,7 @@ class _DuplicatesScreenState extends State<DuplicatesScreen> {
     final farben = Theme.of(context).colorScheme;
     final loeschbar = _groups.fold(
       0,
-      (n, g) => n + zuLoeschendeDerGruppe(g).length,
+      (n, g) => n + (_planFuerAlle(g)?.weg.length ?? 0),
     );
     return Scaffold(
       appBar: AppBar(
@@ -463,7 +515,8 @@ class _DuplicatesScreenState extends State<DuplicatesScreen> {
     final farben = Theme.of(context).colorScheme;
     final sprache = Localizations.localeOf(context).toLanguageTag();
     final datumZeit = DateFormat.yMMMd(sprache).add_Hm();
-    final beste = besterDerGruppe(gruppe);
+    final auswahl = _auswahlVon(gruppe);
+    final plan = aufraeumplan(gruppe, auswahl);
     final vonHand = zuLoeschendeDerGruppe(gruppe).isEmpty;
     void oeffne(int index) => Navigator.of(context, rootNavigator: true).push(
       MaterialPageRoute(
@@ -506,6 +559,18 @@ class _DuplicatesScreenState extends State<DuplicatesScreen> {
                   onPressed: () => _gruppeIgnorieren(gruppe),
                   child: Text(t.duplGruppeIgnorieren),
                 ),
+                const SizedBox(width: AppSpacing.sm),
+                FilledButton(
+                  onPressed: plan == null ? null : () => _aufraeumen(gruppe),
+                  // Ohne Auswahl ginge alles – das bietet der Knopf nicht an.
+                  child: Text(
+                    plan != null && plan.weg.isEmpty
+                        ? t.duplAlleBehalten
+                        : t.duplAuswahlInPapierkorb(
+                            gruppe.where((a) => !auswahl.contains(a.id)).length,
+                          ),
+                  ),
+                ),
               ],
             ),
             const SizedBox(height: AppSpacing.sm),
@@ -517,7 +582,7 @@ class _DuplicatesScreenState extends State<DuplicatesScreen> {
                 separatorBuilder: (_, _) => const SizedBox(width: 10),
                 itemBuilder: (context, index) {
                   final a = gruppe[index];
-                  final behalten = a.id == beste.id;
+                  final behalten = auswahl.contains(a.id);
                   final angaben = [
                     if (a.widthPx != null && a.heightPx != null)
                       '${a.widthPx} × ${a.heightPx}',
@@ -566,13 +631,16 @@ class _DuplicatesScreenState extends State<DuplicatesScreen> {
                           ),
                         ),
                         const Spacer(),
+                        // Ein Schalter, kein Auftrag: Mehrere dürfen bleiben
+                        // (#514). Aufgeräumt wird mit dem Knopf der Gruppe.
                         behalten
-                            ? FilledButton(
-                                onPressed: () => _behalten(gruppe, a),
-                                child: Text(t.duplBehalten),
+                            ? FilledButton.icon(
+                                onPressed: () => _umschalten(gruppe, a),
+                                icon: const Icon(Icons.check, size: 18),
+                                label: Text(t.duplBehalten),
                               )
                             : OutlinedButton(
-                                onPressed: () => _behalten(gruppe, a),
+                                onPressed: () => _umschalten(gruppe, a),
                                 child: Text(t.duplBehalten),
                               ),
                       ],

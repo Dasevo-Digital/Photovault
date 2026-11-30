@@ -966,7 +966,7 @@ class AppTexteDe extends AppTexte {
 
   @override
   String get einstFormateStapelnText =>
-      'Liegt ein Foto zugleich als HEIC und JPG oder als RAW und JPG vor, zeigt die Zeitleiste nur eine Fassung. Die anderen bleiben dahinter erhalten. Ausschalten zeigt sie wieder einzeln.';
+      'Liegt ein Foto zugleich als HEIC und JPG oder als RAW und JPG vor, zeigt die Zeitleiste nur eine Fassung. Ebenso kommt eine verkleinerte Kopie aus einem Messenger hinter ihr Original, erkannt am Bildinhalt. Die anderen bleiben dahinter erhalten. Ausschalten zeigt sie wieder einzeln.';
 
   @override
   String get einstAutoAnalyseTitel =>
@@ -10773,7 +10773,20 @@ class AppTexteDe extends AppTexte {
 
   @override
   String get duplRegelHinweis =>
-      'Das umrandete Foto würde beim Aufräumen behalten; Gruppen mit mehreren Favoriten oder Bewertungen bleiben unangetastet. Schlagwörter, Alben und Sterne der Kopien gehen auf das behaltene über.';
+      'Umrandet ist, was behalten wird. „Behalten“ wählt weitere Fotos dazu oder ab, der Knopf der Gruppe räumt sie auf. Gruppen mit mehreren Favoriten oder Bewertungen lässt „Kopien in den Papierkorb“ aus. Schlagwörter, Alben und Sterne der Kopien gehen auf das beste behaltene über.';
+
+  @override
+  String duplAuswahlInPapierkorb(int n) {
+    return '$n in den Papierkorb';
+  }
+
+  @override
+  String get duplAlleBehalten => 'Alle behalten';
+
+  @override
+  String duplAuswahlBehalten(int behalten, int weg) {
+    return '$behalten Fotos behalten und $weg in den Papierkorb legen? Die behaltenen gelten danach nicht mehr als Duplikate voneinander.';
+  }
 
   @override
   String duplKopienInPapierkorb(int n) {

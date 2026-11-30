@@ -210,6 +210,7 @@ final class VariantenAufloesen extends Befehl<void> {
   @override
   Future<void> anwenden(AppDatabase db) async {
     await db.merkeFormatausnahmen(stackId);
+    await db.merkeKopieausnahmen(stackId);
     await db.unstackAssets(stackId);
   }
 }

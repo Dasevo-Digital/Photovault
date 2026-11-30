@@ -1587,7 +1587,7 @@ abstract class AppTexte {
   /// No description provided for @einstFormateStapelnText.
   ///
   /// In de, this message translates to:
-  /// **'Liegt ein Foto zugleich als HEIC und JPG oder als RAW und JPG vor, zeigt die Zeitleiste nur eine Fassung. Die anderen bleiben dahinter erhalten. Ausschalten zeigt sie wieder einzeln.'**
+  /// **'Liegt ein Foto zugleich als HEIC und JPG oder als RAW und JPG vor, zeigt die Zeitleiste nur eine Fassung. Ebenso kommt eine verkleinerte Kopie aus einem Messenger hinter ihr Original, erkannt am Bildinhalt. Die anderen bleiben dahinter erhalten. Ausschalten zeigt sie wieder einzeln.'**
   String get einstFormateStapelnText;
 
   /// No description provided for @einstAutoAnalyseTitel.
@@ -16312,8 +16312,26 @@ abstract class AppTexte {
   /// No description provided for @duplRegelHinweis.
   ///
   /// In de, this message translates to:
-  /// **'Das umrandete Foto würde beim Aufräumen behalten; Gruppen mit mehreren Favoriten oder Bewertungen bleiben unangetastet. Schlagwörter, Alben und Sterne der Kopien gehen auf das behaltene über.'**
+  /// **'Umrandet ist, was behalten wird. „Behalten“ wählt weitere Fotos dazu oder ab, der Knopf der Gruppe räumt sie auf. Gruppen mit mehreren Favoriten oder Bewertungen lässt „Kopien in den Papierkorb“ aus. Schlagwörter, Alben und Sterne der Kopien gehen auf das beste behaltene über.'**
   String get duplRegelHinweis;
+
+  /// No description provided for @duplAuswahlInPapierkorb.
+  ///
+  /// In de, this message translates to:
+  /// **'{n} in den Papierkorb'**
+  String duplAuswahlInPapierkorb(int n);
+
+  /// No description provided for @duplAlleBehalten.
+  ///
+  /// In de, this message translates to:
+  /// **'Alle behalten'**
+  String get duplAlleBehalten;
+
+  /// No description provided for @duplAuswahlBehalten.
+  ///
+  /// In de, this message translates to:
+  /// **'{behalten} Fotos behalten und {weg} in den Papierkorb legen? Die behaltenen gelten danach nicht mehr als Duplikate voneinander.'**
+  String duplAuswahlBehalten(int behalten, int weg);
 
   /// No description provided for @duplKopienInPapierkorb.
   ///

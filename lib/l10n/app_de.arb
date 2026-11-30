@@ -535,7 +535,7 @@
       }
     }
   },
-  "einstFormateStapelnText": "Liegt ein Foto zugleich als HEIC und JPG oder als RAW und JPG vor, zeigt die Zeitleiste nur eine Fassung. Die anderen bleiben dahinter erhalten. Ausschalten zeigt sie wieder einzeln.",
+  "einstFormateStapelnText": "Liegt ein Foto zugleich als HEIC und JPG oder als RAW und JPG vor, zeigt die Zeitleiste nur eine Fassung. Ebenso kommt eine verkleinerte Kopie aus einem Messenger hinter ihr Original, erkannt am Bildinhalt. Die anderen bleiben dahinter erhalten. Ausschalten zeigt sie wieder einzeln.",
   "einstAutoAnalyseTitel": "KI-Auswertung nach dem Import automatisch nachholen",
   "einstAutoAnalyseText": "Der Import legt die Fotos nur ab und bleibt dadurch schnell. Gesichter, Texterkennung, Bildsuche und Bildbeschreibung laufen danach im Hintergrund nach. Ausgeschaltet lässt sich das jederzeit unter Werkzeuge von Hand anstoßen.",
   "einstNurErkennung": "Nur Erkennung aktiv (Wiedererkennung: SFace-Modell fehlt noch)",
@@ -6990,7 +6990,27 @@
       }
     }
   },
-  "duplRegelHinweis": "Das umrandete Foto würde beim Aufräumen behalten; Gruppen mit mehreren Favoriten oder Bewertungen bleiben unangetastet. Schlagwörter, Alben und Sterne der Kopien gehen auf das behaltene über.",
+  "duplRegelHinweis": "Umrandet ist, was behalten wird. „Behalten“ wählt weitere Fotos dazu oder ab, der Knopf der Gruppe räumt sie auf. Gruppen mit mehreren Favoriten oder Bewertungen lässt „Kopien in den Papierkorb“ aus. Schlagwörter, Alben und Sterne der Kopien gehen auf das beste behaltene über.",
+  "duplAuswahlInPapierkorb": "{n} in den Papierkorb",
+  "@duplAuswahlInPapierkorb": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "duplAlleBehalten": "Alle behalten",
+  "duplAuswahlBehalten": "{behalten} Fotos behalten und {weg} in den Papierkorb legen? Die behaltenen gelten danach nicht mehr als Duplikate voneinander.",
+  "@duplAuswahlBehalten": {
+    "placeholders": {
+      "behalten": {
+        "type": "int"
+      },
+      "weg": {
+        "type": "int"
+      }
+    }
+  },
   "duplKopienInPapierkorb": "{n, plural, =1{1 Kopie in den Papierkorb} other{{n} Kopien in den Papierkorb}}",
   "@duplKopienInPapierkorb": {
     "placeholders": {

@@ -401,7 +401,7 @@ Future<void> stapleMitQuellen(
   final kennung =
       einzeln != null &&
           istVariantenstapel(einzeln) &&
-          !istFormatstapel(einzeln)
+          !istSchalterstapel(einzeln)
       ? einzeln.substring(variantenstapelPraefix.length)
       : const Uuid().v4();
   final stapelId = variantenstapelId(kennung);
