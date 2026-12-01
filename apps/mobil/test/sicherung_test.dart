@@ -919,6 +919,48 @@ void main() {
     });
 
     test(
+      'neu eingerichtet: dieselbe Aufnahme mit anderen Metadaten geht '
+      'nicht noch einmal hoch, ihre Bearbeitung kommt darüber (#516)',
+      () async {
+        final roh = server.jpeg('IMG_0716.JPG', 33);
+        rolle.foto('n', roh);
+        await lauf().laufe();
+        final id = (await zeile('IMG_0716.JPG'))['id'] as String;
+
+        // Neu eingerichtet: Die App weiss nichts mehr, und iOS liefert das
+        // Original mit anders geschriebenen Metadaten – hier ein
+        // Kommentarblock mehr. Dazu eine Bearbeitung aus der Fotos-App.
+        stand.schliesse();
+        stand = Sicherungsstand.oeffne(Directory('${ordner.path}-neu'))
+          ..einstellungen = const Sicherungseinstellungen(an: true);
+        final bytes = roh.readAsBytesSync();
+        final anders =
+            File(p.join(server.ordner.path, 'rolle-neu', 'IMG_0716.JPG'))
+              ..createSync(recursive: true)
+              ..writeAsBytesSync([
+                ...bytes.sublist(0, 2),
+                0xFF, 0xFE, 0, 5, 0x69, 0x4F, 0x53, // Kommentar „iOS“
+                ...bytes.sublist(2),
+              ]);
+        final bearbeitung = server.jpeg('IMG_0716_bearbeitet.jpg', 222);
+        rolle = _Rolle()..bearbeitetesFoto('n', anders, bearbeitung);
+        await lauf().laufe();
+
+        final nachher = await eigene('IMG_0716');
+        expect(
+          nachher,
+          hasLength(1),
+          reason: 'kein zweites Foto und keine lose Bearbeitung',
+        );
+        expect(nachher.single['id'], id);
+        expect(await original(id), bearbeitung.readAsBytesSync());
+        expect((nachher.single['serie'] as Map)['groesse'], 2);
+        expect(stand.gesichertAls(id), isNotNull);
+        expect((await lauf().laufe()).hochgeladen, 0, reason: 'nichts doppelt');
+      },
+    );
+
+    test(
       'ohne bekanntes Original wird die Datei gewöhnlich aufgenommen',
       () async {
         final datei = server.jpeg('IMG_0703_bearbeitet.jpg', 15);

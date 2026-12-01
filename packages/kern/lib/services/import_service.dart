@@ -17,6 +17,7 @@ import 'cr3_gps.dart';
 import 'dateikennung.dart';
 import 'exif_camera.dart';
 import 'exif_gps.dart';
+import 'gleiche_aufnahme.dart';
 import 'namensdatum.dart';
 import 'bildwerkzeuge.dart';
 import 'dateikopf.dart';
@@ -298,16 +299,23 @@ class ImportService {
 
   bool isSupported(String filePath) => unterstuetztesFormat(filePath);
 
+  /// Mit [ausDerKamerarolle] gilt eine Datei auch dann als Dublette, wenn
+  /// dieselbe Aufnahme mit anderen Bytes schon da ist (#516, siehe
+  /// [gleicheAufnahmeWie]); das Ergebnis nennt sie dann in
+  /// [ImportResult.assetId]. Nur für Originale, die ein Telefon aus seiner
+  /// Kamerarolle schickt.
   Future<ImportResult> importFile(
     String filePath, {
     String? erwartetePruefsumme,
     ImportDateiangaben? erwarteteAngaben,
     Future<void> Function(String assetId)? beiEintrag,
+    bool ausDerKamerarolle = false,
   }) => _importFile(
     filePath,
     erwartetePruefsumme: erwartetePruefsumme,
     erwarteteAngaben: erwarteteAngaben,
     beiEintrag: beiEintrag,
+    ausDerKamerarolle: ausDerKamerarolle,
   );
 
   Future<ImportResult> importReferenz(
@@ -326,6 +334,7 @@ class ImportService {
     String? erwartetePruefsumme,
     ImportDateiangaben? erwarteteAngaben,
     Future<void> Function(String assetId)? beiEintrag,
+    bool ausDerKamerarolle = false,
   }) async {
     String? pruefsumme;
     String? unvollstaendigeAssetId;
@@ -445,6 +454,43 @@ class ImportService {
       final thumbResult = isImage
           ? await generateThumbnailAndPreview(targetFile, assetId, ext)
           : await generateVideoThumbnail(targetFile, assetId);
+      // Aus DEM Namen, unter dem die Datei kam - nicht aus dem Ablagepfad.
+      // Der Ablagepfad traegt eine vereinheitlichte Endung, und dann
+      // stuende bei jedem Foto dasselbe Format. Ein Standbild unter einem
+      // Videonamen bekommt das Format seines Inhalts, wie bei
+      // LibraryState.repariereDateiarten – „mov“ waere falsch.
+      final dateiformat =
+          bildformatDesInhalts?.substring(1) ??
+          dateiformatAus(p.basename(filePath));
+      final kamera = exifMeta.camera.make ?? videoMeta.hersteller;
+      final modell = exifMeta.camera.model ?? videoMeta.geraet;
+
+      // Dieselbe Aufnahme mit anderen Bytes (#516): Erst jetzt stehen die
+      // Masse und die Miniatur fest, an denen sie sich zeigt.
+      if (ausDerKamerarolle && thumbResult.thumbnailRelativePath != null) {
+        final schon = await gleicheAufnahmeWie(
+          _db,
+          _paths,
+          name: p.basename(filePath),
+          type: isImage ? 'IMAGE' : 'VIDEO',
+          dateiformat: dateiformat,
+          fileCreatedAt: fileCreatedAt,
+          kamera: kamera,
+          modell: modell,
+          breite: thumbResult.width,
+          hoehe: thumbResult.height,
+          miniatur: _paths.absolute(thumbResult.thumbnailRelativePath!),
+        );
+        if (schon != null) {
+          await _raeumeImportresteAuf(assetId, unvollstaendigesOriginal);
+          unvollstaendigeAssetId = null;
+          return ImportResult(
+            filePath,
+            ImportOutcome.duplicateSkipped,
+            assetId: schon,
+          );
+        }
+      }
 
       await pruefeQuelle();
       if (referenzPfad != null) {
@@ -458,15 +504,7 @@ class ImportService {
             relativePath: relativePath,
             checksum: checksum,
             type: isImage ? 'IMAGE' : 'VIDEO',
-            // Aus DEM Namen, unter dem die Datei kam - nicht aus dem
-            // Ablagepfad. Der Ablagepfad traegt eine vereinheitlichte Endung,
-            // und dann stuende bei jedem Foto dasselbe Format. Ein Standbild
-            // unter einem Videonamen bekommt das Format seines Inhalts, wie
-            // bei LibraryState.repariereDateiarten – „mov“ waere falsch.
-            dateiformat: Value(
-              bildformatDesInhalts?.substring(1) ??
-                  dateiformatAus(p.basename(filePath)),
-            ),
+            dateiformat: Value(dateiformat),
             fileCreatedAt: fileCreatedAt,
             datumGeschaetzt: Value(geschaetzt),
             zeitversatzMinuten: Value(exifMeta.versatzMinuten),
@@ -482,8 +520,8 @@ class ImportService {
             fileSizeBytes: Value(fileSizeBytes),
             latitude: Value(exifMeta.gps?.latitude ?? videoOrt?.latitude),
             longitude: Value(exifMeta.gps?.longitude ?? videoOrt?.longitude),
-            cameraMake: Value(exifMeta.camera.make ?? videoMeta.hersteller),
-            cameraModel: Value(exifMeta.camera.model ?? videoMeta.geraet),
+            cameraMake: Value(kamera),
+            cameraModel: Value(modell),
             lensModel: Value(exifMeta.camera.lensModel),
             focalLengthMm: Value(exifMeta.camera.focalLengthMm),
             fNumber: Value(exifMeta.camera.fNumber),

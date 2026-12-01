@@ -86,6 +86,7 @@ part 'abfragen/orte_und_erinnerungen.dart';
 part 'abfragen/serien.dart';
 part 'abfragen/formatstapel.dart';
 part 'abfragen/kopienstapel.dart';
+part 'abfragen/gleiche_aufnahme.dart';
 part 'abfragen/bearbeitung.dart';
 part 'abfragen/alben_und_tags.dart';
 part 'abfragen/vorgaben.dart';

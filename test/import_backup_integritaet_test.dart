@@ -27,12 +27,14 @@ class _WechselImport extends ImportService {
     String? erwartetePruefsumme,
     ImportDateiangaben? erwarteteAngaben,
     Future<void> Function(String)? beiEintrag,
+    bool ausDerKamerarolle = false,
   }) async {
     final r = await super.importFile(
       path,
       erwartetePruefsumme: erwartetePruefsumme,
       erwarteteAngaben: erwarteteAngaben,
       beiEintrag: beiEintrag,
+      ausDerKamerarolle: ausDerKamerarolle,
     );
     await nachKopie?.call();
     return r;

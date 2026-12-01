@@ -151,6 +151,7 @@ photo_vault_server konto entsperren NAME          # nach Fehlversuchen
 photo_vault_server konto geraete NAME
 photo_vault_server konto abmelden NAME (GERÄT | --alle)
 photo_vault_server konto oidc-loesen NAME
+photo_vault_server konto sicherungsdoppel NAME [--seit=JJJJ-MM-TT] [--ausfuehren]
 ```
 
 `konto anlegen` fragt das Passwort (mindestens 12 Zeichen), zeigt einen
@@ -159,6 +160,14 @@ danach stehen dort zehn Wiederherstellungscodes, je einer für eine
 Anmeldung ohne Telefon. Mit `--totp-spaeter` richtet die erste Anmeldung
 TOTP ein. Das erste Konto ist Verwalter; gab es aus der Zeit vor den
 Konten eine Bibliothek (`bibliotheken/standard`), gehört sie ihm.
+
+`konto sicherungsdoppel` findet Doppel, die eine neu eingerichtete
+Handy-App vor 3.73 hochgeladen hat: dieselbe Aufnahme ein zweites Mal, weil
+iOS sie mit anders geschriebenen Metadaten lieferte (#516). Ohne
+`--ausfuehren` zeigt der Befehl nur die Liste. Mit `--ausfuehren` legt er
+jedes Doppel in den Papierkorb; Favorit, Sterne, Farbe, Alben und
+Schlagwörter gehen dabei auf die Aufnahme über, die bleibt. Den Server
+vorher anhalten.
 
 **Anmelden** in zwei Schritten: Name und Passwort, dann der Code. Das
 Gerät bekommt ein Token, das es bei jeder Anfrage als

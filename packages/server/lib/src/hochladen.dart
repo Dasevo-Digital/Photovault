@@ -43,6 +43,15 @@ import 'package:kern/services/import_plan.dart';
 /// eigene Aufnahme aufgenommen, sondern über das Original gelegt – siehe
 /// [_bearbeitung].
 ///
+/// `quelle=kamerarolle` kennzeichnet ein Original aus der Kamerarolle eines
+/// Telefons (#516): Liegt dieselbe Aufnahme mit anderen Bytes schon da –
+/// iOS liefert dasselbe Foto nach Monaten mit anders geschriebenen
+/// Metadaten –, gilt sie als Dublette, und `Pv-Aufnahme` nennt die
+/// vorhandene. `bearbeitungVonAufnahme` nennt dazu die Aufnahme, über die
+/// eine Bearbeitung gehört, wenn ihr Original so erkannt wurde: Dessen
+/// Prüfsumme kennt der Server dann nicht. Der Weg ohne App
+/// ([inEinemStueck]) kommt immer aus der Kamerarolle.
+///
 /// `abgeleitetVon` (die Kennung einer Aufnahme) kennzeichnet eine Datei,
 /// die ein Rechner aus dieser Aufnahme gerechnet hat – etwa ein
 /// hochskaliertes Foto (#500). Ist die Aufnahme beim Import gesperrt,
@@ -174,9 +183,11 @@ class Hochladen {
         return Response(400, body: schluessel, headers: _tus);
       }
     }
-    if (meta['abgeleitetVon'] case final von?
-        when !RegExp(r'^[A-Za-z0-9-]{1,128}$').hasMatch(von)) {
-      return Response(400, body: 'abgeleitetVon', headers: _tus);
+    for (final schluessel in ['abgeleitetVon', 'bearbeitungVonAufnahme']) {
+      if (meta[schluessel] case final von?
+          when !RegExp(r'^[A-Za-z0-9-]{1,128}$').hasMatch(von)) {
+        return Response(400, body: schluessel, headers: _tus);
+      }
     }
     if (abschluss != null &&
         (zielpfad == null ||
@@ -209,7 +220,9 @@ class Hochladen {
       'pfad': ?zielpfad,
       'sha256': ?meta['sha256'],
       'bearbeitungVon': ?meta['bearbeitungVon'],
+      'bearbeitungVonAufnahme': ?meta['bearbeitungVonAufnahme'],
       'abgeleitetVon': ?meta['abgeleitetVon'],
+      'quelle': ?(meta['quelle'] == 'kamerarolle' ? 'kamerarolle' : null),
       'art': ?meta['art'],
       'regelstand': ?meta['regelstand'],
       'kammer': ?(meta['kammer'] == '1' && kammer != null ? true : null),
@@ -257,6 +270,7 @@ class Hochladen {
       'laenge': laenge,
       'name': name,
       'geaendert': zeitAusText(q['geaendert']),
+      'quelle': 'kamerarolle',
       'angelegt': DateTime.now().toUtc().toIso8601String(),
     };
     await eingang.create(recursive: true);
@@ -510,8 +524,14 @@ class Hochladen {
         return {'ausgang': 'failed', 'fehler': 'pv_original_gesperrt'};
       }
     }
+    final ausDerKamerarolle = a['quelle'] == 'kamerarolle';
     if (a['bearbeitungVon'] case final String von) {
-      final r = await _bearbeitung(b, datei, von);
+      final r = await _bearbeitung(
+        b,
+        datei,
+        von,
+        vonAufnahme: a['bearbeitungVonAufnahme'] as String?,
+      );
       if (r != null) {
         nachImport?.call();
         return r;
@@ -535,6 +555,7 @@ class Hochladen {
       datei.path,
       erwartetePruefsumme: a['sha256'] as String?,
       erwarteteAngaben: eintrag?.angaben,
+      ausDerKamerarolle: ausDerKamerarolle,
       beiEintrag: plan == null
           ? null
           : (id) => dienst.uebernehme(plan, eintrag!, id),
@@ -563,8 +584,13 @@ class Hochladen {
       neueAufnahme?.call(aufnahme);
     }
     if (r.outcome == ImportOutcome.duplicateSkipped) {
-      final summe = await sha256.bind(datei.openRead()).first;
-      aufnahme = await b.kennungFuer(summe.toString());
+      if (aufnahme != null) {
+        // Dieselbe Aufnahme mit anderen Bytes (#516).
+        protokoll('${a['name']} liegt schon als dieselbe Aufnahme vor');
+      } else {
+        final summe = await sha256.bind(datei.openRead()).first;
+        aufnahme = await b.kennungFuer(summe.toString());
+      }
     }
     if (r.outcome == ImportOutcome.failed) {
       protokoll('Import von ${a['name']} gescheitert: ${r.error}');
@@ -600,17 +626,19 @@ class Hochladen {
   /// Bis 3.50.3 sicherte das Telefon nur das Original – jede Bearbeitung
   /// aus der Fotos-App fehlte in Photo Vault.
   ///
-  /// [vonSumme] ist die Prüfsumme des Originals. Wurde das Foto schon
-  /// einmal bearbeitet, liegt das Original als Variante hinter der ersten
-  /// Bearbeitung; die neue gehört dann auf die Hauptversion, und die erste
-  /// rückt ebenfalls als Variante dahinter. `null`, wenn es kein passendes
+  /// [vonSumme] ist die Prüfsumme des Originals, [vonAufnahme] die
+  /// Aufnahme, als die der Server es erkannt hat, auch mit anderen Bytes
+  /// (#516). Wurde das Foto schon einmal bearbeitet, liegt das Original als
+  /// Variante hinter der ersten Bearbeitung; die neue gehört dann auf die
+  /// Hauptversion, und die erste rückt ebenfalls als Variante dahinter. `null`, wenn es kein passendes
   /// Original gibt oder die Datei kein JPEG ist – dann wird sie gewöhnlich
   /// aufgenommen.
   Future<Map<String, Object?>?> _bearbeitung(
     Bibliothek b,
     File datei,
-    String vonSumme,
-  ) async {
+    String vonSumme, {
+    String? vonAufnahme,
+  }) async {
     final bytes = await datei.readAsBytes();
     // Das Telefon liefert die Bearbeitung als JPEG (photo_manager rendert
     // sie so); speichereBearbeitung legt sie als .jpg ab.
@@ -620,7 +648,11 @@ class Hochladen {
     if (schon != null) {
       return {'ausgang': 'duplicateSkipped', 'aufnahme': schon};
     }
-    final kennung = await b.kennungFuer(vonSumme);
+    final kennung =
+        await b.kennungFuer(vonSumme) ??
+        (vonAufnahme != null && await b.db.assetById(vonAufnahme) != null
+            ? vonAufnahme
+            : null);
     if (kennung == null) return null;
     var ziel = await b.db.assetById(kennung);
     final stapel = ziel?.stackId;

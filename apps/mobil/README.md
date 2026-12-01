@@ -35,6 +35,14 @@ Rechner über das Original, das als Variante dahinter bleibt (#271).
 - Vor dem Hochladen fragt die App den Server nach den Prüfsummen
   (`POST /api/v1/pruefsummen`); was er schon hat, etwa nach einem Umzug
   vom Rechner, geht nicht noch einmal über das Netz.
+- iOS liefert dasselbe Original nicht immer mit denselben Bytes: Nach
+  Monaten kommen manche Fotos mit anders geschriebenen Metadaten, die
+  Prüfsumme passt dann nicht mehr. Die App kennzeichnet ihre Uploads deshalb
+  als `quelle=kamerarolle`. Der Server nimmt eine solche Datei nicht auf,
+  wenn dieselbe Aufnahme schon da ist: gleicher Name, gleiche Zeit, Kamera,
+  Masse und gleiches Format, und die Miniatur zeigt dasselbe Bild. Er nennt
+  dann die vorhandene Aufnahme (#516). Doppel, die vorher so hereinkamen,
+  räumt `photo_vault_server konto sicherungsdoppel` auf.
 - Was einmal sicher ist, merkt sich die App in `sicherung.sqlite` neben der
   Kopie der Bibliothek. Am Server gelöschte Fotos kommen deshalb nicht
   wieder; erst eine Bearbeitung am Telefon lässt einen Eintrag noch einmal

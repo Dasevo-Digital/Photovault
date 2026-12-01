@@ -354,7 +354,16 @@ class Sicherungslauf {
               'filename': f.name,
               'geaendert': '${x.aufgenommen.millisecondsSinceEpoch}',
               'sha256': summe,
+              // Ein Original aus der Kamerarolle (#516): Liegt dieselbe
+              // Aufnahme mit anderen Bytes schon da, nimmt der Server sie
+              // nicht ein zweites Mal auf und nennt die vorhandene.
+              'quelle': 'kamerarolle',
               if (bearbeitet && original != null) 'bearbeitungVon': original,
+              // Die Aufnahme des Originals, wie der Server sie nannte –
+              // auch wenn er es an anderen Bytes erkannt hat und seine
+              // Prüfsumme deshalb nicht kennt.
+              if (bearbeitet && aufnahme != null)
+                'bearbeitungVonAufnahme': aufnahme,
             },
             fortsetzen: stand.ort(x.id, f.teil, summe),
             angelegt: (ort) => stand.merkeOrt(x.id, f.teil, summe, ort),

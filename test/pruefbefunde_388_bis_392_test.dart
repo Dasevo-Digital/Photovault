@@ -619,6 +619,7 @@ class _Scheitert extends ImportService {
     String? erwartetePruefsumme,
     ImportDateiangaben? erwarteteAngaben,
     Future<void> Function(String assetId)? beiEintrag,
+    bool ausDerKamerarolle = false,
   }) async {
     versuche++;
     if (versuche <= mal) {
@@ -633,6 +634,7 @@ class _Scheitert extends ImportService {
       erwartetePruefsumme: erwartetePruefsumme,
       erwarteteAngaben: erwarteteAngaben,
       beiEintrag: beiEintrag,
+      ausDerKamerarolle: ausDerKamerarolle,
     );
   }
 }

@@ -141,6 +141,7 @@ class _Dubletten extends ImportService {
     String? erwartetePruefsumme,
     ImportDateiangaben? erwarteteAngaben,
     Future<void> Function(String assetId)? beiEintrag,
+    bool ausDerKamerarolle = false,
   }) async => ImportResult(filePath, ImportOutcome.duplicateSkipped);
 }
 

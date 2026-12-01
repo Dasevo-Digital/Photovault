@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
 import 'package:qr/qr.dart';
 
 import 'bibliotheken.dart';
@@ -10,6 +11,7 @@ import 'konten/passwort.dart';
 import 'konten/serverdatenbank.dart';
 import 'konten/totp.dart';
 import 'konten/tresorschluessel.dart';
+import 'sicherungsdoppel.dart';
 
 /// Die Unterbefehle von `konto`, wie sie [hilfe] nennt.
 const _befehle = {
@@ -21,6 +23,7 @@ const _befehle = {
   'geraete',
   'abmelden',
   'oidc-loesen',
+  'sicherungsdoppel',
 };
 
 const hilfe = '''
@@ -35,6 +38,11 @@ Photo Vault Server
   photo_vault_server konto geraete NAME
   photo_vault_server konto abmelden NAME (GERÄT | --alle)
   photo_vault_server konto oidc-loesen NAME
+  photo_vault_server konto sicherungsdoppel NAME [--seit=JJJJ-MM-TT] [--ausfuehren]
+                                                  Doppel aus der Sicherung des
+                                                  Telefons zeigen bzw. in den
+                                                  Papierkorb legen (Server
+                                                  vorher anhalten)
 
 Die Einstellungen kommen wie beim Server aus der Umgebung (PV_DATEN …).
 Unter Docker: docker exec -it CONTAINER photo_vault_server konto …
@@ -122,6 +130,21 @@ Future<int> verwalte(List<String> argumente, Einstellungen e) async {
         }
       case 'oidc-loesen':
         stdout.writeln('${konten.loeseOidc(konto.id)} Verknüpfungen gelöst.');
+      case 'sicherungsdoppel':
+        DateTime? seit;
+        for (final a in rest) {
+          if (!a.startsWith('--seit=')) continue;
+          seit = DateTime.tryParse(a.substring('--seit='.length));
+          if (seit == null) {
+            stderr.writeln('--seit braucht ein Datum wie 2026-11-30.');
+            return 64;
+          }
+        }
+        return await raeumeSicherungsdoppelAuf(
+          Directory(p.join(e.bibliotheken.path, konto.id)),
+          seit: seit,
+          ausfuehren: rest.contains('--ausfuehren'),
+        );
       default:
         stdout.write(hilfe);
         return 64;
