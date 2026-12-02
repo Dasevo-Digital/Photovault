@@ -210,4 +210,206 @@ void main() {
       );
     });
   });
+
+  group('Doppel in Stapeln (#517)', () {
+    Future<String> einlesen(
+      String ordner,
+      String name,
+      List<int> bytes,
+    ) async =>
+        (await importe.importFile(ablegen(ordner, name, bytes).path)).assetId!;
+
+    Future<Sicherungsdoppelfund> aufraeumen() async {
+      final fund = await findeSicherungsdoppel(db, pfade);
+      for (final d in fund.doppel) {
+        await raeumeDoppelAuf(db, d);
+      }
+      return fund;
+    }
+
+    Future<AssetData> lies(String id) async => (await db.assetById(id))!;
+
+    Future<void> imAlbum(String albumId, String id) async {
+      await db.fuehreAus(AlbumAnlegen(albumId, albumId, DateTime(2026)));
+      await db.fuehreAus(AlbumFuellen(albumId, [id]));
+    }
+
+    Future<List<String>> albumZeigt(String albumId) async => [
+      for (final a in await db.assetsInAlbumOnce(albumId)) a.id,
+    ];
+
+    test('liegt das Doppel als Original hinter einer Bearbeitung, nimmt die '
+        'behaltene Aufnahme seinen Platz ein', () async {
+      final roh = foto();
+      final alt = await einlesen('a', 'IMG_9.JPG', roh);
+      await imAlbum('urlaub', alt);
+      await db.fuehreAus(BewertungSetzen([alt], 3));
+      // Das Doppel, und darüber eine Bearbeitung vom Telefon.
+      final doppel = await einlesen('b', 'IMG_9.JPG', umgeschrieben(roh, 'd'));
+      final bearbeitung = await einlesen(
+        'c',
+        'IMG_9.JPG',
+        foto(helligkeit: 30),
+      );
+      await db.fuehreAus(
+        VariantenBilden('e9', [bearbeitung, doppel], bearbeitung),
+      );
+
+      final fund = await aufraeumen();
+      expect(
+        [for (final d in fund.doppel) (d.behalten.id, d.doppel.id, d.weg)],
+        [(alt, doppel, Doppelweg.platzImStapel)],
+      );
+
+      expect((await lies(doppel)).isTrashed, isTrue);
+      final behalten = await lies(alt), titel = await lies(bearbeitung);
+      expect(behalten.isTrashed, isFalse);
+      expect(behalten.stackId, titel.stackId);
+      expect(titel.isStackCover, isTrue);
+      expect(behalten.isStackCover, isFalse);
+      // Was die Aufnahme trug, steht jetzt am sichtbaren Titelbild.
+      expect(titel.rating, 3);
+      expect(await albumZeigt('urlaub'), [bearbeitung]);
+      final nochmal = await findeSicherungsdoppel(db, pfade);
+      expect(nochmal.doppel, isEmpty);
+      expect(nochmal.uebersprungen, isEmpty);
+    });
+
+    test('eine Bearbeitung, die kaum etwas ändert, bleibt; die behaltene '
+        'Aufnahme legt sich als Original dahinter', () async {
+      final roh = foto();
+      final alt = await einlesen('a', 'IMG_10.JPG', roh);
+      // Die Bearbeitung zeigt dasselbe wie das Original; das Original
+      // dahinter kam erst mit ihr (als neue Aufnahme).
+      final bearbeitung = await einlesen(
+        'b',
+        'IMG_10.JPG',
+        umgeschrieben(roh, 'e'),
+      );
+      final original = await einlesen(
+        'c',
+        'IMG_10.JPG',
+        umgeschrieben(roh, 'o'),
+      );
+      await db.fuehreAus(
+        VariantenBilden('e10', [bearbeitung, original], bearbeitung),
+      );
+
+      final fund = await aufraeumen();
+      // Erst das verdeckte Original; danach liegt die Aufnahme mit der
+      // Bearbeitung im selben Stapel, und die ist kein Doppel.
+      expect(
+        [for (final d in fund.doppel) (d.behalten.id, d.doppel.id, d.weg)],
+        [(alt, original, Doppelweg.platzImStapel)],
+      );
+      expect((await lies(original)).isTrashed, isTrue);
+      expect((await lies(bearbeitung)).isTrashed, isFalse);
+      expect((await lies(bearbeitung)).isStackCover, isTrue);
+      expect((await lies(alt)).stackId, (await lies(bearbeitung)).stackId);
+      expect((await findeSicherungsdoppel(db, pfade)).doppel, isEmpty);
+    });
+
+    test('nach dem Aufräumen mit 3.73: die Bearbeitung, deren Original im '
+        'Papierkorb liegt, geht nicht hinterher', () async {
+      final roh = foto();
+      final alt = await einlesen('a', 'IMG_11.JPG', roh);
+      final bearbeitung = await einlesen(
+        'b',
+        'IMG_11.JPG',
+        umgeschrieben(roh, 'e'),
+      );
+      final original = await einlesen(
+        'c',
+        'IMG_11.JPG',
+        umgeschrieben(roh, 'o'),
+      );
+      await db.fuehreAus(
+        VariantenBilden('e11', [bearbeitung, original], bearbeitung),
+      );
+      // So räumte 3.73 auf: das Original allein in den Papierkorb.
+      await db.fuehreAus(
+        DuplikateZusammenfuehren(behaltenId: alt, duplikatIds: [original]),
+      );
+
+      final fund = await aufraeumen();
+      expect(
+        [for (final d in fund.doppel) (d.behalten.id, d.doppel.id, d.weg)],
+        [(alt, bearbeitung, Doppelweg.hinterDasDoppel)],
+      );
+      final b = await lies(bearbeitung), a = await lies(alt);
+      expect(b.isTrashed, isFalse);
+      expect(a.isTrashed, isFalse);
+      expect(b.isStackCover, isTrue);
+      expect(a.stackId, b.stackId);
+      expect((await findeSicherungsdoppel(db, pfade)).doppel, isEmpty);
+    });
+
+    test('führt das Doppel einen Formatstapel an, wird die behaltene '
+        'Aufnahme Titelbild, und das andere Format bleibt', () async {
+      final roh = foto();
+      final alt = await einlesen('a', 'IMG_12.JPG', roh);
+      await imAlbum('familie', alt);
+      final doppel = await einlesen('b', 'IMG_12.JPG', umgeschrieben(roh, 'f'));
+      await db.fuehreAus(FavoritSetzen([doppel], true));
+      // Steht für das RAW, mit dem das Doppel gestapelt wurde.
+      final anderes = await einlesen('c', 'IMG_12.PNG', foto(breite: 80));
+      await db.fuehreAus(
+        VariantenBilden('format-12', [doppel, anderes], doppel),
+      );
+      expect(istSchalterstapel((await lies(doppel)).stackId), isTrue);
+
+      final fund = await aufraeumen();
+      expect(
+        [for (final d in fund.doppel) (d.behalten.id, d.doppel.id, d.weg)],
+        [(alt, doppel, Doppelweg.platzImStapel)],
+      );
+      final a = await lies(alt), r = await lies(anderes);
+      expect((await lies(doppel)).isTrashed, isTrue);
+      expect(r.isTrashed, isFalse, reason: 'das andere Format bleibt');
+      expect(a.isStackCover, isTrue);
+      expect(r.stackId, a.stackId);
+      expect(istSchalterstapel(a.stackId), isTrue);
+      expect(a.isFavorite, isTrue, reason: 'der Favorit des Doppels ging mit');
+      expect(await albumZeigt('familie'), [alt]);
+      expect((await findeSicherungsdoppel(db, pfade)).doppel, isEmpty);
+    });
+
+    test('liegt die behaltene Aufnahme selbst in einem anderen Stapel, '
+        'bleibt es, wie es ist', () async {
+      final roh = foto();
+      final alt = await einlesen('a', 'IMG_13.JPG', roh);
+      final daneben = await einlesen('a', 'IMG_13b.JPG', foto(helligkeit: 60));
+      await db.fuehreAus(VariantenBilden('s13a', [alt, daneben], alt));
+      final doppel = await einlesen('b', 'IMG_13.JPG', umgeschrieben(roh, 'g'));
+      final anderes = await einlesen('c', 'IMG_13.PNG', foto(breite: 80));
+      await db.fuehreAus(
+        VariantenBilden('format-13', [doppel, anderes], doppel),
+      );
+
+      final fund = await aufraeumen();
+      expect(fund.doppel, isEmpty);
+      expect(fund.uebersprungen, hasLength(1));
+      expect((await lies(doppel)).isTrashed, isFalse);
+      expect((await lies(anderes)).isTrashed, isFalse);
+    });
+
+    test('die Aufnahme, die an Stelle eines Doppels blieb', () async {
+      final roh = foto();
+      final alt = await einlesen('a', 'IMG_14.JPG', roh);
+      final doppel = await einlesen('b', 'IMG_14.JPG', umgeschrieben(roh, 'h'));
+      // Ein anderes Bild mit denselben Angaben ist es nicht.
+      await einlesen('c', 'IMG_14.JPG', foto(helligkeit: 30));
+      await db.fuehreAus(
+        DuplikateZusammenfuehren(behaltenId: alt, duplikatIds: [doppel]),
+      );
+      expect(
+        (await behalteneAufnahmeZu(db, pfade, await lies(doppel)))?.id,
+        alt,
+      );
+
+      // Liegt sie ebenfalls im Papierkorb, gibt es keine.
+      await db.fuehreAus(InDenPapierkorb([alt]));
+      expect(await behalteneAufnahmeZu(db, pfade, await lies(doppel)), isNull);
+    });
+  });
 }

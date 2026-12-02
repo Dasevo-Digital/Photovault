@@ -166,8 +166,12 @@ Handy-App vor 3.73 hochgeladen hat: dieselbe Aufnahme ein zweites Mal, weil
 iOS sie mit anders geschriebenen Metadaten lieferte (#516). Ohne
 `--ausfuehren` zeigt der Befehl nur die Liste. Mit `--ausfuehren` legt er
 jedes Doppel in den Papierkorb; Favorit, Sterne, Farbe, Alben und
-Schlagwörter gehen dabei auf die Aufnahme über, die bleibt. Den Server
-vorher anhalten.
+Schlagwörter gehen dabei auf die Aufnahme über, die bleibt. Liegt ein
+Doppel in einem Stapel, nimmt die Aufnahme, die bleibt, dort seinen Platz
+ein, etwa neben einem RAW oder als Original hinter einer Bearbeitung vom
+Telefon. Führt das Doppel einen gewöhnlichen Variantenstapel an, ist es
+meist eine Bearbeitung, die kaum etwas ändert: Es bleibt, und die Aufnahme
+kommt als Original dahinter (#517). Den Server vorher anhalten.
 
 **Anmelden** in zwei Schritten: Name und Passwort, dann der Code. Das
 Gerät bekommt ein Token, das es bei jeder Anfrage als

@@ -19,6 +19,11 @@ import 'package:path/path.dart' as p;
 /// Geräte es über den Abgleich. Im Papierkorb bleibt alles bis zu seiner
 /// Frist zurückholbar.
 ///
+/// Liegt ein Doppel in einem Stapel, nimmt die Aufnahme, die bleibt, dort
+/// seinen Platz ein; führt es einen gewöhnlichen Variantenstapel an (meist
+/// als Bearbeitung vom Telefon), bleibt es, und sie legt sich dahinter
+/// (#517, siehe [Doppelweg]).
+///
 /// Am besten bei angehaltenem Server: Er hielte sonst seine eigene
 /// Verbindung zur selben Bibliothek offen.
 Future<int> raeumeSicherungsdoppelAuf(
@@ -52,34 +57,54 @@ Future<int> raeumeSicherungsdoppelAuf(
     String zeile(Sicherungsdoppel d) {
       final tag = d.doppel.fileCreatedAt.toIso8601String().substring(0, 10);
       final weg = d.behalten.isTrashed ? ' (im Papierkorb)' : '';
-      return '${d.doppel.originalFileName}  $tag  '
-          'bleibt ${_kurz(d.behalten.id)}$weg  Doppel ${_kurz(d.doppel.id)}';
+      final kopf = '${d.doppel.originalFileName}  $tag  ';
+      final bleibt = '${_kurz(d.behalten.id)}$weg';
+      final zweit = _kurz(d.doppel.id);
+      return switch (d.weg) {
+        Doppelweg.papierkorb => '${kopf}bleibt $bleibt  Doppel $zweit',
+        Doppelweg.platzImStapel =>
+          '${kopf}bleibt $bleibt  Doppel $zweit  '
+              '– $bleibt nimmt seinen Platz im Stapel ein',
+        Doppelweg.hinterDasDoppel =>
+          '$kopf$bleibt kommt hinter $zweit  '
+              '– $zweit führt einen Stapel an, etwa als Bearbeitung',
+      };
     }
 
     for (final d in fund.doppel) {
       ausgabe.writeln(zeile(d));
     }
     for (final d in fund.uebersprungen) {
-      ausgabe.writeln('${zeile(d)}  – bleibt, es führt einen Stapel an');
-    }
-    final n = fund.doppel.length;
-    if (!ausfuehren) {
       ausgabe.writeln(
-        '$n Doppel gefunden. Mit --ausfuehren kommen sie in den Papierkorb; '
-        'Favorit, Sterne, Farbe, Alben und Schlagwörter gehen auf die '
-        'Aufnahme über, die bleibt.',
+        d.behalten.isTrashed
+            ? '${zeile(d)}  – bleibt, es führt einen Stapel an'
+            : '${zeile(d)}  – bleibt, ${_kurz(d.behalten.id)} liegt in '
+                  'einem anderen Stapel',
+      );
+    }
+    final n = fund.doppel.where((d) => d.weg != Doppelweg.hinterDasDoppel);
+    final hinter = fund.doppel.length - n.length;
+    final aufnahmen = hinter == 1 ? '1 Aufnahme' : '$hinter Aufnahmen';
+    if (!ausfuehren) {
+      final kommt = hinter == 1 ? 'kommt' : 'kommen';
+      ausgabe.writeln(
+        '${n.length} Doppel gefunden.'
+        '${hinter == 0 ? '' : ' $aufnahmen $kommt hinter ihr Doppel.'} '
+        'Mit --ausfuehren kommen die Doppel in den Papierkorb; Favorit, '
+        'Sterne, Farbe, Alben und Schlagwörter gehen auf die Aufnahme über, '
+        'die bleibt.',
       );
       return 0;
     }
+    // In der gefundenen Reihenfolge: Was in einen Stapel wandert, ändert
+    // die Lage der späteren.
     for (final d in fund.doppel) {
-      await db.fuehreAus(
-        DuplikateZusammenfuehren(
-          behaltenId: d.behalten.id,
-          duplikatIds: [d.doppel.id],
-        ),
-      );
+      await raeumeDoppelAuf(db, d);
     }
-    ausgabe.writeln('$n Doppel in den Papierkorb gelegt.');
+    ausgabe.writeln(
+      '${n.length} Doppel in den Papierkorb gelegt.'
+      '${hinter == 0 ? '' : ' $aufnahmen hinter ihr Doppel gelegt.'}',
+    );
     return 0;
   } finally {
     await db.close();

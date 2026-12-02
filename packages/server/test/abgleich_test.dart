@@ -682,6 +682,79 @@ void main() {
     },
   );
 
+  test('eine Bearbeitung vom Telefon zu einem aufgeräumten Sicherungsdoppel '
+      'legt sich über die Aufnahme, die blieb (#517)', () async {
+    final token = konten.meldeAn(erika.id, 'Telefon', 'x').token;
+    final v = Serververbindung(Uri.parse('http://127.0.0.1:$port/'), token);
+    addTearDown(v.schliesse);
+    List<int> foto({int heller = 0, String? kommentar}) {
+      final b = img.Image(width: 64, height: 48);
+      for (var y = 0; y < 48; y++) {
+        for (var x = 0; x < 64; x++) {
+          b.setPixelRgb(
+            x,
+            y,
+            (x * 4 + heller).clamp(0, 255),
+            (y * 5 + heller).clamp(0, 255),
+            (120 + heller).clamp(0, 255),
+          );
+        }
+      }
+      b.exif.imageIfd['Make'] = 'Apple';
+      b.exif.imageIfd['Model'] = 'iPhone 17 Pro';
+      b.exif.exifIfd['DateTimeOriginal'] = '2026:08:01 10:00:00';
+      final jpeg = img.encodeJpg(b, quality: 95);
+      if (kommentar == null) return jpeg;
+      // Andere Metadaten, dieselben Bilddaten – wie iOS nach Monaten.
+      final inhalt = kommentar.codeUnits, laenge = inhalt.length + 2;
+      return [
+        ...jpeg.sublist(0, 2),
+        0xFF, 0xFE, laenge >> 8, laenge & 0xFF, ...inhalt, //
+        ...jpeg.sublist(2),
+      ];
+    }
+
+    File datei(String name, List<int> bytes) =>
+        File('${ordner.path}/$name')..writeAsBytesSync(bytes);
+
+    // Wie vor 3.73: dieselbe Aufnahme zweimal, das spätere als Doppel
+    // aufgeräumt.
+    final tus = TusHochladen(v);
+    final erst = await tus.lade(datei('a.jpg', foto()), 'api/v1/hochladen', {
+      'filename': 'IMG_7000.JPG',
+    });
+    final zweit = await tus.lade(
+      datei('b.jpg', foto(kommentar: 'iOS')),
+      'api/v1/hochladen',
+      {'filename': 'IMG_7000.JPG'},
+    );
+    final behalten = erst['pv-aufnahme']!, doppel = zweit['pv-aufnahme']!;
+    expect(doppel, isNot(behalten));
+    final db = (await bibliotheken.fuer(erika.id)).bibliothek.db;
+    await db.fuehreAus(
+      DuplikateZusammenfuehren(behaltenId: behalten, duplikatIds: [doppel]),
+    );
+    final vorher = (await db.assetById(doppel))!;
+
+    // Das Telefon kennt nur sein Doppel und nennt es.
+    final bearbeitet = await tus
+        .lade(datei('c.jpg', foto(heller: 40)), 'api/v1/hochladen', {
+          'filename': 'IMG_7000.JPG',
+          'bearbeitungVon': vorher.checksum,
+          'bearbeitungVonAufnahme': doppel,
+        });
+    expect(bearbeitet['pv-ausgang'], 'imported');
+    expect(bearbeitet['pv-aufnahme'], behalten);
+    final nachher = (await db.assetById(behalten))!;
+    expect(nachher.stackId, isNotNull, reason: 'das Original liegt dahinter');
+    expect((await db.assetById(doppel))!.isTrashed, isTrue);
+    final sichtbar = [
+      for (final a in await db.select(db.assets).get())
+        if (!a.isTrashed && (a.stackId == null || a.isStackCover)) a.id,
+    ];
+    expect(sichtbar, [behalten]);
+  });
+
   test('eine aus einem gesperrten Original gerechnete Datei nimmt der Server '
       'nicht an (#500, #430)', () async {
     final token = konten.meldeAn(erika.id, 'Rechner', 'x').token;

@@ -163,4 +163,58 @@ void main() {
     await raeumeSicherungsdoppelAuf(bibliotheksordner, aus: nochmal);
     expect('$nochmal', contains('0 Doppel gefunden'));
   });
+
+  test('nach dem Aufräumen mit 3.73: Eine Bearbeitung, deren Original als '
+      'Doppel im Papierkorb liegt, bleibt; die Aufnahme kommt dahinter '
+      '(#517)', () async {
+    final b = await bibliothek();
+    final ids = <String>[];
+    for (final (n, zusatz) in [(1, null), (2, 'e'), (3, 'o')]) {
+      final datei = File(p.join(ordner.path, 'quelle$n', 'IMG_6100.JPG'))
+        ..createSync(recursive: true)
+        ..writeAsBytesSync(foto(zusatz: zusatz));
+      await datei.setLastModified(zeit);
+      final r = await b.importe.importFile(datei.path);
+      expect(r.outcome, ImportOutcome.imported);
+      ids.add(r.assetId!);
+    }
+    final [alt, bearbeitung, original] = ids;
+    await b.db.fuehreAus(
+      VariantenBilden('e6100', [bearbeitung, original], bearbeitung),
+    );
+    await b.db.fuehreAus(
+      DuplikateZusammenfuehren(behaltenId: alt, duplikatIds: [original]),
+    );
+    await bibliotheken.schliesseAlle();
+
+    final bibliotheksordner = Directory(
+      p.join(ordner.path, 'bibliotheken', konto.id),
+    );
+    final ansicht = StringBuffer();
+    await raeumeSicherungsdoppelAuf(bibliotheksordner, aus: ansicht);
+    expect('$ansicht', contains('${alt.substring(0, 8)} kommt hinter'));
+    expect(
+      '$ansicht',
+      contains('0 Doppel gefunden. 1 Aufnahme kommt hinter ihr Doppel.'),
+    );
+    final ausgefuehrt = StringBuffer();
+    await raeumeSicherungsdoppelAuf(
+      bibliotheksordner,
+      ausfuehren: true,
+      aus: ausgefuehrt,
+    );
+    expect(
+      '$ausgefuehrt',
+      contains(
+        '0 Doppel in den Papierkorb gelegt. 1 Aufnahme hinter ihr Doppel '
+        'gelegt.',
+      ),
+    );
+    final nachher = (await bibliothek()).db;
+    final a = (await nachher.assetById(alt))!;
+    final e = (await nachher.assetById(bearbeitung))!;
+    expect(e.isTrashed, isFalse);
+    expect(e.isStackCover, isTrue);
+    expect(a.stackId, e.stackId);
+  });
 }

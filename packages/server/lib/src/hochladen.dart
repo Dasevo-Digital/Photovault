@@ -7,6 +7,7 @@ import 'package:kern/services/beilagenangaben.dart';
 import 'package:kern/db/database.dart';
 import 'package:kern/protokoll.dart';
 import 'package:kern/services/bearbeitung_speichern.dart';
+import 'package:kern/services/gleiche_aufnahme.dart';
 import 'package:kern/services/import_service.dart';
 import 'package:path/path.dart' as p;
 import 'package:shelf/shelf.dart';
@@ -655,6 +656,13 @@ class Hochladen {
             : null);
     if (kennung == null) return null;
     var ziel = await b.db.assetById(kennung);
+    // Liegt es als Doppel aus der Sicherung im Papierkorb, gehört die
+    // Bearbeitung auf die Aufnahme, die an seiner Stelle blieb (#517). Das
+    // Telefon kennt nur die Kennung seines Uploads; ohne diesen Schritt kam
+    // die Bearbeitung als eigene Aufnahme neben das Original.
+    if (ziel != null && ziel.isTrashed) {
+      ziel = await behalteneAufnahmeZu(b.db, b.pfade, ziel) ?? ziel;
+    }
     final stapel = ziel?.stackId;
     if (ziel != null &&
         stapel != null &&
