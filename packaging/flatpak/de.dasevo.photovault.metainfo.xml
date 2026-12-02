@@ -75,6 +75,12 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="3.75.0" date="2026-12-02">
+      <description>
+        <p>This version concerns the server. The command that cleans up duplicates from the phone backup now also handles duplicates inside stacks: the photo that is kept takes the duplicate's place, for example next to a RAW file or as the original behind an edit. An edit sent from the phone for a duplicate that was already cleaned up now goes to the photo that was kept. The desktop app works as in 3.74.</p>
+        <p>Library format 104 and server format 15 are unchanged.</p>
+      </description>
+    </release>
     <release version="3.74.0" date="2026-12-02">
       <description>
         <p>The second window for culling on another screen is now also available on Linux and Windows: it shows the current photo large, with rating, colour label and favourite, and keys pressed there act as in the main window. Without a second screen it opens as a half-size window in the middle.</p>
