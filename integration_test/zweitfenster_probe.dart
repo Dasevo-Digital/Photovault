@@ -129,10 +129,7 @@ Future<void> main([List<String> argumente = const []]) async {
 
   // 2.
   _melde('SCHLIESSEN-VON-AUSSEN');
-  final vonAussen = await _warte(
-    () => !z.offen,
-    const Duration(seconds: 40),
-  );
+  final vonAussen = await _warte(() => !z.offen, const Duration(seconds: 40));
   _melde('2 ZU $vonAussen');
 
   // 3.
