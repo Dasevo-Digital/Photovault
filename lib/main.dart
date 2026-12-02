@@ -51,7 +51,13 @@ import 'widgets/stromhalter.dart';
 @pragma('vm:entry-point')
 void zweitfensterEinstieg() => zweitfensterStarten();
 
-Future<void> main() async {
+Future<void> main([List<String> argumente = const []]) async {
+  // Die zweite Engine unter Linux kommt hier herein (#512): Sie kennt
+  // keinen eigenen Einstieg. Alles Weitere gehört nur dem Hauptprogramm.
+  if (argumente.contains(zweitfensterArgument)) {
+    zweitfensterStarten();
+    return;
+  }
   WidgetsFlutterBinding.ensureInitialized();
   Farbverwaltung.registriereLizenz();
   // Meldungen aus dem Kern (package:kern) wie die der App: über

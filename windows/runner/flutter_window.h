@@ -7,6 +7,7 @@
 #include <memory>
 
 #include "win32_window.h"
+#include "zweitfenster.h"
 
 // A window that does nothing but host a Flutter view.
 class FlutterWindow : public Win32Window {
@@ -28,6 +29,10 @@ class FlutterWindow : public Win32Window {
 
   // The Flutter instance hosted by this window.
   std::unique_ptr<flutter::FlutterViewController> flutter_controller_;
+
+  // Das zweite Fenster der Sichtung (#512). Vor flutter_controller_
+  // abzubauen: Sein Kanal haengt an dessen Engine.
+  std::unique_ptr<Zweitfenster> zweitfenster_;
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_

@@ -52,6 +52,12 @@ class Win32Window {
   // If true, closing this window will quit the application.
   void SetQuitOnClose(bool quit_on_close);
 
+  // Ob das Fenster Groesse, Ort und Vollbild aus dem letzten Lauf
+  // uebernimmt und beim Schliessen wieder ablegt. Nur das Hauptfenster: Das
+  // zweite Fenster der Sichtung (#512) wuerde sonst seine Lage hinterlegen.
+  // Vor Create setzen.
+  void SetzeLageMerken(bool merken) { lage_merken_ = merken; }
+
   // Return a RECT representing the bounds of the current client area.
   RECT GetClientArea();
 
@@ -98,6 +104,9 @@ class Win32Window {
   // hin: Show() rief bedingungslos SW_SHOWNORMAL und machte damit jedes
   // maximiert geschlossene Fenster wieder klein.
   int zeigebefehl_ = SW_SHOWNORMAL;
+
+  // Siehe SetzeLageMerken.
+  bool lage_merken_ = true;
 
   // window handle for top level window.
   HWND window_handle_ = nullptr;

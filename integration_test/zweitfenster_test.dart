@@ -17,6 +17,11 @@ library;
 //
 //     flutter test integration_test/zweitfenster_test.dart -d macos
 //
+// Nur unter macOS: Unter Windows fände die zweite Engine ihren Einstieg in
+// der Hülle ebenso wenig, und unter Linux riefe sie `main` der Hülle auf
+// und ließe die Tests ein zweites Mal laufen (#512). Für Linux und Windows
+// gibt es deshalb das eigene Probeprogramm zweitfenster_probe.dart.
+//
 // Läuft als Testfassung (de.dasevo.photovault.mac.test) mit einer
 // Datenbank im Speicher; die Bibliothek wird nicht angefasst.
 import 'dart:io';

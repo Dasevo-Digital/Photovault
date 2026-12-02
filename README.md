@@ -873,12 +873,13 @@ echter Hardware.
   Befehlspalette, F (Favorit), ⌫ (Löschen mit Bestätigung),
   Escape/Leertaste im Vollbild-Viewer, "?" öffnet eine Übersicht aller
   Kürzel
-- **Sichtung auf dem zweiten Bildschirm (macOS)** – Z oder der Knopf im
-  Vollbild öffnet ein zweites Fenster, auf einem zweiten Bildschirm im
-  Vollbild. Es zeigt gross das Foto, auf dem das Hauptfenster steht
-  (Vollbild oder die Kachel mit dem Tastaturrahmen), samt Sternen, Farbe
-  und Favorit; Tasten wirken dort wie im Hauptfenster. Es läuft in einer
-  eigenen kleinen Engine, die nur anzeigt und keine Bibliothek öffnet
+- **Sichtung auf dem zweiten Bildschirm (macOS, Linux, Windows)** – Z
+  oder der Knopf im Vollbild öffnet ein zweites Fenster, auf einem zweiten
+  Bildschirm im Vollbild, sonst halb so gross in der Mitte. Es zeigt gross
+  das Foto, auf dem das Hauptfenster steht (Vollbild oder die Kachel mit
+  dem Tastaturrahmen), samt Sternen, Farbe und Favorit; Tasten wirken dort
+  wie im Hauptfenster, Esc schliesst es. Es läuft in einer eigenen kleinen
+  Engine, die nur anzeigt und keine Bibliothek öffnet
 - **Fokuspunkt im Vollbild** – ein Rahmen, wo die Kamera scharfgestellt
   hat: Fujifilm, OM System/Olympus, Canon, Sony, Panasonic, sonst EXIF
   `SubjectArea` (etwa iPhone). Gelesen beim Einschalten aus der

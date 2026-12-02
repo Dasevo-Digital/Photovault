@@ -41,7 +41,11 @@ abstract interface class Zweitquelle {
 /// zurück. Datei und Sandbox-Freigaben teilt sie, weil sie im selben
 /// Prozess läuft.
 ///
-/// Bisher nur unter macOS; für Linux und Windows fehlt der native Teil.
+/// Der native Teil steht in macos/Runner/MainFlutterWindow.swift,
+/// linux/runner/zweitfenster.cc und windows/runner/zweitfenster.cpp
+/// (#512). Unter macOS und Windows startet die zweite Engine mit dem
+/// Einstieg `zweitfensterEinstieg`; die Linux-Engine kennt keinen eigenen
+/// Einstieg und ruft `main` mit [zweitfensterArgument] auf.
 class Zweitfenster extends ChangeNotifier {
   Zweitfenster._();
 
@@ -49,7 +53,8 @@ class Zweitfenster extends ChangeNotifier {
 
   static const _kanal = MethodChannel('photo_vault/zweitfenster');
 
-  static bool get verfuegbar => !kIsWeb && Platform.isMacOS;
+  static bool get verfuegbar =>
+      !kIsWeb && (Platform.isMacOS || Platform.isLinux || Platform.isWindows);
 
   bool _offen = false;
   bool get offen => _offen;
@@ -289,9 +294,15 @@ KeyEvent? tasteAusKarte(Map<String, Object?> werte) {
 // Die Seite der zweiten Engine
 // ---------------------------------------------------------------------------
 
-/// Startet die App der zweiten Engine. Die Mac-Engine sucht ihren Einstieg
-/// in der Wurzelbibliothek; deshalb steht `zweitfensterEinstieg` in
-/// main.dart (und im Integrationstest) und ruft nur dies hier auf.
+/// Womit die zweite Engine unter Linux `main` aufruft: Die Linux-Engine
+/// kennt keinen eigenen Einstieg, nur Argumente für `main`.
+const zweitfensterArgument = '--pv-zweitfenster';
+
+/// Startet die App der zweiten Engine. Die Engines unter macOS und Windows
+/// suchen ihren Einstieg in der Wurzelbibliothek; deshalb steht
+/// `zweitfensterEinstieg` in main.dart (und im Integrationstest) und ruft
+/// nur dies hier auf. Unter Linux ruft `main` es auf, wenn es
+/// [zweitfensterArgument] bekommt.
 void zweitfensterStarten() {
   WidgetsFlutterBinding.ensureInitialized();
   runApp(const ZweitfensterFernApp());
@@ -321,7 +332,21 @@ class _ZweitfensterFernAppState extends State<ZweitfensterFernApp> {
       return null;
     });
     // Erst jetzt hört jemand zu; vorher Geschicktes ginge verloren.
-    unawaited(_kanal.invokeMethod<void>('bereit'));
+    unawaited(_meldeBereit());
+  }
+
+  /// Meldet „bereit“, bis die native Seite zuhört. Unter Windows läuft die
+  /// Engine schon, bevor der Kanal dort angemeldet ist; eine Meldung ohne
+  /// Zuhörer kommt als [MissingPluginException] zurück.
+  Future<void> _meldeBereit() async {
+    for (var versuch = 0; versuch < 50 && mounted; versuch++) {
+      try {
+        await _kanal.invokeMethod<void>('bereit');
+        return;
+      } on MissingPluginException {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+    }
   }
 
   @override

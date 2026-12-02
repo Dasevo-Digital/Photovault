@@ -161,7 +161,7 @@ void main() {
     expect(gesendet.last['sterne'], 5);
     await z.schliessen();
     expect(z.offen, isFalse);
-  }, skip: !Platform.isMacOS);
+  }, skip: !Zweitfenster.verfuegbar);
 
   testWidgets('die Seite der zweiten Engine zeigt Name, Sterne und Favorit '
       'und reicht Tasten weiter, Esc schliesst', (tester) async {

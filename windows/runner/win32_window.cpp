@@ -199,7 +199,7 @@ bool Win32Window::Create(const std::wstring& title,
   // will; entstanden ist es, weil Testlaeufe denselben Registry-Wert
   // schreiben. In einem Fenster von 225 x 150 Punkten fror 3.28.0 ein.
   WINDOWPLACEMENT lage = {};
-  if (FensterlageHolen(&lage)) {
+  if (lage_merken_ && FensterlageHolen(&lage)) {
     const LONG breite =
         lage.rcNormalPosition.right - lage.rcNormalPosition.left;
     const LONG hoehe =
@@ -248,7 +248,7 @@ Win32Window::MessageHandler(HWND hwnd,
       // Hier und nicht bei WM_DESTROY: Dort ist das Fenster schon im
       // Abbau, und GetWindowPlacement liefert dann nichts Brauchbares
       // mehr. WM_CLOSE kommt vor jedem regulaeren Schliessen.
-      FensterlageSichern(hwnd);
+      if (lage_merken_) FensterlageSichern(hwnd);
       break;
 
     case WM_DESTROY:
