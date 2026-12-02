@@ -75,6 +75,12 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="3.74.0" date="2026-12-02">
+      <description>
+        <p>The second window for culling on another screen is now also available on Linux and Windows: it shows the current photo large, with rating, colour label and favourite, and keys pressed there act as in the main window. Without a second screen it opens as a half-size window in the middle.</p>
+        <p>Library format 104 and server format 15 are unchanged.</p>
+      </description>
+    </release>
     <release version="3.73.0" date="2026-12-01">
       <description>
         <p>Backup of the phone's camera roll: a photo that is already in the library is no longer taken in a second time when the phone delivers it with rewritten metadata. The server recognises it by name, capture time, camera, size and the picture itself.</p>
