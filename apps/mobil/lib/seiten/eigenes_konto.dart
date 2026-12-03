@@ -627,3 +627,177 @@ class _NeueCodesState extends State<NeueCodes> {
     );
   }
 }
+
+/// „Konto löschen“ (#507): Apple verlangt, dass ein Konto, das sich in der
+/// App anlegen lässt, auch in der App gelöscht werden kann. Bestätigt wird
+/// mit dem Passwort (und dem TOTP-Code), ein Konto ohne Passwort mit
+/// seinem Namen. Danach meldet [nachDemLoeschen] das Telefon ab.
+class KontoLoeschen extends StatefulWidget {
+  const KontoLoeschen({
+    super.key,
+    required this.verbindung,
+    required this.nachDemLoeschen,
+  });
+
+  final Serververbindung verbindung;
+  final Future<void> Function() nachDemLoeschen;
+
+  @override
+  State<KontoLoeschen> createState() => _KontoLoeschenState();
+}
+
+class _KontoLoeschenState extends State<KontoLoeschen> {
+  final _passwort = TextEditingController();
+  final _name = TextEditingController();
+  final _code = TextEditingController();
+  Map<String, Object?>? _konto;
+  var _laeuft = false;
+  String? _meldung;
+
+  @override
+  void initState() {
+    super.initState();
+    _lade();
+  }
+
+  Future<void> _lade() async {
+    try {
+      final k = await widget.verbindung.hole('api/v1/konto');
+      if (mounted) setState(() => _konto = k);
+    } catch (x) {
+      if (mounted) {
+        setState(() => _meldung = fehlertext(AppTexte.of(context), x));
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final c in [_passwort, _name, _code]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  /// Ein Server vor #507 meldet nicht, ob es ein Passwort gibt – dann wie
+  /// bisher immer mit Passwort.
+  bool get _mitPasswort => _konto?['passwort'] != false;
+
+  Future<void> _loeschen() async {
+    final t = AppTexte.of(context);
+    setState(() {
+      _laeuft = true;
+      _meldung = null;
+    });
+    try {
+      await widget.verbindung.schicke('api/v1/konto/loeschen', {
+        if (_mitPasswort) 'passwort': _passwort.text else 'name': _name.text,
+        if (_code.text.trim().isNotEmpty) 'code': _code.text.trim(),
+      });
+    } on Serverfehler catch (f) {
+      final code = switch (jsonOderNull(f.text)) {
+        {'code': final String c} => c,
+        _ => null,
+      };
+      if (mounted) {
+        setState(() {
+          _laeuft = false;
+          _meldung = switch (code) {
+            'letzter_verwalter' => t.kontoLoeschenLetzterVerwalter,
+            'bestaetigung' => t.kontoLoeschenFalsch,
+            _ => fehlertext(t, f),
+          };
+        });
+      }
+      return;
+    } catch (x) {
+      if (mounted) {
+        setState(() {
+          _laeuft = false;
+          _meldung = fehlertext(t, x);
+        });
+      }
+      return;
+    }
+    await widget.nachDemLoeschen();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppTexte.of(context);
+    final k = _konto;
+    final farben = Theme.of(context).colorScheme;
+    Widget feld(
+      TextEditingController c,
+      String name, {
+      List<String> hilfe = const [AutofillHints.password],
+      bool verdeckt = true,
+      TextInputType? tastatur,
+    }) => Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: TextField(
+        controller: c,
+        obscureText: verdeckt,
+        autofillHints: hilfe,
+        contextMenuBuilder: einfuegbaresMenue,
+        keyboardType: tastatur,
+        onChanged: (_) => setState(() {}),
+        decoration: InputDecoration(
+          labelText: name,
+          border: const OutlineInputBorder(),
+        ),
+      ),
+    );
+    final bereit =
+        k != null &&
+        !_laeuft &&
+        (_mitPasswort
+            ? _passwort.text.isNotEmpty
+            : _name.text.trim().toLowerCase() ==
+                  '${k['name']}'.toLowerCase()) &&
+        (k['totp'] != true || _code.text.trim().isNotEmpty);
+    return Scaffold(
+      appBar: AppBar(title: Text(t.kontoLoeschen)),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          if (k != null) ...[
+            Text(t.kontoLoeschenText('${k['name']}', 30)),
+            const SizedBox(height: 16),
+            if (_mitPasswort)
+              feld(_passwort, t.eigenPasswortAlt)
+            else
+              feld(
+                _name,
+                t.kontoLoeschenName,
+                hilfe: const [AutofillHints.username],
+                verdeckt: false,
+              ),
+            if (k['totp'] == true)
+              feld(
+                _code,
+                t.eigenTotpCode,
+                hilfe: const [AutofillHints.oneTimeCode],
+                verdeckt: false,
+                tastatur: TextInputType.number,
+              ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: farben.error,
+                foregroundColor: farben.onError,
+              ),
+              onPressed: bereit ? _loeschen : null,
+              child: Text(t.kontoLoeschenKnopf),
+            ),
+          ] else if (_meldung == null)
+            const Center(child: CircularProgressIndicator()),
+          if (_meldung != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Text(_meldung!, style: TextStyle(color: farben.error)),
+            ),
+        ],
+      ),
+    );
+  }
+}

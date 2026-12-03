@@ -1577,5 +1577,15 @@
   "ortKeineVerbindung": "Für die Ortssuche braucht es den Server.",
   "auswahlOrt": "Ort",
   "ortFuerAufnahmen": "Ort für {n} Aufnahmen setzen",
-  "@ortFuerAufnahmen": {"placeholders": {"n": {"type": "int"}}}
+  "@ortFuerAufnahmen": {"placeholders": {"n": {"type": "int"}}},
+  "kontoDatenschutz": "Datenschutzerklärung",
+  "kontoLizenzen": "Lizenzen",
+  "kontoLoeschen": "Konto löschen",
+  "kontoLoeschenHinweis": "Löscht dein Konto auf dem Server; die Bibliothek folgt nach 30 Tagen.",
+  "kontoLoeschenText": "Dein Konto „{name}“ wird sofort gelöscht, und alle seine Geräte werden abgemeldet. Deine Fotos, Videos und Angaben auf dem Server legt Photo Vault noch {tage} Tage beiseite – so lange kann der Verwalter des Servers sie sichern – und löscht sie danach endgültig. Die Aufnahmen in der Fotomediathek dieses Telefons bleiben, wo sie sind.",
+  "@kontoLoeschenText": {"placeholders": {"name": {"type": "String"}, "tage": {"type": "int"}}},
+  "kontoLoeschenName": "Zur Bestätigung den Kontonamen eingeben",
+  "kontoLoeschenKnopf": "Konto endgültig löschen",
+  "kontoLoeschenFalsch": "Passwort oder Code stimmt nicht.",
+  "kontoLoeschenLetzterVerwalter": "Das ist der letzte Verwalter dieses Servers. Lege zuerst ein anderes Verwalterkonto an."
 }

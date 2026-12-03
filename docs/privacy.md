@@ -180,7 +180,10 @@ The publisher does not collect, store or process library or account data
 through Photo Vault. Delete a local library by deleting its folder. For a
 connected library, access, correction and deletion also depend on the person
 or organisation operating the selected server. Accounts, devices and shares
-can be managed there; the operator must remove server files and backups. Remove
+can be managed there. Your own account can be deleted in the mobile app and
+in the browser under “Delete account”: the account is removed at once, and the
+library on the server is deleted for good after 30 days. The operator must
+remove server backups and copies kept elsewhere. Remove
 the app in the usual way for your operating system.
 
 ## Responsibility and contact

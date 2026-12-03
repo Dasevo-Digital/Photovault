@@ -309,6 +309,8 @@
       <button id="abmelden" type="button">Abmelden</button>
     </div>
     <p id="konto-fassung" class="leise"></p>
+    <!-- Dieselbe Adresse wie in den Apps (packages/kern/lib/unterstuetzen.dart, #507). -->
+    <p id="konto-datenschutz"><a href="https://www.dasevo-digital.de/datenschutz#photovault" target="_blank" rel="noopener noreferrer">Datenschutzerklärung</a></p>
     <!-- Dieselbe Adresse wie in den Apps (packages/kern/lib/unterstuetzen.dart). -->
     <p id="konto-unterstuetzen"><a href="https://ko-fi.com/superkuh86" target="_blank" rel="noopener noreferrer">☕ Photo Vault unterstützen</a> <span class="leise klein">Kostenlos und ohne Werbung – wer mag, spendiert auf Ko-fi einen Kaffee.</span></p>
     <div id="verwaltung" hidden>
@@ -419,6 +421,16 @@
       <label class="zeile"><input type="checkbox" name="andere"> Andere Geräte abmelden</label>
       <button type="submit">Ändern</button>
       <p id="passwort-meldung" class="leise"></p>
+    </form>
+    <!-- Das eigene Konto löschen, wie auf dem Telefon (#507). -->
+    <h3>Konto löschen</h3>
+    <form id="form-konto-loeschen" class="karte schmal">
+      <p class="leise klein">Dein Konto wird sofort gelöscht, und alle seine Geräte werden abgemeldet. Deine Fotos, Videos und Angaben auf dem Server bleiben noch 30 Tage beiseite – so lange kann der Verwalter des Servers sie sichern – und werden danach endgültig gelöscht.</p>
+      <label id="loeschen-passwort-feld">Aktuelles Passwort <input name="passwort" type="password" autocomplete="current-password"></label>
+      <label id="loeschen-name-feld" hidden>Zur Bestätigung den Kontonamen eingeben <input name="name" autocomplete="off"></label>
+      <label id="loeschen-code-feld" hidden>TOTP-Code <input name="code" inputmode="numeric" autocomplete="one-time-code"></label>
+      <button type="submit" class="gefahr">Konto endgültig löschen</button>
+      <p id="loeschen-meldung" class="fehler"></p>
     </form>
     <!-- Nur, wenn der Server einen Anbieter kennt (#182). -->
     <div id="oidc-feld" hidden>

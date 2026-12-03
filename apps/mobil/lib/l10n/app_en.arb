@@ -1052,5 +1052,15 @@
   "ortKeinVerzeichnis": "The server has no place directory.",
   "ortKeineVerbindung": "Searching for places needs the server.",
   "auswahlOrt": "Place",
-  "ortFuerAufnahmen": "Set place for {n} items"
+  "ortFuerAufnahmen": "Set place for {n} items",
+  "kontoDatenschutz": "Privacy policy",
+  "kontoLizenzen": "Licenses",
+  "kontoLoeschen": "Delete account",
+  "kontoLoeschenHinweis": "Deletes your account on the server; the library follows after 30 days.",
+  "kontoLoeschenText": "Your account “{name}” is deleted right away, and all its devices are signed out. Photo Vault keeps your photos, videos and details on the server aside for {tage} more days – the server's administrator can back them up during that time – and then deletes them for good. The items in this phone's photo library stay where they are.",
+  "@kontoLoeschenText": {"placeholders": {"name": {"type": "String"}, "tage": {"type": "int"}}},
+  "kontoLoeschenName": "Type the account name to confirm",
+  "kontoLoeschenKnopf": "Delete account permanently",
+  "kontoLoeschenFalsch": "Password or code is wrong.",
+  "kontoLoeschenLetzterVerwalter": "This is the last administrator of this server. Create another administrator account first."
 }

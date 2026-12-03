@@ -384,6 +384,37 @@ class Kontodienst {
     });
   }
 
+  /// Bestätigt, dass wirklich der Inhaber von [kontoId] etwas Endgültiges
+  /// will (das eigene Konto löschen, #507): mit dem Passwort und, wenn
+  /// eingerichtet, dem zweiten Faktor. Ein Konto ohne Passwort (nur
+  /// OpenID Connect oder Passkey) bestätigt mit seinem Namen. Ein falsches
+  /// Passwort zählt als Fehlversuch wie beim Anmelden.
+  Future<bool> bestaetigeInhaber(
+    String kontoId, {
+    String? passwort,
+    String? name,
+    String? code,
+  }) async {
+    final z = _zeile(kontoId);
+    if (z == null) return false;
+    final bisher = z['passwort'] as String?;
+    if (bisher == null) {
+      final eigener = (z['name'] as String).toLowerCase();
+      if (name == null || name.trim().toLowerCase() != eigener) return false;
+    } else if (passwort == null ||
+        !await _ampel.mit(() => this.passwort.stimmt(passwort, bisher))) {
+      _fehlschlag(kontoId);
+      return false;
+    }
+    if (z['totp'] != null) {
+      if (code == null || !await _pruefeZweitenFaktor(kontoId, code)) {
+        _fehlschlag(kontoId);
+        return false;
+      }
+    }
+    return true;
+  }
+
   /// Entfernt das Konto samt Geräten, Codes und Verknüpfungen. Seine
   /// Bibliothek legt `Bibliotheken.legeBeiseite` beiseite – die gehört nicht
   /// hierher.

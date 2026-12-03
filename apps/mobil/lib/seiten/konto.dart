@@ -208,6 +208,30 @@ class Konto extends StatelessWidget {
                     mode: LaunchMode.externalApplication,
                   ).then((_) {}, onError: (_) {}),
                 ),
+              // Pflicht im App Store, aber für alle Fassungen (#507).
+              ListTile(
+                leading: const Icon(Icons.privacy_tip_outlined),
+                title: Text(t.kontoDatenschutz),
+                trailing: const Icon(Icons.open_in_new),
+                onTap: () => launchUrl(
+                  Uri.parse(datenschutzAdresse),
+                  mode: LaunchMode.externalApplication,
+                ).then((_) {}, onError: (_) {}),
+              ),
+              ListTile(
+                leading: const Icon(Icons.description_outlined),
+                title: Text(t.kontoLizenzen),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () async {
+                  final info = await PackageInfo.fromPlatform();
+                  if (!context.mounted) return;
+                  showLicensePage(
+                    context: context,
+                    applicationName: 'Photo Vault',
+                    applicationVersion: info.version,
+                  );
+                },
+              ),
               const Divider(),
               ListTile(
                 leading: const Icon(Icons.logout),
@@ -215,6 +239,32 @@ class Konto extends StatelessWidget {
                 subtitle: Text(t.kontoAbmeldenHinweis),
                 onTap: () => _abmelden(context),
               ),
+              if (sitzung.abgleich case final a?)
+                ListTile(
+                  leading: Icon(
+                    Icons.person_remove_outlined,
+                    color: Theme.of(context).colorScheme.error,
+                  ),
+                  title: Text(
+                    t.kontoLoeschen,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                  subtitle: Text(t.kontoLoeschenHinweis),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (seite) => KontoLoeschen(
+                        verbindung: a.verbindung,
+                        nachDemLoeschen: () async {
+                          if (!seite.mounted) return;
+                          Navigator.of(seite).popUntil((r) => r.isFirst);
+                          await sitzung.abmelden();
+                        },
+                      ),
+                    ),
+                  ),
+                ),
             ],
           ),
         );

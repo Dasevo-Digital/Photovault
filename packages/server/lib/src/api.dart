@@ -297,6 +297,7 @@ Handler baueApi({
     ..post('/api/v1/abmelden', anmeldung.abmelden)
     ..get('/api/v1/konto', anmeldung.konto)
     ..post('/api/v1/konto/passwort', anmeldung.passwort)
+    ..post('/api/v1/konto/loeschen', kontenapi.selbstLoeschen)
     ..post('/api/v1/konto/wiederherstellungscodes', anmeldung.codes)
     ..post('/api/v1/konto/oidc', anmeldung.oidcVerknuepfen)
     ..get('/api/v1/geraete', anmeldung.geraete)

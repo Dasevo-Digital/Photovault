@@ -4253,6 +4253,13 @@ async function zeigeKonto() {
   const k = await api('/api/v1/konto');
   $('konto-wer').textContent = `${k.name}${k.verwalter ? ` · ${t('Verwalter')}` : ''}${k.totp ? ` · ${t('TOTP eingerichtet')}` : ''}`;
   $('passwort-code-feld').hidden = !k.totp;
+  // Konto löschen (#507): ohne Passwort bestätigt der Name.
+  const ohnePasswort = k.passwort === false;
+  $('loeschen-passwort-feld').hidden = ohnePasswort;
+  $('loeschen-name-feld').hidden = !ohnePasswort;
+  $('loeschen-code-feld').hidden = !k.totp;
+  $('loeschen-meldung').textContent = '';
+  kontoName = k.name;
   // Neue Wiederherstellungscodes – etwa wenn die alten irgendwo offen
   // lagen. Bestätigt mit einem Code aus der Authenticator-App.
   $('codes-feld').hidden = !k.totp;
@@ -4353,6 +4360,33 @@ $('form-codes').addEventListener('submit', async (e) => {
   } catch (x) {
     $('codes-fehler').textContent = x.message;
   }
+});
+
+let kontoName = '';
+$('form-konto-loeschen').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.target;
+  const m = $('loeschen-meldung');
+  m.textContent = '';
+  const mitName = !$('loeschen-name-feld').hidden;
+  if (mitName && f.name.value.trim().toLowerCase() !== kontoName.toLowerCase()) {
+    m.textContent = t('Der Name stimmt nicht.');
+    return;
+  }
+  if (!mitName && !f.passwort.value) { m.textContent = t('Passwort oder Code stimmt nicht'); return; }
+  if (!confirm(t('Das Konto „{name}“ jetzt endgültig löschen?', { name: kontoName }))) return;
+  try {
+    await api('/api/v1/konto/loeschen', {
+      methode: 'POST',
+      json: {
+        ...(mitName ? { name: f.name.value.trim() } : { passwort: f.passwort.value }),
+        ...(f.code.value.trim() ? { code: f.code.value.trim() } : {}),
+      },
+    });
+  } catch (x) { m.textContent = x.message; return; }
+  // Das Konto gibt es nicht mehr; neu laden zeigt die Anmeldung.
+  location.hash = '#/';
+  location.reload();
 });
 
 $('form-passwort').addEventListener('submit', async (e) => {

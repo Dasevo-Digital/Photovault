@@ -3257,4 +3257,35 @@ class AppTexteDe extends AppTexte {
   String ortFuerAufnahmen(int n) {
     return 'Ort für $n Aufnahmen setzen';
   }
+
+  @override
+  String get kontoDatenschutz => 'Datenschutzerklärung';
+
+  @override
+  String get kontoLizenzen => 'Lizenzen';
+
+  @override
+  String get kontoLoeschen => 'Konto löschen';
+
+  @override
+  String get kontoLoeschenHinweis =>
+      'Löscht dein Konto auf dem Server; die Bibliothek folgt nach 30 Tagen.';
+
+  @override
+  String kontoLoeschenText(String name, int tage) {
+    return 'Dein Konto „$name“ wird sofort gelöscht, und alle seine Geräte werden abgemeldet. Deine Fotos, Videos und Angaben auf dem Server legt Photo Vault noch $tage Tage beiseite – so lange kann der Verwalter des Servers sie sichern – und löscht sie danach endgültig. Die Aufnahmen in der Fotomediathek dieses Telefons bleiben, wo sie sind.';
+  }
+
+  @override
+  String get kontoLoeschenName => 'Zur Bestätigung den Kontonamen eingeben';
+
+  @override
+  String get kontoLoeschenKnopf => 'Konto endgültig löschen';
+
+  @override
+  String get kontoLoeschenFalsch => 'Passwort oder Code stimmt nicht.';
+
+  @override
+  String get kontoLoeschenLetzterVerwalter =>
+      'Das ist der letzte Verwalter dieses Servers. Lege zuerst ein anderes Verwalterkonto an.';
 }

@@ -128,6 +128,52 @@ class Kontenapi {
     return _json({'entfernt': true, 'bibliothekBeiseite': beiseite != null});
   }
 
+  /// `{passwort?, name?, code?}` – das eigene Konto löschen, aus der App
+  /// heraus (Apples Richtlinie 5.1.1(v), #507). Das Konto ist sofort weg,
+  /// die Bibliothek liegt noch [Bibliotheken.geloeschtFrist] beiseite und
+  /// wird dann endgültig gelöscht. Der letzte Verwalter darf das nicht:
+  /// sonst verwaltete niemand mehr den Server.
+  Future<Response> selbstLoeschen(Request anfrage) async {
+    final ich = kontoVon(anfrage);
+    final k = await _koerper(anfrage);
+    String? text(String feld) =>
+        k?[feld] is String ? k![feld]! as String : null;
+    if (ich.verwalter &&
+        !konten.alle().any((a) => a.verwalter && a.id != ich.id)) {
+      return _json({
+        'fehler':
+            'Das ist der letzte Verwalter. Erst ein anderes Konto zum '
+            'Verwalter machen.',
+        'code': 'letzter_verwalter',
+      }, status: 409);
+    }
+    final ok = await konten.bestaetigeInhaber(
+      ich.id,
+      passwort: text('passwort'),
+      name: text('name'),
+      code: text('code'),
+    );
+    if (!ok) {
+      return _json({
+        'fehler': 'Passwort oder Code stimmt nicht',
+        'code': 'bestaetigung',
+      }, status: 403);
+    }
+    konten.entferne(ich.id);
+    final beiseite = await bibliotheken.legeBeiseite(
+      ich.id,
+      selbstGeloescht: true,
+    );
+    protokoll(
+      'Konto „${ich.name}“ hat sich selbst gelöscht'
+      '${beiseite == null ? '' : ' – Bibliothek liegt bis zur endgültigen Löschung nach ${Bibliotheken.geloeschtFrist.inDays} Tagen in ${beiseite.path}'}',
+    );
+    return _json({
+      'geloescht': true,
+      'bibliothekTage': Bibliotheken.geloeschtFrist.inDays,
+    });
+  }
+
   static Future<Map<String, Object?>?> _koerper(Request anfrage) async {
     try {
       final j = jsonDecode(await anfrage.readAsString());

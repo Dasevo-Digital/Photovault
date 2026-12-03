@@ -394,5 +394,117 @@ void main() {
         expect((await frag('DELETE', 'konten/$id', token: verwalter)).$1, 404);
       },
     );
+
+    group('das eigene Konto löschen (#507)', () {
+      List<String> ordnerNamen() => [
+        for (final e in Directory('${ordner.path}/bibliotheken').listSync())
+          e.uri.pathSegments.where((s) => s.isNotEmpty).last,
+      ];
+
+      test('mit Passwort: Konto weg, Bibliothek beiseite', () async {
+        final (_, neu) = await frag(
+          'POST',
+          'konten',
+          token: verwalter,
+          inhalt: {'name': 'max', 'passwort': 'noch ein passwort'},
+        );
+        final id = neu['id']! as String;
+        final max = await anmelden('max', 'noch ein passwort');
+        await bibliotheken.fuer(id);
+
+        final (falsch, f) = await frag(
+          'POST',
+          'konto/loeschen',
+          token: max,
+          inhalt: {'passwort': 'daneben'},
+        );
+        expect((falsch, f['code']), (403, 'bestaetigung'));
+        expect(konten.konto(id), isNotNull);
+
+        final (status, j) = await frag(
+          'POST',
+          'konto/loeschen',
+          token: max,
+          inhalt: {'passwort': 'noch ein passwort'},
+        );
+        expect(status, 200, reason: '$j');
+        expect(j['bibliothekTage'], 30);
+        expect(konten.konto(id), isNull);
+        expect((await frag('GET', 'konto', token: max)).$1, 401);
+        expect(
+          ordnerNamen().where((n) => n.startsWith('$id.geloescht-')),
+          hasLength(1),
+        );
+        expect(ordnerNamen(), isNot(contains(id)));
+      });
+
+      test('ohne Anmeldung nicht', () async {
+        expect(
+          (await frag(
+            'POST',
+            'konto/loeschen',
+            inhalt: {'passwort': 'ein langes passwort'},
+          )).$1,
+          401,
+        );
+      });
+
+      test('der letzte Verwalter nicht, ein zweiter schon', () async {
+        final (status, j) = await frag(
+          'POST',
+          'konto/loeschen',
+          token: verwalter,
+          inhalt: {'passwort': 'ein langes passwort'},
+        );
+        expect((status, j['code']), (409, 'letzter_verwalter'));
+        expect(konten.kontoNamens('erika'), isNotNull);
+
+        await frag(
+          'POST',
+          'konten',
+          token: verwalter,
+          inhalt: {
+            'name': 'max',
+            'passwort': 'noch ein passwort',
+            'verwalter': true,
+          },
+        );
+        expect(
+          (await frag(
+            'POST',
+            'konto/loeschen',
+            token: verwalter,
+            inhalt: {'passwort': 'ein langes passwort'},
+          )).$1,
+          200,
+        );
+        expect(konten.kontoNamens('erika'), isNull);
+      });
+    });
+
+    test('nach 30 Tagen ist die Bibliothek endgültig weg', () async {
+      final wurzel = Directory('${ordner.path}/bibliotheken')
+        ..createSync(recursive: true);
+      Directory('${wurzel.path}/a.geloescht-20261101120000').createSync();
+      Directory('${wurzel.path}/b.geloescht-20261120120000').createSync();
+      Directory('${wurzel.path}/c.entfernt-20260101120000').createSync();
+      final weg = await bibliotheken.raeumeGeloeschteAuf(
+        jetzt: DateTime.utc(2026, 12, 3, 12),
+      );
+      expect(weg, 1);
+      final uebrig = [
+        for (final e in wurzel.listSync())
+          e.uri.pathSegments.where((s) => s.isNotEmpty).last,
+      ]..sort();
+      expect(
+        uebrig,
+        containsAll([
+          'b.geloescht-20261120120000',
+          'c.entfernt-20260101120000',
+        ]),
+        reason: 'jünger als 30 Tage bleibt; vom Verwalter entfernt bleibt',
+      );
+      expect(uebrig, isNot(contains('a.geloescht-20261101120000')));
+    });
   });
 }

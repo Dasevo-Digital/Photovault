@@ -4944,6 +4944,60 @@ abstract class AppTexte {
   /// In de, this message translates to:
   /// **'Ort für {n} Aufnahmen setzen'**
   String ortFuerAufnahmen(int n);
+
+  /// No description provided for @kontoDatenschutz.
+  ///
+  /// In de, this message translates to:
+  /// **'Datenschutzerklärung'**
+  String get kontoDatenschutz;
+
+  /// No description provided for @kontoLizenzen.
+  ///
+  /// In de, this message translates to:
+  /// **'Lizenzen'**
+  String get kontoLizenzen;
+
+  /// No description provided for @kontoLoeschen.
+  ///
+  /// In de, this message translates to:
+  /// **'Konto löschen'**
+  String get kontoLoeschen;
+
+  /// No description provided for @kontoLoeschenHinweis.
+  ///
+  /// In de, this message translates to:
+  /// **'Löscht dein Konto auf dem Server; die Bibliothek folgt nach 30 Tagen.'**
+  String get kontoLoeschenHinweis;
+
+  /// No description provided for @kontoLoeschenText.
+  ///
+  /// In de, this message translates to:
+  /// **'Dein Konto „{name}“ wird sofort gelöscht, und alle seine Geräte werden abgemeldet. Deine Fotos, Videos und Angaben auf dem Server legt Photo Vault noch {tage} Tage beiseite – so lange kann der Verwalter des Servers sie sichern – und löscht sie danach endgültig. Die Aufnahmen in der Fotomediathek dieses Telefons bleiben, wo sie sind.'**
+  String kontoLoeschenText(String name, int tage);
+
+  /// No description provided for @kontoLoeschenName.
+  ///
+  /// In de, this message translates to:
+  /// **'Zur Bestätigung den Kontonamen eingeben'**
+  String get kontoLoeschenName;
+
+  /// No description provided for @kontoLoeschenKnopf.
+  ///
+  /// In de, this message translates to:
+  /// **'Konto endgültig löschen'**
+  String get kontoLoeschenKnopf;
+
+  /// No description provided for @kontoLoeschenFalsch.
+  ///
+  /// In de, this message translates to:
+  /// **'Passwort oder Code stimmt nicht.'**
+  String get kontoLoeschenFalsch;
+
+  /// No description provided for @kontoLoeschenLetzterVerwalter.
+  ///
+  /// In de, this message translates to:
+  /// **'Das ist der letzte Verwalter dieses Servers. Lege zuerst ein anderes Verwalterkonto an.'**
+  String get kontoLoeschenLetzterVerwalter;
 }
 
 class _AppTexteDelegate extends LocalizationsDelegate<AppTexte> {

@@ -257,11 +257,24 @@ class Bibliotheken {
     await b.bibliothek.schliesse();
   }
 
+  /// So lange liegt die Bibliothek eines Kontos, das sich selbst gelöscht
+  /// hat, noch beiseite. Der Verwalter kann sie in dieser Zeit sichern;
+  /// danach löscht [raeumeGeloeschteAuf] sie endgültig (#507).
+  static const geloeschtFrist = Duration(days: 30);
+
+  static final _geloescht = RegExp(r'\.geloescht-(\d{14})$');
+
   /// Legt die Bibliothek von [kontoId] beiseite, wenn das Konto entfernt
   /// wird: `bibliotheken/<Konto>.entfernt-<Zeit>`, nicht gelöscht – wie beim
   /// Umzug. Wer sie wirklich los sein will, löscht den Ordner von Hand.
+  /// Hat sich das Konto selbst gelöscht ([selbstGeloescht]), heisst der
+  /// Ordner `<Konto>.geloescht-<Zeit>` und verschwindet nach
+  /// [geloeschtFrist] von allein.
   /// Halb hochgeladene Dateien im Eingang gehen weg, auch die eines Umzugs.
-  Future<Directory?> legeBeiseite(String kontoId) async {
+  Future<Directory?> legeBeiseite(
+    String kontoId, {
+    bool selbstGeloescht = false,
+  }) async {
     await schliesse(kontoId);
     for (final name in [kontoId, '$kontoId.umzug']) {
       final eingangKonto = Directory(p.join(eingang.path, name));
@@ -276,7 +289,43 @@ class Bibliotheken {
         .toIso8601String()
         .replaceAll(RegExp(r'[^0-9]'), '')
         .substring(0, 14);
-    return ordner.rename(p.join(wurzel.path, '$kontoId.entfernt-$stempel'));
+    final art = selbstGeloescht ? 'geloescht' : 'entfernt';
+    return ordner.rename(p.join(wurzel.path, '$kontoId.$art-$stempel'));
+  }
+
+  /// Löscht die Bibliotheken selbst gelöschter Konten, deren Frist
+  /// ([geloeschtFrist]) um ist. Gibt zurück, wie viele es waren.
+  Future<int> raeumeGeloeschteAuf({DateTime? jetzt}) async {
+    if (!await wurzel.exists()) return 0;
+    final grenze = (jetzt ?? DateTime.now()).toUtc().subtract(geloeschtFrist);
+    var weg = 0;
+    await for (final e in wurzel.list(followLinks: false)) {
+      if (e is! Directory) continue;
+      final m = _geloescht.firstMatch(p.basename(e.path));
+      if (m == null) continue;
+      final s = m[1]!;
+      int teil(int von, int bis) => int.parse(s.substring(von, bis));
+      final zeit = DateTime.utc(
+        teil(0, 4),
+        teil(4, 6),
+        teil(6, 8),
+        teil(8, 10),
+        teil(10, 12),
+        teil(12, 14),
+      );
+      if (zeit.isAfter(grenze)) continue;
+      try {
+        await e.delete(recursive: true);
+        weg++;
+        protokoll(
+          'Bibliothek eines gelöschten Kontos nach '
+          '${geloeschtFrist.inDays} Tagen endgültig entfernt',
+        );
+      } on FileSystemException catch (f) {
+        protokoll('Bibliothek eines gelöschten Kontos nicht entfernt: $f');
+      }
+    }
+    return weg;
   }
 
   Future<void> schliesseAlle() async {

@@ -987,3 +987,6 @@ body.landschaft-offen { overflow: hidden; }
 .beschriftung-bild { position: relative; width: 100%; max-width: 24rem; }
 .beschriftung-bild img { display: block; width: 100%; }
 .beschriftung-bild span { position: absolute; border: 2px solid #f5b400; color: #fff; background: #0005; box-sizing: border-box; }
+
+/* Endgültige Schritte wie „Konto endgültig löschen“ (#507). */
+button.gefahr { color: var(--fehler); border-color: var(--fehler); }

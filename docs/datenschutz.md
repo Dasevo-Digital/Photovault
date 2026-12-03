@@ -202,8 +202,10 @@ Bibliotheks- oder Kontodaten. Eine lokale Bibliothek lässt sich durch Löschen
 ihres Ordners entfernen. Bei einer verbundenen Bibliothek richten sich
 Auskunft, Berichtigung und Löschung zusätzlich an die Person oder Organisation,
 die den gewählten Server betreibt. Konten, Geräte und Freigaben lassen sich
-dort verwalten; Serverdateien und Sicherungen müssen vom Betreiber gelöscht
-werden. Die App selbst lässt sich über die üblichen Wege des Betriebssystems
+dort verwalten. Das eigene Konto lässt sich in der Handy-App und im Browser
+unter „Konto löschen“ selbst löschen: Das Konto ist sofort entfernt, die
+Bibliothek auf dem Server wird nach 30 Tagen endgültig gelöscht. Sicherungen
+des Servers und Kopien außerhalb davon muss der Betreiber löschen. Die App selbst lässt sich über die üblichen Wege des Betriebssystems
 entfernen.
 
 ## Verantwortlichkeit und Kontakt

@@ -108,6 +108,13 @@ class Papierkorbablauf {
         protokoll('Papierkorb von ${k.name} nicht geleert: $e');
       }
     }
+    // Im selben Takt: Bibliotheken selbst gelöschter Konten nach ihrer
+    // Frist (#507).
+    try {
+      await bibliotheken.raeumeGeloeschteAuf(jetzt: _uhr());
+    } catch (e) {
+      protokoll('Bibliotheken gelöschter Konten nicht geprüft: $e');
+    }
   }
 
   /// Der erste Durchgang wartet [verzug] – erst lauscht der Server, und

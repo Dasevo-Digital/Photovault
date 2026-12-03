@@ -276,6 +276,8 @@ class Anmeldungsapi {
       'name': k.name,
       'verwalter': k.verwalter,
       'totp': k.hatTotp,
+      // Ohne Passwort bestätigt das Löschen mit dem Namen (#507).
+      'passwort': k.hatPasswort,
       'wiederherstellungscodes': konten.uebrigeCodes(k.id),
       'oidc': konten.oidcAussteller(k.id),
       'geraet': geraetVon(anfrage).id,

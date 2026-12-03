@@ -137,7 +137,12 @@ verwalten). Dort setzt er auch Passwörter neu, setzt TOTP zurück,
 entsperrt und entfernt Konten. Ein entferntes Konto verliert seine Geräte;
 seine Bibliothek legt der Server beiseite
 (`bibliotheken/<Konto>.entfernt-<Zeit>`), gelöscht wird sie nur von Hand.
-Das eigene Konto ändert jeder für sich.
+Das eigene Konto ändert jeder für sich. Löschen kann es jeder ebenfalls
+selbst, auf dem Telefon und im Browser unter Konto (bestätigt mit dem
+Passwort und dem TOTP-Code). Das Konto ist sofort weg; seine Bibliothek liegt
+als `bibliotheken/<Konto>.geloescht-<Zeit>` noch 30 Tage beiseite, damit der
+Verwalter sie sichern kann, und wird danach von allein gelöscht. Der letzte
+Verwalter kann sich nicht selbst löschen.
 
 Auf der Kommandozeile geht dasselbe – auch das erste Konto, und wer auf
 der Maschine Befehle ausführen darf, darf ohnehin alles:
@@ -758,7 +763,8 @@ Ohne Token gehen nur `zustand` und die Wege der Anmeldung.
 | `GET /anmelden/oidc?geraet&rueckweg&pruefwert&zustand` | im Browser öffnen: weiter zum Anbieter |
 | `POST /anmelden/oidc/einloesen` | `{code, pruefer}` → `{token}` (Verknüpfen: mit Token → `{verknuepft}`) |
 | `POST /abmelden` | dieses Gerät abmelden |
-| `GET /konto` | Name, TOTP, übrige Wiederherstellungscodes, OIDC |
+| `GET /konto` | Name, TOTP, Passwort ja/nein, übrige Wiederherstellungscodes, OIDC |
+| `POST /konto/loeschen` | `{passwort, code?}` (ohne Passwort: `{name}`) – das eigene Konto löschen |
 | `POST /konto/passwort` | `{alt, neu, code, andereAbmelden?}` |
 | `POST /konto/wiederherstellungscodes` | `{code}` → zehn neue |
 | `POST /konto/oidc` | `{rueckweg, pruefwert}` → `{adresse}` zum Verknüpfen |

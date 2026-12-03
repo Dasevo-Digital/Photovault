@@ -11,3 +11,8 @@ const unterstuetzenAdresse = 'https://ko-fi.com/superkuh86';
 /// solchen Fassungen bleibt „Photo Vault unterstützen“ deshalb aus. Die
 /// Weboberfläche ist keine Store-App und zeigt ihn immer.
 const fuerAppStore = bool.fromEnvironment('PV_STORE');
+
+/// Die Datenschutzerklärung der Apps im Store – auf dem Telefon unter
+/// Konto → „Datenschutzerklärung“, im Browser auf der Kontoseite (#507).
+const datenschutzAdresse =
+    'https://www.dasevo-digital.de/datenschutz#photovault';
