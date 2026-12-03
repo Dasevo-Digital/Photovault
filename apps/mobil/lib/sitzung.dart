@@ -616,6 +616,11 @@ class Sitzung extends ChangeNotifier {
   /// das, was schon auf dem Telefon liegt, und sagt das (#469).
   bool kartenUeberServer = false;
 
+  /// Ob der Server den Befehl kennt, der die Bildbeschreibungen auf
+  /// Deutsch einschaltet (#520) – erst ab der Fassung danach. Bis dahin
+  /// zeigen die Einstellungen den Schalter nicht.
+  bool beschreibungenUebersetzenMoeglich = false;
+
   http.Client? _kachelnetz;
 
   /// Über diesen Client holen Karte und Landschaft ihre Kacheln – **nur**
@@ -660,6 +665,8 @@ class Sitzung extends ChangeNotifier {
           ? null
           : (c == null || c.isEmpty ? f : '$f ($c)');
       kartenUeberServer = serverLiefertKacheln(z);
+      beschreibungenUebersetzenMoeglich =
+          (z['funktionen'] as Map?)?['beschreibungenUebersetzen'] != null;
       _fassungGeholt = true;
       notifyListeners();
     } on KeineVerbindung {
@@ -785,6 +792,7 @@ class Sitzung extends ChangeNotifier {
     if (a == null) return;
     abgleich = null;
     kartenUeberServer = false;
+    beschreibungenUebersetzenMoeglich = false;
     // Fassung und Fotokammer gehören zum Server dieser Sitzung (#454):
     // Nach dem Ummelden stand sonst die Fassung des alten auf der
     // Kontoseite, und die Kammer des neuen wurde nie gezählt.

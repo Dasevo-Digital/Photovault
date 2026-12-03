@@ -12,6 +12,9 @@ typedef Bibliothekseinstellungen = ({
   double? vorschlaegeAb,
   bool auswertenNachImport,
   bool sucheUebersetzen,
+
+  /// Englische Bildbeschreibungen zusätzlich auf Deutsch (#520).
+  bool beschreibungenUebersetzen,
   bool angabenSchuetzen,
   bool formateStapeln,
 });
@@ -31,6 +34,7 @@ Future<Bibliothekseinstellungen> bibliothekseinstellungen(
     vorschlaegeAb: await db.vorschlaegeAutomatischAbWert(),
     auswertenNachImport: app?.autoAnalyzeAfterImport ?? true,
     sucheUebersetzen: await db.uebersetzeSucheUndTags(),
+    beschreibungenUebersetzen: await db.uebersetzeBeschreibungen(),
     angabenSchuetzen: privat?.protectMetadata ?? true,
     formateStapeln: app?.formateStapeln ?? false,
   );

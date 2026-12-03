@@ -926,6 +926,9 @@ class _Api {
           // Handy-App fragt vor dem Anlegen, statt einen Link wieder
           // zurückzunehmen, den ein älterer Server ohne Zeichen anlegte.
           'wasserzeichen': 1,
+          // Bildbeschreibungen auf Deutsch, von Telefon und Browser aus
+          // einzuschalten (#520). Ein älterer Server kennt den Befehl nicht.
+          'beschreibungenUebersetzen': 1,
         },
         'fassung': serverFassung,
         if (serverCommit.isNotEmpty) 'commit': serverCommit,
@@ -1918,6 +1921,7 @@ class _Api {
       'vorschlaegeAb': e.vorschlaegeAb,
       'auswertenNachImport': e.auswertenNachImport,
       'sucheUebersetzen': e.sucheUebersetzen,
+      'beschreibungenUebersetzen': e.beschreibungenUebersetzen,
       'angabenSchuetzen': e.angabenSchuetzen,
       'formateStapeln': e.formateStapeln,
       'erinnerungsfilter': filter,

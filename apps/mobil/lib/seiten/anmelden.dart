@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:kern/abgleich/anmeldung.dart';
@@ -84,7 +86,19 @@ class _AnmeldenState extends State<Anmelden> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_geraet.text.isEmpty) _geraet.text = AppTexte.of(context).geraetVorgabe;
+    if (_geraet.text.isEmpty) _geraet.text = _geraetVorgabe();
+  }
+
+  /// Der vorgeschlagene Gerätename: was der Nutzer selbst dazu sagen würde.
+  /// Auf einem iPad stand hier „Telefon“ (#519). Der Name erscheint später
+  /// in der Geräteliste des Kontos, darum lieber zu genau als zu allgemein.
+  String _geraetVorgabe() {
+    final t = AppTexte.of(context);
+    // 600 dp: die übliche Grenze zwischen Telefon und Tablet, unabhängig
+    // davon, wie das Gerät gerade gehalten wird.
+    final tablet = MediaQuery.sizeOf(context).shortestSide >= 600;
+    if (Platform.isIOS) return tablet ? 'iPad' : 'iPhone';
+    return tablet ? t.geraetVorgabeTablet : t.geraetVorgabe;
   }
 
   @override

@@ -122,7 +122,7 @@ class AppTexteEn extends AppTexte {
 
   @override
   String get abgemeldetHinweis =>
-      'This phone was signed out on the server. Sign out under “Account” and connect again.';
+      'This device was signed out on the server. Sign out under “Account” and connect again.';
 
   @override
   String offline(int n) {
@@ -204,7 +204,7 @@ class AppTexteEn extends AppTexte {
 
   @override
   String get betrachterWirdUmgewandelt =>
-      'Converting the video for this phone …';
+      'Converting the video for this device …';
 
   @override
   String get betrachterLiveAbspielen => 'Play Live Photo';
@@ -269,24 +269,27 @@ class AppTexteEn extends AppTexte {
 
   @override
   String get kontoAbmeldenHinweis =>
-      'Deletes the copy on this phone; everything stays on the server.';
+      'Deletes the copy on this device; everything stays on the server.';
 
   @override
   String get kontoAbmeldenTitel => 'Sign out?';
 
   @override
   String get kontoAbmeldenText =>
-      'The phone signs out from the server and deletes its library copy and all downloaded pictures. Pending changes and saved conflicts will be lost. The phone remembers what the backup has already done and how it is set up, for when you sign in to the same account again.';
+      'The device signs out from the server and deletes its library copy and all downloaded pictures. Pending changes and saved conflicts will be lost. The device remembers what the backup has already done and how it is set up, for when you sign in to the same account again.';
 
   @override
   String get geraetVorgabe => 'Phone';
+
+  @override
+  String get geraetVorgabeTablet => 'Tablet';
 
   @override
   String get anmeldenTitel => 'Connect to server';
 
   @override
   String get anmeldenErklaerung =>
-      'Photo Vault on the phone shows the library of your Photo Vault server – with timeline, search, albums, people and map, even offline.';
+      'The app shows the library of your Photo Vault server – with timeline, search, albums, people and map, even offline.';
 
   @override
   String get anmeldenAdresse => 'Server address';
@@ -301,7 +304,7 @@ class AppTexteEn extends AppTexte {
   String get anmeldenPasswort => 'Password';
 
   @override
-  String get anmeldenGeraet => 'Name of this phone';
+  String get anmeldenGeraet => 'Name of this device';
 
   @override
   String get anmeldenAnmelden => 'Sign in';
@@ -350,7 +353,7 @@ class AppTexteEn extends AppTexte {
 
   @override
   String get anmeldenCodesText =>
-      'Each code works once if the phone with the authenticator app is missing. Store them safely now – they will not be shown again.';
+      'Each code works once if the device with the authenticator app is missing. Store them safely now – they will not be shown again.';
 
   @override
   String get anmeldenLaedt => 'Loading the library from the server …';
@@ -510,7 +513,7 @@ class AppTexteEn extends AppTexte {
   String get sicherungTitel => 'Back up camera roll';
 
   @override
-  String get sicherungAn => 'Back up photos from this phone';
+  String get sicherungAn => 'Back up photos from this device';
 
   @override
   String get sicherungAnHinweis =>
@@ -565,7 +568,7 @@ class AppTexteEn extends AppTexte {
 
   @override
   String get sicherungKeinZugriffHinweis =>
-      'Allow it in the phone\'s settings.';
+      'Allow it in the device\'s settings.';
 
   @override
   String get sicherungEinstellungenOeffnen => 'Settings';
@@ -703,7 +706,7 @@ class AppTexteEn extends AppTexte {
   String get auswahlTeilen => 'Share';
 
   @override
-  String get auswahlHerunterladen => 'To phone';
+  String get auswahlHerunterladen => 'To device';
 
   @override
   String get auswahlPapierkorb => 'Trash';
@@ -754,18 +757,18 @@ class AppTexteEn extends AppTexte {
     String _temp0 = intl.Intl.pluralLogic(
       n,
       locale: localeName,
-      other: '$n photos saved to this phone',
-      one: '1 photo saved to this phone',
+      other: '$n photos saved to this device',
+      one: '1 photo saved to this device',
     );
     return '$_temp0';
   }
 
   @override
   String get auswahlKeinZugriff =>
-      'No access to the photo library – allow it in the phone\'s settings.';
+      'No access to the photo library – allow it in the device\'s settings.';
 
   @override
-  String get kontoZwischenspeicher => 'Cache on this phone';
+  String get kontoZwischenspeicher => 'Cache on this device';
 
   @override
   String kontoZwischenspeicherStand(String belegt, String grenze) {
@@ -827,7 +830,7 @@ class AppTexteEn extends AppTexte {
 
   @override
   String get sicherungFreigebenHinweis =>
-      'Delete backed-up photos from this phone – they stay on the server.';
+      'Delete backed-up photos from this device – they stay on the server.';
 
   @override
   String get sicherungFreigebenGesperrt =>
@@ -843,22 +846,22 @@ class AppTexteEn extends AppTexte {
 
   @override
   String get sicherungFreigebenNichts =>
-      'Nothing to free up: what is on the server is already off the phone – or not backed up yet.';
+      'Nothing to free up: what is on the server is already off the device – or not backed up yet.';
 
   @override
   String sicherungFreigebenTitel(int n) {
     String _temp0 = intl.Intl.pluralLogic(
       n,
       locale: localeName,
-      other: 'Delete $n photos from this phone?',
-      one: 'Delete 1 photo from this phone?',
+      other: 'Delete $n photos from this device?',
+      one: 'Delete 1 photo from this device?',
     );
     return '$_temp0';
   }
 
   @override
   String get sicherungFreigebenText =>
-      'Only photos that are unchanged and safely on the server. The phone will ask once more.';
+      'Only photos that are unchanged and safely on the server. The device will ask once more.';
 
   @override
   String get sicherungFreigebenLoeschen => 'Delete';
@@ -868,8 +871,8 @@ class AppTexteEn extends AppTexte {
     String _temp0 = intl.Intl.pluralLogic(
       n,
       locale: localeName,
-      other: '$n photos deleted from this phone',
-      one: '1 photo deleted from this phone',
+      other: '$n photos deleted from this device',
+      one: '1 photo deleted from this device',
       zero: 'Nothing deleted',
     );
     return '$_temp0';
@@ -877,7 +880,7 @@ class AppTexteEn extends AppTexte {
 
   @override
   String get lokalNochNichtGesichert =>
-      'Only on this phone – not on the server yet';
+      'Only on this device – not on the server yet';
 
   @override
   String get lokalJetztSichern => 'Back up now';
@@ -887,8 +890,8 @@ class AppTexteEn extends AppTexte {
     String _temp0 = intl.Intl.pluralLogic(
       n,
       locale: localeName,
-      other: '$n photos only on this phone',
-      one: '1 photo only on this phone',
+      other: '$n photos only on this device',
+      one: '1 photo only on this device',
     );
     return '$_temp0';
   }
@@ -1208,7 +1211,7 @@ class AppTexteEn extends AppTexte {
   String get einstSprache => 'Language of this app';
 
   @override
-  String get einstSpracheHinweis => 'Applies to this phone only.';
+  String get einstSpracheHinweis => 'Applies to this device only.';
 
   @override
   String get einstAutomatisch => 'Automatic';
@@ -1262,6 +1265,13 @@ class AppTexteEn extends AppTexte {
   @override
   String get einstUebersetzenText =>
       'Searches in German and English at once and keeps keywords in both languages.';
+
+  @override
+  String get einstBeschreibungenDeutsch => 'Image descriptions in German';
+
+  @override
+  String get einstBeschreibungenDeutschText =>
+      'The automatic image description is written in English. When on, the server also translates it into German, including existing ones. Search finds both.';
 
   @override
   String get einstSchuetzen => 'Protect private metadata';
@@ -1458,7 +1468,7 @@ class AppTexteEn extends AppTexte {
 
   @override
   String get entwVorschauQuelle =>
-      'RAW or HEIC: the phone works from the preview (at most 2048 pixels). The computer edits at full size.';
+      'RAW or HEIC: the device works from the preview (at most 2048 pixels). The computer edits at full size.';
 
   @override
   String get entwVomRechner =>
@@ -1491,7 +1501,7 @@ class AppTexteEn extends AppTexte {
   String get eigenGeraete => 'Devices';
 
   @override
-  String get eigenDiesesTelefon => '(this phone)';
+  String get eigenDiesesTelefon => '(this device)';
 
   @override
   String eigenZuletzt(String datum) {
@@ -2111,7 +2121,7 @@ class AppTexteEn extends AppTexte {
 
   @override
   String get gelaendeNurUeberServer =>
-      'On the phone, maps only come through your server. It doesn\'t provide elevation data, aerial imagery or some map types – of those, only what\'s already stored on the phone is shown.';
+      'On this device, maps only come through your server. It doesn\'t provide elevation data, aerial imagery or some map types – of those, only what\'s already stored on the device is shown.';
 
   @override
   String get bibRueckblick => 'Memories';
@@ -2807,63 +2817,63 @@ class AppTexteEn extends AppTexte {
 
   @override
   String get einstSicherungText =>
-      'New photos and videos on this phone go to the server by themselves. Applies to this phone only.';
+      'New photos and videos on this device go to the server by themselves. Applies to this device only.';
 
   @override
   String loeschenAuchTelefon(int n) {
     String _temp0 = intl.Intl.pluralLogic(
       n,
       locale: localeName,
-      other: 'Also delete $n of them from this phone\'s photo library',
-      one: 'Also delete from this phone\'s photo library',
+      other: 'Also delete $n of them from this device\'s photo library',
+      one: 'Also delete from this device\'s photo library',
     );
     return '$_temp0';
   }
 
   @override
-  String get loeschenAuchTelefonHinweis => 'The phone will ask once more.';
+  String get loeschenAuchTelefonHinweis => 'The device will ask once more.';
 
   @override
   String get loeschenAuchTelefonHinweisIos =>
-      'The iPhone will ask once more. In Photos they stay under “Recently Deleted” for 30 days.';
+      'The device will ask once more. In Photos they stay under “Recently Deleted” for 30 days.';
 
   @override
   String vomTelefonGeloescht(int n) {
     String _temp0 = intl.Intl.pluralLogic(
       n,
       locale: localeName,
-      other: '$n items also deleted from the phone',
-      one: '1 item also deleted from the phone',
-      zero: 'Nothing deleted from the phone',
+      other: '$n items also deleted from the device',
+      one: '1 item also deleted from the device',
+      zero: 'Nothing deleted from the device',
     );
     return '$_temp0';
   }
 
   @override
-  String get sicherungVomTelefon => 'Also delete from the phone when deleting';
+  String get sicherungVomTelefon => 'Also delete from the device when deleting';
 
   @override
   String get sicherungVomTelefonHinweis =>
-      'For photos this phone backed up. Sets the default of the checkbox when deleting.';
+      'For photos this device backed up. Sets the default of the checkbox when deleting.';
 
   @override
   String get sicherungPapierkorbTelefon =>
-      'Remove deleted items from the phone';
+      'Remove deleted items from the device';
 
   @override
   String get sicherungPapierkorbTelefonHinweis =>
-      'Delete what is in the Photo Vault trash – even if deleted on another device – from this phone\'s photo library.';
+      'Delete what is in the Photo Vault trash – even if deleted on another device – from this device\'s photo library.';
 
   @override
   String get sicherungPapierkorbTelefonNichts =>
-      'Nothing to remove: no photo from the trash is still on the phone.';
+      'Nothing to remove: no photo from the trash is still on the device.';
 
   @override
   String get sicherungPapierkorbTelefonText =>
-      'These items are in the Photo Vault trash. The phone will ask once more.';
+      'These items are in the Photo Vault trash. The device will ask once more.';
 
   @override
-  String get lokalVomTelefonLoeschen => 'Delete from the phone';
+  String get lokalVomTelefonLoeschen => 'Delete from the device';
 
   @override
   String get teilenOriginal => 'Original';
@@ -2891,7 +2901,7 @@ class AppTexteEn extends AppTexte {
   String get teilenWandelt => 'Fetching the photos as JPEG …';
 
   @override
-  String get albumOfflineSpeichern => 'Keep offline on this phone';
+  String get albumOfflineSpeichern => 'Keep offline on this device';
 
   @override
   String get albumOfflineAufheben => 'Stop keeping offline';
@@ -2909,11 +2919,11 @@ class AppTexteEn extends AppTexte {
 
   @override
   String get albumOfflineEntfernt =>
-      'The album is no longer kept permanently on this phone.';
+      'The album is no longer kept permanently on this device.';
 
   @override
   String get albumOfflineFehler =>
-      'Not fully downloaded yet. The phone will continue when the server is reachable.';
+      'Not fully downloaded yet. The device will continue when the server is reachable.';
 
   @override
   String get eigenOidcTitel => 'Sign-in through the provider';
@@ -2984,7 +2994,7 @@ class AppTexteEn extends AppTexte {
 
   @override
   String albumOfflineBelegt(String groesse) {
-    return 'Offline on this phone · $groesse · new photos follow only over Wi-Fi';
+    return 'Offline on this device · $groesse · new photos follow only over Wi-Fi';
   }
 
   @override
@@ -3261,7 +3271,7 @@ class AppTexteEn extends AppTexte {
 
   @override
   String kontoLoeschenText(String name, int tage) {
-    return 'Your account “$name” is deleted right away, and all its devices are signed out. Photo Vault keeps your photos, videos and details on the server aside for $tage more days – the server\'s administrator can back them up during that time – and then deletes them for good. The items in this phone\'s photo library stay where they are.';
+    return 'Your account “$name” is deleted right away, and all its devices are signed out. Photo Vault keeps your photos, videos and details on the server aside for $tage more days – the server\'s administrator can back them up during that time – and then deletes them for good. The items in this device\'s photo library stay where they are.';
   }
 
   @override

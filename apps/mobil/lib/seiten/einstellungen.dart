@@ -43,6 +43,13 @@ class _EinstellungenState extends State<Einstellungen> {
   void initState() {
     super.initState();
     _lade();
+    // Ob der Server den Schalter für Beschreibungen auf Deutsch kennt
+    // (#520). Ohne Netz bleibt er verborgen; die Seite wartet nicht darauf.
+    unawaited(
+      widget.sitzung.holeServerfassung().then((_) {
+        if (mounted) setState(() {});
+      }),
+    );
     // Die Zifferntastatur des iPhones hat keine Eingabetaste: Was jemand
     // eintippt und dann woanders hintippt oder die Seite verlässt, ging
     // sonst still verloren (gesendet wurde nur in onSubmitted).
@@ -287,6 +294,17 @@ class _EinstellungenState extends State<Einstellungen> {
           an: e.sucheUebersetzen,
           beiAenderung: (an) => _sende(SucheUebersetzenSetzen(an)),
         ),
+        // Nur in deutscher Oberfläche, wie am Rechner: Auf Englisch liegen
+        // die Beschreibungen schon in der Sprache, in der man liest (#520).
+        // Und nur, wenn der Server den Befehl kennt.
+        if (Localizations.localeOf(context).languageCode == 'de' &&
+            widget.sitzung.beschreibungenUebersetzenMoeglich)
+          _Zeile(
+            titel: t.einstBeschreibungenDeutsch,
+            text: t.einstBeschreibungenDeutschText,
+            an: e.beschreibungenUebersetzen,
+            beiAenderung: (an) => _sende(BeschreibungenUebersetzenSetzen(an)),
+          ),
         _Zeile(
           titel: t.einstSchuetzen,
           text: t.einstSchuetzenText,

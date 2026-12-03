@@ -105,6 +105,18 @@ class Abgleichsapi {
   Future<Bibliothek> _bib(Request r) async =>
       (await bibliotheken.fuer(kontoVon(r).id)).bibliothek;
 
+  /// Wer die Übersetzung der Bildbeschreibungen einschaltet, will die
+  /// deutschen Sätze bald sehen, nicht erst nach dem nächsten Upload (#520).
+  static bool _schaltetUebersetzungEin(Befehl<Object?> befehl) =>
+      befehl is BeschreibungenUebersetzenSetzen && befehl.an;
+
+  Future<void> _nachEinstellung(Request r, Befehl<Object?> befehl) async {
+    if (_schaltetUebersetzungEin(befehl)) await _stosseAuswertungAn(r);
+  }
+
+  Future<void> _stosseAuswertungAn(Request r) async =>
+      (await bibliotheken.fuer(kontoVon(r).id)).auswertung.anstossen();
+
   /// `{stand, schema}` – wie weit das Protokoll reicht.
   Future<Response> stand(Request anfrage) async {
     final b = await _bib(anfrage);
@@ -376,6 +388,7 @@ class Abgleichsapi {
       final Object? ergebnis;
       try {
         ergebnis = await b.db.fuehreAus(befehl);
+        await _nachEinstellung(anfrage, befehl);
       } on StateError catch (e) {
         // Was die Bibliothek ablehnt – etwa einen schon vergebenen Namen
         // (#273) –, mit Grund statt als 500.
@@ -390,6 +403,7 @@ class Abgleichsapi {
       return _json({'fehler': 'befehle fehlt'}, status: 400);
     }
     final ergebnisse = <Map<String, Object?>>[];
+    var eingeschaltet = false;
     for (final e in stapel) {
       final eintrag = e is Map ? e.cast<String, Object?>() : null;
       if (utf8.encode(jsonEncode(e)).length > Abgleichsgrenzen.befehlBytes) {
@@ -439,6 +453,7 @@ class Abgleichsapi {
               };
             }
             final r = await b.db.fuehreAus(befehl);
+            eingeschaltet |= _schaltetUebersetzungEin(befehl);
             return <String, Object?>{
               'kennung': kennung,
               'ok': true,
@@ -461,6 +476,7 @@ class Abgleichsapi {
       });
       ergebnisse.add(ergebnis);
     }
+    if (eingeschaltet) await _stosseAuswertungAn(anfrage);
     return _json({
       'ergebnisse': ergebnisse,
       'stand': await b.protokoll.stand(),

@@ -213,11 +213,23 @@ class Auswertungen {
       Analysestufe.videobilder => backfillVideobilder(),
       Analysestufe.texterkennung => backfillOcrText(),
       Analysestufe.schlagwoerter => backfillAiTags(onlyUntagged: true),
-      Analysestufe.bildbeschreibung => backfillCaptions(),
+      Analysestufe.bildbeschreibung => _beschreibungenUndUebersetzung(),
       Analysestufe.spracherkennung => transkribiereVideos(),
       Analysestufe.wiedererkennung => backfillWiedererkennung(),
     };
     await kopienNachpruefen();
+  }
+
+  /// Die Bildbeschreibung und danach, wenn eingeschaltet, die deutsche
+  /// Fassung der schon vorhandenen Sätze (#520). Ohne den zweiten Schritt
+  /// blieben auf einem Server alle Beschreibungen englisch, die vor dem
+  /// Einschalten entstanden sind: Die Übersetzung von Hand anzustossen geht
+  /// nur am Rechner. Ist alles übersetzt, kostet der Schritt eine Abfrage.
+  Stream<ImportProgress> _beschreibungenUndUebersetzung() async* {
+    yield* backfillCaptions();
+    if (await db.uebersetzeBeschreibungen()) {
+      yield* uebersetzeBildbeschreibungen();
+    }
   }
 
   /// Prüft die Aufnahmen, die seit dem letzten Mal eine Bildeinbettung

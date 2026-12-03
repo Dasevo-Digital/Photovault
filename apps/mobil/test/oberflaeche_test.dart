@@ -137,7 +137,38 @@ void main() {
     expect(schluessel('en'), schluessel('de'));
   });
 
+  testWidgets('die Anmeldung schlägt auf einem Tablet „Tablet“ vor (#519)', (
+    tester,
+  ) async {
+    // Die Testfläche ist 800 × 600: kürzeste Seite 600, also ein Tablet.
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('de'),
+        localizationsDelegates: const [
+          ...AppTexte.localizationsDelegates,
+          SyncTexte.delegate,
+        ],
+        supportedLocales: AppTexte.supportedLocales,
+        home: Anmelden(sitzung: Sitzung()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final t = AppTexte.of(tester.element(find.byType(Anmelden)));
+    expect(
+      tester
+          .widget<TextField>(find.widgetWithText(TextField, t.anmeldenGeraet))
+          .controller!
+          .text,
+      t.geraetVorgabeTablet,
+    );
+    expect(find.textContaining('Telefon'), findsNothing);
+  });
+
   testWidgets('die Anmeldung sagt, wenn die Adresse fehlt', (tester) async {
+    // Telefongrösse: Der vorgeschlagene Gerätename richtet sich danach.
+    tester.view.physicalSize = const Size(1170, 2532);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
         locale: const Locale('de'),

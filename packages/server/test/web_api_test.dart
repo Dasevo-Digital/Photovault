@@ -1634,11 +1634,13 @@ void main() {
     final vorher = await lies();
     expect(vorher['papierkorbLeeren'], false);
     expect(vorher['vorschlaegeAb'], isNull);
+    expect(vorher['beschreibungenUebersetzen'], false);
     for (final (art, werte) in [
       ('papierkorbFristSetzen', {'an': true, 'tage': 14}),
       ('vorschlaegeAutomatischSetzen', {'ab': 0.93}),
       ('auswertenNachImportSetzen', {'an': false}),
       ('sucheUebersetzenSetzen', {'an': true}),
+      ('beschreibungenUebersetzenSetzen', {'an': true}),
       ('angabenSchuetzenSetzen', {'an': false}),
       ('formateStapelnSetzen', {'an': true}),
       ('gesichtsschwelleSetzen', {'schwelle': 0.5}),
@@ -1655,6 +1657,7 @@ void main() {
     expect(nachher['vorschlaegeAb'], closeTo(0.93, 1e-9));
     expect(nachher['auswertenNachImport'], false);
     expect(nachher['sucheUebersetzen'], true);
+    expect(nachher['beschreibungenUebersetzen'], true);
     expect(nachher['angabenSchuetzen'], false);
     expect(nachher['formateStapeln'], true);
     expect(nachher['gesichtsschwelle'], closeTo(0.5, 1e-9));

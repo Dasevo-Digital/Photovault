@@ -850,6 +850,8 @@ const EN = {
   'Neue Aufnahmen werden gleich ausgewertet: Gesichter, Bildinhalt, Text, Schlagwörter.': 'New items are analysed right away: faces, image content, text, keywords.',
   'Suche und Schlagwörter übersetzen': 'Translate search and keywords',
   'Sucht auf Deutsch und Englisch gleichzeitig und führt Schlagwörter in beiden Sprachen.': 'Searches in German and English at once and keeps keywords in both languages.',
+  'Bildbeschreibungen auf Deutsch': 'Image descriptions in German',
+  'Die automatische Bildbeschreibung entsteht auf Englisch. Eingeschaltet übersetzt der Server sie zusätzlich ins Deutsche, auch die schon vorhandenen. Die Suche findet beide.': 'The automatic image description is written in English. When on, the server also translates it into German, including existing ones. Search finds both.',
   'Private Metadaten schützen': 'Protect private metadata',
   'Neu gesperrte Aufnahmen legen auch Ort, Beschreibung und Text verschlüsselt ab.': 'Newly locked items also store location, description and text encrypted.',
   'Schwelle der Gesichtserkennung': 'Face recognition threshold',

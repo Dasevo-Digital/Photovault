@@ -3569,6 +3569,9 @@ async function zeigeEinstellungen() {
     zeile('KI-Auswertung nach dem Import automatisch nachholen', 'Neue Aufnahmen werden gleich ausgewertet: Gesichter, Bildinhalt, Text, Schlagwörter.', e.auswertenNachImport, (an) => sende('auswertenNachImportSetzen', { an })),
     zeile('Gleiche Aufnahme in mehreren Formaten stapeln', 'Liegt ein Foto zugleich als HEIC und JPG oder als RAW und JPG vor, zeigt die Zeitleiste nur eine Fassung. Die anderen bleiben dahinter erhalten. Ausschalten zeigt sie wieder einzeln.', e.formateStapeln, (an) => sende('formateStapelnSetzen', { an })),
     zeile('Suche und Schlagwörter übersetzen', 'Sucht auf Deutsch und Englisch gleichzeitig und führt Schlagwörter in beiden Sprachen.', e.sucheUebersetzen, (an) => sende('sucheUebersetzenSetzen', { an })),
+    // Nur in deutscher Oberfläche: Auf Englisch liegen die Beschreibungen
+    // schon in der Sprache, in der man liest (wie in der Rechner-App).
+    ...(SPRACHE === 'de' ? [zeile('Bildbeschreibungen auf Deutsch', 'Die automatische Bildbeschreibung entsteht auf Englisch. Eingeschaltet übersetzt der Server sie zusätzlich ins Deutsche, auch die schon vorhandenen. Die Suche findet beide.', e.beschreibungenUebersetzen, (an) => sende('beschreibungenUebersetzenSetzen', { an }))] : []),
     zeile('Private Metadaten schützen', 'Neu gesperrte Aufnahmen legen auch Ort, Beschreibung und Text verschlüsselt ab.', e.angabenSchuetzen, (an) => sende('angabenSchuetzenSetzen', { an })),
   );
   const ausschluesse = el('button', 'knopf', t('Erinnerungen steuern'));

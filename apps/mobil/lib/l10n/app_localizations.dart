@@ -280,7 +280,7 @@ abstract class AppTexte {
   /// No description provided for @abgemeldetHinweis.
   ///
   /// In de, this message translates to:
-  /// **'Dieses Telefon ist beim Server abgemeldet. Unter „Konto“ abmelden und neu verbinden.'**
+  /// **'Dieses Gerät ist beim Server abgemeldet. Unter „Konto“ abmelden und neu verbinden.'**
   String get abgemeldetHinweis;
 
   /// No description provided for @offline.
@@ -412,7 +412,7 @@ abstract class AppTexte {
   /// No description provided for @betrachterWirdUmgewandelt.
   ///
   /// In de, this message translates to:
-  /// **'Das Video wird für dieses Telefon umgewandelt …'**
+  /// **'Das Video wird für dieses Gerät umgewandelt …'**
   String get betrachterWirdUmgewandelt;
 
   /// No description provided for @betrachterLiveAbspielen.
@@ -502,7 +502,7 @@ abstract class AppTexte {
   /// No description provided for @kontoAbmeldenHinweis.
   ///
   /// In de, this message translates to:
-  /// **'Löscht die Kopie auf diesem Telefon; auf dem Server bleibt alles.'**
+  /// **'Löscht die Kopie auf diesem Gerät; auf dem Server bleibt alles.'**
   String get kontoAbmeldenHinweis;
 
   /// No description provided for @kontoAbmeldenTitel.
@@ -514,7 +514,7 @@ abstract class AppTexte {
   /// No description provided for @kontoAbmeldenText.
   ///
   /// In de, this message translates to:
-  /// **'Das Telefon meldet sich beim Server ab und löscht seine Kopie der Bibliothek samt aller geladenen Bilder. Noch wartende Änderungen und gespeicherte Konflikte gehen verloren. Was die Sicherung schon erledigt hat und wie sie eingestellt ist, merkt sich das Telefon für eine neue Anmeldung bei demselben Konto.'**
+  /// **'Das Gerät meldet sich beim Server ab und löscht seine Kopie der Bibliothek samt aller geladenen Bilder. Noch wartende Änderungen und gespeicherte Konflikte gehen verloren. Was die Sicherung schon erledigt hat und wie sie eingestellt ist, merkt sich das Gerät für eine neue Anmeldung bei demselben Konto.'**
   String get kontoAbmeldenText;
 
   /// No description provided for @geraetVorgabe.
@@ -522,6 +522,12 @@ abstract class AppTexte {
   /// In de, this message translates to:
   /// **'Telefon'**
   String get geraetVorgabe;
+
+  /// No description provided for @geraetVorgabeTablet.
+  ///
+  /// In de, this message translates to:
+  /// **'Tablet'**
+  String get geraetVorgabeTablet;
 
   /// No description provided for @anmeldenTitel.
   ///
@@ -532,7 +538,7 @@ abstract class AppTexte {
   /// No description provided for @anmeldenErklaerung.
   ///
   /// In de, this message translates to:
-  /// **'Photo Vault auf dem Telefon zeigt die Bibliothek deines Photo-Vault-Servers – mit Zeitleiste, Suche, Alben, Personen und Karte, auch ohne Verbindung.'**
+  /// **'Die App zeigt die Bibliothek deines Photo-Vault-Servers – mit Zeitleiste, Suche, Alben, Personen und Karte, auch ohne Verbindung.'**
   String get anmeldenErklaerung;
 
   /// No description provided for @anmeldenAdresse.
@@ -562,7 +568,7 @@ abstract class AppTexte {
   /// No description provided for @anmeldenGeraet.
   ///
   /// In de, this message translates to:
-  /// **'Name dieses Telefons'**
+  /// **'Name dieses Geräts'**
   String get anmeldenGeraet;
 
   /// No description provided for @anmeldenAnmelden.
@@ -646,7 +652,7 @@ abstract class AppTexte {
   /// No description provided for @anmeldenCodesText.
   ///
   /// In de, this message translates to:
-  /// **'Jeder Code gilt einmal, wenn das Telefon mit der Authenticator-App fehlt. Jetzt sicher aufbewahren – sie werden nicht noch einmal gezeigt.'**
+  /// **'Jeder Code gilt einmal, wenn das Gerät mit der Authenticator-App fehlt. Jetzt sicher aufbewahren – sie werden nicht noch einmal gezeigt.'**
   String get anmeldenCodesText;
 
   /// No description provided for @anmeldenLaedt.
@@ -898,7 +904,7 @@ abstract class AppTexte {
   /// No description provided for @sicherungAn.
   ///
   /// In de, this message translates to:
-  /// **'Fotos vom Telefon sichern'**
+  /// **'Fotos vom Gerät sichern'**
   String get sicherungAn;
 
   /// No description provided for @sicherungAnHinweis.
@@ -982,7 +988,7 @@ abstract class AppTexte {
   /// No description provided for @sicherungKeinZugriffHinweis.
   ///
   /// In de, this message translates to:
-  /// **'In den Einstellungen des Telefons erlauben.'**
+  /// **'In den Einstellungen des Geräts erlauben.'**
   String get sicherungKeinZugriffHinweis;
 
   /// No description provided for @sicherungEinstellungenOeffnen.
@@ -1168,7 +1174,7 @@ abstract class AppTexte {
   /// No description provided for @auswahlHerunterladen.
   ///
   /// In de, this message translates to:
-  /// **'Aufs Telefon'**
+  /// **'Aufs Gerät'**
   String get auswahlHerunterladen;
 
   /// No description provided for @auswahlPapierkorb.
@@ -1228,19 +1234,19 @@ abstract class AppTexte {
   /// No description provided for @auswahlGespeichert.
   ///
   /// In de, this message translates to:
-  /// **'{n, plural, =1{1 Aufnahme auf dem Telefon gespeichert} other{{n} Aufnahmen auf dem Telefon gespeichert}}'**
+  /// **'{n, plural, =1{1 Aufnahme auf dem Gerät gespeichert} other{{n} Aufnahmen auf dem Gerät gespeichert}}'**
   String auswahlGespeichert(int n);
 
   /// No description provided for @auswahlKeinZugriff.
   ///
   /// In de, this message translates to:
-  /// **'Kein Zugriff auf die Fotomediathek – in den Einstellungen des Telefons erlauben.'**
+  /// **'Kein Zugriff auf die Fotomediathek – in den Einstellungen des Geräts erlauben.'**
   String get auswahlKeinZugriff;
 
   /// No description provided for @kontoZwischenspeicher.
   ///
   /// In de, this message translates to:
-  /// **'Zwischenspeicher auf dem Telefon'**
+  /// **'Zwischenspeicher auf dem Gerät'**
   String get kontoZwischenspeicher;
 
   /// No description provided for @kontoZwischenspeicherStand.
@@ -1306,7 +1312,7 @@ abstract class AppTexte {
   /// No description provided for @sicherungFreigebenHinweis.
   ///
   /// In de, this message translates to:
-  /// **'Gesicherte Aufnahmen vom Telefon löschen – auf dem Server bleiben sie.'**
+  /// **'Gesicherte Aufnahmen vom Gerät löschen – auf dem Server bleiben sie.'**
   String get sicherungFreigebenHinweis;
 
   /// No description provided for @sicherungFreigebenGesperrt.
@@ -1330,19 +1336,19 @@ abstract class AppTexte {
   /// No description provided for @sicherungFreigebenNichts.
   ///
   /// In de, this message translates to:
-  /// **'Nichts freizugeben: Was auf dem Server liegt, ist schon vom Telefon – oder noch nicht gesichert.'**
+  /// **'Nichts freizugeben: Was auf dem Server liegt, ist schon vom Gerät – oder noch nicht gesichert.'**
   String get sicherungFreigebenNichts;
 
   /// No description provided for @sicherungFreigebenTitel.
   ///
   /// In de, this message translates to:
-  /// **'{n, plural, =1{1 Aufnahme vom Telefon löschen?} other{{n} Aufnahmen vom Telefon löschen?}}'**
+  /// **'{n, plural, =1{1 Aufnahme vom Gerät löschen?} other{{n} Aufnahmen vom Gerät löschen?}}'**
   String sicherungFreigebenTitel(int n);
 
   /// No description provided for @sicherungFreigebenText.
   ///
   /// In de, this message translates to:
-  /// **'Nur Aufnahmen, die unverändert und sicher auf dem Server liegen. Das Telefon fragt gleich noch einmal nach.'**
+  /// **'Nur Aufnahmen, die unverändert und sicher auf dem Server liegen. Das Gerät fragt gleich noch einmal nach.'**
   String get sicherungFreigebenText;
 
   /// No description provided for @sicherungFreigebenLoeschen.
@@ -1354,13 +1360,13 @@ abstract class AppTexte {
   /// No description provided for @sicherungFreigegeben.
   ///
   /// In de, this message translates to:
-  /// **'{n, plural, =0{Nichts gelöscht} =1{1 Aufnahme vom Telefon gelöscht} other{{n} Aufnahmen vom Telefon gelöscht}}'**
+  /// **'{n, plural, =0{Nichts gelöscht} =1{1 Aufnahme vom Gerät gelöscht} other{{n} Aufnahmen vom Gerät gelöscht}}'**
   String sicherungFreigegeben(int n);
 
   /// No description provided for @lokalNochNichtGesichert.
   ///
   /// In de, this message translates to:
-  /// **'Nur auf dem Telefon – noch nicht auf dem Server'**
+  /// **'Nur auf dem Gerät – noch nicht auf dem Server'**
   String get lokalNochNichtGesichert;
 
   /// No description provided for @lokalJetztSichern.
@@ -1372,7 +1378,7 @@ abstract class AppTexte {
   /// No description provided for @lokalAnzahl.
   ///
   /// In de, this message translates to:
-  /// **'{n, plural, =1{1 Aufnahme nur auf dem Telefon} other{{n} Aufnahmen nur auf dem Telefon}}'**
+  /// **'{n, plural, =1{1 Aufnahme nur auf dem Gerät} other{{n} Aufnahmen nur auf dem Gerät}}'**
   String lokalAnzahl(int n);
 
   /// No description provided for @kontoFassung.
@@ -1864,7 +1870,7 @@ abstract class AppTexte {
   /// No description provided for @einstSpracheHinweis.
   ///
   /// In de, this message translates to:
-  /// **'Gilt nur auf diesem Telefon.'**
+  /// **'Gilt nur auf diesem Gerät.'**
   String get einstSpracheHinweis;
 
   /// No description provided for @einstAutomatisch.
@@ -1956,6 +1962,18 @@ abstract class AppTexte {
   /// In de, this message translates to:
   /// **'Sucht auf Deutsch und Englisch gleichzeitig und führt Schlagwörter in beiden Sprachen.'**
   String get einstUebersetzenText;
+
+  /// No description provided for @einstBeschreibungenDeutsch.
+  ///
+  /// In de, this message translates to:
+  /// **'Bildbeschreibungen auf Deutsch'**
+  String get einstBeschreibungenDeutsch;
+
+  /// No description provided for @einstBeschreibungenDeutschText.
+  ///
+  /// In de, this message translates to:
+  /// **'Die automatische Bildbeschreibung entsteht auf Englisch. Eingeschaltet übersetzt der Server sie zusätzlich ins Deutsche, auch die schon vorhandenen. Die Suche findet beide.'**
+  String get einstBeschreibungenDeutschText;
 
   /// No description provided for @einstSchuetzen.
   ///
@@ -2320,7 +2338,7 @@ abstract class AppTexte {
   /// No description provided for @entwVorschauQuelle.
   ///
   /// In de, this message translates to:
-  /// **'Rohformat oder HEIC: Das Telefon rechnet aus der Vorschau (höchstens 2048 Pixel). In voller Grösse entwickelt der Rechner.'**
+  /// **'Rohformat oder HEIC: Das Gerät rechnet aus der Vorschau (höchstens 2048 Pixel). In voller Grösse entwickelt der Rechner.'**
   String get entwVorschauQuelle;
 
   /// No description provided for @entwVomRechner.
@@ -2380,7 +2398,7 @@ abstract class AppTexte {
   /// No description provided for @eigenDiesesTelefon.
   ///
   /// In de, this message translates to:
-  /// **'(dieses Telefon)'**
+  /// **'(dieses Gerät)'**
   String get eigenDiesesTelefon;
 
   /// No description provided for @eigenZuletzt.
@@ -3358,7 +3376,7 @@ abstract class AppTexte {
   /// No description provided for @gelaendeNurUeberServer.
   ///
   /// In de, this message translates to:
-  /// **'Am Telefon kommen Karten nur über den Server. Höhendaten, Luftbild und manche Kartenarten liefert er nicht – davon ist nur zu sehen, was schon auf dem Telefon liegt.'**
+  /// **'Auf diesem Gerät kommen Karten nur über den Server. Höhendaten, Luftbild und manche Kartenarten liefert er nicht – davon ist nur zu sehen, was schon auf dem Gerät liegt.'**
   String get gelaendeNurUeberServer;
 
   /// No description provided for @bibRueckblick.
@@ -4354,73 +4372,73 @@ abstract class AppTexte {
   /// No description provided for @einstSicherungText.
   ///
   /// In de, this message translates to:
-  /// **'Neue Fotos und Videos dieses Telefons gehen von selbst zum Server. Gilt nur für dieses Telefon.'**
+  /// **'Neue Fotos und Videos dieses Geräts gehen von selbst zum Server. Gilt nur für dieses Gerät.'**
   String get einstSicherungText;
 
   /// No description provided for @loeschenAuchTelefon.
   ///
   /// In de, this message translates to:
-  /// **'{n, plural, =1{Auch aus der Fotomediathek dieses Telefons löschen} other{{n} davon auch aus der Fotomediathek dieses Telefons löschen}}'**
+  /// **'{n, plural, =1{Auch aus der Fotomediathek dieses Geräts löschen} other{{n} davon auch aus der Fotomediathek dieses Geräts löschen}}'**
   String loeschenAuchTelefon(int n);
 
   /// No description provided for @loeschenAuchTelefonHinweis.
   ///
   /// In de, this message translates to:
-  /// **'Das Telefon fragt gleich selbst noch einmal nach.'**
+  /// **'Das Gerät fragt gleich selbst noch einmal nach.'**
   String get loeschenAuchTelefonHinweis;
 
   /// No description provided for @loeschenAuchTelefonHinweisIos.
   ///
   /// In de, this message translates to:
-  /// **'Das iPhone fragt gleich selbst noch einmal nach. In Fotos liegen sie danach 30 Tage unter „Zuletzt gelöscht“.'**
+  /// **'Das Gerät fragt gleich selbst noch einmal nach. In Fotos liegen sie danach 30 Tage unter „Zuletzt gelöscht“.'**
   String get loeschenAuchTelefonHinweisIos;
 
   /// No description provided for @vomTelefonGeloescht.
   ///
   /// In de, this message translates to:
-  /// **'{n, plural, =0{Vom Telefon nichts gelöscht} =1{1 Aufnahme auch vom Telefon gelöscht} other{{n} Aufnahmen auch vom Telefon gelöscht}}'**
+  /// **'{n, plural, =0{Vom Gerät nichts gelöscht} =1{1 Aufnahme auch vom Gerät gelöscht} other{{n} Aufnahmen auch vom Gerät gelöscht}}'**
   String vomTelefonGeloescht(int n);
 
   /// No description provided for @sicherungVomTelefon.
   ///
   /// In de, this message translates to:
-  /// **'Beim Löschen auch vom Telefon löschen'**
+  /// **'Beim Löschen auch vom Gerät löschen'**
   String get sicherungVomTelefon;
 
   /// No description provided for @sicherungVomTelefonHinweis.
   ///
   /// In de, this message translates to:
-  /// **'Für Fotos, die dieses Telefon gesichert hat. Die Rückfrage beim Löschen zeigt das Häkchen so voreingestellt.'**
+  /// **'Für Fotos, die dieses Gerät gesichert hat. Die Rückfrage beim Löschen zeigt das Häkchen so voreingestellt.'**
   String get sicherungVomTelefonHinweis;
 
   /// No description provided for @sicherungPapierkorbTelefon.
   ///
   /// In de, this message translates to:
-  /// **'Gelöschtes auch vom Telefon entfernen'**
+  /// **'Gelöschtes auch vom Gerät entfernen'**
   String get sicherungPapierkorbTelefon;
 
   /// No description provided for @sicherungPapierkorbTelefonHinweis.
   ///
   /// In de, this message translates to:
-  /// **'Was in Photo Vault im Papierkorb liegt – auch auf einem anderen Gerät gelöscht – aus der Fotomediathek dieses Telefons löschen.'**
+  /// **'Was in Photo Vault im Papierkorb liegt – auch auf einem anderen Gerät gelöscht – aus der Fotomediathek dieses Geräts löschen.'**
   String get sicherungPapierkorbTelefonHinweis;
 
   /// No description provided for @sicherungPapierkorbTelefonNichts.
   ///
   /// In de, this message translates to:
-  /// **'Nichts zu entfernen: Kein Foto aus dem Papierkorb liegt noch auf dem Telefon.'**
+  /// **'Nichts zu entfernen: Kein Foto aus dem Papierkorb liegt noch auf dem Gerät.'**
   String get sicherungPapierkorbTelefonNichts;
 
   /// No description provided for @sicherungPapierkorbTelefonText.
   ///
   /// In de, this message translates to:
-  /// **'Diese Aufnahmen liegen in Photo Vault im Papierkorb. Das Telefon fragt gleich noch einmal nach.'**
+  /// **'Diese Aufnahmen liegen in Photo Vault im Papierkorb. Das Gerät fragt gleich noch einmal nach.'**
   String get sicherungPapierkorbTelefonText;
 
   /// No description provided for @lokalVomTelefonLoeschen.
   ///
   /// In de, this message translates to:
-  /// **'Vom Telefon löschen'**
+  /// **'Vom Gerät löschen'**
   String get lokalVomTelefonLoeschen;
 
   /// No description provided for @teilenOriginal.
@@ -4468,7 +4486,7 @@ abstract class AppTexte {
   /// No description provided for @albumOfflineSpeichern.
   ///
   /// In de, this message translates to:
-  /// **'Auf diesem Telefon offline behalten'**
+  /// **'Auf diesem Gerät offline behalten'**
   String get albumOfflineSpeichern;
 
   /// No description provided for @albumOfflineAufheben.
@@ -4486,13 +4504,13 @@ abstract class AppTexte {
   /// No description provided for @albumOfflineEntfernt.
   ///
   /// In de, this message translates to:
-  /// **'Das Album wird nicht mehr dauerhaft auf diesem Telefon behalten.'**
+  /// **'Das Album wird nicht mehr dauerhaft auf diesem Gerät behalten.'**
   String get albumOfflineEntfernt;
 
   /// No description provided for @albumOfflineFehler.
   ///
   /// In de, this message translates to:
-  /// **'Noch nicht vollständig geladen. Das Telefon setzt den Download fort, sobald der Server erreichbar ist.'**
+  /// **'Noch nicht vollständig geladen. Das Gerät setzt den Download fort, sobald der Server erreichbar ist.'**
   String get albumOfflineFehler;
 
   /// No description provided for @eigenOidcTitel.
@@ -4606,7 +4624,7 @@ abstract class AppTexte {
   /// No description provided for @albumOfflineBelegt.
   ///
   /// In de, this message translates to:
-  /// **'Offline auf diesem Telefon · {groesse} · Neues kommt nur im WLAN nach'**
+  /// **'Offline auf diesem Gerät · {groesse} · Neues kommt nur im WLAN nach'**
   String albumOfflineBelegt(String groesse);
 
   /// No description provided for @syncUebersicht.
@@ -4972,7 +4990,7 @@ abstract class AppTexte {
   /// No description provided for @kontoLoeschenText.
   ///
   /// In de, this message translates to:
-  /// **'Dein Konto „{name}“ wird sofort gelöscht, und alle seine Geräte werden abgemeldet. Deine Fotos, Videos und Angaben auf dem Server legt Photo Vault noch {tage} Tage beiseite – so lange kann der Verwalter des Servers sie sichern – und löscht sie danach endgültig. Die Aufnahmen in der Fotomediathek dieses Telefons bleiben, wo sie sind.'**
+  /// **'Dein Konto „{name}“ wird sofort gelöscht, und alle seine Geräte werden abgemeldet. Deine Fotos, Videos und Angaben auf dem Server legt Photo Vault noch {tage} Tage beiseite – so lange kann der Verwalter des Servers sie sichern – und löscht sie danach endgültig. Die Aufnahmen in der Fotomediathek dieses Geräts bleiben, wo sie sind.'**
   String kontoLoeschenText(String name, int tage);
 
   /// No description provided for @kontoLoeschenName.

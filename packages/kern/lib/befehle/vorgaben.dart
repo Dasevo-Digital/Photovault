@@ -300,6 +300,29 @@ final class SucheUebersetzenSetzen extends Befehl<void> {
   Future<void> anwenden(AppDatabase db) => db.setzeUebersetzeSucheUndTags(an);
 }
 
+/// Ob die englischen Bildbeschreibungen zusätzlich ins Deutsche übersetzt
+/// werden (#520). Bisher liess sich das nur am Rechner einschalten; eine
+/// Bibliothek, die nur Telefon und Browser sehen, zeigte in deutscher
+/// Oberfläche deshalb stets englische Sätze. Eingeschaltet holt die nächste
+/// Auswertung auch die schon vorhandenen Beschreibungen nach.
+final class BeschreibungenUebersetzenSetzen extends Befehl<void> {
+  const BeschreibungenUebersetzenSetzen(this.an);
+
+  static BeschreibungenUebersetzenSetzen aus(Map<String, Object?> w) =>
+      BeschreibungenUebersetzenSetzen(w['an']! as bool);
+
+  final bool an;
+
+  @override
+  String get art => 'beschreibungenUebersetzenSetzen';
+
+  @override
+  Map<String, Object?> get werte => {'an': an};
+
+  @override
+  Future<void> anwenden(AppDatabase db) => db.setzeUebersetzeBeschreibungen(an);
+}
+
 /// Ob dieselbe Aufnahme in mehreren Dateiformaten als ein Stapel erscheint
 /// (#361), samt ihren Messenger-Kopien (#513).
 ///

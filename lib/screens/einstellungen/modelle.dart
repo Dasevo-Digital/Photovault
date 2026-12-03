@@ -73,7 +73,11 @@ class ModelleGruppe extends StatelessWidget {
           beschreibung: AppTexte.of(context).einstUebersetzeBeschreibungText,
           installiert: stand.library.uebersetzungEnDeHalter.installiert,
           lesen: stand.library.db.uebersetzeBeschreibungen,
-          schreiben: stand.library.db.setzeUebersetzeBeschreibungen,
+          // Als Befehl wie die Suche darunter: So erreicht die Einstellung
+          // bei einer Server-Bibliothek auch den Server, der die
+          // Beschreibungen rechnet (#520).
+          schreiben: (an) =>
+              stand.library.db.fuehreAus(BeschreibungenUebersetzenSetzen(an)),
         ),
         _uebersetzungsSchalter(
           stand,

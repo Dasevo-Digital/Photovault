@@ -375,7 +375,14 @@ void main() {
     await fotos(v, 3, praefix: 'k006');
     final app = await starteApp(tester);
     final geraet = tester.widget<TextField>(feld(de.anmeldenGeraet));
-    expect(geraet.controller!.text, de.geraetVorgabe);
+    // Der Vorschlag nennt die Geräteart (#519): auf iOS iPhone oder iPad,
+    // sonst Telefon oder Tablet.
+    expect(
+      geraet.controller!.text,
+      Platform.isIOS
+          ? anyOf('iPhone', 'iPad')
+          : anyOf(de.geraetVorgabe, de.geraetVorgabeTablet),
+    );
     expect(de.geraetVorgabe, 'Telefon');
     // Das Laden kurz bremsen, damit der Zwischentext sichtbar ist.
     await proxyRegel({'muster': '^/api/v1/abgleich/abzug', 'verzoegerung': 3});

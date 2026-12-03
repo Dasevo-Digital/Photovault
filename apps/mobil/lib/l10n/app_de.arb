@@ -44,7 +44,7 @@
       }
     }
   },
-  "abgemeldetHinweis": "Dieses Telefon ist beim Server abgemeldet. Unter „Konto“ abmelden und neu verbinden.",
+  "abgemeldetHinweis": "Dieses Gerät ist beim Server abgemeldet. Unter „Konto“ abmelden und neu verbinden.",
   "offline": "{n, plural, =1{Server nicht erreichbar – 1 Änderung wartet} other{Server nicht erreichbar – {n} Änderungen warten}}",
   "@offline": {
     "placeholders": {
@@ -74,7 +74,7 @@
   "betrachterPapierkorbText": "Die Aufnahme verschwindet überall – auch am Rechner. Aus dem Papierkorb lässt sie sich am Rechner zurückholen.",
   "betrachterLaedtOriginal": "Das Original wird geladen …",
   "betrachterNichtGeladen": "Konnte nicht geladen werden – ist der Server erreichbar?",
-  "betrachterWirdUmgewandelt": "Das Video wird für dieses Telefon umgewandelt …",
+  "betrachterWirdUmgewandelt": "Das Video wird für dieses Gerät umgewandelt …",
   "betrachterLiveAbspielen": "Live Photo abspielen",
   "betrachterBeschreibungKi": "Beschreibung der Bilderkennung",
   "kontoTitel": "Konto",
@@ -130,17 +130,18 @@
     }
   },
   "kontoAbmelden": "Abmelden",
-  "kontoAbmeldenHinweis": "Löscht die Kopie auf diesem Telefon; auf dem Server bleibt alles.",
+  "kontoAbmeldenHinweis": "Löscht die Kopie auf diesem Gerät; auf dem Server bleibt alles.",
   "kontoAbmeldenTitel": "Abmelden?",
-  "kontoAbmeldenText": "Das Telefon meldet sich beim Server ab und löscht seine Kopie der Bibliothek samt aller geladenen Bilder. Noch wartende Änderungen und gespeicherte Konflikte gehen verloren. Was die Sicherung schon erledigt hat und wie sie eingestellt ist, merkt sich das Telefon für eine neue Anmeldung bei demselben Konto.",
+  "kontoAbmeldenText": "Das Gerät meldet sich beim Server ab und löscht seine Kopie der Bibliothek samt aller geladenen Bilder. Noch wartende Änderungen und gespeicherte Konflikte gehen verloren. Was die Sicherung schon erledigt hat und wie sie eingestellt ist, merkt sich das Gerät für eine neue Anmeldung bei demselben Konto.",
   "geraetVorgabe": "Telefon",
+  "geraetVorgabeTablet": "Tablet",
   "anmeldenTitel": "Mit Server verbinden",
-  "anmeldenErklaerung": "Photo Vault auf dem Telefon zeigt die Bibliothek deines Photo-Vault-Servers – mit Zeitleiste, Suche, Alben, Personen und Karte, auch ohne Verbindung.",
+  "anmeldenErklaerung": "Die App zeigt die Bibliothek deines Photo-Vault-Servers – mit Zeitleiste, Suche, Alben, Personen und Karte, auch ohne Verbindung.",
   "anmeldenAdresse": "Adresse des Servers",
   "anmeldenAdresseHinweis": "z. B. fotos.example.de",
   "anmeldenName": "Name",
   "anmeldenPasswort": "Passwort",
-  "anmeldenGeraet": "Name dieses Telefons",
+  "anmeldenGeraet": "Name dieses Geräts",
   "anmeldenAnmelden": "Anmelden",
   "anmeldenNichtErreichbar": "Unter dieser Adresse antwortet kein Server.",
   "anmeldenKeinServer": "Dort antwortet kein Photo-Vault-Server in passender Fassung.",
@@ -161,7 +162,7 @@
   "anmeldenTotpText": "Das Geheimnis in die Authenticator-App übernehmen – mit dem Knopf oder abgetippt – und dann den ersten Code eingeben.",
   "anmeldenTotpOeffnen": "In der Authenticator-App öffnen",
   "anmeldenCodesTitel": "Wiederherstellungscodes",
-  "anmeldenCodesText": "Jeder Code gilt einmal, wenn das Telefon mit der Authenticator-App fehlt. Jetzt sicher aufbewahren – sie werden nicht noch einmal gezeigt.",
+  "anmeldenCodesText": "Jeder Code gilt einmal, wenn das Gerät mit der Authenticator-App fehlt. Jetzt sicher aufbewahren – sie werden nicht noch einmal gezeigt.",
   "anmeldenLaedt": "Die Bibliothek kommt vom Server …",
   "anmeldenLaedtMb": "{mb} MB empfangen",
   "@anmeldenLaedtMb": {
@@ -286,7 +287,7 @@
   "kontoEntfernenText": "Das Konto und seine Geräte werden entfernt. Die Bibliothek mit allen Fotos bleibt auf dem Server liegen: Sie wird beiseitegelegt, nicht gelöscht, und lässt sich nur dort von Hand löschen.",
   "kontoErledigt": "Erledigt.",
   "sicherungTitel": "Kamerarolle sichern",
-  "sicherungAn": "Fotos vom Telefon sichern",
+  "sicherungAn": "Fotos vom Gerät sichern",
   "sicherungAnHinweis": "Neue Fotos und Videos gehen von selbst zum Server – auch, wenn die App nicht offen ist.",
   "sicherungAus": "Aus",
   "sicherungLaeuft": "Sichert gerade …",
@@ -307,7 +308,7 @@
   "sicherungHinweisIos": "Ist die App offen, sichert sie sofort. Im Hintergrund lässt iOS sie arbeiten, wann es das für richtig hält – meist nachts am Ladekabel.",
   "sicherungHinweisAndroid": "Ist die App offen, sichert sie sofort; im Hintergrund schaut sie alle 15 Minuten nach. Was beim Verlassen der App noch fehlt, lädt sie mit einer Benachrichtigung weiter.",
   "sicherungKeinZugriff": "Kein Zugriff auf die Fotos",
-  "sicherungKeinZugriffHinweis": "In den Einstellungen des Telefons erlauben.",
+  "sicherungKeinZugriffHinweis": "In den Einstellungen des Geräts erlauben.",
   "sicherungEinstellungenOeffnen": "Einstellungen",
   "sicherungTeilweise": "Nur ausgewählte Fotos freigegeben",
   "sicherungTeilweiseHinweis": "Gesichert wird nur, was die App sehen darf.",
@@ -390,7 +391,7 @@
   },
   "auswahlFavorit": "Favorit",
   "auswahlTeilen": "Teilen",
-  "auswahlHerunterladen": "Aufs Telefon",
+  "auswahlHerunterladen": "Aufs Gerät",
   "auswahlPapierkorb": "Papierkorb",
   "auswahlPapierkorbTitel": "{n, plural, =1{Die Aufnahme in den Papierkorb legen?} other{{n} Aufnahmen in den Papierkorb legen?}}",
   "@auswahlPapierkorbTitel": {
@@ -417,7 +418,7 @@
     }
   },
   "auswahlLaedt": "Die Originale werden geladen …",
-  "auswahlGespeichert": "{n, plural, =1{1 Aufnahme auf dem Telefon gespeichert} other{{n} Aufnahmen auf dem Telefon gespeichert}}",
+  "auswahlGespeichert": "{n, plural, =1{1 Aufnahme auf dem Gerät gespeichert} other{{n} Aufnahmen auf dem Gerät gespeichert}}",
   "@auswahlGespeichert": {
     "placeholders": {
       "n": {
@@ -425,8 +426,8 @@
       }
     }
   },
-  "auswahlKeinZugriff": "Kein Zugriff auf die Fotomediathek – in den Einstellungen des Telefons erlauben.",
-  "kontoZwischenspeicher": "Zwischenspeicher auf dem Telefon",
+  "auswahlKeinZugriff": "Kein Zugriff auf die Fotomediathek – in den Einstellungen des Geräts erlauben.",
+  "kontoZwischenspeicher": "Zwischenspeicher auf dem Gerät",
   "kontoZwischenspeicherStand": "{belegt} von {grenze} – Fotos und Videos, die du angesehen hast, in jeder Fassung. Antippen für die Grenze.",
   "@kontoZwischenspeicherStand": {
     "placeholders": {
@@ -478,7 +479,7 @@
     }
   },
   "sicherungFreigeben": "Speicher freigeben",
-  "sicherungFreigebenHinweis": "Gesicherte Aufnahmen vom Telefon löschen – auf dem Server bleiben sie.",
+  "sicherungFreigebenHinweis": "Gesicherte Aufnahmen vom Gerät löschen – auf dem Server bleiben sie.",
   "sicherungFreigebenGesperrt": "Geht nur, solange der Abgleich mit dem Server läuft. Sonst lässt sich nicht prüfen, ob die Aufnahmen dort noch liegen.",
   "sicherungFreigebenUngeprueft": "Nichts gelöscht: Der Server konnte nicht bestätigen, was er noch hat. {grund}",
   "@sicherungFreigebenUngeprueft": {
@@ -489,8 +490,8 @@
     }
   },
   "sicherungFreigebenSucht": "Sucht gesicherte Aufnahmen …",
-  "sicherungFreigebenNichts": "Nichts freizugeben: Was auf dem Server liegt, ist schon vom Telefon – oder noch nicht gesichert.",
-  "sicherungFreigebenTitel": "{n, plural, =1{1 Aufnahme vom Telefon löschen?} other{{n} Aufnahmen vom Telefon löschen?}}",
+  "sicherungFreigebenNichts": "Nichts freizugeben: Was auf dem Server liegt, ist schon vom Gerät – oder noch nicht gesichert.",
+  "sicherungFreigebenTitel": "{n, plural, =1{1 Aufnahme vom Gerät löschen?} other{{n} Aufnahmen vom Gerät löschen?}}",
   "@sicherungFreigebenTitel": {
     "placeholders": {
       "n": {
@@ -498,9 +499,9 @@
       }
     }
   },
-  "sicherungFreigebenText": "Nur Aufnahmen, die unverändert und sicher auf dem Server liegen. Das Telefon fragt gleich noch einmal nach.",
+  "sicherungFreigebenText": "Nur Aufnahmen, die unverändert und sicher auf dem Server liegen. Das Gerät fragt gleich noch einmal nach.",
   "sicherungFreigebenLoeschen": "Löschen",
-  "sicherungFreigegeben": "{n, plural, =0{Nichts gelöscht} =1{1 Aufnahme vom Telefon gelöscht} other{{n} Aufnahmen vom Telefon gelöscht}}",
+  "sicherungFreigegeben": "{n, plural, =0{Nichts gelöscht} =1{1 Aufnahme vom Gerät gelöscht} other{{n} Aufnahmen vom Gerät gelöscht}}",
   "@sicherungFreigegeben": {
     "placeholders": {
       "n": {
@@ -508,9 +509,9 @@
       }
     }
   },
-  "lokalNochNichtGesichert": "Nur auf dem Telefon – noch nicht auf dem Server",
+  "lokalNochNichtGesichert": "Nur auf dem Gerät – noch nicht auf dem Server",
   "lokalJetztSichern": "Jetzt sichern",
-  "lokalAnzahl": "{n, plural, =1{1 Aufnahme nur auf dem Telefon} other{{n} Aufnahmen nur auf dem Telefon}}",
+  "lokalAnzahl": "{n, plural, =1{1 Aufnahme nur auf dem Gerät} other{{n} Aufnahmen nur auf dem Gerät}}",
   "@lokalAnzahl": {
     "placeholders": {
       "n": {
@@ -756,7 +757,7 @@
   "einstTitel": "Einstellungen der Bibliothek",
   "einstHinweis": "Diese Einstellungen stehen in der Bibliothek und gelten für alle verbundenen Geräte.",
   "einstSprache": "Sprache dieser App",
-  "einstSpracheHinweis": "Gilt nur auf diesem Telefon.",
+  "einstSpracheHinweis": "Gilt nur auf diesem Gerät.",
   "einstAutomatisch": "Automatisch",
   "einstGespeichert": "Gespeichert.",
   "einstNach": "nach",
@@ -779,6 +780,8 @@
   "einstAuswertenText": "Neue Aufnahmen werden gleich ausgewertet: Gesichter, Bildinhalt, Text, Schlagwörter.",
   "einstUebersetzen": "Suche und Schlagwörter übersetzen",
   "einstUebersetzenText": "Sucht auf Deutsch und Englisch gleichzeitig und führt Schlagwörter in beiden Sprachen.",
+  "einstBeschreibungenDeutsch": "Bildbeschreibungen auf Deutsch",
+  "einstBeschreibungenDeutschText": "Die automatische Bildbeschreibung entsteht auf Englisch. Eingeschaltet übersetzt der Server sie zusätzlich ins Deutsche, auch die schon vorhandenen. Die Suche findet beide.",
   "einstSchuetzen": "Private Metadaten schützen",
   "einstSchuetzenText": "Neu gesperrte Aufnahmen legen auch Ort, Beschreibung und Text verschlüsselt ab.",
   "einstSchwelle": "Schwelle der Gesichtserkennung",
@@ -877,7 +880,7 @@
   "entwVorher": "Vorher",
   "entwZuruecksetzen": "Regler zurücksetzen",
   "entwEntfernen": "Entwicklung entfernen",
-  "entwVorschauQuelle": "Rohformat oder HEIC: Das Telefon rechnet aus der Vorschau (höchstens 2048 Pixel). In voller Grösse entwickelt der Rechner.",
+  "entwVorschauQuelle": "Rohformat oder HEIC: Das Gerät rechnet aus der Vorschau (höchstens 2048 Pixel). In voller Grösse entwickelt der Rechner.",
   "entwVomRechner": "Tonkurve, Farbmischer, Look und Zuschnitt vom Rechner wirken mit und bleiben erhalten. Den Zuschnitt zeigt erst das gespeicherte Bild.",
   "entwRechne": "Rechne in voller Grösse ({b} × {h}) …",
   "@entwRechne": {
@@ -897,7 +900,7 @@
   "entwNichtGeladen": "Das Bild liess sich nicht laden.",
   "entwSpeichern": "Speichern",
   "eigenGeraete": "Geräte",
-  "eigenDiesesTelefon": "(dieses Telefon)",
+  "eigenDiesesTelefon": "(dieses Gerät)",
   "eigenZuletzt": "zuletzt {datum}",
   "@eigenZuletzt": {
     "placeholders": {
@@ -1156,7 +1159,7 @@
   "@spurProfilBeschreibung": {"placeholders": {"km": {"type": "String"}, "tief": {"type": "int"}, "hoch": {"type": "int"}, "auf": {"type": "int"}}},
   "gelaendeOeffnen": "Gelände ansehen",
   "gelaendeVideoErstellen": "Video erstellen",
-  "gelaendeNurUeberServer": "Am Telefon kommen Karten nur über den Server. Höhendaten, Luftbild und manche Kartenarten liefert er nicht – davon ist nur zu sehen, was schon auf dem Telefon liegt.",
+  "gelaendeNurUeberServer": "Auf diesem Gerät kommen Karten nur über den Server. Höhendaten, Luftbild und manche Kartenarten liefert er nicht – davon ist nur zu sehen, was schon auf dem Gerät liegt.",
   "bibRueckblick": "Rückblick",
   "bibKalender": "Kalender",
   "rbFamilientage": "Familientage",
@@ -1438,8 +1441,8 @@
   },
   "jetztAllesSicher": "Alles ist gesichert.",
   "einstSicherung": "Automatisch hochladen",
-  "einstSicherungText": "Neue Fotos und Videos dieses Telefons gehen von selbst zum Server. Gilt nur für dieses Telefon.",
-  "loeschenAuchTelefon": "{n, plural, =1{Auch aus der Fotomediathek dieses Telefons löschen} other{{n} davon auch aus der Fotomediathek dieses Telefons löschen}}",
+  "einstSicherungText": "Neue Fotos und Videos dieses Geräts gehen von selbst zum Server. Gilt nur für dieses Gerät.",
+  "loeschenAuchTelefon": "{n, plural, =1{Auch aus der Fotomediathek dieses Geräts löschen} other{{n} davon auch aus der Fotomediathek dieses Geräts löschen}}",
   "@loeschenAuchTelefon": {
     "placeholders": {
       "n": {
@@ -1447,9 +1450,9 @@
       }
     }
   },
-  "loeschenAuchTelefonHinweis": "Das Telefon fragt gleich selbst noch einmal nach.",
-  "loeschenAuchTelefonHinweisIos": "Das iPhone fragt gleich selbst noch einmal nach. In Fotos liegen sie danach 30 Tage unter „Zuletzt gelöscht“.",
-  "vomTelefonGeloescht": "{n, plural, =0{Vom Telefon nichts gelöscht} =1{1 Aufnahme auch vom Telefon gelöscht} other{{n} Aufnahmen auch vom Telefon gelöscht}}",
+  "loeschenAuchTelefonHinweis": "Das Gerät fragt gleich selbst noch einmal nach.",
+  "loeschenAuchTelefonHinweisIos": "Das Gerät fragt gleich selbst noch einmal nach. In Fotos liegen sie danach 30 Tage unter „Zuletzt gelöscht“.",
+  "vomTelefonGeloescht": "{n, plural, =0{Vom Gerät nichts gelöscht} =1{1 Aufnahme auch vom Gerät gelöscht} other{{n} Aufnahmen auch vom Gerät gelöscht}}",
   "@vomTelefonGeloescht": {
     "placeholders": {
       "n": {
@@ -1457,13 +1460,13 @@
       }
     }
   },
-  "sicherungVomTelefon": "Beim Löschen auch vom Telefon löschen",
-  "sicherungVomTelefonHinweis": "Für Fotos, die dieses Telefon gesichert hat. Die Rückfrage beim Löschen zeigt das Häkchen so voreingestellt.",
-  "sicherungPapierkorbTelefon": "Gelöschtes auch vom Telefon entfernen",
-  "sicherungPapierkorbTelefonHinweis": "Was in Photo Vault im Papierkorb liegt – auch auf einem anderen Gerät gelöscht – aus der Fotomediathek dieses Telefons löschen.",
-  "sicherungPapierkorbTelefonNichts": "Nichts zu entfernen: Kein Foto aus dem Papierkorb liegt noch auf dem Telefon.",
-  "sicherungPapierkorbTelefonText": "Diese Aufnahmen liegen in Photo Vault im Papierkorb. Das Telefon fragt gleich noch einmal nach.",
-  "lokalVomTelefonLoeschen": "Vom Telefon löschen",
+  "sicherungVomTelefon": "Beim Löschen auch vom Gerät löschen",
+  "sicherungVomTelefonHinweis": "Für Fotos, die dieses Gerät gesichert hat. Die Rückfrage beim Löschen zeigt das Häkchen so voreingestellt.",
+  "sicherungPapierkorbTelefon": "Gelöschtes auch vom Gerät entfernen",
+  "sicherungPapierkorbTelefonHinweis": "Was in Photo Vault im Papierkorb liegt – auch auf einem anderen Gerät gelöscht – aus der Fotomediathek dieses Geräts löschen.",
+  "sicherungPapierkorbTelefonNichts": "Nichts zu entfernen: Kein Foto aus dem Papierkorb liegt noch auf dem Gerät.",
+  "sicherungPapierkorbTelefonText": "Diese Aufnahmen liegen in Photo Vault im Papierkorb. Das Gerät fragt gleich noch einmal nach.",
+  "lokalVomTelefonLoeschen": "Vom Gerät löschen",
   "teilenOriginal": "Original",
   "teilenOriginalHinweis": "Die Datei, wie sie aufgenommen wurde – auch RAW und Video.",
   "jpegVolleGroesse": "JPEG – volle Grösse",
@@ -1478,12 +1481,12 @@
   "teilenJpegHinweis": "Mit der Bearbeitung. Datum und Kamera kommen mit, der Ort nicht.",
   "teilenOhneVideos": "Videos bleiben aussen vor.",
   "teilenWandelt": "Die Fotos werden als JPEG geholt …",
-  "albumOfflineSpeichern": "Auf diesem Telefon offline behalten",
+  "albumOfflineSpeichern": "Auf diesem Gerät offline behalten",
   "albumOfflineAufheben": "Nicht mehr offline behalten",
   "albumOfflineFertig": "{n, plural, =1{1 Aufnahme ist offline verfügbar.} other{{n} Aufnahmen sind offline verfügbar.}}",
   "@albumOfflineFertig": {"placeholders": {"n": {"type": "int"}}},
-  "albumOfflineEntfernt": "Das Album wird nicht mehr dauerhaft auf diesem Telefon behalten.",
-  "albumOfflineFehler": "Noch nicht vollständig geladen. Das Telefon setzt den Download fort, sobald der Server erreichbar ist.",
+  "albumOfflineEntfernt": "Das Album wird nicht mehr dauerhaft auf diesem Gerät behalten.",
+  "albumOfflineFehler": "Noch nicht vollständig geladen. Das Gerät setzt den Download fort, sobald der Server erreichbar ist.",
   "eigenOidcTitel": "Anmeldung über den Anbieter",
   "eigenOidcVerknuepft": "Verknüpft mit {anbieter}",
   "@eigenOidcVerknuepft": {"placeholders": {"anbieter": {"type": "String"}}},
@@ -1505,7 +1508,7 @@
   "variantenEinzeln": "Varianten einzeln zeigen",
   "variantenEinzelnFrage": "Die {anzahl} Fassungen wieder einzeln zeigen? Keine Datei wird gelöscht.",
   "@variantenEinzelnFrage": {"placeholders": {"anzahl": {"type": "int"}}},
-  "albumOfflineBelegt": "Offline auf diesem Telefon · {groesse} · Neues kommt nur im WLAN nach",
+  "albumOfflineBelegt": "Offline auf diesem Gerät · {groesse} · Neues kommt nur im WLAN nach",
   "@albumOfflineBelegt": {"placeholders": {"groesse": {"type": "String"}}},
   "syncUebersicht": "Änderungen und Konflikte",
   "kammerTitel": "Fotokammer",
@@ -1582,7 +1585,7 @@
   "kontoLizenzen": "Lizenzen",
   "kontoLoeschen": "Konto löschen",
   "kontoLoeschenHinweis": "Löscht dein Konto auf dem Server; die Bibliothek folgt nach 30 Tagen.",
-  "kontoLoeschenText": "Dein Konto „{name}“ wird sofort gelöscht, und alle seine Geräte werden abgemeldet. Deine Fotos, Videos und Angaben auf dem Server legt Photo Vault noch {tage} Tage beiseite – so lange kann der Verwalter des Servers sie sichern – und löscht sie danach endgültig. Die Aufnahmen in der Fotomediathek dieses Telefons bleiben, wo sie sind.",
+  "kontoLoeschenText": "Dein Konto „{name}“ wird sofort gelöscht, und alle seine Geräte werden abgemeldet. Deine Fotos, Videos und Angaben auf dem Server legt Photo Vault noch {tage} Tage beiseite – so lange kann der Verwalter des Servers sie sichern – und löscht sie danach endgültig. Die Aufnahmen in der Fotomediathek dieses Geräts bleiben, wo sie sind.",
   "@kontoLoeschenText": {"placeholders": {"name": {"type": "String"}, "tage": {"type": "int"}}},
   "kontoLoeschenName": "Zur Bestätigung den Kontonamen eingeben",
   "kontoLoeschenKnopf": "Konto endgültig löschen",

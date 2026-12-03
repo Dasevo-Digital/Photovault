@@ -216,6 +216,7 @@ void main() {
       const ArchivSetzen(['a1'], true),
       const FormateStapelnSetzen(true),
       const SucheUebersetzenSetzen(true),
+      const BeschreibungenUebersetzenSetzen(true),
       const AngabenSchuetzenSetzen(true),
       ErinnerungsfilterSetzen(
         Erinnerungsfilter(
@@ -422,6 +423,7 @@ void main() {
       ArchivSetzen() => 'archivSetzen',
       FormateStapelnSetzen() => 'formateStapelnSetzen',
       SucheUebersetzenSetzen() => 'sucheUebersetzenSetzen',
+      BeschreibungenUebersetzenSetzen() => 'beschreibungenUebersetzenSetzen',
       AngabenSchuetzenSetzen() => 'angabenSchuetzenSetzen',
       OrtSetzen() => 'ortSetzen',
       KameraangabenSetzen() => 'kameraangabenSetzen',
@@ -1154,7 +1156,7 @@ const _einordnung = <String, _Art>{
   'stapleKopien': _Art.ergebnis,
   'loeseKopienstapelAuf': _Art.befehl,
   'setzeUebersetzeSucheUndTags': _Art.befehl,
-  'setzeUebersetzeBeschreibungen': _Art.nutzer,
+  'setzeUebersetzeBeschreibungen': _Art.befehl,
   // Gesperrter Ordner: Inhalte werden auf dem Gerät verschlüsselt
   'setAssetsLocked': _Art.datei,
   'hidePrivateMetadata': _Art.datei,

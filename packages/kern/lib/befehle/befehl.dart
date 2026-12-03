@@ -161,6 +161,7 @@ const Map<String, Befehl<Object?> Function(Map<String, Object?>)> _arten = {
   'erinnerungsfilterSetzen': ErinnerungsfilterSetzen.aus,
   'formateStapelnSetzen': FormateStapelnSetzen.aus,
   'sucheUebersetzenSetzen': SucheUebersetzenSetzen.aus,
+  'beschreibungenUebersetzenSetzen': BeschreibungenUebersetzenSetzen.aus,
   'angabenSchuetzenSetzen': AngabenSchuetzenSetzen.aus,
   'ortSetzen': OrtSetzen.aus,
   'kameraangabenSetzen': KameraangabenSetzen.aus,

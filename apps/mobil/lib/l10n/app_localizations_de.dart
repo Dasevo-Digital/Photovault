@@ -122,7 +122,7 @@ class AppTexteDe extends AppTexte {
 
   @override
   String get abgemeldetHinweis =>
-      'Dieses Telefon ist beim Server abgemeldet. Unter „Konto“ abmelden und neu verbinden.';
+      'Dieses Gerät ist beim Server abgemeldet. Unter „Konto“ abmelden und neu verbinden.';
 
   @override
   String offline(int n) {
@@ -205,7 +205,7 @@ class AppTexteDe extends AppTexte {
 
   @override
   String get betrachterWirdUmgewandelt =>
-      'Das Video wird für dieses Telefon umgewandelt …';
+      'Das Video wird für dieses Gerät umgewandelt …';
 
   @override
   String get betrachterLiveAbspielen => 'Live Photo abspielen';
@@ -270,24 +270,27 @@ class AppTexteDe extends AppTexte {
 
   @override
   String get kontoAbmeldenHinweis =>
-      'Löscht die Kopie auf diesem Telefon; auf dem Server bleibt alles.';
+      'Löscht die Kopie auf diesem Gerät; auf dem Server bleibt alles.';
 
   @override
   String get kontoAbmeldenTitel => 'Abmelden?';
 
   @override
   String get kontoAbmeldenText =>
-      'Das Telefon meldet sich beim Server ab und löscht seine Kopie der Bibliothek samt aller geladenen Bilder. Noch wartende Änderungen und gespeicherte Konflikte gehen verloren. Was die Sicherung schon erledigt hat und wie sie eingestellt ist, merkt sich das Telefon für eine neue Anmeldung bei demselben Konto.';
+      'Das Gerät meldet sich beim Server ab und löscht seine Kopie der Bibliothek samt aller geladenen Bilder. Noch wartende Änderungen und gespeicherte Konflikte gehen verloren. Was die Sicherung schon erledigt hat und wie sie eingestellt ist, merkt sich das Gerät für eine neue Anmeldung bei demselben Konto.';
 
   @override
   String get geraetVorgabe => 'Telefon';
+
+  @override
+  String get geraetVorgabeTablet => 'Tablet';
 
   @override
   String get anmeldenTitel => 'Mit Server verbinden';
 
   @override
   String get anmeldenErklaerung =>
-      'Photo Vault auf dem Telefon zeigt die Bibliothek deines Photo-Vault-Servers – mit Zeitleiste, Suche, Alben, Personen und Karte, auch ohne Verbindung.';
+      'Die App zeigt die Bibliothek deines Photo-Vault-Servers – mit Zeitleiste, Suche, Alben, Personen und Karte, auch ohne Verbindung.';
 
   @override
   String get anmeldenAdresse => 'Adresse des Servers';
@@ -302,7 +305,7 @@ class AppTexteDe extends AppTexte {
   String get anmeldenPasswort => 'Passwort';
 
   @override
-  String get anmeldenGeraet => 'Name dieses Telefons';
+  String get anmeldenGeraet => 'Name dieses Geräts';
 
   @override
   String get anmeldenAnmelden => 'Anmelden';
@@ -352,7 +355,7 @@ class AppTexteDe extends AppTexte {
 
   @override
   String get anmeldenCodesText =>
-      'Jeder Code gilt einmal, wenn das Telefon mit der Authenticator-App fehlt. Jetzt sicher aufbewahren – sie werden nicht noch einmal gezeigt.';
+      'Jeder Code gilt einmal, wenn das Gerät mit der Authenticator-App fehlt. Jetzt sicher aufbewahren – sie werden nicht noch einmal gezeigt.';
 
   @override
   String get anmeldenLaedt => 'Die Bibliothek kommt vom Server …';
@@ -513,7 +516,7 @@ class AppTexteDe extends AppTexte {
   String get sicherungTitel => 'Kamerarolle sichern';
 
   @override
-  String get sicherungAn => 'Fotos vom Telefon sichern';
+  String get sicherungAn => 'Fotos vom Gerät sichern';
 
   @override
   String get sicherungAnHinweis =>
@@ -568,7 +571,7 @@ class AppTexteDe extends AppTexte {
 
   @override
   String get sicherungKeinZugriffHinweis =>
-      'In den Einstellungen des Telefons erlauben.';
+      'In den Einstellungen des Geräts erlauben.';
 
   @override
   String get sicherungEinstellungenOeffnen => 'Einstellungen';
@@ -705,7 +708,7 @@ class AppTexteDe extends AppTexte {
   String get auswahlTeilen => 'Teilen';
 
   @override
-  String get auswahlHerunterladen => 'Aufs Telefon';
+  String get auswahlHerunterladen => 'Aufs Gerät';
 
   @override
   String get auswahlPapierkorb => 'Papierkorb';
@@ -756,18 +759,18 @@ class AppTexteDe extends AppTexte {
     String _temp0 = intl.Intl.pluralLogic(
       n,
       locale: localeName,
-      other: '$n Aufnahmen auf dem Telefon gespeichert',
-      one: '1 Aufnahme auf dem Telefon gespeichert',
+      other: '$n Aufnahmen auf dem Gerät gespeichert',
+      one: '1 Aufnahme auf dem Gerät gespeichert',
     );
     return '$_temp0';
   }
 
   @override
   String get auswahlKeinZugriff =>
-      'Kein Zugriff auf die Fotomediathek – in den Einstellungen des Telefons erlauben.';
+      'Kein Zugriff auf die Fotomediathek – in den Einstellungen des Geräts erlauben.';
 
   @override
-  String get kontoZwischenspeicher => 'Zwischenspeicher auf dem Telefon';
+  String get kontoZwischenspeicher => 'Zwischenspeicher auf dem Gerät';
 
   @override
   String kontoZwischenspeicherStand(String belegt, String grenze) {
@@ -829,7 +832,7 @@ class AppTexteDe extends AppTexte {
 
   @override
   String get sicherungFreigebenHinweis =>
-      'Gesicherte Aufnahmen vom Telefon löschen – auf dem Server bleiben sie.';
+      'Gesicherte Aufnahmen vom Gerät löschen – auf dem Server bleiben sie.';
 
   @override
   String get sicherungFreigebenGesperrt =>
@@ -845,22 +848,22 @@ class AppTexteDe extends AppTexte {
 
   @override
   String get sicherungFreigebenNichts =>
-      'Nichts freizugeben: Was auf dem Server liegt, ist schon vom Telefon – oder noch nicht gesichert.';
+      'Nichts freizugeben: Was auf dem Server liegt, ist schon vom Gerät – oder noch nicht gesichert.';
 
   @override
   String sicherungFreigebenTitel(int n) {
     String _temp0 = intl.Intl.pluralLogic(
       n,
       locale: localeName,
-      other: '$n Aufnahmen vom Telefon löschen?',
-      one: '1 Aufnahme vom Telefon löschen?',
+      other: '$n Aufnahmen vom Gerät löschen?',
+      one: '1 Aufnahme vom Gerät löschen?',
     );
     return '$_temp0';
   }
 
   @override
   String get sicherungFreigebenText =>
-      'Nur Aufnahmen, die unverändert und sicher auf dem Server liegen. Das Telefon fragt gleich noch einmal nach.';
+      'Nur Aufnahmen, die unverändert und sicher auf dem Server liegen. Das Gerät fragt gleich noch einmal nach.';
 
   @override
   String get sicherungFreigebenLoeschen => 'Löschen';
@@ -870,8 +873,8 @@ class AppTexteDe extends AppTexte {
     String _temp0 = intl.Intl.pluralLogic(
       n,
       locale: localeName,
-      other: '$n Aufnahmen vom Telefon gelöscht',
-      one: '1 Aufnahme vom Telefon gelöscht',
+      other: '$n Aufnahmen vom Gerät gelöscht',
+      one: '1 Aufnahme vom Gerät gelöscht',
       zero: 'Nichts gelöscht',
     );
     return '$_temp0';
@@ -879,7 +882,7 @@ class AppTexteDe extends AppTexte {
 
   @override
   String get lokalNochNichtGesichert =>
-      'Nur auf dem Telefon – noch nicht auf dem Server';
+      'Nur auf dem Gerät – noch nicht auf dem Server';
 
   @override
   String get lokalJetztSichern => 'Jetzt sichern';
@@ -889,8 +892,8 @@ class AppTexteDe extends AppTexte {
     String _temp0 = intl.Intl.pluralLogic(
       n,
       locale: localeName,
-      other: '$n Aufnahmen nur auf dem Telefon',
-      one: '1 Aufnahme nur auf dem Telefon',
+      other: '$n Aufnahmen nur auf dem Gerät',
+      one: '1 Aufnahme nur auf dem Gerät',
     );
     return '$_temp0';
   }
@@ -1210,7 +1213,7 @@ class AppTexteDe extends AppTexte {
   String get einstSprache => 'Sprache dieser App';
 
   @override
-  String get einstSpracheHinweis => 'Gilt nur auf diesem Telefon.';
+  String get einstSpracheHinweis => 'Gilt nur auf diesem Gerät.';
 
   @override
   String get einstAutomatisch => 'Automatisch';
@@ -1265,6 +1268,13 @@ class AppTexteDe extends AppTexte {
   @override
   String get einstUebersetzenText =>
       'Sucht auf Deutsch und Englisch gleichzeitig und führt Schlagwörter in beiden Sprachen.';
+
+  @override
+  String get einstBeschreibungenDeutsch => 'Bildbeschreibungen auf Deutsch';
+
+  @override
+  String get einstBeschreibungenDeutschText =>
+      'Die automatische Bildbeschreibung entsteht auf Englisch. Eingeschaltet übersetzt der Server sie zusätzlich ins Deutsche, auch die schon vorhandenen. Die Suche findet beide.';
 
   @override
   String get einstSchuetzen => 'Private Metadaten schützen';
@@ -1461,7 +1471,7 @@ class AppTexteDe extends AppTexte {
 
   @override
   String get entwVorschauQuelle =>
-      'Rohformat oder HEIC: Das Telefon rechnet aus der Vorschau (höchstens 2048 Pixel). In voller Grösse entwickelt der Rechner.';
+      'Rohformat oder HEIC: Das Gerät rechnet aus der Vorschau (höchstens 2048 Pixel). In voller Grösse entwickelt der Rechner.';
 
   @override
   String get entwVomRechner =>
@@ -1495,7 +1505,7 @@ class AppTexteDe extends AppTexte {
   String get eigenGeraete => 'Geräte';
 
   @override
-  String get eigenDiesesTelefon => '(dieses Telefon)';
+  String get eigenDiesesTelefon => '(dieses Gerät)';
 
   @override
   String eigenZuletzt(String datum) {
@@ -2117,7 +2127,7 @@ class AppTexteDe extends AppTexte {
 
   @override
   String get gelaendeNurUeberServer =>
-      'Am Telefon kommen Karten nur über den Server. Höhendaten, Luftbild und manche Kartenarten liefert er nicht – davon ist nur zu sehen, was schon auf dem Telefon liegt.';
+      'Auf diesem Gerät kommen Karten nur über den Server. Höhendaten, Luftbild und manche Kartenarten liefert er nicht – davon ist nur zu sehen, was schon auf dem Gerät liegt.';
 
   @override
   String get bibRueckblick => 'Rückblick';
@@ -2816,64 +2826,64 @@ class AppTexteDe extends AppTexte {
 
   @override
   String get einstSicherungText =>
-      'Neue Fotos und Videos dieses Telefons gehen von selbst zum Server. Gilt nur für dieses Telefon.';
+      'Neue Fotos und Videos dieses Geräts gehen von selbst zum Server. Gilt nur für dieses Gerät.';
 
   @override
   String loeschenAuchTelefon(int n) {
     String _temp0 = intl.Intl.pluralLogic(
       n,
       locale: localeName,
-      other: '$n davon auch aus der Fotomediathek dieses Telefons löschen',
-      one: 'Auch aus der Fotomediathek dieses Telefons löschen',
+      other: '$n davon auch aus der Fotomediathek dieses Geräts löschen',
+      one: 'Auch aus der Fotomediathek dieses Geräts löschen',
     );
     return '$_temp0';
   }
 
   @override
   String get loeschenAuchTelefonHinweis =>
-      'Das Telefon fragt gleich selbst noch einmal nach.';
+      'Das Gerät fragt gleich selbst noch einmal nach.';
 
   @override
   String get loeschenAuchTelefonHinweisIos =>
-      'Das iPhone fragt gleich selbst noch einmal nach. In Fotos liegen sie danach 30 Tage unter „Zuletzt gelöscht“.';
+      'Das Gerät fragt gleich selbst noch einmal nach. In Fotos liegen sie danach 30 Tage unter „Zuletzt gelöscht“.';
 
   @override
   String vomTelefonGeloescht(int n) {
     String _temp0 = intl.Intl.pluralLogic(
       n,
       locale: localeName,
-      other: '$n Aufnahmen auch vom Telefon gelöscht',
-      one: '1 Aufnahme auch vom Telefon gelöscht',
-      zero: 'Vom Telefon nichts gelöscht',
+      other: '$n Aufnahmen auch vom Gerät gelöscht',
+      one: '1 Aufnahme auch vom Gerät gelöscht',
+      zero: 'Vom Gerät nichts gelöscht',
     );
     return '$_temp0';
   }
 
   @override
-  String get sicherungVomTelefon => 'Beim Löschen auch vom Telefon löschen';
+  String get sicherungVomTelefon => 'Beim Löschen auch vom Gerät löschen';
 
   @override
   String get sicherungVomTelefonHinweis =>
-      'Für Fotos, die dieses Telefon gesichert hat. Die Rückfrage beim Löschen zeigt das Häkchen so voreingestellt.';
+      'Für Fotos, die dieses Gerät gesichert hat. Die Rückfrage beim Löschen zeigt das Häkchen so voreingestellt.';
 
   @override
   String get sicherungPapierkorbTelefon =>
-      'Gelöschtes auch vom Telefon entfernen';
+      'Gelöschtes auch vom Gerät entfernen';
 
   @override
   String get sicherungPapierkorbTelefonHinweis =>
-      'Was in Photo Vault im Papierkorb liegt – auch auf einem anderen Gerät gelöscht – aus der Fotomediathek dieses Telefons löschen.';
+      'Was in Photo Vault im Papierkorb liegt – auch auf einem anderen Gerät gelöscht – aus der Fotomediathek dieses Geräts löschen.';
 
   @override
   String get sicherungPapierkorbTelefonNichts =>
-      'Nichts zu entfernen: Kein Foto aus dem Papierkorb liegt noch auf dem Telefon.';
+      'Nichts zu entfernen: Kein Foto aus dem Papierkorb liegt noch auf dem Gerät.';
 
   @override
   String get sicherungPapierkorbTelefonText =>
-      'Diese Aufnahmen liegen in Photo Vault im Papierkorb. Das Telefon fragt gleich noch einmal nach.';
+      'Diese Aufnahmen liegen in Photo Vault im Papierkorb. Das Gerät fragt gleich noch einmal nach.';
 
   @override
-  String get lokalVomTelefonLoeschen => 'Vom Telefon löschen';
+  String get lokalVomTelefonLoeschen => 'Vom Gerät löschen';
 
   @override
   String get teilenOriginal => 'Original';
@@ -2901,7 +2911,7 @@ class AppTexteDe extends AppTexte {
   String get teilenWandelt => 'Die Fotos werden als JPEG geholt …';
 
   @override
-  String get albumOfflineSpeichern => 'Auf diesem Telefon offline behalten';
+  String get albumOfflineSpeichern => 'Auf diesem Gerät offline behalten';
 
   @override
   String get albumOfflineAufheben => 'Nicht mehr offline behalten';
@@ -2919,11 +2929,11 @@ class AppTexteDe extends AppTexte {
 
   @override
   String get albumOfflineEntfernt =>
-      'Das Album wird nicht mehr dauerhaft auf diesem Telefon behalten.';
+      'Das Album wird nicht mehr dauerhaft auf diesem Gerät behalten.';
 
   @override
   String get albumOfflineFehler =>
-      'Noch nicht vollständig geladen. Das Telefon setzt den Download fort, sobald der Server erreichbar ist.';
+      'Noch nicht vollständig geladen. Das Gerät setzt den Download fort, sobald der Server erreichbar ist.';
 
   @override
   String get eigenOidcTitel => 'Anmeldung über den Anbieter';
@@ -2994,7 +3004,7 @@ class AppTexteDe extends AppTexte {
 
   @override
   String albumOfflineBelegt(String groesse) {
-    return 'Offline auf diesem Telefon · $groesse · Neues kommt nur im WLAN nach';
+    return 'Offline auf diesem Gerät · $groesse · Neues kommt nur im WLAN nach';
   }
 
   @override
@@ -3273,7 +3283,7 @@ class AppTexteDe extends AppTexte {
 
   @override
   String kontoLoeschenText(String name, int tage) {
-    return 'Dein Konto „$name“ wird sofort gelöscht, und alle seine Geräte werden abgemeldet. Deine Fotos, Videos und Angaben auf dem Server legt Photo Vault noch $tage Tage beiseite – so lange kann der Verwalter des Servers sie sichern – und löscht sie danach endgültig. Die Aufnahmen in der Fotomediathek dieses Telefons bleiben, wo sie sind.';
+    return 'Dein Konto „$name“ wird sofort gelöscht, und alle seine Geräte werden abgemeldet. Deine Fotos, Videos und Angaben auf dem Server legt Photo Vault noch $tage Tage beiseite – so lange kann der Verwalter des Servers sie sichern – und löscht sie danach endgültig. Die Aufnahmen in der Fotomediathek dieses Geräts bleiben, wo sie sind.';
   }
 
   @override
