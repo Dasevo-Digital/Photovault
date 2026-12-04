@@ -75,6 +75,12 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="3.80.0" date="2026-12-04">
+      <description>
+        <p>The desktop app can now delete your account on your own Photo Vault server (Settings → Server → My account → Delete account). The server removes the account at once and deletes its library after 30 days; the copy on this computer stays as a local library, as after disconnecting.</p>
+        <p>The Mac app can now also be built for the Mac App Store. Library format 104 and server format 15 are unchanged; the server is unchanged from 3.79.0.</p>
+      </description>
+    </release>
     <release version="3.79.0" date="2026-12-04">
       <description>
         <p>This version concerns the web interface of the server: before uploading in the browser, a preview now shows which rules and camera presets will apply to each new file, as the desktop app does before an import. Files can be deselected there. Afterwards a receipt lists per file what happened and which rules applied, and can be saved as CSV. The desktop app works as in 3.78.0.</p>
