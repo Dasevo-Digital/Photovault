@@ -473,11 +473,8 @@ void main() {
   });
 
   test('Beilage: XMP aus dem Browser gelesen wie beim Import (#524)', () async {
-    Future<Response> frage(Object? xmp) => frag(
-      'POST',
-      '/api/v1/beilage',
-      inhalt: jsonEncode({'xmp': xmp}),
-    );
+    Future<Response> frage(Object? xmp) =>
+        frag('POST', '/api/v1/beilage', inhalt: jsonEncode({'xmp': xmp}));
     const xmp = '''<x:xmpmeta xmlns:x="adobe:ns:meta/">
 <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
 <rdf:Description xmlns:xmp="http://ns.adobe.com/xap/1.0/"
@@ -503,10 +500,7 @@ void main() {
     expect(kaputt['angaben'], isNull);
 
     expect((await frage(null)).statusCode, 400);
-    expect(
-      (await frage('x' * (2 * 1024 * 1024 + 1))).statusCode,
-      400,
-    );
+    expect((await frage('x' * (2 * 1024 * 1024 + 1))).statusCode, 400);
     final ohne = await frag(
       'POST',
       '/api/v1/beilage',

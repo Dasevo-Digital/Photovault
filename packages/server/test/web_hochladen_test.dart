@@ -82,7 +82,10 @@ void main() {
     final darktable = funktion(hochladen, 'hlDarktable');
     expect(darktable, contains('/api/v1/darktable/'));
     expect(darktable, contains("method: 'PUT'"));
-    expect(darktable, contains('if (r.status === 501) hl.ohneDarktable = true;'));
+    expect(
+      darktable,
+      contains('if (r.status === 501) hl.ohneDarktable = true;'),
+    );
   });
 
   test('ein entpackter Takeout-Ordner nach den Regeln des Umzugs', () {
@@ -91,11 +94,20 @@ void main() {
       '../../lib/services/umzugsquelle.dart',
     ).readAsStringSync();
     expect(umzug, contains(r"RegExp(r'(\.supplemental-metadata)?\.json$'"));
-    expect(umzug, contains("p.basename(pfad).toLowerCase() == 'metadata.json'"));
+    expect(
+      umzug,
+      contains("p.basename(pfad).toLowerCase() == 'metadata.json'"),
+    );
     expect(umzug, contains('sekunden.abs() > 253402300799'));
-    expect(umzug, contains("throw const FormatException('pv_umzug_mehrdeutig')"));
+    expect(
+      umzug,
+      contains("throw const FormatException('pv_umzug_mehrdeutig')"),
+    );
     final sammeln = funktion(hochladen, 'hlSammle');
-    expect(sammeln, contains(r"replace(/(\.supplemental-metadata)?\.json$/, '')"));
+    expect(
+      sammeln,
+      contains(r"replace(/(\.supplemental-metadata)?\.json$/, '')"),
+    );
     final rest = funktion(hochladen, 'hlTakeoutRest');
     expect(rest, contains("=== 'metadata.json'"));
     expect(rest, contains('titel.length <= 200'));
@@ -162,8 +174,14 @@ void main() {
     final dialog = funktion(app, 'zeigeAlbumDialog');
     expect(dialog, contains('albumZiel = Array.isArray(ids) ? ids : null;'));
     expect(app, contains('const ziel = albumZiel || gewaehlte().map('));
-    expect(app, contains("await befehl('albumFuellen', { albumId, ids: ziel });"));
-    expect(app, contains("case 'hochgeladen': await zeigeHochgeladen(); break;"));
+    expect(
+      app,
+      contains("await befehl('albumFuellen', { albumId, ids: ziel });"),
+    );
+    expect(
+      app,
+      contains("case 'hochgeladen': await zeigeHochgeladen(); break;"),
+    );
     expect(
       funktion(hochladen, 'zeigeHochgeladen'),
       contains("'/api/v1/aufnahmen/liste'"),
@@ -175,9 +193,7 @@ void main() {
       expect(index, contains('id="${m[1]}"'), reason: m[1]);
     }
     final texteImSkript = {
-      for (final m in RegExp(
-        r"(?<![\w.$])t\('([^']+)'",
-      ).allMatches(hochladen))
+      for (final m in RegExp(r"(?<![\w.$])t\('([^']+)'").allMatches(hochladen))
         m[1]!,
     };
     expect(texteImSkript, contains('Prüft, was schon da ist … {i} von {n}'));
