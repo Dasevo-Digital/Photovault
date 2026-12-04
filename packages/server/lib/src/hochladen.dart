@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:kern/services/beilagenangaben.dart';
@@ -459,10 +460,20 @@ class Hochladen {
     } finally {
       _importierend.remove(id);
     }
+    // Was die Regeln taten (#528), kodiert wie Pv-Fehler. Nur, wenn es
+    // klein bleibt: Ein Reverse Proxy nimmt von der Antwort nur wenige
+    // Kilobyte Kopf (nginx: 4 oder 8 KB) und meldete sonst 502. Fehlt die
+    // Zeile, steht es im Stand (GET).
+    final regeln = switch (ergebnis['regeln']) {
+      final Map<String, Object?> r => Uri.encodeComponent(jsonEncode(r)),
+      _ => null,
+    };
     return Response(
       204,
       headers: {
         ...kopf,
+        if (regeln != null && regeln.length <= regelkopfHoechstens)
+          'pv-regeln': regeln,
         'pv-ausgang': ergebnis['ausgang']! as String,
         if (ergebnis['aufnahme'] != null)
           'pv-aufnahme': ergebnis['aufnahme']! as String,
@@ -601,8 +612,24 @@ class Hochladen {
       'aufnahme': aufnahme,
       'fehler': r.error,
       if (r.voruebergehend) 'voruebergehend': true,
+      // Was die Regeln dem neuen Foto gaben – für den Beleg im Browser
+      // (#528). Nur mit Plan: Ohne ihn greifen die Regeln erst in der
+      // Nachbearbeitung, und was sie taten, steht nirgends.
+      if (r.outcome == ImportOutcome.imported && eintrag != null)
+        'regeln': regelbeleg(eintrag),
     };
   }
+
+  /// Was die Regeln und Kameravorgaben für [e] tun – im Plan vorher wie im
+  /// Ergebnis danach (#528).
+  static Map<String, Object?> regelbeleg(ImportPlanEintrag e) => {
+    'regeln': e.regeln,
+    'vorgabe': ?e.vorgabe,
+    'alben': e.alben,
+    'tags': e.tags,
+    'favorit': e.favorit,
+    'ohneZiel': e.regelnOhneZiel,
+  };
 
   /// Ein Standbild aus einem Video trägt Zeit, Ort und Kamera des Videos
   /// (#302): Es selbst hat keine Angaben und stünde sonst beim heutigen Tag.
@@ -709,6 +736,114 @@ class Hochladen {
   /// schreibt nur das Anlegen und der Abschluss. Eine Sicherung, die ein
   /// grosses Video über Tage in Hintergrundläufen fortsetzt, wäre sonst
   /// eine Woche nach dem Anlegen mitten im Hochladen verworfen worden.
+  /// Höchstens so lang ist die Kopfzeile `Pv-Regeln`.
+  static const regelkopfHoechstens = 1024;
+
+  /// Je Anfrage an [plane] höchstens so viele Dateien, Stücke je Datei und
+  /// Bytes in allen Stücken. Der Körper ist JSON mit Base64 und darf 8 MB
+  /// nicht überschreiten (Abgleichsgrenzen.stapelBytes).
+  static const planDateien = 100;
+  static const planStuecke = 16;
+  static const planBytes = 5 * 1024 * 1024;
+
+  /// Wie es um die Regeln steht, bevor der Browser hochlädt (#528): Der
+  /// [ImportPlan.regelstand], den ein Upload mitträgt, und ob es Regeln und
+  /// Kameravorgaben gibt, die beim Import greifen können. Gibt es keine,
+  /// braucht es keine Vorschau.
+  Future<Map<String, Object?>> planstand() async {
+    final b = bibliothek!;
+    final regeln = await b.db.allAutomationRules();
+    return {
+      'regelstand': await ImportPlanDienst(
+        b.db,
+        b.importe,
+      ).aktuellerRegelstand(),
+      'regeln': regeln.where((r) => r.triggerType != 'aiTag').length,
+      'vorgaben': (await b.db.select(b.db.cameraPresets).get()).length,
+      'spaetereRegeln': regeln.where((r) => r.triggerType == 'aiTag').length,
+    };
+  }
+
+  /// Was der Import mit Dateien täte, die noch nicht hochgeladen sind
+  /// (#528) – derselbe [ImportPlanDienst] wie in der Rechner-App.
+  ///
+  /// Der Browser liest keine Aufnahmedaten. Er schickt je Datei Name,
+  /// Grösse, Änderungszeit, Prüfsumme und Auszüge: Anfang und Ende, bei
+  /// Videos den `moov`-Kasten. Hier entsteht daraus eine Datei in voller
+  /// Grösse, deren Rest Lücken sind (auf Linux ohne Platz zu belegen), und
+  /// die gewohnten Leser finden darin, was sie suchen. Fehlt ihnen etwas,
+  /// steht ein geschätztes Datum im Plan; was beim Import wirklich greift,
+  /// meldet dann das Ergebnis (`regeln`).
+  ///
+  /// Wirft [FormatException] `pv_import_regeln_geaendert`, wenn sich die
+  /// Regeln während der Prüfung ändern.
+  Future<Map<String, Object?>> plane(List<Auszug> dateien) async {
+    final b = bibliothek!;
+    final ordner = Directory(p.join(eingang.path, const Uuid().v4()));
+    await ordner.create(recursive: true);
+    try {
+      // Je Datei ihr Pfad – `null`, wenn sie sich nicht anlegen liess, etwa
+      // über 4 GB auf FAT32 oder ohne Platz auf einem Dateisystem ohne
+      // Lücken. Dann ist nur diese Datei nicht prüfbar, nicht alle.
+      final pfade = <String?>[];
+      final summen = <String, String>{};
+      for (var i = 0; i < dateien.length; i++) {
+        final d = dateien[i];
+        final datei = File(p.join(ordner.path, '$i', d.name));
+        try {
+          await datei.parent.create();
+          final raf = await datei.open(mode: FileMode.write);
+          try {
+            await raf.truncate(d.groesse);
+            for (final (ab, bytes) in d.stuecke) {
+              await raf.setPosition(ab);
+              await raf.writeFrom(bytes);
+            }
+          } finally {
+            await raf.close();
+          }
+          if (d.geaendert case final zeit?) await datei.setLastModified(zeit);
+        } on FileSystemException catch (e) {
+          protokoll('Plan für ${d.name} nicht möglich: ${e.message}');
+          pfade.add(null);
+          try {
+            await datei.delete();
+          } on FileSystemException {
+            // Dann räumt das finally den Ordner.
+          }
+          continue;
+        }
+        pfade.add(datei.path);
+        if (d.sha256 case final s?) summen[datei.path] = s;
+      }
+      final plan = await ImportPlanDienst(
+        b.db,
+        b.importe,
+      ).erstelle(pfade.nonNulls.toList(), pruefsummen: summen);
+      final nachPfad = plan.nachPfad;
+      return {
+        'regelstand': plan.regelstand,
+        'spaetereRegeln': plan.spaetereRegeln,
+        'dateien': [
+          for (final pfad in pfade)
+            if (nachPfad[pfad] case final e?)
+              {
+                'art': e.art.name,
+                if (e.angaben case final a?) ...{
+                  'datum': a.datum.toIso8601String(),
+                  'geschaetzt': a.datumGeschaetzt,
+                },
+                ...regelbeleg(e),
+              }
+            else
+              {'art': ImportPlanArt.fehler.name},
+        ],
+      };
+    } finally {
+      await ordner.delete(recursive: true);
+    }
+  }
+
   Future<int> raeumeAuf({Duration alter = const Duration(days: 7)}) async {
     if (!await eingang.exists()) return 0;
     var weg = 0;
@@ -753,5 +888,72 @@ class Hochladen {
       }
     }
     return aus;
+  }
+}
+
+/// Eine Datei, die erst noch hochgeladen wird, in Auszügen – für
+/// [Hochladen.plane] (#528).
+class Auszug {
+  const Auszug({
+    required this.name,
+    required this.groesse,
+    this.geaendert,
+    this.sha256,
+    this.stuecke = const [],
+  });
+
+  final String name;
+  final int groesse;
+  final DateTime? geaendert;
+  final String? sha256;
+
+  /// Ab welcher Stelle welche Bytes.
+  final List<(int, Uint8List)> stuecke;
+
+  int get bytes => stuecke.fold(0, (n, s) => n + s.$2.length);
+
+  /// Aus der Anfrage: `{name, groesse, geaendert?, sha256?, stuecke: [[ab,
+  /// base64], …]}`. `null`, wenn etwas nicht taugt – ein Stück ausserhalb
+  /// der Datei, ein Name mit Pfad, eine Grösse über [hoechstens].
+  static Auszug? ausJson(Object? j, {required int hoechstens}) {
+    if (j is! Map) return null;
+    final name = j['name'], groesse = j['groesse'], summe = j['sha256'];
+    final roh = j['stuecke'] ?? const <Object?>[];
+    if (name is! String ||
+        name.isEmpty ||
+        utf8.encode(name).length > 255 ||
+        p.basename(name) != name ||
+        name == '.' ||
+        name == '..' ||
+        name.contains('\u0000')) {
+      return null;
+    }
+    if (groesse is! int || groesse < 0 || groesse > hoechstens) return null;
+    if (summe != null &&
+        (summe is! String || !RegExp(r'^[0-9a-f]{64}$').hasMatch(summe))) {
+      return null;
+    }
+    if (roh is! List || roh.length > Hochladen.planStuecke) return null;
+    final stuecke = <(int, Uint8List)>[];
+    for (final s in roh) {
+      if (s is! List || s.length != 2) return null;
+      final ab = s[0], text = s[1];
+      if (ab is! int || text is! String || ab < 0) return null;
+      final Uint8List bytes;
+      try {
+        bytes = base64.decode(text);
+      } on FormatException {
+        return null;
+      }
+      if (ab + bytes.length > groesse) return null;
+      stuecke.add((ab, bytes));
+    }
+    return Auszug(
+      name: name,
+      groesse: groesse,
+      geaendert: zeitpunktAus(j['geaendert']),
+      sha256: summe as String?,
+      stuecke: stuecke,
+    );
   }
 }

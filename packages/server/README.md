@@ -477,6 +477,19 @@ was danach noch scheitert, lädt „Erneut versuchen“ gezielt neu. „Jetzt
 ansehen“ zeigt die Fotos des Laufs (`#/hochgeladen`), „In ein Album legen …“
 legt sie zusammen ab.
 
+Hat das Konto Regeln oder Kameravorgaben, zeigt der Browser vor dem
+Hochladen, was sie mit jeder neuen Datei tun werden (Issue #528). Er liest
+dafür keine Aufnahmedaten selbst, sondern schickt Auszüge – Anfang und Ende
+jeder Datei, bei MP4, MOV und HEIC die Boxen `moov` und `meta` – an
+`/api/v1/importplan`. Der Server legt daraus eine Datei der vollen Länge an
+(die Lücken bleiben leer) und rechnet mit denselben Lesern denselben Plan
+wie die Rechner-App. Welche Dateien hochgehen, lässt sich dort abwählen. Der
+Upload trägt den Regelstand des Plans; hat sich eine Regel inzwischen
+geändert, lehnt der Server ab (`pv_import_regeln_geaendert`) und der Browser
+fragt neu. Danach zeigt „Beleg“ je Datei, was geschah und welche Regeln
+gegriffen haben, auch als CSV. In der Fotokammer und ohne Regeln geht das
+Hochladen ohne Vorschau.
+
 **Tastenkürzel** wie am Rechner: Pfeiltasten bewegen einen Rahmen durchs
 Raster (mit Umschalt wächst die Auswahl), ⏎ öffnet, F setzt Favoriten,
 0–5 Sterne, 6–9 Farbmarken, Entf legt in den Papierkorb; im Betrachter
@@ -797,6 +810,8 @@ Ohne Token gehen nur `zustand` und die Wege der Anmeldung.
 | `GET /aufnahmen/<id>/voll` | das Foto in voller Auflösung für den Betrachter: JPEG, PNG, WebP und GIF unverändert, HEIC, RAW und DNG als JPEG in Originalgrösse ohne Angaben, einmal gewandelt und neben der Bibliothek aufgehoben (höchstens 2 GB, `vollbild/`); 422, wenn es sich nicht wandeln lässt (Issue #256) |
 | `POST /pruefsummen` | `{pruefsummen: [SHA-256 …]}` → `{vorhanden: {pruefsumme: kennung}}` – was schon da ist (Sicherung der Kamerarolle, Hochladen im Browser) |
 | `POST /beilage` | `{xmp}` (höchstens 2 MB) → `{angaben, darktable}`: eine XMP-Beilage, gelesen wie beim Import am Rechner; `angaben` ist der Text für das Feld `xmp` der Upload-Metadaten (oder `null`), `darktable`, ob eine darktable-Bearbeitung darin steht (`funktionen.beilage`, Issue #524) |
+| `GET /importplan` | `{regelstand, regeln, vorgaben, spaetereRegeln}` – der Stand der Import-Regeln: Mit `regeln` oder `vorgaben` > 0 lohnt eine Vorschau (`funktionen.planvorschau`, Issue #528) |
+| `POST /importplan` | `{dateien: [{name, groesse, geaendert?, sha256?, stuecke?: [[ab, base64] …]}]}` (höchstens 100 Dateien, je 16 Stücke, zusammen 5 MB) → `{regelstand, spaetereRegeln, dateien: [{art, datum?, geschaetzt?, regeln?, vorgabe?, alben?, tags?, favorit?, ohneZiel?}]}` – der Import-Plan aus Auszügen, wie die Rechner-App ihn zeigt; `art` ist `neu`, `vorhanden`, `doppelt`, `format`, `beilage` oder `fehler`. 400 bei unbrauchbaren Angaben, 413 bei zu grossen Auszügen, 409 `pv_import_regeln_geaendert`, wenn sich die Regeln während der Prüfung ändern |
 | `PUT /sofort?name=…&geaendert=…` | eine ganze Datei als Körper, in einer Anfrage: so schickt iOS Fotos im Hintergrund, wenn die Handy-App nicht läuft (`funktionen.sofort`). → 201 `{ausgang, aufnahme}`, auch für eine Dublette; 422, wenn der Import scheitert |
 | `POST /suche/text` | `{text}` → `{vektor, text}` – Suchtext für die Bildsuche eingebettet; 404 ohne Modell |
 | `GET /karte/<stil>/<z>/<x>/<y>.png` | eine Kartenkachel, beim Anbieter geholt und vorgehalten (`funktionen.karte`, Issue #180): `osm` bis Stufe 19, `topo` (OpenTopoMap) bis 17; alles andere 404. `cache-control: private, max-age=…` mit der verbleibenden Haltbarkeit (mindestens sieben Tage ab dem Abruf); 502, wenn der Anbieter nicht antwortet und keine ältere Kopie da ist |
@@ -835,7 +850,13 @@ Beim Hochladen gehören zu `Upload-Metadata` `filename` und `geaendert`
 (Änderungszeit der Datei in Millisekunden – der letzte Anhalt fürs Datum,
 wenn die Datei keines trägt). Die Antwort auf das letzte Stück trägt
 `Pv-Ausgang` und `Pv-Aufnahme`, bei `failed` ausserdem `Pv-Fehler` (der
-Grund, URL-kodiert). Die App versucht einen Upload nach 408, 425, 429,
+Grund, URL-kodiert). Mit `regelstand` (aus `/api/v1/importplan`) in den
+Metadaten rechnet der Server den Plan für die ganze Datei und wendet ihn an;
+stimmt der Stand nicht mehr, scheitert der Upload mit
+`pv_import_regeln_geaendert`. Die Antwort trägt dann `Pv-Regeln`
+(URL-kodiertes JSON: `regeln`, `vorgabe`, `alben`, `tags`, `favorit`,
+`ohneZiel`), dasselbe steht in `ergebnis.regeln` des Upload-Stands; ist es zu
+lang für einen Kopf, steht es nur dort. Die App versucht einen Upload nach 408, 425, 429,
 500, 502, 503, 504 oder ohne Verbindung bis zu fünfmal neu und macht dort
 weiter, wo der Server steht.
 

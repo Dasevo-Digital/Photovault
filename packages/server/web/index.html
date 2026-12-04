@@ -538,8 +538,34 @@
     <button id="hochladen-ansehen" type="button" hidden>Jetzt ansehen</button>
     <button id="hochladen-album" type="button" hidden>In ein Album legen …</button>
     <button id="hochladen-kammer" type="button" hidden>Zur Fotokammer</button>
+    <button id="hochladen-beleg" type="button" hidden>Beleg</button>
   </div>
 </div>
+<!-- Vor dem Hochladen: was die Regeln mit jeder neuen Datei tun werden,
+     wie „Import prüfen“ in der Rechner-App (#528). -->
+<dialog id="hlplan-dialog">
+  <h3>Hochladen prüfen</h3>
+  <p class="klein">Diese Regeln und Kameravorgaben greifen beim Import. Was nicht ausgewählt ist, bleibt liegen.</p>
+  <p id="hlplan-bilanz"></p>
+  <p id="hlplan-spaeter" class="klein" hidden></p>
+  <label class="zeile"><input id="hlplan-nur" type="checkbox"> Nur Dateien, für die eine Regel greift</label>
+  <ul id="hlplan-liste" class="hl-liste"></ul>
+  <menu>
+    <button type="button" id="hlplan-abbrechen">Abbrechen</button>
+    <button type="button" id="hlplan-los">Hochladen</button>
+  </menu>
+</dialog>
+<!-- Danach: je Datei, was geschah und welche Regeln gegriffen haben (#528). -->
+<dialog id="hlbeleg-dialog">
+  <h3>Beleg</h3>
+  <p id="hlbeleg-bilanz" class="klein"></p>
+  <label class="zeile"><input id="hlbeleg-nur" type="checkbox"> Nur Dateien, für die eine Regel gegriffen hat</label>
+  <ul id="hlbeleg-liste" class="hl-liste"></ul>
+  <menu>
+    <button type="button" id="hlbeleg-laden">Als CSV herunterladen</button>
+    <button type="button" id="hlbeleg-zu">Schliessen</button>
+  </menu>
+</dialog>
 <div id="ablage" hidden><p>Dateien oder Ordner hier ablegen zum Hochladen</p></div>
 <div id="kammer-gross" hidden>
   <div class="kammer-gross-kopf">

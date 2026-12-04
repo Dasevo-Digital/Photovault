@@ -29,6 +29,7 @@ class ImportPlanEintrag {
     this.regelnOhneZiel = const [],
     this.beilage,
     this.beilageZu,
+    this.vorgabe,
   });
   final String pfad;
   final ImportPlanArt art;
@@ -48,6 +49,11 @@ class ImportPlanEintrag {
   /// allgemein, dass „eine Regel“ auf ein fehlendes Ziel verweist.
   final List<String> regelnOhneZiel;
   final Beilagenangaben? beilage;
+
+  /// Die Kameravorgabe, die zutrifft („Hersteller Modell“) – für den Beleg
+  /// nach dem Hochladen im Browser (#528). Ihre Alben, Schlagwörter und der
+  /// Favorit stehen schon in [alben], [tags] und [favorit].
+  final String? vorgabe;
   ImportPlanEintrag mitBeilage(Beilagenangaben? wert) => ImportPlanEintrag(
     pfad: pfad,
     art: art,
@@ -61,6 +67,7 @@ class ImportPlanEintrag {
     regelnOhneZiel: regelnOhneZiel,
     beilage: wert,
     beilageZu: beilageZu,
+    vorgabe: vorgabe,
   );
 }
 
@@ -233,10 +240,13 @@ class ImportPlanDienst {
     if (eintrag.favorit) await db.fuehreAus(FavoritSetzen([id], true));
   }
 
+  /// [pruefsummen]: je Pfad die schon bekannte SHA-256 (siehe
+  /// [ImportService.untersucheDatei]).
   Future<ImportPlan> erstelle(
     List<String> dateien, {
     bool Function()? abgebrochen,
     void Function(int fertig, int gesamt)? fortschritt,
+    Map<String, String>? pruefsummen,
   }) async {
     final stand = await aktuellerRegelstand();
     final regeln = await db.allAutomationRules();
@@ -274,7 +284,10 @@ class ImportPlanDienst {
         );
       } else {
         try {
-          final a = await importe.untersucheDatei(pfad);
+          final a = await importe.untersucheDatei(
+            pfad,
+            pruefsumme: pruefsummen?[pfad],
+          );
           final art = vorhandeneHashes.contains(a.pruefsumme)
               ? ImportPlanArt.vorhanden
               : !gesehen.add(a.pruefsumme)
@@ -285,6 +298,7 @@ class ImportPlanDienst {
               treffen = <String>[],
               ohneZiel = <String>[];
           var favorit = false;
+          String? vorgabe;
           void aktion(
             String name,
             String? album,
@@ -310,8 +324,9 @@ class ImportPlanDienst {
                         k.cameraModel == a.modell,
                   )
                   .take(1)) {
+            vorgabe = '${k.cameraMake} ${k.cameraModel}';
             aktion(
-              '${k.cameraMake} ${k.cameraModel}',
+              vorgabe,
               k.targetAlbumId,
               k.autoFavorite,
               kameraTags[k.id] ?? [],
@@ -352,6 +367,7 @@ class ImportPlanDienst {
                   if (tags[id] != null) tags[id]!,
               ],
               regelnOhneZiel: ohneZiel,
+              vorgabe: vorgabe,
             ),
           );
         } on Object {

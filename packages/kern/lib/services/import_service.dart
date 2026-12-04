@@ -623,7 +623,14 @@ class ImportService {
   }
 
   /// Liest eine Quelle ohne Kopie, Datenbankeintrag oder Nachbearbeitung.
-  Future<ImportDateiangaben> untersucheDatei(String filePath) async {
+  /// [pruefsumme]: schon bekannt – dann liest die Prüfung die Datei nicht
+  /// ganz. So plant der Server aus Auszügen, die der Browser schickt
+  /// (#528): Die Summe hat der Browser über die ganze Datei gerechnet,
+  /// hier liegt nur eine Datei mit Lücken.
+  Future<ImportDateiangaben> untersucheDatei(
+    String filePath, {
+    String? pruefsumme,
+  }) async {
     if (!isSupported(filePath)) throw const FormatException('pv_import_format');
     final datei = File(filePath);
     final vor = await datei.stat();
@@ -634,7 +641,8 @@ class ImportService {
     final istBild =
         _imageExtensions.contains(ext) ||
         await inhaltskennung(datei, null) != null;
-    final checksum = (await sha256.bind(datei.openRead()).first).toString();
+    final checksum =
+        pruefsumme ?? (await sha256.bind(datei.openRead()).first).toString();
     final a = await _leseImportAngaben(datei, ext, istBild);
     final nach = await datei.stat();
     if (vor.size != nach.size ||

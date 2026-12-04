@@ -55,6 +55,7 @@ import 'absender.dart';
 import 'anmeldung_api.dart';
 import 'bibliothek.dart';
 import 'bibliotheken.dart';
+import 'hochladen.dart' show Auszug, Hochladen;
 import 'dateiantwort.dart';
 import 'fassung.dart';
 import 'freigabe_api.dart';
@@ -315,6 +316,8 @@ Handler baueApi({
     ..get('/api/v1/serien/<id>', api.serie)
     ..post('/api/v1/pruefsummen', api.pruefsummen)
     ..post('/api/v1/beilage', api.beilage)
+    ..get('/api/v1/importplan', api.planstand)
+    ..post('/api/v1/importplan', api.importplan)
     ..post('/api/v1/befehle', abgleich.befehle)
     ..get('/api/v1/abgleich/stand', abgleich.stand)
     ..get('/api/v1/abgleich/aenderungen', abgleich.aenderungen)
@@ -923,6 +926,8 @@ class _Api {
           'darktable': darktable.da ? 1 : 0,
           // XMP-Beilagen beim Hochladen aus dem Browser lesen (#524).
           'beilage': 1,
+          // Plan vor dem Hochladen aus Auszügen der Dateien (#528).
+          'planvorschau': 1,
           // Kartenkacheln über den Server statt direkt beim Anbieter
           // (#180, `GET /api/v1/karte/…`).
           'karte': karte ? 1 : 0,
@@ -2636,6 +2641,41 @@ class _Api {
 
   /// Grösser ist keine Beilage, die man zu einem Foto legt.
   static const beilageHoechstens = 2 * 1024 * 1024;
+
+  /// Vor dem Hochladen im Browser (#528): Regelstand und ob es Regeln gibt,
+  /// siehe [Hochladen.planstand].
+  Future<Response> planstand(Request anfrage) async =>
+      _json(await (await _bereich(anfrage)).hochladen.planstand());
+
+  /// `{dateien: [{name, groesse, geaendert, sha256, stuecke}, …]}` → was
+  /// der Import mit jeder täte, siehe [Hochladen.plane]. 409, wenn sich die
+  /// Regeln dabei ändern – dann noch einmal.
+  Future<Response> importplan(Request anfrage) async {
+    final (:json, :k) = await _jsonKoerper(anfrage);
+    if (!json) return _keinJson();
+    final liste = k is Map ? k['dateien'] : null;
+    if (liste is! List || liste.length > Hochladen.planDateien) {
+      return _json({'fehler': 'dateien fehlt oder zu viele'}, status: 400);
+    }
+    final hochladen = (await _bereich(anfrage)).hochladen;
+    final dateien = <Auszug>[];
+    for (final d in liste) {
+      final a = Auszug.ausJson(d, hoechstens: hochladen.hoechstens);
+      if (a == null) {
+        return _json({'fehler': 'Auszug taugt nicht'}, status: 400);
+      }
+      dateien.add(a);
+    }
+    if (dateien.fold(0, (n, d) => n + d.bytes) > Hochladen.planBytes) {
+      return _json({'fehler': 'Auszüge zu gross'}, status: 413);
+    }
+    try {
+      return _json(await hochladen.plane(dateien));
+    } on FormatException catch (e) {
+      if (e.message != 'pv_import_regeln_geaendert') rethrow;
+      return _json({'fehler': e.message}, status: 409);
+    }
+  }
 
   /// `miniatur`, `vorschau`, `ansicht`, `voll` oder `original` – mit
   /// Teilabruf (`Range`), damit sich ein Video abspielen lässt, ohne es

@@ -369,6 +369,16 @@ body.mit-leiste #meldung { bottom: 250px; }
 #hochladen-stand p { margin: 6px 0; overflow-wrap: anywhere; }
 #hochladen-stand progress { width: 100%; accent-color: var(--akzent); }
 #hochladen-fehler { margin: 4px 0; padding-left: 18px; color: var(--fehler); max-height: 8em; overflow: auto; }
+/* Vorschau und Beleg des Hochladens (#528). */
+#hlplan-dialog, #hlbeleg-dialog { max-width: 44em; width: calc(100vw - 32px); max-height: calc(100vh - 32px); display: none; flex-direction: column; }
+#hlplan-dialog[open], #hlbeleg-dialog[open] { display: flex; }
+.hl-liste { list-style: none; padding: 0; margin: 8px 0 0; overflow: auto; flex: 1 1 auto; min-height: 4em; border-top: 1px solid var(--rand); }
+.hl-liste li { padding: 6px 2px; border-bottom: 1px solid var(--rand); }
+.hl-liste li .klein { margin-left: 1.6em; color: var(--leise); }
+.hl-liste li .hl-anders { color: var(--fehler); }
+.hl-liste label { display: flex; gap: 6px; align-items: baseline; margin: 0; overflow-wrap: anywhere; }
+.hl-liste.nur-treffer li:not(.treffer) { display: none; }
+:is(#hlplan-dialog, #hlbeleg-dialog) label.zeile { padding: 4px 0; gap: 6px; }
 #hochladen-stand .hl-knoepfe { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 #hochladen-stand .hl-knoepfe button { padding: 6px 12px; border: 1px solid var(--rand); border-radius: 8px; background: var(--grund); color: var(--text); }
 #hochladen-stand .hl-knoepfe button[hidden] { display: none; }

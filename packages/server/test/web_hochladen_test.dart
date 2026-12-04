@@ -167,6 +167,7 @@ void main() {
       'hochladen-ansehen',
       'hochladen-album',
       'hochladen-kammer',
+      'hochladen-beleg',
     ]) {
       expect(index, contains('<button id="$id" type="button" hidden>'));
     }
@@ -198,17 +199,123 @@ void main() {
     };
     expect(texteImSkript, contains('Prüft, was schon da ist … {i} von {n}'));
     expect(texteImSkript, isNot(contains('Pv-Ausgang')));
+    // Der Kasten des Hochladens samt Vorschau und Beleg (#528).
     final beginn = index.indexOf('<div id="hochladen-stand"');
-    final ende = index.indexOf('<div id="kammer-gross"', beginn);
+    final ende = index.indexOf('<div id="ablage"', beginn);
     final html = {
       for (final m in RegExp(
         r'>([^<>]+)<',
       ).allMatches(index.substring(beginn, ende)))
         if (m[1]!.trim().isNotEmpty && m[1]!.trim() != '×') m[1]!.trim(),
     };
-    expect(html, containsAll(['Erneut versuchen', 'Jetzt ansehen']));
+    expect(
+      html,
+      containsAll(['Erneut versuchen', 'Jetzt ansehen', 'Hochladen prüfen']),
+    );
+    // Was über eine Tabelle durch t() geht.
+    for (final tabelle in ['HL_GRUENDE', 'HL_BELEG_ERGEBNIS']) {
+      final block = RegExp(
+        'const $tabelle = \\{([^}]*)\\}',
+      ).firstMatch(hochladen)![1]!;
+      for (final m in RegExp(r":\s*'([^']+)'").allMatches(block)) {
+        expect(texte, contains("  '${m[1]}': '"), reason: m[1]);
+      }
+    }
     for (final text in {...texteImSkript, ...html}) {
       expect(texte, contains("  '$text': '"), reason: text);
     }
+  });
+
+  test('Vorschau: Regeln vorher zeigen, Regelstand mitschicken (#528)', () {
+    final server = File('lib/src/hochladen.dart').readAsStringSync();
+    int konstante(String name) => int.parse(
+      RegExp('static const $name = ([0-9 *]+);')
+          .firstMatch(server)![1]!
+          .split('*')
+          .map((x) => int.parse(x.trim()))
+          .reduce((a, b) => a * b)
+          .toString(),
+    );
+    // Die Grenzen der Anfrage an /api/v1/importplan wie am Server.
+    expect(
+      hochladen,
+      contains('const HL_PLAN_DATEIEN = ${konstante('planDateien')};'),
+    );
+    expect(
+      hochladen,
+      contains('const HL_STELLEN = ${konstante('planStuecke')};'),
+    );
+    final bytes = int.parse(
+      RegExp(
+        r'const HL_PLAN_BYTES = (\d+) \* 1024;',
+      ).firstMatch(hochladen)![1]!,
+    );
+    expect(bytes * 1024, lessThanOrEqualTo(konstante('planBytes')));
+
+    // Ohne Regeln und in die Fotokammer keine Vorschau.
+    final stand = funktion(hochladen, 'hlPlanstand');
+    expect(stand, contains('if (kammerAn()) return null;'));
+    expect(stand, contains('return j.regeln || j.vorgaben ? j : null;'));
+    // Der Browser schickt Auszüge, der Server plant.
+    expect(
+      funktion(hochladen, 'hlPlanAnfrage'),
+      contains("'/api/v1/importplan'"),
+    );
+    final stellen = funktion(hochladen, 'hlStellen');
+    expect(stellen, contains("art === 'moov' || art === 'meta'"));
+    expect(stellen, contains('if (mit.length <= HL_STELLEN) stellen = mit;'));
+    // Alle Teile eines Plans unter demselben Regelstand.
+    expect(
+      funktion(hochladen, 'hlPlane'),
+      contains(
+        'if (regelstand !== null && j.regelstand !== regelstand) '
+        'throw new HlRegelnGeaendert();',
+      ),
+    );
+    // Den Regelstand trägt nur, was als neu geprüft ist – nie in die
+    // Fotokammer.
+    final lauf = funktion(hochladen, 'ladeHoch');
+    expect(
+      lauf,
+      contains(
+        "plan && e.plan && e.plan.art === 'neu' ? plan.regelstand : null",
+      ),
+    );
+    expect(
+      funktion(hochladen, 'hlVersuch'),
+      contains('else if (regelstand) meta.regelstand = regelstand;'),
+    );
+    // Abgebrochen in der Vorschau: nichts geht hoch.
+    expect(lauf, contains('if (!gewaehlt) {'));
+    // Scheitert die Vorschau, sperrt das nicht das Hochladen: Wer hochlädt,
+    // entscheidet, ob es ohne sie weitergeht.
+    expect(
+      lauf,
+      contains("confirm(t('Die Vorschau liess sich nicht erstellen"),
+    );
+  });
+
+  test('Beleg: was die Regeln taten, auch zum Herunterladen (#528)', () {
+    final versuch = funktion(hochladen, 'hlVersuch');
+    expect(versuch, contains("r.headers.get('Pv-Regeln')"));
+    // Passte es nicht in die Kopfzeile: aus dem Stand.
+    expect(versuch, contains('erg.regeln = await hlRegelnAusStand(ort);'));
+    expect(funktion(hochladen, 'hlNachfragen'), contains('j.ergebnis.regeln'));
+    expect(funktion(hochladen, 'hlZaehle'), contains('hlBelege(e, r.ausgang'));
+    final csv = funktion(hochladen, 'hlBelegCsv');
+    expect(csv, contains(r'﻿'));
+    // Keine Zelle, die ein Tabellenprogramm als Formel ausführt.
+    expect(
+      csv,
+      contains(
+        r'if (/^[=+\-@\t\r]/.test(s)) s = `'
+        "'"
+        r'${s}`;',
+      ),
+    );
+    expect(
+      funktion(hochladen, 'hlAnders'),
+      contains('kurz(b.plan) !== kurz(b.regeln)'),
+    );
   });
 }
