@@ -72,8 +72,11 @@
 <header id="kopf" hidden>
   <h1 id="kopf-titel"></h1>
   <button id="hochladen" type="button" class="primaer" title="Fotos und Videos hochladen"><svg class="symbol"><use href="#i-hochladen"/></svg><span class="lang">Hochladen</span></button>
+  <!-- Dieselben Endungen wie unterstuetzteEndungen im Kern (web_test.dart
+       prüft das), dazu die XMP-Beilagen. -->
   <input id="hochladen-datei" type="file" multiple hidden
-    accept="image/*,video/*,.heic,.heif,.avif,.jxl,.psd,.dng,.cr2,.cr3,.crw,.nef,.nrw,.arw,.srf,.sr2,.raf,.orf,.rw2,.pef,.srw,.x3f,.3fr,.iiq,.erf,.mef,.mos,.kdc,.dcr,.raw,.mkv,.avi,.m4v,.mts,.m2ts,.mpg,.mpeg,.mod,.tod,.3gp,.3g2,.wmv,.asf,.webm,.flv">
+    accept="image/*,video/*,.3fr,.3g2,.3gp,.arw,.asf,.avi,.avif,.avifs,.axr,.bmp,.cr2,.cr3,.crw,.dcr,.dng,.dxo,.erf,.fff,.flv,.gif,.heic,.heif,.iiq,.jpeg,.jpg,.jxl,.m2ts,.m4v,.mkv,.mod,.mos,.mov,.mp4,.mpeg,.mpg,.mrw,.mts,.nef,.nefx,.nrw,.orf,.pef,.png,.psd,.raf,.raw,.rw2,.rwl,.sr2,.srf,.srw,.tiff,.tod,.webm,.webp,.wmv,.xmp">
+  <input id="hochladen-ordner" type="file" multiple webkitdirectory hidden>
   <button id="auswaehlen" type="button" title="Mehrere auswählen"><svg class="symbol"><use href="#i-auswaehlen"/></svg><span class="lang">Auswählen</span></button>
   <a id="konto-knopf" href="#/konto" data-bereich="konto" title="Konto" aria-label="Konto"></a>
 </header>
@@ -529,9 +532,15 @@
   <progress id="hochladen-balken" max="1" value="0"></progress>
   <p id="hochladen-ergebnis" class="klein"></p>
   <ul id="hochladen-fehler" class="klein"></ul>
-  <button id="hochladen-abbrechen" type="button">Abbrechen</button>
+  <div class="hl-knoepfe">
+    <button id="hochladen-abbrechen" type="button">Abbrechen</button>
+    <button id="hochladen-nochmal" type="button" hidden>Erneut versuchen</button>
+    <button id="hochladen-ansehen" type="button" hidden>Jetzt ansehen</button>
+    <button id="hochladen-album" type="button" hidden>In ein Album legen …</button>
+    <button id="hochladen-kammer" type="button" hidden>Zur Fotokammer</button>
+  </div>
 </div>
-<div id="ablage" hidden><p>Dateien hier ablegen zum Hochladen</p></div>
+<div id="ablage" hidden><p>Dateien oder Ordner hier ablegen zum Hochladen</p></div>
 <div id="kammer-gross" hidden>
   <div class="kammer-gross-kopf">
     <span id="kammer-gross-titel"></span>

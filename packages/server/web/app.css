@@ -369,7 +369,9 @@ body.mit-leiste #meldung { bottom: 250px; }
 #hochladen-stand p { margin: 6px 0; overflow-wrap: anywhere; }
 #hochladen-stand progress { width: 100%; accent-color: var(--akzent); }
 #hochladen-fehler { margin: 4px 0; padding-left: 18px; color: var(--fehler); max-height: 8em; overflow: auto; }
-#hochladen-abbrechen { padding: 6px 12px; border: 1px solid var(--rand); border-radius: 8px; background: var(--grund); color: var(--text); }
+#hochladen-stand .hl-knoepfe { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+#hochladen-stand .hl-knoepfe button { padding: 6px 12px; border: 1px solid var(--rand); border-radius: 8px; background: var(--grund); color: var(--text); }
+#hochladen-stand .hl-knoepfe button[hidden] { display: none; }
 #ablage { position: fixed; inset: 0; z-index: 30; background: color-mix(in srgb, var(--akzent) 25%, transparent); border: 4px dashed var(--akzent); display: flex; align-items: center; justify-content: center; pointer-events: none; }
 #ablage p { background: var(--karte); color: var(--text); padding: 14px 20px; border-radius: 12px; font-weight: 600; }
 @media (max-width: 520px) {

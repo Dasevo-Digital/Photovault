@@ -463,8 +463,19 @@ Album, Herunterladen, Papierkorb und eine Reihe der Alben. Im Betrachter
 blättert Wischen zur Seite, nach unten wischen schliesst, nach oben zeigt
 die Angaben; zwei Finger, Doppeltipp oder Mausrad zoomen. Dazu kommen die
 Favoriten (`GET /api/v1/aufnahmen?favoriten=1`) und das Hochladen: Dateien
-auswählen oder ins Fenster ziehen, es geht derselbe tus-Weg
-(`/api/v1/hochladen`, Stücke zu 8 MB) und derselbe Import wie von der App.
+oder einen ganzen Ordner auswählen oder ins Fenster ziehen, es geht derselbe
+tus-Weg (`/api/v1/hochladen`, Stücke zu 8 MB) und derselbe Import wie von
+der App. Wie beim Import am Rechner (Issue #524) rechnet der Browser vorher
+die SHA-256 jeder Datei und fragt, was schon da ist (`/api/v1/pruefsummen`);
+das geht nicht noch einmal über die Leitung. XMP-Beilagen daneben
+(`name.xmp`, `name.ext.xmp`) liest der Server (`/api/v1/beilage`), eine
+darktable-Bearbeitung darin geht an `/api/v1/darktable`. Ein entpackter
+Google-Takeout-Ordner bringt Aufnahmezeit, Ort, Beschreibung, Favorit und
+Album mit, nach denselben Regeln wie der Umzug am Rechner. Bei 429 und 5xx
+oder ohne Verbindung wartet der Browser wie die App (2, 5, 10, 20, 30 s);
+was danach noch scheitert, lädt „Erneut versuchen“ gezielt neu. „Jetzt
+ansehen“ zeigt die Fotos des Laufs (`#/hochgeladen`), „In ein Album legen …“
+legt sie zusammen ab.
 
 **Tastenkürzel** wie am Rechner: Pfeiltasten bewegen einen Rahmen durchs
 Raster (mit Umschalt wächst die Auswahl), ⏎ öffnet, F setzt Favoriten,
@@ -784,7 +795,8 @@ Ohne Token gehen nur `zustand` und die Wege der Anmeldung.
 | `GET /aufnahmen/<id>` | alle Angaben einer Aufnahme |
 | `GET /aufnahmen/<id>/miniatur\|vorschau\|original` | die Datei, mit `Range` |
 | `GET /aufnahmen/<id>/voll` | das Foto in voller Auflösung für den Betrachter: JPEG, PNG, WebP und GIF unverändert, HEIC, RAW und DNG als JPEG in Originalgrösse ohne Angaben, einmal gewandelt und neben der Bibliothek aufgehoben (höchstens 2 GB, `vollbild/`); 422, wenn es sich nicht wandeln lässt (Issue #256) |
-| `POST /pruefsummen` | `{pruefsummen: [SHA-256 …]}` → `{vorhanden: {pruefsumme: kennung}}` – was schon da ist (Sicherung der Kamerarolle) |
+| `POST /pruefsummen` | `{pruefsummen: [SHA-256 …]}` → `{vorhanden: {pruefsumme: kennung}}` – was schon da ist (Sicherung der Kamerarolle, Hochladen im Browser) |
+| `POST /beilage` | `{xmp}` (höchstens 2 MB) → `{angaben, darktable}`: eine XMP-Beilage, gelesen wie beim Import am Rechner; `angaben` ist der Text für das Feld `xmp` der Upload-Metadaten (oder `null`), `darktable`, ob eine darktable-Bearbeitung darin steht (`funktionen.beilage`, Issue #524) |
 | `PUT /sofort?name=…&geaendert=…` | eine ganze Datei als Körper, in einer Anfrage: so schickt iOS Fotos im Hintergrund, wenn die Handy-App nicht läuft (`funktionen.sofort`). → 201 `{ausgang, aufnahme}`, auch für eine Dublette; 422, wenn der Import scheitert |
 | `POST /suche/text` | `{text}` → `{vektor, text}` – Suchtext für die Bildsuche eingebettet; 404 ohne Modell |
 | `GET /karte/<stil>/<z>/<x>/<y>.png` | eine Kartenkachel, beim Anbieter geholt und vorgehalten (`funktionen.karte`, Issue #180): `osm` bis Stufe 19, `topo` (OpenTopoMap) bis 17; alles andere 404. `cache-control: private, max-age=…` mit der verbleibenden Haltbarkeit (mindestens sieben Tage ab dem Abruf); 502, wenn der Anbieter nicht antwortet und keine ältere Kopie da ist |

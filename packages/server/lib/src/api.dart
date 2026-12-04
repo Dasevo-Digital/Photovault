@@ -36,6 +36,7 @@ import 'package:kern/services/lebensbaum_bild.dart';
 import 'package:kern/services/reiseuebersicht.dart';
 import 'package:kern/services/verwandtschaftsgrad.dart';
 import 'package:kern/services/wanderobjekte.dart';
+import 'package:kern/services/xmp_lesen.dart' show parseXmpContent;
 import 'package:kern/services/rueckblick.dart';
 import 'package:kern/services/sortierung.dart';
 import 'package:kern/services/stammbaum.dart';
@@ -313,6 +314,7 @@ Handler baueApi({
     ..get('/api/v1/aufnahmen/<id>/<art>', api.datei)
     ..get('/api/v1/serien/<id>', api.serie)
     ..post('/api/v1/pruefsummen', api.pruefsummen)
+    ..post('/api/v1/beilage', api.beilage)
     ..post('/api/v1/befehle', abgleich.befehle)
     ..get('/api/v1/abgleich/stand', abgleich.stand)
     ..get('/api/v1/abgleich/aenderungen', abgleich.aenderungen)
@@ -919,6 +921,8 @@ class _Api {
           'fotokammer': 4,
           // Ob darktable-cli da ist (#351).
           'darktable': darktable.da ? 1 : 0,
+          // XMP-Beilagen beim Hochladen aus dem Browser lesen (#524).
+          'beilage': 1,
           // Kartenkacheln über den Server statt direkt beim Anbieter
           // (#180, `GET /api/v1/karte/…`).
           'karte': karte ? 1 : 0,
@@ -2602,6 +2606,36 @@ class _Api {
   }
 
   static final _pruefsummeMuster = RegExp(r'^[0-9a-f]{64}$');
+
+  /// Liest eine XMP-Beilage, die der Browser beim Hochladen neben einem Foto
+  /// gefunden hat (#524): `{xmp: "<x:xmpmeta …>"}` →
+  /// `{angaben: <Text für die Upload-Metadaten „xmp“> | null, darktable: bool}`.
+  /// Der Browser liest kein XMP selbst; so gilt dieselbe Auslegung wie beim
+  /// Import in der Rechner-App.
+  Future<Response> beilage(Request anfrage) async {
+    final (:json, :k) = await _jsonKoerper(anfrage);
+    if (!json) return _keinJson();
+    final xmp = k is Map ? k['xmp'] : null;
+    if (xmp is! String || xmp.length > beilageHoechstens) {
+      return _json({'fehler': 'xmp fehlt oder zu gross'}, status: 400);
+    }
+    final angaben = parseXmpContent(xmp)?.alsBeilage;
+    String? text;
+    try {
+      text = angaben == null || angaben.alsMap().isEmpty
+          ? null
+          : angaben.alsText();
+    } on FormatException {
+      text = null;
+    }
+    return _json({
+      'angaben': text,
+      'darktable': xmp.contains('darktable:history'),
+    });
+  }
+
+  /// Grösser ist keine Beilage, die man zu einem Foto legt.
+  static const beilageHoechstens = 2 * 1024 * 1024;
 
   /// `miniatur`, `vorschau`, `ansicht`, `voll` oder `original` – mit
   /// Teilabruf (`Range`), damit sich ein Video abspielen lässt, ohne es

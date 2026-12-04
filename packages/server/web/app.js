@@ -5871,8 +5871,11 @@ $('auswahl-zurueck').addEventListener('click', async () => {
   } catch (x) { alert(x.message); }
 });
 
-async function zeigeAlbumDialog() {
+// Für die Auswahl – oder für [ids], etwa alles, was gerade hochging (#524).
+let albumZiel = null;
+async function zeigeAlbumDialog(ids) {
   const d = await api('/api/v1/alben');
+  albumZiel = Array.isArray(ids) ? ids : null;
   const ul = $('album-liste');
   ul.replaceChildren();
   for (const a of d.alben) {
@@ -5890,7 +5893,7 @@ $('auswahl-album').addEventListener('click', () => zeigeAlbumDialog().catch((x) 
 $('album-abbrechen').addEventListener('click', () => $('album-dialog').close());
 $('form-album').addEventListener('submit', async (e) => {
   const f = e.target;
-  const g = gewaehlte();
+  const ziel = albumZiel || gewaehlte().map((a) => a.id);
   const neu = f.neu.value.trim();
   // Nicht über `f.album`: Bei genau einem Album ist das der eine Knopf
   // statt einer Liste – sein `value` steht dann auch ohne Haken, und
@@ -5898,6 +5901,7 @@ $('form-album').addEventListener('submit', async (e) => {
   const knopf = f.querySelector('input[name="album"]:checked');
   const gewaehlt = knopf ? knopf.value : '';
   if (!neu && !gewaehlt) { e.preventDefault(); return; }
+  albumZiel = null;
   try {
     let albumId = gewaehlt;
     let name = knopf ? knopf.dataset.name : neu;
@@ -5906,9 +5910,9 @@ $('form-album').addEventListener('submit', async (e) => {
       name = neu;
       await befehl('albumAnlegen', { albumId, name, angelegtAm: new Date().toISOString() });
     }
-    await befehl('albumFuellen', { albumId, ids: g.map((a) => a.id) });
+    await befehl('albumFuellen', { albumId, ids: ziel });
     auswahlAufheben();
-    meldung(t('{n} im Album „{name}“', { n: g.length, name }));
+    meldung(t('{n} im Album „{name}“', { n: ziel.length, name }));
   } catch (x) { alert(x.message); }
 });
 
@@ -7607,6 +7611,7 @@ async function zeigeWeg(art) {
         }
         break;
       case 'papierkorb': await zeigePapierkorb(); break;
+      case 'hochgeladen': await zeigeHochgeladen(); break;
       case 'favoriten': await zeigeFavoriten(); break;
       case 'archiv': await zeigeArchiv(); break;
       case 'orte': await (teile[1] ? zeigeOrt(teile[1], teile[2]) : zeigeOrte()); break;

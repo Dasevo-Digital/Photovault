@@ -6,6 +6,7 @@ import 'package:crypto/crypto.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:image/image.dart' as img;
 import 'package:kern/db/database.dart';
+import 'package:kern/services/beilagenangaben.dart';
 import 'package:kern/services/platform/desktop_image_tools.dart';
 import 'package:photo_vault_server/photo_vault_server.dart';
 import 'package:shelf/shelf.dart';
@@ -469,6 +470,50 @@ void main() {
       inhalt: '{"pruefsummen": [',
     );
     expect(keinJson.statusCode, 400, reason: 'kaputtes JSON ist keine 500');
+  });
+
+  test('Beilage: XMP aus dem Browser gelesen wie beim Import (#524)', () async {
+    Future<Response> frage(Object? xmp) => frag(
+      'POST',
+      '/api/v1/beilage',
+      inhalt: jsonEncode({'xmp': xmp}),
+    );
+    const xmp = '''<x:xmpmeta xmlns:x="adobe:ns:meta/">
+<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+<rdf:Description xmlns:xmp="http://ns.adobe.com/xap/1.0/"
+  xmlns:darktable="http://darktable.sf.net/"
+  xmp:Rating="4" xmp:Label="Red">
+<dc:subject xmlns:dc="http://purl.org/dc/elements/1.1/">
+<rdf:Bag><rdf:li>Hafen</rdf:li><rdf:li>Abend</rdf:li></rdf:Bag>
+</dc:subject>
+<darktable:history><rdf:Seq/></darktable:history>
+</rdf:Description></rdf:RDF></x:xmpmeta>''';
+    final r = await frage(xmp);
+    expect(r.statusCode, 200);
+    final j = await jsonAus(r);
+    expect(j['darktable'], isTrue);
+    final angaben = Beilagenangaben.ausText(j['angaben'])!;
+    expect(angaben.sterne, 4);
+    expect(angaben.farbe, 'red');
+    expect(angaben.schlagwoerter, ['Hafen', 'Abend']);
+
+    final leer = await jsonAus(await frage('<x:xmpmeta/>'));
+    expect(leer, {'angaben': null, 'darktable': false});
+    final kaputt = await jsonAus(await frage('<x:xmpmeta'));
+    expect(kaputt['angaben'], isNull);
+
+    expect((await frage(null)).statusCode, 400);
+    expect(
+      (await frage('x' * (2 * 1024 * 1024 + 1))).statusCode,
+      400,
+    );
+    final ohne = await frag(
+      'POST',
+      '/api/v1/beilage',
+      inhalt: jsonEncode({'xmp': xmp}),
+      schluessel: false,
+    );
+    expect(ohne.statusCode, 401);
   });
 
   test('Aufräumen verwirft nur, was nicht mehr weitergeht', () async {
