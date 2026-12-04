@@ -75,6 +75,13 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="3.77.1" date="2026-12-04">
+      <description>
+        <p>Linux and Windows now recognise an image by its content, not only by its file name. A HEIC photo saved under a .DNG name got no thumbnail before, and the background analysis tried it again on every run. The server now creates the missing thumbnails once after the update.</p>
+        <p>An image that cannot be read is no longer retried by every analysis run until a new preview exists.</p>
+        <p>Library format 104 and server format 15 are unchanged.</p>
+      </description>
+    </release>
     <release version="3.77.0" date="2026-12-03">
       <description>
         <p>Image descriptions in German can now be switched on from the browser and the mobile app, not only from the desktop app. When switched on, the server also translates the descriptions it has already written. The desktop app now fills in missing German descriptions during background analysis as well.</p>
