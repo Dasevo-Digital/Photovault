@@ -459,6 +459,9 @@ extension SerienAbfragen on AppDatabase {
     }
   });
 
+  /// Mit einer neuen Miniatur oder Vorschau ist auch der Vermerk „nicht
+  /// dekodierbar" hinfällig (#523): Die Auswertungen lesen dann eine
+  /// andere Datei und sollen es wieder versuchen.
   Future<void> updateThumbnailInfo(
     String assetId, {
     String? thumbnailRelativePath,
@@ -466,19 +469,29 @@ extension SerienAbfragen on AppDatabase {
     int? widthPx,
     int? heightPx,
     double? durationSeconds,
-  }) => (update(assets)..where((t) => t.id.equals(assetId))).write(
-    AssetsCompanion(
-      thumbnailRelativePath: thumbnailRelativePath != null
-          ? Value(thumbnailRelativePath)
-          : const Value.absent(),
-      previewRelativePath: previewRelativePath != null
-          ? Value(previewRelativePath)
-          : const Value.absent(),
-      widthPx: widthPx != null ? Value(widthPx) : const Value.absent(),
-      heightPx: heightPx != null ? Value(heightPx) : const Value.absent(),
-      durationSeconds: durationSeconds != null
-          ? Value(durationSeconds)
-          : const Value.absent(),
-    ),
-  );
+  }) => transaction(() async {
+    await (update(assets)..where((t) => t.id.equals(assetId))).write(
+      AssetsCompanion(
+        thumbnailRelativePath: thumbnailRelativePath != null
+            ? Value(thumbnailRelativePath)
+            : const Value.absent(),
+        previewRelativePath: previewRelativePath != null
+            ? Value(previewRelativePath)
+            : const Value.absent(),
+        widthPx: widthPx != null ? Value(widthPx) : const Value.absent(),
+        heightPx: heightPx != null ? Value(heightPx) : const Value.absent(),
+        durationSeconds: durationSeconds != null
+            ? Value(durationSeconds)
+            : const Value.absent(),
+      ),
+    );
+    if (thumbnailRelativePath != null || previewRelativePath != null) {
+      await (delete(ergebnisherkunft)..where(
+            (h) =>
+                h.assetId.equals(assetId) &
+                h.art.equals(NachtragsAbfragen.nichtDekodierbar),
+          ))
+          .go();
+    }
+  });
 }

@@ -7,6 +7,7 @@ library;
 import 'dart:io';
 
 import 'package:drift/drift.dart';
+import 'package:path/path.dart' as p;
 
 import '../db/database.dart';
 import 'asset_display_path.dart' show hatAnsichtsbild;
@@ -26,6 +27,10 @@ const nachlaufVorschaukante = 'nachlauf-vorschaukante-1';
 
 /// Ansichtsbilder für grosse JPEG aus der Zeit davor (#333).
 const nachlaufAnsichtsbilder = 'nachlauf-ansichtsbilder-1';
+
+/// Miniatur und Vorschau für Fotos, deren Wandlung beim Import scheiterte,
+/// weil ihr Name ein anderes Format behauptete als ihre Bytes (#523).
+const nachlaufFehlendeVorschauen = 'nachlauf-fehlende-vorschauen-1';
 
 /// Was früher die längste Vorschau war: Kleinere Fotos ändern sich nicht.
 const _alteVorschauKante = 2048;
@@ -271,6 +276,69 @@ Future<({int neu, String? weiter})> ergaenzeAnsichtsbilder(
     neu++;
   }
   return (neu: neu, weiter: null);
+}
+
+/// Erzeugt Miniatur und Vorschau für jedes Foto, das keine Miniatur hat
+/// (#523). Gibt zurück, wie viele neu entstanden.
+///
+/// Der Anlass: Das Telefon schickte ein HEIC unter dem Namen
+/// `IMG_6549.DNG`. Der Wandler ging nach der Endung, dcraw_emu konnte das
+/// HEIC nicht lesen, und das Foto blieb ohne Miniatur, Vorschau und Masse –
+/// im Raster leer, für jede Auswertung unlesbar. Inzwischen entscheiden die
+/// ersten Bytes; dieser Nachlauf holt nach, was davor liegen blieb. Was auch
+/// jetzt nicht gelingt, bleibt, wie es war.
+///
+/// Gesperrte bleiben aussen vor (siehe `assetsForThumbnailRegen`), ebenso
+/// Videos: Deren Standbild ist eine andere Frage.
+Future<int> ergaenzeFehlendeVorschauen(
+  AppDatabase db,
+  StoragePaths paths,
+  ImportService importe, {
+  bool Function()? abbrechen,
+}) async {
+  final kandidaten =
+      await (db.select(db.assets)..where(
+            (t) =>
+                t.type.equals('IMAGE') &
+                t.thumbnailRelativePath.isNull() &
+                t.isLocked.equals(false),
+          ))
+          .get();
+  var neu = 0;
+  for (final a in kandidaten) {
+    if (abbrechen?.call() ?? false) break;
+    final datei = await paths.bereit(a.relativePath);
+    if (!await datei.exists()) continue;
+    final r = await importe.generateThumbnailAndPreview(
+      datei,
+      a.id,
+      p.extension(a.relativePath),
+      // Ohne Vorgänger die Namen wie beim Import: Kein Gerät hält unter
+      // ihnen schon etwas vor. Nur eine vorhandene Vorschau wird nicht
+      // unter ihrem eigenen Namen überschrieben (siehe
+      // [erneuereRohvorschauen]).
+      zusatz: a.previewRelativePath == null
+          ? ''
+          : naechsterZusatz(a.id, a.previewRelativePath),
+    );
+    final miniatur = r.thumbnailRelativePath;
+    if (miniatur == null) continue;
+    // Das Format nach den Bytes, wie beim Import eines falsch benannten
+    // Videos: Das Foto oben war ein HEIC und stand als DNG da.
+    final inhalt = await ImportService.inhaltskennung(datei, null);
+    if (inhalt != null && inhalt.substring(1) != a.dateiformat) {
+      await db.setzeDateiart(a.id, 'IMAGE', dateiformat: inhalt.substring(1));
+    }
+    await db.updateThumbnailInfo(
+      a.id,
+      thumbnailRelativePath: miniatur,
+      previewRelativePath: r.previewRelativePath,
+      widthPx: r.width,
+      heightPx: r.height,
+    );
+    neu++;
+  }
+  return neu;
 }
 
 /// Ob die Vorschau schon so gross ist, wie sie werden kann. Die ersten

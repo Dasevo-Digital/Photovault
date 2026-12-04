@@ -848,6 +848,30 @@ extension NachtragsAbfragen on AppDatabase {
     ),
   );
 
+  /// Unter dieser Art steht in [Ergebnisherkunft], dass sich das Bild einer
+  /// Aufnahme nicht dekodieren liess (#523) – im Feld `modell` die Datei,
+  /// an der es scheiterte.
+  static const nichtDekodierbar = 'nichtDekodierbar';
+
+  /// Merkt sich, dass die Datei [pfad] von [assetId] gelesen, aber nicht
+  /// als Bild dekodiert werden konnte. Bis eine neue Miniatur oder
+  /// Vorschau entsteht ([updateThumbnailInfo] nimmt den Vermerk wieder
+  /// weg), übergehen alle Auswertungen die Aufnahme, siehe [_auswertbar].
+  Future<void> vermerkeNichtDekodierbar(
+    String assetId, {
+    required String pfad,
+    required String geraet,
+  }) => into(ergebnisherkunft).insertOnConflictUpdate(
+    ErgebnisherkunftCompanion.insert(
+      assetId: assetId,
+      art: nichtDekodierbar,
+      modell: pfad,
+      geraet: geraet,
+      beschleuniger: '',
+      zeit: DateTime.now(),
+    ),
+  );
+
   /// Auf wie vielen Aufnahmen überhaupt Text erkannt worden ist.
   ///
   /// Für die Suche im erkannten Text: Steht hier eine Null, dann liegt es
@@ -887,12 +911,25 @@ extension NachtragsAbfragen on AppDatabase {
   /// zeigen dasselbe Bild wie die Hauptversion, ein RAW zu dekodieren ist
   /// teuer, und ihre Gesichter stünden ein zweites Mal zum Benennen da.
   /// Rückt eine von ihnen nach oben, kommt sie von selbst an die Reihe.
-  Expression<bool> _auswertbar($AssetsTable t) =>
-      (t.type.equals('IMAGE') |
-          (t.type.equals('VIDEO') & t.previewRelativePath.isNotNull())) &
-      (t.stackId.isNull() |
-          t.isStackCover.equals(true) |
-          t.stackId.like('$formatstapelPraefix%').not());
+  ///
+  /// Ein Bild, das sich nachweislich nicht dekodieren lässt, bleibt
+  /// ebenfalls aussen vor (#523, [vermerkeNichtDekodierbar]). Jede Stufe
+  /// versuchte es sonst bei jedem Lauf erneut, am Server 27 Mal in einer
+  /// Woche, und scheiterte jedes Mal gleich. Mit einer neuen Vorschau ist
+  /// es wieder dabei.
+  Expression<bool> _auswertbar($AssetsTable t) {
+    final h = ergebnisherkunft;
+    return (t.type.equals('IMAGE') |
+            (t.type.equals('VIDEO') & t.previewRelativePath.isNotNull())) &
+        (t.stackId.isNull() |
+            t.isStackCover.equals(true) |
+            t.stackId.like('$formatstapelPraefix%').not()) &
+        t.id.isNotInQuery(
+          selectOnly(h)
+            ..addColumns([h.assetId])
+            ..where(h.art.equals(nichtDekodierbar)),
+        );
+  }
 
   Expression<bool> _ocrOffen($AssetsTable t, [String? stand]) {
     final offen =

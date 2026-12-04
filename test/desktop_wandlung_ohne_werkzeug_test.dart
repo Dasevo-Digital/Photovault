@@ -85,4 +85,69 @@ void main() {
       );
     },
   );
+
+  /// #523: Das Telefon schickte ein HEIC unter dem Namen `IMG_6549.DNG`.
+  /// Nach der Endung ging es an dcraw_emu, und es entstand keine Vorschau.
+  test('ein JPEG unter einem RAW-Namen wird trotzdem gewandelt', () async {
+    final datei = File(p.join(temp.path, 'IMG_0001.DNG'))
+      ..writeAsBytesSync(img.encodeJpg(img.Image(width: 400, height: 300)));
+    final aus = await DesktopImageTools.convertToJpeg(datei, maxDimension: 200);
+    expect(aus, isNotNull, reason: 'ohne dcraw_emu, über Dart');
+    final bild = img.decodeJpg(aus!)!;
+    expect([bild.width, bild.height], [200, 150]);
+  });
+
+  test(
+    'ein HEIC unter einem RAW-Namen geht an heif-dec, nicht an dcraw_emu',
+    () async {
+      final aufrufe = File(p.join(temp.path, 'aufrufe'));
+      final jpeg = File(p.join(temp.path, 'gewandelt.jpg'))
+        ..writeAsBytesSync(img.encodeJpg(img.Image(width: 400, height: 300)));
+      Process.runSync('chmod', [
+        '+x',
+        _werkzeug(temp, 'heif-dec', aufrufe, jpeg),
+      ]);
+      Process.runSync('chmod', [
+        '+x',
+        _werkzeug(temp, 'dcraw_emu', aufrufe, null),
+      ]);
+      DesktopImageTools.stelleWerkzeuge({
+        'heif-dec': p.join(temp.path, 'heif-dec'),
+        'dcraw_emu': p.join(temp.path, 'dcraw_emu'),
+      });
+      // Der Anfang einer HEIC-Datei des iPhones: Kastenlänge, `ftyp`, `heic`.
+      final datei = File(p.join(temp.path, 'IMG_6549.DNG'))
+        ..writeAsBytesSync([
+          0,
+          0,
+          0,
+          0x24,
+          ...'ftypheic'.codeUnits,
+          ...List.filled(64, 0),
+        ]);
+      final aus = await DesktopImageTools.convertToJpeg(
+        datei,
+        maxDimension: 200,
+      );
+      expect(aufrufe.readAsLinesSync(), ['heif-dec']);
+      expect(aus, isNotNull);
+      final bild = img.decodeJpg(aus!)!;
+      expect([bild.width, bild.height], [200, 150]);
+    },
+    skip: Platform.isWindows ? 'Shell-Skript als Werkzeug' : false,
+  );
+}
+
+/// Ein Werkzeug als Shell-Skript: Es schreibt seinen Namen in [aufrufe] und
+/// legt [ergebnis] dort ab, wohin heif-dec sein Bild schreiben würde (das
+/// zweite Argument). Ohne [ergebnis] scheitert es.
+String _werkzeug(Directory ort, String name, File aufrufe, File? ergebnis) {
+  final skript = File(p.join(ort.path, name))
+    ..writeAsStringSync(
+      ergebnis == null
+          ? '#!/bin/sh\necho $name >> "${aufrufe.path}"\nexit 1\n'
+          : '#!/bin/sh\necho $name >> "${aufrufe.path}"\n'
+                'cp "${ergebnis.path}" "\$2"\n',
+    );
+  return skript.path;
 }

@@ -259,15 +259,42 @@ class Auswertungen {
   /// jeden Verarbeitungsschritt erneut von der Platte zu lesen und zu
   /// dekodieren. Gibt `null` zurück, wenn die Datei fehlt oder nicht
   /// dekodierbar ist (z.B. beschädigt).
+  ///
+  /// Liess sich die Datei lesen, aber nicht dekodieren, wird das vermerkt
+  /// (#523): Danach übergehen alle Stufen die Aufnahme, bis eine neue
+  /// Vorschau entsteht – statt bei jedem Lauf erneut daran zu scheitern.
+  /// Eine Datei, die gerade fehlt (Laufwerk nicht da, noch nicht geladen),
+  /// sagt dagegen nichts über das Bild und wird nicht vermerkt.
   Future<img.Image?> decodeAsset(AssetData asset) async {
+    final Uint8List bytes;
     try {
-      return await berechne(
-        decodeImageBytes,
-        await decodableFile(asset).readAsBytes(),
-      );
+      bytes = await decodableFile(asset).readAsBytes();
     } catch (_) {
       return null;
     }
+    try {
+      final bild = await berechne(decodeImageBytes, bytes);
+      if (bild != null) return bild;
+    } catch (_) {
+      // Ein Fehler beim Dekodieren selbst (etwa zu wenig Speicher) kann
+      // vorübergehend sein – nicht vermerken.
+      return null;
+    }
+    final pfad = lesbarerPfad(asset);
+    protokoll(
+      '${asset.originalFileName} lässt sich nicht als Bild lesen ($pfad); '
+      'die Auswertungen übergehen es bis zu einer neuen Vorschau.',
+    );
+    try {
+      await db.vermerkeNichtDekodierbar(
+        asset.id,
+        pfad: pfad,
+        geraet: rechner.geraet,
+      );
+    } catch (_) {
+      // Ohne Vermerk wird es beim nächsten Lauf eben noch einmal versucht.
+    }
+    return null;
   }
 
   /// Führt die Gesichtserkennung für ein Asset aus, dessen Bild bereits

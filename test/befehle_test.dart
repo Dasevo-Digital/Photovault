@@ -1175,6 +1175,7 @@ const _einordnung = <String, _Art>{
   'setTranskript': _Art.ergebnis,
   'vermerkeHerkunft': _Art.ergebnis,
   'vermerkeUnlesbar': _Art.ergebnis,
+  'vermerkeNichtDekodierbar': _Art.ergebnis,
   'setSharpnessScore': _Art.ergebnis,
   'setLocationNames': _Art.ergebnis,
   'setLocationNamesBulk': _Art.ergebnis,

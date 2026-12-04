@@ -192,6 +192,17 @@ class Auswertungsdienst {
           abbrechen: () => _beendet,
         ),
       ),
+      // Fotos ohne Miniatur, weil der Name ein anderes Format behauptete
+      // als die Bytes (#523). Vor den Massen: Die kommen dabei mit.
+      (
+        nachlaufFehlendeVorschauen,
+        () => ergaenzeFehlendeVorschauen(
+          db,
+          bibliothek.pfade,
+          bibliothek.importe,
+          abbrechen: () => _beendet,
+        ),
+      ),
       (
         nachlaufOriginalmasse,
         () => berichtigeOriginalmasse(

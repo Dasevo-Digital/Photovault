@@ -9,6 +9,7 @@ import 'package:meta/meta.dart' show visibleForTesting;
 import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as p;
 
+import '../dateikennung.dart';
 import '../dateikopf.dart';
 import '../objektivkorrektur.dart';
 import '../raw_identify_parser.dart';
@@ -440,7 +441,14 @@ class DesktopImageTools {
     int quality = 90,
     bool objektivkorrektur = true,
   }) async {
-    final endung = p.extension(datei.path).toLowerCase();
+    // **Die Bytes schlagen den Namen** (#523). Das Telefon schickte ein
+    // HEIC unter dem Namen `IMG_6549.DNG`; nach der Endung ging es an
+    // dcraw_emu, das kein HEIC kann. Es entstand keine Vorschau, und jede
+    // Auswertung scheiterte danach bei jedem Lauf erneut an dem Foto. Wo
+    // die ersten Bytes nichts Sicheres sagen (TIFF und die RAWs darauf),
+    // bleibt es bei der Endung, siehe [kennungAus].
+    final endung =
+        await _inhaltsendung(datei) ?? p.extension(datei.path).toLowerCase();
 
     // **Was Dart lesen kann, braucht kein Werkzeug.** Bis hierher ging
     // alles ausser HEIF an dcraw_emu – das ist für RAW gebaut und lehnt
@@ -596,6 +604,22 @@ class DesktopImageTools {
       try {
         await temp?.delete(recursive: true);
       } catch (_) {}
+    }
+  }
+
+  /// Das Format, das die ersten Bytes von [datei] behaupten, als Endung –
+  /// oder `null`, wenn sie nichts Sicheres sagen oder die Datei nicht zu
+  /// lesen ist (dann scheitert die Wandlung gleich danach von selbst).
+  static Future<String?> _inhaltsendung(File datei) async {
+    try {
+      final griff = await datei.open();
+      try {
+        return kennungAus(await griff.read(kennungBytes));
+      } finally {
+        await griff.close();
+      }
+    } on FileSystemException {
+      return null;
     }
   }
 
