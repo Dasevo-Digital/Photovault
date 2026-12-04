@@ -75,6 +75,12 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="3.78.0" date="2026-12-04">
+      <description>
+        <p>This version mainly concerns the web interface of the server: uploading in the browser now works like the import in the desktop app. Whole folders can be uploaded, files that are already in the library are recognised beforehand and not sent again, XMP sidecars and unpacked Google Takeout folders bring their ratings, keywords, dates, places and albums along, and temporary server errors are retried. The desktop app works as in 3.77.1.</p>
+        <p>Library format 104 and server format 15 are unchanged.</p>
+      </description>
+    </release>
     <release version="3.77.1" date="2026-12-04">
       <description>
         <p>Linux and Windows now recognise an image by its content, not only by its file name. A HEIC photo saved under a .DNG name got no thumbnail before, and the background analysis tried it again on every run. The server now creates the missing thumbnails once after the update.</p>
