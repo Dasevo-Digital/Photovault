@@ -82,9 +82,13 @@ void main() {
     }
   }
 
-  /// [bis]: Unter Last (die ganze Suite auf einmal) kommt der Stand aus
-  /// der Datenbank später an; dann weiter takten, bis er da ist.
+  /// Wartet immer, bis der Bildschirm geladen hat: Bis dahin zeigt er nur
+  /// einen Ladekreis und keinen Regler (#522). [bis]: Unter Last (die ganze
+  /// Suite auf einmal) kommt der Stand aus der Datenbank später an; dann
+  /// weiter takten, bis er da ist.
   Future<void> zeige(WidgetTester tester, {bool Function()? bis}) async {
+    bool fertig() =>
+        find.byType(Slider).evaluate().isNotEmpty && (bis?.call() ?? true);
     // Hoch genug, dass die ganze Reglerspalte ohne Rollen dasteht -
     // ein Regler ausserhalb des Bildes nimmt keine Geste an.
     tester.view.physicalSize = const Size(1400, 2600);
@@ -104,11 +108,16 @@ void main() {
         await tester.pump(const Duration(milliseconds: 25));
         await Future<void>.delayed(const Duration(milliseconds: 5));
       }
-      for (var i = 0; i < 200 && !(bis?.call() ?? true); i++) {
+      for (var i = 0; i < 200 && !fertig(); i++) {
         await tester.pump(const Duration(milliseconds: 25));
         await Future<void>.delayed(const Duration(milliseconds: 10));
       }
     });
+    expect(
+      find.byType(Slider),
+      findsWidgets,
+      reason: 'Der Bildschirm hat nicht fertig geladen.',
+    );
     await takte(tester);
   }
 
