@@ -13,13 +13,21 @@ import '../theme/app_spacing.dart';
 import '../widgets/einfuegbares_menue.dart';
 
 /// Das eigene Konto auf dem Server, wie in Browser und Handy: wer man ist,
-/// die Geräte des Kontos zum Abmelden, „Passwort ändern“ – und die
-/// Verknüpfung mit der Anmeldung beim Anbieter (OIDC), wenn der Server
-/// eine kennt (Issue #110).
+/// die Geräte des Kontos zum Abmelden, „Passwort ändern“, die Verknüpfung
+/// mit der Anmeldung beim Anbieter (OIDC), wenn der Server eine kennt
+/// (Issue #110) – und „Konto löschen“ (#529).
 class ServerEigenesKontoScreen extends StatefulWidget {
-  const ServerEigenesKontoScreen({super.key, required this.verbindung});
+  const ServerEigenesKontoScreen({
+    super.key,
+    required this.verbindung,
+    this.nachDemLoeschen,
+  });
 
   final Serververbindung verbindung;
+
+  /// Was nach dem Löschen des Kontos geschieht: Der Rechner löst sich vom
+  /// Server wie beim Trennen. Ohne Angabe gibt es kein „Konto löschen“.
+  final Future<void> Function()? nachDemLoeschen;
 
   @override
   State<ServerEigenesKontoScreen> createState() =>
@@ -96,6 +104,22 @@ class _ServerEigenesKontoScreenState extends State<ServerEigenesKontoScreen> {
     } catch (x) {
       melde.warnung('$x');
     }
+  }
+
+  /// „Konto löschen“ (#529): Apple verlangt, dass ein Konto, das sich in
+  /// der App anlegen lässt, auch in der App gelöscht werden kann – am Mac
+  /// legt „Erstes Konto anlegen“ eines an. Dieselbe Bestätigung wie am
+  /// Telefon (#507). Danach löst sich der Rechner vom Server.
+  Future<void> _kontoLoeschen(Map<String, Object?> k) async {
+    final geloescht = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) =>
+          _KontoLoeschenDialog(verbindung: widget.verbindung, konto: k),
+    );
+    if (geloescht != true || !mounted) return;
+    Navigator.of(context).pop();
+    await widget.nachDemLoeschen?.call();
   }
 
   Future<void> _verknuepfen() async {
@@ -230,8 +254,176 @@ class _ServerEigenesKontoScreenState extends State<ServerEigenesKontoScreen> {
                     ),
                   ),
                 ],
+                if (widget.nachDemLoeschen != null) ...[
+                  const Divider(),
+                  ListTile(
+                    leading: Icon(
+                      Icons.person_remove_outlined,
+                      color: farben.error,
+                    ),
+                    title: Text(
+                      t.serverKontoLoeschen,
+                      style: TextStyle(color: farben.error),
+                    ),
+                    subtitle: Text(t.serverKontoLoeschenHinweis),
+                    onTap: () => _kontoLoeschen(k),
+                  ),
+                ],
               ],
             ),
+    );
+  }
+}
+
+/// Bestätigt „Konto löschen“ mit dem Passwort (und dem TOTP-Code), ein
+/// Konto ohne Passwort mit seinem Namen – wie am Telefon. Gibt `true`
+/// zurück, wenn der Server das Konto gelöscht hat.
+class _KontoLoeschenDialog extends StatefulWidget {
+  const _KontoLoeschenDialog({required this.verbindung, required this.konto});
+
+  final Serververbindung verbindung;
+  final Map<String, Object?> konto;
+
+  @override
+  State<_KontoLoeschenDialog> createState() => _KontoLoeschenDialogState();
+}
+
+class _KontoLoeschenDialogState extends State<_KontoLoeschenDialog> {
+  /// Wie lange der Server die Bibliothek eines gelöschten Kontos
+  /// beiseitelegt (packages/server, Bibliotheken.geloeschtFrist).
+  static const _tage = 30;
+
+  final _passwort = TextEditingController();
+  final _name = TextEditingController();
+  final _code = TextEditingController();
+  var _laeuft = false;
+  String? _meldung;
+
+  @override
+  void dispose() {
+    for (final c in [_passwort, _name, _code]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  /// Ein Server vor #507 meldet nicht, ob es ein Passwort gibt – dann wie
+  /// bisher immer mit Passwort.
+  bool get _mitPasswort => widget.konto['passwort'] != false;
+  bool get _mitCode => widget.konto['totp'] == true;
+
+  bool get _bereit =>
+      !_laeuft &&
+      (_mitPasswort
+          ? _passwort.text.isNotEmpty
+          : _name.text.trim().toLowerCase() ==
+                '${widget.konto['name']}'.toLowerCase()) &&
+      (!_mitCode || _code.text.trim().isNotEmpty);
+
+  Future<void> _loeschen() async {
+    final t = AppTexte.of(context);
+    setState(() {
+      _laeuft = true;
+      _meldung = null;
+    });
+    try {
+      await widget.verbindung.schicke('api/v1/konto/loeschen', {
+        if (_mitPasswort) 'passwort': _passwort.text else 'name': _name.text,
+        if (_code.text.trim().isNotEmpty) 'code': _code.text.trim(),
+      });
+    } on Serverfehler catch (f) {
+      if (!mounted) return;
+      setState(() {
+        _laeuft = false;
+        _meldung = switch (jsonOderNull(f.text)) {
+          {'code': 'letzter_verwalter'} =>
+            t.serverKontoLoeschenLetzterVerwalter,
+          {'code': 'bestaetigung'} => t.serverKontoLoeschenFalsch,
+          _ => fehlertext(context, f),
+        };
+      });
+      return;
+    } catch (x) {
+      if (!mounted) return;
+      setState(() {
+        _laeuft = false;
+        _meldung = fehlertext(context, x);
+      });
+      return;
+    }
+    if (mounted) Navigator.pop(context, true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppTexte.of(context);
+    final farben = Theme.of(context).colorScheme;
+    Widget feld(
+      TextEditingController c,
+      String name, {
+      List<String> hilfe = const [AutofillHints.password],
+      bool verdeckt = true,
+    }) => Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.md),
+      child: TextField(
+        controller: c,
+        obscureText: verdeckt,
+        autofillHints: hilfe,
+        contextMenuBuilder: einfuegbaresMenue,
+        onChanged: (_) => setState(() {}),
+        decoration: InputDecoration(
+          labelText: name,
+          border: const OutlineInputBorder(),
+        ),
+      ),
+    );
+    return AlertDialog(
+      title: Text(t.serverKontoLoeschenTitel),
+      content: SizedBox(
+        width: 420,
+        child: AutofillGroup(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(t.serverKontoLoeschenText('${widget.konto['name']}', _tage)),
+              const SizedBox(height: AppSpacing.lg),
+              if (_mitPasswort)
+                feld(_passwort, t.serverPasswort)
+              else
+                feld(
+                  _name,
+                  t.serverKontoLoeschenName,
+                  hilfe: const [AutofillHints.username],
+                  verdeckt: false,
+                ),
+              if (_mitCode)
+                feld(
+                  _code,
+                  t.serverTotpCode,
+                  hilfe: const [AutofillHints.oneTimeCode],
+                  verdeckt: false,
+                ),
+              if (_meldung != null)
+                Text(_meldung!, style: TextStyle(color: farben.error)),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _laeuft ? null : () => Navigator.pop(context, false),
+          child: Text(t.allgAbbrechen),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: farben.error,
+            foregroundColor: farben.onError,
+          ),
+          onPressed: _bereit ? _loeschen : null,
+          child: Text(t.serverKontoLoeschenKnopf),
+        ),
+      ],
     );
   }
 }

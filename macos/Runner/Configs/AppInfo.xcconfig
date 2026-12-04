@@ -48,3 +48,10 @@ PRODUCT_BUNDLE_IDENTIFIER[config=Profile] = de.dasevo.photovault.mac.test
 
 // The copyright displayed in application information
 PRODUCT_COPYRIGHT = Copyright © 2026 Photo Vault. All rights reserved.
+
+// Welche Rechte (Entitlements) die Release-Fassung bekommt: `Release` für
+// die Fassung mit Developer-ID, `Store` für den Mac App Store (#529).
+// `tool/release.py store` setzt beim Archivieren PV_RECHTE=Store. Die
+// Weiche sitzt in einer eigenen Variable, weil ein CODE_SIGN_ENTITLEMENTS
+// auf der Befehlszeile auch die Pod-Frameworks träfe.
+PV_RECHTE = Release

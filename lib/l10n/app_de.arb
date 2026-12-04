@@ -628,6 +628,7 @@
   },
   "einstModelleUnbenutzt": "Die KI-Funktionen bleiben ohne sie unbenutzt.",
   "einstAktualisierungHinweis": "Die Prüfung fragt einmalig beim öffentlichen Veröffentlichungsverzeichnis nach der neuesten Versionsnummer. Es wird nichts über die Bibliothek übertragen, und es geschieht nur auf diesen Knopfdruck – nie von selbst.",
+  "einstAktualisierungAppStore": "Aktualisierungen kommen über den Mac App Store.",
   "einstAktualisierungNeuer": "Neuere Fassung verfügbar: {version}",
   "@einstAktualisierungNeuer": {
     "placeholders": {
@@ -6863,6 +6864,25 @@
     }
   },
   "serverPasswortAendern": "Passwort ändern",
+  "serverKontoLoeschen": "Konto löschen …",
+  "serverKontoLoeschenTitel": "Konto löschen",
+  "serverKontoLoeschenHinweis": "Löscht dein Konto auf dem Server; deine Bibliothek dort folgt nach 30 Tagen.",
+  "serverKontoLoeschenText": "Dein Konto „{name}“ wird sofort gelöscht, und alle seine Geräte werden abgemeldet. Deine Fotos, Videos und Angaben auf dem Server legt Photo Vault noch {tage} Tage beiseite – so lange kann der Verwalter des Servers sie sichern – und löscht sie danach endgültig. Die Kopie auf diesem Rechner bleibt wie beim Trennen als eigene Bibliothek; Originale, die nie geöffnet wurden, fehlen darin.",
+  "@serverKontoLoeschenText": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "tage": {
+        "type": "int"
+      }
+    }
+  },
+  "serverKontoLoeschenName": "Zur Bestätigung den Kontonamen eingeben",
+  "serverKontoLoeschenKnopf": "Konto endgültig löschen",
+  "serverKontoLoeschenFalsch": "Passwort oder Code stimmt nicht.",
+  "serverKontoLoeschenLetzterVerwalter": "Das ist der letzte Verwalter dieses Servers. Lege zuerst ein anderes Verwalterkonto an.",
+  "serverKontoGeloescht": "Konto gelöscht. Photo Vault muss neu starten.",
   "serverPasswortAlt": "Bisheriges Passwort",
   "serverPasswortNeu": "Neues Passwort",
   "serverTotpCode": "Code aus der Authenticator-App",

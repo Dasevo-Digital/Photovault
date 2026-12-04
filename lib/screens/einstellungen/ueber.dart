@@ -85,74 +85,88 @@ class UeberGruppe extends StatelessWidget {
                   isThreeLine: modelle.isNotEmpty,
                 ),
                 const Divider(height: 1),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.md,
-                    AppSpacing.sm,
-                    AppSpacing.md,
-                    0,
-                  ),
-                  child: Text(
-                    AppTexte.of(context).einstAktualisierungHinweis,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-                if (stand.aktualisierungsstand != null)
+                // Aus dem Mac App Store kommen Aktualisierungen nur über den
+                // Store; einen eigenen Weg zu neuen Fassungen lässt Apple
+                // dort nicht zu (Richtlinie 2.4.5, #529).
+                if (fuerAppStore)
                   ListTile(
-                    leading: Icon(
-                      stand.aktualisierungsstand!.istNeuereVerfuegbar
-                          ? Icons.new_releases_outlined
-                          : Icons.check_circle_outline,
-                      color: stand.aktualisierungsstand!.istNeuereVerfuegbar
-                          ? Theme.of(context).colorScheme.primary
-                          : context.semantik.erfolg,
-                    ),
+                    leading: const Icon(Icons.system_update_alt_outlined),
                     title: Text(
-                      stand.aktualisierungsstand!.istNeuereVerfuegbar
-                          ? AppTexte.of(context).einstAktualisierungNeuer(
-                              stand.aktualisierungsstand!.neueste,
-                            )
-                          : AppTexte.of(context).einstAktualisierungAktuell,
+                      AppTexte.of(context).einstAktualisierungAppStore,
                     ),
-                    subtitle: stand.aktualisierungsstand!.istNeuereVerfuegbar
-                        ? Text(stand.aktualisierungsstand!.seitenUrl ?? '')
-                        : null,
+                  )
+                else ...[
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.md,
+                      AppSpacing.sm,
+                      AppSpacing.md,
+                      0,
+                    ),
+                    child: Text(
+                      AppTexte.of(context).einstAktualisierungHinweis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
                   ),
-                if (stand.aktualisierungsfehler != null)
-                  ListTile(
-                    leading: const Icon(Icons.cloud_off_outlined),
-                    title: Text(stand.aktualisierungsfehler!),
-                  ),
-                Padding(
-                  padding: const EdgeInsets.all(AppSpacing.md),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed:
-                              (stand.pruefeAktualisierung || info == null)
-                              ? null
-                              : () => _sucheAktualisierung(stand, version),
-                          icon: stand.pruefeAktualisierung
-                              ? const SizedBox(
-                                  width: 16,
-                                  height: 16,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                )
-                              : const Icon(Icons.system_update_alt_outlined),
-                          label: Text(
-                            AppTexte.of(context).einstNachAktualisierungSuchen,
+                  if (stand.aktualisierungsstand != null)
+                    ListTile(
+                      leading: Icon(
+                        stand.aktualisierungsstand!.istNeuereVerfuegbar
+                            ? Icons.new_releases_outlined
+                            : Icons.check_circle_outline,
+                        color: stand.aktualisierungsstand!.istNeuereVerfuegbar
+                            ? Theme.of(context).colorScheme.primary
+                            : context.semantik.erfolg,
+                      ),
+                      title: Text(
+                        stand.aktualisierungsstand!.istNeuereVerfuegbar
+                            ? AppTexte.of(context).einstAktualisierungNeuer(
+                                stand.aktualisierungsstand!.neueste,
+                              )
+                            : AppTexte.of(context).einstAktualisierungAktuell,
+                      ),
+                      subtitle: stand.aktualisierungsstand!.istNeuereVerfuegbar
+                          ? Text(stand.aktualisierungsstand!.seitenUrl ?? '')
+                          : null,
+                    ),
+                  if (stand.aktualisierungsfehler != null)
+                    ListTile(
+                      leading: const Icon(Icons.cloud_off_outlined),
+                      title: Text(stand.aktualisierungsfehler!),
+                    ),
+                  Padding(
+                    padding: const EdgeInsets.all(AppSpacing.md),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed:
+                                (stand.pruefeAktualisierung || info == null)
+                                ? null
+                                : () => _sucheAktualisierung(stand, version),
+                            icon: stand.pruefeAktualisierung
+                                ? const SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Icon(Icons.system_update_alt_outlined),
+                            label: Text(
+                              AppTexte.of(
+                                context,
+                              ).einstNachAktualisierungSuchen,
+                            ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
+                ],
                 const Divider(height: 1),
                 // **Der Weg zu den Lizenzen.** Die App liefert seit dem
                 // Zierbaum zwei Schriften mit, und die SIL Open Font

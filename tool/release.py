@@ -32,6 +32,15 @@ einspielen    Desktop-Apps installieren; laufende Apps zuvor geordnet beenden.
               mit --server und nach ausdrücklichem „ja“ – er ist produktiv.
 veroeffentlichen  Entwurf ausschließlich auf Gitea freigeben.
                  Das GitHub-Release wird anschließend von Hand angelegt.
+store         Die Fassung für den Mac App Store (#529): Store-Rechte
+              (macos/Runner/Store.entitlements), PV_STORE, eine eigene
+              Build-Nummer (store_buildnummer); signiert über die
+              Cloud-Signatur von Xcode, geprüft und mit --hochladen zu App
+              Store Connect geschickt. Das Paket landet in
+              <upload_basis>/PhotoVault-MacAppStore-v<x>-<nummer>. Nie
+              installieren: Es ersetzte die App unter /Programme, die mit
+              derselben Kennung die echte Bibliothek öffnet. Ablauf und
+              Prüfhinweise: docs/mac-app-store.md.
 
 Wohin es geht, steht nicht hier, sondern in
 ~/.config/photovault-release/ziele.json (nicht im Repo – es ist
@@ -47,8 +56,14 @@ Wohin es geht, steht nicht hier, sondern in
       "server_ssh": "root@<adresse>",
       "server_schluessel": "<pfad zum Schlüssel>",
       "server_known_hosts": "<pfad>",
-      "onnxruntime_quelle": "https://<gitea>/api/packages/<besitzer>/generic/onnxruntime/{version}"
+      "onnxruntime_quelle": "https://<gitea>/api/packages/<besitzer>/generic/onnxruntime/{version}",
+      "mac_team": "<Team-ID des Apple-Kontos>",
+      "asc_schluessel": {"schluessel": "<Dienst im Schlüsselbund: .p8>",
+                         "kennung": "<Dienst: Key-ID>", "aussteller": "<Dienst: Issuer-ID>"}
     }
+
+„mac_team“ und „asc_schluessel“ braucht nur `store`. Im Schlüsselbund
+stehen die Werte, hier nur die Namen ihrer Einträge.
 
 „onnxruntime_quelle“ ist optional: der Ordner mit den Archiven der ONNX
 Runtime (#473), {version} wird ersetzt. Liegt er auf dem Gitea-Host, geht
@@ -1097,6 +1112,306 @@ def veroeffentlichen(args):
     print(f'GitHub-Release v{fassung} für Photovault anschließend von Hand anlegen.')
 
 
+# --- store (Mac App Store, #529) ---------------------------------------------
+
+STORE_KENNUNG = 'de.dasevo.photovault.mac'
+# Die einzige Ausnahme, die die Store-Fassung trägt: /Volumes/ nur lesend für
+# „Von Kamera importieren“ (macos/Runner/Store.entitlements).
+STORE_AUSNAHMEN = {'com.apple.security.temporary-exception.files.absolute-path.read-only'}
+
+
+def store_buildnummer(fassung, lauf_nr=0):
+    """CFBundleVersion für den Mac App Store: eine ganze Zahl, die mit jeder
+    Fassung und jedem weiteren Upload derselben Fassung steigt.
+
+    App Store Connect nimmt eine Build-Nummer je App nur einmal an, und für
+    einen zweiten Upload derselben Fassung (etwa nach einer Ablehnung) muss
+    sie grösser sein. Die Fassung mit Developer-ID trägt dagegen „3.79.0“ –
+    daraus liesse sich kein zweiter Upload machen. 3.79.0 wird zu 379000,
+    der zweite Upload zu 379001, 3.79.1 zu 379010, 3.80.0 zu 380000."""
+    haupt, neben, flick = (int(t) for t in fassung.split('.'))
+    if not (0 <= neben <= 99 and 0 <= flick <= 99 and 0 <= lauf_nr <= 9):
+        sys.exit(f'Für {fassung} (Lauf {lauf_nr}) gibt es keine Store-Build-Nummer – '
+                 'Neben- und Flickstelle bis 99, Lauf bis 9.')
+    return str(haupt * 100000 + neben * 1000 + flick * 10 + lauf_nr)
+
+
+def store_exportoptionen(team, ziel):
+    """ExportOptions.plist für xcodebuild -exportArchive: [ziel] ist
+    `export` (nur das signierte .pkg) oder `upload` (gleich zu App Store
+    Connect). Signiert wird über die Cloud-Signatur von Xcode wie bei der
+    Handy-App – ein Verteilungszertifikat muss nicht im Schlüsselbund
+    liegen."""
+    import plistlib
+    return plistlib.dumps({
+        'method': 'app-store-connect',
+        'destination': ziel,
+        'signingStyle': 'automatic',
+        'teamID': team,
+        'uploadSymbols': True,
+        'manageAppVersionAndBuildNumber': False,
+    })
+
+
+def store_rechte_maengel(rechte, team, kennung=STORE_KENNUNG):
+    """Was an den Rechten (Entitlements) der signierten Store-App nicht
+    stimmt – leer, wenn alles passt."""
+    m = []
+    if rechte.get('com.apple.security.app-sandbox') is not True:
+        m.append('ohne App Sandbox')
+    if rechte.get('com.apple.security.get-task-allow'):
+        m.append('mit get-task-allow (Entwicklungssignatur statt Verteilung)')
+    if rechte.get('com.apple.application-identifier') != f'{team}.{kennung}':
+        m.append(f'application-identifier ist {rechte.get("com.apple.application-identifier")!r} '
+                 f'statt {team}.{kennung!s}')
+    if rechte.get('com.apple.developer.team-identifier') != team:
+        m.append('team-identifier fehlt oder passt nicht')
+    for k in rechte:
+        if k.startswith('com.apple.security.temporary-exception.') and k not in STORE_AUSNAHMEN:
+            m.append(f'unerwartete Ausnahme {k} – gehört in Release.entitlements, nicht in den Store')
+        if k.startswith('com.apple.security.cs.'):
+            m.append(f'{k} gehört nicht in die Store-Fassung')
+    return m
+
+
+def store_xcconfig_maengel(text, fassung, nummer):
+    """Prüft die Flutter-Generated.xcconfig nach `flutter build macos
+    --config-only`: Fassung, Build-Nummer und PV_STORE=true unter den
+    DART_DEFINES (dort Base64, durch Kommas getrennt)."""
+    werte = {}
+    for zeile in text.splitlines():
+        if '=' in zeile and not zeile.lstrip().startswith('//'):
+            k, v = zeile.split('=', 1)
+            werte[k.strip()] = v.strip()
+    m = []
+    if werte.get('FLUTTER_BUILD_NAME') != fassung:
+        m.append(f'FLUTTER_BUILD_NAME ist {werte.get("FLUTTER_BUILD_NAME")!r} statt {fassung!r}')
+    if werte.get('FLUTTER_BUILD_NUMBER') != nummer:
+        m.append(f'FLUTTER_BUILD_NUMBER ist {werte.get("FLUTTER_BUILD_NUMBER")!r} statt {nummer!r}')
+    defines = []
+    for teil in filter(None, werte.get('DART_DEFINES', '').split(',')):
+        try:
+            defines.append(base64.b64decode(teil).decode())
+        except ValueError:
+            defines.append(teil)
+    if 'PV_STORE=true' not in defines:
+        m.append('PV_STORE=true fehlt unter DART_DEFINES')
+    return m
+
+
+def store_profil_maengel(profil, team, kennung=STORE_KENNUNG):
+    """Was am eingebetteten Profil nicht nach Mac App Store aussieht."""
+    m = []
+    if profil.get('ProvisionedDevices'):
+        m.append('Profil mit Geräteliste (Entwicklung statt App Store)')
+    if profil.get('ProvisionsAllDevices'):
+        m.append('Profil für alle Geräte (Developer ID statt App Store)')
+    if 'OSX' not in (profil.get('Platform') or []):
+        m.append('Profil nicht für macOS')
+    rechte = profil.get('Entitlements') or {}
+    if rechte.get('com.apple.application-identifier') != f'{team}.{kennung}':
+        m.append('Profil für eine andere Kennung')
+    return m
+
+
+@contextmanager
+def _asc_schluessel(z):
+    """Der API-Schlüssel für App Store Connect als Aufrufparameter für
+    xcodebuild – nur für die Dauer des Bauens in einer Datei, die nur der
+    Nutzer lesen kann, und danach gelöscht. xcodebuild nimmt ihn nur als
+    Pfad. Woher er kommt, steht in ziele.json unter `asc_schluessel`
+    (Namen der Einträge im Schlüsselbund, nicht die Werte)."""
+    namen = z.get('asc_schluessel') or {}
+    def geheim(dienst):
+        r = subprocess.run(['security', 'find-generic-password', '-s', dienst, '-w'],
+                           capture_output=True, text=True)
+        return r.stdout.strip() if r.returncode == 0 else ''
+    roh = geheim(namen.get('schluessel', ''))
+    kennung, aussteller = geheim(namen.get('kennung', '')), geheim(namen.get('aussteller', ''))
+    if not (roh and kennung and aussteller):
+        sys.exit('Der API-Schlüssel für App Store Connect fehlt im Schlüsselbund '
+                 '(ziele.json: asc_schluessel mit schluessel, kennung, aussteller).')
+    if re.fullmatch(r'([0-9a-f]{2})+', roh):
+        inhalt = bytes.fromhex(roh)
+    elif roh.startswith('-----BEGIN'):
+        inhalt = (roh + '\n').encode()
+    else:
+        inhalt = base64.b64decode(roh)
+    roh = None
+    ordner = Path(tempfile.mkdtemp(prefix='pv-asc-', dir=os.path.expanduser(z.get('arbeit_basis', '~'))))
+    try:
+        os.chmod(ordner, 0o700)
+        datei = ordner / 'AuthKey.p8'
+        fd = os.open(datei, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, 'wb') as f:
+            f.write(inhalt)
+        inhalt = None
+        yield ['-authenticationKeyPath', str(datei), '-authenticationKeyID', kennung,
+               '-authenticationKeyIssuerID', aussteller]
+    finally:
+        shutil.rmtree(ordner, ignore_errors=True)
+
+
+def _ohne_zugang(befehl):
+    """[befehl] zum Anzeigen: Pfad, Key-ID und Issuer-ID des API-Schlüssels
+    ausgeblendet – sie gehören weder auf den Schirm noch ins Protokoll."""
+    aus, verdecken = [], False
+    for b in map(str, befehl):
+        aus.append('…' if verdecken else b)
+        verdecken = b.startswith('-authenticationKey')
+    return aus
+
+
+def _xcodebuild(befehl, log, cwd):
+    """xcodebuild mit der langen Ausgabe im Protokoll statt auf dem Schirm."""
+    print('›', ' '.join(shlex.quote(b) for b in _ohne_zugang(befehl)), flush=True)
+    with open(log, 'a') as f:
+        r = subprocess.run(befehl, cwd=cwd, stdout=f, stderr=subprocess.STDOUT)
+    if r.returncode != 0:
+        zeilen = Path(log).read_text(errors='replace').splitlines()
+        fehler = [z for z in zeilen if 'error:' in z or 'Error' in z][-15:]
+        sys.exit('xcodebuild scheiterte (Code {}):\n{}\nProtokoll: {}'.format(
+            r.returncode, '\n'.join(fehler or zeilen[-25:]), log))
+
+
+def store(args):
+    """Baut die Fassung für den Mac App Store: Store-Rechte, PV_STORE,
+    eigene Build-Nummer; signiert über die Cloud-Signatur von Xcode und
+    lädt mit --hochladen zu App Store Connect. Einreichen und Freigeben
+    bleiben in App Store Connect von Hand."""
+    import plistlib
+    z = ziele()
+    fassung = args.fassung
+    team = z.get('mac_team')
+    if not team:
+        sys.exit('In ziele.json fehlt mac_team (die Team-ID des Apple-Kontos).')
+    marke = f'v{fassung}'
+    if args.probe:
+        if args.hochladen:
+            sys.exit('Ein Probelauf lädt nie hoch.')
+    else:
+        if not lauf(['git', 'tag', '-l', marke], ausgabe=True).strip():
+            sys.exit(f'Die Marke {marke} gibt es nicht – erst vorbereiten.')
+        anders = lauf(['git', 'diff', '--name-only', marke, 'HEAD', '--', '.', ':(exclude)tool'],
+                      ausgabe=True).strip()
+        if anders:
+            sys.exit(f'HEAD weicht ausserhalb von tool/ von {marke} ab:\n{anders}')
+    nummer = store_buildnummer(fassung, args.lauf)
+    a = arbeitsordner(fassung, z) / f'store{"-probe" if args.probe else ""}-{nummer}'
+    if a.exists():
+        shutil.rmtree(a)
+    a.mkdir(parents=True)
+    log = a / 'bau.log'
+    archiv = a / 'PhotoVault.xcarchive'
+    export = a / 'export'
+    (a / 'ExportOptions.plist').write_bytes(store_exportoptionen(team, 'export'))
+    (a / 'UploadOptions.plist').write_bytes(store_exportoptionen(team, 'upload'))
+    print(f'Photo Vault {fassung} ({nummer}) für den Mac App Store …', flush=True)
+    try:
+        lauf(['flutter', 'build', 'macos', '--release', '--config-only', '--dart-define=PV_STORE=true',
+              f'--build-name={fassung}', f'--build-number={nummer}'], versuche=3)
+        # Ob PV_STORE ankommt, lässt sich am fertigen Code nicht sicher
+        # ablesen (der Link zu Ko-fi kann als Konstante darin bleiben) –
+        # wohl aber an dem, was Xcode gleich an Flutter weitergibt.
+        erzeugt = (REPO / 'macos/Flutter/ephemeral/Flutter-Generated.xcconfig').read_text()
+        mangel = store_xcconfig_maengel(erzeugt, fassung, nummer)
+        if mangel:
+            sys.exit('flutter build --config-only hinterliess nicht das Erwartete:\n- ' + '\n- '.join(mangel))
+        with _asc_schluessel(z) as auth:
+            _xcodebuild(['xcodebuild', '-workspace', 'Runner.xcworkspace', '-scheme', 'Runner',
+                         '-configuration', 'Release', '-destination', 'generic/platform=macOS',
+                         '-archivePath', str(archiv), '-derivedDataPath', str(a / 'DerivedData'),
+                         '-allowProvisioningUpdates', *auth,
+                         'PV_RECHTE=Store', f'DEVELOPMENT_TEAM={team}', 'CODE_SIGN_STYLE=Automatic',
+                         'CODE_SIGN_IDENTITY=Apple Development', 'archive'], log, REPO / 'macos')
+            _xcodebuild(['xcodebuild', '-exportArchive', '-archivePath', str(archiv),
+                         '-exportPath', str(export), '-exportOptionsPlist', str(a / 'ExportOptions.plist'),
+                         '-allowProvisioningUpdates', *auth], log, REPO / 'macos')
+            pakete = sorted(export.glob('*.pkg'))
+            if len(pakete) != 1:
+                sys.exit(f'Statt eines .pkg liegt in {export}: {[x.name for x in export.iterdir()]}')
+            paket = pakete[0]
+            _pruefe_store_paket(paket, a, fassung, nummer, team)
+            if args.hochladen:
+                _xcodebuild(['xcodebuild', '-exportArchive', '-archivePath', str(archiv),
+                             '-exportPath', str(a / 'upload'), '-exportOptionsPlist',
+                             str(a / 'UploadOptions.plist'), '-allowProvisioningUpdates', *auth],
+                            log, REPO / 'macos')
+                print(f'Hochgeladen: {fassung} ({nummer}). In App Store Connect erscheint der Build '
+                      'nach der Verarbeitung (meist einige Minuten).')
+    finally:
+        # Die Bündel in DerivedData und im Archiv fänden Spotlight und
+        # LaunchServices nicht (.noindex) – DerivedData braucht es aber
+        # nicht mehr, und unter build/ darf ohnehin keins liegen.
+        shutil.rmtree(a / 'DerivedData', ignore_errors=True)
+        # Das Archiv auch: Seine App ist für den Store signiert, liesse
+        # sich hier ohnehin nicht starten, und ein weiterer Upload baut neu.
+        shutil.rmtree(archiv, ignore_errors=True)
+        if str(REPO / 'build') not in lauf('ps -Ao comm', ausgabe=True):
+            lauf('rm -rf build/macos/Build/Products/*/Photo\\ Vault*.app')
+    # Xcodes eigene Packaging.log nennt Key-ID und Issuer-ID des
+    # API-Schlüssels. Nach einem Fehler bleibt sie zum Nachsehen liegen.
+    for log_xcode in a.glob('*/Packaging.log'):
+        log_xcode.unlink()
+    if args.probe:
+        print(f'Probelauf fertig: {paket}')
+        return
+    u = Path(os.path.expanduser(z.get('upload_basis', '~/Desktop'))) / f'PhotoVault-MacAppStore-v{fassung}-{nummer}'
+    u.mkdir(parents=True, exist_ok=True)
+    ziel = u / f'PhotoVault-{fassung}-{nummer}-macappstore.pkg'
+    shutil.copy2(paket, ziel)
+    (u / 'SHA256SUMS.txt').write_text(f'{_sha256(ziel)}  {ziel.name}\n')
+    print(f'Paket: {ziel}')
+
+
+def _pruefe_store_paket(paket, a, fassung, nummer, team):
+    """Packt das .pkg aus und prüft, was App Store Connect sonst erst nach
+    dem Hochladen ablehnt: Kennung, Fassung, Build-Nummer, Kategorie,
+    Rechte, Profil und die Signatur des Pakets."""
+    import plistlib
+    r = subprocess.run(['pkgutil', '--check-signature', str(paket)], capture_output=True, text=True)
+    zert = next((z.strip() for z in r.stdout.splitlines() if re.match(r'\s*1\.', z)), '')
+    if r.returncode != 0 or 'Installer' not in zert or 'Developer ID' in zert:
+        sys.exit(f'Das Paket ist nicht für den App Store signiert:\n{r.stdout}{r.stderr}')
+    print('Paket signiert:', zert.removeprefix('1.').strip())
+    aus = a / 'pruefung'
+    shutil.rmtree(aus, ignore_errors=True)
+    try:
+        lauf(['pkgutil', '--expand-full', str(paket), str(aus)])
+        apps = list(aus.glob('**/Payload/*.app')) or list(aus.glob('**/*.app'))
+        if len(apps) != 1:
+            sys.exit(f'Im Paket liegt nicht genau eine App: {apps}')
+        app = apps[0]
+        info = plistlib.loads((app / 'Contents/Info.plist').read_bytes())
+        fehler = []
+        for schluessel, soll in [('CFBundleIdentifier', STORE_KENNUNG), ('CFBundleShortVersionString', fassung),
+                                 ('CFBundleVersion', nummer),
+                                 ('LSApplicationCategoryType', 'public.app-category.photography')]:
+            if info.get(schluessel) != soll:
+                fehler.append(f'{schluessel} ist {info.get(schluessel)!r} statt {soll!r}')
+        r = subprocess.run(['codesign', '-d', '--entitlements', '-', '--xml', str(app)], capture_output=True)
+        rechte = plistlib.loads(r.stdout) if r.returncode == 0 and r.stdout.strip() else {}
+        fehler += store_rechte_maengel(rechte, team)
+        profil = app / 'Contents/embedded.provisionprofile'
+        if not profil.exists():
+            fehler.append('kein eingebettetes Profil')
+        else:
+            r = subprocess.run(['security', 'cms', '-D', '-i', str(profil)], capture_output=True)
+            fehler += store_profil_maengel(plistlib.loads(r.stdout) if r.returncode == 0 else {}, team)
+        r = subprocess.run(['codesign', '--verify', '--deep', '--strict', str(app)], capture_output=True, text=True)
+        if r.returncode != 0:
+            fehler.append(f'Signatur der App ungültig: {r.stderr.strip()[-300:]}')
+        binaer = app / 'Contents/Frameworks/App.framework/App'
+        if binaer.exists() and b'ko-fi.com' in binaer.read_bytes():
+            print('Hinweis: ko-fi.com steht im Code (angezeigt wird der Link nur ohne PV_STORE).')
+        if fehler:
+            sys.exit('Die Store-Fassung taugt nicht:\n- ' + '\n- '.join(fehler))
+        print(f'Geprüft: {STORE_KENNUNG} {fassung} ({nummer}), Sandbox, Store-Profil, ohne Entwicklerrechte.')
+    finally:
+        # Die ausgepackte App nicht liegen lassen.
+        shutil.rmtree(aus, ignore_errors=True)
+
+
 def main():
     p = argparse.ArgumentParser(description='Eine Fassung von Photo Vault ausliefern.')
     sub = p.add_subparsers(dest='schritt', required=True)
@@ -1118,11 +1433,20 @@ def main():
     e.add_argument('fassung')
     for ziel in ['linux', 'windows', 'mac', 'server']:
         e.add_argument(f'--{ziel}', action='store_true')
+    st = sub.add_parser('store', help='Fassung für den Mac App Store bauen (#529)')
+    st.add_argument('fassung')
+    st.add_argument('--hochladen', action='store_true', help='gleich zu App Store Connect hochladen')
+    st.add_argument('--lauf', type=int, default=0,
+                    help='weiterer Upload derselben Fassung (1, 2, …) – App Store Connect nimmt '
+                         'jede Build-Nummer nur einmal')
+    st.add_argument('--probe', action='store_true',
+                    help='den jetzigen Stand ohne Marke bauen und prüfen, nie hochladen')
     args = p.parse_args()
     if not re.fullmatch(r'[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}',args.fassung):
         p.error('Version muss aus drei Zahlen bestehen.')
     {'vorbereiten': vorbereiten, 'bauen': bauen, 'entwurf': entwurf,
-     'einspielen': einspielen, 'veroeffentlichen': veroeffentlichen}[args.schritt](args)
+     'einspielen': einspielen, 'veroeffentlichen': veroeffentlichen,
+     'store': store}[args.schritt](args)
 
 
 if __name__ == '__main__':

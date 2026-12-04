@@ -743,3 +743,125 @@ class OrtBereitstellen(unittest.TestCase):
         summen = release.ort_pruefsummen((REPO / release.ORT_SUMMEN).read_text())
         self.assertEqual(len(summen['onnxruntime-linux-x64-1.28.3.tgz']), 2)
         self.assertEqual(len(summen['onnxruntime-win-x64-1.28.3.zip']), 1)
+
+
+class MacAppStore(unittest.TestCase):
+    """Die Fassung für den Mac App Store (#529)."""
+
+    TEAM = 'ABCDE12345'
+
+    def rechte(self, **mehr):
+        r = {
+            'com.apple.security.app-sandbox': True,
+            'com.apple.security.files.user-selected.read-write': True,
+            'com.apple.security.network.client': True,
+            'com.apple.application-identifier': f'{self.TEAM}.de.dasevo.photovault.mac',
+            'com.apple.developer.team-identifier': self.TEAM,
+            'com.apple.security.temporary-exception.files.absolute-path.read-only': ['/Volumes/'],
+        }
+        r.update(mehr)
+        return r
+
+    def test_buildnummer_steigt_mit_fassung_und_lauf(self):
+        self.assertEqual(release.store_buildnummer('3.79.0'), '379000')
+        self.assertEqual(release.store_buildnummer('3.79.0', 1), '379001')
+        self.assertEqual(release.store_buildnummer('3.79.1'), '379010')
+        self.assertEqual(release.store_buildnummer('3.80.0'), '380000')
+        self.assertEqual(release.store_buildnummer('4.0.0'), '400000')
+        folge = ['3.79.0', '3.79.1', '3.79.12', '3.80.0', '3.99.99', '4.0.0']
+        zahlen = [int(release.store_buildnummer(f, 9)) for f in folge]
+        self.assertEqual(zahlen, sorted(zahlen))
+        # Der letzte Lauf einer Fassung bleibt unter dem ersten der nächsten.
+        self.assertLess(int(release.store_buildnummer('3.79.0', 9)),
+                        int(release.store_buildnummer('3.79.1', 0)))
+
+    def test_buildnummer_ausserhalb_der_stellen_bricht_ab(self):
+        for fassung, lauf_nr in [('3.100.0', 0), ('3.79.100', 0), ('3.79.0', 10), ('3.79.0', -1)]:
+            with self.subTest(fassung=fassung, lauf=lauf_nr), self.assertRaises(SystemExit):
+                release.store_buildnummer(fassung, lauf_nr)
+
+    def test_exportoptionen(self):
+        import plistlib
+        o = plistlib.loads(release.store_exportoptionen(self.TEAM, 'upload'))
+        self.assertEqual(o['method'], 'app-store-connect')
+        self.assertEqual(o['destination'], 'upload')
+        self.assertEqual(o['teamID'], self.TEAM)
+        self.assertEqual(o['signingStyle'], 'automatic')
+        self.assertIs(o['manageAppVersionAndBuildNumber'], False)
+
+    def test_passende_rechte(self):
+        self.assertEqual(release.store_rechte_maengel(self.rechte(), self.TEAM), [])
+
+    def test_fehlerhafte_rechte(self):
+        faelle = {
+            'Sandbox': self.rechte(**{'com.apple.security.app-sandbox': False}),
+            'get-task-allow': self.rechte(**{'com.apple.security.get-task-allow': True}),
+            'application-identifier': self.rechte(
+                **{'com.apple.application-identifier': f'{self.TEAM}.de.dasevo.photovault.mac.test'}),
+            'team-identifier': self.rechte(**{'com.apple.developer.team-identifier': 'X'}),
+            # Die Ausnahme für die früheren Container gehört nur zur
+            # Developer-ID-Fassung.
+            'home-relative-path': self.rechte(**{
+                'com.apple.security.temporary-exception.files.home-relative-path.read-write':
+                    ['/Library/Containers/com.example.photoVault/']}),
+            'cs.': self.rechte(**{'com.apple.security.cs.disable-library-validation': True}),
+        }
+        for was, rechte in faelle.items():
+            with self.subTest(was):
+                m = release.store_rechte_maengel(rechte, self.TEAM)
+                self.assertTrue(m)
+                self.assertTrue(any(was.split('-')[0].lower() in x.lower() for x in m), m)
+
+    def test_echte_store_rechte_passen(self):
+        """Store.entitlements trägt nichts, was die Prüfung ablehnt – bis auf
+        die Kennungen, die erst die Signatur einsetzt."""
+        import plistlib
+        datei = plistlib.loads((REPO / 'macos/Runner/Store.entitlements').read_bytes())
+        datei.update({'com.apple.application-identifier': f'{self.TEAM}.de.dasevo.photovault.mac',
+                      'com.apple.developer.team-identifier': self.TEAM})
+        self.assertEqual(release.store_rechte_maengel(datei, self.TEAM), [])
+        self.assertIs(datei['com.apple.security.app-sandbox'], True)
+        # Und die Developer-ID-Fassung trägt wirklich mehr – sonst wäre die
+        # zweite Datei überflüssig.
+        rel = plistlib.loads((REPO / 'macos/Runner/Release.entitlements').read_bytes())
+        rel.update({'com.apple.application-identifier': f'{self.TEAM}.de.dasevo.photovault.mac',
+                    'com.apple.developer.team-identifier': self.TEAM})
+        self.assertTrue(release.store_rechte_maengel(rel, self.TEAM))
+
+    def test_profil(self):
+        gut = {'Platform': ['OSX'], 'Entitlements': {
+            'com.apple.application-identifier': f'{self.TEAM}.de.dasevo.photovault.mac'}}
+        self.assertEqual(release.store_profil_maengel(gut, self.TEAM), [])
+        self.assertTrue(release.store_profil_maengel(dict(gut, ProvisionedDevices=['x']), self.TEAM))
+        self.assertTrue(release.store_profil_maengel(dict(gut, ProvisionsAllDevices=True), self.TEAM))
+        self.assertTrue(release.store_profil_maengel(dict(gut, Platform=['iOS']), self.TEAM))
+        self.assertTrue(release.store_profil_maengel({'Platform': ['OSX'], 'Entitlements': {}}, self.TEAM))
+
+    def test_xcconfig(self):
+        def xcconfig(*defines, name='3.80.0', nummer='380000'):
+            d = ','.join(base64.b64encode(x.encode()).decode() for x in defines)
+            return (f'// This is a generated file\nFLUTTER_ROOT=/x\nFLUTTER_BUILD_NAME={name}\n'
+                    f'FLUTTER_BUILD_NUMBER={nummer}\nDART_DEFINES={d}\nDART_OBFUSCATION=false\n')
+        self.assertEqual(release.store_xcconfig_maengel(
+            xcconfig('FLUTTER_VERSION=3', 'PV_STORE=true'), '3.80.0', '380000'), [])
+        self.assertTrue(release.store_xcconfig_maengel(xcconfig('FLUTTER_VERSION=3'), '3.80.0', '380000'))
+        self.assertTrue(release.store_xcconfig_maengel(xcconfig('PV_STORE=false'), '3.80.0', '380000'))
+        self.assertTrue(release.store_xcconfig_maengel(
+            xcconfig('PV_STORE=true', nummer='3.80.0'), '3.80.0', '380000'))
+
+    def test_zugang_erscheint_nicht_in_der_anzeige(self):
+        befehl = ['xcodebuild', '-allowProvisioningUpdates', '-authenticationKeyPath', '/x/AuthKey.p8',
+                  '-authenticationKeyID', 'KEYID123', '-authenticationKeyIssuerID', 'aussteller-1',
+                  'PV_RECHTE=Store', 'archive']
+        anzeige = ' '.join(release._ohne_zugang(befehl))
+        for geheim in ['/x/AuthKey.p8', 'KEYID123', 'aussteller-1']:
+            self.assertNotIn(geheim, anzeige)
+        self.assertIn('-authenticationKeyID …', anzeige)
+        self.assertTrue(anzeige.endswith('PV_RECHTE=Store archive'))
+
+    def test_probe_laedt_nie_hoch(self):
+        args = unittest.mock.Mock(fassung='3.80.0', probe=True, hochladen=True, lauf=0)
+        with unittest.mock.patch.object(release, 'ziele', return_value={'mac_team': self.TEAM}), \
+                self.assertRaises(SystemExit) as e:
+            release.store(args)
+        self.assertIn('nie hoch', str(e.exception))

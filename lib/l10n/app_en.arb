@@ -388,6 +388,7 @@
   "einstModelleGeladen": "{geladen} of {gesamt} AI models downloaded",
   "einstModelleUnbenutzt": "The AI features stay unused without them.",
   "einstAktualisierungHinweis": "The check asks the public release list once for the latest version number. Nothing about your library is sent, and it happens only when you press this button – never on its own.",
+  "einstAktualisierungAppStore": "Updates come through the Mac App Store.",
   "einstAktualisierungNeuer": "A newer version is available: {version}",
   "einstAktualisierungAktuell": "This version is up to date.",
   "einstAktualisierungFehler": "Check failed: {fehler}",
@@ -5196,6 +5197,25 @@
   "serverGeraetAbmelden": "Sign out",
   "serverGeraetAbmeldenFrage": "Sign out “{name}”? The device will have to sign in again.",
   "serverPasswortAendern": "Change password",
+  "serverKontoLoeschen": "Delete account …",
+  "serverKontoLoeschenTitel": "Delete account",
+  "serverKontoLoeschenHinweis": "Deletes your account on the server; your library there follows after 30 days.",
+  "serverKontoLoeschenText": "Your account “{name}” is deleted right away, and all its devices are signed out. Photo Vault keeps your photos, videos and details on the server aside for {tage} more days – the server's administrator can back them up during that time – and then deletes them for good. As when disconnecting, the copy on this computer stays as a library of its own; originals that were never opened are missing from it.",
+  "@serverKontoLoeschenText": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "tage": {
+        "type": "int"
+      }
+    }
+  },
+  "serverKontoLoeschenName": "Type the account name to confirm",
+  "serverKontoLoeschenKnopf": "Delete account permanently",
+  "serverKontoLoeschenFalsch": "Password or code is wrong.",
+  "serverKontoLoeschenLetzterVerwalter": "This is the last administrator of this server. Create another administrator account first.",
+  "serverKontoGeloescht": "Account deleted. Photo Vault needs to restart.",
   "serverPasswortAlt": "Current password",
   "serverPasswortNeu": "New password",
   "serverTotpCode": "Code from the authenticator app",

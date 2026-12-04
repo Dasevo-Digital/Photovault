@@ -1214,6 +1214,10 @@ class AppTexteDe extends AppTexte {
       'Die Prüfung fragt einmalig beim öffentlichen Veröffentlichungsverzeichnis nach der neuesten Versionsnummer. Es wird nichts über die Bibliothek übertragen, und es geschieht nur auf diesen Knopfdruck – nie von selbst.';
 
   @override
+  String get einstAktualisierungAppStore =>
+      'Aktualisierungen kommen über den Mac App Store.';
+
+  @override
   String einstAktualisierungNeuer(String version) {
     return 'Neuere Fassung verfügbar: $version';
   }
@@ -10592,6 +10596,39 @@ class AppTexteDe extends AppTexte {
 
   @override
   String get serverPasswortAendern => 'Passwort ändern';
+
+  @override
+  String get serverKontoLoeschen => 'Konto löschen …';
+
+  @override
+  String get serverKontoLoeschenTitel => 'Konto löschen';
+
+  @override
+  String get serverKontoLoeschenHinweis =>
+      'Löscht dein Konto auf dem Server; deine Bibliothek dort folgt nach 30 Tagen.';
+
+  @override
+  String serverKontoLoeschenText(String name, int tage) {
+    return 'Dein Konto „$name“ wird sofort gelöscht, und alle seine Geräte werden abgemeldet. Deine Fotos, Videos und Angaben auf dem Server legt Photo Vault noch $tage Tage beiseite – so lange kann der Verwalter des Servers sie sichern – und löscht sie danach endgültig. Die Kopie auf diesem Rechner bleibt wie beim Trennen als eigene Bibliothek; Originale, die nie geöffnet wurden, fehlen darin.';
+  }
+
+  @override
+  String get serverKontoLoeschenName =>
+      'Zur Bestätigung den Kontonamen eingeben';
+
+  @override
+  String get serverKontoLoeschenKnopf => 'Konto endgültig löschen';
+
+  @override
+  String get serverKontoLoeschenFalsch => 'Passwort oder Code stimmt nicht.';
+
+  @override
+  String get serverKontoLoeschenLetzterVerwalter =>
+      'Das ist der letzte Verwalter dieses Servers. Lege zuerst ein anderes Verwalterkonto an.';
+
+  @override
+  String get serverKontoGeloescht =>
+      'Konto gelöscht. Photo Vault muss neu starten.';
 
   @override
   String get serverPasswortAlt => 'Bisheriges Passwort';

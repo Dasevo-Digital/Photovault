@@ -671,7 +671,16 @@ void main() {
         find.text(de.einstDatenbankStand(db.schemaVersion)),
         findsOneWidget,
       );
-      expect(find.text(de.einstNachAktualisierungSuchen), findsOneWidget);
+      // Aus dem Mac App Store kommen Aktualisierungen nur über den Store
+      // (#529); einen eigenen Weg zu neuen Fassungen gibt es dort nicht.
+      expect(
+        find.text(de.einstNachAktualisierungSuchen),
+        fuerAppStore ? findsNothing : findsOneWidget,
+      );
+      expect(
+        find.text(de.einstAktualisierungAppStore),
+        fuerAppStore ? findsOneWidget : findsNothing,
+      );
       // Der Ko-fi-Link fehlt nur in einer Fassung für einen App-Store
       // (`--dart-define=PV_STORE=true`).
       expect(

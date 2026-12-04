@@ -124,8 +124,10 @@ class ServerGruppe extends StatelessWidget {
               label: Text(t.serverEigenesKonto),
               onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
-                  builder: (_) =>
-                      ServerEigenesKontoScreen(verbindung: a.verbindung),
+                  builder: (_) => ServerEigenesKontoScreen(
+                    verbindung: a.verbindung,
+                    nachDemLoeschen: () => _loese(stand, v, geloescht: true),
+                  ),
                 ),
               ),
             ),
@@ -355,23 +357,38 @@ Future<void> _trenne(Einstellungsstand stand, Verbindungsdatei v) async {
     ),
   );
   if (ja != true || !context.mounted) return;
+  await _loese(stand, v);
+}
+
+/// Löst diesen Rechner vom Server: Die Kopie wird zur eigenen Bibliothek,
+/// danach startet Photo Vault neu. Nach „Konto löschen“ ([geloescht], #529)
+/// gibt es nichts mehr abzumelden – der Server hat das Konto samt seinen
+/// Geräten schon entfernt.
+Future<void> _loese(
+  Einstellungsstand stand,
+  Verbindungsdatei v, {
+  bool geloescht = false,
+}) async {
+  final t = AppTexte.of(stand.kontext);
   await verlegeBibliothek(
     stand,
     loadingText: t.serverTrennt,
-    restartMessage: t.serverGetrennt,
+    restartMessage: geloescht ? t.serverKontoGeloescht : t.serverGetrennt,
     errorPrefix: t.serverFehler,
     action: () async {
       await stand.library.beendeRechenhilfe();
       await stand.library.abgleich?.beende();
       // Abmelden, wenn der Server erreichbar ist – sonst bleibt das Token
       // dort gültig, bis jemand es abmeldet (Geräteliste, Kommandozeile).
-      final s = Serververbindung(v.server, v.token);
-      try {
-        await s.schicke('api/v1/abmelden', const {});
-      } catch (_) {
-        // Offline getrennt: die Verbindung hier löst sich trotzdem.
-      } finally {
-        s.schliesse();
+      if (!geloescht) {
+        final s = Serververbindung(v.server, v.token);
+        try {
+          await s.schicke('api/v1/abmelden', const {});
+        } catch (_) {
+          // Offline getrennt: die Verbindung hier löst sich trotzdem.
+        } finally {
+          s.schliesse();
+        }
       }
       await Verbindungsdatei.loesche(await LibraryLocation.currentRoot());
       await stand.library.schliesseDatenbank();

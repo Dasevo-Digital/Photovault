@@ -1203,6 +1203,10 @@ class AppTexteEn extends AppTexte {
       'The check asks the public release list once for the latest version number. Nothing about your library is sent, and it happens only when you press this button – never on its own.';
 
   @override
+  String get einstAktualisierungAppStore =>
+      'Updates come through the Mac App Store.';
+
+  @override
   String einstAktualisierungNeuer(String version) {
     return 'A newer version is available: $version';
   }
@@ -10537,6 +10541,38 @@ class AppTexteEn extends AppTexte {
 
   @override
   String get serverPasswortAendern => 'Change password';
+
+  @override
+  String get serverKontoLoeschen => 'Delete account …';
+
+  @override
+  String get serverKontoLoeschenTitel => 'Delete account';
+
+  @override
+  String get serverKontoLoeschenHinweis =>
+      'Deletes your account on the server; your library there follows after 30 days.';
+
+  @override
+  String serverKontoLoeschenText(String name, int tage) {
+    return 'Your account “$name” is deleted right away, and all its devices are signed out. Photo Vault keeps your photos, videos and details on the server aside for $tage more days – the server\'s administrator can back them up during that time – and then deletes them for good. As when disconnecting, the copy on this computer stays as a library of its own; originals that were never opened are missing from it.';
+  }
+
+  @override
+  String get serverKontoLoeschenName => 'Type the account name to confirm';
+
+  @override
+  String get serverKontoLoeschenKnopf => 'Delete account permanently';
+
+  @override
+  String get serverKontoLoeschenFalsch => 'Password or code is wrong.';
+
+  @override
+  String get serverKontoLoeschenLetzterVerwalter =>
+      'This is the last administrator of this server. Create another administrator account first.';
+
+  @override
+  String get serverKontoGeloescht =>
+      'Account deleted. Photo Vault needs to restart.';
 
   @override
   String get serverPasswortAlt => 'Current password';

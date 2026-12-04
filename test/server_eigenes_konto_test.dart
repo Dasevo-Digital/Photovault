@@ -10,14 +10,19 @@ import 'package:photo_vault/l10n/app_localizations.dart';
 import 'package:photo_vault/screens/server_eigenes_konto_screen.dart';
 
 /// „Mein Konto“ am Rechner (Issue #110): Geräte, Passwort und die
-/// Verknüpfung mit dem Anbieter – wie in Browser und Handy.
+/// Verknüpfung mit dem Anbieter – wie in Browser und Handy. Dazu „Konto
+/// löschen“, das Apple für den Mac App Store verlangt (#529).
 void main() {
   late List<String> anfragen;
   late List<Map<String, Object?>> geraete;
   late bool oidc;
+  late List<Map<String, Object?>> loeschungen;
+  late String? loeschAblehnung;
 
   setUp(() {
     anfragen = [];
+    loeschungen = [];
+    loeschAblehnung = null;
     oidc = true;
     geraete = [
       {'id': 'g1', 'name': 'Rechner', 'zuletzt': '2026-10-19T08:00:00Z'},
@@ -69,12 +74,26 @@ void main() {
           expect(k['code'], '123456', reason: 'mit TOTP der Code');
           return json({'ok': true});
         }(),
+        ('POST', '/api/v1/konto/loeschen') => () {
+          loeschungen.add((jsonDecode(r.body) as Map).cast());
+          return switch (loeschAblehnung) {
+            final code? => http.Response(
+              jsonEncode({'fehler': 'abgelehnt', 'code': code}),
+              code == 'letzter_verwalter' ? 409 : 403,
+              headers: {'content-type': 'application/json; charset=utf-8'},
+            ),
+            null => json({'ok': true}),
+          };
+        }(),
         _ => http.Response('nicht da', 404),
       };
     }),
   );
 
-  Future<AppTexte> zeige(WidgetTester tester) async {
+  Future<AppTexte> zeige(
+    WidgetTester tester, {
+    Future<void> Function()? nachDemLoeschen,
+  }) async {
     tester.view.physicalSize = const Size(1100, 1700);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -87,9 +106,26 @@ void main() {
           SyncTexte.delegate,
         ],
         supportedLocales: AppTexte.supportedLocales,
-        home: ServerEigenesKontoScreen(verbindung: verbindung()),
+        // Wie in den Einstellungen: Die Kontoseite liegt über einer anderen
+        // und schliesst sich nach dem Löschen selbst.
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => ServerEigenesKontoScreen(
+                    verbindung: verbindung(),
+                    nachDemLoeschen: nachDemLoeschen,
+                  ),
+                ),
+              ),
+              child: const Text('Einstellungen'),
+            ),
+          ),
+        ),
       ),
     );
+    await tester.tap(find.text('Einstellungen'));
     await tester.pumpAndSettle();
     return AppTexte.of(tester.element(find.byType(ServerEigenesKontoScreen)));
   }
@@ -197,5 +233,88 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     t = await zeige(tester);
     expect(find.text(t.serverOidcTitel), findsNothing);
+  });
+
+  group('Konto löschen (#529)', () {
+    testWidgets('nur, wo die Einstellungen wissen, was danach geschieht', (
+      tester,
+    ) async {
+      final t = await zeige(tester);
+      expect(find.text(t.serverKontoLoeschen), findsNothing);
+    });
+
+    testWidgets('mit Passwort und Code; danach löst sich der Rechner', (
+      tester,
+    ) async {
+      var geloest = 0;
+      final t = await zeige(tester, nachDemLoeschen: () async => geloest++);
+      await tester.ensureVisible(find.text(t.serverKontoLoeschen));
+      await tester.tap(find.text(t.serverKontoLoeschen));
+      await tester.pumpAndSettle();
+      expect(find.text(t.serverKontoLoeschenText('erika', 30)), findsOneWidget);
+      final knopf = find.widgetWithText(
+        FilledButton,
+        t.serverKontoLoeschenKnopf,
+      );
+      bool aktiv() => tester.widget<FilledButton>(knopf).onPressed != null;
+      expect(aktiv(), isFalse, reason: 'ohne Passwort');
+      final felder = find.byType(TextField);
+      expect(felder, findsNWidgets(2), reason: 'Passwort und Code');
+      await tester.enterText(felder.at(0), 'ein langes passwort');
+      await tester.pump();
+      expect(aktiv(), isFalse, reason: 'mit TOTP braucht es den Code');
+
+      // Falsch bestätigt: ein Satz, der Dialog bleibt offen.
+      loeschAblehnung = 'bestaetigung';
+      await tester.enterText(felder.at(1), '000000');
+      await tester.pump();
+      await tester.tap(knopf);
+      await tester.pumpAndSettle();
+      expect(find.text(t.serverKontoLoeschenFalsch), findsOneWidget);
+      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(geloest, 0);
+
+      loeschAblehnung = null;
+      await tester.enterText(felder.at(1), '123456');
+      await tester.pump();
+      await tester.tap(knopf);
+      await tester.pumpAndSettle();
+      expect(loeschungen.last, {
+        'passwort': 'ein langes passwort',
+        'code': '123456',
+      });
+      expect(geloest, 1);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(
+        find.byType(ServerEigenesKontoScreen),
+        findsNothing,
+        reason: 'die Kontoseite schliesst sich',
+      );
+    });
+
+    testWidgets('der letzte Verwalter erfährt, warum es nicht geht', (
+      tester,
+    ) async {
+      var geloest = 0;
+      final t = await zeige(tester, nachDemLoeschen: () async => geloest++);
+      await tester.ensureVisible(find.text(t.serverKontoLoeschen));
+      await tester.tap(find.text(t.serverKontoLoeschen));
+      await tester.pumpAndSettle();
+      loeschAblehnung = 'letzter_verwalter';
+      final felder = find.byType(TextField);
+      await tester.enterText(felder.at(0), 'ein langes passwort');
+      await tester.enterText(felder.at(1), '123456');
+      await tester.pump();
+      await tester.tap(
+        find.widgetWithText(FilledButton, t.serverKontoLoeschenKnopf),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(t.serverKontoLoeschenLetzterVerwalter), findsOneWidget);
+      expect(geloest, 0);
+      // Abbrechen lässt alles, wie es war.
+      await tester.tap(find.text(t.allgAbbrechen));
+      await tester.pumpAndSettle();
+      expect(find.byType(ServerEigenesKontoScreen), findsOneWidget);
+    });
   });
 }

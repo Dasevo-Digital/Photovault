@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Rechte der Fassung für den Mac App Store (#529). Gebaut mit
+	     `tool/release.py store`, das PV_RECHTE=Store setzt; die Fassung mit
+	     Developer-ID nimmt weiter Release.entitlements. Anders als dort
+	     fehlt hier der Zugriff auf die Container früherer Kennungen: Wer
+	     die App aus dem Store lädt, hatte nie eine davon, und Apple prüft
+	     jede Ausnahme einzeln. Begründungen für die Prüfung stehen in
+	     docs/mac-app-store.md. -->
+	<key>com.apple.security.app-sandbox</key>
+	<true/>
+	<key>com.apple.security.files.user-selected.read-write</key>
+	<true/>
+	<!-- Der gewählte Speicherort der Bibliothek bleibt über einen
+	     Neustart hinweg erreichbar (LibraryLocationChannel.swift). -->
+	<key>com.apple.security.files.bookmarks.app-scope</key>
+	<true/>
+	<key>com.apple.security.personal-information.location</key>
+	<true/>
+	<key>com.apple.security.network.client</key>
+	<true/>
+	<!-- Für die Verknüpfung mit der Anmeldung beim Anbieter (OIDC): Der
+	     Browser kehrt über einen Port nur auf diesem Rechner (127.0.0.1)
+	     zur App zurück, siehe kern/abgleich/oidc_verknuepfung.dart. -->
+	<key>com.apple.security.network.server</key>
+	<true/>
+	<!-- Kamera und SD-Karte („Von Kamera importieren“, #334): Die Sandbox
+	     lässt sonst nicht in einen eingesteckten Datenträger hineinsehen.
+	     Nur lesend – der Import kopiert, er löscht nichts auf der Karte. -->
+	<key>com.apple.security.temporary-exception.files.absolute-path.read-only</key>
+	<array>
+		<string>/Volumes/</string>
+	</array>
+</dict>
+</plist>

@@ -1998,6 +1998,12 @@ abstract class AppTexte {
   /// **'Die Prüfung fragt einmalig beim öffentlichen Veröffentlichungsverzeichnis nach der neuesten Versionsnummer. Es wird nichts über die Bibliothek übertragen, und es geschieht nur auf diesen Knopfdruck – nie von selbst.'**
   String get einstAktualisierungHinweis;
 
+  /// No description provided for @einstAktualisierungAppStore.
+  ///
+  /// In de, this message translates to:
+  /// **'Aktualisierungen kommen über den Mac App Store.'**
+  String get einstAktualisierungAppStore;
+
   /// No description provided for @einstAktualisierungNeuer.
   ///
   /// In de, this message translates to:
@@ -16068,6 +16074,60 @@ abstract class AppTexte {
   /// In de, this message translates to:
   /// **'Passwort ändern'**
   String get serverPasswortAendern;
+
+  /// No description provided for @serverKontoLoeschen.
+  ///
+  /// In de, this message translates to:
+  /// **'Konto löschen …'**
+  String get serverKontoLoeschen;
+
+  /// No description provided for @serverKontoLoeschenTitel.
+  ///
+  /// In de, this message translates to:
+  /// **'Konto löschen'**
+  String get serverKontoLoeschenTitel;
+
+  /// No description provided for @serverKontoLoeschenHinweis.
+  ///
+  /// In de, this message translates to:
+  /// **'Löscht dein Konto auf dem Server; deine Bibliothek dort folgt nach 30 Tagen.'**
+  String get serverKontoLoeschenHinweis;
+
+  /// No description provided for @serverKontoLoeschenText.
+  ///
+  /// In de, this message translates to:
+  /// **'Dein Konto „{name}“ wird sofort gelöscht, und alle seine Geräte werden abgemeldet. Deine Fotos, Videos und Angaben auf dem Server legt Photo Vault noch {tage} Tage beiseite – so lange kann der Verwalter des Servers sie sichern – und löscht sie danach endgültig. Die Kopie auf diesem Rechner bleibt wie beim Trennen als eigene Bibliothek; Originale, die nie geöffnet wurden, fehlen darin.'**
+  String serverKontoLoeschenText(String name, int tage);
+
+  /// No description provided for @serverKontoLoeschenName.
+  ///
+  /// In de, this message translates to:
+  /// **'Zur Bestätigung den Kontonamen eingeben'**
+  String get serverKontoLoeschenName;
+
+  /// No description provided for @serverKontoLoeschenKnopf.
+  ///
+  /// In de, this message translates to:
+  /// **'Konto endgültig löschen'**
+  String get serverKontoLoeschenKnopf;
+
+  /// No description provided for @serverKontoLoeschenFalsch.
+  ///
+  /// In de, this message translates to:
+  /// **'Passwort oder Code stimmt nicht.'**
+  String get serverKontoLoeschenFalsch;
+
+  /// No description provided for @serverKontoLoeschenLetzterVerwalter.
+  ///
+  /// In de, this message translates to:
+  /// **'Das ist der letzte Verwalter dieses Servers. Lege zuerst ein anderes Verwalterkonto an.'**
+  String get serverKontoLoeschenLetzterVerwalter;
+
+  /// No description provided for @serverKontoGeloescht.
+  ///
+  /// In de, this message translates to:
+  /// **'Konto gelöscht. Photo Vault muss neu starten.'**
+  String get serverKontoGeloescht;
 
   /// No description provided for @serverPasswortAlt.
   ///
