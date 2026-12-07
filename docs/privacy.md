@@ -94,6 +94,9 @@ apply in addition to this policy.
 library database and requested previews or originals, sends changes back and,
 when explicitly enabled, uploads camera-roll originals and metadata for
 backup. Cached data is kept in the phone's protected application storage.
+If you choose a TV or speaker via AirPlay in the viewer, the video goes to
+that device over your local network; iOS itself finds and lists the
+devices.
 
 **Accounts and sign-in.** The self-operated server stores account names,
 password verifiers, TOTP settings, recovery-code verifiers, device names and
@@ -107,6 +110,12 @@ so that it can reconnect. On desktop systems it is kept separately from the
 library and is readable only by the user account on macOS and Linux; on mobile
 it is held in the protected application area. The token is not additionally
 encrypted there. Signing out that device on the server invalidates it.
+
+When an account creates an API key (for a script or a picture frame, for
+example), the server stores its name, permissions, expiry date, a verifier of
+the key and the time and IP address of its last use. The key itself is shown
+only once. Whoever holds it can access that account's library within the
+chosen permissions; the owner can revoke it at any time.
 
 **Browser, shares and guest contributions.** The browser interface loads
 library data and media from the selected server. Share links make selected
@@ -139,6 +148,13 @@ text, the account, its name and the time; everyone involved sees them. The
 author of a comment and the owner of the album can remove it. Comments go
 along with the album or with a permanently deleted item.
 
+**Your own places and privacy zones.** Named places with a radius are stored
+in the library like its other data. If a place is marked as a privacy zone,
+items taken within that radius leave the library without their capture
+location: on export, when shared from the desktop or mobile app, through
+share links and to other accounts, even where those may otherwise see the
+location. The exception is a legacy contact who has been granted access.
+
 **Maps in the browser and the mobile app.** A current Photo Vault Server
 fetches the map tiles from OpenStreetMap (`tile.openstreetmap.org`) and
 OpenTopoMap itself and delivers them to the signed-in devices: the browser
@@ -163,8 +179,8 @@ own device or user identifiers.
 
 ## Processing by artificial intelligence
 
-For a local library, face recognition, tagging, image captioning, text
-recognition and search by image content run **entirely on your computer**. No
+For a local library, face recognition, pet recognition, tagging, image
+captioning, text recognition and search by image content run **entirely on your computer**. No
 image is sent to an external analysis service. Models are downloaded once and
 then run locally.
 

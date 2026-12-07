@@ -106,7 +106,9 @@ gelten zusätzlich.
 Bibliotheksdatenbank sowie benötigte Vorschauen und Originale, sendet
 Änderungen zurück und kann auf ausdrücklichen Wunsch die Kamerarolle samt
 Metadaten und Originaldateien sichern. Zwischengespeicherte Daten liegen im
-geschützten App-Bereich des Telefons.
+geschützten App-Bereich des Telefons. Wählen Sie im Betrachter einen
+Fernseher oder Lautsprecher über AirPlay, geht das Video über Ihr lokales
+Netz an dieses Gerät; die Geräte sucht und listet iOS selbst.
 
 **Konten und Anmeldung.** Der selbst betriebene Server speichert Kontonamen,
 Passwort-Prüfwerte, TOTP-Einstellungen, Prüfwerte der Wiederherstellungscodes,
@@ -122,6 +124,13 @@ Systemen liegt es getrennt von der Bibliothek und unter macOS/Linux nur für
 das Benutzerkonto lesbar; auf dem Telefon liegt es im geschützten App-Bereich.
 Das Token ist dort nicht zusätzlich verschlüsselt. Es kann am Server durch
 Abmelden des Geräts ungültig gemacht werden.
+
+Legt ein Konto einen API-Schlüssel an (etwa für ein Skript oder einen
+Bilderrahmen), speichert der Server dessen Namen, Rechte, Ablaufdatum, einen
+Prüfwert des Schlüssels sowie Zeitpunkt und IP-Adresse der letzten Nutzung.
+Der Schlüssel selbst wird nur einmal angezeigt. Wer ihn kennt, erhält im
+Rahmen der gewählten Rechte Zugriff auf die Bibliothek dieses Kontos; der
+Besitzer kann ihn jederzeit widerrufen.
 
 **Browser, Freigaben und Gastbeiträge.** Die Browseroberfläche lädt
 Bibliotheksdaten und Medien vom gewählten Server. Freigabelinks machen die
@@ -158,6 +167,13 @@ Namen und den Zeitpunkt; alle Beteiligten sehen sie. Wer einen Kommentar
 geschrieben hat, und der Besitzer des Albums können ihn entfernen. Mit dem
 Album oder der endgültig gelöschten Aufnahme gehen auch ihre Kommentare.
 
+**Eigene Orte und Privatzonen.** Benannte Orte mit Radius speichert die
+Bibliothek wie ihre übrigen Daten. Ist ein Ort als Privatzone markiert,
+verlassen Aufnahmen aus diesem Umkreis die Bibliothek ohne Aufnahmeort: beim
+Export, beim Teilen aus Desktop- und Handy-App, über Freigabelinks und an
+andere Konten, auch wenn diese den Ort sonst sehen dürften. Ausgenommen ist
+ein Nachlasskontakt, dem der Zugang gewährt wurde.
+
 **Karten in Browser und Handy-App.** Ein aktueller Photo Vault Server holt
 die Kartenkacheln von OpenStreetMap (`tile.openstreetmap.org`) und
 OpenTopoMap selbst und liefert sie an die angemeldeten Geräte aus: an
@@ -183,8 +199,8 @@ Nutzungsmessung durch und sendet keine eigenen Geräte- oder Benutzerkennungen.
 
 ## Verarbeitung durch künstliche Intelligenz
 
-Bei einer lokalen Bibliothek laufen Gesichtserkennung, Schlagwörter,
-Bildbeschreibungen, Texterkennung und die Suche nach Bildinhalt
+Bei einer lokalen Bibliothek laufen Gesichtserkennung, Tiererkennung,
+Schlagwörter, Bildbeschreibungen, Texterkennung und die Suche nach Bildinhalt
 **vollständig auf Ihrem Rechner**. Es wird dafür kein Bild an einen fremden
 Dienst übertragen. Die Modelle werden einmal heruntergeladen und danach
 lokal ausgeführt.
