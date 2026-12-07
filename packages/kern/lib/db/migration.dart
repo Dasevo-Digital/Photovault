@@ -1583,6 +1583,28 @@ extension Migrationsschritte on AppDatabase {
         'wasserzeichen',
       );
     }
+    if (from < 105) {
+      // Albenordner, Albumbeschreibung, eigene Reihenfolge und eigene Orte
+      // (#542). Alles leer = wie bis 104: kein Ordner, keine Beschreibung,
+      // Fotos nach Aufnahmedatum, Alben das neueste zuerst, keine Orte.
+      for (final (spalte, name) in [
+        (albums.beschreibung, 'beschreibung'),
+        (albums.ordnerId, 'ordner_id'),
+        (albums.position, 'position'),
+        (albums.sortierung, 'sortierung'),
+      ]) {
+        await _addColumnIfMissing(m, albums, spalte, 'albums', name);
+      }
+      await _addColumnIfMissing(
+        m,
+        albumAssets,
+        albumAssets.position,
+        'album_assets',
+        'position',
+      );
+      await m.createTable(albumOrdner);
+      await m.createTable(eigeneOrte);
+    }
   }
 
   /// Die Tabellen, deren Spalte `temperature` eine Farbtemperatur trägt.

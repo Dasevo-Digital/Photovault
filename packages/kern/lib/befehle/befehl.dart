@@ -38,6 +38,7 @@ import 'package:uuid/uuid.dart';
 import '../db/database.dart';
 import '../services/exif_camera.dart';
 import '../services/erinnerungsfilter.dart';
+import '../services/reihenfolge.dart' show Albumsortierung;
 import '../services/search_filters.dart';
 import '../services/stammbaum.dart';
 import '../services/verwandtschaftsgrad.dart';
@@ -105,6 +106,14 @@ const Map<String, Befehl<Object?> Function(Map<String, Object?>)> _arten = {
   'albumFuellen': AlbumFuellen.aus,
   'ausAlbumNehmen': AusAlbumNehmen.aus,
   'albumTitelbildSetzen': AlbumTitelbildSetzen.aus,
+  'albumBeschreibungSetzen': AlbumBeschreibungSetzen.aus,
+  'albumSortierungSetzen': AlbumSortierungSetzen.aus,
+  'albumReihenfolgeSetzen': AlbumReihenfolgeSetzen.aus,
+  'albumOrdnerAnlegen': AlbumOrdnerAnlegen.aus,
+  'albumOrdnerUmbenennen': AlbumOrdnerUmbenennen.aus,
+  'albumOrdnerLoeschen': AlbumOrdnerLoeschen.aus,
+  'albenEinordnen': AlbenEinordnen.aus,
+  'albumOrdnerAnordnen': AlbumOrdnerAnordnen.aus,
   'sucheMerken': SucheMerken.aus,
   'sucheVergessen': SucheVergessen.aus,
   'personAnlegen': PersonAnlegen.aus,
@@ -190,6 +199,8 @@ const Map<String, Befehl<Object?> Function(Map<String, Object?>)> _arten = {
   'erinnerungVergessen': ErinnerungVergessen.aus,
   'ortsmarkeSetzen': OrtsmarkeSetzen.aus,
   'ortsmarkeLoeschen': OrtsmarkeLoeschen.aus,
+  'eigenenOrtSpeichern': EigenenOrtSpeichern.aus,
+  'eigenenOrtLoeschen': EigenenOrtLoeschen.aus,
   'entwicklungZuruecksetzen': EntwicklungZuruecksetzen.aus,
   'entwicklungSpeichern': EntwicklungSpeichern.aus,
   'entwicklungsvarianteSpeichern': EntwicklungsvarianteSpeichern.aus,

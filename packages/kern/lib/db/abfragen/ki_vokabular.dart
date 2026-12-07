@@ -337,7 +337,8 @@ extension VokabularAbfragen on AppDatabase {
   /// darf überall stehen: in den Texten des Volltextindex (Dateiname,
   /// Beschreibung, erkannter Text, Bildbeschreibung, Transkript), in einem
   /// **Schlagwort**, im **Ort** (Stadt, Region, Land – das Land auch auf
-  /// Deutsch) oder im Namen einer **Person** auf dem Bild (Issue #113).
+  /// Deutsch, dazu die eigenen Orte wie „Zuhause“, #542) oder im Namen
+  /// einer **Person** auf dem Bild (Issue #113).
   /// „Anna Rom“ findet so die Fotos von Anna in Rom, ohne dass jemand
   /// wissen muss, was davon Person und was Ort ist.
   ///
@@ -366,6 +367,8 @@ extension VokabularAbfragen on AppDatabase {
       'WHERE location_city IS NOT NULL OR location_state IS NOT NULL '
       'OR location_country IS NOT NULL',
     ).get();
+    // Die eigenen Orte (#542): „Zuhause“ findet, was im Kreis liegt.
+    final eigeneOrte = await alleEigenenOrte();
 
     Set<String>? treffer;
     for (final wort in woerter) {
@@ -416,6 +419,9 @@ extension VokabularAbfragen on AppDatabase {
         'SELECT id AS asset_id FROM assets WHERE location_country IN',
         laender.toList(),
       );
+      for (final o in eigeneOrte) {
+        if (passt(o.name)) ids.addAll(await aufnahmenImEigenenOrt(o));
+      }
 
       treffer = treffer == null ? ids : treffer.intersection(ids);
       if (treffer.isEmpty) return const [];
@@ -537,7 +543,10 @@ extension VokabularAbfragen on AppDatabase {
     List<String>? restrictToIds,
   }) async {
     final fts = await _ftsAssetIds(filters);
-    final effectiveIds = _intersectIds(restrictToIds, fts);
+    final effectiveIds = _intersectIds(
+      _intersectIds(restrictToIds, fts),
+      await _imEigenenOrt(filters),
+    );
     // Eine leere Auswahl hat keine Treffer – und `id IN ()` waere eine
     // Abfrage, die ohnehin nichts findet.
     if (effectiveIds != null && effectiveIds.isEmpty) return 0;
@@ -558,7 +567,10 @@ extension VokabularAbfragen on AppDatabase {
     List<String>? restrictToIds,
   }) async {
     final fts = await _ftsAssetIds(filters);
-    final effectiveIds = _intersectIds(restrictToIds, fts);
+    final effectiveIds = _intersectIds(
+      _intersectIds(restrictToIds, fts),
+      await _imEigenenOrt(filters),
+    );
     final query = select(assets);
     for (final b in _suchbedingungen(
       filters,
@@ -587,7 +599,10 @@ extension VokabularAbfragen on AppDatabase {
     List<String>? restrictToIds,
   }) async {
     final fts = await _ftsAssetIds(filters);
-    final effectiveIds = _intersectIds(restrictToIds, fts);
+    final effectiveIds = _intersectIds(
+      _intersectIds(restrictToIds, fts),
+      await _imEigenenOrt(filters),
+    );
     final query = selectOnly(assets)..addColumns([assets.id]);
     for (final b in _suchbedingungen(
       filters,
@@ -607,7 +622,10 @@ extension VokabularAbfragen on AppDatabase {
     List<String>? restrictToIds,
   }) async {
     final fts = await _ftsAssetIds(filters);
-    final effectiveIds = _intersectIds(restrictToIds, fts);
+    final effectiveIds = _intersectIds(
+      _intersectIds(restrictToIds, fts),
+      await _imEigenenOrt(filters),
+    );
     final query = selectOnly(assets)..addColumns([assets.id]);
     for (final b in _suchbedingungen(
       filters,

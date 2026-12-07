@@ -34,6 +34,8 @@ import '../services/tageszeit.dart';
 import '../services/reisen.dart' show Reiseart, reiseartVorgabe;
 import '../services/listenspalten.dart';
 import '../services/ortsvorschlag.dart' show Ortsloser, Ortsnachbar;
+import '../services/eigene_orte.dart';
+import '../services/reihenfolge.dart' show Albumsortierung;
 import 'rasterzeile.dart';
 import '../services/rasterstufen.dart'
     show
@@ -89,6 +91,8 @@ part 'abfragen/kopienstapel.dart';
 part 'abfragen/gleiche_aufnahme.dart';
 part 'abfragen/bearbeitung.dart';
 part 'abfragen/alben_und_tags.dart';
+part 'abfragen/albenordnung.dart';
+part 'abfragen/eigene_orte.dart';
 part 'abfragen/vorgaben.dart';
 part 'abfragen/ki_vokabular.dart';
 part 'abfragen/suchen.dart';
@@ -279,6 +283,8 @@ Iterable<List<T>> inStuecken<T>(Iterable<T> alle, {int groesse = 10000}) sync* {
     GemerkteErinnerungen,
     Aufgabenlaeufe,
     Beschriftungsvorschlaege,
+    AlbumOrdner,
+    EigeneOrte,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -406,7 +412,7 @@ class AppDatabase extends _$AppDatabase {
   @override
   int get schemaVersion => aktuelleSchemaVersion;
 
-  static const aktuelleSchemaVersion = 104;
+  static const aktuelleSchemaVersion = 105;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(

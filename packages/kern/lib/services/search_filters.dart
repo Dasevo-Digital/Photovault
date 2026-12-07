@@ -40,6 +40,11 @@ class SearchFilters {
   final String? locationCountry;
   final String? locationState;
   final String? locationCity;
+
+  /// Ein eigener Ort („Zuhause“, #542) als Kennung – gespeichert wird die
+  /// Kennung und nicht der Kreis, damit eine gemerkte Suche dem Ort folgt,
+  /// wenn er verschoben wird.
+  final String? eigenerOrtId;
   final DateTime? startDate;
   final DateTime? endDate;
   final MediaTypeFilter mediaType;
@@ -98,6 +103,7 @@ class SearchFilters {
     this.locationCountry,
     this.locationState,
     this.locationCity,
+    this.eigenerOrtId,
     this.startDate,
     this.endDate,
     this.mediaType = MediaTypeFilter.all,
@@ -131,6 +137,7 @@ class SearchFilters {
       locationCountry == null &&
       locationState == null &&
       locationCity == null &&
+      eigenerOrtId == null &&
       startDate == null &&
       endDate == null &&
       mediaType == MediaTypeFilter.all &&
@@ -174,6 +181,8 @@ class SearchFilters {
     bool clearLocationState = false,
     String? locationCity,
     bool clearLocationCity = false,
+    String? eigenerOrtId,
+    bool clearEigenerOrt = false,
     DateTime? startDate,
     bool clearStartDate = false,
     DateTime? endDate,
@@ -223,6 +232,9 @@ class SearchFilters {
       locationCity: clearLocationCity
           ? null
           : (locationCity ?? this.locationCity),
+      eigenerOrtId: clearEigenerOrt
+          ? null
+          : (eigenerOrtId ?? this.eigenerOrtId),
       startDate: clearStartDate ? null : (startDate ?? this.startDate),
       endDate: clearEndDate ? null : (endDate ?? this.endDate),
       mediaType: mediaType ?? this.mediaType,
@@ -268,6 +280,7 @@ class SearchFilters {
     'locationCountry': locationCountry,
     'locationState': locationState,
     'locationCity': locationCity,
+    'eigenerOrtId': ?eigenerOrtId,
     'startDate': startDate?.toIso8601String(),
     'endDate': endDate?.toIso8601String(),
     'mediaType': mediaType.name,
@@ -306,6 +319,7 @@ class SearchFilters {
     locationCountry: json['locationCountry'] as String?,
     locationState: json['locationState'] as String?,
     locationCity: json['locationCity'] as String?,
+    eigenerOrtId: json['eigenerOrtId'] as String?,
     startDate: json['startDate'] != null
         ? DateTime.parse(json['startDate'] as String)
         : null,

@@ -6,13 +6,21 @@ extension AlbenAbfragen on AppDatabase {
   // Alben
   // -----------------------------------------------------------------------
 
-  Stream<List<AlbumData>> watchAlbums() => (select(
-    albums,
-  )..orderBy([(t) => OrderingTerm.desc(t.createdAt)])).watch();
+  /// Alle Alben – die von Hand verschobenen nach ihrer Stelle, danach die
+  /// übrigen, das neueste zuerst (#542). Ohne verschobene Alben ist das
+  /// die Reihenfolge bis Schema 104. Ordner teilt die Oberfläche selbst ab.
+  Stream<List<AlbumData>> watchAlbums() =>
+      (select(albums)..orderBy(_albenFolge)).watch();
 
   /// Dieselbe Liste einmalig – für einen Dialog, der sie nur kurz braucht.
   Future<List<AlbumData>> alleAlben() =>
-      (select(albums)..orderBy([(t) => OrderingTerm.desc(t.createdAt)])).get();
+      (select(albums)..orderBy(_albenFolge)).get();
+
+  static final _albenFolge = <OrderingTerm Function($AlbumsTable)>[
+    (t) => OrderingTerm.asc(t.position.isNull()),
+    (t) => OrderingTerm.asc(t.position),
+    (t) => OrderingTerm.desc(t.createdAt),
+  ];
 
   Future<void> createAlbum(AlbumsCompanion album) => into(albums).insert(album);
 
@@ -53,17 +61,23 @@ extension AlbenAbfragen on AppDatabase {
   /// weiter dafür werben.
   /// Die Aufnahmen eines Albums einmalig – für die Weboberfläche, die
   /// keine Kopie hält (siehe [watchAlbumAssets]).
-  Future<List<AssetData>> albumAufnahmen(String albumId) =>
-      (select(assets).join([
-              innerJoin(albumAssets, albumAssets.assetId.equalsExp(assets.id)),
-            ])
-            ..where(albumAssets.albumId.equals(albumId))
-            ..where(assets.isTrashed.equals(false))
-            ..where(assets.isLocked.equals(false))
-            ..where(_isPrimaryGridEntry(assets))
-            ..orderBy([OrderingTerm.desc(assets.fileCreatedAt)]))
-          .map((r) => r.readTable(assets))
-          .get();
+  ///
+  /// In der Reihenfolge, die das Album trägt (`albums.sortierung`, #542):
+  /// So zeigen Rechner, Telefon, Browser, geteilte Alben und Freigabe-Links
+  /// dieselbe – auch die von Hand gezogene.
+  Future<List<AssetData>> albumAufnahmen(String albumId) async {
+    final album = await albumMitKennung(albumId);
+    return (select(assets).join([
+            innerJoin(albumAssets, albumAssets.assetId.equalsExp(assets.id)),
+          ])
+          ..where(albumAssets.albumId.equals(albumId))
+          ..where(assets.isTrashed.equals(false))
+          ..where(assets.isLocked.equals(false))
+          ..where(_isPrimaryGridEntry(assets))
+          ..orderBy(_albumSortierterme(album?.sortierung)))
+        .map((r) => r.readTable(assets))
+        .get();
+  }
 
   /// Dieselbe Sichtbarkeit für begrenzte Abfragen, ohne alle Albumfotos
   /// oder deren Kennungen erst in den Arbeitsspeicher zu laden.
@@ -163,24 +177,16 @@ extension AlbenAbfragen on AppDatabase {
     albumAssets,
   )..where((t) => t.albumId.equals(albumId) & t.assetId.equals(assetId))).go();
 
-  Stream<List<AssetData>> watchAlbumAssets(String albumId) {
-    final query =
-        select(assets).join([
-            innerJoin(albumAssets, albumAssets.assetId.equalsExp(assets.id)),
-          ])
-          ..where(albumAssets.albumId.equals(albumId))
-          ..where(assets.isTrashed.equals(false))
-          ..where(assets.isLocked.equals(false))
-          ..where(_isPrimaryGridEntry(assets))
-          ..orderBy([OrderingTerm.desc(assets.fileCreatedAt)]);
-    return _gedrosselt(
-      () => query.map((r) => r.readTable(assets)),
-      TableUpdateQuery.allOf([
-        TableUpdateQuery.onTable(assets),
-        TableUpdateQuery.onTable(albumAssets),
-      ]),
-    );
-  }
+  /// [albumAufnahmen] als Strom. Auch die Tabelle der Alben zählt: Wer
+  /// die Sortierung umstellt, ändert keine Zeile in `album_assets`.
+  Stream<List<AssetData>> watchAlbumAssets(String albumId) => _gedrosselt(
+    () => _Nachgefragt(() => albumAufnahmen(albumId)),
+    TableUpdateQuery.allOf([
+      TableUpdateQuery.onTable(assets),
+      TableUpdateQuery.onTable(albumAssets),
+      TableUpdateQuery.onTable(albums),
+    ]),
+  );
 
   /// Einmalige (nicht-reaktive) Variante von [watchAlbumAssets], u.a. für den
   /// Metadaten-Export beim Backup und die Album-Vorschau im Erkunden-Tab –

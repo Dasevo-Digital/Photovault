@@ -48,6 +48,17 @@ void main() {
       const AlbumFuellen('al1', ['a1', 'a2']),
       const AusAlbumNehmen('al1', ['a2'], albumLoeschen: true),
       const AlbumTitelbildSetzen('al1', null),
+      const AlbumBeschreibungSetzen('al1', 'Sommer am See – „mit Ü“'),
+      const AlbumSortierungSetzen('al1', 'eigene'),
+      const AlbumReihenfolgeSetzen('al1', {'a1': 1024.5, 'a2': null}),
+      AlbumOrdnerAnlegen('o1', 'Urlaube', DateTime(2026, 12, 7), position: 2),
+      const AlbumOrdnerUmbenennen('o1', 'Reisen'),
+      const AlbumOrdnerLoeschen('o1'),
+      const AlbenEinordnen({
+        'al1': (ordnerId: 'o1', position: 1.5),
+        'al2': (ordnerId: null, position: null),
+      }),
+      const AlbumOrdnerAnordnen({'o1': 2048.0, 'o2': null}),
       const SucheMerken(
         's1',
         'Rote Fünfer',
@@ -291,6 +302,17 @@ void main() {
         ),
       ),
       const OrtsmarkeLoeschen('land', 'IS'),
+      EigenenOrtSpeichern(
+        ortId: 'eo1',
+        name: 'Zuhause',
+        breite: 52.52,
+        laenge: 13.405,
+        radiusM: 150,
+        angelegtAm: DateTime(2026, 12, 7),
+        privatzone: true,
+        zuhause: true,
+      ),
+      const EigenenOrtLoeschen('eo1'),
       const EntwicklungZuruecksetzen('a1'),
       EntwicklungSpeichern(
         'a1',
@@ -367,6 +389,14 @@ void main() {
       AlbumFuellen() => 'albumFuellen',
       AusAlbumNehmen() => 'ausAlbumNehmen',
       AlbumTitelbildSetzen() => 'albumTitelbildSetzen',
+      AlbumBeschreibungSetzen() => 'albumBeschreibungSetzen',
+      AlbumSortierungSetzen() => 'albumSortierungSetzen',
+      AlbumReihenfolgeSetzen() => 'albumReihenfolgeSetzen',
+      AlbumOrdnerAnlegen() => 'albumOrdnerAnlegen',
+      AlbumOrdnerUmbenennen() => 'albumOrdnerUmbenennen',
+      AlbumOrdnerLoeschen() => 'albumOrdnerLoeschen',
+      AlbenEinordnen() => 'albenEinordnen',
+      AlbumOrdnerAnordnen() => 'albumOrdnerAnordnen',
       SucheMerken() => 'sucheMerken',
       SucheVergessen() => 'sucheVergessen',
       PersonAnlegen() => 'personAnlegen',
@@ -451,6 +481,8 @@ void main() {
       ErinnerungVergessen() => 'erinnerungVergessen',
       OrtsmarkeSetzen() => 'ortsmarkeSetzen',
       OrtsmarkeLoeschen() => 'ortsmarkeLoeschen',
+      EigenenOrtSpeichern() => 'eigenenOrtSpeichern',
+      EigenenOrtLoeschen() => 'eigenenOrtLoeschen',
       EntwicklungZuruecksetzen() => 'entwicklungZuruecksetzen',
       EntwicklungSpeichern() => 'entwicklungSpeichern',
       MaskeneinstellungAendern() => 'maskeneinstellungAendern',
@@ -579,6 +611,163 @@ void main() {
       );
       expect(await db.imAlbum('al1', ['a1', 'a2', 'a3']), isEmpty);
     });
+
+    // Albenordner, Beschreibung und Reihenfolge (#542) – jeweils mit dem
+    // Befehl, den „Rückgängig“ schickt: derselbe mit dem Stand davor.
+    test(
+      'Album: Beschreibung und Sortierung, zurück mit dem alten Wert',
+      () async {
+        await db.fuehreAus(AlbumAnlegen('al1', 'Sommer', DateTime(2026, 7, 1)));
+        await db.fuehreAus(
+          const AlbumBeschreibungSetzen('al1', '  Zwei Wochen am See  '),
+        );
+        await db.fuehreAus(const AlbumSortierungSetzen('al1', 'eigene'));
+        var album = (await db.albumMitKennung('al1'))!;
+        expect(album.beschreibung, 'Zwei Wochen am See');
+        expect(album.sortierung, 'eigene');
+        // Rückgängig: die Werte davor.
+        await db.fuehreAus(const AlbumBeschreibungSetzen('al1', null));
+        await db.fuehreAus(const AlbumSortierungSetzen('al1', null));
+        album = (await db.albumMitKennung('al1'))!;
+        expect(album.beschreibung, isNull);
+        expect(album.sortierung, isNull);
+        expect(
+          () =>
+              AlbumSortierungSetzen.aus({'albumId': 'al1', 'sortierung': 'x'}),
+          throwsFormatException,
+        );
+      },
+    );
+
+    test('Album: eigene Reihenfolge, neu Hinzugekommenes steht hinten, '
+        'Rückgängig stellt die Stellen davor her', () async {
+      await db.fuehreAus(AlbumAnlegen('al1', 'Sommer', DateTime(2026, 7, 1)));
+      await db.fuehreAus(const AlbumFuellen('al1', ['a1', 'a2']));
+      await db.fuehreAus(const AlbumSortierungSetzen('al1', 'eigene'));
+      await db.fuehreAus(
+        const AlbumReihenfolgeSetzen('al1', {'a2': 1024, 'a1': 2048}),
+      );
+      Future<List<String>> reihe() async => [
+        for (final a in await db.albumAufnahmen('al1')) a.id,
+      ];
+      expect(await reihe(), ['a2', 'a1']);
+      // Was später kommt, hat keine Stelle und steht am Ende.
+      await db.fuehreAus(const AlbumFuellen('al1', ['a3']));
+      expect(await reihe(), ['a2', 'a1', 'a3']);
+      // Ein zweites Füllen mit einem schon enthaltenen Foto lässt dessen
+      // Stelle stehen.
+      await db.fuehreAus(const AlbumFuellen('al1', ['a2']));
+      expect(await reihe(), ['a2', 'a1', 'a3']);
+      final vorher = await db.albumStellen('al1');
+      await db.fuehreAus(const AlbumReihenfolgeSetzen('al1', {'a3': 512}));
+      expect(await reihe(), ['a3', 'a2', 'a1']);
+      await db.fuehreAus(AlbumReihenfolgeSetzen('al1', {'a3': vorher['a3']}));
+      expect(await reihe(), ['a2', 'a1', 'a3']);
+      // Ein Foto, das nicht im Album liegt, kommt durch den Befehl nicht
+      // hinein.
+      await db.fuehreAus(const AlbumReihenfolgeSetzen('al1', {'gibts': 1}));
+      expect(await db.imAlbum('al1', ['gibts']), isEmpty);
+      // Andere Sortierungen gelten weiter.
+      await db.fuehreAus(const AlbumSortierungSetzen('al1', 'name'));
+      expect(await reihe(), ['a1', 'a2', 'a3']);
+    });
+
+    test(
+      'Albenordner: anlegen, einordnen, umbenennen, löschen und zurück',
+      () async {
+        await db.fuehreAus(AlbumAnlegen('al1', 'Sommer', DateTime(2026, 7, 1)));
+        await db.fuehreAus(
+          AlbumAnlegen('al2', 'Herbst', DateTime(2026, 10, 1)),
+        );
+        await db.fuehreAus(
+          AlbumAnlegen('al3', 'Winter', DateTime(2026, 12, 1)),
+        );
+        // Ohne Stellen: das neueste zuerst, wie bis Schema 104.
+        expect(
+          [for (final a in await db.alleAlben()) a.id],
+          ['al3', 'al2', 'al1'],
+        );
+        await db.fuehreAus(
+          AlbumOrdnerAnlegen('o1', 'Urlaube', DateTime(2026, 12, 7)),
+        );
+        await db.fuehreAus(
+          const AlbenEinordnen({
+            'al1': (ordnerId: 'o1', position: 1024),
+            'al2': (ordnerId: 'o1', position: 512),
+          }),
+        );
+        expect(
+          [for (final a in await db.alleAlben()) a.id],
+          ['al2', 'al1', 'al3'],
+        );
+        expect((await db.albumMitKennung('al1'))!.ordnerId, 'o1');
+        await db.fuehreAus(const AlbumOrdnerUmbenennen('o1', 'Reisen'));
+        expect((await db.alleAlbumOrdner()).single.name, 'Reisen');
+
+        final ordner = (await db.alleAlbumOrdner()).single;
+        final alben = {
+          for (final a in await db.alleAlben())
+            if (a.ordnerId == 'o1')
+              a.id: (ordnerId: a.ordnerId, position: a.position),
+        };
+        await db.fuehreAus(const AlbumOrdnerLoeschen('o1'));
+        expect(await db.alleAlbumOrdner(), isEmpty);
+        for (final a in await db.alleAlben()) {
+          expect(a.ordnerId, isNull, reason: 'Die Alben bleiben, oben.');
+        }
+        // Rückgängig: Ordner wieder anlegen, Alben zurück an ihre Stelle.
+        await db.fuehreAus(
+          AlbumOrdnerAnlegen(
+            ordner.id,
+            ordner.name,
+            ordner.angelegtAm,
+            position: ordner.position,
+          ),
+        );
+        await db.fuehreAus(AlbenEinordnen(alben));
+        expect((await db.albumMitKennung('al2'))!.ordnerId, 'o1');
+        expect((await db.albumMitKennung('al2'))!.position, 512);
+
+        await db.fuehreAus(
+          AlbumOrdnerAnlegen('o0', 'Familie', DateTime(2026, 12, 8)),
+        );
+        await db.fuehreAus(const AlbumOrdnerAnordnen({'o0': 1, 'o1': 2}));
+        expect(
+          [for (final o in await db.alleAlbumOrdner()) o.id],
+          ['o0', 'o1'],
+        );
+      },
+    );
+
+    test(
+      'eigene Orte: nur ein Zuhause, Löschen und Wiederherstellen',
+      () async {
+        EigenenOrtSpeichern ort(String id, {bool zuhause = false}) =>
+            EigenenOrtSpeichern(
+              ortId: id,
+              name: id,
+              breite: 52.5,
+              laenge: 13.4,
+              radiusM: 100,
+              angelegtAm: DateTime(2026, 12, 7),
+              zuhause: zuhause,
+            );
+        await db.fuehreAus(ort('alt', zuhause: true));
+        await db.fuehreAus(ort('neu', zuhause: true));
+        final orte = {for (final o in await db.alleEigenenOrte()) o.id: o};
+        expect(orte['alt']!.zuhause, isFalse);
+        expect(orte['neu']!.zuhause, isTrue);
+        final weg = orte['neu']!;
+        await db.fuehreAus(const EigenenOrtLoeschen('neu'));
+        expect(await db.eigenerOrt('neu'), isNull);
+        await db.fuehreAus(EigenenOrtSpeichern.von(weg));
+        expect((await db.eigenerOrt('neu'))!.zuhause, isTrue);
+        expect(
+          () => EigenenOrtSpeichern.aus({...ort('x').werte, 'breite': 95}),
+          throwsFormatException,
+        );
+      },
+    );
 
     // „Album löschen“ in der Albumansicht (#491): derselbe Befehl, ohne
     // Aufnahmen. Das Album geht samt Einträgen, die Fotos bleiben.
@@ -1050,6 +1239,15 @@ const _einordnung = <String, _Art>{
   'removeAssetFromAlbum': _Art.befehl,
   'nimmAusAlbum': _Art.befehl,
   'setzeAlbumTitelbild': _Art.befehl,
+  // Albenordner, Beschreibung, Reihenfolgen (#542)
+  'setzeAlbumBeschreibung': _Art.befehl,
+  'setzeAlbumSortierung': _Art.befehl,
+  'setzeAlbumReihenfolge': _Art.befehl,
+  'legeAlbumOrdnerAn': _Art.befehl,
+  'benenneAlbumOrdnerUm': _Art.befehl,
+  'loescheAlbumOrdner': _Art.befehl,
+  'ordneAlbenEin': _Art.befehl,
+  'ordneAlbumOrdnerAn': _Art.befehl,
   'createSavedSearch': _Art.befehl,
   'deleteSavedSearch': _Art.befehl,
   'addAiTagTerm': _Art.befehl,
@@ -1072,6 +1270,9 @@ const _einordnung = <String, _Art>{
   'vergissErinnerung': _Art.befehl,
   'setzeOrtsmarke': _Art.befehl,
   'loescheOrtsmarke': _Art.befehl,
+  // Eigene Orte und Privatzonen (#542)
+  'speichereEigenenOrt': _Art.befehl,
+  'loescheEigenenOrt': _Art.befehl,
   'setzeOrte': _Art.befehl,
   // Personen und Gesichter
   'createPerson': _Art.befehl,

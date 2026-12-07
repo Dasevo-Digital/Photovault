@@ -4197,8 +4197,61 @@ class $AlbumsTable extends Albums with TableInfo<$AlbumsTable, AlbumData> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _beschreibungMeta = const VerificationMeta(
+    'beschreibung',
+  );
   @override
-  List<GeneratedColumn> get $columns => [id, name, createdAt, coverAssetId];
+  late final GeneratedColumn<String> beschreibung = GeneratedColumn<String>(
+    'beschreibung',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _ordnerIdMeta = const VerificationMeta(
+    'ordnerId',
+  );
+  @override
+  late final GeneratedColumn<String> ordnerId = GeneratedColumn<String>(
+    'ordner_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _positionMeta = const VerificationMeta(
+    'position',
+  );
+  @override
+  late final GeneratedColumn<double> position = GeneratedColumn<double>(
+    'position',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _sortierungMeta = const VerificationMeta(
+    'sortierung',
+  );
+  @override
+  late final GeneratedColumn<String> sortierung = GeneratedColumn<String>(
+    'sortierung',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    name,
+    createdAt,
+    coverAssetId,
+    beschreibung,
+    ordnerId,
+    position,
+    sortierung,
+  ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -4241,6 +4294,33 @@ class $AlbumsTable extends Albums with TableInfo<$AlbumsTable, AlbumData> {
         ),
       );
     }
+    if (data.containsKey('beschreibung')) {
+      context.handle(
+        _beschreibungMeta,
+        beschreibung.isAcceptableOrUnknown(
+          data['beschreibung']!,
+          _beschreibungMeta,
+        ),
+      );
+    }
+    if (data.containsKey('ordner_id')) {
+      context.handle(
+        _ordnerIdMeta,
+        ordnerId.isAcceptableOrUnknown(data['ordner_id']!, _ordnerIdMeta),
+      );
+    }
+    if (data.containsKey('position')) {
+      context.handle(
+        _positionMeta,
+        position.isAcceptableOrUnknown(data['position']!, _positionMeta),
+      );
+    }
+    if (data.containsKey('sortierung')) {
+      context.handle(
+        _sortierungMeta,
+        sortierung.isAcceptableOrUnknown(data['sortierung']!, _sortierungMeta),
+      );
+    }
     return context;
   }
 
@@ -4266,6 +4346,22 @@ class $AlbumsTable extends Albums with TableInfo<$AlbumsTable, AlbumData> {
         DriftSqlType.string,
         data['${effectivePrefix}cover_asset_id'],
       ),
+      beschreibung: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}beschreibung'],
+      ),
+      ordnerId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}ordner_id'],
+      ),
+      position: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}position'],
+      ),
+      sortierung: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}sortierung'],
+      ),
     );
   }
 
@@ -4280,11 +4376,35 @@ class AlbumData extends DataClass implements Insertable<AlbumData> {
   final String name;
   final DateTime createdAt;
   final String? coverAssetId;
+
+  /// Ein Satz zum Album, von Hand (#542, Schema 105). `null` = keiner.
+  final String? beschreibung;
+
+  /// Der Ordner, in dem das Album steht ([AlbumOrdner]); `null` = oben,
+  /// ausserhalb jedes Ordners. Ein Ordner, der inzwischen gelöscht ist,
+  /// zählt wie `null` – siehe `AlbumOrdnerLoeschen`.
+  final String? ordnerId;
+
+  /// Die Stelle des Albums in seinem Ordner (oder oben). Eine Kommazahl,
+  /// damit Verschieben nur die eine Zeile ändert: Die neue Stelle liegt
+  /// zwischen den Nachbarn (siehe `stelleZwischen`). `null` = noch nie
+  /// verschoben; solche Alben stehen hinter den verschobenen, das neueste
+  /// zuerst – genau die Reihenfolge bis Schema 104.
+  final double? position;
+
+  /// Wie die Fotos im Album stehen: der Name einer `Rastersortierung` oder
+  /// `eigene` für die Reihenfolge von Hand ([AlbumAssets.position]).
+  /// `null` = Aufnahmedatum, neueste zuerst, wie bis Schema 104.
+  final String? sortierung;
   const AlbumData({
     required this.id,
     required this.name,
     required this.createdAt,
     this.coverAssetId,
+    this.beschreibung,
+    this.ordnerId,
+    this.position,
+    this.sortierung,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -4294,6 +4414,18 @@ class AlbumData extends DataClass implements Insertable<AlbumData> {
     map['created_at'] = Variable<DateTime>(createdAt);
     if (!nullToAbsent || coverAssetId != null) {
       map['cover_asset_id'] = Variable<String>(coverAssetId);
+    }
+    if (!nullToAbsent || beschreibung != null) {
+      map['beschreibung'] = Variable<String>(beschreibung);
+    }
+    if (!nullToAbsent || ordnerId != null) {
+      map['ordner_id'] = Variable<String>(ordnerId);
+    }
+    if (!nullToAbsent || position != null) {
+      map['position'] = Variable<double>(position);
+    }
+    if (!nullToAbsent || sortierung != null) {
+      map['sortierung'] = Variable<String>(sortierung);
     }
     return map;
   }
@@ -4306,6 +4438,18 @@ class AlbumData extends DataClass implements Insertable<AlbumData> {
       coverAssetId: coverAssetId == null && nullToAbsent
           ? const Value.absent()
           : Value(coverAssetId),
+      beschreibung: beschreibung == null && nullToAbsent
+          ? const Value.absent()
+          : Value(beschreibung),
+      ordnerId: ordnerId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(ordnerId),
+      position: position == null && nullToAbsent
+          ? const Value.absent()
+          : Value(position),
+      sortierung: sortierung == null && nullToAbsent
+          ? const Value.absent()
+          : Value(sortierung),
     );
   }
 
@@ -4319,6 +4463,10 @@ class AlbumData extends DataClass implements Insertable<AlbumData> {
       name: serializer.fromJson<String>(json['name']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       coverAssetId: serializer.fromJson<String?>(json['coverAssetId']),
+      beschreibung: serializer.fromJson<String?>(json['beschreibung']),
+      ordnerId: serializer.fromJson<String?>(json['ordnerId']),
+      position: serializer.fromJson<double?>(json['position']),
+      sortierung: serializer.fromJson<String?>(json['sortierung']),
     );
   }
   @override
@@ -4329,6 +4477,10 @@ class AlbumData extends DataClass implements Insertable<AlbumData> {
       'name': serializer.toJson<String>(name),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'coverAssetId': serializer.toJson<String?>(coverAssetId),
+      'beschreibung': serializer.toJson<String?>(beschreibung),
+      'ordnerId': serializer.toJson<String?>(ordnerId),
+      'position': serializer.toJson<double?>(position),
+      'sortierung': serializer.toJson<String?>(sortierung),
     };
   }
 
@@ -4337,11 +4489,19 @@ class AlbumData extends DataClass implements Insertable<AlbumData> {
     String? name,
     DateTime? createdAt,
     Value<String?> coverAssetId = const Value.absent(),
+    Value<String?> beschreibung = const Value.absent(),
+    Value<String?> ordnerId = const Value.absent(),
+    Value<double?> position = const Value.absent(),
+    Value<String?> sortierung = const Value.absent(),
   }) => AlbumData(
     id: id ?? this.id,
     name: name ?? this.name,
     createdAt: createdAt ?? this.createdAt,
     coverAssetId: coverAssetId.present ? coverAssetId.value : this.coverAssetId,
+    beschreibung: beschreibung.present ? beschreibung.value : this.beschreibung,
+    ordnerId: ordnerId.present ? ordnerId.value : this.ordnerId,
+    position: position.present ? position.value : this.position,
+    sortierung: sortierung.present ? sortierung.value : this.sortierung,
   );
   AlbumData copyWithCompanion(AlbumsCompanion data) {
     return AlbumData(
@@ -4351,6 +4511,14 @@ class AlbumData extends DataClass implements Insertable<AlbumData> {
       coverAssetId: data.coverAssetId.present
           ? data.coverAssetId.value
           : this.coverAssetId,
+      beschreibung: data.beschreibung.present
+          ? data.beschreibung.value
+          : this.beschreibung,
+      ordnerId: data.ordnerId.present ? data.ordnerId.value : this.ordnerId,
+      position: data.position.present ? data.position.value : this.position,
+      sortierung: data.sortierung.present
+          ? data.sortierung.value
+          : this.sortierung,
     );
   }
 
@@ -4360,13 +4528,26 @@ class AlbumData extends DataClass implements Insertable<AlbumData> {
           ..write('id: $id, ')
           ..write('name: $name, ')
           ..write('createdAt: $createdAt, ')
-          ..write('coverAssetId: $coverAssetId')
+          ..write('coverAssetId: $coverAssetId, ')
+          ..write('beschreibung: $beschreibung, ')
+          ..write('ordnerId: $ordnerId, ')
+          ..write('position: $position, ')
+          ..write('sortierung: $sortierung')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, name, createdAt, coverAssetId);
+  int get hashCode => Object.hash(
+    id,
+    name,
+    createdAt,
+    coverAssetId,
+    beschreibung,
+    ordnerId,
+    position,
+    sortierung,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -4374,7 +4555,11 @@ class AlbumData extends DataClass implements Insertable<AlbumData> {
           other.id == this.id &&
           other.name == this.name &&
           other.createdAt == this.createdAt &&
-          other.coverAssetId == this.coverAssetId);
+          other.coverAssetId == this.coverAssetId &&
+          other.beschreibung == this.beschreibung &&
+          other.ordnerId == this.ordnerId &&
+          other.position == this.position &&
+          other.sortierung == this.sortierung);
 }
 
 class AlbumsCompanion extends UpdateCompanion<AlbumData> {
@@ -4382,12 +4567,20 @@ class AlbumsCompanion extends UpdateCompanion<AlbumData> {
   final Value<String> name;
   final Value<DateTime> createdAt;
   final Value<String?> coverAssetId;
+  final Value<String?> beschreibung;
+  final Value<String?> ordnerId;
+  final Value<double?> position;
+  final Value<String?> sortierung;
   final Value<int> rowid;
   const AlbumsCompanion({
     this.id = const Value.absent(),
     this.name = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.coverAssetId = const Value.absent(),
+    this.beschreibung = const Value.absent(),
+    this.ordnerId = const Value.absent(),
+    this.position = const Value.absent(),
+    this.sortierung = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   AlbumsCompanion.insert({
@@ -4395,6 +4588,10 @@ class AlbumsCompanion extends UpdateCompanion<AlbumData> {
     required String name,
     required DateTime createdAt,
     this.coverAssetId = const Value.absent(),
+    this.beschreibung = const Value.absent(),
+    this.ordnerId = const Value.absent(),
+    this.position = const Value.absent(),
+    this.sortierung = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        name = Value(name),
@@ -4404,6 +4601,10 @@ class AlbumsCompanion extends UpdateCompanion<AlbumData> {
     Expression<String>? name,
     Expression<DateTime>? createdAt,
     Expression<String>? coverAssetId,
+    Expression<String>? beschreibung,
+    Expression<String>? ordnerId,
+    Expression<double>? position,
+    Expression<String>? sortierung,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -4411,6 +4612,10 @@ class AlbumsCompanion extends UpdateCompanion<AlbumData> {
       if (name != null) 'name': name,
       if (createdAt != null) 'created_at': createdAt,
       if (coverAssetId != null) 'cover_asset_id': coverAssetId,
+      if (beschreibung != null) 'beschreibung': beschreibung,
+      if (ordnerId != null) 'ordner_id': ordnerId,
+      if (position != null) 'position': position,
+      if (sortierung != null) 'sortierung': sortierung,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -4420,6 +4625,10 @@ class AlbumsCompanion extends UpdateCompanion<AlbumData> {
     Value<String>? name,
     Value<DateTime>? createdAt,
     Value<String?>? coverAssetId,
+    Value<String?>? beschreibung,
+    Value<String?>? ordnerId,
+    Value<double?>? position,
+    Value<String?>? sortierung,
     Value<int>? rowid,
   }) {
     return AlbumsCompanion(
@@ -4427,6 +4636,10 @@ class AlbumsCompanion extends UpdateCompanion<AlbumData> {
       name: name ?? this.name,
       createdAt: createdAt ?? this.createdAt,
       coverAssetId: coverAssetId ?? this.coverAssetId,
+      beschreibung: beschreibung ?? this.beschreibung,
+      ordnerId: ordnerId ?? this.ordnerId,
+      position: position ?? this.position,
+      sortierung: sortierung ?? this.sortierung,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -4446,6 +4659,18 @@ class AlbumsCompanion extends UpdateCompanion<AlbumData> {
     if (coverAssetId.present) {
       map['cover_asset_id'] = Variable<String>(coverAssetId.value);
     }
+    if (beschreibung.present) {
+      map['beschreibung'] = Variable<String>(beschreibung.value);
+    }
+    if (ordnerId.present) {
+      map['ordner_id'] = Variable<String>(ordnerId.value);
+    }
+    if (position.present) {
+      map['position'] = Variable<double>(position.value);
+    }
+    if (sortierung.present) {
+      map['sortierung'] = Variable<String>(sortierung.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -4459,6 +4684,10 @@ class AlbumsCompanion extends UpdateCompanion<AlbumData> {
           ..write('name: $name, ')
           ..write('createdAt: $createdAt, ')
           ..write('coverAssetId: $coverAssetId, ')
+          ..write('beschreibung: $beschreibung, ')
+          ..write('ordnerId: $ordnerId, ')
+          ..write('position: $position, ')
+          ..write('sortierung: $sortierung, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -4493,8 +4722,19 @@ class $AlbumAssetsTable extends AlbumAssets
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _positionMeta = const VerificationMeta(
+    'position',
+  );
   @override
-  List<GeneratedColumn> get $columns => [albumId, assetId];
+  late final GeneratedColumn<double> position = GeneratedColumn<double>(
+    'position',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [albumId, assetId, position];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -4523,6 +4763,12 @@ class $AlbumAssetsTable extends AlbumAssets
     } else if (isInserting) {
       context.missing(_assetIdMeta);
     }
+    if (data.containsKey('position')) {
+      context.handle(
+        _positionMeta,
+        position.isAcceptableOrUnknown(data['position']!, _positionMeta),
+      );
+    }
     return context;
   }
 
@@ -4540,6 +4786,10 @@ class $AlbumAssetsTable extends AlbumAssets
         DriftSqlType.string,
         data['${effectivePrefix}asset_id'],
       )!,
+      position: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}position'],
+      ),
     );
   }
 
@@ -4552,12 +4802,25 @@ class $AlbumAssetsTable extends AlbumAssets
 class AlbumAsset extends DataClass implements Insertable<AlbumAsset> {
   final String albumId;
   final String assetId;
-  const AlbumAsset({required this.albumId, required this.assetId});
+
+  /// Die Stelle des Fotos in der eigenen Reihenfolge des Albums (#542,
+  /// Schema 105) – wie [Albums.position] eine Kommazahl. `null` = nie von
+  /// Hand gesetzt; solche Fotos stehen dann am Ende, nach Aufnahmedatum.
+  /// So landet, was später ins Album kommt, ohne eigenen Befehl hinten.
+  final double? position;
+  const AlbumAsset({
+    required this.albumId,
+    required this.assetId,
+    this.position,
+  });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['album_id'] = Variable<String>(albumId);
     map['asset_id'] = Variable<String>(assetId);
+    if (!nullToAbsent || position != null) {
+      map['position'] = Variable<double>(position);
+    }
     return map;
   }
 
@@ -4565,6 +4828,9 @@ class AlbumAsset extends DataClass implements Insertable<AlbumAsset> {
     return AlbumAssetsCompanion(
       albumId: Value(albumId),
       assetId: Value(assetId),
+      position: position == null && nullToAbsent
+          ? const Value.absent()
+          : Value(position),
     );
   }
 
@@ -4576,6 +4842,7 @@ class AlbumAsset extends DataClass implements Insertable<AlbumAsset> {
     return AlbumAsset(
       albumId: serializer.fromJson<String>(json['albumId']),
       assetId: serializer.fromJson<String>(json['assetId']),
+      position: serializer.fromJson<double?>(json['position']),
     );
   }
   @override
@@ -4584,17 +4851,24 @@ class AlbumAsset extends DataClass implements Insertable<AlbumAsset> {
     return <String, dynamic>{
       'albumId': serializer.toJson<String>(albumId),
       'assetId': serializer.toJson<String>(assetId),
+      'position': serializer.toJson<double?>(position),
     };
   }
 
-  AlbumAsset copyWith({String? albumId, String? assetId}) => AlbumAsset(
+  AlbumAsset copyWith({
+    String? albumId,
+    String? assetId,
+    Value<double?> position = const Value.absent(),
+  }) => AlbumAsset(
     albumId: albumId ?? this.albumId,
     assetId: assetId ?? this.assetId,
+    position: position.present ? position.value : this.position,
   );
   AlbumAsset copyWithCompanion(AlbumAssetsCompanion data) {
     return AlbumAsset(
       albumId: data.albumId.present ? data.albumId.value : this.albumId,
       assetId: data.assetId.present ? data.assetId.value : this.assetId,
+      position: data.position.present ? data.position.value : this.position,
     );
   }
 
@@ -4602,44 +4876,51 @@ class AlbumAsset extends DataClass implements Insertable<AlbumAsset> {
   String toString() {
     return (StringBuffer('AlbumAsset(')
           ..write('albumId: $albumId, ')
-          ..write('assetId: $assetId')
+          ..write('assetId: $assetId, ')
+          ..write('position: $position')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(albumId, assetId);
+  int get hashCode => Object.hash(albumId, assetId, position);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is AlbumAsset &&
           other.albumId == this.albumId &&
-          other.assetId == this.assetId);
+          other.assetId == this.assetId &&
+          other.position == this.position);
 }
 
 class AlbumAssetsCompanion extends UpdateCompanion<AlbumAsset> {
   final Value<String> albumId;
   final Value<String> assetId;
+  final Value<double?> position;
   final Value<int> rowid;
   const AlbumAssetsCompanion({
     this.albumId = const Value.absent(),
     this.assetId = const Value.absent(),
+    this.position = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   AlbumAssetsCompanion.insert({
     required String albumId,
     required String assetId,
+    this.position = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : albumId = Value(albumId),
        assetId = Value(assetId);
   static Insertable<AlbumAsset> custom({
     Expression<String>? albumId,
     Expression<String>? assetId,
+    Expression<double>? position,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
       if (albumId != null) 'album_id': albumId,
       if (assetId != null) 'asset_id': assetId,
+      if (position != null) 'position': position,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -4647,11 +4928,13 @@ class AlbumAssetsCompanion extends UpdateCompanion<AlbumAsset> {
   AlbumAssetsCompanion copyWith({
     Value<String>? albumId,
     Value<String>? assetId,
+    Value<double?>? position,
     Value<int>? rowid,
   }) {
     return AlbumAssetsCompanion(
       albumId: albumId ?? this.albumId,
       assetId: assetId ?? this.assetId,
+      position: position ?? this.position,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -4665,6 +4948,9 @@ class AlbumAssetsCompanion extends UpdateCompanion<AlbumAsset> {
     if (assetId.present) {
       map['asset_id'] = Variable<String>(assetId.value);
     }
+    if (position.present) {
+      map['position'] = Variable<double>(position.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -4676,6 +4962,7 @@ class AlbumAssetsCompanion extends UpdateCompanion<AlbumAsset> {
     return (StringBuffer('AlbumAssetsCompanion(')
           ..write('albumId: $albumId, ')
           ..write('assetId: $assetId, ')
+          ..write('position: $position, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -28599,6 +28886,841 @@ class BeschriftungsvorschlaegeCompanion
   }
 }
 
+class $AlbumOrdnerTable extends AlbumOrdner
+    with TableInfo<$AlbumOrdnerTable, AlbumOrdnerData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AlbumOrdnerTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _positionMeta = const VerificationMeta(
+    'position',
+  );
+  @override
+  late final GeneratedColumn<double> position = GeneratedColumn<double>(
+    'position',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _angelegtAmMeta = const VerificationMeta(
+    'angelegtAm',
+  );
+  @override
+  late final GeneratedColumn<DateTime> angelegtAm = GeneratedColumn<DateTime>(
+    'angelegt_am',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, name, position, angelegtAm];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'album_ordner';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<AlbumOrdnerData> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('position')) {
+      context.handle(
+        _positionMeta,
+        position.isAcceptableOrUnknown(data['position']!, _positionMeta),
+      );
+    }
+    if (data.containsKey('angelegt_am')) {
+      context.handle(
+        _angelegtAmMeta,
+        angelegtAm.isAcceptableOrUnknown(data['angelegt_am']!, _angelegtAmMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_angelegtAmMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  AlbumOrdnerData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return AlbumOrdnerData(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      position: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}position'],
+      ),
+      angelegtAm: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}angelegt_am'],
+      )!,
+    );
+  }
+
+  @override
+  $AlbumOrdnerTable createAlias(String alias) {
+    return $AlbumOrdnerTable(attachedDatabase, alias);
+  }
+}
+
+class AlbumOrdnerData extends DataClass implements Insertable<AlbumOrdnerData> {
+  final String id;
+  final String name;
+
+  /// Die Stelle unter den Ordnern, wie [Albums.position].
+  final double? position;
+  final DateTime angelegtAm;
+  const AlbumOrdnerData({
+    required this.id,
+    required this.name,
+    this.position,
+    required this.angelegtAm,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['name'] = Variable<String>(name);
+    if (!nullToAbsent || position != null) {
+      map['position'] = Variable<double>(position);
+    }
+    map['angelegt_am'] = Variable<DateTime>(angelegtAm);
+    return map;
+  }
+
+  AlbumOrdnerCompanion toCompanion(bool nullToAbsent) {
+    return AlbumOrdnerCompanion(
+      id: Value(id),
+      name: Value(name),
+      position: position == null && nullToAbsent
+          ? const Value.absent()
+          : Value(position),
+      angelegtAm: Value(angelegtAm),
+    );
+  }
+
+  factory AlbumOrdnerData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return AlbumOrdnerData(
+      id: serializer.fromJson<String>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      position: serializer.fromJson<double?>(json['position']),
+      angelegtAm: serializer.fromJson<DateTime>(json['angelegtAm']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'name': serializer.toJson<String>(name),
+      'position': serializer.toJson<double?>(position),
+      'angelegtAm': serializer.toJson<DateTime>(angelegtAm),
+    };
+  }
+
+  AlbumOrdnerData copyWith({
+    String? id,
+    String? name,
+    Value<double?> position = const Value.absent(),
+    DateTime? angelegtAm,
+  }) => AlbumOrdnerData(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    position: position.present ? position.value : this.position,
+    angelegtAm: angelegtAm ?? this.angelegtAm,
+  );
+  AlbumOrdnerData copyWithCompanion(AlbumOrdnerCompanion data) {
+    return AlbumOrdnerData(
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      position: data.position.present ? data.position.value : this.position,
+      angelegtAm: data.angelegtAm.present
+          ? data.angelegtAm.value
+          : this.angelegtAm,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AlbumOrdnerData(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('position: $position, ')
+          ..write('angelegtAm: $angelegtAm')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, name, position, angelegtAm);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AlbumOrdnerData &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.position == this.position &&
+          other.angelegtAm == this.angelegtAm);
+}
+
+class AlbumOrdnerCompanion extends UpdateCompanion<AlbumOrdnerData> {
+  final Value<String> id;
+  final Value<String> name;
+  final Value<double?> position;
+  final Value<DateTime> angelegtAm;
+  final Value<int> rowid;
+  const AlbumOrdnerCompanion({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.position = const Value.absent(),
+    this.angelegtAm = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  AlbumOrdnerCompanion.insert({
+    required String id,
+    required String name,
+    this.position = const Value.absent(),
+    required DateTime angelegtAm,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       name = Value(name),
+       angelegtAm = Value(angelegtAm);
+  static Insertable<AlbumOrdnerData> custom({
+    Expression<String>? id,
+    Expression<String>? name,
+    Expression<double>? position,
+    Expression<DateTime>? angelegtAm,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (position != null) 'position': position,
+      if (angelegtAm != null) 'angelegt_am': angelegtAm,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  AlbumOrdnerCompanion copyWith({
+    Value<String>? id,
+    Value<String>? name,
+    Value<double?>? position,
+    Value<DateTime>? angelegtAm,
+    Value<int>? rowid,
+  }) {
+    return AlbumOrdnerCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      position: position ?? this.position,
+      angelegtAm: angelegtAm ?? this.angelegtAm,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (position.present) {
+      map['position'] = Variable<double>(position.value);
+    }
+    if (angelegtAm.present) {
+      map['angelegt_am'] = Variable<DateTime>(angelegtAm.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AlbumOrdnerCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('position: $position, ')
+          ..write('angelegtAm: $angelegtAm, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $EigeneOrteTable extends EigeneOrte
+    with TableInfo<$EigeneOrteTable, EigenerOrtData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $EigeneOrteTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _breiteMeta = const VerificationMeta('breite');
+  @override
+  late final GeneratedColumn<double> breite = GeneratedColumn<double>(
+    'breite',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _laengeMeta = const VerificationMeta('laenge');
+  @override
+  late final GeneratedColumn<double> laenge = GeneratedColumn<double>(
+    'laenge',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _radiusMMeta = const VerificationMeta(
+    'radiusM',
+  );
+  @override
+  late final GeneratedColumn<double> radiusM = GeneratedColumn<double>(
+    'radius_m',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _privatzoneMeta = const VerificationMeta(
+    'privatzone',
+  );
+  @override
+  late final GeneratedColumn<bool> privatzone = GeneratedColumn<bool>(
+    'privatzone',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("privatzone" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _zuhauseMeta = const VerificationMeta(
+    'zuhause',
+  );
+  @override
+  late final GeneratedColumn<bool> zuhause = GeneratedColumn<bool>(
+    'zuhause',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("zuhause" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _angelegtAmMeta = const VerificationMeta(
+    'angelegtAm',
+  );
+  @override
+  late final GeneratedColumn<DateTime> angelegtAm = GeneratedColumn<DateTime>(
+    'angelegt_am',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    name,
+    breite,
+    laenge,
+    radiusM,
+    privatzone,
+    zuhause,
+    angelegtAm,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'eigene_orte';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<EigenerOrtData> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('breite')) {
+      context.handle(
+        _breiteMeta,
+        breite.isAcceptableOrUnknown(data['breite']!, _breiteMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_breiteMeta);
+    }
+    if (data.containsKey('laenge')) {
+      context.handle(
+        _laengeMeta,
+        laenge.isAcceptableOrUnknown(data['laenge']!, _laengeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_laengeMeta);
+    }
+    if (data.containsKey('radius_m')) {
+      context.handle(
+        _radiusMMeta,
+        radiusM.isAcceptableOrUnknown(data['radius_m']!, _radiusMMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_radiusMMeta);
+    }
+    if (data.containsKey('privatzone')) {
+      context.handle(
+        _privatzoneMeta,
+        privatzone.isAcceptableOrUnknown(data['privatzone']!, _privatzoneMeta),
+      );
+    }
+    if (data.containsKey('zuhause')) {
+      context.handle(
+        _zuhauseMeta,
+        zuhause.isAcceptableOrUnknown(data['zuhause']!, _zuhauseMeta),
+      );
+    }
+    if (data.containsKey('angelegt_am')) {
+      context.handle(
+        _angelegtAmMeta,
+        angelegtAm.isAcceptableOrUnknown(data['angelegt_am']!, _angelegtAmMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_angelegtAmMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  EigenerOrtData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return EigenerOrtData(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      breite: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}breite'],
+      )!,
+      laenge: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}laenge'],
+      )!,
+      radiusM: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}radius_m'],
+      )!,
+      privatzone: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}privatzone'],
+      )!,
+      zuhause: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}zuhause'],
+      )!,
+      angelegtAm: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}angelegt_am'],
+      )!,
+    );
+  }
+
+  @override
+  $EigeneOrteTable createAlias(String alias) {
+    return $EigeneOrteTable(attachedDatabase, alias);
+  }
+}
+
+class EigenerOrtData extends DataClass implements Insertable<EigenerOrtData> {
+  final String id;
+  final String name;
+  final double breite;
+  final double laenge;
+
+  /// Der Radius in Metern.
+  final double radiusM;
+
+  /// Beim Weitergeben (Export, Teilen, Freigabe-Links, geteilte Alben,
+  /// Partner) geht der Ort eines Fotos darin nie mit – auch dann nicht,
+  /// wenn „Ort mitgeben“ an ist.
+  final bool privatzone;
+
+  /// Gilt als Wohnort für die Reiseerkennung, statt ihn aus den Aufnahmen
+  /// zu schliessen. Höchstens ein Ort trägt das (siehe
+  /// `EigenenOrtSpeichern`).
+  final bool zuhause;
+  final DateTime angelegtAm;
+  const EigenerOrtData({
+    required this.id,
+    required this.name,
+    required this.breite,
+    required this.laenge,
+    required this.radiusM,
+    required this.privatzone,
+    required this.zuhause,
+    required this.angelegtAm,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['name'] = Variable<String>(name);
+    map['breite'] = Variable<double>(breite);
+    map['laenge'] = Variable<double>(laenge);
+    map['radius_m'] = Variable<double>(radiusM);
+    map['privatzone'] = Variable<bool>(privatzone);
+    map['zuhause'] = Variable<bool>(zuhause);
+    map['angelegt_am'] = Variable<DateTime>(angelegtAm);
+    return map;
+  }
+
+  EigeneOrteCompanion toCompanion(bool nullToAbsent) {
+    return EigeneOrteCompanion(
+      id: Value(id),
+      name: Value(name),
+      breite: Value(breite),
+      laenge: Value(laenge),
+      radiusM: Value(radiusM),
+      privatzone: Value(privatzone),
+      zuhause: Value(zuhause),
+      angelegtAm: Value(angelegtAm),
+    );
+  }
+
+  factory EigenerOrtData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return EigenerOrtData(
+      id: serializer.fromJson<String>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      breite: serializer.fromJson<double>(json['breite']),
+      laenge: serializer.fromJson<double>(json['laenge']),
+      radiusM: serializer.fromJson<double>(json['radiusM']),
+      privatzone: serializer.fromJson<bool>(json['privatzone']),
+      zuhause: serializer.fromJson<bool>(json['zuhause']),
+      angelegtAm: serializer.fromJson<DateTime>(json['angelegtAm']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'name': serializer.toJson<String>(name),
+      'breite': serializer.toJson<double>(breite),
+      'laenge': serializer.toJson<double>(laenge),
+      'radiusM': serializer.toJson<double>(radiusM),
+      'privatzone': serializer.toJson<bool>(privatzone),
+      'zuhause': serializer.toJson<bool>(zuhause),
+      'angelegtAm': serializer.toJson<DateTime>(angelegtAm),
+    };
+  }
+
+  EigenerOrtData copyWith({
+    String? id,
+    String? name,
+    double? breite,
+    double? laenge,
+    double? radiusM,
+    bool? privatzone,
+    bool? zuhause,
+    DateTime? angelegtAm,
+  }) => EigenerOrtData(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    breite: breite ?? this.breite,
+    laenge: laenge ?? this.laenge,
+    radiusM: radiusM ?? this.radiusM,
+    privatzone: privatzone ?? this.privatzone,
+    zuhause: zuhause ?? this.zuhause,
+    angelegtAm: angelegtAm ?? this.angelegtAm,
+  );
+  EigenerOrtData copyWithCompanion(EigeneOrteCompanion data) {
+    return EigenerOrtData(
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      breite: data.breite.present ? data.breite.value : this.breite,
+      laenge: data.laenge.present ? data.laenge.value : this.laenge,
+      radiusM: data.radiusM.present ? data.radiusM.value : this.radiusM,
+      privatzone: data.privatzone.present
+          ? data.privatzone.value
+          : this.privatzone,
+      zuhause: data.zuhause.present ? data.zuhause.value : this.zuhause,
+      angelegtAm: data.angelegtAm.present
+          ? data.angelegtAm.value
+          : this.angelegtAm,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('EigenerOrtData(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('breite: $breite, ')
+          ..write('laenge: $laenge, ')
+          ..write('radiusM: $radiusM, ')
+          ..write('privatzone: $privatzone, ')
+          ..write('zuhause: $zuhause, ')
+          ..write('angelegtAm: $angelegtAm')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    name,
+    breite,
+    laenge,
+    radiusM,
+    privatzone,
+    zuhause,
+    angelegtAm,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is EigenerOrtData &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.breite == this.breite &&
+          other.laenge == this.laenge &&
+          other.radiusM == this.radiusM &&
+          other.privatzone == this.privatzone &&
+          other.zuhause == this.zuhause &&
+          other.angelegtAm == this.angelegtAm);
+}
+
+class EigeneOrteCompanion extends UpdateCompanion<EigenerOrtData> {
+  final Value<String> id;
+  final Value<String> name;
+  final Value<double> breite;
+  final Value<double> laenge;
+  final Value<double> radiusM;
+  final Value<bool> privatzone;
+  final Value<bool> zuhause;
+  final Value<DateTime> angelegtAm;
+  final Value<int> rowid;
+  const EigeneOrteCompanion({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.breite = const Value.absent(),
+    this.laenge = const Value.absent(),
+    this.radiusM = const Value.absent(),
+    this.privatzone = const Value.absent(),
+    this.zuhause = const Value.absent(),
+    this.angelegtAm = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  EigeneOrteCompanion.insert({
+    required String id,
+    required String name,
+    required double breite,
+    required double laenge,
+    required double radiusM,
+    this.privatzone = const Value.absent(),
+    this.zuhause = const Value.absent(),
+    required DateTime angelegtAm,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       name = Value(name),
+       breite = Value(breite),
+       laenge = Value(laenge),
+       radiusM = Value(radiusM),
+       angelegtAm = Value(angelegtAm);
+  static Insertable<EigenerOrtData> custom({
+    Expression<String>? id,
+    Expression<String>? name,
+    Expression<double>? breite,
+    Expression<double>? laenge,
+    Expression<double>? radiusM,
+    Expression<bool>? privatzone,
+    Expression<bool>? zuhause,
+    Expression<DateTime>? angelegtAm,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (breite != null) 'breite': breite,
+      if (laenge != null) 'laenge': laenge,
+      if (radiusM != null) 'radius_m': radiusM,
+      if (privatzone != null) 'privatzone': privatzone,
+      if (zuhause != null) 'zuhause': zuhause,
+      if (angelegtAm != null) 'angelegt_am': angelegtAm,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  EigeneOrteCompanion copyWith({
+    Value<String>? id,
+    Value<String>? name,
+    Value<double>? breite,
+    Value<double>? laenge,
+    Value<double>? radiusM,
+    Value<bool>? privatzone,
+    Value<bool>? zuhause,
+    Value<DateTime>? angelegtAm,
+    Value<int>? rowid,
+  }) {
+    return EigeneOrteCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      breite: breite ?? this.breite,
+      laenge: laenge ?? this.laenge,
+      radiusM: radiusM ?? this.radiusM,
+      privatzone: privatzone ?? this.privatzone,
+      zuhause: zuhause ?? this.zuhause,
+      angelegtAm: angelegtAm ?? this.angelegtAm,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (breite.present) {
+      map['breite'] = Variable<double>(breite.value);
+    }
+    if (laenge.present) {
+      map['laenge'] = Variable<double>(laenge.value);
+    }
+    if (radiusM.present) {
+      map['radius_m'] = Variable<double>(radiusM.value);
+    }
+    if (privatzone.present) {
+      map['privatzone'] = Variable<bool>(privatzone.value);
+    }
+    if (zuhause.present) {
+      map['zuhause'] = Variable<bool>(zuhause.value);
+    }
+    if (angelegtAm.present) {
+      map['angelegt_am'] = Variable<DateTime>(angelegtAm.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('EigeneOrteCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('breite: $breite, ')
+          ..write('laenge: $laenge, ')
+          ..write('radiusM: $radiusM, ')
+          ..write('privatzone: $privatzone, ')
+          ..write('zuhause: $zuhause, ')
+          ..write('angelegtAm: $angelegtAm, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -28690,6 +29812,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $AufgabenlaeufeTable aufgabenlaeufe = $AufgabenlaeufeTable(this);
   late final $BeschriftungsvorschlaegeTable beschriftungsvorschlaege =
       $BeschriftungsvorschlaegeTable(this);
+  late final $AlbumOrdnerTable albumOrdner = $AlbumOrdnerTable(this);
+  late final $EigeneOrteTable eigeneOrte = $EigeneOrteTable(this);
   late final Index developVariantsAsset = Index(
     'develop_variants_asset',
     'CREATE INDEX develop_variants_asset ON develop_variants (asset_id)',
@@ -28755,6 +29879,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     gemerkteErinnerungen,
     aufgabenlaeufe,
     beschriftungsvorschlaege,
+    albumOrdner,
+    eigeneOrte,
     developVariantsAsset,
     developVariantFilesPath,
   ];
@@ -30442,6 +31568,10 @@ typedef $$AlbumsTableCreateCompanionBuilder =
       required String name,
       required DateTime createdAt,
       Value<String?> coverAssetId,
+      Value<String?> beschreibung,
+      Value<String?> ordnerId,
+      Value<double?> position,
+      Value<String?> sortierung,
       Value<int> rowid,
     });
 typedef $$AlbumsTableUpdateCompanionBuilder =
@@ -30450,6 +31580,10 @@ typedef $$AlbumsTableUpdateCompanionBuilder =
       Value<String> name,
       Value<DateTime> createdAt,
       Value<String?> coverAssetId,
+      Value<String?> beschreibung,
+      Value<String?> ordnerId,
+      Value<double?> position,
+      Value<String?> sortierung,
       Value<int> rowid,
     });
 
@@ -30479,6 +31613,26 @@ class $$AlbumsTableFilterComposer
 
   ColumnFilters<String> get coverAssetId => $composableBuilder(
     column: $table.coverAssetId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get beschreibung => $composableBuilder(
+    column: $table.beschreibung,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get ordnerId => $composableBuilder(
+    column: $table.ordnerId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get position => $composableBuilder(
+    column: $table.position,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sortierung => $composableBuilder(
+    column: $table.sortierung,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -30511,6 +31665,26 @@ class $$AlbumsTableOrderingComposer
     column: $table.coverAssetId,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get beschreibung => $composableBuilder(
+    column: $table.beschreibung,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get ordnerId => $composableBuilder(
+    column: $table.ordnerId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get position => $composableBuilder(
+    column: $table.position,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sortierung => $composableBuilder(
+    column: $table.sortierung,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$AlbumsTableAnnotationComposer
@@ -30533,6 +31707,22 @@ class $$AlbumsTableAnnotationComposer
 
   GeneratedColumn<String> get coverAssetId => $composableBuilder(
     column: $table.coverAssetId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get beschreibung => $composableBuilder(
+    column: $table.beschreibung,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get ordnerId =>
+      $composableBuilder(column: $table.ordnerId, builder: (column) => column);
+
+  GeneratedColumn<double> get position =>
+      $composableBuilder(column: $table.position, builder: (column) => column);
+
+  GeneratedColumn<String> get sortierung => $composableBuilder(
+    column: $table.sortierung,
     builder: (column) => column,
   );
 }
@@ -30569,12 +31759,20 @@ class $$AlbumsTableTableManager
                 Value<String> name = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<String?> coverAssetId = const Value.absent(),
+                Value<String?> beschreibung = const Value.absent(),
+                Value<String?> ordnerId = const Value.absent(),
+                Value<double?> position = const Value.absent(),
+                Value<String?> sortierung = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => AlbumsCompanion(
                 id: id,
                 name: name,
                 createdAt: createdAt,
                 coverAssetId: coverAssetId,
+                beschreibung: beschreibung,
+                ordnerId: ordnerId,
+                position: position,
+                sortierung: sortierung,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -30583,12 +31781,20 @@ class $$AlbumsTableTableManager
                 required String name,
                 required DateTime createdAt,
                 Value<String?> coverAssetId = const Value.absent(),
+                Value<String?> beschreibung = const Value.absent(),
+                Value<String?> ordnerId = const Value.absent(),
+                Value<double?> position = const Value.absent(),
+                Value<String?> sortierung = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => AlbumsCompanion.insert(
                 id: id,
                 name: name,
                 createdAt: createdAt,
                 coverAssetId: coverAssetId,
+                beschreibung: beschreibung,
+                ordnerId: ordnerId,
+                position: position,
+                sortierung: sortierung,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -30626,12 +31832,14 @@ typedef $$AlbumAssetsTableCreateCompanionBuilder =
     AlbumAssetsCompanion Function({
       required String albumId,
       required String assetId,
+      Value<double?> position,
       Value<int> rowid,
     });
 typedef $$AlbumAssetsTableUpdateCompanionBuilder =
     AlbumAssetsCompanion Function({
       Value<String> albumId,
       Value<String> assetId,
+      Value<double?> position,
       Value<int> rowid,
     });
 
@@ -30651,6 +31859,11 @@ class $$AlbumAssetsTableFilterComposer
 
   ColumnFilters<String> get assetId => $composableBuilder(
     column: $table.assetId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get position => $composableBuilder(
+    column: $table.position,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -30673,6 +31886,11 @@ class $$AlbumAssetsTableOrderingComposer
     column: $table.assetId,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<double> get position => $composableBuilder(
+    column: $table.position,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$AlbumAssetsTableAnnotationComposer
@@ -30689,6 +31907,9 @@ class $$AlbumAssetsTableAnnotationComposer
 
   GeneratedColumn<String> get assetId =>
       $composableBuilder(column: $table.assetId, builder: (column) => column);
+
+  GeneratedColumn<double> get position =>
+      $composableBuilder(column: $table.position, builder: (column) => column);
 }
 
 class $$AlbumAssetsTableTableManager
@@ -30724,20 +31945,24 @@ class $$AlbumAssetsTableTableManager
               ({
                 Value<String> albumId = const Value.absent(),
                 Value<String> assetId = const Value.absent(),
+                Value<double?> position = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => AlbumAssetsCompanion(
                 albumId: albumId,
                 assetId: assetId,
+                position: position,
                 rowid: rowid,
               ),
           createCompanionCallback:
               ({
                 required String albumId,
                 required String assetId,
+                Value<double?> position = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => AlbumAssetsCompanion.insert(
                 albumId: albumId,
                 assetId: assetId,
+                position: position,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -43545,6 +44770,468 @@ typedef $$BeschriftungsvorschlaegeTableProcessedTableManager =
       BeschriftungsvorschlaegeData,
       PrefetchHooks Function({bool assetId})
     >;
+typedef $$AlbumOrdnerTableCreateCompanionBuilder =
+    AlbumOrdnerCompanion Function({
+      required String id,
+      required String name,
+      Value<double?> position,
+      required DateTime angelegtAm,
+      Value<int> rowid,
+    });
+typedef $$AlbumOrdnerTableUpdateCompanionBuilder =
+    AlbumOrdnerCompanion Function({
+      Value<String> id,
+      Value<String> name,
+      Value<double?> position,
+      Value<DateTime> angelegtAm,
+      Value<int> rowid,
+    });
+
+class $$AlbumOrdnerTableFilterComposer
+    extends Composer<_$AppDatabase, $AlbumOrdnerTable> {
+  $$AlbumOrdnerTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get position => $composableBuilder(
+    column: $table.position,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get angelegtAm => $composableBuilder(
+    column: $table.angelegtAm,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$AlbumOrdnerTableOrderingComposer
+    extends Composer<_$AppDatabase, $AlbumOrdnerTable> {
+  $$AlbumOrdnerTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get position => $composableBuilder(
+    column: $table.position,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get angelegtAm => $composableBuilder(
+    column: $table.angelegtAm,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$AlbumOrdnerTableAnnotationComposer
+    extends Composer<_$AppDatabase, $AlbumOrdnerTable> {
+  $$AlbumOrdnerTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<double> get position =>
+      $composableBuilder(column: $table.position, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get angelegtAm => $composableBuilder(
+    column: $table.angelegtAm,
+    builder: (column) => column,
+  );
+}
+
+class $$AlbumOrdnerTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $AlbumOrdnerTable,
+          AlbumOrdnerData,
+          $$AlbumOrdnerTableFilterComposer,
+          $$AlbumOrdnerTableOrderingComposer,
+          $$AlbumOrdnerTableAnnotationComposer,
+          $$AlbumOrdnerTableCreateCompanionBuilder,
+          $$AlbumOrdnerTableUpdateCompanionBuilder,
+          (
+            AlbumOrdnerData,
+            BaseReferences<_$AppDatabase, $AlbumOrdnerTable, AlbumOrdnerData>,
+          ),
+          AlbumOrdnerData,
+          PrefetchHooks Function()
+        > {
+  $$AlbumOrdnerTableTableManager(_$AppDatabase db, $AlbumOrdnerTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$AlbumOrdnerTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$AlbumOrdnerTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$AlbumOrdnerTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<double?> position = const Value.absent(),
+                Value<DateTime> angelegtAm = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => AlbumOrdnerCompanion(
+                id: id,
+                name: name,
+                position: position,
+                angelegtAm: angelegtAm,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String name,
+                Value<double?> position = const Value.absent(),
+                required DateTime angelegtAm,
+                Value<int> rowid = const Value.absent(),
+              }) => AlbumOrdnerCompanion.insert(
+                id: id,
+                name: name,
+                position: position,
+                angelegtAm: angelegtAm,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$AlbumOrdnerTable, AlbumOrdnerData>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $AlbumOrdnerTable,
+                    AlbumOrdnerData
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$AlbumOrdnerTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $AlbumOrdnerTable,
+      AlbumOrdnerData,
+      $$AlbumOrdnerTableFilterComposer,
+      $$AlbumOrdnerTableOrderingComposer,
+      $$AlbumOrdnerTableAnnotationComposer,
+      $$AlbumOrdnerTableCreateCompanionBuilder,
+      $$AlbumOrdnerTableUpdateCompanionBuilder,
+      (
+        AlbumOrdnerData,
+        BaseReferences<_$AppDatabase, $AlbumOrdnerTable, AlbumOrdnerData>,
+      ),
+      AlbumOrdnerData,
+      PrefetchHooks Function()
+    >;
+typedef $$EigeneOrteTableCreateCompanionBuilder =
+    EigeneOrteCompanion Function({
+      required String id,
+      required String name,
+      required double breite,
+      required double laenge,
+      required double radiusM,
+      Value<bool> privatzone,
+      Value<bool> zuhause,
+      required DateTime angelegtAm,
+      Value<int> rowid,
+    });
+typedef $$EigeneOrteTableUpdateCompanionBuilder =
+    EigeneOrteCompanion Function({
+      Value<String> id,
+      Value<String> name,
+      Value<double> breite,
+      Value<double> laenge,
+      Value<double> radiusM,
+      Value<bool> privatzone,
+      Value<bool> zuhause,
+      Value<DateTime> angelegtAm,
+      Value<int> rowid,
+    });
+
+class $$EigeneOrteTableFilterComposer
+    extends Composer<_$AppDatabase, $EigeneOrteTable> {
+  $$EigeneOrteTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get breite => $composableBuilder(
+    column: $table.breite,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get laenge => $composableBuilder(
+    column: $table.laenge,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get radiusM => $composableBuilder(
+    column: $table.radiusM,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get privatzone => $composableBuilder(
+    column: $table.privatzone,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get zuhause => $composableBuilder(
+    column: $table.zuhause,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get angelegtAm => $composableBuilder(
+    column: $table.angelegtAm,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$EigeneOrteTableOrderingComposer
+    extends Composer<_$AppDatabase, $EigeneOrteTable> {
+  $$EigeneOrteTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get breite => $composableBuilder(
+    column: $table.breite,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get laenge => $composableBuilder(
+    column: $table.laenge,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get radiusM => $composableBuilder(
+    column: $table.radiusM,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get privatzone => $composableBuilder(
+    column: $table.privatzone,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get zuhause => $composableBuilder(
+    column: $table.zuhause,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get angelegtAm => $composableBuilder(
+    column: $table.angelegtAm,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$EigeneOrteTableAnnotationComposer
+    extends Composer<_$AppDatabase, $EigeneOrteTable> {
+  $$EigeneOrteTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<double> get breite =>
+      $composableBuilder(column: $table.breite, builder: (column) => column);
+
+  GeneratedColumn<double> get laenge =>
+      $composableBuilder(column: $table.laenge, builder: (column) => column);
+
+  GeneratedColumn<double> get radiusM =>
+      $composableBuilder(column: $table.radiusM, builder: (column) => column);
+
+  GeneratedColumn<bool> get privatzone => $composableBuilder(
+    column: $table.privatzone,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get zuhause =>
+      $composableBuilder(column: $table.zuhause, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get angelegtAm => $composableBuilder(
+    column: $table.angelegtAm,
+    builder: (column) => column,
+  );
+}
+
+class $$EigeneOrteTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $EigeneOrteTable,
+          EigenerOrtData,
+          $$EigeneOrteTableFilterComposer,
+          $$EigeneOrteTableOrderingComposer,
+          $$EigeneOrteTableAnnotationComposer,
+          $$EigeneOrteTableCreateCompanionBuilder,
+          $$EigeneOrteTableUpdateCompanionBuilder,
+          (
+            EigenerOrtData,
+            BaseReferences<_$AppDatabase, $EigeneOrteTable, EigenerOrtData>,
+          ),
+          EigenerOrtData,
+          PrefetchHooks Function()
+        > {
+  $$EigeneOrteTableTableManager(_$AppDatabase db, $EigeneOrteTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$EigeneOrteTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$EigeneOrteTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$EigeneOrteTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<double> breite = const Value.absent(),
+                Value<double> laenge = const Value.absent(),
+                Value<double> radiusM = const Value.absent(),
+                Value<bool> privatzone = const Value.absent(),
+                Value<bool> zuhause = const Value.absent(),
+                Value<DateTime> angelegtAm = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => EigeneOrteCompanion(
+                id: id,
+                name: name,
+                breite: breite,
+                laenge: laenge,
+                radiusM: radiusM,
+                privatzone: privatzone,
+                zuhause: zuhause,
+                angelegtAm: angelegtAm,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String name,
+                required double breite,
+                required double laenge,
+                required double radiusM,
+                Value<bool> privatzone = const Value.absent(),
+                Value<bool> zuhause = const Value.absent(),
+                required DateTime angelegtAm,
+                Value<int> rowid = const Value.absent(),
+              }) => EigeneOrteCompanion.insert(
+                id: id,
+                name: name,
+                breite: breite,
+                laenge: laenge,
+                radiusM: radiusM,
+                privatzone: privatzone,
+                zuhause: zuhause,
+                angelegtAm: angelegtAm,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$EigeneOrteTable, EigenerOrtData>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $EigeneOrteTable,
+                    EigenerOrtData
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$EigeneOrteTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $EigeneOrteTable,
+      EigenerOrtData,
+      $$EigeneOrteTableFilterComposer,
+      $$EigeneOrteTableOrderingComposer,
+      $$EigeneOrteTableAnnotationComposer,
+      $$EigeneOrteTableCreateCompanionBuilder,
+      $$EigeneOrteTableUpdateCompanionBuilder,
+      (
+        EigenerOrtData,
+        BaseReferences<_$AppDatabase, $EigeneOrteTable, EigenerOrtData>,
+      ),
+      EigenerOrtData,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -43661,4 +45348,8 @@ class $AppDatabaseManager {
         _db,
         _db.beschriftungsvorschlaege,
       );
+  $$AlbumOrdnerTableTableManager get albumOrdner =>
+      $$AlbumOrdnerTableTableManager(_db, _db.albumOrdner);
+  $$EigeneOrteTableTableManager get eigeneOrte =>
+      $$EigeneOrteTableTableManager(_db, _db.eigeneOrte);
 }

@@ -483,6 +483,113 @@ final class OrtsmarkeLoeschen extends Befehl<void> {
       db.loescheOrtsmarke(markenart, schluessel);
 }
 
+/// Einen eigenen Ort anlegen oder ändern (#542) – mit Mittelpunkt, Radius
+/// und den Schaltern Privatzone und Zuhause. Trägt er „Zuhause“, verliert
+/// jeder andere Ort das Zeichen.
+final class EigenenOrtSpeichern extends Befehl<void> {
+  const EigenenOrtSpeichern({
+    required this.ortId,
+    required this.name,
+    required this.breite,
+    required this.laenge,
+    required this.radiusM,
+    required this.angelegtAm,
+    this.privatzone = false,
+    this.zuhause = false,
+  });
+
+  /// Derselbe Ort als Befehl – für „Rückgängig“ nach Ändern oder Löschen.
+  factory EigenenOrtSpeichern.von(EigenerOrtData o) => EigenenOrtSpeichern(
+    ortId: o.id,
+    name: o.name,
+    breite: o.breite,
+    laenge: o.laenge,
+    radiusM: o.radiusM,
+    angelegtAm: o.angelegtAm,
+    privatzone: o.privatzone,
+    zuhause: o.zuhause,
+  );
+
+  static EigenenOrtSpeichern aus(Map<String, Object?> w) {
+    final breite = (w['breite']! as num).toDouble();
+    final laenge = (w['laenge']! as num).toDouble();
+    final radius = (w['radiusM']! as num).toDouble();
+    // Auch aus dem Browser: Ein Kreis ausserhalb der Erde oder ohne
+    // Ausdehnung wäre ein Ort, in dem nie etwas liegt.
+    if (breite.abs() > 90 || laenge.abs() > 180 || !(radius > 0)) {
+      throw const FormatException('Ort ausserhalb der Karte');
+    }
+    return EigenenOrtSpeichern(
+      ortId: w['ortId']! as String,
+      name: w['name']! as String,
+      breite: breite,
+      laenge: laenge,
+      radiusM: radius,
+      angelegtAm: DateTime.parse(w['angelegtAm']! as String),
+      privatzone: w['privatzone'] as bool? ?? false,
+      zuhause: w['zuhause'] as bool? ?? false,
+    );
+  }
+
+  final String ortId;
+  final String name;
+  final double breite;
+  final double laenge;
+  final double radiusM;
+  final DateTime angelegtAm;
+  final bool privatzone;
+  final bool zuhause;
+
+  @override
+  String get art => 'eigenenOrtSpeichern';
+
+  @override
+  Map<String, Object?> get werte => {
+    'ortId': ortId,
+    'name': name,
+    'breite': breite,
+    'laenge': laenge,
+    'radiusM': radiusM,
+    'angelegtAm': angelegtAm.toUtc().toIso8601String(),
+    'privatzone': privatzone,
+    'zuhause': zuhause,
+  };
+
+  @override
+  Future<void> anwenden(AppDatabase db) => db.speichereEigenenOrt(
+    EigeneOrteCompanion.insert(
+      id: ortId,
+      name: name,
+      breite: breite,
+      laenge: laenge,
+      radiusM: radiusM,
+      angelegtAm: angelegtAm,
+      privatzone: Value(privatzone),
+      zuhause: Value(zuhause),
+    ),
+  );
+}
+
+/// Einen eigenen Ort löschen (#542). Die Fotos darin bleiben, wie sie sind
+/// – der Ort hat an ihnen nichts geändert.
+final class EigenenOrtLoeschen extends Befehl<void> {
+  const EigenenOrtLoeschen(this.ortId);
+
+  static EigenenOrtLoeschen aus(Map<String, Object?> w) =>
+      EigenenOrtLoeschen(w['ortId']! as String);
+
+  final String ortId;
+
+  @override
+  String get art => 'eigenenOrtLoeschen';
+
+  @override
+  Map<String, Object?> get werte => {'ortId': ortId};
+
+  @override
+  Future<void> anwenden(AppDatabase db) => db.loescheEigenenOrt(ortId);
+}
+
 /// Alle Entwicklungseinstellungen einer Aufnahme verwerfen.
 final class EntwicklungZuruecksetzen extends Befehl<void> {
   const EntwicklungZuruecksetzen(this.id);

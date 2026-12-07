@@ -9,6 +9,26 @@ class Albums extends Table {
   DateTimeColumn get createdAt => dateTime()();
   TextColumn get coverAssetId => text().nullable()();
 
+  /// Ein Satz zum Album, von Hand (#542, Schema 105). `null` = keiner.
+  TextColumn get beschreibung => text().nullable()();
+
+  /// Der Ordner, in dem das Album steht ([AlbumOrdner]); `null` = oben,
+  /// ausserhalb jedes Ordners. Ein Ordner, der inzwischen gelöscht ist,
+  /// zählt wie `null` – siehe `AlbumOrdnerLoeschen`.
+  TextColumn get ordnerId => text().nullable()();
+
+  /// Die Stelle des Albums in seinem Ordner (oder oben). Eine Kommazahl,
+  /// damit Verschieben nur die eine Zeile ändert: Die neue Stelle liegt
+  /// zwischen den Nachbarn (siehe `stelleZwischen`). `null` = noch nie
+  /// verschoben; solche Alben stehen hinter den verschobenen, das neueste
+  /// zuerst – genau die Reihenfolge bis Schema 104.
+  RealColumn get position => real().nullable()();
+
+  /// Wie die Fotos im Album stehen: der Name einer `Rastersortierung` oder
+  /// `eigene` für die Reihenfolge von Hand ([AlbumAssets.position]).
+  /// `null` = Aufnahmedatum, neueste zuerst, wie bis Schema 104.
+  TextColumn get sortierung => text().nullable()();
+
   @override
   Set<Column> get primaryKey => {id};
 }
@@ -17,8 +37,36 @@ class AlbumAssets extends Table {
   TextColumn get albumId => text()();
   TextColumn get assetId => text()();
 
+  /// Die Stelle des Fotos in der eigenen Reihenfolge des Albums (#542,
+  /// Schema 105) – wie [Albums.position] eine Kommazahl. `null` = nie von
+  /// Hand gesetzt; solche Fotos stehen dann am Ende, nach Aufnahmedatum.
+  /// So landet, was später ins Album kommt, ohne eigenen Befehl hinten.
+  RealColumn get position => real().nullable()();
+
   @override
   Set<Column> get primaryKey => {albumId, assetId};
+}
+
+/// Ein Ordner für Alben (#542, Schema 105).
+///
+/// **Eine Ebene, keine Ordner in Ordnern.** Die Übersicht am Rechner und im
+/// Browser ist ein Kachelfeld mit Abschnitten; ein Ordner wird dort ein
+/// eigener Abschnitt, und jedes Album bleibt ohne Herumklicken sichtbar.
+/// Verschachtelt bräuchte jede Oberfläche einen Baum samt Navigation, und
+/// der Abgleich müsste Ringe verhindern: Verschiebt ein Gerät offline A in
+/// B und ein anderes B in A, gehen beide Befehle durch – jeder ändert nur
+/// seine Zeile –, und danach steht ein Ordner in sich selbst.
+@DataClassName('AlbumOrdnerData')
+class AlbumOrdner extends Table {
+  TextColumn get id => text()();
+  TextColumn get name => text()();
+
+  /// Die Stelle unter den Ordnern, wie [Albums.position].
+  RealColumn get position => real().nullable()();
+  DateTimeColumn get angelegtAm => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {id};
 }
 
 @DataClassName('TagData')

@@ -349,3 +349,38 @@ class Ortsmarken extends Table {
   @override
   Set<Column> get primaryKey => {art, schluessel};
 }
+
+/// Ein eigener Ort mit Mittelpunkt und Radius – „Zuhause“, „Kita“ (#542,
+/// Schema 105).
+///
+/// **Ein Kreis und kein Name aus dem Ortsverzeichnis.** Das Verzeichnis
+/// kennt Städte; „Zuhause“ ist ein Grundstück. Ob ein Foto dazugehört,
+/// entscheidet allein die Entfernung seiner Koordinate vom Mittelpunkt
+/// (siehe `services/eigene_orte.dart`) – gespeichert wird dazu nichts am
+/// Foto. Wer den Kreis verschiebt, verschiebt damit auch, welche Fotos
+/// dazugehören, ohne dass eine Zeile in `assets` sich ändert.
+@DataClassName('EigenerOrtData')
+class EigeneOrte extends Table {
+  TextColumn get id => text()();
+  TextColumn get name => text()();
+  RealColumn get breite => real()();
+  RealColumn get laenge => real()();
+
+  /// Der Radius in Metern.
+  RealColumn get radiusM => real()();
+
+  /// Beim Weitergeben (Export, Teilen, Freigabe-Links, geteilte Alben,
+  /// Partner) geht der Ort eines Fotos darin nie mit – auch dann nicht,
+  /// wenn „Ort mitgeben“ an ist.
+  BoolColumn get privatzone => boolean().withDefault(const Constant(false))();
+
+  /// Gilt als Wohnort für die Reiseerkennung, statt ihn aus den Aufnahmen
+  /// zu schliessen. Höchstens ein Ort trägt das (siehe
+  /// `EigenenOrtSpeichern`).
+  BoolColumn get zuhause => boolean().withDefault(const Constant(false))();
+
+  DateTimeColumn get angelegtAm => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
