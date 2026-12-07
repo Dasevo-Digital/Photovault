@@ -63,6 +63,14 @@ Konto kontoVon(Request anfrage) => anfrage.context[_kontoSchluessel]! as Konto;
 Geraet geraetVon(Request anfrage) =>
     anfrage.context[_geraetSchluessel]! as Geraet;
 
+/// Dieselbe Anfrage im Namen von [konto], angemeldet mit einem
+/// API-Schlüssel (#542): ohne Gerät und nicht aus dem Browser. Nur für die
+/// Wege, die `Apischluesselapi` freigibt – keiner davon fragt nach dem
+/// Gerät.
+Request imNamenVon(Request anfrage, Konto konto) => anfrage.change(
+  context: {_kontoSchluessel: konto, _browserSchluessel: false},
+);
+
 /// Lässt nur Anfragen mit gültigem Geräte-Token durch; [offen] sind die
 /// Pfade ohne (Lebenszeichen, Anmeldung).
 Middleware anmeldungNoetig(

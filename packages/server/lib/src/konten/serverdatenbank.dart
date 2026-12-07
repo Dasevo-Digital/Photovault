@@ -44,7 +44,7 @@ class Serverdatenbank {
     db.execute('ROLLBACK');
   }
 
-  static const schema = 15;
+  static const schema = 16;
 
   void _bereite() {
     db.execute('PRAGMA journal_mode = WAL');
@@ -447,6 +447,31 @@ class Serverdatenbank {
         db.execute('ROLLBACK');
         rethrow;
       }
+    }
+    if (stand < 16) {
+      // API-Schlüssel mit eingeschränkten Rechten (#542): für Skripte,
+      // Home Assistant und Bilderrahmen, je Konto. Wie bei den Geräten
+      // steht nur der SHA-256 des Schlüssels hier. `rechte` und `alben`
+      // als JSON (siehe `Apischluessel`); `alben` NULL heisst die ganze
+      // Bibliothek.
+      db.execute('''
+        BEGIN;
+        CREATE TABLE IF NOT EXISTS apischluessel (
+          id TEXT PRIMARY KEY,
+          konto TEXT NOT NULL REFERENCES konten(id) ON DELETE CASCADE,
+          name TEXT NOT NULL,
+          pruefwert TEXT NOT NULL UNIQUE,
+          rechte TEXT NOT NULL,
+          alben TEXT,
+          angelegt INTEGER NOT NULL,
+          ablauf INTEGER,
+          zuletzt INTEGER,
+          adresse TEXT
+        );
+        CREATE INDEX IF NOT EXISTS apischluessel_konto ON apischluessel(konto);
+        PRAGMA user_version = 16;
+        COMMIT;
+      ''');
     }
   }
 

@@ -55,4 +55,27 @@ void main() {
     // Das Zurückspielen tauscht sie aus – angelegt wird sie dafür nicht.
     expect(e.serverdatenbank.existsSync(), isFalse);
   });
+
+  test('abmelden --alle widerruft auch die API-Schlüssel (#542)', () async {
+    Kontodienst oeffne(Serverdatenbank sdb) => Kontodienst(
+      sdb,
+      Tresorschluessel.ladeOderLegeAn(e.tresorschluessel),
+      passwort: const Passwort(speicher: 64, durchgaenge: 1),
+      totpPflicht: false,
+    );
+    var sdb = Serverdatenbank.oeffne(e.serverdatenbank);
+    var konten = oeffne(sdb);
+    final erika = await konten.legeAn('erika', 'ein langes passwort');
+    konten.meldeAn(erika.id, 'Telefon', 'x');
+    konten.apischluessel.lege(erika.id, name: 'Rahmen', rahmen: true);
+    sdb.schliesse();
+
+    expect(await verwalte(['konto', 'abmelden', 'erika', '--alle'], e), 0);
+
+    sdb = Serverdatenbank.oeffne(e.serverdatenbank);
+    konten = oeffne(sdb);
+    expect(konten.geraete(erika.id), isEmpty);
+    expect(konten.apischluessel.liste(erika.id), isEmpty);
+    sdb.schliesse();
+  });
 }

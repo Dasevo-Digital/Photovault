@@ -53,6 +53,7 @@ import 'albumteilungen.dart';
 import 'papierkorb.dart';
 import 'absender.dart';
 import 'anmeldung_api.dart';
+import 'apischluessel_api.dart';
 import 'beschreibung_api.dart';
 import 'bibliothek.dart';
 import 'bibliotheken.dart';
@@ -172,6 +173,16 @@ Handler baueApi({
   final darktableApi = Darktableapi(bibliotheken, dt);
   final kontenapi = Kontenapi(konten, bibliotheken, von);
   final beschreibungen = Beschreibungsapi(bibliotheken);
+  // Die Schnittstelle hinter der Anmeldung; API-Schlüssel laden über
+  // denselben Weg hoch (#542).
+  late final Handler innen;
+  final schluessel = Apischluesselapi(
+    konten: konten,
+    bibliotheken: bibliotheken,
+    absender: von,
+    datei: api.dateiAus,
+    innen: (r) => innen(r),
+  );
   Future<Kontobereich> bereich(Request r) => bibliotheken.fuer(kontoVon(r).id);
 
   /// Bei vollem Speicher keine neuen Daten (siehe [Speicherwaechter]).
@@ -306,6 +317,11 @@ Handler baueApi({
     ..post('/api/v1/konto/passkeys/ticket', passkeys.ticket)
     ..post('/api/v1/konto/passkeys', passkeys.anlegen)
     ..delete('/api/v1/konto/passkeys/<id>', passkeys.entfernen)
+    // API-Schlüssel (#542) – nur mit der Anmeldung eines Geräts oder des
+    // Browsers; ein Schlüssel kommt hier nie an (Apischluesselapi.zugang).
+    ..get('/api/v1/konto/schluessel', schluessel.liste)
+    ..post('/api/v1/konto/schluessel', schluessel.anlegen)
+    ..delete('/api/v1/konto/schluessel/<id>', schluessel.widerrufen)
     ..post('/api/v1/passkeys/ticket/optionen', passkeys.ticketoptionen)
     ..post('/api/v1/passkeys/ticket', passkeys.ticketanlegen)
     ..get('/api/v1/anmelden/oidc', anmeldung.oidcStart)
@@ -749,9 +765,14 @@ Handler baueApi({
       (Request r, String id) async =>
           (await bereich(r)).hochladen.verwerfen(r, id),
     );
+  // Dieselben Grenzen für Geräte und Schlüssel.
+  innen = anfragegrenzen(absender: von.von)(r.call);
   return const Pipeline()
       .addMiddleware(packen)
       .addMiddleware(_sicherheitskoepfe)
+      // Vor der Anmeldung der Geräte: Eine Anfrage mit API-Schlüssel kommt
+      // nur zu dessen eigenen Wegen (#542).
+      .addMiddleware(schluessel.zugang)
       .addMiddleware(
         anmeldungNoetig(
           konten,
@@ -780,8 +801,7 @@ Handler baueApi({
           offenPraefixe: {'app/', 'teilen/', 'api/v1/teilen/'},
         ),
       )
-      .addMiddleware(anfragegrenzen(absender: von.von))
-      .addHandler(r.call);
+      .addHandler(innen);
 }
 
 /// Was jede Antwort trägt: Der Browser soll nichts erraten, keine Adresse

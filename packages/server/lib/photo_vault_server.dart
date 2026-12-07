@@ -38,6 +38,7 @@ export 'src/immich.dart' show Immichuebernahme, Immichverbindung;
 export 'src/kartenkacheln.dart' show Kartenkacheln;
 export 'src/laufende_anfragen.dart' show LaufendeAnfragen;
 export 'src/laufsperre.dart' show Laufsperre;
+export 'src/konten/apischluessel.dart' show Apischluessel, Apischluesseldienst;
 export 'src/konten/kontodienst.dart';
 export 'src/konten/passwort.dart' show Passwort;
 export 'src/konten/serverdatenbank.dart' show Serverdatenbank;

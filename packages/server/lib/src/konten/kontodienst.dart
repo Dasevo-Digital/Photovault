@@ -14,6 +14,7 @@ import 'package:kern/abgleich/anmeldung.dart' show kontonameGueltig;
 import 'package:sqlite3/sqlite3.dart';
 import 'package:uuid/uuid.dart';
 
+import 'apischluessel.dart';
 import 'bremse.dart';
 import 'passkeys.dart';
 import 'passwort.dart';
@@ -259,6 +260,9 @@ class Kontodienst {
 
   /// Wer Zugang zur Bibliothek eines Kontos verlangen darf (#300).
   late final nachlass = Nachlasskontakte(_sdb, uhr: _uhr);
+
+  /// API-Schlüssel mit eingeschränkten Rechten (#542).
+  late final apischluessel = Apischluesseldienst(_sdb, uhr: _uhr);
 
   final _vorgaenge = <String, _Vorgang>{};
   static const _vorgangDauer = Duration(minutes: 5);

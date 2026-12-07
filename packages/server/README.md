@@ -168,7 +168,7 @@ photo_vault_server konto passwort NAME            # neu setzen, alle Geräte ab
 photo_vault_server konto totp-zuruecksetzen NAME  # Telefon verloren
 photo_vault_server konto entsperren NAME          # nach Fehlversuchen
 photo_vault_server konto geraete NAME
-photo_vault_server konto abmelden NAME (GERÄT | --alle)
+photo_vault_server konto abmelden NAME (GERÄT | --alle)  # --alle: auch API-Schlüssel
 photo_vault_server konto oidc-loesen NAME
 photo_vault_server konto sicherungsdoppel NAME [--seit=JJJJ-MM-TT] [--ausfuehren]
 photo_vault_server sicherung liste [--von=ORDNER]

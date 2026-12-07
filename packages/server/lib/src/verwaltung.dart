@@ -43,6 +43,8 @@ Photo Vault Server
   photo_vault_server konto entsperren NAME        nach zu vielen Fehlversuchen
   photo_vault_server konto geraete NAME
   photo_vault_server konto abmelden NAME (GERÄT | --alle)
+                                                  --alle widerruft auch die
+                                                  API-Schlüssel
   photo_vault_server konto oidc-loesen NAME
   photo_vault_server konto sicherungsdoppel NAME [--seit=JJJJ-MM-TT] [--ausfuehren]
                                                   Doppel aus der Sicherung des
@@ -141,6 +143,10 @@ Future<int> verwalte(List<String> argumente, Einstellungen e) async {
       case 'abmelden':
         if (rest.contains('--alle')) {
           stdout.writeln('${konten.alleAbmelden(konto.id)} Geräte abgemeldet.');
+          // Wer alle Geräte hinauswirft, will meist auch die Schlüssel
+          // los sein (#542): Sie melden sich ohne Passwort an.
+          final weg = konten.apischluessel.widerrufeAlle(konto.id);
+          stdout.writeln('$weg API-Schlüssel widerrufen.');
         } else if (namen.length > 1) {
           final ok = konten.abmelden(konto.id, namen[1]);
           stdout.writeln(ok ? 'Abgemeldet.' : 'Kein solches Gerät.');
