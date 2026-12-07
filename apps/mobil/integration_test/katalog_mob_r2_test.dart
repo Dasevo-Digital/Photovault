@@ -655,7 +655,8 @@ void angabenTests() {
       await tippe(tester, kacheln().at(1));
     }
     await tippe(tester, aktion(de.auswahlHerunterladen), ms: 200);
-    await meldung(tester, de.auswahlLaedt);
+    // Seit #540 ein Dialog mit Fortschritt statt der Meldung.
+    await warte(tester, find.text(de.originaleLaden));
     await meldung(
       tester,
       de.auswahlGespeichert(2),

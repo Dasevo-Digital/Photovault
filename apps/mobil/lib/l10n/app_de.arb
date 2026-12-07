@@ -390,6 +390,22 @@
   "auswahlZurueckholen": "Zurückholen",
   "auswahlTagWaehlen": "Alle Aufnahmen dieses Tages auswählen",
   "auswahlTagAbwaehlen": "Auswahl dieses Tages aufheben",
+  "kachelWaehlen": "Auswählen",
+  "kachelFoto": "Foto",
+  "kachelVideo": "Video",
+  "kachelLive": "Live-Foto",
+  "kachelFavorit": "Favorit",
+  "kachelSterne": "{n, plural, =1{1 Stern} other{{n} Sterne}}",
+  "@kachelSterne": {"placeholders": {"n": {"type": "int"}}},
+  "kachelFarbe": "Farbmarke {farbe}",
+  "@kachelFarbe": {"placeholders": {"farbe": {"type": "String"}}},
+  "kachelSerie": "Serie mit {n} Aufnahmen",
+  "@kachelSerie": {"placeholders": {"n": {"type": "int"}}},
+  "kachelOrt": "mit Ort",
+  "kachelNurHier": "nur auf diesem Gerät",
+  "kachelVon": "von {name}",
+  "@kachelVon": {"placeholders": {"name": {"type": "String"}}},
+  "bildlaufleiste": "Bildlaufleiste",
   "auswahlArchiv": "Archiv",
   "auswahlArchiviert": "{anzahl, plural, =1{1 Aufnahme archiviert} other{{anzahl} Aufnahmen archiviert}}",
   "@auswahlArchiviert": {
@@ -435,7 +451,6 @@
       }
     }
   },
-  "auswahlLaedt": "Die Originale werden geladen …",
   "auswahlGespeichert": "{n, plural, =1{1 Aufnahme auf dem Gerät gespeichert} other{{n} Aufnahmen auf dem Gerät gespeichert}}",
   "@auswahlGespeichert": {
     "placeholders": {
@@ -444,6 +459,16 @@
       }
     }
   },
+  "auswahlSchonAufDemGeraet": "{n, plural, =1{1 lag schon auf dem Gerät.} other{{n} lagen schon auf dem Gerät.}}",
+  "@auswahlSchonAufDemGeraet": {"placeholders": {"n": {"type": "int"}}},
+  "originaleLaden": "Originale laden",
+  "originaleStand": "{n} von {gesamt}",
+  "@originaleStand": {"placeholders": {"n": {"type": "int"}, "gesamt": {"type": "int"}}},
+  "originaleBisherigeTeilen": "Bisherige teilen",
+  "originaleNurTeils": "{n} von {gesamt} geladen – nur diese werden geteilt.",
+  "@originaleNurTeils": {"placeholders": {"n": {"type": "int"}, "gesamt": {"type": "int"}}},
+  "originaleFehlgeschlagen": "{n, plural, =1{1 ließ sich nicht laden.} other{{n} ließen sich nicht laden.}}",
+  "@originaleFehlgeschlagen": {"placeholders": {"n": {"type": "int"}}},
   "auswahlKeinZugriff": "Kein Zugriff auf die Fotomediathek – in den Einstellungen des Geräts erlauben.",
   "kontoZwischenspeicher": "Zwischenspeicher auf dem Gerät",
   "kontoZwischenspeicherStand": "{belegt} von {grenze} – Fotos und Videos, die du angesehen hast, in jeder Fassung. Antippen für die Grenze.",

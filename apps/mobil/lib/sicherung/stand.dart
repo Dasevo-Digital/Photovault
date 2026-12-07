@@ -295,22 +295,25 @@ class Sicherungsstand {
 
   /// Die Kennungen auf dem Telefon, die als [aufnahmen] (Kennungen auf dem
   /// Server) gesichert sind – hochgeladen oder dort schon vorhanden.
-  List<String> lokaleZu(Iterable<String> aufnahmen) {
+  List<String> lokaleZu(Iterable<String> aufnahmen) =>
+      lokaleJeAufnahme(aufnahmen).keys.toList();
+
+  /// Wie [lokaleZu], je Kennung auf dem Telefon mit ihrer Aufnahme.
+  Map<String, String> lokaleJeAufnahme(Iterable<String> aufnahmen) {
     final liste = aufnahmen.toSet().toList();
-    final lokal = <String>[];
+    final lokal = <String, String>{};
     for (var i = 0; i < liste.length; i += 500) {
       final teil = liste.sublist(
         i,
         i + 500 > liste.length ? liste.length : i + 500,
       );
-      lokal.addAll([
-        for (final z in _db.select(
-          "SELECT lokal FROM erledigt WHERE ausgang IN ('hochgeladen', 'vorhanden') "
-          'AND aufnahme IN (${List.filled(teil.length, '?').join(', ')})',
-          teil,
-        ))
-          z['lokal'] as String,
-      ]);
+      for (final z in _db.select(
+        "SELECT lokal, aufnahme FROM erledigt WHERE ausgang IN ('hochgeladen', 'vorhanden') "
+        'AND aufnahme IN (${List.filled(teil.length, '?').join(', ')})',
+        teil,
+      )) {
+        lokal[z['lokal'] as String] = z['aufnahme'] as String;
+      }
     }
     return lokal;
   }

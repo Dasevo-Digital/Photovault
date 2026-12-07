@@ -31,6 +31,15 @@ class Telefonloeschung {
     return lokal.isEmpty ? const [] : rolle.vorhanden(lokal);
   }
 
+  /// Welche von [aufnahmen] schon als Foto auf dem Telefon liegen – von
+  /// dort gesichert oder mit „Aufs Gerät“ dorthin gelegt (#540). Ein
+  /// zweites „Aufs Gerät“ legte sie sonst doppelt an.
+  Future<Set<String>> schonDa(Iterable<String> aufnahmen) async {
+    final je = stand.lokaleJeAufnahme(aufnahmen);
+    if (je.isEmpty) return const {};
+    return {for (final l in await rolle.vorhanden(je.keys.toList())) je[l]!};
+  }
+
   /// Was in Photo Vault im Papierkorb liegt – hier oder auf einem anderen
   /// Gerät gelöscht – und auf dem Telefon noch da ist.
   Future<List<String>> ausDemPapierkorb() async {

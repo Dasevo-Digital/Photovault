@@ -147,6 +147,10 @@ class _AufnahmenRasterState extends State<AufnahmenRaster> {
   Timer? _leisteAus;
   final _leisteText = ValueNotifier<String?>(null);
 
+  /// Ob sich das Raster rollen lässt – für den Regler der Bedienhilfe; der
+  /// Controller meldet nur Bewegungen, nicht die erste Länge.
+  final _rollbar = ValueNotifier(false);
+
   /// Wo im Raster jeder Monat beginnt, gemessen ab dem Anfang der Liste
   /// unter [AufnahmenRaster.kopf] (#278): für die Jahreszahlen an der
   /// Leiste und den Monat beim Ziehen. Die Höhen stehen fest (siehe
@@ -317,6 +321,7 @@ class _AufnahmenRasterState extends State<AufnahmenRaster> {
     _leisteSichtbar.dispose();
     _leisteGezogen.dispose();
     _leisteText.dispose();
+    _rollbar.dispose();
     super.dispose();
   }
 
@@ -431,6 +436,82 @@ class _AufnahmenRasterState extends State<AufnahmenRaster> {
     }
     return null;
   }
+
+  /// Der Monat bei [pixel], für die Ansage. Ohne Monatsköpfe geschätzt
+  /// aus dem Anteil am Raster: [_monatOben] prüft Treffer und darf beim
+  /// Bauen nicht laufen.
+  String? _monatText(ScrollPosition pos, double pixel) {
+    var m = _monatBei(pixel);
+    final n = widget.zeilen.length;
+    if (m == null && n > 0) {
+      final gesamt = pos.maxScrollExtent + pos.viewportDimension;
+      final i = (pixel / gesamt * n).floor().clamp(0, n - 1);
+      m = widget.zeilen[i].fileCreatedAt.toLocal();
+    }
+    if (m == null) return null;
+    final sprache = Localizations.localeOf(context).toLanguageTag();
+    return DateFormat.yMMMM(sprache).format(m);
+  }
+
+  /// Wohin ein Monat weiter ([richtung] 1) oder zurück (-1) führt – ohne
+  /// Monatsköpfe eine Bildschirmhöhe.
+  double _sprungziel(ScrollPosition pos, int richtung) {
+    final kopf = _kopfHoehe();
+    final y = pos.pixels - kopf;
+    double? ziel;
+    final marken = _monatsmarken;
+    if (marken.isNotEmpty) {
+      if (richtung > 0) {
+        ziel = marken.where((m) => m.ab > y + 1).firstOrNull?.ab;
+      } else {
+        ziel = marken
+            .lastWhere(
+              (m) => m.ab < y - 1,
+              orElse: () => (ab: -kopf, monat: marken.first.monat),
+            )
+            .ab;
+      }
+      if (ziel != null) ziel += kopf;
+    }
+    ziel ??= pos.pixels + richtung * pos.viewportDimension * 0.9;
+    return ziel.clamp(pos.minScrollExtent, pos.maxScrollExtent);
+  }
+
+  void _springe(int richtung) {
+    if (!_scroll.hasClients) return;
+    _scroll.jumpTo(_sprungziel(_scroll.position, richtung));
+    _gerollt();
+  }
+
+  Widget _leistenregler() => ListenableBuilder(
+    listenable: Listenable.merge([_scroll, _rollbar]),
+    builder: (context, _) {
+      final pos = _scroll.hasClients ? _scroll.position : null;
+      if (!_rollbar.value ||
+          pos == null ||
+          !pos.hasContentDimensions ||
+          pos.maxScrollExtent <= 0) {
+        return const SizedBox.shrink();
+      }
+      final jetzt = _monatText(pos, pos.pixels) ?? '';
+      final weiter = pos.pixels < pos.maxScrollExtent;
+      final zurueck = pos.pixels > pos.minScrollExtent;
+      // Der Monat nach dem Sprung – leer darf er neben einem Wert nicht
+      // sein.
+      String nach(int r) => _monatText(pos, _sprungziel(pos, r)) ?? jetzt;
+      return Semantics(
+        container: true,
+        slider: true,
+        label: AppTexte.of(context).bildlaufleiste,
+        value: jetzt,
+        increasedValue: weiter ? nach(1) : null,
+        decreasedValue: zurueck ? nach(-1) : null,
+        onIncrease: weiter ? () => _springe(1) : null,
+        onDecrease: zurueck ? () => _springe(-1) : null,
+        child: const SizedBox.expand(),
+      );
+    },
+  );
 
   Widget _bildlaufleiste() => ListenableBuilder(
     listenable: Listenable.merge([
@@ -823,84 +904,126 @@ class _AufnahmenRasterState extends State<AufnahmenRaster> {
     final l = widget.lokal[z.id];
     final f = widget.partner[z.id];
     final farben = Theme.of(context).colorScheme;
+    final t = AppTexte.of(context);
+    final sprache = Localizations.localeOf(context).toLanguageTag();
+    void tippe() => _waehlt && _waehlbar(z) ? _schalte(z.id) : _oeffne(i);
+    // Für VoiceOver und TalkBack (#540): eine Kachel ist ein Knopf mit
+    // dem, was sie zeigt – vorher las die Bedienhilfe nichts oder nur die
+    // Videolänge. Die Marken darin (Herz, Kreis, Ort) stehen im Text.
+    final beschreibung = kachelbeschreibung(
+      t,
+      sprache,
+      z,
+      nurHier: l != null,
+      von: f?.name,
+    );
     return MetaData(
       metaData: _Kachelmarke(i),
       behavior: HitTestBehavior.opaque,
-      child: GestureDetector(
-        onTap: () => _waehlt && _waehlbar(z) ? _schalte(z.id) : _oeffne(i),
-        onLongPressStart: (_) => _ziehBeginn(i),
-        onLongPressMoveUpdate: (d) => _ziehWeiter(d.globalPosition),
-        onLongPressEnd: (_) => _ziehEnde(),
-        child: ListenableBuilder(
-          listenable: _auswahlStand,
-          // Das Bild selbst bleibt beim Wählen, wie es ist.
-          child: Miniatur(
-            paths: widget.sitzung.paths,
-            relativ: z.thumbnailRelativePath,
-            bild: _fremdesBild(z),
-            zeile: z,
-            format: l == null,
-            herz: !_waehlt,
-          ),
-          builder: (context, bild) {
-            final gewaehlt = _auswahl.contains(z.id);
-            return Stack(
-              fit: StackFit.expand,
-              children: [
-                // Gewählt rückt die Kachel ein und rundet sich – wie in Immich.
-                AnimatedPadding(
-                  duration: const Duration(milliseconds: 140),
-                  curve: Curves.easeOut,
-                  padding: EdgeInsets.all(gewaehlt ? 10 : 0),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(gewaehlt ? 12 : 0),
-                    child: bild,
+      child: ListenableBuilder(
+        listenable: _auswahlStand,
+        builder: (context, kind) => Semantics(
+          container: true,
+          excludeSemantics: true,
+          button: true,
+          image: true,
+          label: beschreibung,
+          selected: _waehlt && _waehlbar(z) ? _auswahl.contains(z.id) : null,
+          onTap: tippe,
+          // Lange drücken wählt – auch mit der Bedienhilfe.
+          onLongPress: _waehlbar(z) && !_auswahl.contains(z.id)
+              ? () => _schalte(z.id)
+              : null,
+          onLongPressHint: t.kachelWaehlen,
+          child: kind,
+        ),
+        child: _kachelBild(i, z, l, f, farben, tippe),
+      ),
+    );
+  }
+
+  Widget _kachelBild(
+    int i,
+    Rasterzeile z,
+    LokaleAufnahme? l,
+    Partnerfoto? f,
+    ColorScheme farben,
+    VoidCallback tippe,
+  ) {
+    return GestureDetector(
+      onTap: tippe,
+      onLongPressStart: (_) => _ziehBeginn(i),
+      onLongPressMoveUpdate: (d) => _ziehWeiter(d.globalPosition),
+      onLongPressEnd: (_) => _ziehEnde(),
+      child: ListenableBuilder(
+        listenable: _auswahlStand,
+        // Das Bild selbst bleibt beim Wählen, wie es ist.
+        child: Miniatur(
+          paths: widget.sitzung.paths,
+          relativ: z.thumbnailRelativePath,
+          bild: _fremdesBild(z),
+          zeile: z,
+          format: l == null,
+          herz: !_waehlt,
+        ),
+        builder: (context, bild) {
+          final gewaehlt = _auswahl.contains(z.id);
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              // Gewählt rückt die Kachel ein und rundet sich – wie in Immich.
+              AnimatedPadding(
+                duration: const Duration(milliseconds: 140),
+                curve: Curves.easeOut,
+                padding: EdgeInsets.all(gewaehlt ? 10 : 0),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(gewaehlt ? 12 : 0),
+                  child: bild,
+                ),
+              ),
+              if (l != null)
+                const Positioned(
+                  right: 4,
+                  top: 4,
+                  child: Icon(
+                    Icons.cloud_off_outlined,
+                    color: Colors.white,
+                    size: 18,
+                    shadows: [Shadow(color: Colors.black54, blurRadius: 4)],
                   ),
                 ),
-                if (l != null)
-                  const Positioned(
-                    right: 4,
-                    top: 4,
-                    child: Icon(
-                      Icons.cloud_off_outlined,
-                      color: Colors.white,
-                      size: 18,
-                      shadows: [Shadow(color: Colors.black54, blurRadius: 4)],
-                    ),
-                  ),
-                // Aus der Bibliothek eines Partners: sein Anfangsbuchstabe
-                // oben links, wo sonst das Herz sitzt – wie im Browser.
-                if (f != null && !_waehlt)
-                  Positioned(left: 4, top: 4, child: _Partnermarke(f.name)),
-                if (_waehlt && _waehlbar(z))
-                  Positioned(
-                    left: 4,
-                    top: 4,
-                    child: gewaehlt
-                        ? DecoratedBox(
-                            decoration: const BoxDecoration(
-                              color: Colors.white,
-                              shape: BoxShape.circle,
-                            ),
-                            child: Icon(
-                              Icons.check_circle,
-                              color: farben.primary,
-                              size: 22,
-                            ),
-                          )
-                        : const Icon(
-                            Icons.circle_outlined,
+              // Aus der Bibliothek eines Partners: sein Anfangsbuchstabe
+              // oben links, wo sonst das Herz sitzt – wie im Browser.
+              if (f != null && !_waehlt)
+                Positioned(left: 4, top: 4, child: _Partnermarke(f.name)),
+              if (_waehlt && _waehlbar(z))
+                Positioned(
+                  left: 4,
+                  top: 4,
+                  child: gewaehlt
+                      ? DecoratedBox(
+                          decoration: const BoxDecoration(
                             color: Colors.white,
-                            size: 22,
-                            shadows: [
-                              Shadow(color: Colors.black54, blurRadius: 4),
-                            ],
+                            shape: BoxShape.circle,
                           ),
-                  ),
-              ],
-            );
-          },
-        ),
+                          child: Icon(
+                            Icons.check_circle,
+                            color: farben.primary,
+                            size: 22,
+                          ),
+                        )
+                      : const Icon(
+                          Icons.circle_outlined,
+                          color: Colors.white,
+                          size: 22,
+                          shadows: [
+                            Shadow(color: Colors.black54, blurRadius: 4),
+                          ],
+                        ),
+                ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -1369,11 +1492,27 @@ class _AufnahmenRasterState extends State<AufnahmenRaster> {
           onPointerMove: _fingerZug,
           onPointerUp: _fingerWeg,
           onPointerCancel: _fingerWeg,
-          child: CustomScrollView(
-            key: _flaeche,
-            controller: _scroll,
-            slivers: slivers,
+          child: NotificationListener<ScrollMetricsNotification>(
+            onNotification: (n) {
+              _rollbar.value = n.metrics.maxScrollExtent > 0;
+              return false;
+            },
+            child: CustomScrollView(
+              key: _flaeche,
+              controller: _scroll,
+              slivers: slivers,
+            ),
           ),
+        ),
+        // Die Leiste für die Bedienhilfe (#540): ein Regler, der monatsweise
+        // vor und zurück springt und den Monat oben ansagt. Die sichtbare
+        // Leiste ist meist ausgeblendet und hatte keine Aktionen.
+        Positioned(
+          top: 0,
+          right: 0,
+          bottom: _waehlt ? 300 : 0,
+          width: 32,
+          child: _leistenregler(),
         ),
         Positioned(
           top: 0,
@@ -1467,4 +1606,36 @@ class _Partnermarke extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// Was eine Kachel zeigt, als Satz für die Bedienhilfe (#540) – etwa
+/// „Video 0:32, 3. Mai 2024, Favorit, 4 Sterne“.
+String kachelbeschreibung(
+  AppTexte t,
+  String sprache,
+  Rasterzeile z, {
+  bool nurHier = false,
+  String? von,
+}) {
+  final serie = z.isStackCover ? (z.stackSize ?? 0) : 0;
+  return [
+    switch (z.type) {
+      'VIDEO' when z.durationSeconds != null =>
+        '${t.kachelVideo} ${videodauer(z.durationSeconds!)}',
+      'VIDEO' => t.kachelVideo,
+      _ when z.linkedAssetId != null => t.kachelLive,
+      _ => t.kachelFoto,
+    },
+    if (z.datierung != null)
+      datierungstext(z.datierung!, sprache)
+    else
+      DateFormat.yMMMMd(sprache).format(z.fileCreatedAt.toLocal()),
+    if (z.isFavorite) t.kachelFavorit,
+    if (z.rating > 0) t.kachelSterne(z.rating),
+    if (z.colorLabel case final c?) t.kachelFarbe(farbname(t, c)),
+    if (serie > 1) t.kachelSerie(serie),
+    if (z.verortet) t.kachelOrt,
+    if (nurHier) t.kachelNurHier,
+    if (von != null) t.kachelVon(von),
+  ].join(', ');
 }

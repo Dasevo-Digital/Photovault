@@ -179,6 +179,9 @@ class Miniatur extends StatelessWidget {
                 ),
                 fit: BoxFit.cover,
                 gaplessPlayback: true,
+                // Was das Bild zeigt, sagt die Kachel selbst (#540); ein
+                // leeres „Bild“ für VoiceOver half niemandem.
+                excludeFromSemantics: true,
                 errorBuilder: (_, _, _) => flaeche,
                 frameBuilder: (context, kind, frame, sofort) =>
                     frame == null && !sofort ? flaeche : kind,

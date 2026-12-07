@@ -1231,6 +1231,78 @@ abstract class AppTexte {
   /// **'Auswahl dieses Tages aufheben'**
   String get auswahlTagAbwaehlen;
 
+  /// No description provided for @kachelWaehlen.
+  ///
+  /// In de, this message translates to:
+  /// **'Auswählen'**
+  String get kachelWaehlen;
+
+  /// No description provided for @kachelFoto.
+  ///
+  /// In de, this message translates to:
+  /// **'Foto'**
+  String get kachelFoto;
+
+  /// No description provided for @kachelVideo.
+  ///
+  /// In de, this message translates to:
+  /// **'Video'**
+  String get kachelVideo;
+
+  /// No description provided for @kachelLive.
+  ///
+  /// In de, this message translates to:
+  /// **'Live-Foto'**
+  String get kachelLive;
+
+  /// No description provided for @kachelFavorit.
+  ///
+  /// In de, this message translates to:
+  /// **'Favorit'**
+  String get kachelFavorit;
+
+  /// No description provided for @kachelSterne.
+  ///
+  /// In de, this message translates to:
+  /// **'{n, plural, =1{1 Stern} other{{n} Sterne}}'**
+  String kachelSterne(int n);
+
+  /// No description provided for @kachelFarbe.
+  ///
+  /// In de, this message translates to:
+  /// **'Farbmarke {farbe}'**
+  String kachelFarbe(String farbe);
+
+  /// No description provided for @kachelSerie.
+  ///
+  /// In de, this message translates to:
+  /// **'Serie mit {n} Aufnahmen'**
+  String kachelSerie(int n);
+
+  /// No description provided for @kachelOrt.
+  ///
+  /// In de, this message translates to:
+  /// **'mit Ort'**
+  String get kachelOrt;
+
+  /// No description provided for @kachelNurHier.
+  ///
+  /// In de, this message translates to:
+  /// **'nur auf diesem Gerät'**
+  String get kachelNurHier;
+
+  /// No description provided for @kachelVon.
+  ///
+  /// In de, this message translates to:
+  /// **'von {name}'**
+  String kachelVon(String name);
+
+  /// No description provided for @bildlaufleiste.
+  ///
+  /// In de, this message translates to:
+  /// **'Bildlaufleiste'**
+  String get bildlaufleiste;
+
   /// No description provided for @auswahlArchiv.
   ///
   /// In de, this message translates to:
@@ -1315,17 +1387,47 @@ abstract class AppTexte {
   /// **'{n, plural, =1{1 Aufnahme im Album „{album}“} other{{n} Aufnahmen im Album „{album}“}}'**
   String auswahlImAlbum(int n, String album);
 
-  /// No description provided for @auswahlLaedt.
-  ///
-  /// In de, this message translates to:
-  /// **'Die Originale werden geladen …'**
-  String get auswahlLaedt;
-
   /// No description provided for @auswahlGespeichert.
   ///
   /// In de, this message translates to:
   /// **'{n, plural, =1{1 Aufnahme auf dem Gerät gespeichert} other{{n} Aufnahmen auf dem Gerät gespeichert}}'**
   String auswahlGespeichert(int n);
+
+  /// No description provided for @auswahlSchonAufDemGeraet.
+  ///
+  /// In de, this message translates to:
+  /// **'{n, plural, =1{1 lag schon auf dem Gerät.} other{{n} lagen schon auf dem Gerät.}}'**
+  String auswahlSchonAufDemGeraet(int n);
+
+  /// No description provided for @originaleLaden.
+  ///
+  /// In de, this message translates to:
+  /// **'Originale laden'**
+  String get originaleLaden;
+
+  /// No description provided for @originaleStand.
+  ///
+  /// In de, this message translates to:
+  /// **'{n} von {gesamt}'**
+  String originaleStand(int n, int gesamt);
+
+  /// No description provided for @originaleBisherigeTeilen.
+  ///
+  /// In de, this message translates to:
+  /// **'Bisherige teilen'**
+  String get originaleBisherigeTeilen;
+
+  /// No description provided for @originaleNurTeils.
+  ///
+  /// In de, this message translates to:
+  /// **'{n} von {gesamt} geladen – nur diese werden geteilt.'**
+  String originaleNurTeils(int n, int gesamt);
+
+  /// No description provided for @originaleFehlgeschlagen.
+  ///
+  /// In de, this message translates to:
+  /// **'{n, plural, =1{1 ließ sich nicht laden.} other{{n} ließen sich nicht laden.}}'**
+  String originaleFehlgeschlagen(int n);
 
   /// No description provided for @auswahlKeinZugriff.
   ///

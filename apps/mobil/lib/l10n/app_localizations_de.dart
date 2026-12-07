@@ -742,6 +742,56 @@ class AppTexteDe extends AppTexte {
   String get auswahlTagAbwaehlen => 'Auswahl dieses Tages aufheben';
 
   @override
+  String get kachelWaehlen => 'Auswählen';
+
+  @override
+  String get kachelFoto => 'Foto';
+
+  @override
+  String get kachelVideo => 'Video';
+
+  @override
+  String get kachelLive => 'Live-Foto';
+
+  @override
+  String get kachelFavorit => 'Favorit';
+
+  @override
+  String kachelSterne(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n Sterne',
+      one: '1 Stern',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String kachelFarbe(String farbe) {
+    return 'Farbmarke $farbe';
+  }
+
+  @override
+  String kachelSerie(int n) {
+    return 'Serie mit $n Aufnahmen';
+  }
+
+  @override
+  String get kachelOrt => 'mit Ort';
+
+  @override
+  String get kachelNurHier => 'nur auf diesem Gerät';
+
+  @override
+  String kachelVon(String name) {
+    return 'von $name';
+  }
+
+  @override
+  String get bildlaufleiste => 'Bildlaufleiste';
+
+  @override
   String get auswahlArchiv => 'Archiv';
 
   @override
@@ -817,15 +867,50 @@ class AppTexteDe extends AppTexte {
   }
 
   @override
-  String get auswahlLaedt => 'Die Originale werden geladen …';
-
-  @override
   String auswahlGespeichert(int n) {
     String _temp0 = intl.Intl.pluralLogic(
       n,
       locale: localeName,
       other: '$n Aufnahmen auf dem Gerät gespeichert',
       one: '1 Aufnahme auf dem Gerät gespeichert',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String auswahlSchonAufDemGeraet(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n lagen schon auf dem Gerät.',
+      one: '1 lag schon auf dem Gerät.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get originaleLaden => 'Originale laden';
+
+  @override
+  String originaleStand(int n, int gesamt) {
+    return '$n von $gesamt';
+  }
+
+  @override
+  String get originaleBisherigeTeilen => 'Bisherige teilen';
+
+  @override
+  String originaleNurTeils(int n, int gesamt) {
+    return '$n von $gesamt geladen – nur diese werden geteilt.';
+  }
+
+  @override
+  String originaleFehlgeschlagen(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n ließen sich nicht laden.',
+      one: '1 ließ sich nicht laden.',
     );
     return '$_temp0';
   }

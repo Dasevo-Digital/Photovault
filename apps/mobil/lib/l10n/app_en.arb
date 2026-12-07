@@ -303,6 +303,18 @@
   "auswahlZurueckholen": "Restore",
   "auswahlTagWaehlen": "Select all from this day",
   "auswahlTagAbwaehlen": "Deselect this day",
+  "kachelWaehlen": "Select",
+  "kachelFoto": "Photo",
+  "kachelVideo": "Video",
+  "kachelLive": "Live photo",
+  "kachelFavorit": "Favorite",
+  "kachelSterne": "{n, plural, =1{1 star} other{{n} stars}}",
+  "kachelFarbe": "Color label {farbe}",
+  "kachelSerie": "Burst of {n} items",
+  "kachelOrt": "with location",
+  "kachelNurHier": "only on this device",
+  "kachelVon": "from {name}",
+  "bildlaufleiste": "Scroll bar",
   "auswahlArchiv": "Archive",
   "auswahlArchiviert": "{anzahl, plural, =1{1 item archived} other{{anzahl} items archived}}",
   "auswahlAusArchiv": "{anzahl, plural, =1{1 item unarchived} other{{anzahl} items unarchived}}",
@@ -334,7 +346,6 @@
       }
     }
   },
-  "auswahlLaedt": "Loading the originals …",
   "auswahlGespeichert": "{n, plural, =1{1 photo saved to this device} other{{n} photos saved to this device}}",
   "@auswahlGespeichert": {
     "placeholders": {
@@ -343,6 +354,12 @@
       }
     }
   },
+  "auswahlSchonAufDemGeraet": "{n, plural, =1{1 was already on this device.} other{{n} were already on this device.}}",
+  "originaleLaden": "Loading originals",
+  "originaleStand": "{n} of {gesamt}",
+  "originaleBisherigeTeilen": "Share loaded ones",
+  "originaleNurTeils": "{n} of {gesamt} loaded – only these will be shared.",
+  "originaleFehlgeschlagen": "{n, plural, =1{1 could not be loaded.} other{{n} could not be loaded.}}",
   "auswahlKeinZugriff": "No access to the photo library – allow it in the device's settings.",
   "kontoZwischenspeicher": "Cache on this device",
   "kontoZwischenspeicherStand": "{belegt} of {grenze} – photos and videos you have viewed, in every version. Tap to set the limit.",

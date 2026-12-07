@@ -18,6 +18,7 @@ import 'angaben.dart' show kiBeschreibung;
 import 'diashow.dart';
 import 'loeschen.dart';
 import 'markieren.dart';
+import 'originale.dart';
 import 'ort_waehlen.dart';
 import 'varianten.dart';
 import 'vergleich.dart';
@@ -29,6 +30,22 @@ import 'freigaben.dart';
 /// Alben, in die ein Tipp die Auswahl legt. Jede Aktion ist ein Befehl aus
 /// dem Kern, also auch am Rechner und auf dem Server sichtbar.
 class Auswahlleiste extends StatefulWidget {
+  /// Wo „Aufs Gerät“ ablegt – in Tests eine Attrappe.
+  @visibleForTesting
+  static Geraeteablage ablage = const Geraeteablage();
+
+  /// Wie geteilt wird – in Tests eine Attrappe.
+  @visibleForTesting
+  static Future<void> Function(List<XFile> dateien, List<String> namen) teilen =
+      _teileUeberDasSystem;
+
+  static Future<void> _teileUeberDasSystem(
+    List<XFile> dateien,
+    List<String> namen,
+  ) => SharePlus.instance.share(
+    ShareParams(files: dateien, fileNameOverrides: namen),
+  );
+
   const Auswahlleiste({
     super.key,
     required this.sitzung,
@@ -221,24 +238,36 @@ class _AuswahlleisteState extends State<Auswahlleiste> {
       }
       return;
     }
-    bote.showSnackBar(SnackBar(content: Text(t.auswahlLaedt)));
+    // Mit Fortschritt und Abbrechen; was nicht lädt, fehlt nur selbst
+    // (#540). „Bisherige teilen“ teilt, was schon da ist.
+    if (!context.mounted) return;
+    final l = await ladeOriginale(
+      context,
+      sitzung,
+      zeilen,
+      bisherige: t.originaleBisherigeTeilen,
+    );
+    if (l == null) return;
+    if (l.geladen.isEmpty) {
+      bote.showSnackBar(SnackBar(content: Text(t.betrachterNichtGeladen)));
+      return;
+    }
+    if (l.geladen.length < zeilen.length) {
+      bote.showSnackBar(
+        SnackBar(
+          content: Text(t.originaleNurTeils(l.geladen.length, zeilen.length)),
+        ),
+      );
+    }
     try {
-      final dateien = <XFile>[];
-      final namen = <String>[];
-      for (final z in zeilen) {
-        final f = await sitzung.paths.bereit(z.relativePath);
-        dateien.add(XFile(f.path));
-        namen.add(z.originalFileName);
-      }
-      bote.hideCurrentSnackBar();
-      await SharePlus.instance.share(
-        ShareParams(files: dateien, fileNameOverrides: namen),
+      await Auswahlleiste.teilen(
+        [for (final (_, f) in l.geladen) XFile(f.path)],
+        [for (final (z, _) in l.geladen) z.originalFileName],
       );
       aufheben();
-    } catch (_) {
-      bote
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(t.betrachterNichtGeladen)));
+    } on Object catch (f) {
+      debugPrint('Teilen: $f');
+      bote.showSnackBar(SnackBar(content: Text(t.betrachterNichtGeladen)));
     }
   }
 
@@ -268,38 +297,58 @@ class _AuswahlleisteState extends State<Auswahlleiste> {
     aufheben();
   }
 
+  /// In die Fotomediathek des Telefons (#540): mit Fortschritt und
+  /// Abbrechen, jedes Foto gleich nach dem Laden – was schon dort liegt
+  /// (von hier gesichert oder schon einmal „Aufs Gerät“), nicht noch
+  /// einmal. Vorher legte ein zweiter Versuch nach einem Fehler die ersten
+  /// doppelt an.
   Future<void> _aufsTelefon(BuildContext context) async {
     final t = AppTexte.of(context);
     final bote = ScaffoldMessenger.of(context);
-    final recht = await PhotoManager.requestPermissionExtend();
-    if (!recht.hasAccess) {
+    final ablage = Auswahlleiste.ablage;
+    if (!await ablage.zugriff()) {
       bote.showSnackBar(SnackBar(content: Text(t.auswahlKeinZugriff)));
       return;
     }
-    bote.showSnackBar(SnackBar(content: Text(t.auswahlLaedt)));
-    var n = 0;
-    try {
-      for (final z in zeilen) {
-        final File f = await sitzung.paths.bereit(z.relativePath);
-        if (z.type == 'VIDEO') {
-          await PhotoManager.editor.saveVideo(f, title: z.originalFileName);
-        } else {
-          await PhotoManager.editor.saveImageWithPath(
-            f.path,
-            title: z.originalFileName,
-          );
-        }
-        n++;
+    final d = sitzung.sicherung;
+    var schonDa = const <String>{};
+    if (d != null) {
+      try {
+        schonDa = await d.loeschung(_db).schonDa(_ids);
+      } on Object catch (f) {
+        debugPrint('Schon auf dem Gerät: $f');
       }
-      bote
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(t.auswahlGespeichert(n))));
-      aufheben();
-    } catch (_) {
-      bote
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(t.betrachterNichtGeladen)));
     }
+    final offen = [
+      for (final z in zeilen)
+        if (!schonDa.contains(z.id)) z,
+    ];
+    if (!context.mounted) return;
+    final l = offen.isEmpty
+        ? (geladen: const <(Rasterzeile, File)>[], fehlgeschlagen: 0)
+        : await ladeOriginale(
+            context,
+            sitzung,
+            offen,
+            jeDatei: (z, f) async {
+              final neu = await ablage.speichere(f, z);
+              if (neu != null) d?.merkeAufsTelefon(neu.id, neu.geaendert, z.id);
+            },
+          );
+    if (l == null) return; // abgebrochen; was gespeichert ist, bleibt
+    bote.showSnackBar(
+      SnackBar(
+        content: Text(
+          [
+            t.auswahlGespeichert(l.geladen.length),
+            if (schonDa.isNotEmpty) t.auswahlSchonAufDemGeraet(schonDa.length),
+            if (l.fehlgeschlagen > 0)
+              t.originaleFehlgeschlagen(l.fehlgeschlagen),
+          ].join(' '),
+        ),
+      ),
+    );
+    if (l.fehlgeschlagen == 0) aufheben();
   }
 
   Future<void> _papierkorb(BuildContext context) async {
@@ -758,5 +807,29 @@ class _AlbumNameDialogState extends State<_AlbumNameDialog> {
         FilledButton(onPressed: _fertig, child: Text(t.auswahlAlbumAnlegen)),
       ],
     );
+  }
+}
+
+/// Die Fotomediathek des Telefons für „Aufs Gerät“.
+class Geraeteablage {
+  const Geraeteablage();
+
+  /// Ob die App dort ablegen darf; fragt, wenn nötig.
+  Future<bool> zugriff() async =>
+      (await PhotoManager.requestPermissionExtend()).hasAccess;
+
+  /// Legt [f] als Aufnahme [z] ab; gibt die Kennung dort und ihren
+  /// Zeitpunkt der letzten Änderung zurück.
+  Future<({String id, DateTime geaendert})?> speichere(
+    File f,
+    Rasterzeile z,
+  ) async {
+    final e = z.type == 'VIDEO'
+        ? await PhotoManager.editor.saveVideo(f, title: z.originalFileName)
+        : await PhotoManager.editor.saveImageWithPath(
+            f.path,
+            title: z.originalFileName,
+          );
+    return (id: e.id, geaendert: e.modifiedDateTime);
   }
 }

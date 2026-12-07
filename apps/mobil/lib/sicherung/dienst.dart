@@ -351,7 +351,15 @@ class Sicherungsdienst extends ChangeNotifier {
   /// Aufnahmen auch aus der Fotomediathek löschen (#205) – über alle
   /// Alben, nicht nur die gesicherten.
   Telefonloeschung loeschung(AppDatabase db) =>
-      Telefonloeschung(stand: _stand, rolle: PhotoManagerRolle(), db: db);
+      Telefonloeschung(stand: _stand, rolle: _rolle(const []), db: db);
+
+  /// [aufnahme] liegt jetzt als [lokal] auf dem Telefon – mit „Aufs Gerät“
+  /// dorthin gelegt (#540). So gilt das Foto als gesichert (der Server hat
+  /// es ja), und ein zweites „Aufs Gerät“ erkennt es.
+  void merkeAufsTelefon(String lokal, DateTime geaendert, String aufnahme) {
+    if (_beendet) return;
+    _stand.erledige(lokal, geaendert, ausgang: 'vorhanden', aufnahme: aufnahme);
+  }
 
   /// Was scheiterte, noch einmal versuchen.
   void versucheFehlerErneut() {
