@@ -380,83 +380,274 @@ class _AlbumKachel extends StatelessWidget {
 }
 
 /// Ein Album als Raster.
-class AlbumSeite extends StatelessWidget {
+///
+/// **Die Titelleiste trägt nur das Nötigste (#538).** Mit Server standen
+/// dort sechs bis sieben Knöpfe; auf einem Telefon mit 375 pt Breite
+/// blieben für den Namen des Albums 0–17 pt. Jetzt stehen dort die
+/// Diashow und – sobald geteilt – die Kommentare; alles andere liegt im
+/// Menü „⋯“, dazu „Album löschen“.
+class AlbumSeite extends StatefulWidget {
   const AlbumSeite({super.key, required this.sitzung, required this.album});
 
   final Sitzung sitzung;
   final AlbumData album;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: Text(album.name),
-      actions: [
-        IconButton(
-          tooltip: AppTexte.of(context).diashow,
-          icon: const Icon(Icons.slideshow_outlined),
-          onPressed: () async {
-            final a = await sitzung.db.watchAlbumAssets(album.id).first;
-            if (!context.mounted) return;
-            await zeigeDiashow(context, sitzung, [
-              for (final x in a)
-                if (!x.isLocked && !x.isTrashed) Rasterzeile.aus(x),
-            ]);
-          },
+  State<AlbumSeite> createState() => _AlbumSeiteState();
+}
+
+enum _Albumaktion { link, konten, beschriftungen, fuellen, offline, loeschen }
+
+class _AlbumSeiteState extends State<AlbumSeite> {
+  Sitzung get sitzung => widget.sitzung;
+  AlbumData get album => widget.album;
+
+  /// Ob der Server „Automatisch füllen“ kann, und die Regel, falls eine
+  /// gilt – wie beim Knopf, der vorher in der Leiste stand.
+  var _fuellenGeht = false;
+  Regel? _regel;
+  var _offlineLaedt = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _ladeRegel();
+  }
+
+  Future<void> _ladeRegel() async {
+    final v = sitzung.abgleich?.verbindung;
+    if (v == null) return;
+    try {
+      final r = await albumregel(v, album.id);
+      if (mounted) {
+        setState(() {
+          _fuellenGeht = true;
+          _regel = r;
+        });
+      }
+    } on Object {
+      // Älterer Server oder kein Netz: dann ohne den Eintrag.
+    }
+  }
+
+  Future<void> _offline() async {
+    if (_offlineLaedt) return;
+    final t = AppTexte.of(context);
+    final bote = ScaffoldMessenger.of(context);
+    final neu = !sitzung.istAlbumOffline(album.id);
+    setState(() => _offlineLaedt = true);
+    try {
+      final n = await sitzung.setzeAlbumOffline(album.id, neu);
+      bote.showSnackBar(
+        SnackBar(
+          content: Text(neu ? t.albumOfflineFertig(n) : t.albumOfflineEntfernt),
         ),
-        IconButton(
-          tooltip: AppTexte.of(context).albumAlsLink,
-          icon: const Icon(Icons.link_rounded),
-          onPressed: () => alsLinkTeilen(
-            context,
-            sitzung.abgleich?.verbindung,
-            albumId: album.id,
-            titel: album.name,
-          ),
+      );
+    } catch (_) {
+      bote.showSnackBar(SnackBar(content: Text(t.albumOfflineFehler)));
+    } finally {
+      if (mounted) setState(() => _offlineLaedt = false);
+    }
+  }
+
+  /// Das Album selbst; die Fotos darin bleiben in der Bibliothek. Derselbe
+  /// Befehl wie am Rechner (#491) – bis #538 ging das am Telefon nur bei
+  /// intelligenten Alben.
+  Future<void> _loeschen() async {
+    final t = AppTexte.of(context);
+    final navigator = Navigator.of(context);
+    final geteilt = sitzung.abgleich?.verbindung != null;
+    final ja = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(t.albumLoeschen),
+        content: Text(
+          geteilt
+              ? t.albumLoeschenFrageGeteilt(album.name)
+              : t.albumLoeschenFrage(album.name),
         ),
-        if (sitzung.abgleich?.verbindung case final v?) ...[
-          // Was die anderen dazu sagen (#297) – sobald es geteilt ist.
-          Kommentarknopf(
-            ort: Aktivitaetsort.besitzer(v, album.id),
-            nurWennGeteilt: true,
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(t.abbrechen),
           ),
-          Beschriftungsknopf(ort: Aktivitaetsort.besitzer(v, album.id)),
-          // Füllt sich selbst mit Fotos bestimmter Personen (#298).
-          Albumregelknopf(verbindung: v, albumId: album.id, titel: album.name),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.error,
+              foregroundColor: Theme.of(context).colorScheme.onError,
+            ),
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(t.albumLoeschen),
+          ),
+        ],
+      ),
+    );
+    if (ja != true) return;
+    // Offline behalten gilt für ein gelöschtes Album nicht mehr.
+    if (sitzung.istAlbumOffline(album.id)) {
+      try {
+        await sitzung.setzeAlbumOffline(album.id, false);
+      } on Object catch (f) {
+        debugPrint('Offline-Album aufheben: $f');
+      }
+    }
+    await sitzung.db.fuehreAus(
+      AusAlbumNehmen(album.id, const [], albumLoeschen: true),
+    );
+    if (mounted) navigator.pop();
+  }
+
+  Future<void> _waehle(_Albumaktion a) async {
+    final v = sitzung.abgleich?.verbindung;
+    switch (a) {
+      case _Albumaktion.link:
+        await alsLinkTeilen(context, v, albumId: album.id, titel: album.name);
+      case _Albumaktion.konten when v != null:
+        await mitKontenTeilen(context, v, albumId: album.id, titel: album.name);
+      case _Albumaktion.beschriftungen when v != null:
+        await zeigeBeschriftungen(
+          context,
+          Aktivitaetsort.besitzer(v, album.id),
+        );
+      case _Albumaktion.fuellen when v != null:
+        final anders = await albumAutomatischFuellen(
+          context,
+          v,
+          albumId: album.id,
+          titel: album.name,
+          vorher: _regel,
+        );
+        if (anders) await _ladeRegel();
+      case _Albumaktion.offline:
+        await _offline();
+      case _Albumaktion.loeschen:
+        await _loeschen();
+      case _:
+        break;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppTexte.of(context);
+    final tt = teilenTexte(context);
+    final v = sitzung.abgleich?.verbindung;
+    final offline = sitzung.istAlbumOffline(album.id);
+    PopupMenuItem<_Albumaktion> eintrag(
+      _Albumaktion a,
+      IconData symbol,
+      String text, {
+      Color? farbe,
+    }) => PopupMenuItem(
+      value: a,
+      child: Row(
+        children: [
+          Icon(symbol, color: farbe),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(text, style: TextStyle(color: farbe)),
+          ),
+        ],
+      ),
+    );
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(album.name),
+        actions: [
           IconButton(
-            tooltip: teilenTexte(context).kontenTeilen,
-            icon: const Icon(Icons.group_add_outlined),
-            onPressed: () => mitKontenTeilen(
-              context,
-              v,
-              albumId: album.id,
-              titel: album.name,
+            tooltip: t.diashow,
+            icon: const Icon(Icons.slideshow_outlined),
+            onPressed: () async {
+              final a = await sitzung.db.watchAlbumAssets(album.id).first;
+              if (!context.mounted) return;
+              await zeigeDiashow(context, sitzung, [
+                for (final x in a)
+                  if (!x.isLocked && !x.isTrashed) Rasterzeile.aus(x),
+              ]);
+            },
+          ),
+          // Was die anderen dazu sagen (#297) – sobald es geteilt ist.
+          if (v != null)
+            Kommentarknopf(
+              ort: Aktivitaetsort.besitzer(v, album.id),
+              nurWennGeteilt: true,
+            ),
+          if (_offlineLaedt)
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 12),
+              child: SizedBox.square(
+                dimension: 20,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            ),
+          PopupMenuButton<_Albumaktion>(
+            onSelected: _waehle,
+            itemBuilder: (context) => [
+              eintrag(_Albumaktion.link, Icons.link_rounded, t.albumAlsLink),
+              if (v != null) ...[
+                eintrag(
+                  _Albumaktion.konten,
+                  Icons.group_add_outlined,
+                  tt.kontenTeilen,
+                ),
+                eintrag(
+                  _Albumaktion.beschriftungen,
+                  Icons.edit_note_outlined,
+                  tt.beschriftungTitel,
+                ),
+                // Füllt sich selbst mit Fotos bestimmter Personen (#298).
+                if (_fuellenGeht)
+                  eintrag(
+                    _Albumaktion.fuellen,
+                    _regel == null
+                        ? Icons.auto_awesome_outlined
+                        : Icons.auto_awesome,
+                    _regel == null
+                        ? tt.automatischFuellen
+                        : '${tt.automatischFuellen}: '
+                              '${regelText(context, _regel!)}',
+                  ),
+              ],
+              if (!_offlineLaedt)
+                eintrag(
+                  _Albumaktion.offline,
+                  offline ? Icons.offline_pin : Icons.offline_pin_outlined,
+                  offline ? t.albumOfflineAufheben : t.albumOfflineSpeichern,
+                ),
+              const PopupMenuDivider(),
+              eintrag(
+                _Albumaktion.loeschen,
+                Icons.delete_outline,
+                t.albumLoeschen,
+                farbe: Theme.of(context).colorScheme.error,
+              ),
+            ],
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          _OfflineStand(sitzung: sitzung, albumId: album.id),
+          Expanded(
+            child: StreamBuilder<List<AssetData>>(
+              stream: sitzung.db.watchAlbumAssets(album.id),
+              builder: (context, snap) {
+                final a = snap.data;
+                if (a == null) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                return AufnahmenRaster(
+                  sitzung: sitzung,
+                  album: album,
+                  zeilen: [for (final x in a) Rasterzeile.aus(x)],
+                );
+              },
             ),
           ),
         ],
-        _OfflineAlbumKnopf(sitzung: sitzung, albumId: album.id),
-      ],
-    ),
-    body: Column(
-      children: [
-        _OfflineStand(sitzung: sitzung, albumId: album.id),
-        Expanded(
-          child: StreamBuilder<List<AssetData>>(
-            stream: sitzung.db.watchAlbumAssets(album.id),
-            builder: (context, snap) {
-              final a = snap.data;
-              if (a == null) {
-                return const Center(child: CircularProgressIndicator());
-              }
-              return AufnahmenRaster(
-                sitzung: sitzung,
-                zeilen: [for (final x in a) Rasterzeile.aus(x)],
-              );
-            },
-          ),
-        ),
-      ],
-    ),
-  );
+      ),
+    );
+  }
 }
 
 /// Über einem angehefteten Album: wie viel Platz es hier belegt, und dass
@@ -489,57 +680,4 @@ class _OfflineStand extends StatelessWidget {
       );
     },
   );
-}
-
-class _OfflineAlbumKnopf extends StatefulWidget {
-  const _OfflineAlbumKnopf({required this.sitzung, required this.albumId});
-
-  final Sitzung sitzung;
-  final String albumId;
-
-  @override
-  State<_OfflineAlbumKnopf> createState() => _OfflineAlbumKnopfState();
-}
-
-class _OfflineAlbumKnopfState extends State<_OfflineAlbumKnopf> {
-  bool _laedt = false;
-
-  Future<void> _umschalten() async {
-    if (_laedt) return;
-    final t = AppTexte.of(context);
-    final neu = !widget.sitzung.istAlbumOffline(widget.albumId);
-    setState(() => _laedt = true);
-    try {
-      final n = await widget.sitzung.setzeAlbumOffline(widget.albumId, neu);
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(neu ? t.albumOfflineFertig(n) : t.albumOfflineEntfernt),
-        ),
-      );
-    } catch (_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(t.albumOfflineFehler)));
-    } finally {
-      if (mounted) setState(() => _laedt = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final offline = widget.sitzung.istAlbumOffline(widget.albumId);
-    final t = AppTexte.of(context);
-    return IconButton(
-      tooltip: offline ? t.albumOfflineAufheben : t.albumOfflineSpeichern,
-      onPressed: _laedt ? null : _umschalten,
-      icon: _laedt
-          ? const SizedBox.square(
-              dimension: 20,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
-          : Icon(offline ? Icons.offline_pin : Icons.offline_pin_outlined),
-    );
-  }
 }

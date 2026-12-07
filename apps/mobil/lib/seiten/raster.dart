@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart' hide TextDirection;
+import 'package:kern/db/database.dart' show AlbumData;
 import 'package:kern/db/listenangaben.dart';
 import 'package:kern/db/rasterzeile.dart';
 import 'package:kern/services/bildreihen.dart';
@@ -24,6 +25,7 @@ import '../sitzung.dart';
 import 'auswahl.dart';
 import 'betrachter.dart';
 import 'geteilt_handy.dart';
+import 'markieren.dart';
 
 /// Aufnahmen als Raster – auf Wunsch nach Monaten und Tagen gegliedert,
 /// wie in der Zeitleiste. Ein Tipp öffnet den Betrachter mit genau dieser
@@ -60,7 +62,12 @@ class AufnahmenRaster extends StatefulWidget {
     this.papierkorb = false,
     this.liste,
     this.nachOben,
+    this.album,
   });
+
+  /// Das Album, das dieses Raster zeigt (#538) – das Auswahlblatt nimmt
+  /// dann auch daraus und setzt das Titelbild.
+  final AlbumData? album;
 
   /// Meldet sich, wenn das Raster an den Anfang zurück soll (ein Tipp auf
   /// „Fotos“) – sanft, wie am Rechner.
@@ -964,14 +971,6 @@ class _AufnahmenRasterState extends State<AufnahmenRaster> {
 
   // --- Liste (Issue #195) --------------------------------------------------
 
-  static const _farbpunkte = {
-    'red': Color(0xFFE53935),
-    'yellow': Color(0xFFFDD835),
-    'green': Color(0xFF43A047),
-    'blue': Color(0xFF1E88E5),
-    'purple': Color(0xFF8E24AA),
-  };
-
   /// Die Köpfe und Zeilen der Liste. Nach Kamera kommen die Zeilen schon
   /// geordnet an (siehe Zeitleiste); hier wird nur abgeteilt.
   List<({String? kopf, int index})> _listenEintraege(
@@ -1049,7 +1048,7 @@ class _AufnahmenRasterState extends State<AufnahmenRaster> {
               height: 10,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: _farbpunkte[z.colorLabel] ?? farben.outlineVariant,
+                color: farbmarken[z.colorLabel] ?? farben.outlineVariant,
               ),
             ),
           ),
@@ -1393,6 +1392,7 @@ class _AufnahmenRasterState extends State<AufnahmenRaster> {
               builder: (context, _) => Auswahlleiste(
                 sitzung: widget.sitzung,
                 papierkorb: widget.papierkorb,
+                album: widget.album,
                 zeilen: [
                   for (final z in zeilen)
                     if (_auswahl.contains(z.id)) z,

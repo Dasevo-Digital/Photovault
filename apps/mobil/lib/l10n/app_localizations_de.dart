@@ -161,6 +161,63 @@ class AppTexteDe extends AppTexte {
   }
 
   @override
+  String get schlagwortHinzufuegen => 'Schlagwort hinzufügen';
+
+  @override
+  String get schlagwortFeld => 'Schlagwort';
+
+  @override
+  String get schlagwortAnheften => 'Hinzufügen';
+
+  @override
+  String schlagwortEntfernen(String name) {
+    return '„$name“ entfernen';
+  }
+
+  @override
+  String schlagwoerterTitel(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'Schlagwörter von $n Aufnahmen',
+      one: 'Schlagwörter von 1 Aufnahme',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get schlagwoerterKeine => 'Noch keine Schlagwörter.';
+
+  @override
+  String farbeTitel(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'Farbmarke für $n Aufnahmen',
+      one: 'Farbmarke für 1 Aufnahme',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get farbeKeine => 'Keine Farbe';
+
+  @override
+  String get farbeRot => 'Rot';
+
+  @override
+  String get farbeGelb => 'Gelb';
+
+  @override
+  String get farbeGruen => 'Grün';
+
+  @override
+  String get farbeBlau => 'Blau';
+
+  @override
+  String get farbeViolett => 'Violett';
+
+  @override
   String get angabenUmbenennen => 'Umbenennen';
 
   @override
@@ -2098,6 +2155,19 @@ class AppTexteDe extends AppTexte {
   String get albumAlsLink => 'Als Link teilen';
 
   @override
+  String get albumLoeschen => 'Album löschen';
+
+  @override
+  String albumLoeschenFrage(String name) {
+    return '„$name“ löschen? Die Fotos bleiben in der Bibliothek, nur das Album verschwindet.';
+  }
+
+  @override
+  String albumLoeschenFrageGeteilt(String name) {
+    return '„$name“ löschen? Die Fotos bleiben in der Bibliothek, nur das Album verschwindet – auch bei den Konten, mit denen es geteilt ist.';
+  }
+
+  @override
   String get spurTitel => 'Aufgezeichnete Spur';
 
   @override
@@ -3270,6 +3340,45 @@ class AppTexteDe extends AppTexte {
 
   @override
   String get auswahlOrt => 'Ort';
+
+  @override
+  String get auswahlSchlagwort => 'Schlagwort';
+
+  @override
+  String get auswahlFarbe => 'Farbe';
+
+  @override
+  String auswahlFarbeFertig(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'Farbmarke von $n Aufnahmen geändert',
+      one: 'Farbmarke von 1 Aufnahme geändert',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get auswahlTitelbild => 'Titelbild';
+
+  @override
+  String auswahlTitelbildFertig(String album) {
+    return 'Titelbild von „$album“ gesetzt';
+  }
+
+  @override
+  String get auswahlAusAlbum => 'Aus Album';
+
+  @override
+  String auswahlAusAlbumFertig(int n, String album) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n Aufnahmen aus „$album“ genommen',
+      one: '1 Aufnahme aus „$album“ genommen',
+    );
+    return '$_temp0';
+  }
 
   @override
   String ortFuerAufnahmen(int n) {

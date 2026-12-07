@@ -14,6 +14,7 @@ import '../sitzung.dart';
 import 'alben.dart';
 import 'aufnahmedaten.dart';
 import 'gesichter.dart';
+import 'markieren.dart';
 import 'ort_waehlen.dart';
 import 'personen.dart';
 import 'raster.dart';
@@ -67,6 +68,11 @@ class _AngabenlisteState extends State<Angabenliste> {
     text: widget.angaben.aufnahme.description ?? '',
   );
   late int _bewertung = widget.angaben.aufnahme.rating;
+  late String? _farbe = widget.angaben.aufnahme.colorLabel;
+
+  /// Die Schlagwörter, wie sie nach Hinzufügen und Entfernen hier stehen
+  /// (#538); die Angaben kamen fertig an.
+  late var _schlagwoerter = widget.angaben.schlagwoerter;
   var _gespeichert = false;
 
   /// Was der Server aus dem Dateinamen vorschlägt (#203), und ob es
@@ -150,6 +156,31 @@ class _AngabenlisteState extends State<Angabenliste> {
       return;
     }
     if (mounted) setState(() => _umbenannt[s.id] = name);
+  }
+
+  /// Ein Schlagwort mehr (#538) – bisher liessen sie sich am Telefon nur
+  /// umbenennen.
+  Future<void> _schlagwortDazu() async {
+    final name = await frageSchlagwort(context, _db);
+    if (name == null) return;
+    await _db.fuehreAus(SchlagwortAnheften([_a.id], name));
+    await _schlagwoerterNeu();
+  }
+
+  /// Löst es von dieser Aufnahme; das Schlagwort selbst bleibt.
+  Future<void> _schlagwortWeg(TagData s) async {
+    await _db.fuehreAus(SchlagwortLoesen(_a.id, s.id));
+    await _schlagwoerterNeu();
+  }
+
+  Future<void> _schlagwoerterNeu() async {
+    final neu = await _db.tagsForAsset(_a.id);
+    if (mounted) setState(() => _schlagwoerter = neu);
+  }
+
+  Future<void> _farbeSetzen(String? farbe) async {
+    await _db.fuehreAus(FarbmarkeSetzen([_a.id], farbe));
+    if (mounted) setState(() => _farbe = farbe);
   }
 
   Future<void> _holeVorschlag() async {
@@ -365,22 +396,32 @@ class _AngabenlisteState extends State<Angabenliste> {
           rahmen: (inhalt) =>
               _Reihe(symbol: Icons.face_outlined, haupt: inhalt),
         ),
-        if (g.schlagwoerter.isNotEmpty)
-          _Reihe(
-            symbol: Icons.sell_outlined,
-            haupt: Wrap(
-              spacing: 6,
-              runSpacing: 4,
-              children: [
-                for (final s in g.schlagwoerter)
-                  ActionChip(
-                    label: Text(_umbenannt[s.id] ?? s.name),
-                    tooltip: t.angabenSchlagwortUmbenennen,
-                    onPressed: () => _schlagwortUmbenennen(s),
+        // Antippen benennt um, das Kreuz löst es von dieser Aufnahme
+        // (#538).
+        _Reihe(
+          symbol: Icons.sell_outlined,
+          haupt: Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            children: [
+              for (final s in _schlagwoerter)
+                InputChip(
+                  label: Text(_umbenannt[s.id] ?? s.name),
+                  tooltip: t.angabenSchlagwortUmbenennen,
+                  onPressed: () => _schlagwortUmbenennen(s),
+                  deleteButtonTooltipMessage: t.schlagwortEntfernen(
+                    _umbenannt[s.id] ?? s.name,
                   ),
-              ],
-            ),
+                  onDeleted: () => _schlagwortWeg(s),
+                ),
+              ActionChip(
+                avatar: const Icon(Icons.add, size: 18),
+                label: Text(t.schlagwortHinzufuegen),
+                onPressed: _schlagwortDazu,
+              ),
+            ],
           ),
+        ),
         if (g.alben.isNotEmpty)
           _Reihe(
             symbol: Icons.photo_album_outlined,
@@ -445,6 +486,10 @@ class _AngabenlisteState extends State<Angabenliste> {
                 ),
             ],
           ),
+        ),
+        _Reihe(
+          symbol: Icons.palette_outlined,
+          haupt: Farbmarkenwahl(farbe: _farbe, wahl: _farbeSetzen),
         ),
         if (a.stackId != null && serie > 1)
           _Reihe(

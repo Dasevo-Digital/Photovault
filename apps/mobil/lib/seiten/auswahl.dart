@@ -16,6 +16,7 @@ import '../sitzung.dart';
 import 'als_jpeg.dart';
 import 'diashow.dart';
 import 'loeschen.dart';
+import 'markieren.dart';
 import 'ort_waehlen.dart';
 import 'varianten.dart';
 import 'vergleich.dart';
@@ -33,11 +34,16 @@ class Auswahlleiste extends StatefulWidget {
     required this.zeilen,
     required this.aufheben,
     this.papierkorb = false,
+    this.album,
   });
 
   final Sitzung sitzung;
   final List<Rasterzeile> zeilen;
   final VoidCallback aufheben;
+
+  /// Das Album, in dem ausgewählt wird (#538): Dann lässt sich die Auswahl
+  /// daraus nehmen und eine Aufnahme zum Titelbild machen.
+  final AlbumData? album;
 
   /// Im Papierkorb: teilen und zurückholen, sonst nichts.
   final bool papierkorb;
@@ -96,6 +102,57 @@ class _AuswahlleisteState extends State<Auswahlleiste> {
         action: SnackBarAction(
           label: t.variantenRueckgaengig,
           onPressed: () => _db.fuehreAus(ArchivSetzen(geaendert, alle)),
+        ),
+      ),
+    );
+  }
+
+  /// Aus dem Album nehmen – in einem Befehl für alle (#538); die
+  /// Aufnahmen bleiben in der Bibliothek.
+  Future<void> _ausAlbum(BuildContext context, AlbumData album) async {
+    final t = AppTexte.of(context);
+    final bote = ScaffoldMessenger.of(context);
+    final ids = _ids;
+    await _db.fuehreAus(AusAlbumNehmen(album.id, ids));
+    aufheben();
+    bote.showSnackBar(
+      SnackBar(
+        content: Text(t.auswahlAusAlbumFertig(ids.length, album.name)),
+        persist: false,
+        action: SnackBarAction(
+          label: t.variantenRueckgaengig,
+          onPressed: () => _db.fuehreAus(AlbumFuellen(album.id, ids)),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _titelbild(BuildContext context, AlbumData album) async {
+    final t = AppTexte.of(context);
+    final bote = ScaffoldMessenger.of(context);
+    await _db.fuehreAus(AlbumTitelbildSetzen(album.id, zeilen.single.id));
+    aufheben();
+    bote.showSnackBar(
+      SnackBar(content: Text(t.auswahlTitelbildFertig(album.name))),
+    );
+  }
+
+  Future<void> _farbe(BuildContext context) async {
+    final t = AppTexte.of(context);
+    final bote = ScaffoldMessenger.of(context);
+    final ids = _ids;
+    final wahl = await frageFarbmarke(context, ids.length);
+    if (wahl == null) return;
+    final vorher = await _db.markierungen(ids);
+    await _db.fuehreAus(FarbmarkeSetzen(ids, wahl.isEmpty ? null : wahl));
+    aufheben();
+    bote.showSnackBar(
+      SnackBar(
+        content: Text(t.auswahlFarbeFertig(ids.length)),
+        persist: false,
+        action: SnackBarAction(
+          label: t.variantenRueckgaengig,
+          onPressed: () => _db.fuehreAus(MarkierungenSetzen(vorher)),
         ),
       ),
     );
@@ -424,6 +481,30 @@ class _AuswahlleisteState extends State<Auswahlleiste> {
                     text: t.auswahlOrt,
                     onPressed: () => _ort(context),
                   ),
+                  _Aktion(
+                    icon: Icons.sell_outlined,
+                    text: t.auswahlSchlagwort,
+                    onPressed: () =>
+                        schlagwoerterDerAuswahl(context, _db, _ids),
+                  ),
+                  _Aktion(
+                    icon: Icons.palette_outlined,
+                    text: t.auswahlFarbe,
+                    onPressed: () => _farbe(context),
+                  ),
+                  if (widget.album case final album?) ...[
+                    if (zeilen.length == 1)
+                      _Aktion(
+                        icon: Icons.wallpaper_outlined,
+                        text: t.auswahlTitelbild,
+                        onPressed: () => _titelbild(context, album),
+                      ),
+                    _Aktion(
+                      icon: Icons.remove_circle_outline,
+                      text: t.auswahlAusAlbum,
+                      onPressed: () => _ausAlbum(context, album),
+                    ),
+                  ],
                   _Aktion(
                     icon: Icons.download_outlined,
                     text: t.auswahlHerunterladen,

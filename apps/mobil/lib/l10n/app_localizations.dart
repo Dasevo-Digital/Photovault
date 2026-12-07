@@ -331,6 +331,84 @@ abstract class AppTexte {
   /// **'Ein Schlagwort „{name}“ gibt es schon.'**
   String angabenSchlagwortVorhanden(String name);
 
+  /// No description provided for @schlagwortHinzufuegen.
+  ///
+  /// In de, this message translates to:
+  /// **'Schlagwort hinzufügen'**
+  String get schlagwortHinzufuegen;
+
+  /// No description provided for @schlagwortFeld.
+  ///
+  /// In de, this message translates to:
+  /// **'Schlagwort'**
+  String get schlagwortFeld;
+
+  /// No description provided for @schlagwortAnheften.
+  ///
+  /// In de, this message translates to:
+  /// **'Hinzufügen'**
+  String get schlagwortAnheften;
+
+  /// No description provided for @schlagwortEntfernen.
+  ///
+  /// In de, this message translates to:
+  /// **'„{name}“ entfernen'**
+  String schlagwortEntfernen(String name);
+
+  /// No description provided for @schlagwoerterTitel.
+  ///
+  /// In de, this message translates to:
+  /// **'{n, plural, =1{Schlagwörter von 1 Aufnahme} other{Schlagwörter von {n} Aufnahmen}}'**
+  String schlagwoerterTitel(int n);
+
+  /// No description provided for @schlagwoerterKeine.
+  ///
+  /// In de, this message translates to:
+  /// **'Noch keine Schlagwörter.'**
+  String get schlagwoerterKeine;
+
+  /// No description provided for @farbeTitel.
+  ///
+  /// In de, this message translates to:
+  /// **'{n, plural, =1{Farbmarke für 1 Aufnahme} other{Farbmarke für {n} Aufnahmen}}'**
+  String farbeTitel(int n);
+
+  /// No description provided for @farbeKeine.
+  ///
+  /// In de, this message translates to:
+  /// **'Keine Farbe'**
+  String get farbeKeine;
+
+  /// No description provided for @farbeRot.
+  ///
+  /// In de, this message translates to:
+  /// **'Rot'**
+  String get farbeRot;
+
+  /// No description provided for @farbeGelb.
+  ///
+  /// In de, this message translates to:
+  /// **'Gelb'**
+  String get farbeGelb;
+
+  /// No description provided for @farbeGruen.
+  ///
+  /// In de, this message translates to:
+  /// **'Grün'**
+  String get farbeGruen;
+
+  /// No description provided for @farbeBlau.
+  ///
+  /// In de, this message translates to:
+  /// **'Blau'**
+  String get farbeBlau;
+
+  /// No description provided for @farbeViolett.
+  ///
+  /// In de, this message translates to:
+  /// **'Violett'**
+  String get farbeViolett;
+
   /// No description provided for @angabenUmbenennen.
   ///
   /// In de, this message translates to:
@@ -3331,6 +3409,24 @@ abstract class AppTexte {
   /// **'Als Link teilen'**
   String get albumAlsLink;
 
+  /// No description provided for @albumLoeschen.
+  ///
+  /// In de, this message translates to:
+  /// **'Album löschen'**
+  String get albumLoeschen;
+
+  /// No description provided for @albumLoeschenFrage.
+  ///
+  /// In de, this message translates to:
+  /// **'„{name}“ löschen? Die Fotos bleiben in der Bibliothek, nur das Album verschwindet.'**
+  String albumLoeschenFrage(String name);
+
+  /// No description provided for @albumLoeschenFrageGeteilt.
+  ///
+  /// In de, this message translates to:
+  /// **'„{name}“ löschen? Die Fotos bleiben in der Bibliothek, nur das Album verschwindet – auch bei den Konten, mit denen es geteilt ist.'**
+  String albumLoeschenFrageGeteilt(String name);
+
   /// No description provided for @spurTitel.
   ///
   /// In de, this message translates to:
@@ -4968,6 +5064,48 @@ abstract class AppTexte {
   /// In de, this message translates to:
   /// **'Ort'**
   String get auswahlOrt;
+
+  /// No description provided for @auswahlSchlagwort.
+  ///
+  /// In de, this message translates to:
+  /// **'Schlagwort'**
+  String get auswahlSchlagwort;
+
+  /// No description provided for @auswahlFarbe.
+  ///
+  /// In de, this message translates to:
+  /// **'Farbe'**
+  String get auswahlFarbe;
+
+  /// No description provided for @auswahlFarbeFertig.
+  ///
+  /// In de, this message translates to:
+  /// **'{n, plural, =1{Farbmarke von 1 Aufnahme geändert} other{Farbmarke von {n} Aufnahmen geändert}}'**
+  String auswahlFarbeFertig(int n);
+
+  /// No description provided for @auswahlTitelbild.
+  ///
+  /// In de, this message translates to:
+  /// **'Titelbild'**
+  String get auswahlTitelbild;
+
+  /// No description provided for @auswahlTitelbildFertig.
+  ///
+  /// In de, this message translates to:
+  /// **'Titelbild von „{album}“ gesetzt'**
+  String auswahlTitelbildFertig(String album);
+
+  /// No description provided for @auswahlAusAlbum.
+  ///
+  /// In de, this message translates to:
+  /// **'Aus Album'**
+  String get auswahlAusAlbum;
+
+  /// No description provided for @auswahlAusAlbumFertig.
+  ///
+  /// In de, this message translates to:
+  /// **'{n, plural, =1{1 Aufnahme aus „{album}“ genommen} other{{n} Aufnahmen aus „{album}“ genommen}}'**
+  String auswahlAusAlbumFertig(int n, String album);
 
   /// No description provided for @ortFuerAufnahmen.
   ///

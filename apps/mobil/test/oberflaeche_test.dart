@@ -3314,12 +3314,17 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    // Die Chips der Formate („JPEG · 2 MB“) – nicht „Schlagwort
+    // hinzufügen“ (#538).
+    final formate = find.byWidgetPredicate(
+      (w) => w is ActionChip && '${(w.label as Text).data}'.contains(' · '),
+    );
     await zeige('h');
     expect(find.text('Formate – antippen, um eines zu teilen'), findsOneWidget);
-    expect(find.byType(ActionChip), findsNWidgets(2));
+    expect(formate, findsNWidgets(2));
 
     await zeige('v1');
-    expect(find.byType(ActionChip), findsNothing, reason: 'kein Formatstapel');
+    expect(formate, findsNothing, reason: 'kein Formatstapel');
   });
 
   testWidgets('Angaben: Ort entfernen und ohne Ort setzen anbieten', (

@@ -160,6 +160,63 @@ class AppTexteEn extends AppTexte {
   }
 
   @override
+  String get schlagwortHinzufuegen => 'Add tag';
+
+  @override
+  String get schlagwortFeld => 'Tag';
+
+  @override
+  String get schlagwortAnheften => 'Add';
+
+  @override
+  String schlagwortEntfernen(String name) {
+    return 'Remove “$name”';
+  }
+
+  @override
+  String schlagwoerterTitel(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'Tags of $n items',
+      one: 'Tags of 1 item',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get schlagwoerterKeine => 'No tags yet.';
+
+  @override
+  String farbeTitel(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'Color label for $n items',
+      one: 'Color label for 1 item',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get farbeKeine => 'No color';
+
+  @override
+  String get farbeRot => 'Red';
+
+  @override
+  String get farbeGelb => 'Yellow';
+
+  @override
+  String get farbeGruen => 'Green';
+
+  @override
+  String get farbeBlau => 'Blue';
+
+  @override
+  String get farbeViolett => 'Purple';
+
+  @override
   String get angabenUmbenennen => 'Rename';
 
   @override
@@ -2092,6 +2149,19 @@ class AppTexteEn extends AppTexte {
   String get albumAlsLink => 'Share as link';
 
   @override
+  String get albumLoeschen => 'Delete album';
+
+  @override
+  String albumLoeschenFrage(String name) {
+    return 'Delete “$name”? The photos stay in the library; only the album goes away.';
+  }
+
+  @override
+  String albumLoeschenFrageGeteilt(String name) {
+    return 'Delete “$name”? The photos stay in the library; only the album goes away – also for the accounts it is shared with.';
+  }
+
+  @override
   String get spurTitel => 'Recorded track';
 
   @override
@@ -3258,6 +3328,45 @@ class AppTexteEn extends AppTexte {
 
   @override
   String get auswahlOrt => 'Place';
+
+  @override
+  String get auswahlSchlagwort => 'Tag';
+
+  @override
+  String get auswahlFarbe => 'Color';
+
+  @override
+  String auswahlFarbeFertig(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'Changed the color label of $n items',
+      one: 'Changed the color label of 1 item',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get auswahlTitelbild => 'Cover';
+
+  @override
+  String auswahlTitelbildFertig(String album) {
+    return 'Set the cover of “$album”';
+  }
+
+  @override
+  String get auswahlAusAlbum => 'Remove';
+
+  @override
+  String auswahlAusAlbumFertig(int n, String album) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'Removed $n items from “$album”',
+      one: 'Removed 1 item from “$album”',
+    );
+    return '$_temp0';
+  }
 
   @override
   String ortFuerAufnahmen(int n) {
