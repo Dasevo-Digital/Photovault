@@ -7,10 +7,12 @@ import 'package:image/image.dart' as img;
 import 'package:uuid/uuid.dart';
 
 import 'package:kern/abgleich/konten.dart' show grundAus;
+import 'package:kern/berechne.dart';
 import 'package:kern/abgleich/verbindung.dart';
 import 'package:kern/db/database.dart';
 import '../l10n/app_localizations.dart';
 import '../state/library_state.dart';
+import 'package:kern/services/bild_lesen.dart' show decodeImageBytes;
 import 'package:kern/services/face_engine_service.dart';
 import 'package:kern/services/tresorreihe.dart';
 
@@ -100,9 +102,14 @@ Future<String?> gesichtVonHandAnlegen({
   // `decodeImage` liefert bei einer beschädigten Datei nicht immer `null`,
   // sondern wirft auch – gemessen an vier zufälligen Bytes. Beides heisst
   // hier dasselbe: kein Bild, kein Gesicht.
+  //
+  // In einem eigenen Isolat (#536): Das ganze Foto zu dekodieren hielt die
+  // Oberfläche bei 12 MP eine halbe Sekunde an, bei 48 MP fast zwei. Das
+  // fertige Bild kommt ohne Kopie zurück; Ausschnitt und Einbettung
+  // brauchen danach nur noch die Gegend um das Gesicht.
   final img.Image? gelesen;
   try {
-    gelesen = img.decodeImage(await bilddatei.readAsBytes());
+    gelesen = await berechne(_bildLesen, bilddatei.path);
   } catch (_) {
     return null;
   }
@@ -164,6 +171,11 @@ Future<String?> gesichtVonHandAnlegen({
     return gesichtId;
   });
 }
+
+/// Liest und dekodiert die Datei [pfad] – für [berechne], deshalb oben
+/// auf der Ebene der Datei und mit nichts als dem Pfad.
+img.Image? _bildLesen(String pfad) =>
+    decodeImageBytes(File(pfad).readAsBytesSync());
 
 /// Was beim Anlegen eines Gesichts von Hand schiefging, als Satz: Ist der
 /// Server nicht erreichbar, kann weder er das Gesicht anlegen noch liegt
