@@ -15,8 +15,9 @@ import 'package:kern/services/clip_service.dart';
 import 'package:kern/services/bildsuche.dart';
 import 'package:kern/services/exakter_vektorindex.dart';
 import 'package:kern/services/search_filters.dart';
+import 'package:kern/services/suchlauf.dart' show suchvokabular;
+import 'package:kern/services/suchsatz.dart';
 import 'package:kern/services/sortierung.dart';
-import '../services/suchsatz.dart';
 import '../state/library_state.dart';
 import '../theme/app_spacing.dart';
 import '../widgets/asset_thumbnail_tile.dart';
@@ -327,24 +328,9 @@ class _SearchScreenState extends State<SearchScreen>
   Future<Suchvokabular> _holeVokabular() async {
     final vorhanden = _vokabular;
     if (vorhanden != null) return vorhanden;
-    final db = widget.library.db;
-    // Einmalige Abfragen und keine Ströme: Ein `watch(...).first` hängt
-    // einen Beobachter an die Tabelle, lässt bei Abbruch einen Zeitgeber
-    // zurück und wirft in einer frisch angelegten Bibliothek „Bad state: No
-    // element". Genau daran ist der Prüfstand hier zuerst gescheitert.
-    final personen = await db.allePersonen();
-    final schlagwoerter = await db.alleTags();
-    final tiere = await db.alleTiere();
-    final neu = Suchvokabular(
-      personen: {for (final p in personen) p.id: p.name},
-      tiere: {for (final t in tiere) t.id: t.name},
-      schlagwoerter: {for (final t in schlagwoerter) t.id: t.name},
-      kameras: await db.distinctCameraModels(),
-      laender: await db.distinctCountries(),
-      regionen: await db.distinctAlleStates(),
-      staedte: await db.distinctAlleCities(),
-      eigeneOrte: {for (final o in await db.alleEigenenOrte()) o.id: o.name},
-    );
+    // Einmalige Abfragen, keine Ströme – daran ist der Prüfstand hier
+    // zuerst gescheitert (siehe suchvokabular).
+    final neu = await suchvokabular(widget.library.db);
     _vokabular = neu;
     return neu;
   }
@@ -968,7 +954,6 @@ class _Satzmarken extends StatelessWidget {
   static String _artName(AppTexte t, Satzfundart art) => switch (art) {
     Satzfundart.person => t.navPersonen,
     Satzfundart.ohnePerson => t.suchOhnePerson,
-    Satzfundart.tier => t.tiereTab,
     Satzfundart.schlagwort => t.suchoptTagsTitel,
     Satzfundart.ohneSchlagwort => t.suchOhneSchlagwort,
     Satzfundart.kamera => t.allgKamera,

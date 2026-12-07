@@ -45,8 +45,9 @@ void main() {
     // AppTexte zu schicken hiesse, dass die App in der englischen
     // Oberfläche kein deutsches „Sommer" mehr verstünde, obwohl beide
     // Sprachen nebeneinander vorkommen. Was ANGEZEIGT wird, entsteht in
-    // search_screen.dart und geht dort durch AppTexte.
-    'lib/services/suchsatz.dart',
+    // search_screen.dart (und in der Handy-App in seiten/suche.dart) und
+    // geht dort durch die Texte der App.
+    'packages/kern/lib/services/suchsatz.dart',
     // Die Ländernamen sind der deutsche Teil eines zweisprachigen
     // Verzeichnisses, keine Beschriftung: Sie stehen dort neben ihrem
     // englischen Gegenstück, und welcher von beiden erscheint, entscheidet

@@ -13,6 +13,7 @@ import 'package:kern/db/rasterzeile.dart';
 import 'package:kern/services/laendernamen.dart';
 import 'package:kern/services/search_filters.dart';
 import 'package:kern/services/suchlauf.dart';
+import 'package:kern/services/suchsatz.dart';
 
 import '../bilder.dart';
 import '../einfuegbares_menue.dart';
@@ -29,6 +30,11 @@ enum _Art { inhalt, text }
 /// Nach Inhalt bettet der Server den Suchtext ein (das Modell dafür gehört
 /// nicht aufs Telefon); die Rangfolge rechnet das Telefon mit den
 /// abgeglichenen Einbettungen – wie die Desktop-App.
+///
+/// Wie am Rechner liest der Satzleser (kern `suchsatz.dart`, #540) einen
+/// Satz wie „Anna im Sommer 2019 mit 4 Sternen“: Was er versteht – Person,
+/// Zeitraum, Bewertung, Farbmarke, „ohne …“ –, wird zum Filter und steht
+/// sichtbar unter dem Feld; der Rest geht an die Bildsuche.
 class Suche extends StatefulWidget {
   const Suche({super.key, required this.sitzung});
 
@@ -46,6 +52,14 @@ class _SucheState extends State<Suche> {
   var _laeuft = false;
   List<Rasterzeile>? _treffer;
   String? _hinweis;
+
+  /// Was der Satzleser aus [satz] las – zur letzten Suche.
+  ({String satz, Satzdeutung deutung})? _deutung;
+
+  /// Ein Satz, der wörtlich gesucht werden soll („Wörtlich suchen“) – bis
+  /// sich der Text ändert.
+  String? _woertlich;
+  Suchvokabular? _vokabular;
 
   AppDatabase get _db => widget.sitzung.db;
 
@@ -65,13 +79,27 @@ class _SucheState extends State<Suche> {
   @override
   void initState() {
     super.initState();
+    // Die gelesenen Filter gehören zum Satz, aus dem sie stammen: Wer den
+    // Text ändert, sieht sie nicht mehr, bis er neu sucht.
+    _feld.addListener(() {
+      if (_deutung case (
+        :final satz,
+        deutung: _,
+      ) when satz != _feld.text.trim()) {
+        setState(() => _deutung = null);
+      }
+    });
     _aenderungen = _db
-        .tableUpdates(TableUpdateQuery.onAllTables([_db.assets, _db.people]))
+        .tableUpdates(
+          TableUpdateQuery.onAllTables([_db.assets, _db.people, _db.tags]),
+        )
         .listen((aenderungen) {
           // Personen, Orte und Kameras der Filter frisch holen, wenn sie
           // das nächste Mal gebraucht werden: Die Seite lebt so lange wie
           // die App, und neue Personen fehlten sonst bis zum Neustart.
+          // Dasselbe gilt für die Wörter des Satzlesers.
           _auswahl = null;
+          _vokabular = null;
           if (!aenderungen.any((a) => a.table == _db.assets.actualTableName)) {
             return;
           }
@@ -130,12 +158,28 @@ class _SucheState extends State<Suche> {
     final art = _art;
     String? hinweis;
     List<Rasterzeile>? treffer;
+    ({String satz, Satzdeutung deutung})? gelesen;
     try {
-      final inhalt = text.isNotEmpty && art == _Art.inhalt;
+      // Den Satz lesen – wie am Rechner nur bei der Suche nach Inhalt:
+      // Nach Text ist die Eingabe wörtlich gemeint; wer dort „2019“ sucht,
+      // meint die Zeichenfolge und keinen Zeitraum.
+      if (art == _Art.inhalt && text.isNotEmpty && text != _woertlich) {
+        final vokabular = _vokabular ??= await suchvokabular(_db);
+        if (nummer != _lauf) return;
+        final d = deuteSuchsatz(
+          text,
+          vokabular: vokabular,
+          heute: DateTime.now(),
+          grundlage: filter.alsFilter,
+        );
+        if (d.hatVerstanden) gelesen = (satz: text, deutung: d);
+      }
+      final suchtext = gelesen?.deutung.rest.trim() ?? text;
+      final inhalt = suchtext.isNotEmpty && art == _Art.inhalt;
       Float32List? vektor;
       if (inhalt) {
         try {
-          vektor = await widget.sitzung.textvektor(text);
+          vektor = await widget.sitzung.textvektor(suchtext);
           if (vektor == null) hinweis = t.sucheKeinModell;
         } on KeineVerbindung {
           // Den Suchtext bettet nur der Server ein. Ohne ihn hiess es
@@ -152,9 +196,10 @@ class _SucheState extends State<Suche> {
       treffer = await _db.rasterzeilenFuer(
         await suchlaufKennungen(
           _db,
-          text: text,
+          text: suchtext,
           art: vektor != null ? Suchart.inhalt : Suchart.text,
           filter: filter,
+          kriterien: gelesen?.deutung.filter,
           vektor: vektor,
         ),
       );
@@ -166,10 +211,23 @@ class _SucheState extends State<Suche> {
           if (treffer != null) _treffer = treffer;
           _hinweis = hinweis;
           _laeuft = false;
+          _deutung = gelesen;
         });
       }
     }
   }
+
+  /// Nimmt die Deutung zurück und sucht den Satz wörtlich.
+  void _woertlichSuchen() {
+    _woertlich = _feld.text.trim();
+    _suche();
+  }
+
+  /// Die Deutung der letzten Suche, solange der Text noch derselbe ist.
+  Satzdeutung? get _gueltigeDeutung => switch (_deutung) {
+    (:final satz, :final deutung) when satz == _feld.text.trim() => deutung,
+    _ => null,
+  };
 
   /// Der Knopf neben der Filterzeile: wie „Zurücksetzen“ im Filterblatt
   /// neu suchen. Vorher suchte er nur mit Suchtext neu, und ohne ihn
@@ -184,6 +242,10 @@ class _SucheState extends State<Suche> {
   Future<void> _merken() async {
     final t = AppTexte.of(context);
     final text = _feld.text.trim();
+    // Gemerkt wird, was gelesen wurde, nicht der Satz: Das Album soll
+    // morgen finden, was heute gefunden wurde – „letztes Jahr“ hiesse
+    // sonst nächstes Jahr etwas anderes.
+    final deutung = _gueltigeDeutung;
     final name = await frageAlbumname(context, vorgabe: text);
     if (name == null || !mounted) return;
     await _db.fuehreAus(
@@ -192,8 +254,9 @@ class _SucheState extends State<Suche> {
         name,
         alsGespeicherteSuche(
           _filter,
-          text: text,
+          text: deutung?.rest ?? text,
           art: _art == _Art.inhalt ? Suchart.inhalt : Suchart.text,
+          kriterien: deutung?.filter,
         ),
       ),
     );
@@ -315,6 +378,37 @@ class _SucheState extends State<Suche> {
                     tooltip: t.sucheFilterZuruecksetzen,
                     icon: const Icon(Icons.close_rounded, size: 18),
                     onPressed: _filterZuruecksetzen,
+                  ),
+                ],
+              ),
+            ),
+          if (_gueltigeDeutung case final d?)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          t.sucheSatzGelesen,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                        for (final f in d.funde)
+                          Chip(
+                            visualDensity: VisualDensity.compact,
+                            label: Text(f.wortlaut),
+                          ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: t.sucheSatzWoertlich,
+                    icon: const Icon(Icons.undo_rounded, size: 18),
+                    onPressed: _laeuft ? null : _woertlichSuchen,
                   ),
                 ],
               ),

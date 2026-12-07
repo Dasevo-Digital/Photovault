@@ -304,7 +304,7 @@ abstract class AppTexte {
   /// No description provided for @sucheHinweisInhalt.
   ///
   /// In de, this message translates to:
-  /// **'z. B. Strand bei Sonnenuntergang'**
+  /// **'z. B. Strand bei Sonnenuntergang, Sommer 2019, 4 Sterne'**
   String get sucheHinweisInhalt;
 
   /// No description provided for @sucheHinweisText.
@@ -438,6 +438,18 @@ abstract class AppTexte {
   /// In de, this message translates to:
   /// **'Nichts gefunden.'**
   String get sucheNichts;
+
+  /// No description provided for @sucheSatzGelesen.
+  ///
+  /// In de, this message translates to:
+  /// **'Als Filter gelesen:'**
+  String get sucheSatzGelesen;
+
+  /// No description provided for @sucheSatzWoertlich.
+  ///
+  /// In de, this message translates to:
+  /// **'Wörtlich suchen'**
+  String get sucheSatzWoertlich;
 
   /// No description provided for @betrachterFavorit.
   ///

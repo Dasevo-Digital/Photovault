@@ -3,7 +3,7 @@ import 'package:kern/db/database.dart';
 import 'package:kern/services/eigene_orte.dart';
 import 'package:kern/services/reihenfolge.dart';
 import 'package:kern/services/sortierung.dart';
-import 'package:photo_vault/services/suchsatz.dart';
+import 'package:kern/services/suchsatz.dart';
 
 /// Die Rechnungen hinter #542: Stellen für die Reihenfolge von Hand und
 /// die eine Antwort auf „liegt das Foto in diesem Ort?“.

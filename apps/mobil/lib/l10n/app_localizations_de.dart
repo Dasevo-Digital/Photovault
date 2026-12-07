@@ -142,7 +142,8 @@ class AppTexteDe extends AppTexte {
   String get sucheText => 'Text';
 
   @override
-  String get sucheHinweisInhalt => 'z. B. Strand bei Sonnenuntergang';
+  String get sucheHinweisInhalt =>
+      'z. B. Strand bei Sonnenuntergang, Sommer 2019, 4 Sterne';
 
   @override
   String get sucheHinweisText =>
@@ -233,6 +234,12 @@ class AppTexteDe extends AppTexte {
 
   @override
   String get sucheNichts => 'Nichts gefunden.';
+
+  @override
+  String get sucheSatzGelesen => 'Als Filter gelesen:';
+
+  @override
+  String get sucheSatzWoertlich => 'Wörtlich suchen';
 
   @override
   String get betrachterFavorit => 'Favorit';

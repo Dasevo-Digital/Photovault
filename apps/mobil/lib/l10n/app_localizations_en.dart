@@ -142,7 +142,7 @@ class AppTexteEn extends AppTexte {
   String get sucheText => 'Text';
 
   @override
-  String get sucheHinweisInhalt => 'e.g. beach at sunset';
+  String get sucheHinweisInhalt => 'e.g. beach at sunset, summer 2019, 4 stars';
 
   @override
   String get sucheHinweisText => 'Tag, place, person, description, file name …';
@@ -232,6 +232,12 @@ class AppTexteEn extends AppTexte {
 
   @override
   String get sucheNichts => 'Nothing found.';
+
+  @override
+  String get sucheSatzGelesen => 'Read as filters:';
+
+  @override
+  String get sucheSatzWoertlich => 'Search literally';
 
   @override
   String get betrachterFavorit => 'Favorite';

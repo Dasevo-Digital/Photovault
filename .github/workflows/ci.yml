@@ -45,6 +45,8 @@ jobs:
       - name: Werkzeuge für Gastprozess-Isolation
         run: sudo apt-get update && sudo apt-get install -y bubblewrap procps libvips-tools libjxl-tools
       # Die Tests der Handy-App starten einen Server aus packages/server.
+      # Der Kern hat eigene Tests für das, was ohne Flutter und ohne
+      # Datenbank auskommt (etwa den Satzleser der Suche).
       # Wie beim Bauen steht das Ende der Ausgabe bei einem Fehlschlag als
       # Anmerkung am Lauf – mit der Liste der roten Tests, die sonst nur im
       # Protokoll stand.
@@ -53,6 +55,7 @@ jobs:
         run: |
           befehle=("flutter analyze"
                    "flutter test --reporter expanded"
+                   "cd packages/kern && dart test --reporter expanded"
                    "cd packages/server && dart test --reporter expanded"
                    "cd apps/mobil && flutter test --reporter expanded")
           for befehl in "${befehle[@]}"; do

@@ -40,12 +40,13 @@ Future<List<AssetData>> intelligentesAlbum(
 
 /// Was Browser und Handy als intelligentes Album merken: ihre Filter, der
 /// Suchtext und wie er gemeint ist – als Bildinhalt oder als Wort
-/// irgendwo in den Angaben.
+/// irgendwo in den Angaben. [kriterien] wie bei [suchlaufKennungen].
 SearchFilters alsGespeicherteSuche(
   Suchfilter filter, {
   String text = '',
   Suchart art = Suchart.text,
-}) => filter.alsFilter.copyWith(
+  SearchFilters? kriterien,
+}) => (kriterien ?? filter.alsFilter).copyWith(
   query: text.trim(),
   textMode: art == Suchart.inhalt
       ? SearchTextMode.context
