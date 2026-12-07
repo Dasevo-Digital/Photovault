@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:kern/protokoll.dart';
 import 'package:shelf/shelf.dart';
 
+import 'absender.dart';
 import 'anmeldung_api.dart';
 import 'bibliotheken.dart';
 import 'konten/kontodienst.dart';
@@ -20,10 +21,14 @@ Response _json(Object? daten, {int status = 200}) => Response(
 /// Passwort neu setzen, TOTP zurücksetzen, entsperren, entfernen. Dasselbe
 /// wie `photo_vault_server konto …`, nur ohne Zugang zum Rechner.
 class Kontenapi {
-  Kontenapi(this.konten, this.bibliotheken);
+  Kontenapi(this.konten, this.bibliotheken, [Absender? absender])
+    : absender = absender ?? Absender();
 
   final Kontodienst konten;
   final Bibliotheken bibliotheken;
+
+  /// Für Bremse und Sperre beim Bestätigen (#530).
+  final Absender absender;
 
   Response? _nurVerwalter(Request anfrage) => kontoVon(anfrage).verwalter
       ? null
@@ -34,7 +39,8 @@ class Kontenapi {
     'name': k.name,
     'verwalter': k.verwalter,
     'totp': k.hatTotp,
-    'gesperrt': k.gesperrtBis?.isAfter(DateTime.now()) ?? false,
+    // Überall oder in einem Netz (#530).
+    'gesperrt': konten.gesperrt(k),
     'geraete': konten.geraete(k.id).length,
     'angelegt': k.angelegt.toUtc().toIso8601String(),
     'du': k.id == kontoVon(anfrage).id,
@@ -147,17 +153,20 @@ class Kontenapi {
         'code': 'letzter_verwalter',
       }, status: 409);
     }
-    final ok = await konten.bestaetigeInhaber(
+    final b = await konten.bestaetigeInhaber(
       ich.id,
       passwort: text('passwort'),
       name: text('name'),
       code: text('code'),
+      geraet: geraetVon(anfrage).id,
+      adresse: absender.von(anfrage),
     );
-    if (!ok) {
-      return _json({
-        'fehler': 'Passwort oder Code stimmt nicht',
-        'code': 'bestaetigung',
-      }, status: 403);
+    if (antwortAufBestaetigung(b, {
+          'fehler': 'Passwort oder Code stimmt nicht',
+          'code': 'bestaetigung',
+        })
+        case final nein?) {
+      return nein;
     }
     konten.entferne(ich.id);
     final beiseite = await bibliotheken.legeBeiseite(

@@ -36,7 +36,7 @@ void main() {
   test('ein gesperrter unbekannter Name bleibt gesperrt, auch wenn sehr '
       'viele andere dazukommen', () {
     final b = Bremse(uhr: () => jetzt);
-    for (var i = 0; i < Bremse.sperreAb; i++) {
+    for (var i = 0; i < Bremse.sperreUeberallAb; i++) {
       b.unbekanntFehlschlag('niemand');
     }
     expect(b.unbekanntGesperrtBis('niemand'), isNotNull);
@@ -44,5 +44,31 @@ void main() {
       b.unbekanntFehlschlag('name$i');
     }
     expect(b.unbekanntGesperrtBis('niemand'), isNotNull);
+  });
+
+  test('je Name und Netz: gesperrt nur dort, ein Erfolg setzt nur dort '
+      'zurück, IPv6 je /64 (#530)', () {
+    final b = Bremse(uhr: () => jetzt);
+    for (var i = 1; i < Bremse.sperreAb; i++) {
+      expect(b.zaehle('konto:a', '2001:db8:1:2::$i'), isNull);
+    }
+    expect(b.zaehle('konto:a', '2001:db8:1:2::ff'), const Duration(minutes: 1));
+    expect(b.gesperrtBis('konto:a', '2001:db8:1:2:ffff::1'), isNotNull);
+    expect(b.gesperrtBis('konto:a', '2001:db8:1:3::1'), isNull);
+    expect(b.gesperrtBis('konto:b', '2001:db8:1:2::1'), isNull);
+    expect(b.irgendwoGesperrt('konto:a'), isTrue);
+    b.erfolg('konto:a', '2001:db8:1:3::1');
+    expect(b.gesperrtBis('konto:a', '2001:db8:1:2::1'), isNotNull);
+    b.entsperre('konto:a');
+    expect(b.irgendwoGesperrt('konto:a'), isFalse);
+  });
+
+  test('die Bremse je Adresse zählt IPv6 je /64', () {
+    final b = Bremse(uhr: () => jetzt);
+    for (var i = 0; i < b.jeAdresse; i++) {
+      b.fehlschlag('2001:db8:5:6::${i + 1}');
+    }
+    expect(b.wartezeit('2001:db8:5:6:aaaa::1'), isNotNull);
+    expect(b.wartezeit('2001:db8:5:7::1'), isNull);
   });
 }

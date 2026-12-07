@@ -537,6 +537,8 @@ const EN = {
   'Code stimmt nicht': 'The code is wrong',
   'Code ungültig oder abgelaufen': 'Code invalid or expired',
   'Zu viele Fehlversuche': 'Too many failed attempts',
+  'Zu viele Fehlversuche – bitte später erneut versuchen': 'Too many failed attempts – please try again later',
+  'passwort fehlt': 'password is missing',
   'Die Sicherung ist nicht eingerichtet.': 'Backup is not set up.',
   'Kein Sicherungsziel eingestellt.': 'No backup destination set.',
   'Kein solches Konto.': 'No such account.',

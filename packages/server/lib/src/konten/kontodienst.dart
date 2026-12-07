@@ -159,6 +159,24 @@ final class Abgewiesen extends Anmeldeergebnis {
   final Duration? warte;
 }
 
+/// Wie eine Bestätigung nach der Anmeldung ausging – Passwort oder Code,
+/// bevor etwas Endgültiges geschieht (#530).
+final class Bestaetigung {
+  const Bestaetigung._({this.ok = false, this.warte, this.abgemeldet = false});
+
+  static const gelungen = Bestaetigung._(ok: true);
+  static const falsch = Bestaetigung._();
+
+  final bool ok;
+
+  /// Gebremst oder gesperrt: erst nach so langer Zeit wieder.
+  final Duration? warte;
+
+  /// Das Gerät, das gefragt hat, ist nach zu vielen Fehlversuchen
+  /// abgemeldet.
+  final bool abgemeldet;
+}
+
 /// Eine angefangene Anmeldung zwischen Passwort und Code.
 class _Vorgang {
   _Vorgang(
@@ -207,6 +225,10 @@ class Kontodienst {
   final Duration geraetAblauf;
   final Bremse bremse;
   final DateTime Function() _uhr;
+
+  /// Wenn ein Konto gesperrt wird – in einem Netz oder überall –, mit
+  /// einem Satz für den Verwalter (Benachrichtigung, #535).
+  void Function(Konto konto, String text)? beiSperre;
 
   Database get _db => _sdb.db;
 
@@ -340,31 +362,38 @@ class Kontodienst {
 
   /// Ändert das Passwort auf Wunsch des Nutzers: mit dem alten und, wenn
   /// eingerichtet, einem Code. Die anderen Geräte bleiben angemeldet, wenn
-  /// [andereAbmelden] es nicht anders sagt.
-  Future<bool> aenderePasswort(
+  /// [andereAbmelden] es nicht anders sagt; [geraet] ist das fragende, es
+  /// bleibt in jedem Fall. Bremse und Sperre gelten wie beim Anmelden
+  /// ([_bestaetige]).
+  Future<Bestaetigung> aenderePasswort(
     String kontoId,
     String alt,
     String neu, {
     String? code,
-    String? behalteGeraet,
+    required String? geraet,
+    required String adresse,
     bool andereAbmelden = false,
   }) async {
     pruefeNeuesPasswort(neu);
-    final z = _zeile(kontoId);
-    if (z == null) return false;
-    final bisher = z['passwort'] as String?;
-    final stand = z['anmelde_stand'] as int;
-    if (bisher == null ||
-        !await _ampel.mit(() => passwort.stimmt(alt, bisher))) {
-      _fehlschlag(kontoId);
-      return false;
-    }
-    if (z['totp'] != null) {
-      if (code == null || !await _pruefeZweitenFaktor(kontoId, code)) {
-        _fehlschlag(kontoId);
-        return false;
-      }
-    }
+    String? bisher;
+    var stand = 0;
+    final b = await _bestaetige(
+      kontoId,
+      adresse: adresse,
+      geraet: geraet,
+      anlass: 'Passwort ändern',
+      pruefe: (z) async {
+        bisher = z['passwort'] as String?;
+        stand = z['anmelde_stand'] as int;
+        // Ohne Passwort gibt es nichts zu raten – kein Fehlversuch.
+        final p = bisher;
+        if (p == null) return null;
+        if (!await _ampel.mit(() => passwort.stimmt(alt, p))) return false;
+        return z['totp'] == null ||
+            (code != null && await _pruefeZweitenFaktor(kontoId, code));
+      },
+    );
+    if (!b.ok) return b;
     final pruefwert = await _ampel.mit(() => passwort.pruefwertFuer(neu));
     return _transaktion(() {
       _db.execute(
@@ -372,47 +401,115 @@ class Kontodienst {
         'WHERE id = ? AND anmelde_stand = ? AND passwort = ?',
         [pruefwert, kontoId, stand, bisher],
       );
-      if (_db.updatedRows != 1) return false;
+      if (_db.updatedRows != 1) return Bestaetigung.falsch;
       _verwirfVorgaenge(kontoId);
       if (andereAbmelden) {
         _db.execute('DELETE FROM geraete WHERE konto = ? AND id IS NOT ?', [
           kontoId,
-          behalteGeraet,
+          geraet,
         ]);
       }
-      return true;
+      return Bestaetigung.gelungen;
     });
   }
 
   /// Bestätigt, dass wirklich der Inhaber von [kontoId] etwas Endgültiges
   /// will (das eigene Konto löschen, #507): mit dem Passwort und, wenn
   /// eingerichtet, dem zweiten Faktor. Ein Konto ohne Passwort (nur
-  /// OpenID Connect oder Passkey) bestätigt mit seinem Namen. Ein falsches
-  /// Passwort zählt als Fehlversuch wie beim Anmelden.
-  Future<bool> bestaetigeInhaber(
+  /// OpenID Connect oder Passkey) bestätigt mit seinem Namen; ein falscher
+  /// Name ist kein Fehlversuch, er ist ja kein Geheimnis. Passwort und Code
+  /// zählen wie beim Anmelden ([_bestaetige]).
+  Future<Bestaetigung> bestaetigeInhaber(
     String kontoId, {
     String? passwort,
     String? name,
     String? code,
-  }) async {
-    final z = _zeile(kontoId);
-    if (z == null) return false;
-    final bisher = z['passwort'] as String?;
-    if (bisher == null) {
-      final eigener = (z['name'] as String).toLowerCase();
-      if (name == null || name.trim().toLowerCase() != eigener) return false;
-    } else if (passwort == null ||
-        !await _ampel.mit(() => this.passwort.stimmt(passwort, bisher))) {
-      _fehlschlag(kontoId);
-      return false;
-    }
-    if (z['totp'] != null) {
-      if (code == null || !await _pruefeZweitenFaktor(kontoId, code)) {
-        _fehlschlag(kontoId);
+    required String? geraet,
+    required String adresse,
+  }) => _bestaetige(
+    kontoId,
+    adresse: adresse,
+    geraet: geraet,
+    anlass: 'Konto löschen',
+    pruefe: (z) async {
+      final bisher = z['passwort'] as String?;
+      if (bisher == null) {
+        final eigener = (z['name'] as String).toLowerCase();
+        if (name == null || name.trim().toLowerCase() != eigener) return null;
+      } else if (passwort == null ||
+          !await _ampel.mit(() => this.passwort.stimmt(passwort, bisher))) {
         return false;
       }
+      return z['totp'] == null ||
+          (code != null && await _pruefeZweitenFaktor(kontoId, code));
+    },
+  );
+
+  /// Nach so vielen Fehlversuchen in Folge bei einer Bestätigung meldet
+  /// [_bestaetige] das fragende Gerät ab.
+  static const abmeldenNach = 3;
+
+  /// Fehlversuche in Folge je Gerät bei [_bestaetige].
+  final _geraetFehlversuche = <String, int>{};
+
+  /// Prüft Passwort oder Code eines angemeldeten Geräts, bevor etwas
+  /// Endgültiges geschieht – mit denselben Regeln wie die Anmeldung (#530):
+  /// Ein gebremstes Netz und ein gesperrtes Konto werden abgewiesen, bevor
+  /// gerechnet wird, und jeder Fehlversuch zählt in Bremse und Sperre.
+  /// Vorher zählten diese Wege nur für die Sperre, sahen sie aber nie an,
+  /// und die Bremse je Netz kannten sie gar nicht.
+  ///
+  /// Nach [abmeldenNach] Fehlversuchen in Folge ist das Gerät abgemeldet
+  /// und braucht eine neue Anmeldung. Jeder Fehlversuch steht im
+  /// Protokoll.
+  ///
+  /// [pruefe] gibt `true` für bestanden, `false` für einen Fehlversuch und
+  /// `null` für abgewiesen, ohne dass etwas zu raten war.
+  Future<Bestaetigung> _bestaetige(
+    String kontoId, {
+    required String adresse,
+    required String? geraet,
+    required String anlass,
+    required Future<bool?> Function(Row zeile) pruefe,
+  }) async {
+    final warte = bremse.wartezeit(adresse);
+    if (warte != null) return Bestaetigung._(warte: warte);
+    final z = _zeile(kontoId);
+    if (z == null) return Bestaetigung.falsch;
+    final sperre = _sperreVon(z, adresse);
+    if (sperre != null) return Bestaetigung._(warte: sperre);
+    final ergebnis = await pruefe(z);
+    if (ergebnis == null) return Bestaetigung.falsch;
+    if (ergebnis) {
+      if (geraet != null) _geraetFehlversuche.remove(geraet);
+      _erfolg(kontoId, adresse);
+      return Bestaetigung.gelungen;
     }
-    return true;
+    _fehlschlag(kontoId, adresse);
+    final name = z['name'] as String;
+    final geraetName = geraet == null
+        ? null
+        : _db.select('SELECT name FROM geraete WHERE id = ?', [
+                geraet,
+              ]).firstOrNull?['name']
+              as String?;
+    final wer = geraetName == null ? '' : ', Gerät „$geraetName“';
+    final n = geraet == null ? 0 : (_geraetFehlversuche[geraet] ?? 0) + 1;
+    if (geraet == null || n < abmeldenNach) {
+      if (geraet != null) _geraetFehlversuche[geraet] = n;
+      protokoll(
+        '$anlass für „$name“ abgewiesen: Passwort oder Code falsch$wer, '
+        'von $adresse',
+      );
+      return Bestaetigung.falsch;
+    }
+    _geraetFehlversuche.remove(geraet);
+    abmelden(kontoId, geraet);
+    protokoll(
+      '$anlass für „$name“ abgewiesen: $n Fehlversuche in Folge$wer, von '
+      '$adresse – das Gerät ist abgemeldet',
+    );
+    return const Bestaetigung._(abgemeldet: true);
   }
 
   /// Entfernt das Konto samt Geräten, Codes und Verknüpfungen. Seine
@@ -423,10 +520,26 @@ class Kontodienst {
     _db.execute('DELETE FROM konten WHERE id = ?', [kontoId]);
   }
 
-  void entsperre(String kontoId) => _db.execute(
-    'UPDATE konten SET fehlversuche = 0, gesperrt_bis = NULL WHERE id = ?',
-    [kontoId],
-  );
+  /// Hebt jede Sperre von [kontoId] auf, in jedem Netz.
+  void entsperre(String kontoId) {
+    _db.execute(
+      'UPDATE konten SET fehlversuche = 0, gesperrt_bis = NULL WHERE id = ?',
+      [kontoId],
+    );
+    bremse.entsperre(_wer(kontoId));
+  }
+
+  /// Ob [k] gerade gesperrt ist – überall oder in einem Netz.
+  bool gesperrt(Konto k) =>
+      (k.gesperrtBis?.isAfter(_uhr()) ?? false) ||
+      bremse.irgendwoGesperrt(_wer(k.id));
+
+  /// Unter diesem Namen zählt die Bremse ein Konto je Netz.
+  static String _wer(String kontoId) => 'konto:$kontoId';
+
+  /// … und einen Namen, den es nicht gibt.
+  static String _werUnbekannt(String name) =>
+      'name:${name.trim().toLowerCase()}';
 
   /// Löscht TOTP und Wiederherstellungscodes. Die nächste Anmeldung
   /// richtet es neu ein, wenn es Pflicht ist.
@@ -483,17 +596,24 @@ class Kontodienst {
 
     final z = _db.select('SELECT * FROM konten WHERE name = ?', [name.trim()]);
     if (z.isEmpty) {
-      final bis = bremse.unbekanntGesperrtBis(name);
+      // Wie ein Konto: je Netz und über alle Netze, sonst verriete die
+      // Sperre, dass es den Namen nicht gibt.
+      final wer = _werUnbekannt(name);
+      final bis = _spaeter(
+        bremse.unbekanntGesperrtBis(name.trim()),
+        bremse.gesperrtBis(wer, adresse),
+      );
       if (bis != null) return Abgewiesen(warte: bis.difference(_uhr()));
       await _ampel.mit(() => passwort.rechneUmsonst(passwortKlartext));
-      bremse.unbekanntFehlschlag(name);
+      bremse.unbekanntFehlschlag(name.trim());
+      bremse.zaehle(wer, adresse);
       bremse.fehlschlag(adresse);
       return const Abgewiesen();
     }
     final zeile = z.first;
     final kontoId = zeile['id'] as String;
     final stand = zeile['anmelde_stand'] as int;
-    final sperre = _sperreVon(zeile);
+    final sperre = _sperreVon(zeile, adresse);
     if (sperre != null) return Abgewiesen(warte: sperre);
     final pruefwert = zeile['passwort'] as String?;
     final stimmt = pruefwert == null
@@ -504,8 +624,7 @@ class Kontodienst {
         : await _ampel.mit(() => passwort.stimmt(passwortKlartext, pruefwert));
     if (!_standStimmt(kontoId, stand)) return const Abgewiesen();
     if (!stimmt) {
-      _fehlschlag(kontoId);
-      bremse.fehlschlag(adresse);
+      _fehlschlag(kontoId, adresse);
       return const Abgewiesen();
     }
     if (passwort.veraltet(pruefwert!)) {
@@ -567,6 +686,10 @@ class Kontodienst {
       bremse.fehlschlag(adresse);
       return const Abgewiesen();
     }
+    // Eine Sperre, die seit dem Passwort begann – in diesem Netz oder
+    // überall –, gilt auch für den Code (#530), wie für jede Prüfung.
+    final sperre = _sperreVon(_zeile(v.konto)!, adresse);
+    if (sperre != null) return Abgewiesen(warte: sperre);
     // Vor dem ersten await beanspruchen: Auch derselbe Vorgang darf nur
     // eine laufende Prüfung haben. Nach einem falschen Code bleibt er nutzbar.
     v.inPruefung = true;
@@ -600,8 +723,7 @@ class Kontodienst {
 
   Abgewiesen _codeFalsch(String vorgang, _Vorgang v, String adresse) {
     if (!_standStimmt(v.konto, v.stand)) return const Abgewiesen();
-    _fehlschlag(v.konto);
-    bremse.fehlschlag(adresse);
+    _fehlschlag(v.konto, adresse);
     if (++v.fehlversuche >= _vorgangVersuche) _vorgaenge.remove(vorgang);
     return const Abgewiesen();
   }
@@ -646,7 +768,11 @@ class Kontodienst {
   /// Meldet mit einem Passkey an (#277): [pruefe] liefert das Konto oder
   /// wirft. Ein Passkey mit geprüftem Menschen zählt als beide Faktoren –
   /// danach folgt kein TOTP-Code. Wer an der Adresse zu oft scheitert,
-  /// wird gebremst wie beim Passwort; ein gesperrtes Konto bleibt zu.
+  /// wird gebremst wie beim Passwort.
+  ///
+  /// **Die Sperre nach falschen Passwörtern gilt hier nicht (#530).** Sie
+  /// gehört zu Passwort und Code; ein Passkey hängt an keinem von beiden,
+  /// und falsche Passwörter sollen den Weg ohne Passwort nicht versperren.
   Future<Anmeldeergebnis> meldeMitPasskeyAn(
     Future<String> Function() pruefe, {
     required String geraet,
@@ -663,8 +789,6 @@ class Kontodienst {
     }
     final z = _zeile(kontoId);
     if (z == null) return const Abgewiesen();
-    final sperre = _sperreVon(z);
-    if (sperre != null) return Abgewiesen(warte: sperre);
     return _meldeNachPruefungAn(
       kontoId,
       z['anmelde_stand'] as int,
@@ -686,19 +810,27 @@ class Kontodienst {
   }) {
     final z = _zeile(kontoId);
     if (z == null) return const Abgewiesen();
-    final sperre = _sperreVon(z);
+    final sperre = _sperreVon(z, adresse);
     if (sperre != null) return Abgewiesen(warte: sperre);
     return meldeAn(kontoId, geraet, adresse);
   }
 
-  /// Wie lange das Konto in [zeile] noch gesperrt ist, oder `null`. Für
-  /// jeden Weg hinein dieselbe Regel: Passwort, Passkey und OIDC.
-  Duration? _sperreVon(Row zeile) {
-    final gesperrt = zeile['gesperrt_bis'] as int?;
-    final jetzt = _uhr().millisecondsSinceEpoch;
-    if (gesperrt == null || gesperrt <= jetzt) return null;
-    return Duration(milliseconds: gesperrt - jetzt);
+  /// Wie lange das Konto in [zeile] für das Netz von [adresse] noch
+  /// gesperrt ist, oder `null`: die Sperre dort ([Bremse.gesperrtBis]) oder
+  /// die über alle Netze (`gesperrt_bis`), was länger dauert. Dieselbe
+  /// Regel für Passwort, Code und OIDC und für die Bestätigungen danach.
+  Duration? _sperreVon(Row zeile, String adresse) {
+    final ueberall = zeile['gesperrt_bis'] as int?;
+    final bis = _spaeter(
+      ueberall == null ? null : DateTime.fromMillisecondsSinceEpoch(ueberall),
+      bremse.gesperrtBis(_wer(zeile['id'] as String), adresse),
+    );
+    final jetzt = _uhr();
+    return bis == null || !bis.isAfter(jetzt) ? null : bis.difference(jetzt);
   }
+
+  static DateTime? _spaeter(DateTime? a, DateTime? b) =>
+      a == null || (b != null && b.isAfter(a)) ? b : a;
 
   /// Ein Gerät für [kontoId] anmelden – nach bestandener Prüfung. Prüft
   /// selbst keine Sperre; von aussen über [meldeMitOidcAn].
@@ -718,9 +850,23 @@ class Kontodienst {
     return Angemeldet(token, Geraet._aus(z));
   }
 
-  void _erfolg(String kontoId) => entsperre(kontoId);
+  /// Bestanden aus dem Netz von [adresse]: Die Fehlversuche in Folge
+  /// beginnen dort und über alle Netze von vorn. Andere Netze bleiben, wie
+  /// sie sind.
+  void _erfolg(String kontoId, String adresse) {
+    _db.execute(
+      'UPDATE konten SET fehlversuche = 0, gesperrt_bis = NULL WHERE id = ?',
+      [kontoId],
+    );
+    bremse.erfolg(_wer(kontoId), adresse);
+  }
 
-  void _fehlschlag(String kontoId) {
+  /// Ein Fehlversuch für [kontoId] aus dem Netz von [adresse]: in der
+  /// Bremse dieses Netzes, in der Sperre des Kontos dort und im Zähler über
+  /// alle Netze in der Serverdatenbank.
+  void _fehlschlag(String kontoId, String adresse) {
+    bremse.fehlschlag(adresse);
+    final imNetz = bremse.zaehle(_wer(kontoId), adresse);
     _db.execute(
       'UPDATE konten SET fehlversuche = fehlversuche + 1 WHERE id = ?',
       [kontoId],
@@ -730,14 +876,27 @@ class Kontodienst {
               kontoId,
             ]).first['fehlversuche']
             as int;
-    final dauer = Bremse.sperrdauer(n);
-    if (dauer != null) {
+    final ueberall = Bremse.sperrdauerUeberall(n);
+    if (ueberall != null) {
       _db.execute('UPDATE konten SET gesperrt_bis = ? WHERE id = ?', [
-        _uhr().add(dauer).millisecondsSinceEpoch,
+        _uhr().add(ueberall).millisecondsSinceEpoch,
         kontoId,
       ]);
     }
+    final dauer = ueberall ?? imNetz;
+    final k = konto(kontoId);
+    if (dauer == null || k == null) return;
+    final text = ueberall != null
+        ? 'Konto „${k.name}“ nach $n Fehlversuchen in Folge überall für '
+              '${_minuten(dauer)} gesperrt'
+        : 'Konto „${k.name}“ nach Fehlversuchen für das Netz '
+              '${Bremse.netzVon(adresse)} ${_minuten(dauer)} gesperrt';
+    protokoll(text);
+    beiSperre?.call(k, text);
   }
+
+  static String _minuten(Duration d) =>
+      d.inMinutes == 1 ? 'eine Minute' : '${d.inMinutes} Minuten';
 
   void _raeumeVorgaengeAuf() {
     final jetzt = _uhr();
@@ -868,17 +1027,36 @@ class Kontodienst {
     return codes;
   }
 
-  /// Neue Codes auf Wunsch des Nutzers – nur mit gültigem TOTP-Code.
-  Future<List<String>?> erneuereWiederherstellungscodes(
-    String kontoId,
-    String code,
-  ) async {
-    if (!RegExp(r'^\s*\d{3}\s*\d{3}\s*$').hasMatch(code) ||
-        !await _pruefeZweitenFaktor(kontoId, code)) {
-      _fehlschlag(kontoId);
-      return null;
-    }
-    return neueWiederherstellungscodes(kontoId);
+  /// Neue Codes auf Wunsch des Nutzers – nur mit dem Passwort, wenn das
+  /// Konto eins hat, und einem gültigen TOTP-Code (#530), wie beim Ändern
+  /// des Passworts: Neue Codes entwerten die alten. Bremse und Sperre gelten
+  /// wie beim Anmelden ([_bestaetige]).
+  Future<(Bestaetigung, List<String>?)> erneuereWiederherstellungscodes(
+    String kontoId, {
+    String? passwort,
+    required String code,
+    required String? geraet,
+    required String adresse,
+  }) async {
+    final b = await _bestaetige(
+      kontoId,
+      adresse: adresse,
+      geraet: geraet,
+      anlass: 'Neue Wiederherstellungscodes',
+      pruefe: (z) async {
+        final bisher = z['passwort'] as String?;
+        if (bisher != null &&
+            (passwort == null ||
+                !await _ampel.mit(
+                  () => this.passwort.stimmt(passwort, bisher),
+                ))) {
+          return false;
+        }
+        return RegExp(r'^\s*\d{3}\s*\d{3}\s*$').hasMatch(code) &&
+            await _pruefeZweitenFaktor(kontoId, code);
+      },
+    );
+    return (b, b.ok ? neueWiederherstellungscodes(kontoId) : null);
   }
 
   int uebrigeCodes(String kontoId) =>
@@ -942,7 +1120,7 @@ class Kontodienst {
     List<String>? codes,
   }) => _transaktion(() {
     if (!_standStimmt(kontoId, stand)) return const Abgewiesen();
-    _erfolg(kontoId);
+    _erfolg(kontoId, adresse);
     final a = meldeAn(kontoId, geraet, adresse);
     return Angemeldet(a.token, a.geraet, wiederherstellungscodes: codes);
   });

@@ -4264,8 +4264,11 @@ async function zeigeKonto() {
   $('loeschen-meldung').textContent = '';
   kontoName = k.name;
   // Neue Wiederherstellungscodes – etwa wenn die alten irgendwo offen
-  // lagen. Bestätigt mit einem Code aus der Authenticator-App.
+  // lagen. Bestätigt mit dem Passwort und einem Code aus der
+  // Authenticator-App.
   $('codes-feld').hidden = !k.totp;
+  $('codes-passwort').hidden = ohnePasswort;
+  $('codes-passwort').required = !ohnePasswort;
   $('codes-stand').textContent = k.wiederherstellungscodes === 1
     ? t('Noch ein Code übrig.')
     : t('Noch {n} Codes übrig.', { n: k.wiederherstellungscodes ?? 0 });
@@ -4356,7 +4359,9 @@ $('form-codes').addEventListener('submit', async (e) => {
   const f = e.target;
   $('codes-fehler').textContent = '';
   try {
-    const d = await api('/api/v1/konto/wiederherstellungscodes', { methode: 'POST', json: { code: f.code.value.trim() } });
+    // Mit dem Passwort, wenn das Konto eins hat (#530).
+    const json = { code: f.code.value.trim(), ...(f.passwort.hidden ? {} : { passwort: f.passwort.value }) };
+    const d = await api('/api/v1/konto/wiederherstellungscodes', { methode: 'POST', json });
     f.reset();
     await zeigeCodes(d.wiederherstellungscodes);
     zeigeKonto();

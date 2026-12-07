@@ -1436,11 +1436,22 @@ void main() {
       fertig.token,
     );
     await expectLater(
-      v.schicke('api/v1/konto/wiederherstellungscodes', {'code': '000000'}),
+      v.schicke('api/v1/konto/wiederherstellungscodes', {
+        'passwort': 'noch ein passwort',
+        'code': '000000',
+      }),
       throwsA(isA<Serverfehler>().having((f) => f.status, 'status', 403)),
+    );
+    // Der Code allein reicht nicht mehr, es braucht das Passwort (#530).
+    await expectLater(
+      v.schicke('api/v1/konto/wiederherstellungscodes', {
+        'code': Totp.code(geheimnis, schritt + 1),
+      }),
+      throwsA(isA<Serverfehler>().having((f) => f.status, 'status', 400)),
     );
     final neu =
         (await v.schicke('api/v1/konto/wiederherstellungscodes', {
+              'passwort': 'noch ein passwort',
               'code': Totp.code(geheimnis, schritt + 1),
             }))['wiederherstellungscodes']!
             as List;

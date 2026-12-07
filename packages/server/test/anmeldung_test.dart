@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:cryptography/cryptography.dart';
 import 'package:image/image.dart' as img;
 import 'package:photo_vault_server/photo_vault_server.dart';
+import 'package:photo_vault_server/src/konten/bremse.dart';
 import 'package:shelf/shelf.dart';
 import 'package:test/test.dart';
 
@@ -274,40 +275,128 @@ void main() {
       expect(await mitCode(code), isA<Abgewiesen>());
     });
 
-    test(
-      'nach fünf Fehlversuchen gesperrt, auch für das richtige Passwort',
-      () async {
-        konten = dienst(totpPflicht: false);
-        await konten.legeAn('erika', 'ein langes passwort');
-        for (var i = 0; i < 5; i++) {
-          final e = await konten.anmelden(
-            'erika',
-            'falsch falsch falsch',
-            geraet: '',
-            adresse: '198.51.100.$i',
-          );
-          expect(e, isA<Abgewiesen>());
-          expect((e as Abgewiesen).warte, isNull);
-        }
-        final gesperrt = await konten.anmelden(
+    test('nach fünf Fehlversuchen aus einem Netz dort gesperrt, auch für das '
+        'richtige Passwort – andere Netze nicht (#530)', () async {
+      konten = dienst(totpPflicht: false);
+      await konten.legeAn('erika', 'ein langes passwort');
+      for (var i = 0; i < 5; i++) {
+        final e = await konten.anmelden(
+          'erika',
+          'falsch falsch falsch',
+          geraet: '',
+          adresse: '198.51.100.7',
+        );
+        expect(e, isA<Abgewiesen>());
+        expect((e as Abgewiesen).warte, isNull);
+      }
+      final gesperrt = await konten.anmelden(
+        'erika',
+        'ein langes passwort',
+        geraet: '',
+        adresse: '198.51.100.7',
+      );
+      expect((gesperrt as Abgewiesen).warte, isNotNull);
+      expect(konten.gesperrt(konten.kontoNamens('erika')!), isTrue);
+      // Aus einem anderen Netz meldet der Inhaber sich an.
+      expect(
+        await konten.anmelden(
           'erika',
           'ein langes passwort',
           geraet: '',
-          adresse: '198.51.100.200',
+          adresse: '192.0.2.44',
+        ),
+        isA<Angemeldet>(),
+      );
+      jetzt = jetzt.add(const Duration(minutes: 1, seconds: 1));
+      expect(
+        await konten.anmelden(
+          'erika',
+          'ein langes passwort',
+          geraet: '',
+          adresse: '198.51.100.7',
+        ),
+        isA<Angemeldet>(),
+      );
+    });
+
+    test('IPv6 zählt je /64: eine neue Adresse im selben Netz ist ebenso '
+        'gesperrt (#530)', () async {
+      konten = dienst(totpPflicht: false);
+      await konten.legeAn('erika', 'ein langes passwort');
+      for (var i = 1; i <= 5; i++) {
+        await konten.anmelden(
+          'erika',
+          'falsch falsch falsch',
+          geraet: '',
+          adresse: '2001:db8:aa:bb::$i',
         );
-        expect((gesperrt as Abgewiesen).warte, isNotNull);
-        jetzt = jetzt.add(const Duration(minutes: 1, seconds: 1));
-        expect(
-          await konten.anmelden(
-            'erika',
-            'ein langes passwort',
-            geraet: '',
-            adresse: '198.51.100.200',
-          ),
-          isA<Angemeldet>(),
+      }
+      Future<Anmeldeergebnis> von(String a) => konten.anmelden(
+        'erika',
+        'ein langes passwort',
+        geraet: '',
+        adresse: a,
+      );
+      expect(
+        await von('2001:db8:aa:bb:1234:5678:9abc:def0'),
+        isA<Abgewiesen>().having((a) => a.warte, 'warte', isNotNull),
+      );
+      expect(await von('2001:db8:aa:bc::1'), isA<Angemeldet>());
+      expect(Bremse.netzVon('::ffff:192.0.2.9'), '192.0.2.9');
+      expect(Bremse.netzVon('2001:db8::1'), '2001:db8:0:0::/64');
+    });
+
+    test('über alle Netze erst nach 50 Fehlversuchen gesperrt – dann '
+        'überall, bis ein Erfolg ihn zurücksetzt (#530)', () async {
+      konten = dienst(totpPflicht: false);
+      await konten.legeAn('erika', 'ein langes passwort');
+      for (var i = 0; i < Bremse.sperreUeberallAb - 1; i++) {
+        await konten.anmelden(
+          'erika',
+          'falsch falsch falsch',
+          geraet: '',
+          adresse: '198.51.${i ~/ 200}.${i % 200}',
         );
-      },
-    );
+      }
+      expect(
+        await konten.anmelden(
+          'erika',
+          'ein langes passwort',
+          geraet: '',
+          adresse: '192.0.2.1',
+        ),
+        isA<Angemeldet>(),
+        reason: 'der Erfolg setzt den Zähler über alle Netze zurück',
+      );
+      for (var i = 0; i < Bremse.sperreUeberallAb; i++) {
+        await konten.anmelden(
+          'erika',
+          'falsch falsch falsch',
+          geraet: '',
+          adresse: '203.0.${i ~/ 200}.${i % 200}',
+        );
+      }
+      expect(
+        await konten.anmelden(
+          'erika',
+          'ein langes passwort',
+          geraet: '',
+          adresse: '192.0.2.1',
+        ),
+        isA<Abgewiesen>().having((a) => a.warte, 'warte', isNotNull),
+      );
+      konten.entsperre(konten.kontoNamens('erika')!.id);
+      expect(
+        await konten.anmelden(
+          'erika',
+          'ein langes passwort',
+          geraet: '',
+          adresse: '203.0.0.1',
+        ),
+        isA<Angemeldet>(),
+        reason: 'entsperren hebt auch die Sperre je Netz auf',
+      );
+    });
 
     test(
       'ein unbekannter Name verhält sich genauso – er verrät sich nicht',
@@ -317,7 +406,7 @@ void main() {
             'niemand',
             'irgendwas irgendwas',
             geraet: '',
-            adresse: '203.0.113.$i',
+            adresse: '203.0.113.9',
           );
           expect((e as Abgewiesen).warte, isNull);
         }
@@ -325,9 +414,16 @@ void main() {
           'niemand',
           'irgendwas irgendwas',
           geraet: '',
-          adresse: '203.0.113.200',
+          adresse: '203.0.113.9',
         );
         expect((danach as Abgewiesen).warte, isNotNull);
+        final anderswo = await konten.anmelden(
+          'niemand',
+          'irgendwas irgendwas',
+          geraet: '',
+          adresse: '192.0.2.200',
+        );
+        expect((anderswo as Abgewiesen).warte, isNull);
       },
     );
 
@@ -387,23 +483,156 @@ void main() {
       jetzt = jetzt.add(const Duration(seconds: 30));
       final code = Totp.code(erste.geheimnis, Totp.schritt(jetzt));
       expect(
-        await konten.aenderePasswort(
+        (await konten.aenderePasswort(
           id,
           'ein langes passwort',
           'neu neu neu neu',
-        ),
+          geraet: null,
+          adresse: '192.0.2.5',
+        )).ok,
         isFalse,
         reason: 'ohne Code',
       );
       expect(
-        await konten.aenderePasswort(
+        (await konten.aenderePasswort(
           id,
           'ein langes passwort',
           'neu neu neu neu',
           code: code,
-        ),
+          geraet: null,
+          adresse: '192.0.2.5',
+        )).ok,
         isTrue,
       );
+    });
+
+    group('Bestätigungen nach der Anmeldung (#530)', () {
+      late String id;
+      late Angemeldet sitzung;
+      setUp(() async {
+        konten = dienst(totpPflicht: false);
+        id = (await konten.legeAn('erika', 'ein langes passwort')).id;
+        sitzung = konten.meldeAn(id, 'Telefon', '198.51.100.7');
+      });
+
+      Future<Bestaetigung> aendere(
+        String alt, {
+        String adresse = '198.51.100.7',
+        String? geraet,
+      }) => konten.aenderePasswort(
+        id,
+        alt,
+        'ein neues langes passwort',
+        geraet: geraet ?? sitzung.geraet.id,
+        adresse: adresse,
+      );
+
+      test('ein gesperrtes Konto ändert sein Passwort nicht, auch mit dem '
+          'richtigen', () async {
+        for (var i = 0; i < 5; i++) {
+          await konten.anmelden(
+            'erika',
+            'falsch falsch falsch',
+            geraet: '',
+            adresse: '198.51.100.7',
+          );
+        }
+        final b = await aendere('ein langes passwort');
+        expect(b.ok, isFalse);
+        expect(b.warte, isNotNull);
+        // Die Sitzung selbst bleibt: Gesperrt heisst warten.
+        expect(konten.pruefeToken(sitzung.token, 'x'), isNotNull);
+        jetzt = jetzt.add(const Duration(minutes: 2));
+        expect((await aendere('ein langes passwort')).ok, isTrue);
+      });
+
+      test('Fehlversuche zählen in Sperre und Bremse; nach drei ist das '
+          'Gerät abgemeldet', () async {
+        final b1 = await aendere('falsch eins eins');
+        final b2 = await aendere('falsch zwei zwei');
+        expect([b1.ok, b1.abgemeldet, b2.abgemeldet], [false, false, false]);
+        final b3 = await aendere('falsch drei drei');
+        expect(b3.abgemeldet, isTrue);
+        expect(konten.pruefeToken(sitzung.token, 'x'), isNull);
+        // Zwei weitere Fehlversuche aus demselben Netz, über ein zweites
+        // Gerät: Jetzt ist das Konto dort gesperrt – auch die Anmeldung.
+        final zweites = konten.meldeAn(id, 'Rechner', '198.51.100.7');
+        await aendere('falsch vier vier', geraet: zweites.geraet.id);
+        await aendere('falsch fuenf fuenf', geraet: zweites.geraet.id);
+        expect(
+          await konten.anmelden(
+            'erika',
+            'ein langes passwort',
+            geraet: '',
+            adresse: '198.51.100.7',
+          ),
+          isA<Abgewiesen>().having((a) => a.warte, 'warte', isNotNull),
+        );
+      });
+
+      test('die Bremse je Netz gilt auch hier', () async {
+        for (var i = 0; i < 10; i++) {
+          konten.bremse.fehlschlag('203.0.113.50');
+        }
+        final b = await aendere('ein langes passwort', adresse: '203.0.113.50');
+        expect(b.warte, isNotNull);
+        expect(
+          (await aendere('ein langes passwort', adresse: '192.0.2.8')).ok,
+          isTrue,
+        );
+      });
+
+      test('das Konto löschen: gesperrt heisst warten, ein falscher Name '
+          'zählt nicht', () async {
+        for (var i = 0; i < 5; i++) {
+          await konten.anmelden(
+            'erika',
+            'falsch falsch falsch',
+            geraet: '',
+            adresse: '198.51.100.7',
+          );
+        }
+        final b = await konten.bestaetigeInhaber(
+          id,
+          passwort: 'ein langes passwort',
+          geraet: sitzung.geraet.id,
+          adresse: '198.51.100.7',
+        );
+        expect(b.warte, isNotNull);
+        expect(
+          (await konten.bestaetigeInhaber(
+            id,
+            passwort: 'ein langes passwort',
+            geraet: sitzung.geraet.id,
+            adresse: '192.0.2.9',
+          )).ok,
+          isTrue,
+        );
+      });
+
+      test('ein Passkey meldet an, auch wenn falsche Passwörter das Konto '
+          'gesperrt haben', () async {
+        for (var i = 0; i < Bremse.sperreUeberallAb; i++) {
+          await konten.anmelden(
+            'erika',
+            'falsch falsch falsch',
+            geraet: '',
+            adresse: '203.0.${i ~/ 200}.${i % 200}',
+          );
+        }
+        expect(konten.konto(id)!.gesperrtBis, isNotNull);
+        final e = await konten.meldeMitPasskeyAn(
+          () async => id,
+          geraet: 'Telefon',
+          adresse: '203.0.0.1',
+        );
+        expect(e, isA<Angemeldet>());
+        expect(
+          konten.konto(id)!.gesperrtBis,
+          isNull,
+          reason: 'der Erfolg hebt die Sperre auf',
+        );
+      });
     });
 
     test(
@@ -643,6 +872,63 @@ void main() {
         (await frag('GET', '/api/v1/konto', token: token)).statusCode,
         401,
       );
+    });
+
+    test('Passwort ändern und neue Codes: gesperrt 429 mit Retry-After, '
+        'nach drei Fehlversuchen abgemeldet (#530)', () async {
+      final token = await melde('erika');
+      Future<Response> aendern(String alt) => frag(
+        'POST',
+        '/api/v1/konto/passwort',
+        token: token,
+        json: {'alt': alt, 'neu': 'ein neues langes passwort', 'code': '1'},
+      );
+      expect((await aendern('falsch eins eins')).statusCode, 403);
+      // Ohne Passwort keine neuen Codes – auch nicht mit dem Code.
+      final ohne = await frag(
+        'POST',
+        '/api/v1/konto/wiederherstellungscodes',
+        token: token,
+        json: {'code': '123456'},
+      );
+      expect(ohne.statusCode, 400);
+      final codes = await frag(
+        'POST',
+        '/api/v1/konto/wiederherstellungscodes',
+        token: token,
+        json: {'passwort': 'falsch zwei zwei', 'code': '123456'},
+      );
+      expect(codes.statusCode, 403);
+      final dritter = await aendern('falsch drei drei');
+      expect(dritter.statusCode, 401);
+      expect((await jsonAus(dritter))['fehler'], 'nicht angemeldet');
+      expect(
+        (await frag('GET', '/api/v1/konto', token: token)).statusCode,
+        401,
+      );
+      // Zwei weitere – nun ist das Konto aus diesem Netz gesperrt.
+      final zweites = konten
+          .meldeAn(konten.kontoNamens('erika')!.id, 'Rechner', 'x')
+          .token;
+      for (var i = 0; i < 2; i++) {
+        await frag(
+          'POST',
+          '/api/v1/konto/passwort',
+          token: zweites,
+          json: {'alt': 'falsch $i $i $i', 'neu': 'ein neues langes passwort'},
+        );
+      }
+      final gesperrt = await frag(
+        'POST',
+        '/api/v1/konto/passwort',
+        token: zweites,
+        json: {
+          'alt': 'ein langes passwort',
+          'neu': 'ein neues langes passwort',
+        },
+      );
+      expect(gesperrt.statusCode, 429);
+      expect(int.parse(gesperrt.headers['retry-after']!), greaterThan(0));
     });
 
     test('falsches Passwort: 401, gebremst: 429 mit Retry-After', () async {

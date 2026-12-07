@@ -133,6 +133,37 @@ Response _json(Object? daten, {int status = 200, Duration? warte}) => Response(
   },
 );
 
+/// Die Antwort auf eine Bestätigung nach der Anmeldung (#530), die nicht
+/// gelang – wie bei der Anmeldung selbst: 429 mit `Retry-After`, wenn
+/// gebremst oder gesperrt; 401 wie ohne Anmeldung, wenn das Gerät nach zu
+/// vielen Fehlversuchen abgemeldet ist (die Apps zeigen dann die
+/// Anmeldung); sonst 403 mit [falsch]. `null`, wenn sie gelang.
+Response? antwortAufBestaetigung(Bestaetigung b, Map<String, Object?> falsch) {
+  if (b.ok) return null;
+  if (b.abgemeldet) {
+    return Response(
+      401,
+      body: jsonEncode({'fehler': 'nicht angemeldet', 'grund': 'fehlversuche'}),
+      headers: {
+        'content-type': 'application/json; charset=utf-8',
+        'cache-control': 'no-store',
+        'www-authenticate': 'Bearer',
+      },
+    );
+  }
+  if (b.warte case final warte?) {
+    return _json(
+      {
+        'fehler': 'Zu viele Fehlversuche – bitte später erneut versuchen',
+        'warte': warte.inSeconds + 1,
+      },
+      status: 429,
+      warte: warte,
+    );
+  }
+  return _json(falsch, status: 403);
+}
+
 Future<Map<String, Object?>?> _koerper(Request anfrage) async {
   try {
     final j = jsonDecode(await anfrage.readAsString());
@@ -292,35 +323,46 @@ class Anmeldungsapi {
       return _json({'fehler': 'alt und neu fehlen'}, status: 400);
     }
     try {
-      final ok = await konten.aenderePasswort(
+      final b = await konten.aenderePasswort(
         kontoVon(anfrage).id,
         alt,
         neu,
         code: code is String ? code : null,
-        behalteGeraet: geraetVon(anfrage).id,
+        geraet: geraetVon(anfrage).id,
+        adresse: absender.von(anfrage),
         andereAbmelden: k!['andereAbmelden'] == true,
       );
-      return ok
-          ? _json({'geaendert': true})
-          : _json({'fehler': 'Passwort oder Code stimmt nicht'}, status: 403);
+      return antwortAufBestaetigung(b, {
+            'fehler': 'Passwort oder Code stimmt nicht',
+          }) ??
+          _json({'geaendert': true});
     } on ArgumentError catch (f) {
       return _json({'fehler': '${f.message}'}, status: 400);
     }
   }
 
-  /// `{code}` → zehn neue Wiederherstellungscodes; die alten gelten nicht
-  /// mehr.
+  /// `{passwort, code}` → zehn neue Wiederherstellungscodes; die alten
+  /// gelten nicht mehr. Das Passwort braucht es, wenn das Konto eins hat
+  /// (#530).
   Future<Response> codes(Request anfrage) async {
     final k = await _koerper(anfrage);
-    final code = k?['code'];
+    final code = k?['code'], passwort = k?['passwort'];
     if (code is! String) return _json({'fehler': 'code fehlt'}, status: 400);
-    final neu = await konten.erneuereWiederherstellungscodes(
-      kontoVon(anfrage).id,
-      code,
+    final konto = kontoVon(anfrage);
+    if (konto.hatPasswort && passwort is! String) {
+      return _json({'fehler': 'passwort fehlt'}, status: 400);
+    }
+    final (b, neu) = await konten.erneuereWiederherstellungscodes(
+      konto.id,
+      passwort: passwort is String ? passwort : null,
+      code: code,
+      geraet: geraetVon(anfrage).id,
+      adresse: absender.von(anfrage),
     );
-    return neu == null
-        ? _json({'fehler': 'Code stimmt nicht'}, status: 403)
-        : _json({'wiederherstellungscodes': neu});
+    return antwortAufBestaetigung(b, {
+          'fehler': 'Passwort oder Code stimmt nicht',
+        }) ??
+        _json({'wiederherstellungscodes': neu});
   }
 
   Response geraete(Request anfrage) => _json({

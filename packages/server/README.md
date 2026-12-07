@@ -183,11 +183,22 @@ Gerät bekommt ein Token, das es bei jeder Anfrage als
 `Authorization: Bearer pv1_…` mitschickt; der Server hält davon nur den
 SHA-256. Ein Gerät, das 180 Tage nicht da war, ist abgemeldet.
 
-**Bremse:** Nach fünf Fehlversuchen in Folge ist ein Name eine Minute
-gesperrt, danach doppelt so lange bis höchstens eine Stunde – auch Namen,
-die es nicht gibt, damit die Sperre nichts verrät. Die Sperre gilt dem
-Konto, also auch für Passkey und OIDC. Eine Adresse mit zehn
-Fehlversuchen in 15 Minuten wird abgewiesen, bevor gerechnet wird.
+**Bremse:** Nach fünf Fehlversuchen in Folge aus einem Netz ist ein Name
+dort eine Minute gesperrt, danach doppelt so lange bis höchstens eine
+Stunde – auch Namen, die es nicht gibt, damit die Sperre nichts verrät. Aus
+anderen Netzen geht es weiter, der Inhaber kommt von dort aus hinein. Als
+ein Netz zählt eine
+IPv4-Adresse für sich und bei IPv6 das ganze /64. Erst nach 50
+Fehlversuchen in Folge, gleich aus welchen Netzen, gilt die Sperre
+überall; eine gelungene Anmeldung setzt diesen Zähler zurück. Die Sperre
+gilt für Passwort, Code und OIDC und ebenso nach der Anmeldung: beim
+Ändern des Passworts, bei neuen Wiederherstellungscodes (dafür braucht es
+Passwort und Code) und beim Löschen des Kontos. Wer dabei dreimal in Folge
+danebenliegt, dessen Gerät ist abgemeldet; jeder Fehlversuch steht im
+Protokoll. Ein Passkey meldet auch bei gesperrtem Konto an, denn die
+Sperre gehört zu Passwort und Code. Ein Netz mit zehn Fehlversuchen in 15 Minuten wird
+abgewiesen, bevor gerechnet wird. Hinter einem Reverse Proxy braucht all
+das `PV_PROXY` (siehe unten), sonst kommt jede Anfrage aus demselben Netz.
 
 ## Reverse Proxy und VPN
 
@@ -256,7 +267,8 @@ Ohne Einstellung: Wer angemeldet ist, legt unter Einstellungen → Konto
 einen Passkey an – im Browser, auf dem Telefon („Eigenes Konto“) oder am
 Rechner. Angemeldet wird dann mit „Mit Passkey anmelden“, ohne Passwort.
 Weil das Gerät dabei Gesicht, Fingerabdruck oder PIN prüft, folgt kein
-TOTP-Code, auch wenn TOTP Pflicht ist.
+TOTP-Code, auch wenn TOTP Pflicht ist. Aus demselben Grund gilt die Sperre
+nach falschen Passwörtern für den Passkey nicht.
 
 Ein Passkey gehört zu dem Hostnamen, unter dem er angelegt wurde, und
 geht nur über HTTPS (oder `localhost`). Wer den Server unter einer
@@ -790,7 +802,7 @@ Ohne Token gehen nur `zustand` und die Wege der Anmeldung.
 | `GET /konto` | Name, TOTP, Passwort ja/nein, übrige Wiederherstellungscodes, OIDC |
 | `POST /konto/loeschen` | `{passwort, code?}` (ohne Passwort: `{name}`) – das eigene Konto löschen |
 | `POST /konto/passwort` | `{alt, neu, code, andereAbmelden?}` |
-| `POST /konto/wiederherstellungscodes` | `{code}` → zehn neue |
+| `POST /konto/wiederherstellungscodes` | `{passwort, code}` → zehn neue |
 | `POST /konto/oidc` | `{rueckweg, pruefwert}` → `{adresse}` zum Verknüpfen |
 | `GET /geraete`, `DELETE /geraete/<id>` | angemeldete Geräte, eines abmelden |
 | `GET /konten`, `POST /konten` | Verwalter: alle Konten; `{name, passwort, verwalter?}` legt eines an |

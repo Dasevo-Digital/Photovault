@@ -166,7 +166,7 @@ Handler baueApi({
   final rechnen = Rechenapi(bibliotheken);
   final kammer = Fotokammerapi(bibliotheken, vollbilder);
   final darktableApi = Darktableapi(bibliotheken, dt);
-  final kontenapi = Kontenapi(konten, bibliotheken);
+  final kontenapi = Kontenapi(konten, bibliotheken, von);
   Future<Kontobereich> bereich(Request r) => bibliotheken.fuer(kontoVon(r).id);
 
   /// Bei vollem Speicher keine neuen Daten (siehe [Speicherwaechter]).

@@ -307,14 +307,15 @@ void main() {
 
   test('ein gesperrtes Konto bleibt auch über OIDC zu (#402)', () async {
     await verknuepfe('nutzer-17');
-    // Fünf falsche Passwörter von verschiedenen Adressen: Das sperrt das
-    // Konto selbst, nicht nur eine Adresse.
+    // Fünf falsche Passwörter aus dem Netz, aus dem gleich auch OIDC kommt:
+    // Die Sperre gilt dem Konto in diesem Netz, nicht einem Weg hinein
+    // (#530: je Konto und Netz).
     for (var i = 0; i < 5; i++) {
       await konten.anmelden(
         'erika',
         'falsch $i',
         geraet: 'Rechner',
-        adresse: 'a$i',
+        adresse: 'unbekannt',
       );
     }
     expect(
@@ -322,7 +323,7 @@ void main() {
         'erika',
         'ein langes passwort',
         geraet: 'Rechner',
-        adresse: 'b',
+        adresse: 'unbekannt',
       ),
       isA<Abgewiesen>().having((a) => a.warte, 'warte', isNotNull),
       reason: 'das Passwort ist jetzt auch richtig gesperrt',
