@@ -75,6 +75,13 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="3.81.0" date="2026-12-07">
+      <description>
+        <p>New: album folders with album descriptions and a manual order of photos; your own named places with privacy zones, whose photos leave the library without location (export, sharing, share links, shared albums); recognising pets with a new optional model (YOLOX-S and DINOv2, Apache-2.0); editing videos (rotate, mute, crop, speed, stabilise) and creating long exposures or bounces from Live Photos; automatic masks for subject, sky, background and people; copying the AI description into your own description; author and copyright from import into XMP and export; a filtered map from search, album or person.</p>
+        <p>Server: API keys with limited rights, account lockout per network, server data included in backups, sturdier uploads and shutdown, a health endpoint with notifications, and videos on the TV via Google Cast or AirPlay from the browser. XMP sidecars of other programs (darktable, Lightroom) are now merged instead of overwritten. Many parts are faster, among them format stacks, import, sorting and the map.</p>
+        <p>Library format 105 and server format 16: desktop apps 3.81, the mobile app from 1.1.0 and the server 3.81 only work together.</p>
+      </description>
+    </release>
     <release version="3.80.0" date="2026-12-04">
       <description>
         <p>The desktop app can now delete your account on your own Photo Vault server (Settings → Server → My account → Delete account). The server removes the account at once and deletes its library after 30 days; the copy on this computer stays as a local library, as after disconnecting.</p>
