@@ -1,13 +1,12 @@
 import 'dart:io';
-import 'dart:isolate';
 import 'dart:typed_data';
 
-import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:drift/drift.dart' show BooleanExpressionOperators, Value;
 import 'package:kern/db/database.dart';
 import 'package:kern/services/import_service.dart';
 import 'package:kern/services/jpeg_angaben.dart';
+import 'package:kern/services/pruefsumme.dart';
 import 'package:kern/services/storage_paths.dart';
 import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
@@ -499,17 +498,11 @@ Future<T> _mitDatei<T>(
       await datei.writeAsBytes(ablage.jpeg!, flush: true);
     }
     await datei.setLastModified(original.fileCreatedAt);
-    return await arbeit(datei, await _pruefsumme(datei.path));
+    return await arbeit(datei, await pruefsummeDerDatei(datei.path));
   } finally {
     await ordner.delete(recursive: true);
   }
 }
-
-/// SHA-256 der Datei [pfad], gerechnet in einem eigenen Isolat. Eine eigene
-/// Funktion, damit der Abschluss nichts weiter mitnimmt als den Pfad.
-Future<String> _pruefsumme(String pfad) => Isolate.run(
-  () async => (await sha256.bind(File(pfad).openRead()).first).toString(),
-);
 
 /// Die Aufnahme mit genau dieser Prüfsumme, falls es sie gibt und sie nicht
 /// gesperrt ist. Liegt sie im Papierkorb, kommt sie zurück: Wer dasselbe

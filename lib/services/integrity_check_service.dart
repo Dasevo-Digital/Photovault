@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:crypto/crypto.dart';
+import 'package:kern/services/pruefsumme.dart';
 import 'package:path/path.dart' as p;
 
 import 'vault_crypto.dart';
@@ -275,8 +275,7 @@ Future<IntegrityCheckReport> runIntegrityCheck(
           );
         }
       } else if (params.verifyChecksums) {
-        final actual = (await sha256.bind(originalFile.openRead()).first)
-            .toString();
+        final actual = await pruefsummeHier(originalFile.path);
         if (actual != asset.checksum) {
           checksumMismatches.add(
             ChecksumMismatchIssue(
@@ -310,8 +309,7 @@ Future<IntegrityCheckReport> runIntegrityCheck(
             ? !await VaultCrypto.hasValidEncryptedHeader(f)
             : params.verifyChecksums &&
                   v.sha256.isNotEmpty &&
-                  (await sha256.bind(f.openRead()).first).toString() !=
-                      v.sha256)) {
+                  await pruefsummeHier(f.path) != v.sha256)) {
       missingFiles.add(
         MissingFileIssue(
           ownerId: v.assetId,

@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:crypto/crypto.dart';
 import 'package:cryptography/cryptography.dart';
+import 'package:kern/services/pruefsumme.dart';
 import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
 
@@ -194,8 +194,7 @@ class BackupPruefdienst {
             final zuPruefen = istVerschluesselt
                 ? await _entschluessleKurz(datei, schluessel, temp, erledigt)
                 : datei;
-            final erhalten = (await sha256.bind(zuPruefen.openRead()).first)
-                .toString();
+            final erhalten = await pruefsummeDerDatei(zuPruefen.path);
             if (erhalten == checksum) {
               gueltig++;
             } else {
@@ -280,8 +279,7 @@ class BackupPruefdienst {
         continue;
       }
       try {
-        final checksum = (await sha256.bind(eintrag.openRead()).first)
-            .toString();
+        final checksum = await pruefsummeDerDatei(eintrag.path);
         ergebnis.putIfAbsent(checksum, () => eintrag);
       } catch (_) {
         // Nicht lesbare Dateien können keinem Manifest-Eintrag genügen.

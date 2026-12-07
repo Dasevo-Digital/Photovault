@@ -74,6 +74,21 @@ extension AufnahmenAbfragen on AppDatabase {
     return row != null;
   }
 
+  /// Ob eine Aufnahme mit genau [bytes] Bytes in der Bibliothek liegt –
+  /// oder eine, deren Grösse nicht bekannt ist (0, aus der Zeit vor der
+  /// Spalte). Nur wenn ja, kann eine Datei dieser Grösse eine Dublette
+  /// sein; der Import hasht sie dann vor dem Kopieren (#536).
+  ///
+  /// Die beiden `IN (0, 1)` schränken nichts ein, öffnen aber den Index
+  /// der Reihenfolge nach Grösse (`idx_assets_sortierung_groesse`), der mit
+  /// diesen Spalten beginnt: acht Sprünge statt eines Durchlaufs.
+  Future<bool> groesseVorhanden(int bytes) async => (await customSelect(
+    'SELECT 1 FROM assets WHERE is_trashed IN (0, 1) '
+    'AND is_locked IN (0, 1) AND file_size_bytes IN (?, 0) LIMIT 1',
+    variables: [Variable<int>(bytes)],
+    readsFrom: {assets},
+  ).get()).isNotEmpty;
+
   /// "Eigenständig sichtbar" in Timeline/Kalender/Karte/Alben/Suche & Co.:
   /// weder das Video-Gegenstück eines Live-Photo-Paares (bleibt nur über das
   /// verknüpfte Foto sichtbar, siehe LivePhotoView) noch ein

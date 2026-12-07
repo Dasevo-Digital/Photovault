@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:crypto/crypto.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
@@ -10,13 +11,18 @@ import 'package:kern/services/storage_paths.dart';
 import 'package:kern/services/bildwerkzeuge.dart';
 import 'package:kern/services/raw_identify_parser.dart';
 import 'package:kern/services/vault_crypto.dart';
+import 'package:path/path.dart' as p;
 
+/// Tauscht die Quelle aus, während der Import ihre Angaben liest.
 class _WechselndeQuelle extends KeineBildwerkzeuge {
-  _WechselndeQuelle(this.neueBytes);
+  _WechselndeQuelle(this.quelle, this.neueBytes);
+  final File quelle;
   final List<int> neueBytes;
+  File? gelesen;
   @override
   Future<Aufnahmedaten> readCameraMetadata(File file) async {
-    await file.writeAsBytes(neueBytes);
+    gelesen = file;
+    await quelle.writeAsBytes(neueBytes);
     return Aufnahmedaten.leer;
   }
 }
@@ -53,16 +59,26 @@ void main() {
     () async {
       final a = bild(20), b = bild(210);
       final file = File('${temp.path}/wechsel.cr2')..writeAsBytesSync(a);
-      final imp = ImportService(db, paths, bildwerkzeuge: _WechselndeQuelle(b));
+      final wechsel = _WechselndeQuelle(file, b);
+      final imp = ImportService(db, paths, bildwerkzeuge: wechsel);
       final r = await imp.importFile(file.path);
-      expect(r.outcome, ImportOutcome.failed);
-      expect(await db.select(db.assets).get(), isEmpty);
+      // Bis #536 hashte der Import die Quelle vorher und die Kopie nachher
+      // und scheiterte, wenn beide nicht passten. Seither kopiert er
+      // zuerst und liest die Angaben aus der Kopie: Was danach mit der
+      // Quelle geschieht, erreicht die Bibliothek nicht mehr.
+      expect(r.outcome, ImportOutcome.imported, reason: '${r.error}');
+      expect(p.equals(wechsel.gelesen!.path, file.path), isFalse);
+      final aufnahme = (await db.select(db.assets).get()).single;
+      final abgelegt = paths.absolute(aufnahme.relativePath);
+      expect(abgelegt.readAsBytesSync(), orderedEquals(a));
+      expect(aufnahme.checksum, sha256.convert(a).toString());
       expect(
         await paths.originalsDir
             .list(recursive: true)
             .where((e) => e is File)
+            .map((e) => e.path)
             .toList(),
-        isEmpty,
+        [abgelegt.path],
       );
     },
   );

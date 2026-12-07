@@ -1,7 +1,6 @@
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:crypto/crypto.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
@@ -9,6 +8,7 @@ import 'package:uuid/uuid.dart';
 import '../db/database.dart';
 import 'bildnachlauf.dart' show naechsterZusatz;
 import 'import_service.dart';
+import 'pruefsumme.dart';
 import 'storage_paths.dart';
 
 /// Was [speichereBearbeitung] getan hat.
@@ -62,7 +62,7 @@ Future<Bearbeitungsergebnis> speichereBearbeitung({
     throw StateError('pv_referenzen_uebernehmen');
   }
   final import = importe ?? ImportService(db, paths);
-  final pruefsumme = sha256.convert(jpeg).toString();
+  final pruefsumme = await pruefsummeDerBytes(jpeg);
   final altRelativ = asset.relativePath;
   final neuRelativ = paths.originalRelativePath(
     asset.fileCreatedAt,

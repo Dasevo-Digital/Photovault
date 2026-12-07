@@ -199,9 +199,9 @@ extension BackupWiederherstellungsprobe on BackupService {
         final erwartet = (foto['tags'] as List? ?? const [])
             .cast<String>()
             .toSet();
-        final bytesHash =
-            (await sha256.bind(pfade.absolute(a.relativePath).openRead()).first)
-                .toString();
+        final bytesHash = await pruefsummeDerDatei(
+          pfade.absolute(a.relativePath).path,
+        );
         if (bytesHash != foto['checksum'] ||
             a.originalFileName !=
                 p.basename(foto['originalFileName'] as String) ||
@@ -327,8 +327,7 @@ extension BackupWiederherstellungsprobe on BackupService {
             schluessel,
             erwartetePruefsumme: hash,
           );
-        } else if ((await sha256.bind(datei.openRead()).first).toString() !=
-            hash) {
+        } else if (await pruefsummeDerDatei(datei.path) != hash) {
           kaputt.add((pruefsumme: hash, name: name));
         }
       } on FileSystemException {

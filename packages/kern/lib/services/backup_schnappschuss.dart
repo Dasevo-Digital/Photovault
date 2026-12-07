@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:io';
-import 'package:crypto/crypto.dart';
 import 'package:cryptography/cryptography.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
@@ -8,14 +7,14 @@ import 'package:uuid/uuid.dart';
 import '../db/database.dart' show Tagquelle;
 import 'backup_manifest.dart';
 import 'backup_modelle.dart';
+import 'pruefsumme.dart';
 import 'vault_crypto.dart';
 
 /// Zugriff auf archivierte Stände und deren Beilagen, unabhängig von der
 /// geöffneten Bibliothek und vom Ablauf einer Wiederherstellung.
 class BackupSchnappschussSpeicher {
   static const _uuid = Uuid();
-  static Future<String> _hash(File f) async =>
-      (await sha256.bind(f.openRead()).first).toString();
+  static Future<String> _hash(File f) => pruefsummeDerDatei(f.path);
 
   Future<File> waehle(String wurzel, String? ausgewaehlt) async {
     if (ausgewaehlt == null) return File(p.join(wurzel, 'library.sqlite.enc'));

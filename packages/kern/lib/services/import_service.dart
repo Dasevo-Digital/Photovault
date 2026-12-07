@@ -3,7 +3,6 @@ import 'package:sqlite3/sqlite3.dart' show SqliteException;
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:crypto/crypto.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:exif/exif.dart';
 import '../berechne.dart';
@@ -19,6 +18,7 @@ import 'exif_camera.dart';
 import 'exif_gps.dart';
 import 'gleiche_aufnahme.dart';
 import 'namensdatum.dart';
+import 'pruefsumme.dart';
 import 'bildwerkzeuge.dart';
 import 'dateikopf.dart';
 import 'jpeg_ohne_angaben.dart';
@@ -383,25 +383,105 @@ class ImportService {
           erwarteteAngaben?.istBild ??
           (istBildNachName || bildformatDesInhalts != null);
 
-      // Prüfsumme immer streamend. Auch ein Foto kann ein 300-MB-TIFF oder
-      // Panorama sein; es für den Hash komplett im Dart-Heap zu halten ist
-      // unnötig. EXIF wird unten ebenfalls über den dateibasierten Leser
-      // geholt, und die Dekodierung begrenzt ihren eigenen Lebenszyklus.
-      final checksum = (await sha256.bind(sourceFile.openRead()).first)
-          .toString();
-
-      if (erwartetePruefsumme != null && checksum != erwartetePruefsumme) {
-        throw const FormatException('pv_import_quelle_geaendert');
-      }
-      pruefsumme = checksum;
-      if (await _db.checksumExists(checksum)) {
-        return ImportResult(filePath, ImportOutcome.duplicateSkipped);
+      // **Einmal hashen statt zweimal** (#536). Bisher: die Quelle hashen,
+      // nach Dubletten fragen, kopieren und die Kopie ein zweites Mal ganz
+      // lesen und hashen – denn in die Bibliothek darf nur, was geprüft
+      // ist, auch wenn die Quelle dazwischen ausgetauscht wurde
+      // (`pv_import_quelle_geaendert`). Jetzt rechnet das Kopieren die
+      // Prüfsumme der geschriebenen Bytes mit ([kopiereMitPruefsumme]);
+      // das gibt dieselbe Gewissheit ohne zweites Lesen.
+      //
+      // Vorher gehasht wird nur noch, wo die Dublettenfrage es braucht –
+      // sie muss VOR dem Kopieren beantwortet sein, sonst kopierte eine fast
+      // schon eingelesene Speicherkarte jede Dublette erst in die
+      // Bibliothek:
+      // * Ist die Prüfsumme angesagt (Importplan, Server, Sicherung), fragt
+      //   sie selbst nach Dubletten; die Datei wird nur gelesen, wenn es
+      //   eine gibt, um die Ansage zu bestätigen.
+      // * Sonst schliesst die Grösse aus: Liegt keine Aufnahme mit genau
+      //   so vielen Bytes in der Bibliothek, kann es keine Dublette sein.
+      // * Eine Referenz bleibt, wo sie ist, und wird wie bisher vorher
+      //   und nachher gelesen.
+      // Alles in eigenen Isolaten: Am Rechner war es bis hierher die
+      // Oberfläche, die rechnete.
+      //
+      // Der zweite Durchgang schützte auch die Angaben: Datum, Kamera und
+      // Ort kamen aus der Quelle, und hätte die sich nach dem ersten Hash
+      // geändert, wäre der Import gescheitert. Ohne ihn liest der Import
+      // die Angaben deshalb aus der fertigen Kopie (siehe `zwischen`
+      // unten) – so stammen Bytes, Prüfsumme und Angaben aus demselben
+      // Stand, gleich was danach mit der Quelle geschieht.
+      String? checksum;
+      final vorherHashen =
+          referenzPfad != null ||
+          (erwartetePruefsumme == null
+              ? await _db.groesseVorhanden(await sourceFile.length())
+              : await _db.checksumExists(erwartetePruefsumme));
+      if (vorherHashen) {
+        checksum = await pruefsummeDerDatei(sourceFile.path);
+        if (erwartetePruefsumme != null && checksum != erwartetePruefsumme) {
+          throw const FormatException('pv_import_quelle_geaendert');
+        }
+        pruefsumme = checksum;
+        if (await _db.checksumExists(checksum)) {
+          return ImportResult(filePath, ImportOutcome.duplicateSkipped);
+        }
       }
 
       final assetId = _uuid.v4();
       unvollstaendigeAssetId = assetId;
+
+      /// Legt die Quelle als [ziel] ab und prüft, was geschrieben wurde.
+      /// `true`, wenn es sich erst dabei als Dublette zeigte.
+      Future<bool> kopiere(File ziel) async {
+        unvollstaendigesOriginal = ziel;
+        await ziel.parent.create(recursive: true);
+        final geschrieben = await kopiereMitPruefsumme(
+          sourceFile.path,
+          ziel.path,
+        );
+        // Die Dateizeit geht mit, wie bisher bei `File.copy` am Mac. Ein
+        // Laufwerk, das sie nicht setzen lässt, kostet nur sie, nicht den
+        // Import – auch `File.copy` schwieg dazu.
+        try {
+          await ziel.setLastModified(await sourceFile.lastModified());
+        } on FileSystemException {
+          // Siehe oben.
+        }
+        if (geschrieben != (checksum ?? erwartetePruefsumme ?? geschrieben)) {
+          throw const FormatException('pv_import_quelle_geaendert');
+        }
+        if (checksum != null) return false;
+        checksum = pruefsumme = geschrieben;
+        // Ohne angesagte Prüfsumme hat bisher nur die Grösse gefragt. Eine
+        // Dublette mit veralteter Grösse in der Datenbank fällt erst hier
+        // auf – dann eben nach dem Kopieren.
+        return erwartetePruefsumme == null &&
+            await _db.checksumExists(geschrieben);
+      }
+
+      // Ohne angesagte Angaben steht das Datum – und mit ihm der Ordner
+      // unter `originals/` – erst nach dem Lesen fest. Die Kopie entsteht
+      // deshalb zuerst unter einem Zwischennamen und zieht danach um; ein
+      // Umbenennen im selben Ordnerbaum kopiert nichts.
+      File? zwischen;
+      if (referenzPfad == null && erwarteteAngaben == null) {
+        zwischen = File(
+          p.join(_paths.originalsDir.path, '$assetId.pv-import$ext'),
+        );
+        if (await kopiere(zwischen)) {
+          await _raeumeImportresteAuf(assetId, zwischen);
+          unvollstaendigeAssetId = null;
+          return ImportResult(filePath, ImportOutcome.duplicateSkipped);
+        }
+      }
       final vorab = erwarteteAngaben == null
-          ? await _leseImportAngaben(sourceFile, ext, isImage)
+          ? await _leseImportAngaben(
+              zwischen ?? sourceFile,
+              ext,
+              isImage,
+              name: p.basename(filePath),
+            )
           : null;
       final fileCreatedAt = erwarteteAngaben?.datum ?? vorab!.datum;
       final geschaetzt = erwarteteAngaben?.datumGeschaetzt ?? vorab!.geschaetzt;
@@ -428,17 +508,23 @@ class ImportService {
       final targetFile = referenzPfad == null
           ? _paths.absolute(relativePath)
           : sourceFile;
-      if (referenzPfad == null) {
-        unvollstaendigesOriginal = targetFile;
+      if (zwischen != null) {
         await targetFile.parent.create(recursive: true);
-        await sourceFile.copy(targetFile.path);
-      }
-      final int fileSizeBytes;
-      fileSizeBytes = await targetFile.length();
-      if ((await sha256.bind(targetFile.openRead()).first).toString() !=
-          checksum) {
+        await zwischen.rename(targetFile.path);
+        unvollstaendigesOriginal = targetFile;
+      } else if (referenzPfad == null) {
+        if (await kopiere(targetFile)) {
+          await _raeumeImportresteAuf(assetId, targetFile);
+          unvollstaendigeAssetId = null;
+          return ImportResult(filePath, ImportOutcome.duplicateSkipped);
+        }
+      } else if (await pruefsummeDerDatei(targetFile.path) != checksum) {
         throw const FormatException('pv_import_quelle_geaendert');
       }
+      // Steht jetzt fest – vorher gehasht oder beim Kopieren mitgerechnet.
+      final summe = checksum!;
+      final int fileSizeBytes;
+      fileSizeBytes = await targetFile.length();
 
       // Bestätigte Importe lesen Metadaten nur aus der bereits kopierten,
       // gehashten Datei. Eine zwischenzeitlich ausgetauschte Quelle darf
@@ -502,7 +588,7 @@ class ImportService {
             id: assetId,
             originalFileName: p.basename(filePath),
             relativePath: relativePath,
-            checksum: checksum,
+            checksum: summe,
             type: isImage ? 'IMAGE' : 'VIDEO',
             dateiformat: Value(dateiformat),
             fileCreatedAt: fileCreatedAt,
@@ -547,9 +633,10 @@ class ImportService {
       // und der Erweiterung, die neue Fotos im Hintergrund schickt): Zwischen
       // der Prüfung oben und der Datenbankzeile war sie noch nicht da. Das
       // ist eine Dublette, kein Fehler.
-      if (pruefsumme != null &&
+      final bekannt = pruefsumme;
+      if (bekannt != null &&
           !datenbankEintragGespeichert &&
-          await _db.checksumExists(pruefsumme)) {
+          await _db.checksumExists(bekannt)) {
         return ImportResult(filePath, ImportOutcome.duplicateSkipped);
       }
       return ImportResult(
@@ -564,6 +651,9 @@ class ImportService {
     }
   }
 
+  /// Datum, EXIF- und Videoangaben aus [sourceFile]. [name] ist der Name,
+  /// unter dem die Datei kam, falls [sourceFile] schon die Kopie unter
+  /// einem Zwischennamen ist (#536) – aus ihm liest [namensdatumAus].
   Future<
     ({
       _ExifMetadata exif,
@@ -572,7 +662,12 @@ class ImportService {
       bool geschaetzt,
     })
   >
-  _leseImportAngaben(File sourceFile, String ext, bool isImage) async {
+  _leseImportAngaben(
+    File sourceFile,
+    String ext,
+    bool isImage, {
+    String? name,
+  }) async {
     final exifMeta = isImage
         ? await _readExifMetadata(sourceFile, ext)
         : const _ExifMetadata(null, null, CameraInfo());
@@ -605,7 +700,7 @@ class ImportService {
     // Uhrzeit, ist das Datum belegt; nennt er nur den Tag, bleibt es
     // geschätzt.
     final ausDemNamen = gemessenesDatum == null
-        ? namensdatumAus(p.basename(sourceFile.path))
+        ? namensdatumAus(name ?? p.basename(sourceFile.path))
         : null;
     final fileCreatedAt =
         gemessenesDatum ??
@@ -641,8 +736,7 @@ class ImportService {
     final istBild =
         _imageExtensions.contains(ext) ||
         await inhaltskennung(datei, null) != null;
-    final checksum =
-        pruefsumme ?? (await sha256.bind(datei.openRead()).first).toString();
+    final checksum = pruefsumme ?? await pruefsummeDerDatei(filePath);
     final a = await _leseImportAngaben(datei, ext, istBild);
     final nach = await datei.stat();
     if (vor.size != nach.size ||

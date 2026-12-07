@@ -6,7 +6,6 @@ library;
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:crypto/crypto.dart' show sha256;
 import 'package:drift/drift.dart' show Value;
 import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
@@ -14,6 +13,7 @@ import 'package:uuid/uuid.dart';
 import '../../db/database.dart';
 import '../import_service.dart';
 import '../jpeg_angaben.dart';
+import '../pruefsumme.dart';
 import '../storage_paths.dart';
 import '../tresorreihe.dart';
 import 'zusammenfuegen.dart';
@@ -167,7 +167,7 @@ Future<Fuegeablage?> legeZusammengefuegtesAmServerAb({
   final ablage = await _mitDatei(bytes, frisch, art, (datei) async {
     final kopf = await hochladen(datei, {
       'filename': p.basename(datei.path),
-      'sha256': sha256.convert(bytes).toString(),
+      'sha256': await pruefsummeDerBytes(bytes),
       // Der Server setzt damit die Dateizeit; ohne EXIF-Zeit (bei einer
       // Kalenderdatierung) wird sie dort zur Aufnahmezeit.
       'geaendert': '${leit.fileCreatedAt.millisecondsSinceEpoch}',
@@ -253,7 +253,7 @@ Future<T> _mitDatei<T>(
 /// [Fuegegrund.ergebnisGesperrt]; ist sie (verbunden) noch nicht da, mit
 /// [Fuegegrund.nichtAngekommen].
 Future<Fuegeablage> _vorhandenes(AppDatabase db, Uint8List bytes) async {
-  final summe = sha256.convert(bytes).toString();
+  final summe = await pruefsummeDerBytes(bytes);
   final treffer = await (db.select(
     db.assets,
   )..where((t) => t.checksum.equals(summe))).get();

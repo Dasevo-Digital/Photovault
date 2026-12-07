@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:cryptography/cryptography.dart';
-import 'package:crypto/crypto.dart' show Digest, sha256;
 import 'package:drift/native.dart';
 import 'package:meta/meta.dart';
 import 'package:path/path.dart' as p;
@@ -13,6 +12,7 @@ import '../berechne.dart';
 import '../db/database.dart';
 import '../protokoll.dart';
 import 'import_service.dart';
+import 'pruefsumme.dart';
 import 'storage_paths.dart';
 import 'vault_crypto.dart';
 import 'xmp_writer.dart';
@@ -209,34 +209,23 @@ class BackupService {
   /// Passt die Quelle nicht zur Prüfsumme, bleibt die Kopie, und der Lauf
   /// meldet die Datei als Fehler.
   static Future<bool> _quelleStimmt(AssetData asset, File quelle) async =>
-      (await sha256.bind(quelle.openRead()).first).toString() == asset.checksum;
+      await pruefsummeDerDatei(quelle.path) == asset.checksum;
 
   /// Kopiert [quelle] nach [ziel] und rechnet dabei ihre Prüfsumme mit
-  /// (#493), ohne die Datei ein zweites Mal zu lesen. Passt sie nicht zu
-  /// [pruefsumme], wirft es wie [VaultCrypto.encryptFile].
+  /// (#493), ohne die Datei ein zweites Mal zu lesen – seit #536 in einem
+  /// eigenen Isolat. Passt sie nicht zu [pruefsumme], wirft es wie
+  /// [VaultCrypto.encryptFile].
   static Future<void> _kopiereGeprueft(
     File quelle,
     File ziel,
     String pruefsumme,
   ) async {
-    String? ist;
-    final hash = sha256.startChunkedConversion(
-      ChunkedConversionSink<Digest>.withCallback(
-        (werte) => ist = werte.single.toString(),
-      ),
+    final geschrieben = await kopiereMitPruefsumme(
+      quelle.path,
+      ziel.path,
+      festschreiben: true,
     );
-    final ausgabe = await ziel.open(mode: FileMode.write);
-    try {
-      await for (final block in quelle.openRead()) {
-        hash.add(block);
-        await ausgabe.writeFrom(block);
-      }
-      await ausgabe.flush();
-    } finally {
-      await ausgabe.close();
-    }
-    hash.close();
-    if (ist != pruefsumme) {
+    if (geschrieben != pruefsumme) {
       throw const FormatException('pv_vault_quellpruefsumme');
     }
   }
@@ -281,7 +270,7 @@ class BackupService {
   /// jede andere.
   Future<void> _bewahreVeraltete(File ziel) async {
     if (!await ziel.exists()) return;
-    final summe = (await sha256.bind(ziel.openRead()).first).toString();
+    final summe = await pruefsummeDerDatei(ziel.path);
     if (await _db.checksumExists(summe)) return;
     final beiseite = File(
       '${p.withoutExtension(ziel.path)}.vorher-${summe.substring(0, 12)}'
