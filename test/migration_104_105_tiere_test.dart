@@ -20,10 +20,13 @@ void main() {
 
   /// Die Spalten einer Tabelle im abgelegten Stand 105.
   Set<String> spaltenImStand(String tabelle) {
-    final stand = jsonDecode(
-      File('packages/kern/drift_schemas/default/drift_schema_v105.json')
-          .readAsStringSync(),
-    ) as Map<String, Object?>;
+    final stand =
+        jsonDecode(
+              File(
+                'packages/kern/drift_schemas/default/drift_schema_v105.json',
+              ).readAsStringSync(),
+            )
+            as Map<String, Object?>;
     for (final e in (stand['entities']! as List).cast<Map>()) {
       final daten = (e['data'] as Map).cast<String, Object?>();
       if (daten['name'] != tabelle) continue;

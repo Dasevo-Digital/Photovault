@@ -186,10 +186,14 @@ void main() {
       'gedreht und stumm',
     );
 
-    final unveraendert = await export.exportAsset(a, ziel.path);
+    // Eigener Ordner: Der erste Export hat neben `Ausflug.mp4` auch
+    // `Ausflug.xmp` belegt, und seit #532 hält der Export den Namen der
+    // Beilage frei – im selben Ordner hieße das Original `Ausflug (1).mov`.
+    final zweitesZiel = Directory(p.join(ziel.path, 'original'))..createSync();
+    final unveraendert = await export.exportAsset(a, zweitesZiel.path);
     expect(unveraendert, 'Ausflug.mov');
     expect(
-      File(p.join(ziel.path, unveraendert)).readAsStringSync(),
+      File(p.join(zweitesZiel.path, unveraendert)).readAsStringSync(),
       original.readAsStringSync(),
     );
   });
