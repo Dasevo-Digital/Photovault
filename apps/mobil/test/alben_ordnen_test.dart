@@ -15,6 +15,8 @@ import 'package:photo_vault_mobil/seiten/alben.dart';
 import 'package:photo_vault_mobil/seiten/albumreihenfolge.dart';
 import 'package:photo_vault_mobil/sitzung.dart';
 
+import 'hilfen/kopie.dart';
+
 Widget _app(Widget home) => MaterialApp(
   locale: const Locale('de'),
   localizationsDelegates: AppTexte.localizationsDelegates,
@@ -29,7 +31,7 @@ Future<(Sitzung, AppDatabase, List<Befehl<Object?>>)> _sitzung(
 ) async {
   final ordner = Directory.systemTemp.createTempSync('pv_alben_ordnen_');
   addTearDown(() => ordner.deleteSync(recursive: true));
-  final db = AppDatabase(NativeDatabase.memory());
+  final db = testkopie();
   addTearDown(db.close);
   await tester.runAsync(() async {
     for (final (i, id) in ['f1', 'f2', 'f3'].indexed) {

@@ -5,7 +5,6 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:drift/drift.dart' show Value;
-import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -17,10 +16,13 @@ import 'package:kern/db/database.dart';
 import 'package:kern/db/rasterzeile.dart';
 import 'package:kern/services/storage_paths.dart';
 import 'package:photo_vault_mobil/l10n/app_localizations.dart';
+import 'package:photo_vault_mobil/seiten/als_jpeg.dart' show teilordnerWurzel;
 import 'package:photo_vault_mobil/seiten/auswahl.dart';
 import 'package:photo_vault_mobil/seiten/betrachter.dart';
 import 'package:photo_vault_mobil/seiten/weitergabe.dart';
 import 'package:photo_vault_mobil/sitzung.dart';
+
+import 'hilfen/kopie.dart';
 
 /// Zuhause bei 54°19' N, 10°7' E – die Privatzone.
 const _zuhause = (breite: 54 + 19 / 60, laenge: 10 + 7 / 60);
@@ -75,7 +77,11 @@ void main() {
   Future<void> aufbauen(WidgetTester tester, {bool zone = true}) async {
     ordner = Directory.systemTemp.createTempSync('pv_privatzone_');
     addTearDown(() => ordner.deleteSync(recursive: true));
-    db = AppDatabase(NativeDatabase.memory());
+    // Die Kopien ohne Ort in einem eigenen Ordner – den räumt kein anderer
+    // Test weg, der gleichzeitig eine Sitzung startet.
+    teilordnerWurzel = Directory('${ordner.path}/temp')..createSync();
+    addTearDown(() => teilordnerWurzel = null);
+    db = testkopie();
     addTearDown(db.close);
     abgerufen = [];
     originale = {
@@ -170,14 +176,16 @@ void main() {
     addTearDown(() => teileDateien = vorher);
   }
 
-  /// Lässt echte Ein- und Ausgabe laufen, bis [da] gilt. [ruhig]: danach
-  /// warten, bis nichts mehr läuft – nicht beim Video, das lädt weiter.
+  /// Lässt echte Ein- und Ausgabe laufen, bis [da] gilt (höchstens etwa
+  /// zehn Sekunden – im vollen Testlauf ist die Platte langsamer). [ruhig]:
+  /// danach warten, bis nichts mehr läuft – nicht beim Video, das lädt
+  /// weiter.
   Future<void> bis(
     WidgetTester tester,
     bool Function() da, {
     bool ruhig = true,
   }) async {
-    for (var i = 0; i < 150 && !da(); i++) {
+    for (var i = 0; i < 500 && !da(); i++) {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 20)),
       );

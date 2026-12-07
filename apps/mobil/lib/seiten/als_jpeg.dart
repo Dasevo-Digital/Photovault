@@ -78,11 +78,18 @@ Future<Teilart?> frageTeilart(
 /// Woran die Ordner der JPEG-Kopien zu erkennen sind.
 const _jpegOrdner = 'pv_jpeg_';
 
+/// Worin die Ordner zum Teilen liegen: der Ordner für Temporäres. Tests
+/// geben sich einen eigenen – sonst räumt [raeumeJpegKopienAuf] eines
+/// gleichzeitig laufenden Tests (beim Start einer Sitzung) ihre Kopien
+/// weg, bevor sie geteilt sind.
+@visibleForTesting
+Directory? teilordnerWurzel;
+
 /// Ein neuer Ordner für Kopien zum Teilen – JPEGs und Fotos ohne Ort aus
 /// einer Privatzone (#542). [raeumeJpegKopienAuf] räumt ihn beim nächsten
 /// Start oder Abmelden weg.
 Future<Directory> neuerTeilordner() =>
-    Directory.systemTemp.createTemp(_jpegOrdner);
+    (teilordnerWurzel ?? Directory.systemTemp).createTemp(_jpegOrdner);
 
 /// Löscht die JPEG-Kopien früherer Teilvorgänge (#437) – beim Start und
 /// beim Abmelden. Gleich nach dem Teilen geht es nicht: Die empfangende
@@ -90,7 +97,7 @@ Future<Directory> neuerTeilordner() =>
 /// Hunderte MB, nach dem Abmelden auch Fotos des vorigen Kontos.
 /// [in_] ist für Tests; sonst der Ordner für Temporäres.
 Future<void> raeumeJpegKopienAuf({Directory? in_}) async {
-  final wurzel = in_ ?? Directory.systemTemp;
+  final wurzel = in_ ?? teilordnerWurzel ?? Directory.systemTemp;
   try {
     await for (final e in wurzel.list(followLinks: false)) {
       if (e is Directory && p.basename(e.path).startsWith(_jpegOrdner)) {

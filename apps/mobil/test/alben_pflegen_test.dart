@@ -1,7 +1,6 @@
 // #538: Alben, Schlagwörter und Farbmarken am Telefon pflegen.
 import 'dart:io';
 
-import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -17,6 +16,8 @@ import 'package:photo_vault_mobil/seiten/alben.dart';
 import 'package:photo_vault_mobil/seiten/angaben.dart';
 import 'package:photo_vault_mobil/seiten/auswahl.dart';
 import 'package:photo_vault_mobil/sitzung.dart';
+
+import 'hilfen/kopie.dart';
 
 Widget _app(Widget home) => MaterialApp(
   locale: const Locale('de'),
@@ -34,7 +35,7 @@ Future<(Sitzung, AppDatabase, List<Befehl<Object?>>)> _sitzung(
 }) async {
   final ordner = Directory.systemTemp.createTempSync('pv_alben_pflegen_');
   addTearDown(() => ordner.deleteSync(recursive: true));
-  final db = AppDatabase(NativeDatabase.memory());
+  final db = testkopie();
   addTearDown(db.close);
   final befehle = <Befehl<Object?>>[];
   await tester.runAsync(() async {
