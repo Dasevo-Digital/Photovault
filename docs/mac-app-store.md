@@ -145,7 +145,15 @@ Developer-ID-Fassung.
   mit PBKDF2 (Dart-Paket `cryptography`) für den gesperrten Ordner und
   verschlüsselte Sicherungen. Deshalb setzt die Info.plist
   `ITSAppUsesNonExemptEncryption` nicht. Die Exportfrage wird in App Store
-  Connect beantwortet: Standardalgorithmen, nichts Eigenes.
+  Connect beim Build beantwortet (TestFlight → Build → „Fehlende
+  Konformität“ → Verwalten): Standardalgorithmen, nichts Eigenes. Solange
+  sie offen ist, lässt sich der Build keiner Version zuordnen.
+- **Frankreich.** Wer bei Standardalgorithmen den Vertrieb in Frankreich
+  bejaht, muss erst Unterlagen zur Verschlüsselung hochladen. Nach Apples
+  Freigabe kommt ein Schlüssel für `ITSEncryptionExportComplianceCode` in
+  die Info.plist, also ein neuer Build. Deshalb ist Frankreich seit 3.81.0
+  aus der Verfügbarkeit genommen und die Frage mit „Nein“ beantwortet
+  (#584).
 - **Datenschutz.** `macos/Runner/PrivacyInfo.xcprivacy`: kein Tracking, keine
   erfassten Daten. Begründete Zugriffe: `UserDefaults` (CA92.1, eigene
   Einstellungen) und Dateizeiten (C617.1 und 3B52.1, Dateien in der eigenen
