@@ -29,6 +29,7 @@ import '../widgets/zusammenfuegen_dialog.dart';
 import '../widgets/sortierungswahl.dart';
 import 'asset_viewer_screen.dart';
 import '../widgets/einfuegbares_menue.dart';
+import 'karte/kartenfilter.dart';
 
 class SearchScreen extends StatefulWidget {
   final LibraryState library;
@@ -733,6 +734,19 @@ class _SearchScreenState extends State<SearchScreen>
             child: Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
+                // Die Treffer auf der Karte (#542) – genau die, die hier
+                // stehen, auch wenn nur ein Teil davon einen Ort hat.
+                IconButton(
+                  tooltip: AppTexte.of(context).karteAufKarteZeigen,
+                  icon: const Icon(Icons.map_outlined),
+                  onPressed: () => zeigeAufKarte(
+                    context,
+                    widget.library,
+                    auswahl: Kartenauswahl.suche,
+                    name: _filters.query,
+                    ids: [for (final a in _results) a.id],
+                  ),
+                ),
                 Sortierungswahl(
                   gewaehlt: _sortierung,
                   beiWahl: _setzeSortierung,

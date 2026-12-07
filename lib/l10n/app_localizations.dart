@@ -15913,6 +15913,66 @@ abstract class AppTexte {
   /// **'Hier liegt kein Foto. Die Liste folgt der Karte, sobald sie stillsteht.'**
   String get karteAusschnittLeer;
 
+  /// No description provided for @karteAufKarteZeigen.
+  ///
+  /// In de, this message translates to:
+  /// **'Auf der Karte zeigen'**
+  String get karteAufKarteZeigen;
+
+  /// No description provided for @karteFilterSuche.
+  ///
+  /// In de, this message translates to:
+  /// **'Suche „{text}“'**
+  String karteFilterSuche(String text);
+
+  /// No description provided for @karteFilterSuchergebnis.
+  ///
+  /// In de, this message translates to:
+  /// **'Suchergebnis'**
+  String get karteFilterSuchergebnis;
+
+  /// No description provided for @karteFilterAlbum.
+  ///
+  /// In de, this message translates to:
+  /// **'Album „{name}“'**
+  String karteFilterAlbum(String name);
+
+  /// No description provided for @karteFilterPerson.
+  ///
+  /// In de, this message translates to:
+  /// **'Fotos von {name}'**
+  String karteFilterPerson(String name);
+
+  /// No description provided for @karteZeitraum.
+  ///
+  /// In de, this message translates to:
+  /// **'Zeitraum wählen'**
+  String get karteZeitraum;
+
+  /// No description provided for @karteZeitraumVonBis.
+  ///
+  /// In de, this message translates to:
+  /// **'{von} – {bis}'**
+  String karteZeitraumVonBis(String von, String bis);
+
+  /// No description provided for @karteGefiltert.
+  ///
+  /// In de, this message translates to:
+  /// **'{anzahl, plural, =0{Gefiltert: kein Foto} =1{Gefiltert: 1 Foto} other{Gefiltert: {anzahl} Fotos}}'**
+  String karteGefiltert(int anzahl);
+
+  /// No description provided for @karteFilterAufheben.
+  ///
+  /// In de, this message translates to:
+  /// **'Alle Fotos zeigen'**
+  String get karteFilterAufheben;
+
+  /// No description provided for @karteFilterLeer.
+  ///
+  /// In de, this message translates to:
+  /// **'In dieser Auswahl hat kein Foto einen Ort.'**
+  String get karteFilterLeer;
+
   /// No description provided for @bearbKratzerSuchen.
   ///
   /// In de, this message translates to:

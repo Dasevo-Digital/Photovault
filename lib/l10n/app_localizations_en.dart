@@ -10410,6 +10410,53 @@ class AppTexteEn extends AppTexte {
       'No photos here. The list follows the map once it stops moving.';
 
   @override
+  String get karteAufKarteZeigen => 'Show on map';
+
+  @override
+  String karteFilterSuche(String text) {
+    return 'Search “$text”';
+  }
+
+  @override
+  String get karteFilterSuchergebnis => 'Search result';
+
+  @override
+  String karteFilterAlbum(String name) {
+    return 'Album “$name”';
+  }
+
+  @override
+  String karteFilterPerson(String name) {
+    return 'Photos of $name';
+  }
+
+  @override
+  String get karteZeitraum => 'Choose time range';
+
+  @override
+  String karteZeitraumVonBis(String von, String bis) {
+    return '$von – $bis';
+  }
+
+  @override
+  String karteGefiltert(int anzahl) {
+    String _temp0 = intl.Intl.pluralLogic(
+      anzahl,
+      locale: localeName,
+      other: 'Filtered: $anzahl photos',
+      one: 'Filtered: 1 photo',
+      zero: 'Filtered: no photos',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get karteFilterAufheben => 'Show all photos';
+
+  @override
+  String get karteFilterLeer => 'No photo in this selection has a location.';
+
+  @override
   String get bearbKratzerSuchen => 'Find scratches and dust';
 
   @override

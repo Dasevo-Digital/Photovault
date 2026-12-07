@@ -1,5 +1,24 @@
 part of '../database.dart';
 
+/// Ein Punkt der Karte, siehe [ErinnerungsAbfragen.orteKurz].
+typedef Kartenort = ({String id, double breite, double laenge, DateTime zeit});
+
+/// Jüngste zuerst, bei gleichem Zeitpunkt nach Kennung – dieselbe Folge wie
+/// [ErinnerungsAbfragen.orteKurz].
+int kartenortNeuesteZuerst(Kartenort a, Kartenort b) {
+  final z = b.zeit.compareTo(a.zeit);
+  return z != 0 ? z : b.id.compareTo(a.id);
+}
+
+/// Ein erkannter Ort, siehe [ErinnerungsAbfragen.ortsgruppen].
+typedef Ortseintrag = ({
+  String stadt,
+  String? land,
+  int anzahl,
+  String titelbildId,
+  String? titelbildVorschau,
+});
+
 /// Verortete Aufnahmen, „An diesem Tag“, gemerkte Erinnerungen, bearbeitete Dateien.
 extension ErinnerungsAbfragen on AppDatabase {
   Stream<void> erinnerungsAenderungen() {
@@ -125,18 +144,76 @@ extension ErinnerungsAbfragen on AppDatabase {
   Future<List<AssetData>> assetsWithLocation() =>
       (select(assets)..where(_mitOrt)).get();
 
-  /// Nur Kennung und Ort aller Aufnahmen aus [assetsWithLocation]: Für die
-  /// Punkte der Karte reicht das, und ganze Zeilen hielten den Server an.
-  Future<List<({String id, double breite, double laenge})>> orteKurz() async {
-    final q = selectOnly(assets)
-      ..addColumns([assets.id, assets.latitude, assets.longitude])
-      ..where(_mitOrt(assets));
+  /// Nur Kennung, Ort und Zeitpunkt der Aufnahmen aus [assetsWithLocation]:
+  /// Für die Punkte der Karte reicht das, und ganze Zeilen hielten den
+  /// Server an. Jüngste zuerst – der Marker einer Gruppe zeigt ihr erstes
+  /// Foto (siehe `gruppiereFuerKarte`).
+  ///
+  /// Mit [nur] bloss diese Aufnahmen, soweit sie auf die Karte gehören:
+  /// Nach der Vollansicht muss die Karte nur die Fotos nachsehen, die dort
+  /// offen waren, nicht die ganze Bibliothek (#536).
+  ///
+  /// Als SQL von Hand und nicht über `selectOnly`: Dessen Abbildung je
+  /// Spalte kostete bei 30 000 verorteten Fotos 150 ms, die rohe Abfrage
+  /// samt Abbildung 27 ms (`tool/messe_karte_laden_test.dart`). Die
+  /// Bedingung ist die von [assetsWithLocation].
+  Future<List<Kartenort>> orteKurz({Iterable<String>? nur}) async {
+    Future<List<Kartenort>> hole(List<String>? ids) async {
+      final zeilen = await customSelect(
+        'SELECT id, latitude, longitude, file_created_at FROM assets '
+        'WHERE $rasterSichtbar '
+        'AND latitude IS NOT NULL AND longitude IS NOT NULL'
+        '${ids == null ? '' : ' AND id IN (${List.filled(ids.length, '?').join(', ')})'} '
+        'ORDER BY file_created_at DESC, id DESC',
+        variables: [for (final id in ids ?? const <String>[]) Variable(id)],
+        readsFrom: {assets},
+      ).get();
+      return [
+        for (final z in zeilen)
+          (
+            id: z.read<String>('id'),
+            breite: z.read<double>('latitude'),
+            laenge: z.read<double>('longitude'),
+            zeit: z.read<DateTime>('file_created_at'),
+          ),
+      ];
+    }
+
+    if (nur == null) return hole(null);
+    final alle = [
+      for (final teil in inStuecken(nur, groesse: 5000)) ...await hole(teil),
+    ];
+    return alle..sort(kartenortNeuesteZuerst);
+  }
+
+  /// Die erkannten Orte (Stadt und Land) mit Anzahl und dem jüngsten Foto
+  /// als Titelbild, der zuletzt besuchte Ort zuerst – für den Streifen
+  /// „Orte“ im Erkunden-Tab.
+  ///
+  /// Dieselbe Menge wie [assetsWithResolvedLocation], aber in SQL
+  /// gruppiert: Der Streifen holte dafür alle vollen Zeilen mit Stadt und
+  /// gruppierte sie bei jedem Aufbau neu (#536). Das Titelbild ist die
+  /// Zeile mit dem grössten Zeitpunkt; SQLite liefert bei genau einem
+  /// `max()` die übrigen Spalten aus eben dieser Zeile.
+  Future<List<Ortseintrag>> ortsgruppen({int grenze = 20}) async {
+    final zeilen = await customSelect(
+      'SELECT location_city AS stadt, location_country AS land, '
+      'count(*) AS anzahl, id, thumbnail_relative_path AS vorschau, '
+      'max(file_created_at) AS neueste '
+      'FROM assets WHERE $rasterSichtbar AND location_city IS NOT NULL '
+      "GROUP BY location_city, coalesce(location_country, '') "
+      'ORDER BY neueste DESC LIMIT ?',
+      variables: [Variable<int>(grenze)],
+      readsFrom: {assets},
+    ).get();
     return [
-      for (final z in await q.get())
+      for (final z in zeilen)
         (
-          id: z.read(assets.id)!,
-          breite: z.read(assets.latitude)!,
-          laenge: z.read(assets.longitude)!,
+          stadt: z.read<String>('stadt'),
+          land: z.readNullable<String>('land'),
+          anzahl: z.read<int>('anzahl'),
+          titelbildId: z.read<String>('id'),
+          titelbildVorschau: z.readNullable<String>('vorschau'),
         ),
     ];
   }

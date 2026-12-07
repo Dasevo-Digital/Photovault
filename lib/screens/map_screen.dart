@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter_earth_globe/flutter_earth_globe.dart';
 import 'package:flutter_earth_globe/flutter_earth_globe_controller.dart';
@@ -31,6 +32,7 @@ import 'asset_viewer_screen.dart';
 import 'lebenslauf_screen.dart';
 import '../services/meldungsdienst.dart';
 import '../widgets/bibliotheksbild.dart';
+import 'karte/kartenfilter.dart';
 
 /// Die vier Darstellungen der Kartenansicht: helle, dunkle oder
 /// topografische flache Karte oder ein interaktiver 3D-Globus. Bewusst als
@@ -98,14 +100,41 @@ const double luftbildHinweisAb = 5;
 /// der Info-Ansicht eines Assets gesetzt (siehe [AssetInfoSheet]).
 class MapScreen extends StatefulWidget {
   final LibraryState library;
-  const MapScreen({super.key, required this.library});
+
+  /// Nur ein Suchergebnis, Album, eine Person oder ein Zeitraum (#542).
+  final Kartenfilter filter;
+
+  const MapScreen({
+    super.key,
+    required this.library,
+    this.filter = Kartenfilter.keiner,
+  });
 
   @override
   State<MapScreen> createState() => _MapScreenState();
 }
 
 class _MapScreenState extends State<MapScreen> {
-  List<AssetData>? _located;
+  /// Alle verorteten Aufnahmen, nur Kennung, Ort und Zeitpunkt (#536).
+  /// Volle Zeilen holt die Karte erst für das, was sie öffnet oder als
+  /// Vorschaubild zeigt.
+  List<Kartenort>? _alle;
+
+  /// Was davon [_filter] durchlässt – das, was die Karte zeigt.
+  List<Kartenort>? _located;
+
+  late Kartenfilter _filter = widget.filter;
+
+  /// Vorschaubilder der Marker, je Kennung des Fotos, das eine Gruppe
+  /// vertritt. Nachgeladen, sobald eine Gruppe ein neues erstes Foto hat.
+  final Map<String, Rasterzeile> _vorschau = {};
+  final Set<String> _vorschauAngefragt = {};
+
+  /// Die Gruppen der flachen Karte zur letzten Zoomstufe und Punktliste –
+  /// nicht bei jedem Neuaufbau neu gerechnet, sondern nur, wenn sich eins
+  /// von beidem ändert.
+  ({List<Kartenort> von, double zoom, Map<String, List<Kartenort>> gruppen})?
+  _gruppen;
 
   /// Verortete Lebensereignisse aus dem Stammbaum.
   ///
@@ -117,6 +146,12 @@ class _MapScreenState extends State<MapScreen> {
   List<({LebensereignisseData ereignis, String personName})> _ereignisse =
       const [];
   bool _ereignisseZeigen = true;
+
+  /// Bei einer gefilterten Karte geht es um die gewählten Fotos; die
+  /// Ereignisse des Stammbaums gehörten dann nicht dazu und sähen aus, als
+  /// ob (#542).
+  bool get _ereignisseSichtbar =>
+      _ereignisseZeigen && _ereignisse.isNotEmpty && !_filter.aktiv;
 
   Kartenansicht _mode = Kartenansicht.dunkel;
 
@@ -209,54 +244,167 @@ class _MapScreenState extends State<MapScreen> {
     ).contains(gemerkt)) {
       gemerkt = Kartenansicht.dunkel;
     }
-    final assets = await widget.library.db.assetsWithLocation();
+    final orte = await widget.library.db.orteKurz();
     final ereignisse = await widget.library.db.ereignisseMitKoordinateUndName();
     if (!mounted) return;
     setState(() {
       _mode = gemerkt;
       if (gemerkt != Kartenansicht.globus) _lastFlatMode = gemerkt;
-      _located = assets;
+      _alle = orte;
+      _located = _filter.anwenden(orte);
       _ereignisse = ereignisse;
     });
     _globePointsSynced = false;
     if (_mode == Kartenansicht.globus) _syncGlobePoints(focus: true);
   }
 
-  void _openAsset(List<AssetData> assets, AssetData asset) {
-    Navigator.of(context, rootNavigator: true)
-        .push(
-          MaterialPageRoute(
-            builder: (_) => AssetViewerScreen(
-              assets: assets,
-              initialIndex: assets.indexOf(asset),
-              paths: widget.library.paths,
-              db: widget.library.db,
-              library: widget.library,
-              onToggleFavorite: (a) => widget.library.db.fuehreAus(
-                FavoritSetzen([a.id], !a.isFavorite),
-              ),
-              onDelete: (a) =>
-                  widget.library.db.fuehreAus(InDenPapierkorb([a.id])),
-              onLock: (a) async {
-                if (await ensureVaultUnlocked(context, widget.library)) {
-                  await widget.library.lockAsset(a);
-                }
-              },
-            ),
-          ),
-        )
-        // Nach Rückkehr neu laden – der Ort könnte in der Info-Ansicht
-        // geändert oder entfernt worden sein.
-        .then((_) => _load());
+  /// Setzt einen neuen Filter und rückt die Karte auf das, was er zeigt.
+  void _setzeFilter(Kartenfilter neu) {
+    final alle = _alle;
+    setState(() {
+      _filter = neu;
+      if (alle != null) _located = neu.anwenden(alle);
+    });
+    _globePointsSynced = false;
+    if (_mode == Kartenansicht.globus) {
+      _syncGlobePoints(zoom: _globusZoom, focus: true);
+    } else {
+      _flacheKarteAufAuswahl();
+    }
   }
 
-  ll.LatLng _averageCenter(List<AssetData> assets) {
-    final s = schwerpunktVon(assets, _koordinateVon);
+  Future<void> _zeitraumWaehlen() async {
+    final alle = _alle;
+    if (alle == null || alle.isEmpty) return;
+    final gewaehlt = await waehleKartenzeitraum(
+      context,
+      orte: _filter.mitZeitraum(null).anwenden(alle),
+      bisher: _filter.zeitraum,
+    );
+    if (gewaehlt == null || !mounted) return;
+    _setzeFilter(_filter.mitZeitraum(gewaehlt));
+  }
+
+  /// Bringt alle gezeigten Punkte ins Bild, sobald die flache Karte steht.
+  void _flacheKarteAufAuswahl() {
+    final punkte = _located;
+    if (punkte == null || punkte.isEmpty) return;
+    final passung = _passungFuer(punkte);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _flacheKamera == null || _mode == Kartenansicht.globus) {
+        return;
+      }
+      _flacheKarte.fitCamera(passung);
+      setState(() => _flacherZoom = _flacheKarte.camera.zoom.roundToDouble());
+    });
+  }
+
+  CameraFit _passungFuer(List<Kartenort> punkte) => CameraFit.coordinates(
+    coordinates: [for (final o in punkte) ll.LatLng(o.breite, o.laenge)],
+    padding: const EdgeInsets.all(64),
+    // Ein einzelnes Foto nicht bis auf die Hausnummer: Wer eine Auswahl
+    // auf die Karte holt, will sehen, wo sie liegt.
+    maxZoom: math.min(15, _stilgrenze(_lastFlatMode)),
+  );
+
+  /// Öffnet die Vollansicht mit den Fotos zu [ids], bei [id].
+  Future<void> _openAsset(List<String> ids, String id) async {
+    final assets = await widget.library.db.assetsByIds(ids);
+    if (!mounted || assets.isEmpty) return;
+    final start = assets.indexWhere((a) => a.id == id);
+    await Navigator.of(context, rootNavigator: true).push(
+      MaterialPageRoute(
+        builder: (_) => AssetViewerScreen(
+          assets: assets,
+          initialIndex: start < 0 ? 0 : start,
+          paths: widget.library.paths,
+          db: widget.library.db,
+          library: widget.library,
+          onToggleFavorite: (a) =>
+              widget.library.db.fuehreAus(FavoritSetzen([a.id], !a.isFavorite)),
+          onDelete: (a) => widget.library.db.fuehreAus(InDenPapierkorb([a.id])),
+          onLock: (a) async {
+            if (await ensureVaultUnlocked(context, widget.library)) {
+              await widget.library.lockAsset(a);
+            }
+          },
+        ),
+      ),
+    );
+    await _nachDerVollansicht(ids);
+  }
+
+  /// Sieht nach der Vollansicht nur die Fotos nach, die dort offen waren
+  /// (#536): Ihr Ort kann geändert, entfernt, das Foto gelöscht oder
+  /// gesperrt worden sein. Bisher lud die Karte danach die ganze
+  /// Bibliothek neu und baute alle Marker neu auf, auch nach einem Blick
+  /// auf ein einziges Foto.
+  Future<void> _nachDerVollansicht(List<String> ids) async {
+    final db = widget.library.db;
+    final neu = await db.orteKurz(nur: ids);
+    final vorschau = await db.rasterzeilenFuer([
+      for (final id in ids)
+        if (_vorschau.containsKey(id)) id,
+    ]);
+    if (!mounted) return;
+    final alle = _alle;
+    final ersetzt = alle == null ? null : kartenorteErsetzt(alle, ids, neu);
+    final bildNeu = vorschau.any(
+      (r) => _vorschau[r.id]?.thumbnailRelativePath != r.thumbnailRelativePath,
+    );
+    if (ersetzt == null && !bildNeu) return;
+    setState(() {
+      for (final r in vorschau) {
+        _vorschau[r.id] = r;
+      }
+      if (ersetzt != null) {
+        _alle = ersetzt;
+        _located = _filter.anwenden(ersetzt);
+      }
+    });
+    if (ersetzt != null && _mode == Kartenansicht.globus) {
+      _syncGlobePoints(zoom: _globusZoom);
+    }
+  }
+
+  /// Die Gruppen der flachen Karte, siehe [_gruppen].
+  Map<String, List<Kartenort>> _gruppenFuer(
+    List<Kartenort> punkte,
+    double zoom,
+  ) {
+    final alt = _gruppen;
+    if (alt != null && identical(alt.von, punkte) && alt.zoom == zoom) {
+      return alt.gruppen;
+    }
+    final gruppen = gruppiereFuerKarte(punkte, zoom, _koordinateVon);
+    _gruppen = (von: punkte, zoom: zoom, gruppen: gruppen);
+    _ladeVorschauen([for (final g in gruppen.values) g.first.id]);
+    return gruppen;
+  }
+
+  /// Holt die Vorschaubilder der Marker nach, die noch keines haben.
+  Future<void> _ladeVorschauen(List<String> ids) async {
+    final fehlend = [
+      for (final id in ids)
+        if (_vorschauAngefragt.add(id)) id,
+    ];
+    if (fehlend.isEmpty) return;
+    final zeilen = await widget.library.db.rasterzeilenFuer(fehlend);
+    if (!mounted || zeilen.isEmpty) return;
+    setState(() {
+      for (final z in zeilen) {
+        _vorschau[z.id] = z;
+      }
+    });
+  }
+
+  ll.LatLng _averageCenter(List<Kartenort> orte) {
+    final s = schwerpunktVon(orte, _koordinateVon);
     return ll.LatLng(s.breite, s.laenge);
   }
 
-  static ({double breite, double laenge}) _koordinateVon(AssetData a) =>
-      (breite: a.latitude!, laenge: a.longitude!);
+  static ({double breite, double laenge}) _koordinateVon(Kartenort o) =>
+      (breite: o.breite, laenge: o.laenge);
 
   /// Rastergröße (in Grad) für die Gruppierung auf dem Globus – abhängig
   /// vom aktuellen Zoom, damit dicht beieinanderliegende Fotos beim Reinzoomen sichtbar
@@ -280,14 +428,14 @@ class _MapScreenState extends State<MapScreen> {
     return (0.3 / scale).clamp(0.0005, 0.3);
   }
 
-  Map<String, List<AssetData>> _gruppiereNachRaster(
-    List<AssetData> assets,
+  Map<String, List<Kartenort>> _gruppiereNachRaster(
+    List<Kartenort> assets,
     double gridDegrees,
   ) {
-    final groups = <String, List<AssetData>>{};
+    final groups = <String, List<Kartenort>>{};
     for (final a in assets) {
-      final latKey = (a.latitude! / gridDegrees).round();
-      final lngKey = (a.longitude! / gridDegrees).round();
+      final latKey = (a.breite / gridDegrees).round();
+      final lngKey = (a.laenge / gridDegrees).round();
       final key = '$latKey,$lngKey';
       groups.putIfAbsent(key, () => []).add(a);
     }
@@ -391,7 +539,7 @@ class _MapScreenState extends State<MapScreen> {
         ),
       );
     }
-    if (_ereignisseZeigen) {
+    if (_ereignisseSichtbar) {
       for (final e in _ereignisse) {
         controller.addPoint(
           Point(
@@ -551,7 +699,7 @@ class _MapScreenState extends State<MapScreen> {
   /// Springt von einem Globus-Pin direkt in die flache, kachelbasierte
   /// Karte an dieser Stelle (siehe Doku bei [_pendingFlatFocus]) – der
   /// Globus selbst kann Straßenebene nicht darstellen.
-  void _jumpToFlatMap(List<AssetData> group) {
+  void _jumpToFlatMap(List<Kartenort> group) {
     final ziel = _averageCenter(group);
     final zoom = math.min(16.0, _stilgrenze(_lastFlatMode));
     setState(() {
@@ -576,6 +724,14 @@ class _MapScreenState extends State<MapScreen> {
             library: widget.library,
             karte: _mode == Kartenansicht.globus ? null : _flacheKarte,
           ),
+          if (_alle?.isNotEmpty ?? false)
+            IconButton(
+              tooltip: AppTexte.of(context).karteZeitraum,
+              isSelected: _filter.zeitraum != null,
+              icon: const Icon(Icons.date_range_outlined),
+              selectedIcon: const Icon(Icons.date_range),
+              onPressed: _zeitraumWaehlen,
+            ),
           if (_mode != Kartenansicht.globus && (located?.isNotEmpty ?? false))
             IconButton(
               tooltip: AppTexte.of(context).karteAusschnittListe,
@@ -640,7 +796,20 @@ class _MapScreenState extends State<MapScreen> {
           ),
         ],
       ),
-      body: _buildBody(located),
+      body: Column(
+        children: [
+          if (_filter.aktiv)
+            Kartenfilterleiste(
+              filter: _filter,
+              anzahl: located?.length ?? 0,
+              beiAuswahlWeg: () => _setzeFilter(_filter.ohneAuswahl),
+              beiZeitraumWaehlen: _zeitraumWaehlen,
+              beiZeitraumWeg: () => _setzeFilter(_filter.mitZeitraum(null)),
+              beiAllesWeg: () => _setzeFilter(Kartenfilter.keiner),
+            ),
+          Expanded(child: _buildBody(located)),
+        ],
+      ),
     );
   }
 
@@ -665,7 +834,7 @@ class _MapScreenState extends State<MapScreen> {
     );
   }
 
-  Widget _buildBody(List<AssetData>? located) {
+  Widget _buildBody(List<Kartenort>? located) {
     if (located == null) {
       return const Center(child: CircularProgressIndicator());
     }
@@ -674,7 +843,9 @@ class _MapScreenState extends State<MapScreen> {
         child: Padding(
           padding: const EdgeInsets.all(AppSpacing.xxl),
           child: Text(
-            AppTexte.of(context).karteKeineOrteLang,
+            _filter.aktiv
+                ? AppTexte.of(context).karteFilterLeer
+                : AppTexte.of(context).karteKeineOrteLang,
             textAlign: TextAlign.center,
           ),
         ),
@@ -765,7 +936,9 @@ class _MapScreenState extends State<MapScreen> {
                   ? _zumStandort
                   : null,
               standortLaeuft: _standortLaeuft,
-              beiEreignisse: _ereignisse.isEmpty ? null : _ereignisseUmschalten,
+              beiEreignisse: _ereignisse.isEmpty || _filter.aktiv
+                  ? null
+                  : _ereignisseUmschalten,
               ereignisseAn: _ereignisseZeigen,
             ),
           ),
@@ -803,11 +976,7 @@ class _MapScreenState extends State<MapScreen> {
     // für 40 Punkte große Kreise – weit über Flutters Bildspeicher von
     // 100 MB. Sichtbar wurde das als graues Platzhalter-Symbol statt eines
     // Vorschaubilds, und zwar auf den meisten Markern.
-    final gruppen = gruppiereFuerKarte(
-      located,
-      _flacherZoom,
-      (a) => (breite: a.latitude!, laenge: a.longitude!),
-    );
+    final gruppen = _gruppenFuer(located, _flacherZoom);
     // Die flache Karte bekommt dieselbe Leiste – deshalb ein Stack um
     // sie herum. FlutterMap selbst kann keine festen Aufsätze.
     final karte = Stack(
@@ -823,7 +992,9 @@ class _MapScreenState extends State<MapScreen> {
                 ? _zumStandort
                 : null,
             standortLaeuft: _standortLaeuft,
-            beiEreignisse: _ereignisse.isEmpty ? null : _ereignisseUmschalten,
+            beiEreignisse: _ereignisse.isEmpty || _filter.aktiv
+                ? null
+                : _ereignisseUmschalten,
             ereignisseAn: _ereignisseZeigen,
           ),
         ),
@@ -832,16 +1003,19 @@ class _MapScreenState extends State<MapScreen> {
     final ausschnitt = _ausschnitt;
     if (!_ausschnittListe || ausschnitt == null) return karte;
     final liste = _Ausschnittliste(
-      aufnahmen: imAusschnitt(
-        located,
-        sued: ausschnitt.south,
-        nord: ausschnitt.north,
-        west: ausschnitt.west,
-        ost: ausschnitt.east,
-        lage: (a) => (breite: a.latitude!, laenge: a.longitude!),
-        wann: (a) => a.fileCreatedAt,
-      ),
-      paths: widget.library.paths,
+      ids: [
+        for (final o in imAusschnitt(
+          located,
+          sued: ausschnitt.south,
+          nord: ausschnitt.north,
+          west: ausschnitt.west,
+          ost: ausschnitt.east,
+          lage: _koordinateVon,
+          wann: (o) => o.zeit,
+        ))
+          o.id,
+      ],
+      library: widget.library,
       onOeffnen: _openAsset,
     );
     return LayoutBuilder(
@@ -862,8 +1036,8 @@ class _MapScreenState extends State<MapScreen> {
   }
 
   Widget _flacheKarteBauen(
-    List<AssetData> located,
-    Map<String, List<AssetData>> gruppen,
+    List<Kartenort> located,
+    Map<String, List<Kartenort>> gruppen,
     Kartenstil stil,
   ) {
     // Der Wisch-Zoom sitzt aussen herum, damit eine Maus ohne Rad
@@ -879,6 +1053,18 @@ class _MapScreenState extends State<MapScreen> {
         options: MapOptions(
           initialCenter: _pendingFlatFocus ?? _averageCenter(located),
           initialZoom: _pendingFlatZoom ?? _standardZoom,
+          // Eine gefilterte Karte öffnet auf ihrer Auswahl statt auf dem
+          // Schwerpunkt bei Stufe 6 (#542). Gilt nur, solange die Karte
+          // noch keine Kamera hat – siehe [_flacheKamera].
+          initialCameraFit: _filter.aktiv && _pendingFlatFocus == null
+              ? _passungFuer(located)
+              : null,
+          onMapReady: () {
+            final stufe = _flacheKarte.camera.zoom.roundToDouble();
+            if (mounted && stufe != _flacherZoom) {
+              setState(() => _flacherZoom = stufe);
+            }
+          },
           // Ohne diese Grenze zoomt die Karte ins Nichts – siehe
           // [Kartenstil.hoechsteAnzeigeStufe]. Sie gilt für ALLE Wege
           // hinein: Rad, Kneifen, Doppelklick-Ziehen und Wischen.
@@ -919,7 +1105,7 @@ class _MapScreenState extends State<MapScreen> {
           buildMapAttribution(context, stil: stil),
           // Unter den Fotomarken: Wo beides am selben Ort liegt, gehört
           // das Foto obenauf – es lässt sich öffnen, das Ereignis nicht.
-          if (_ereignisseZeigen && _ereignisse.isNotEmpty)
+          if (_ereignisseSichtbar)
             MarkerLayer(
               markers: [
                 for (final e in _ereignisse)
@@ -959,9 +1145,11 @@ class _MapScreenState extends State<MapScreen> {
                   height: markerGroesse,
                   alignment: Alignment.center,
                   child: GestureDetector(
-                    onTap: () => _openAsset(gruppe, gruppe.first),
+                    onTap: () => _openAsset([
+                      for (final o in gruppe) o.id,
+                    ], gruppe.first.id),
                     child: _MapThumbMarker(
-                      asset: gruppe.first,
+                      vorschau: _vorschau[gruppe.first.id],
                       anzahl: gruppe.length,
                       paths: widget.library.paths,
                     ),
@@ -1094,20 +1282,52 @@ class _MapScreenState extends State<MapScreen> {
 /// Die Fotos im sichtbaren Ausschnitt der Karte, jüngstes zuerst – wie
 /// Immichs Zeitleiste zum Kartenausschnitt. Ein Foto öffnet sich in der
 /// Vollansicht mit genau dieser Liste zum Blättern.
-class _Ausschnittliste extends StatelessWidget {
+class _Ausschnittliste extends StatefulWidget {
   const _Ausschnittliste({
-    required this.aufnahmen,
-    required this.paths,
+    required this.ids,
+    required this.library,
     required this.onOeffnen,
   });
 
-  final List<AssetData> aufnahmen;
-  final StoragePaths paths;
-  final void Function(List<AssetData>, AssetData) onOeffnen;
+  /// Die Fotos im Ausschnitt, jüngstes zuerst.
+  final List<String> ids;
+  final LibraryState library;
+  final void Function(List<String> ids, String id) onOeffnen;
+
+  @override
+  State<_Ausschnittliste> createState() => _AusschnittlisteState();
+}
+
+class _AusschnittlisteState extends State<_Ausschnittliste> {
+  /// Die Kacheln zu [_Ausschnittliste.ids] – schlanke Zeilen, geholt erst,
+  /// wenn die Liste offen ist (#536). Bis dahin trug die Karte dafür die
+  /// vollen Zeilen aller verorteten Fotos mit sich.
+  List<Rasterzeile> _kacheln = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _lade();
+  }
+
+  @override
+  void didUpdateWidget(_Ausschnittliste alt) {
+    super.didUpdateWidget(alt);
+    if (!listEquals(alt.ids, widget.ids)) _lade();
+  }
+
+  Future<void> _lade() async {
+    final ids = widget.ids;
+    final kacheln = await widget.library.db.rasterzeilenFuer(ids);
+    if (mounted && identical(ids, widget.ids)) {
+      setState(() => _kacheln = kacheln);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final t = AppTexte.of(context);
+    final aufnahmen = _kacheln;
     return Material(
       color: Theme.of(context).colorScheme.surfaceContainerLow,
       child: Column(
@@ -1116,12 +1336,12 @@ class _Ausschnittliste extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.all(AppSpacing.md),
             child: Text(
-              t.karteImAusschnitt(aufnahmen.length),
+              t.karteImAusschnitt(widget.ids.length),
               style: Theme.of(context).textTheme.titleSmall,
             ),
           ),
           Expanded(
-            child: aufnahmen.isEmpty
+            child: widget.ids.isEmpty
                 ? Center(
                     child: Padding(
                       padding: const EdgeInsets.all(AppSpacing.lg),
@@ -1146,9 +1366,11 @@ class _Ausschnittliste extends StatelessWidget {
                         ),
                     itemCount: aufnahmen.length,
                     itemBuilder: (context, i) => AssetThumbnailTile(
-                      asset: Rasterzeile.aus(aufnahmen[i]),
-                      paths: paths,
-                      onTap: () => onOeffnen(aufnahmen, aufnahmen[i]),
+                      asset: aufnahmen[i],
+                      paths: widget.library.paths,
+                      onTap: () => widget.onOeffnen([
+                        for (final a in aufnahmen) a.id,
+                      ], aufnahmen[i].id),
                     ),
                   ),
           ),
@@ -1167,26 +1389,28 @@ class _Ausschnittliste extends StatelessWidget {
 /// Ein Marker auf der flachen Karte: das Vorschaubild des jüngsten Fotos
 /// seiner Gruppe, bei mehreren zusätzlich deren Anzahl.
 class _MapThumbMarker extends StatelessWidget {
-  final AssetData asset;
+  /// Das Foto, das die Gruppe vertritt; `null`, solange es nachgeladen
+  /// wird.
+  final Rasterzeile? vorschau;
 
   /// Wie viele Fotos an diesem Punkt zusammengefasst sind.
   final int anzahl;
   final StoragePaths paths;
   const _MapThumbMarker({
-    required this.asset,
+    required this.vorschau,
     required this.anzahl,
     required this.paths,
   });
 
   @override
   Widget build(BuildContext context) {
-    final thumbPath = asset.thumbnailRelativePath;
+    final thumbPath = vorschau?.thumbnailRelativePath;
     final dpr = MediaQuery.of(context).devicePixelRatio;
     final masse = deckendeDekodiermasse(
       kachelBreite: 40,
       kachelHoehe: 40,
-      bildBreite: asset.widthPx,
-      bildHoehe: asset.heightPx,
+      bildBreite: vorschau?.widthPx,
+      bildHoehe: vorschau?.heightPx,
       pixelverhaeltnis: dpr,
     );
     return Stack(
@@ -1251,7 +1475,7 @@ class _MapThumbMarker extends StatelessWidget {
     color: Colors.grey.shade800,
     alignment: Alignment.center,
     child: Icon(
-      asset.type == 'VIDEO' ? Icons.videocam : Icons.image,
+      vorschau?.type == 'VIDEO' ? Icons.videocam : Icons.image,
       color: Colors.white70,
       size: 18,
     ),

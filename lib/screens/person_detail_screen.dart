@@ -23,6 +23,7 @@ import '../services/meldungsdienst.dart';
 import '../widgets/profilbild.dart';
 import '../widgets/stromhalter.dart';
 import '../widgets/bibliotheksbild.dart';
+import 'karte/kartenfilter.dart';
 
 class PersonDetailScreen extends StatefulWidget {
   final LibraryState library;
@@ -48,6 +49,10 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
   /// sich ändert (der Strom darüber).
   final _personenstrom = Stromhalter<PersonData?>();
   final _fotostrom = Stromhalter<List<AssetData>>();
+
+  /// Was [_fotostrom] zuletzt lieferte – für „Auf der Karte zeigen“ in
+  /// der Titelleiste, die ausserhalb des Strombaus steht.
+  List<AssetData> _fotos = const [];
 
   /// Welche Fotos ein Gesicht dieser Person tragen, das die
   /// Wiedererkennung ohne Rückfrage zugeordnet hat (PER-074).
@@ -219,6 +224,19 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
               ),
             ),
           ),
+          // Wo die Person überall zu sehen ist (#542) – die Fotos, die
+          // unten stehen.
+          IconButton(
+            tooltip: AppTexte.of(context).karteAufKarteZeigen,
+            icon: const Icon(Icons.map_outlined),
+            onPressed: () => zeigeAufKarte(
+              context,
+              library,
+              auswahl: Kartenauswahl.person,
+              name: person.name,
+              ids: [for (final a in _fotos) a.id],
+            ),
+          ),
           IconButton(
             tooltip: AppTexte.of(context).stammbaumTitel,
             icon: const Icon(Icons.account_tree_outlined),
@@ -294,6 +312,7 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
               ),
               builder: (context, snapshot) {
                 final assets = snapshot.data ?? [];
+                _fotos = assets;
                 if (assets.isEmpty) {
                   return Center(
                     child: Text(AppTexte.of(context).personKeineFotos),

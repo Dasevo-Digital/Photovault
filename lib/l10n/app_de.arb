@@ -6779,6 +6779,54 @@
     }
   },
   "karteAusschnittLeer": "Hier liegt kein Foto. Die Liste folgt der Karte, sobald sie stillsteht.",
+  "karteAufKarteZeigen": "Auf der Karte zeigen",
+  "karteFilterSuche": "Suche „{text}“",
+  "@karteFilterSuche": {
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "karteFilterSuchergebnis": "Suchergebnis",
+  "karteFilterAlbum": "Album „{name}“",
+  "@karteFilterAlbum": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "karteFilterPerson": "Fotos von {name}",
+  "@karteFilterPerson": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "karteZeitraum": "Zeitraum wählen",
+  "karteZeitraumVonBis": "{von} – {bis}",
+  "@karteZeitraumVonBis": {
+    "placeholders": {
+      "von": {
+        "type": "String"
+      },
+      "bis": {
+        "type": "String"
+      }
+    }
+  },
+  "karteGefiltert": "{anzahl, plural, =0{Gefiltert: kein Foto} =1{Gefiltert: 1 Foto} other{Gefiltert: {anzahl} Fotos}}",
+  "@karteGefiltert": {
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      }
+    }
+  },
+  "karteFilterAufheben": "Alle Fotos zeigen",
+  "karteFilterLeer": "In dieser Auswahl hat kein Foto einen Ort.",
   "bearbKratzerSuchen": "Kratzer und Staub suchen",
   "bearbRadieren": "Radierer: aus dem Vorschlag herausnehmen",
   "bearbKratzerKeine": "Keine Kratzer und kein Staub gefunden.",

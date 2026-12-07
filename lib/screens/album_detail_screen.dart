@@ -25,6 +25,7 @@ import 'asset_viewer_screen.dart';
 import 'aufnahmen_waehlen_screen.dart';
 import '../services/meldungsdienst.dart';
 import '../widgets/stromhalter.dart';
+import 'karte/kartenfilter.dart';
 
 class AlbumDetailScreen extends StatefulWidget {
   final LibraryState library;
@@ -454,6 +455,18 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen>
                   icon: const Icon(Icons.image_outlined),
                   tooltip: AppTexte.of(context).albumTitelbildSetzen,
                   onPressed: () => _titelbildSetzen(_selected.first),
+                ),
+              if (assets.isNotEmpty)
+                IconButton(
+                  icon: const Icon(Icons.map_outlined),
+                  tooltip: AppTexte.of(context).karteAufKarteZeigen,
+                  onPressed: () => zeigeAufKarte(
+                    context,
+                    widget.library,
+                    auswahl: Kartenauswahl.album,
+                    name: widget.albumName,
+                    ids: [for (final a in assets) a.id],
+                  ),
                 ),
               if (assets.isNotEmpty)
                 IconButton(

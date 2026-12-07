@@ -556,21 +556,24 @@ class _LocationsPreviewState extends State<_LocationsPreview> {
   // bei jedem Rebuild (z.B. durch den übergeordneten Consumer<LibraryState>)
   // ein NEUES Future anstoßen – der FutureBuilder würde jedes Mal kurz in
   // den Ladezustand zurückfallen und die Abfrage unnötig wiederholen.
-  late final Future<List<AssetData>> _locatedFuture = widget.library.db
-      .assetsWithLocation();
+  //
+  // Nur Kennung und Ort (#536): Die Vorschau setzt Punkte, dafür reisten
+  // bisher alle vollen Zeilen mit Ort mit.
+  late final Future<List<Kartenort>> _locatedFuture = widget.library.db
+      .orteKurz();
 
-  ll.LatLng _averageCenter(List<AssetData> assets) {
+  ll.LatLng _averageCenter(List<Kartenort> orte) {
     var latSum = 0.0, lngSum = 0.0;
-    for (final a in assets) {
-      latSum += a.latitude!;
-      lngSum += a.longitude!;
+    for (final o in orte) {
+      latSum += o.breite;
+      lngSum += o.laenge;
     }
-    return ll.LatLng(latSum / assets.length, lngSum / assets.length);
+    return ll.LatLng(latSum / orte.length, lngSum / orte.length);
   }
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<List<AssetData>>(
+    return FutureBuilder<List<Kartenort>>(
       future: _locatedFuture,
       builder: (context, snapshot) {
         final located = snapshot.data ?? [];
@@ -621,7 +624,7 @@ class _LocationsPreviewState extends State<_LocationsPreview> {
                                 _previewLocationMarkerCount,
                               ))
                                 Marker(
-                                  point: ll.LatLng(a.latitude!, a.longitude!),
+                                  point: ll.LatLng(a.breite, a.laenge),
                                   width: 10,
                                   height: 10,
                                   child: Container(
@@ -650,20 +653,6 @@ class _LocationsPreviewState extends State<_LocationsPreview> {
   }
 }
 
-/// Ein Ort (Stadt + optional Land) mit einem repräsentativen Foto (das
-/// zeitlich aktuellste dieses Orts) und der Anzahl zugehöriger Fotos.
-class _LocationGroup {
-  final String city;
-  final String? country;
-  final AssetData cover;
-  int count = 1;
-  _LocationGroup({
-    required this.city,
-    required this.country,
-    required this.cover,
-  });
-}
-
 /// Zeigt die per Umkehr-Geokodierung erkannten Orte (siehe ReverseGeocoder)
 /// als Bildvorschau-Kacheln, zusätzlich zur Kartenvorschau oben – eine Zeile
 /// je Ort, sortiert nach dem zeitlich aktuellsten Foto an diesem Ort.
@@ -676,47 +665,27 @@ class _LocationGroupsStrip extends StatefulWidget {
 }
 
 class _LocationGroupsStripState extends State<_LocationGroupsStrip> {
-  late final Future<List<AssetData>> _resolvedFuture = widget.library.db
-      .assetsWithResolvedLocation();
-
-  /// [assets] kommt bereits absteigend nach Aufnahmedatum sortiert aus der
-  /// Datenbank – das erste Vorkommen je Ort ist damit automatisch das
-  /// aktuellste Foto und wird als Vorschaubild verwendet.
-  List<_LocationGroup> _groupByPlace(List<AssetData> assets) {
-    final groups = <String, _LocationGroup>{};
-    for (final a in assets) {
-      final key = '${a.locationCity}|${a.locationCountry ?? ''}';
-      final existing = groups[key];
-      if (existing == null) {
-        groups[key] = _LocationGroup(
-          city: a.locationCity!,
-          country: a.locationCountry,
-          cover: a,
-        );
-      } else {
-        existing.count++;
-      }
-    }
-    return groups.values.toList();
-  }
+  /// Je Ort eine Zeile mit Anzahl und jüngstem Foto, gruppiert in der
+  /// Datenbank (#536). Bisher kamen alle vollen Zeilen mit Stadt, und
+  /// gruppiert wurde in `build()` – bei jedem Neuaufbau des Tabs erneut.
+  late final Future<List<Ortseintrag>> _gruppen = widget.library.db.ortsgruppen(
+    grenze: _previewLocationGroupCount,
+  );
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
       height: 150,
-      child: FutureBuilder<List<AssetData>>(
-        future: _resolvedFuture,
+      child: FutureBuilder<List<Ortseintrag>>(
+        future: _gruppen,
         builder: (context, snapshot) {
-          final assets = snapshot.data ?? [];
-          if (assets.isEmpty) {
+          final groups = snapshot.data ?? const <Ortseintrag>[];
+          if (groups.isEmpty) {
             return _EmptyHint(
               text: AppTexte.of(context).erkundenKeineOrte,
               height: 150,
             );
           }
-          final groups = _groupByPlace(
-            assets,
-          ).take(_previewLocationGroupCount).toList();
           return ListView.separated(
             scrollDirection: Axis.horizontal,
             itemCount: groups.length,
@@ -734,12 +703,12 @@ class _LocationGroupsStripState extends State<_LocationGroupsStrip> {
 
 class _LocationGroupTile extends StatelessWidget {
   final LibraryState library;
-  final _LocationGroup group;
+  final Ortseintrag group;
   const _LocationGroupTile({required this.library, required this.group});
 
   Future<void> _openPlace(BuildContext context) async {
     final results = await library.db.searchAssets(
-      SearchFilters(locationCity: group.city, locationCountry: group.country),
+      SearchFilters(locationCity: group.stadt, locationCountry: group.land),
     );
     if (results.isEmpty || !context.mounted) return;
     Navigator.of(context, rootNavigator: true).push(
@@ -765,7 +734,7 @@ class _LocationGroupTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final thumbPath = group.cover.thumbnailRelativePath;
+    final thumbPath = group.titelbildVorschau;
     return InkWell(
       borderRadius: BorderRadius.circular(AppRadius.md),
       onTap: () => _openPlace(context),
@@ -801,15 +770,15 @@ class _LocationGroupTile extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             Text(
-              group.city,
+              group.stadt,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontWeight: FontWeight.w500),
             ),
-            if (group.country != null)
+            if (group.land != null)
               Text(
                 landAnzeige(
-                  group.country,
+                  group.land,
                   Localizations.localeOf(context).languageCode,
                 ),
                 maxLines: 1,
