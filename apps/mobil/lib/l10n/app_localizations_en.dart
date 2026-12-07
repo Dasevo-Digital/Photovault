@@ -946,6 +946,27 @@ class AppTexteEn extends AppTexte {
   String get kontoZwischenspeicherOhneGrenze => 'No limit';
 
   @override
+  String get kontoMiniaturen => 'Thumbnails offline';
+
+  @override
+  String kontoMiniaturenAn(String belegt) {
+    return '$belegt – on Wi-Fi, the phone downloads all thumbnails so the timeline, albums and people show pictures without a connection.';
+  }
+
+  @override
+  String kontoMiniaturenStand(String belegt, int vorhanden, int gesamt) {
+    return '$belegt, $vorhanden of $gesamt downloaded – on Wi-Fi, the phone downloads all thumbnails so the timeline, albums and people show pictures without a connection.';
+  }
+
+  @override
+  String kontoMiniaturenAus(String belegt) {
+    return '$belegt – thumbnails are downloaded when they appear on screen.';
+  }
+
+  @override
+  String get kontoMiniaturenEntfernen => 'Remove downloaded thumbnails';
+
+  @override
   String get erinnerungenTitel => 'Memories';
 
   @override

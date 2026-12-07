@@ -386,6 +386,38 @@
   "kontoZwischenspeicherLeeren": "Clear",
   "kontoZwischenspeicherGrenze": "Use at most",
   "kontoZwischenspeicherOhneGrenze": "No limit",
+  "kontoMiniaturen": "Thumbnails offline",
+  "kontoMiniaturenAn": "{belegt} – on Wi-Fi, the phone downloads all thumbnails so the timeline, albums and people show pictures without a connection.",
+  "@kontoMiniaturenAn": {
+    "placeholders": {
+      "belegt": {
+        "type": "String"
+      }
+    }
+  },
+  "kontoMiniaturenStand": "{belegt}, {vorhanden} of {gesamt} downloaded – on Wi-Fi, the phone downloads all thumbnails so the timeline, albums and people show pictures without a connection.",
+  "@kontoMiniaturenStand": {
+    "placeholders": {
+      "belegt": {
+        "type": "String"
+      },
+      "vorhanden": {
+        "type": "int"
+      },
+      "gesamt": {
+        "type": "int"
+      }
+    }
+  },
+  "kontoMiniaturenAus": "{belegt} – thumbnails are downloaded when they appear on screen.",
+  "@kontoMiniaturenAus": {
+    "placeholders": {
+      "belegt": {
+        "type": "String"
+      }
+    }
+  },
+  "kontoMiniaturenEntfernen": "Remove downloaded thumbnails",
   "erinnerungenTitel": "Memories",
   "erinnerungenVorJahren": "{n, plural, =1{1 year ago} other{{n} years ago}}",
   "@erinnerungenVorJahren": {

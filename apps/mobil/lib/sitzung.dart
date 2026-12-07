@@ -294,7 +294,7 @@ class Sitzung extends ChangeNotifier {
       ablage: paths,
     );
     await a.richteEin();
-    Dateibeschaffung(paths, s).binde();
+    richteMiniaturenvorratEin(Dateibeschaffung(paths, s)..binde());
     _abo = a.zustand.listen((z) {
       final vorher = abgleichszustand;
       abgleichszustand = z;
@@ -358,6 +358,7 @@ class Sitzung extends ChangeNotifier {
     _uhrZuletzt = DateTime.now();
     if (!_imHintergrund) _starteUhr();
     unawaited(pflegeOfflineUndZwischenspeicher());
+    unawaited(fuelleMiniaturen());
   }
 
   /// Ob die App gerade nicht zu sehen ist (siehe [ruheImHintergrund]).
@@ -384,6 +385,7 @@ class Sitzung extends ChangeNotifier {
     unawaited(pruefeServerspeicher());
     unawaited(pruefeServersicherung());
     unawaited(pflegeOfflineUndZwischenspeicher());
+    unawaited(fuelleMiniaturen());
     unawaited(ladePartnerfotos());
   }
 
@@ -450,6 +452,163 @@ class Sitzung extends ChangeNotifier {
   /// ausdrücklich anheftet, bekommt es sofort, auch unterwegs.
   Future<bool> darfOfflineNachladen() async =>
       (offlineAlben?.albumIds.isNotEmpty ?? false) && await imWlan();
+
+  /// Lädt die Miniaturen und Gesichtsausschnitte, die noch fehlen (#539).
+  ///
+  /// **Warum.** Ohne Netz blieb die Zeitleiste grau: Der Vorrat, den der
+  /// Rechner seit Langem füllt, lief am Telefon nie – es holte jede
+  /// Miniatur erst, wenn sie im Bild erschien. Jetzt füllt er sich beim
+  /// Öffnen und alle 15 Minuten, aber nur im WLAN und solange
+  /// [miniaturenOffline] an ist; verlässt das Telefon das WLAN, hört der
+  /// Lauf auf. Danach räumt er einmal am Tag Miniaturen gelöschter
+  /// Aufnahmen weg.
+  Future<void> fuelleMiniaturen() async {
+    final vorrat = miniaturenvorrat;
+    if (vorrat == null || !await _darfMiniaturenLaden()) return;
+    try {
+      final geholt = await vorrat.fuelle();
+      if (geholt > 0) notifyListeners();
+      final zuletzt = _miniaturenAufgeraeumt;
+      final jetzt = DateTime.now();
+      if (zuletzt == null ||
+          jetzt.difference(zuletzt) > const Duration(days: 1)) {
+        _miniaturenAufgeraeumt = jetzt;
+        await raeumeMiniaturenAuf();
+      }
+    } on KeineVerbindung {
+      // Beim nächsten Mal.
+    } on Object catch (f) {
+      debugPrint('Miniaturen: $f');
+    }
+  }
+
+  /// Der Vorrat der Miniaturen dieser Sitzung (siehe [fuelleMiniaturen]).
+  Vorrat? miniaturenvorrat;
+
+  /// Richtet [miniaturenvorrat] für [beschaffung] ein.
+  void richteMiniaturenvorratEin(Dateibeschaffung beschaffung) =>
+      miniaturenvorrat = Vorrat(db, beschaffung, darf: _darfMiniaturenLaden);
+  DateTime? _miniaturenAufgeraeumt;
+
+  /// Ob das Telefon im WLAN alle Miniaturen vorhält – gerätebezogen, von
+  /// Haus aus an.
+  bool get miniaturenOffline => offlineAlben?.miniaturen ?? true;
+
+  /// Weiss das Telefon nicht, wie es verbunden ist, lädt es nichts.
+  Future<bool> _darfMiniaturenLaden() async {
+    if (!miniaturenOffline || abgleich == null) return false;
+    try {
+      return await imWlan();
+    } on Object {
+      return false;
+    }
+  }
+
+  /// Schaltet den Vorrat ein oder aus. Aus heisst: Miniaturen kommen
+  /// wieder erst, wenn sie im Bild erscheinen; was schon da ist, bleibt,
+  /// bis [entferneMiniaturen] es löscht.
+  Future<void> setzeMiniaturenOffline(bool an) async {
+    await offlineAlben?.setzeMiniaturen(an);
+    notifyListeners();
+    if (an) unawaited(fuelleMiniaturen());
+  }
+
+  /// Die Ordner des Vorrats.
+  List<Directory> get _miniaturordner => [paths.thumbnailsDir, paths.facesDir];
+
+  /// Wie viele Bytes Miniaturen und Gesichtsausschnitte belegen.
+  Future<int> miniaturengroesse() async {
+    var summe = 0;
+    await for (final f in _miniaturdateien()) {
+      try {
+        summe += await f.length();
+      } on FileSystemException {
+        // Zwischen Auflisten und Messen gelöscht.
+      }
+    }
+    return summe;
+  }
+
+  Stream<File> _miniaturdateien() async* {
+    for (final o in _miniaturordner) {
+      try {
+        await for (final e in o.list(recursive: true, followLinks: false)) {
+          if (e is File) yield e;
+        }
+      } on FileSystemException {
+        // Den Ordner gibt es (noch) nicht.
+      }
+    }
+  }
+
+  /// Die Miniaturen und Ausschnitte, auf die die Kopie zeigt – relativ
+  /// zur Bibliothek.
+  Future<Set<String>> _gebrauchteMiniaturen() async => {
+    for (final z
+        in await db
+            .customSelect(
+              'SELECT thumbnail_relative_path AS p FROM assets '
+              'WHERE thumbnail_relative_path IS NOT NULL '
+              'UNION SELECT crop_relative_path FROM faces '
+              'WHERE crop_relative_path IS NOT NULL '
+              'UNION SELECT cover_face_crop_path FROM people '
+              'WHERE cover_face_crop_path IS NOT NULL',
+            )
+            .get())
+      _bibliothekspfad(z.read<String>('p')),
+  };
+
+  /// Eine ältere Kopie unter Windows kann noch `\\` tragen.
+  static String _bibliothekspfad(String relativ) =>
+      p.posix.normalize(relativ.replaceAll(r'\', '/'));
+
+  /// Löscht Miniaturen und Ausschnitte, auf die nichts mehr zeigt – etwa
+  /// von endgültig gelöschten Aufnahmen. Sie lagen bisher für immer da:
+  /// Der Zwischenspeicher begrenzt nur Vorschauen und Originale. Was
+  /// jünger als eine Stunde ist, bleibt – der Abgleich kann die Zeile dazu
+  /// gerade erst schreiben. Gibt die frei gewordenen Bytes zurück.
+  Future<int> raeumeMiniaturenAuf() async => _loescheMiniaturen(
+    behalten: await _gebrauchteMiniaturen(),
+    aelterAls: DateTime.now().subtract(const Duration(hours: 1)),
+  );
+
+  /// Löscht den ganzen Vorrat bis auf die Miniaturen angehefteter Alben.
+  /// Was danach im Bild erscheint, kommt wieder vom Server.
+  Future<int> entferneMiniaturen() async {
+    final frei = await _loescheMiniaturen(
+      behalten: {
+        for (final x in await offlineAlben?.geschuetztePfade(db) ?? <String>{})
+          _bibliothekspfad(x),
+      },
+    );
+    notifyListeners();
+    return frei;
+  }
+
+  Future<int> _loescheMiniaturen({
+    required Set<String> behalten,
+    DateTime? aelterAls,
+  }) async {
+    var frei = 0;
+    final weg = <File>[];
+    await for (final f in _miniaturdateien()) {
+      final relativ = _bibliothekspfad(
+        p.relative(f.path, from: paths.root.path),
+      );
+      if (!behalten.contains(relativ)) weg.add(f);
+    }
+    for (final f in weg) {
+      try {
+        final s = await f.stat();
+        if (aelterAls != null && !s.modified.isBefore(aelterAls)) continue;
+        await f.delete();
+        frei += s.size;
+      } on FileSystemException {
+        // Schon fort.
+      }
+    }
+    return frei;
+  }
 
   /// Hält neue Aufnahmen angehefteter Alben nach und räumt erst danach den
   /// übrigen Cache auf. Ein zweiter Zeitgeber startet keinen parallelen Lauf.
@@ -856,6 +1015,7 @@ class Sitzung extends ChangeNotifier {
     serversicherung = null;
     sicherung?.dispose();
     sicherung = null;
+    miniaturenvorrat = null;
     await _abo?.cancel();
     await a.beende();
     a.verbindung.schliesse();

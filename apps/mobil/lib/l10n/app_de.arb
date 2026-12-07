@@ -495,6 +495,38 @@
   "kontoZwischenspeicherLeeren": "Leeren",
   "kontoZwischenspeicherGrenze": "Höchstens belegen",
   "kontoZwischenspeicherOhneGrenze": "Ohne Grenze",
+  "kontoMiniaturen": "Miniaturen ohne Netz",
+  "kontoMiniaturenAn": "{belegt} – im WLAN lädt das Telefon alle Miniaturen, damit Zeitleiste, Alben und Personen auch ohne Netz Bilder zeigen.",
+  "@kontoMiniaturenAn": {
+    "placeholders": {
+      "belegt": {
+        "type": "String"
+      }
+    }
+  },
+  "kontoMiniaturenStand": "{belegt}, {vorhanden} von {gesamt} geladen – im WLAN lädt das Telefon alle Miniaturen, damit Zeitleiste, Alben und Personen auch ohne Netz Bilder zeigen.",
+  "@kontoMiniaturenStand": {
+    "placeholders": {
+      "belegt": {
+        "type": "String"
+      },
+      "vorhanden": {
+        "type": "int"
+      },
+      "gesamt": {
+        "type": "int"
+      }
+    }
+  },
+  "kontoMiniaturenAus": "{belegt} – Miniaturen kommen erst, wenn sie im Bild erscheinen.",
+  "@kontoMiniaturenAus": {
+    "placeholders": {
+      "belegt": {
+        "type": "String"
+      }
+    }
+  },
+  "kontoMiniaturenEntfernen": "Geladene Miniaturen entfernen",
   "erinnerungenTitel": "Erinnerungen",
   "erinnerungenVorJahren": "{n, plural, =1{Vor 1 Jahr} other{Vor {n} Jahren}}",
   "@erinnerungenVorJahren": {

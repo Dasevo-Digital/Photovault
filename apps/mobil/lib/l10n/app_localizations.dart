@@ -1483,6 +1483,36 @@ abstract class AppTexte {
   /// **'Ohne Grenze'**
   String get kontoZwischenspeicherOhneGrenze;
 
+  /// No description provided for @kontoMiniaturen.
+  ///
+  /// In de, this message translates to:
+  /// **'Miniaturen ohne Netz'**
+  String get kontoMiniaturen;
+
+  /// No description provided for @kontoMiniaturenAn.
+  ///
+  /// In de, this message translates to:
+  /// **'{belegt} – im WLAN lädt das Telefon alle Miniaturen, damit Zeitleiste, Alben und Personen auch ohne Netz Bilder zeigen.'**
+  String kontoMiniaturenAn(String belegt);
+
+  /// No description provided for @kontoMiniaturenStand.
+  ///
+  /// In de, this message translates to:
+  /// **'{belegt}, {vorhanden} von {gesamt} geladen – im WLAN lädt das Telefon alle Miniaturen, damit Zeitleiste, Alben und Personen auch ohne Netz Bilder zeigen.'**
+  String kontoMiniaturenStand(String belegt, int vorhanden, int gesamt);
+
+  /// No description provided for @kontoMiniaturenAus.
+  ///
+  /// In de, this message translates to:
+  /// **'{belegt} – Miniaturen kommen erst, wenn sie im Bild erscheinen.'**
+  String kontoMiniaturenAus(String belegt);
+
+  /// No description provided for @kontoMiniaturenEntfernen.
+  ///
+  /// In de, this message translates to:
+  /// **'Geladene Miniaturen entfernen'**
+  String get kontoMiniaturenEntfernen;
+
   /// No description provided for @erinnerungenTitel.
   ///
   /// In de, this message translates to:

@@ -131,6 +131,7 @@ class Konto extends StatelessWidget {
                   ),
                 ),
               if (sitzung.abgleich != null) _Zwischenspeicherzeile(sitzung),
+              if (sitzung.abgleich != null) Miniaturenzeile(sitzung),
               if (sitzung.sicherung case final d?)
                 ListenableBuilder(
                   listenable: d,
@@ -518,6 +519,81 @@ class _ZwischenspeicherzeileState extends State<_Zwischenspeicherzeile> {
             child: Text(t.kontoZwischenspeicherLeeren),
           ),
           onTap: _grenze,
+        );
+      },
+    );
+  }
+}
+
+/// Der Vorrat der Miniaturen (#539): an oder aus, wie viel er belegt, und
+/// – wenn aus – ein Knopf, der das Geladene entfernt.
+class Miniaturenzeile extends StatefulWidget {
+  const Miniaturenzeile(this.sitzung, {super.key});
+
+  final Sitzung sitzung;
+
+  @override
+  State<Miniaturenzeile> createState() => _MiniaturenzeileState();
+}
+
+class _MiniaturenzeileState extends State<Miniaturenzeile> {
+  late Future<int> _groesse = widget.sitzung.miniaturengroesse();
+
+  void _neuMessen() => setState(() {
+    _groesse = widget.sitzung.miniaturengroesse();
+  });
+
+  Future<void> _schalte(bool an) async {
+    await widget.sitzung.setzeMiniaturenOffline(an);
+    if (mounted) _neuMessen();
+  }
+
+  Future<void> _entfernen() async {
+    await widget.sitzung.entferneMiniaturen();
+    if (mounted) _neuMessen();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppTexte.of(context);
+    final sitzung = widget.sitzung;
+    final an = sitzung.miniaturenOffline;
+    final vorrat = sitzung.miniaturenvorrat;
+    return FutureBuilder<int>(
+      future: _groesse,
+      builder: (context, s) {
+        final belegt = s.data == null ? '…' : groessentext(s.data!);
+        final stand = switch (vorrat?.gesamt) {
+          _ when !an => t.kontoMiniaturenAus(belegt),
+          final gesamt? when gesamt > 0 => t.kontoMiniaturenStand(
+            belegt,
+            vorrat!.vorhanden,
+            gesamt,
+          ),
+          _ => t.kontoMiniaturenAn(belegt),
+        };
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SwitchListTile(
+              secondary: const Icon(Icons.photo_library_outlined),
+              title: Text(t.kontoMiniaturen),
+              subtitle: Text(stand),
+              value: an,
+              onChanged: _schalte,
+            ),
+            if (!an && (s.data ?? 0) > 0)
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.only(end: 8),
+                  child: TextButton(
+                    onPressed: _entfernen,
+                    child: Text(t.kontoMiniaturenEntfernen),
+                  ),
+                ),
+              ),
+          ],
         );
       },
     );

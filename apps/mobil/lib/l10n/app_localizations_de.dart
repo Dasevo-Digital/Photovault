@@ -949,6 +949,27 @@ class AppTexteDe extends AppTexte {
   String get kontoZwischenspeicherOhneGrenze => 'Ohne Grenze';
 
   @override
+  String get kontoMiniaturen => 'Miniaturen ohne Netz';
+
+  @override
+  String kontoMiniaturenAn(String belegt) {
+    return '$belegt – im WLAN lädt das Telefon alle Miniaturen, damit Zeitleiste, Alben und Personen auch ohne Netz Bilder zeigen.';
+  }
+
+  @override
+  String kontoMiniaturenStand(String belegt, int vorhanden, int gesamt) {
+    return '$belegt, $vorhanden von $gesamt geladen – im WLAN lädt das Telefon alle Miniaturen, damit Zeitleiste, Alben und Personen auch ohne Netz Bilder zeigen.';
+  }
+
+  @override
+  String kontoMiniaturenAus(String belegt) {
+    return '$belegt – Miniaturen kommen erst, wenn sie im Bild erscheinen.';
+  }
+
+  @override
+  String get kontoMiniaturenEntfernen => 'Geladene Miniaturen entfernen';
+
+  @override
   String get erinnerungenTitel => 'Erinnerungen';
 
   @override

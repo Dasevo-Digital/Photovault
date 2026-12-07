@@ -81,13 +81,31 @@ class Dateibeschaffung {
 /// danach geht die Bibliothek auch offline durchzublättern. Vorschauen
 /// und Originale kommen erst, wenn sie jemand öffnet.
 class Vorrat {
-  Vorrat(this.db, this.beschaffung, {this.gleichzeitig = 4});
+  Vorrat(this.db, this.beschaffung, {this.gleichzeitig = 4, this.darf});
 
   final AppDatabase db;
   final Dateibeschaffung beschaffung;
   final int gleichzeitig;
+
+  /// Ob der Lauf weiter holen darf – gefragt vor dem Lauf und nach je
+  /// [buendel] Dateien. Das Telefon füllt den Vorrat nur im WLAN (#539):
+  /// Verlässt es das WLAN mitten im Lauf, hört er auf, statt die übrigen
+  /// Miniaturen über Mobilfunk zu holen. `null` heisst immer.
+  final Future<bool> Function()? darf;
+
+  /// Nach so vielen Dateien fragt der Lauf wieder [darf].
+  static const buendel = 25;
+
   Future<int>? _lauf;
   bool _nochmal = false;
+
+  /// Wie viele Dateien der Vorrat beim letzten Lauf hätte halten sollen –
+  /// `null` vor dem ersten.
+  int? get gesamt => _gesamt;
+  int? _gesamt;
+
+  /// Wie viele davon da sind.
+  int get vorhanden => _vorhanden.length;
 
   /// Was schon da ist – es wird nicht bei jedem Lauf wieder auf der
   /// Platte nachgesehen (#434). Bei 30 000 Fotos und 60 000 Gesichtern
@@ -129,6 +147,9 @@ class Vorrat {
     ];
     // Was nicht mehr in der Datenbank steht, braucht keiner zu merken.
     _vorhanden.retainAll(pfade.toSet());
+    _gesamt = pfade.toSet().length;
+    final erlaubt = darf;
+    if (erlaubt != null && !await erlaubt()) return 0;
     final fehlt = <String>[];
     for (final p in pfade) {
       if (_vorhanden.contains(p)) continue;
@@ -144,9 +165,14 @@ class Vorrat {
     }
     var geholt = 0;
     var i = 0;
+    var aus = false;
     Future<void> arbeiter() async {
-      while (i < fehlt.length) {
+      while (!aus && i < fehlt.length) {
         final p = fehlt[i++];
+        if (erlaubt != null && i % buendel == 0 && !await erlaubt()) {
+          aus = true;
+          return;
+        }
         try {
           await beschaffung.hole(p);
           _vorhanden.add(p);

@@ -14,11 +14,19 @@ import 'package:path/path.dart' as p;
 /// Telefon mit wenig Speicher darf andere Alben anheften als ein Tablet. Die
 /// Datei enthält nur Albumkennungen; die eigentlichen Medien bleiben im schon
 /// vorhandenen Zwischenspeicher der verbundenen Bibliothek.
+///
+/// Dazu, ebenso nur für dieses Gerät: ob es im WLAN alle Miniaturen
+/// vorhält ([miniaturen], #539).
 class OfflineAlben {
-  OfflineAlben._(this._datei, this._albumIds);
+  OfflineAlben._(this._datei, this._albumIds, {this.miniaturen = true});
 
   final File _datei;
   final Set<String> _albumIds;
+
+  /// Ob das Telefon im WLAN alle Miniaturen und Gesichtsausschnitte lädt,
+  /// damit Zeitleiste, Alben und Personen auch ohne Netz Bilder zeigen.
+  /// Von Haus aus an: Der Store-Text verspricht die Listen offline.
+  bool miniaturen;
 
   static Future<OfflineAlben> oeffne(File datei) async {
     if (!await datei.exists()) return OfflineAlben._(datei, <String>{});
@@ -30,7 +38,7 @@ class OfflineAlben {
       return OfflineAlben._(datei, {
         for (final id in roh['alben'] as List)
           if (id is String && id.isNotEmpty) id,
-      });
+      }, miniaturen: roh['miniaturen'] != false);
     } on FormatException {
       // Eine beschädigte Geräte-Einstellung darf die Bibliothek nicht am
       // Start hindern. Erst die nächste bewusste Auswahl schreibt sie neu.
@@ -48,17 +56,35 @@ class OfflineAlben {
     final vorher = Set<String>.of(_albumIds);
     offline ? _albumIds.add(albumId) : _albumIds.remove(albumId);
     try {
-      await _datei.parent.create(recursive: true);
-      final teil = File('${_datei.path}.neu');
-      final ids = _albumIds.toList()..sort();
-      await teil.writeAsString(jsonEncode({'fassung': 1, 'alben': ids}));
-      await teil.rename(_datei.path);
+      await _schreibe();
     } catch (_) {
       _albumIds
         ..clear()
         ..addAll(vorher);
       rethrow;
     }
+  }
+
+  /// Schaltet den Vorrat der Miniaturen ein oder aus (siehe [miniaturen]).
+  Future<void> setzeMiniaturen(bool an) async {
+    final vorher = miniaturen;
+    miniaturen = an;
+    try {
+      await _schreibe();
+    } catch (_) {
+      miniaturen = vorher;
+      rethrow;
+    }
+  }
+
+  Future<void> _schreibe() async {
+    await _datei.parent.create(recursive: true);
+    final teil = File('${_datei.path}.neu');
+    final ids = _albumIds.toList()..sort();
+    await teil.writeAsString(
+      jsonEncode({'fassung': 1, 'alben': ids, 'miniaturen': miniaturen}),
+    );
+    await teil.rename(_datei.path);
   }
 
   /// Alle Dateien, die zu den angehefteten Alben gehören. Dieser Satz wird
