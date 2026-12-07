@@ -47,7 +47,7 @@ größer sein. `release.py store_buildnummer` rechnet deshalb
 ```
 python3 tool/release.py store 3.80.0              # bauen und prüfen
 python3 tool/release.py store 3.80.0 --hochladen  # dazu zu App Store Connect
-python3 tool/release.py store 3.80.0 --lauf 1 --hochladen   # zweiter Upload
+python3 tool/release.py store 3.80.0 --lauf 1 --hochladen   # zweiter Upload (z. B. nach einer Ablehnung)
 python3 tool/release.py store 3.80.0 --probe      # jetziger Stand, ohne Marke, nie hochladen
 ```
 
@@ -73,9 +73,18 @@ Der Ablauf:
 2. `xcodebuild archive` mit `PV_RECHTE=Store`. DerivedData und Archiv liegen
    im Arbeitsordner (`arbeit_basis`, ein `.noindex`-Ordner), nicht unter
    `build/`.
-3. `xcodebuild -exportArchive` mit `method app-store-connect`. Das ergibt
+3. Die reinen Ressourcen-Bündel unter `Contents/Resources` verlieren im
+   Archiv ihre Signatur (`store_ressourcenbuendel_entsiegeln`). Swift Package
+   Manager legt sie für Plugins mit Ressourcen an, etwa
+   `share_plus_share_plus.bundle` mit dem Privacy-Manifest; ein Programm
+   enthalten sie nicht. Xcode signiert sie beim Archivieren mit der
+   Entwickleridentität, der Export signiert sie aber nicht neu. App Store
+   Connect lehnte 3.81.0 (381000) deshalb mit ITMS-90284 ab. Ohne eigene
+   Signatur versiegelt die Signatur der App sie als gewöhnliche Dateien, wie
+   CocoaPods es mit seinen Ressourcen-Bündeln ohnehin hält.
+4. `xcodebuild -exportArchive` mit `method app-store-connect`. Das ergibt
    ein mit dem Installer-Zertifikat signiertes `.pkg`.
-4. Prüfung des Pakets (`_pruefe_store_paket`), die abfängt, was App Store
+5. Prüfung des Pakets (`_pruefe_store_paket`), die abfängt, was App Store
    Connect sonst erst nach dem Hochladen ablehnt:
    - Kennung, Fassung, Build-Nummer und Kategorie
    - die Rechte: Sandbox an, kein `get-task-allow`, passende
@@ -83,8 +92,11 @@ Der Ablauf:
      für `/Volumes/`, keine Hardened-Runtime-Ausnahmen
    - das eingebettete Profil: macOS, keine Geräteliste, nicht für alle Geräte
    - die Signatur der App (`codesign --verify --deep --strict`)
-5. Mit `--hochladen` dasselbe Archiv mit `destination upload`.
-6. Aufräumen: DerivedData, Archiv und die zur Prüfung ausgepackte App werden
+   - die Signatur jedes Teils: Bündel, Frameworks und Bibliotheken tragen
+     „Apple Distribution“ bzw. „3rd Party Mac Developer Application“, keins
+     die Entwickleridentität (`store_signatur_maengel`)
+6. Mit `--hochladen` dasselbe Archiv mit `destination upload`.
+7. Aufräumen: DerivedData, Archiv und die zur Prüfung ausgepackte App werden
    gelöscht. Das Paket und `SHA256SUMS.txt` liegen danach in
    `<upload_basis>/PhotoVault-MacAppStore-v<fassung>-<build>/`.
 
