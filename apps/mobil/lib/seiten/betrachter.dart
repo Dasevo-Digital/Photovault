@@ -10,6 +10,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:video_player/video_player.dart';
 
 import '../bilder.dart';
+import '../fernseher.dart';
 import '../formate.dart';
 import '../l10n/app_localizations.dart';
 import '../lokal/geraetefoto.dart';
@@ -1014,6 +1015,10 @@ class _VideoSeiteState extends State<_VideoSeite> {
   /// Die leichte Fassung wird gerade geholt, oder es gibt keine.
   var _holtLeichte = false;
   var _ohneLeichte = false;
+
+  /// Ob das Video vom Server über eine Fernsehadresse kommt, damit ein
+  /// Apple TV es abholen kann (AirPlay, #542).
+  var _fuerFernseher = false;
   final _stillstand = Stillstand();
   Timer? _wache;
   late final VoidCallback _sperreAus;
@@ -1038,10 +1043,14 @@ class _VideoSeiteState extends State<_VideoSeite> {
       return;
     }
     _aufnahme = a;
+    // Läuft AirPlay schon, gibt iOS dem Apple TV gleich dieses Video.
+    _fuerFernseher = await Fernseher.verbunden();
+    if (!mounted) return;
     try {
       final spieler = await videospieler(
         widget.sitzung,
         a,
+        fuerFernseher: _fuerFernseher,
         wandelt: () {
           if (mounted) setState(() => _wandelt = true);
         },
@@ -1140,6 +1149,7 @@ class _VideoSeiteState extends State<_VideoSeite> {
         widget.sitzung,
         a,
         leicht: true,
+        fuerFernseher: _fuerFernseher,
         abgebrochen: () => !mounted,
       );
       await _zeige(leicht, ab: kaputt ? Duration.zero : alt.value.position);
@@ -1153,6 +1163,33 @@ class _VideoSeiteState extends State<_VideoSeite> {
       }
     } finally {
       _holtLeichte = false;
+    }
+  }
+
+  /// Die Liste der AirPlay-Geräte geht auf: Kommt das Video mit dem Token
+  /// der App vom Server, wechselt es an derselben Stelle auf eine
+  /// Fernsehadresse – das Apple TV holt es selbst (#542). Gibt es keine
+  /// (älterer Server), spielt es weiter wie bisher.
+  Future<void> _vorDemFernseher() async {
+    final s = _spieler, a = _aufnahme;
+    if (s == null || a == null || _fuerFernseher) return;
+    if (!brauchtFernsehadresse(s) || _holtLeichte) return;
+    _fuerFernseher = true;
+    try {
+      final neu = await videospieler(
+        widget.sitzung,
+        a,
+        leicht: spieltLeichteFassung(s),
+        fuerFernseher: true,
+        abgebrochen: () => !mounted,
+      );
+      if (!mounted || _spieler != s) {
+        await neu.dispose();
+        return;
+      }
+      await _zeige(neu, ab: s.value.position);
+    } catch (_) {
+      // Dann bleibt der bisherige Spieler.
     }
   }
 
@@ -1226,6 +1263,13 @@ class _VideoSeiteState extends State<_VideoSeite> {
               if (hinweis != null)
                 Align(alignment: Alignment.topCenter, child: hinweis),
               VideoProgressIndicator(s, allowScrubbing: true),
+              // AirPlay (#542): unten rechts, über dem Fortschritt – oben
+              // liegt die Leiste des Betrachters.
+              Positioned(
+                right: 4,
+                bottom: 8,
+                child: AirPlayKnopf(beimWaehlen: _vorDemFernseher),
+              ),
             ],
           ),
         ),

@@ -209,9 +209,9 @@ class _AngabenlisteState extends State<Angabenliste> {
     if (mounted) setState(() => _bewertung = neu);
   }
 
-  void _oeffne(Widget seite) =>
-      Navigator.of(context)
-          .push(MaterialPageRoute<void>(builder: (_) => seite));
+  void _oeffne(Widget seite) => Navigator.of(
+    context,
+  ).push(MaterialPageRoute<void>(builder: (_) => seite));
 
   @override
   Widget build(BuildContext context) {

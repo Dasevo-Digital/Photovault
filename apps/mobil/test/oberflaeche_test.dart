@@ -3432,6 +3432,21 @@ void main() {
       ),
     );
     await db.addAssetsToAlbum('b1', ['x1']);
+    // Ein benanntes Tier steht da wie die Personen (#542).
+    await db.tierAnlegen('hund1', 'Bello', art: 'hund');
+    await db.legeTierfundeAn([
+      TierfundeCompanion.insert(
+        id: 'tf1',
+        assetId: 'x1',
+        art: 'hund',
+        sicherheit: 0.9,
+        boxX: 0.5,
+        boxY: 0.5,
+        boxW: 0.3,
+        boxH: 0.3,
+      ),
+    ]);
+    await db.tierfundeZuordnen(['tf1'], 'hund1');
     final angaben = (await aufnahmeangaben(db, 'x1'))!;
     await tester.pumpWidget(
       MaterialApp(
@@ -3448,6 +3463,8 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('x1.jpg'), findsOneWidget);
+    expect(find.widgetWithText(Chip, 'Bello'), findsOneWidget);
+    expect(find.byIcon(Icons.pets_outlined), findsOneWidget);
     expect(find.text('4032 × 3024 · 2.4 MB'), findsOneWidget);
     expect(find.text('Apple iPhone 17 Pro'), findsOneWidget);
     expect(
@@ -3460,6 +3477,12 @@ void main() {
     expect(find.byType(GesichterDerAufnahme), findsOneWidget);
     expect(find.text('Erika'), findsNWidgets(2));
     expect(find.text('Berg'), findsOneWidget);
+    // Mit der Zeile der Tiere rutscht das Album unter den Rand.
+    await tester.scrollUntilVisible(
+      find.text('Alpen'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Alpen'), findsOneWidget);
     // Die Zeile „Ort“ steht jetzt immer da, auch ohne Ort.
     await tester.scrollUntilVisible(

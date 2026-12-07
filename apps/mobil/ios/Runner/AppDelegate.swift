@@ -44,6 +44,10 @@ import workmanager_apple
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "Flugvideo") {
       Flugvideokanal.richteEin(registrar)
     }
+    // AirPlay im Betrachter (lib/fernseher.dart).
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "Fernseher") {
+      Fernseherkanal.richteEin(registrar)
+    }
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "Zusatzfotos") {
       Zusatzfotokanal.richteEin(registrar)
     }

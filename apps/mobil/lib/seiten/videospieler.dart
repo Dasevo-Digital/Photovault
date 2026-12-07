@@ -29,6 +29,32 @@ bool spieltLeichteFassung(VideoPlayerController c) =>
     c.dataSourceType == DataSourceType.network &&
     Uri.parse(c.dataSource).path.endsWith('/abspielbar');
 
+/// Ob [c] das Video mit dem Token der App vom Server holt. Ein Apple TV,
+/// dem iOS das Video per AirPlay gibt, holt es selbst – ohne das Token, und
+/// der Server sagte ihm 401 (#542). Ein Video vom Telefon selbst schickt
+/// iOS dagegen mit.
+bool brauchtFernsehadresse(VideoPlayerController c) =>
+    c.dataSourceType == DataSourceType.network && c.httpHeaders.isNotEmpty;
+
+/// Eine Adresse ohne Token für [art] (`wiedergabe` oder `abspielbar`) des
+/// Videos [id] – vier Stunden gültig, nur für dieses Video (#542). `null`,
+/// wenn es keine gibt: ohne Server, oder ein älterer Server kennt sie nicht.
+Future<Uri?> fernsehadresse(Sitzung sitzung, String id, String art) async {
+  final verbindung = sitzung.abgleich?.verbindung;
+  if (verbindung == null) return null;
+  try {
+    final j = await verbindung.schicke(
+      'api/v1/aufnahmen/${Uri.encodeComponent(id)}/fernsehadresse',
+      {'art': art},
+      zeitlimit: const Duration(seconds: 15),
+    );
+    final adresse = j['adresse'];
+    return adresse is String ? verbindung.adresse(adresse) : null;
+  } on Object {
+    return null;
+  }
+}
+
 /// Ob ein Video steht, ohne dass jemand angehalten hat (#393, #395).
 ///
 /// Gemessen am Fortschritt der Position, nicht an
@@ -83,12 +109,16 @@ class Stillstand {
 ///   Umwandlung an; läuft das Original dann nicht an, holt der Betrachter
 ///   sie mit [leicht] (#393).
 /// - **mit [leicht]** gleich und nur sie.
+///
+/// Mit [fuerFernseher] (AirPlay, #542) holt der Spieler, was vom Server
+/// kommt, über eine [fernsehadresse] statt mit dem Token der App.
 Future<VideoPlayerController> videospieler(
   Sitzung sitzung,
   AssetData a, {
   VoidCallback? wandelt,
   bool Function()? abgebrochen,
   bool leicht = false,
+  bool fuerFernseher = false,
 }) async {
   final rel = a.trimmedRelativePath ?? a.relativePath;
   final hier = sitzung.paths.absolute(rel);
@@ -104,6 +134,15 @@ Future<VideoPlayerController> videospieler(
   if (abgleich == null || v == null) throw StateError('ohne Server');
   final kopf = {'authorization': 'Bearer ${v.token}'};
   final pfad = 'api/v1/aufnahmen/${Uri.encodeComponent(a.id)}/abspielbar';
+
+  Future<VideoPlayerController> vomServer(String art, Uri mitToken) async {
+    if (fuerFernseher) {
+      if (await fernsehadresse(sitzung, a.id, art) case final ohne?) {
+        return VideoPlayerController.networkUrl(ohne);
+      }
+    }
+    return VideoPlayerController.networkUrl(mitToken, httpHeaders: kopf);
+  }
 
   // 200: liegt bereit, 202: entsteht gerade, sonst geht es nicht.
   Future<int?> frage() async {
@@ -121,10 +160,7 @@ Future<VideoPlayerController> videospieler(
   }
 
   Future<VideoPlayerController?> leichteFassung() async {
-    final c = VideoPlayerController.networkUrl(
-      abgleich.verbindung.adresse(pfad),
-      httpHeaders: kopf,
-    );
+    final c = await vomServer('abspielbar', abgleich.verbindung.adresse(pfad));
     return await _bereit(c) ? c : null;
   }
 
@@ -132,11 +168,11 @@ Future<VideoPlayerController> videospieler(
     if (istSchweresVideo(a) && await frage() == 200) {
       if (await leichteFassung() case final c?) return c;
     }
-    final direkt = VideoPlayerController.networkUrl(
+    final direkt = await vomServer(
+      'wiedergabe',
       abgleich.verbindung.adresse(
         'api/v1/dateien/${rel.split('/').map(Uri.encodeComponent).join('/')}',
       ),
-      httpHeaders: kopf,
     );
     if (await _bereit(direkt)) return direkt;
   }
