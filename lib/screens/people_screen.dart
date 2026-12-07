@@ -10,6 +10,7 @@ import '../l10n/app_localizations.dart';
 import 'package:kern/services/embedding_codec.dart';
 import 'package:kern/services/face_clustering_service.dart';
 import 'package:kern/services/face_engine_service.dart';
+import 'package:kern/services/personenvorschlag.dart' show personenkerne;
 import 'package:kern/services/storage_paths.dart';
 import '../state/hintergrundlauf.dart' show abweisungstext;
 import '../state/library_state.dart';
@@ -49,6 +50,33 @@ List<String> assetReiheFuerGesichter(List<FaceData> gesichter) {
     for (final f in gesichter)
       if (gesehen.add(f.assetId)) f.assetId,
   ];
+}
+
+/// Der Mittelpunkt der Gesichter jeder benannten Person – für den
+/// Vorschlag „Ähnlich zu“ beim automatischen Gruppieren.
+///
+/// **Zwei Abfragen für alle Personen.** Bis #536 stand hier eine je Person
+/// ([AppDatabase.facesForPerson] in einer Schleife), bei 300 Personen also
+/// 300 Runden über die Isolat-Grenze, bevor die Vorschläge erschienen.
+/// Dieselbe Sammelabfrage nimmt der Personenvorschlag
+/// ([AppDatabase.einbettungenZugeordneterGesichter]); gesperrte und
+/// gelöschte Fotos bleiben wie bisher draussen. Die Reihenfolge ist die
+/// der Personen, wie zuvor – sie entscheidet bei gleicher Ähnlichkeit.
+@visibleForTesting
+Future<Map<PersonData, Float32List>> personenkerneFuerGruppen(
+  AppDatabase db,
+) async {
+  final leute = await db.allePersonen();
+  final bekannt = {for (final p in leute) p.id};
+  final kerne = {
+    for (final k in personenkerne([
+      for (final e in await db.einbettungenZugeordneterGesichter())
+        if (bekannt.contains(e.personId))
+          (personId: e.personId, vektor: floatsFromEmbeddingBlob(e.vektor)),
+    ]))
+      k.personId: k.kern,
+  };
+  return {for (final p in leute) p: ?kerne[p.id]};
 }
 
 class PeopleScreen extends StatefulWidget {
@@ -822,28 +850,13 @@ class _PeopleScreenState extends State<PeopleScreen>
     }
 
     // Centroid je bereits benannter Person, für den "Ähnlich zu"-Vorschlag.
-    // Eine Abfrage pro Person – bei vielen Personen dauert auch das, deshalb
-    // eine eigene Phase statt eines stillen Nachlaufs bei 100 %.
-    stand.value = const _ClusterStand(_Phase.vorschlaege, 0);
-    final people = await widget.library.db
-        .select(widget.library.db.people)
-        .get();
-    final personCentroids = <PersonData, Float32List>{};
-    for (var i = 0; i < people.length; i++) {
-      if (abgebrochen) {
-        stand.dispose();
-        return;
-      }
-      final person = people[i];
-      final personFaces = await widget.library.db.facesForPerson(person.id);
-      final vectors = [
-        for (final f in personFaces)
-          if (f.embedding != null) floatsFromEmbeddingBlob(f.embedding!),
-      ];
-      if (vectors.isNotEmpty) {
-        personCentroids[person] = meanNormalizedEmbedding(vectors);
-      }
-      stand.value = _ClusterStand(_Phase.vorschlaege, (i + 1) / people.length);
+    // Eine eigene Phase statt eines stillen Nachlaufs bei 100 %, aber ohne
+    // Prozente: Es sind zwei Abfragen, nicht mehr eine je Person.
+    stand.value = const _ClusterStand(_Phase.vorschlaege, null);
+    final personCentroids = await personenkerneFuerGruppen(widget.library.db);
+    if (abgebrochen) {
+      stand.dispose();
+      return;
     }
 
     final faceById = {for (final f in unassigned) f.id: f};
