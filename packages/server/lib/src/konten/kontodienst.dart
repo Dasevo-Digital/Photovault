@@ -232,6 +232,9 @@ class Kontodienst {
 
   Database get _db => _sdb.db;
 
+  /// Siehe [Serverdatenbank.pruefeSchreibbar] (#535).
+  void pruefeSchreibbar() => _sdb.pruefeSchreibbar();
+
   /// Die Freigaben nach aussen – in derselben Serverdatenbank, mit
   /// demselben Schlüssel und denselben Passwortprüfwerten.
   late final freigaben = Freigabedienst(

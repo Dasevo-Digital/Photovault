@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:kern/auswertung/auswertungen.dart' show Analysestufe;
@@ -119,6 +120,48 @@ Future<void> main(List<String> argumente) async {
     bibliotheken: bibliotheken,
   )..starte();
   final nachlass = Nachlassablauf(konten)..starte();
+  // Benachrichtigungen (#535): was die Gesundheit sieht, Sperren von
+  // Konten und Anfragen auf einen Nachlass.
+  final meldeziel = e.melden;
+  final melder = meldeziel == null ? null : Melder(meldeziel);
+  final meldungen = melder == null
+      ? null
+      : (Gesundheitsmeldungen(
+          Gesundheit(
+            konten: konten,
+            bibliotheken: bibliotheken,
+            speicher: speicher,
+            sicherung: sicherung,
+            aussensicherung: aussensicherung,
+          ),
+          melder,
+        )..starte());
+  if (melder != null) {
+    konten.beiSperre = (k, text) => unawaited(
+      melder.melde(
+        'sperre.${k.id}',
+        titel: 'Photo Vault: Konto gesperrt',
+        text: text,
+        ruhe: const Duration(hours: 1),
+      ),
+    );
+    konten.nachlass.beiAnfrage = (eintrag, besitzer, kontakt) => unawaited(
+      melder.melde(
+        'nachlass.$besitzer.$kontakt',
+        titel: 'Photo Vault: Anfrage auf einen Nachlass',
+        text:
+            '„${konten.konto(kontakt)?.name ?? kontakt}“ verlangt Zugang zur '
+            'Bibliothek von „${konten.konto(besitzer)?.name ?? besitzer}“ – '
+            'ohne Widerspruch ab '
+            '${eintrag.faellig?.toIso8601String().substring(0, 10) ?? '?'}.',
+        ruhe: const Duration(days: 1),
+      ),
+    );
+    protokoll(
+      'Benachrichtigungen an ${meldeziel!.adresse.host} '
+      '(${meldeziel.art.name})',
+    );
+  }
   if (e.sicherung != null) {
     protokoll(
       'Sicherung nach ${e.sicherung!.path}, täglich um '
@@ -247,6 +290,8 @@ Future<void> main(List<String> argumente) async {
     );
   }
   speicher.beende();
+  meldungen?.beende();
+  melder?.schliesse();
   papierkorb.beende();
   albumregeln.beende();
   nachlass.beende();
@@ -327,7 +372,13 @@ Future<ReverseGeocoder?> _ladeOrtsverzeichnis(Directory ordner) async {
 
 /// Fragt den laufenden Server nach seinem Lebenszeichen – für den
 /// HEALTHCHECK im Docker-Bild, das dafür kein curl braucht. 0 heisst: er
-/// antwortet.
+/// antwortet und kann arbeiten.
+///
+/// Seit #535 fragt es `/api/v1/gesundheit`: Ein Server, dessen Speicher
+/// voll ist oder dessen Datenbank kein Schreiben mehr annimmt, antwortete
+/// vorher weiter „gesund“. Eine gescheiterte Sicherung macht ihn nicht
+/// krank ([lebenszeichenKrank]). Lässt der Server die Frage nicht zu (eine
+/// Adresse ausserhalb des Heimnetzes), gilt wie bisher `/api/v1/zustand`.
 Future<int> _lebenszeichen(Einstellungen e) async {
   final adresse = switch (e.adresse) {
     '0.0.0.0' => '127.0.0.1',
@@ -335,13 +386,28 @@ Future<int> _lebenszeichen(Einstellungen e) async {
     final a => a,
   };
   final client = HttpClient()..connectionTimeout = const Duration(seconds: 3);
-  try {
+  Future<(int, String)> frage(String pfad) async {
     final anfrage = await client.getUrl(
-      Uri(scheme: 'http', host: adresse, port: e.port, path: '/api/v1/zustand'),
+      Uri(scheme: 'http', host: adresse, port: e.port, path: pfad),
     );
-    final antwort = await anfrage.close().timeout(const Duration(seconds: 5));
-    await antwort.drain<void>();
-    return antwort.statusCode == 200 ? 0 : 1;
+    final antwort = await anfrage.close();
+    final text = await utf8.decoder.bind(antwort).join();
+    return (antwort.statusCode, text);
+  }
+
+  // Unter der Frist des HEALTHCHECK im Docker-Bild (10 s).
+  Future<int> pruefe() async {
+    final (status, text) = await frage('/api/v1/gesundheit');
+    if (status == 200 || status == 503) {
+      final j = jsonDecode(text);
+      if (j is Map<String, Object?>) return lebenszeichenKrank(j) ? 1 : 0;
+    }
+    final (zustand, _) = await frage('/api/v1/zustand');
+    return zustand == 200 ? 0 : 1;
+  }
+
+  try {
+    return await pruefe().timeout(const Duration(seconds: 8));
   } catch (_) {
     return 1;
   } finally {

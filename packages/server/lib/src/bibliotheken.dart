@@ -109,6 +109,20 @@ class Bibliotheken {
 
   final _offen = <String, Future<Kontobereich>>{};
 
+  /// Konten, deren Bibliothek sich beim letzten Versuch nicht öffnen liess,
+  /// mit dem Grund (#535).
+  final _nichtGeoeffnet = <String, String>{};
+  Map<String, String> get nichtGeoeffnet => Map.unmodifiable(_nichtGeoeffnet);
+
+  /// Wie viele Bereiche offen sind oder gerade geöffnet werden.
+  int get anzahlOffen => _offen.length;
+
+  /// Die offenen Bereiche; was noch geöffnet wird oder scheiterte, nicht.
+  Future<List<Kontobereich>> geoeffnete() async => [
+    for (final f in _offen.values.toList())
+      ?await f.then<Kontobereich?>((b) => b, onError: (Object _) => null),
+  ];
+
   static final _kennung = RegExp(r'^[0-9a-f-]{36}$');
 
   /// Merkt die leichte Fassung von [id] vor, wenn es ein frisches, schweres
@@ -147,9 +161,12 @@ class Bibliotheken {
       // dass jemand zuhört – und eine einzige unlesbare Bibliothek beendete
       // den ganzen Server (#404).
       bereich.then<void>(
-        (_) {},
-        onError: (Object _) {
+        (_) {
+          _nichtGeoeffnet.remove(kontoId);
+        },
+        onError: (Object e) {
           _offen.remove(kontoId);
+          _nichtGeoeffnet[kontoId] = '$e';
         },
       );
       return bereich;

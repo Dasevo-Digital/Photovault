@@ -64,6 +64,7 @@ import 'nachlass.dart';
 import 'ohne_ort.dart';
 import 'konten_api.dart';
 import 'gastpruefung.dart';
+import 'gesundheit.dart';
 import 'kartenkacheln.dart';
 import 'oidc.dart';
 import 'passkey_api.dart';
@@ -202,6 +203,16 @@ Handler baueApi({
       ),
     )
     ..post('/api/v1/einrichten', anmeldung.einrichten)
+    ..get(
+      '/api/v1/gesundheit',
+      (Request r) => Gesundheit(
+        konten: konten,
+        bibliotheken: bibliotheken,
+        speicher: speicher,
+        sicherung: sicherung,
+        aussensicherung: aussensicherung,
+      ).antwort(r, von),
+    )
     ..get('/api/v1/konten', kontenapi.liste)
     ..post('/api/v1/konten', kontenapi.anlegen)
     ..post('/api/v1/konten/<id>/passwort', kontenapi.passwort)
@@ -741,6 +752,8 @@ Handler baueApi({
           offen: {
             '',
             'api/v1/zustand',
+            // Aus dem Heimnetz ohne Anmeldung, sonst prüft sie selbst (#535).
+            'api/v1/gesundheit',
             'api/v1/einrichten',
             'api/v1/anmelden',
             'api/v1/anmelden/totp',

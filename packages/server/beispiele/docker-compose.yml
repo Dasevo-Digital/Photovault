@@ -1,0 +1,29 @@
+# Photo Vault Server mit Docker Compose – ein Beispiel.
+#
+#   docker compose up -d
+#   docker compose exec photo-vault photo_vault_server konto anlegen NAME
+#
+# Die Einstellungen stehen in photo-vault.env daneben (siehe README,
+# „Einstellungen“). Der Port ist nur auf dem eigenen Rechner erreichbar;
+# davor gehört ein Reverse Proxy mit HTTPS.
+services:
+  photo-vault:
+    image: photo-vault-server
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8790:8790"
+    env_file: photo-vault.env
+    volumes:
+      - photo-vault-daten:/daten
+      # Das Ziel der nächtlichen Sicherung, etwa ein eingehängtes NAS.
+      - /mnt/sicherung:/sicherung
+    # Beim Beenden wartet der Server bis zu 90 Sekunden auf laufende
+    # Uploads und eine laufende Sicherung; ohne diese Zeile gibt Docker
+    # ihm nur 10.
+    stop_grace_period: 2m
+    # Das Bild bringt seine Gesundheitsprüfung mit (photo_vault_server
+    # --lebenszeichen): krank bei vollem Speicher oder einer Datenbank, die
+    # kein Schreiben annimmt.
+
+volumes:
+  photo-vault-daten:

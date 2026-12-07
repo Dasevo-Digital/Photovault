@@ -35,6 +35,15 @@ class Serverdatenbank {
 
   final Database db;
 
+  /// Wirft, wenn die Datenbank kein Schreiben annimmt (#535): nur lesend
+  /// geöffnet, die Datei gesperrt. Schreibt selbst nichts.
+  void pruefeSchreibbar() {
+    // Mitten in einer Transaktion schreibt die Datenbank gerade.
+    if (!db.autocommit) return;
+    db.execute('BEGIN IMMEDIATE');
+    db.execute('ROLLBACK');
+  }
+
   static const schema = 15;
 
   void _bereite() {

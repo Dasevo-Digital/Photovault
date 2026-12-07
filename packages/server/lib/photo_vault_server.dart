@@ -31,6 +31,8 @@ export 'src/serverdaten_sicherung.dart'
     show Serverdatensicherung, Servergeneration, Serverwiederherstellung;
 export 'src/speicher.dart'
     show Speicherstand, Speicherstufe, Speicherwaechter, speicherAusDf;
+export 'src/gesundheit.dart'
+    show Gesundheit, Gesundheitsstufe, lebenszeichenKrank;
 export 'src/hochladen.dart' show Hochladen;
 export 'src/immich.dart' show Immichuebernahme, Immichverbindung;
 export 'src/kartenkacheln.dart' show Kartenkacheln;
@@ -42,6 +44,8 @@ export 'src/konten/serverdatenbank.dart' show Serverdatenbank;
 export 'src/konten/totp.dart' show Totp;
 export 'src/konten/tresorschluessel.dart'
     show SchluesselPasstNicht, Tresorschluessel;
+export 'src/melder.dart' show Gesundheitsmeldungen, Melder;
+export 'src/meldeziel.dart' show Meldeart, Meldeziel;
 export 'src/nachlass.dart'
     show Nachlassablauf, Nachlasskontakt, Nachlasskontakte;
 export 'src/oidc.dart' show Oidc, OidcEinstellungen;

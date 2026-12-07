@@ -1,7 +1,8 @@
 # Photo Vault Server unter systemd. Einrichten: siehe README.md im Bündel.
 #
-# Eigene Einstellungen (PV_ADRESSE, PV_PORT, PV_MODELLE, PV_GEODATEN) in
-# /etc/photo-vault-server.env; sie gehen den Vorgaben hier vor. Liegen die
+# Eigene Einstellungen (PV_ADRESSE, PV_PORT, PV_MODELLE, PV_GEODATEN,
+# PV_MELDEN_URL …) in /etc/photo-vault-server.env, ein Beispiel liegt
+# daneben; sie gehen den Vorgaben hier vor. Liegen die
 # Daten woanders als unter /var/lib, braucht der neue Ort ein
 # ReadWritePaths= in einer Ergänzung (systemctl edit photo-vault-server).
 
@@ -19,7 +20,8 @@ EnvironmentFile=-/etc/photo-vault-server.env
 ExecStart=/opt/photo-vault-server/bin/photo_vault_server
 Restart=on-failure
 RestartSec=5
-# Der Server wartet auf die laufende Aufnahme, bevor er beendet.
+# Der Server wartet bis zu 90 s auf laufende Anfragen und eine laufende
+# Sicherung, bevor er beendet.
 TimeoutStopSec=120
 
 StateDirectory=photo-vault-server

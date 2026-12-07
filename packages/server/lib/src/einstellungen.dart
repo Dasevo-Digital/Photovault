@@ -4,6 +4,7 @@ import 'package:kern/auswertung/auswertungen.dart' show Analysestufe;
 import 'package:path/path.dart' as p;
 
 import 'beschleuniger.dart';
+import 'meldeziel.dart';
 import 'oidc.dart';
 
 /// Wie der Server läuft.
@@ -30,6 +31,9 @@ import 'oidc.dart';
 /// | `PV_OIDC_AUSSTELLER` | –                     | `issuer` des OIDC-Anbieters           |
 /// | `PV_OIDC_CLIENT`     | –                     | Client-ID beim Anbieter               |
 /// | `PV_OIDC_GEHEIMNIS`  | –                     | Client-Geheimnis (oder `…_DATEI`)     |
+/// | `PV_MELDEN_URL`      | –                     | Benachrichtigungen (ntfy, Gotify, Webhook; #535) |
+/// | `PV_MELDEN_ART`      | aus der Adresse       | `ntfy`, `gotify` oder `webhook`       |
+/// | `PV_MELDEN_TOKEN`    | –                     | Zugang beim Empfänger                 |
 ///
 /// Ohne `PV_ONNXRUNTIME` rechnet kein Modell: Der Server nimmt Fotos an und
 /// zeigt sie, wertet aber nichts aus, was ein Modell braucht. Ohne die drei
@@ -59,6 +63,7 @@ class Einstellungen {
     this.proxys = const [],
     this.oeffentlich,
     this.oidc,
+    this.melden,
   }) : modelle = modelle ?? Directory(p.join(daten.path, 'modelle')),
        geodaten = geodaten ?? Directory(p.join(daten.path, 'geodaten'));
 
@@ -119,6 +124,7 @@ class Einstellungen {
       ],
       oeffentlich: oeffentlich,
       oidc: _oidcAus(u, oeffentlich),
+      melden: Meldeziel.aus(u),
     );
   }
 
@@ -294,6 +300,9 @@ class Einstellungen {
   final List<String> proxys;
   final Uri? oeffentlich;
   final OidcEinstellungen? oidc;
+
+  /// Wohin Benachrichtigungen gehen (`PV_MELDEN_URL`, #535); `null`: keine.
+  final Meldeziel? melden;
 
   /// Eine Bibliothek je Konto.
   Directory get bibliotheken => Directory(p.join(daten.path, 'bibliotheken'));

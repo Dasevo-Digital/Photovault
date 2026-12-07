@@ -140,6 +140,9 @@ class Videofassungen {
   /// ansteht, und wandelt dann eine nach der anderen. Er belegt höchstens
   /// die Hälfte von [grenze]; was schon jemand abgespielt hat, verdrängt
   /// er nicht.
+  /// Wie viele Fassungen vorgemerkt sind oder gerade entstehen (#535).
+  int get offen => _vorrat.length + _laufend.length;
+
   void vormerken(Directory zwischenspeicher, String id, File original) {
     final datei = ziel(zwischenspeicher, id);
     if (gescheitert.contains(datei.path) ||

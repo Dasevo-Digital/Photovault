@@ -58,6 +58,9 @@ Alles über Umgebungsvariablen, gleich ob Docker, systemd oder von Hand:
 | `PV_OIDC_CLIENT`          | –                     | Client-ID                               |
 | `PV_OIDC_GEHEIMNIS`       | –                     | Client-Geheimnis                        |
 | `PV_OIDC_GEHEIMNIS_DATEI` | –                     | … oder aus einer Datei (Docker Secret)  |
+| `PV_MELDEN_URL`           | –                     | Benachrichtigungen, siehe „Gesundheit und Benachrichtigungen“ |
+| `PV_MELDEN_ART`           | aus der Adresse       | `ntfy`, `gotify` oder `webhook`         |
+| `PV_MELDEN_TOKEN`         | –                     | Zugang beim Empfänger (ntfy, Webhook: Bearer; Gotify: Schlüssel) |
 
 In `PV_DATEN` liegen `server.sqlite` (Konten und Geräte),
 `server.schluessel` (verschlüsselt die TOTP-Geheimnisse; beide nur für
@@ -69,7 +72,7 @@ laufenden Server erkennt.
 Gesichert gehört der ganze Ordner; nur `kartenkacheln/`, der
 Zwischenspeicher der Karten (höchstens 1 GB, siehe unten), darf fehlen.
 Die nächtliche Sicherung (siehe „Sicherung aufs NAS“) nimmt
-`server.sqlite` und `server.schluessel` seit 3.81 mit.
+`server.sqlite` und `server.schluessel` mit.
 Fehlt der Schlüssel, legt der Server einen neuen an. Fotos, Konten und
 Passwörter bleiben; nicht mehr lesbar sind dann die TOTP-Einrichtungen
 (`konto totp-zuruecksetzen`, die Wiederherstellungscodes gelten weiter),
@@ -334,7 +337,11 @@ die Zeitzone des Rechners.
 
 Der Server läuft im Bild als Benutzer `photovault` (UID 8790). Wer statt
 eines Volumes einen Ordner einbindet, gibt ihn diesem Benutzer
-(`chown -R 8790:8790 …`). Die Gesundheitsprüfung fragt `/api/v1/zustand`.
+(`chown -R 8790:8790 …`). Die Gesundheitsprüfung des Bildes
+(`photo_vault_server --lebenszeichen`) fragt `/api/v1/gesundheit` und
+meldet den Container krank, wenn der Speicher voll ist oder die Datenbank
+kein Schreiben annimmt (siehe „Gesundheit und Benachrichtigungen“). Ein
+Beispiel für Docker Compose mit Einstellungen liegt in `beispiele/`.
 
 **Beenden:** Nach `SIGTERM` nimmt der Server nichts Neues mehr an und
 wartet bis zu 90 Sekunden auf laufende Anfragen (ein Upload, der gerade
@@ -342,6 +349,48 @@ importiert wird, ein Befehl mitten im Schreiben) und auf eine laufende
 Sicherung; ein zweites Signal beendet sofort. Docker wartet ohne
 `--stop-timeout` (Compose: `stop_grace_period`) nur 10 Sekunden, systemd
 120.
+
+## Gesundheit und Benachrichtigungen
+
+`GET /api/v1/gesundheit` sagt, wie es dem Server geht – aus dem Heimnetz
+ohne Anmeldung (für Werkzeuge wie Uptime Kuma), sonst nur für Verwalter.
+Jeder Bereich hat eine Stufe `ok`, `warnung` oder `fehler`, das Ganze die
+schlimmste; bei `fehler` antwortet der Server mit 503, sonst mit 200:
+
+| Bereich | `warnung` | `fehler` |
+|---|---|---|
+| `speicher` | knapp (`PV_SPEICHER_WARNUNG`) oder nicht messbar | voll (`PV_SPEICHER_MINDEST`): keine Uploads mehr |
+| `datenbank` | – | `server.sqlite` oder der Datenordner nehmen kein Schreiben an |
+| `sicherung` | noch nicht eingerichtet, 36 Stunden ohne Erfolg | letzter Lauf gescheitert, Ziel nicht eingehängt |
+| `aussensicherung` | acht Tage ohne Erfolg | letzter Lauf gescheitert |
+| `bibliotheken` | – | eine Bibliothek lässt sich nicht öffnen |
+| `warteschlangen` | – | – (nur Auskunft: Auswertung, Videofassungen, Prüfung von Gastdateien) |
+
+Gründe und Kontonamen stehen nur in der Antwort für Verwalter. Das
+Lebenszeichen im Docker-Bild meldet nur `speicher` und `datenbank` als
+krank: Eine gescheiterte Sicherung ist kein Grund, den Container
+neu zu starten.
+
+**Benachrichtigungen:** Mit `PV_MELDEN_URL` meldet der Server, wenn der
+Speicher knapp oder voll wird, die Datenbank kein Schreiben annimmt, eine
+Sicherung scheitert oder überfällig ist, eine Bibliothek sich nicht öffnen
+lässt, ein Konto nach Fehlversuchen gesperrt wird und wenn ein Kontakt
+Zugang zu einem Nachlass verlangt. Er sieht alle fünf Minuten nach; bleibt
+es schlecht, kommt die Meldung einmal am Tag wieder, wird es wieder gut,
+einmal eine Entwarnung. Höchstens 30 Meldungen je Stunde.
+
+```sh
+PV_MELDEN_URL=https://ntfy.example.org/photo-vault          # ntfy, Thema als Pfad
+PV_MELDEN_URL=https://gotify.example.org/message?token=…    # Gotify
+PV_MELDEN_URL=https://hooks.example.org/photo-vault         # JSON an einen Webhook
+```
+
+Die Art folgt aus der Adresse (`…/message` ist Gotify, ein Host mit
+„ntfy“ im Namen ntfy, sonst ein Webhook), `PV_MELDEN_ART` legt sie
+ausdrücklich fest. Ein Webhook bekommt `{quelle, ereignis, stufe, titel,
+text, zeit}`. Die Meldungen nennen Konten beim Namen; wer das nicht über
+einen fremden Dienst schicken will, nimmt einen eigenen ntfy- oder
+Gotify-Server.
 
 ## Beschleuniger
 
@@ -809,7 +858,8 @@ sudo -u photovault env PV_DATEN=/var/lib/photo-vault-server \
 
 Die Daten liegen unter `/var/lib/photo-vault-server`. Eigene Einstellungen
 gehören nach `/etc/photo-vault-server.env` (eine `NAME=wert`-Zeile je
-Variable). Gibt es `libheif-plugin-libde265` auf einer älteren Fassung
+Variable; ein Beispiel liegt als `systemd/photo-vault-server.env.beispiel`
+im Bündel). Gibt es `libheif-plugin-libde265` auf einer älteren Fassung
 nicht, steckt der HEVC-Dekoder noch in `libheif1` selbst; das Programm
 heisst dort `heif-convert` statt `heif-dec`, der Server kennt beide Namen.
 
@@ -852,11 +902,13 @@ JPEG, PNG und die anderen Formate, die Dart selbst liest, trotzdem.
 
 ## Schnittstelle (`/api/v1`, Protokoll 2)
 
-Ohne Token gehen nur `zustand` und die Wege der Anmeldung.
+Ohne Token gehen nur `zustand`, `gesundheit` (aus dem Heimnetz) und die
+Wege der Anmeldung.
 
 | Anfrage | |
 |---|---|
 | `GET /zustand` | Lebenszeichen; ob TOTP Pflicht und OIDC eingerichtet ist |
+| `GET /gesundheit` | aus dem Heimnetz ohne Token, sonst Verwalter: `{stufe, zeit, bereiche: {speicher, datenbank, sicherung, aussensicherung, bibliotheken, warteschlangen}}`; 503 bei `fehler` (siehe „Gesundheit und Benachrichtigungen“) |
 | `POST /anmelden` | `{name, passwort, geraet}` → `{token}` oder `{schritt: totp \| totp_einrichten, vorgang, …}` |
 | `POST /einrichten` | wie `/anmelden`, legt aber zuerst das erste Konto an – nur aus dem Heimnetz (von aussen immer 403, auch mit Konten) und nur ohne Konto (sonst 409); `zustand` meldet dann `einrichten: true` |
 | `POST /anmelden/totp` | `{vorgang, code}` – Code oder Wiederherstellungscode → `{token, geraet}` |

@@ -153,6 +153,10 @@ class Nachlasskontakte {
     return weg;
   }
 
+  /// Wenn ein Kontakt neu Zugang verlangt (Benachrichtigung, #535).
+  void Function(Nachlasskontakt eintrag, String besitzer, String kontakt)?
+  beiAnfrage;
+
   /// [kontakt] verlangt Zugang zur Bibliothek von [besitzer]. Gibt den
   /// Eintrag zurück; [StateError], wenn er gerade erst abgewiesen wurde.
   Nachlasskontakt fordereAn(String besitzer, String kontakt) {
@@ -168,7 +172,9 @@ class Nachlasskontakte {
       'UPDATE nachlass SET angefordert = ? WHERE besitzer = ? AND kontakt = ?',
       [jetzt.millisecondsSinceEpoch, besitzer, kontakt],
     );
-    return eintrag(besitzer, kontakt)!;
+    final neu = eintrag(besitzer, kontakt)!;
+    beiAnfrage?.call(neu, besitzer, kontakt);
+    return neu;
   }
 
   /// Der Kontakt zieht seine Anfrage zurück.
