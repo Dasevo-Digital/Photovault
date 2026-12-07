@@ -2689,17 +2689,17 @@ void main() {
     expect(angenommen, ['b1']);
   });
 
-  testWidgets('Neue Wiederherstellungscodes: Code bestätigen, markierbar', (
-    tester,
-  ) async {
+  testWidgets('Neue Wiederherstellungscodes: Passwort und Code bestätigen, '
+      'markierbar (#530)', (tester) async {
     Map<String, Object?>? gesendet;
     final client = MockClient((r) async {
       if (r.method == 'POST' &&
           r.url.path == '/api/v1/konto/wiederherstellungscodes') {
         gesendet = (jsonDecode(r.body) as Map).cast<String, Object?>();
-        if (gesendet!['code'] != '123456') {
+        if (gesendet!['code'] != '123456' ||
+            gesendet!['passwort'] != 'geheim') {
           return http.Response(
-            jsonEncode({'fehler': 'Code stimmt nicht'}),
+            jsonEncode({'fehler': 'Passwort oder Code stimmt nicht'}),
             403,
           );
         }
@@ -2735,21 +2735,82 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    await tester.enterText(find.byType(TextField), '000000');
-    await tester.tap(find.text('Neue Codes erzeugen'));
-    await ruhe();
-    expect(find.text('Code stimmt nicht'), findsOneWidget);
+    final t = AppTexte.of(tester.element(find.byType(NeueCodes)));
+    expect(find.text(t.eigenCodesHinweisPasswort), findsOneWidget);
+    final passwort = find.widgetWithText(TextField, t.eigenPasswortAlt);
+    final code = find.widgetWithText(TextField, t.eigenTotpCode);
+    final knopf = find.widgetWithText(FilledButton, 'Neue Codes erzeugen');
+    // Ohne Passwort geht es nicht los.
+    await tester.enterText(code, '123456');
+    await tester.pump();
+    expect(tester.widget<FilledButton>(knopf).onPressed, isNull);
 
-    await tester.enterText(find.byType(TextField), '123456');
-    await tester.tap(find.text('Neue Codes erzeugen'));
+    await tester.enterText(passwort, 'falsch');
+    await tester.pump();
+    await tester.tap(knopf);
     await ruhe();
-    expect(gesendet, {'code': '123456'});
+    expect(find.text('Passwort oder Code stimmt nicht'), findsOneWidget);
+
+    await tester.enterText(passwort, 'geheim');
+    await tester.enterText(code, '123456');
+    await tester.tap(knopf);
+    await ruhe();
+    expect(gesendet, {'passwort': 'geheim', 'code': '123456'});
     // Markierbar, nicht nur gezeigt – und mit „Kopieren“.
     expect(
       find.widgetWithText(SelectableText, 'test-aaaa-1111\ntest-bbbb-2222'),
       findsOneWidget,
     );
     expect(find.text('Kopieren'), findsOneWidget);
+  });
+
+  testWidgets('Neue Wiederherstellungscodes ohne Passwort: nur der Code', (
+    tester,
+  ) async {
+    Map<String, Object?>? gesendet;
+    final client = MockClient((r) async {
+      if (r.method == 'POST' &&
+          r.url.path == '/api/v1/konto/wiederherstellungscodes') {
+        gesendet = (jsonDecode(r.body) as Map).cast<String, Object?>();
+        return http.Response(
+          jsonEncode({
+            'wiederherstellungscodes': ['test-cccc-3333'],
+          }),
+          200,
+        );
+      }
+      return http.Response('{}', 404);
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('de'),
+        localizationsDelegates: const [
+          ...AppTexte.localizationsDelegates,
+          SyncTexte.delegate,
+        ],
+        supportedLocales: AppTexte.supportedLocales,
+        home: NeueCodes(
+          verbindung: Serververbindung(
+            Uri.parse('https://fotos.example/'),
+            'token',
+            client: client,
+          ),
+          mitPasswort: false,
+        ),
+      ),
+    );
+    final t = AppTexte.of(tester.element(find.byType(NeueCodes)));
+    expect(find.text(t.eigenCodesHinweis), findsOneWidget);
+    expect(find.byType(TextField), findsOneWidget);
+    await tester.enterText(find.byType(TextField), '654321');
+    await tester.pump();
+    await tester.tap(find.text(t.eigenCodesNeu));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await tester.pumpAndSettle();
+    expect(gesendet, {'code': '654321'});
+    expect(find.text('test-cccc-3333'), findsOneWidget);
   });
 
   testWidgets('Als Link teilen: Auswahl an den Server, Link mit Kopieren', (

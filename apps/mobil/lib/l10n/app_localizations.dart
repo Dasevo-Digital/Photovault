@@ -2671,6 +2671,18 @@ abstract class AppTexte {
   /// **'Passwort geändert.'**
   String get eigenPasswortGeaendert;
 
+  /// No description provided for @eigenZuVieleVersuche.
+  ///
+  /// In de, this message translates to:
+  /// **'{minuten, plural, =0{Zu viele Fehlversuche. Bitte etwas später noch einmal.} =1{Zu viele Fehlversuche. Bitte in einer Minute noch einmal.} other{Zu viele Fehlversuche. Bitte in {minuten} Minuten noch einmal.}}'**
+  String eigenZuVieleVersuche(int minuten);
+
+  /// No description provided for @eigenFehlversucheAbgemeldet.
+  ///
+  /// In de, this message translates to:
+  /// **'Zu viele Fehlversuche: Der Server hat dieses Gerät zur Sicherheit abgemeldet. Unter „Konto“ abmelden und neu verbinden.'**
+  String get eigenFehlversucheAbgemeldet;
+
   /// No description provided for @eigenTotpEingerichtet.
   ///
   /// In de, this message translates to:
@@ -4296,6 +4308,12 @@ abstract class AppTexte {
   /// In de, this message translates to:
   /// **'Mit einem Code aus der Authenticator-App bestätigen. Die bisherigen Wiederherstellungscodes gelten danach nicht mehr.'**
   String get eigenCodesHinweis;
+
+  /// No description provided for @eigenCodesHinweisPasswort.
+  ///
+  /// In de, this message translates to:
+  /// **'Mit dem Passwort und einem Code aus der Authenticator-App bestätigen. Die bisherigen Wiederherstellungscodes gelten danach nicht mehr.'**
+  String get eigenCodesHinweisPasswort;
 
   /// No description provided for @eigenCodesFertig.
   ///

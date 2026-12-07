@@ -21,6 +21,7 @@ class EigenesKonto extends StatefulWidget {
     required this.verbindung,
     required this.abmelden,
     this.oeffne = _imBrowserDerApp,
+    this.abgemeldet,
   });
 
   final Serververbindung verbindung;
@@ -36,6 +37,9 @@ class EigenesKonto extends StatefulWidget {
 
   /// Dieses Telefon abmelden – wie der Knopf unten auf der Kontoseite.
   final VoidCallback abmelden;
+
+  /// Der Server hat dieses Gerät abgemeldet (siehe [bestaetigungsfehler]).
+  final VoidCallback? abgemeldet;
 
   @override
   State<EigenesKonto> createState() => _EigenesKontoState();
@@ -307,7 +311,11 @@ class _EigenesKontoState extends State<EigenesKonto> {
             onTap: () async {
               await Navigator.of(context).push(
                 MaterialPageRoute<void>(
-                  builder: (_) => NeueCodes(verbindung: widget.verbindung),
+                  builder: (_) => NeueCodes(
+                    verbindung: widget.verbindung,
+                    mitPasswort: k['passwort'] != false,
+                    abgemeldet: widget.abgemeldet,
+                  ),
                 ),
               );
               if (mounted) _lade();
@@ -322,6 +330,7 @@ class _EigenesKontoState extends State<EigenesKonto> {
               builder: (_) => PasswortAendern(
                 verbindung: widget.verbindung,
                 mitCode: k['totp'] == true,
+                abgemeldet: widget.abgemeldet,
               ),
             ),
           ),
@@ -380,18 +389,44 @@ class _EigenesKontoState extends State<EigenesKonto> {
   }
 }
 
+/// Was „Passwort ändern“, „Konto löschen“ und „Neue Codes“ zu einem Fehler
+/// sagen. Der Server bremst und sperrt diese Bestätigungen wie die
+/// Anmeldung (#530): 429 mit `Retry-After`, und nach drei Fehlversuchen in
+/// Folge meldet er das fragende Gerät ab (401, `grund: fehlversuche`). Wie
+/// bei jedem anderen 401 ist das Gerät dann abgemeldet.
+String bestaetigungsfehler(AppTexte t, Object fehler) {
+  if (fehler is Serverfehler && fehler.abgemeldet) {
+    return switch (jsonOderNull(fehler.text)) {
+      {'grund': 'fehlversuche'} => t.eigenFehlversucheAbgemeldet,
+      _ => t.abgemeldetHinweis,
+    };
+  }
+  if (fehler is Serverfehler && fehler.status == 429) {
+    final s = fehler.erneutNach?.inSeconds ?? 0;
+    return t.eigenZuVieleVersuche(s <= 0 ? 0 : (s + 59) ~/ 60);
+  }
+  return fehlertext(t, fehler);
+}
+
+/// Ob [fehler] heisst, dass das Gerät nicht mehr angemeldet ist.
+bool _abgemeldet(Object fehler) => fehler is Serverfehler && fehler.abgemeldet;
+
 /// „Passwort ändern“ – dieselben Felder wie im Browser.
 class PasswortAendern extends StatefulWidget {
   const PasswortAendern({
     super.key,
     required this.verbindung,
     required this.mitCode,
+    this.abgemeldet,
   });
 
   final Serververbindung verbindung;
 
   /// Mit TOTP verlangt der Server auch den Code.
   final bool mitCode;
+
+  /// Der Server hat dieses Gerät abgemeldet (siehe [bestaetigungsfehler]).
+  final VoidCallback? abgemeldet;
 
   @override
   State<PasswortAendern> createState() => _PasswortAendernState();
@@ -404,6 +439,7 @@ class _PasswortAendernState extends State<PasswortAendern> {
   final _code = TextEditingController();
   var _andere = false;
   var _laeuft = false;
+  var _aus = false;
   String? _meldung;
 
   @override
@@ -435,10 +471,12 @@ class _PasswortAendernState extends State<PasswortAendern> {
         c.clear();
       }
       setState(() => _meldung = t.eigenPasswortGeaendert);
-    } on Serverfehler catch (f) {
-      setState(() => _meldung = fehlertext(AppTexte.of(context), f));
     } catch (x) {
-      setState(() => _meldung = fehlertext(AppTexte.of(context), x));
+      if (_abgemeldet(x)) {
+        _aus = true;
+        widget.abgemeldet?.call();
+      }
+      if (mounted) setState(() => _meldung = bestaetigungsfehler(t, x));
     } finally {
       if (mounted) setState(() => _laeuft = false);
     }
@@ -494,7 +532,7 @@ class _PasswortAendernState extends State<PasswortAendern> {
             ),
             const SizedBox(height: 8),
             FilledButton(
-              onPressed: _laeuft ? null : _aendern,
+              onPressed: _laeuft || _aus ? null : _aendern,
               child: Text(t.eigenAendern),
             ),
             if (_meldung != null)
@@ -510,50 +548,79 @@ class _PasswortAendernState extends State<PasswortAendern> {
 }
 
 /// Neue Wiederherstellungscodes, bestätigt mit einem Code aus der
-/// Authenticator-App – wie auf der Kontoseite im Browser. Die neuen stehen
-/// danach markierbar da, mit „Kopieren“.
+/// Authenticator-App und – hat das Konto eines – dem Passwort (#530), wie
+/// auf der Kontoseite im Browser. Die neuen stehen danach markierbar da,
+/// mit „Kopieren“.
 class NeueCodes extends StatefulWidget {
-  const NeueCodes({super.key, required this.verbindung});
+  const NeueCodes({
+    super.key,
+    required this.verbindung,
+    this.mitPasswort = true,
+    this.abgemeldet,
+  });
 
   final Serververbindung verbindung;
+
+  /// Ob das Konto ein Passwort hat. Ein Server vor #507 sagt es nicht –
+  /// dann wie bei „Konto löschen“ mit Passwort.
+  final bool mitPasswort;
+
+  /// Der Server hat dieses Gerät abgemeldet (siehe [bestaetigungsfehler]).
+  final VoidCallback? abgemeldet;
 
   @override
   State<NeueCodes> createState() => _NeueCodesState();
 }
 
 class _NeueCodesState extends State<NeueCodes> {
+  final _passwort = TextEditingController();
   final _code = TextEditingController();
   List<String>? _codes;
   String? _meldung;
   var _laeuft = false;
+  var _aus = false;
 
   @override
   void dispose() {
+    _passwort.dispose();
     _code.dispose();
     super.dispose();
   }
 
+  bool get _bereit =>
+      !_laeuft &&
+      !_aus &&
+      (!widget.mitPasswort || _passwort.text.isNotEmpty) &&
+      _code.text.trim().isNotEmpty;
+
   Future<void> _erzeugen() async {
+    if (!_bereit) return;
+    final t = AppTexte.of(context);
     setState(() {
       _laeuft = true;
       _meldung = null;
     });
     try {
-      final d = await widget.verbindung.schicke(
-        'api/v1/konto/wiederherstellungscodes',
-        {'code': _code.text.trim()},
-      );
+      final d = await widget.verbindung
+          .schicke('api/v1/konto/wiederherstellungscodes', {
+            if (widget.mitPasswort) 'passwort': _passwort.text,
+            'code': _code.text.trim(),
+          });
+      _passwort.clear();
       _code.clear();
+      if (!mounted) return;
       setState(() {
         _codes = [
           for (final c in (d['wiederherstellungscodes'] as List? ?? const []))
             '$c',
         ];
       });
-    } on Serverfehler catch (f) {
-      setState(() => _meldung = fehlertext(AppTexte.of(context), f));
     } catch (x) {
-      setState(() => _meldung = fehlertext(AppTexte.of(context), x));
+      if (_abgemeldet(x)) {
+        _aus = true;
+        widget.abgemeldet?.call();
+      }
+      if (mounted) setState(() => _meldung = bestaetigungsfehler(t, x));
     } finally {
       if (mounted) setState(() => _laeuft = false);
     }
@@ -569,22 +636,42 @@ class _NeueCodesState extends State<NeueCodes> {
         padding: const EdgeInsets.all(16),
         children: [
           if (codes == null) ...[
-            Text(t.eigenCodesHinweis),
+            Text(
+              widget.mitPasswort
+                  ? t.eigenCodesHinweisPasswort
+                  : t.eigenCodesHinweis,
+            ),
             const SizedBox(height: 16),
+            if (widget.mitPasswort) ...[
+              TextField(
+                controller: _passwort,
+                obscureText: true,
+                autofillHints: const [AutofillHints.password],
+                contextMenuBuilder: einfuegbaresMenue,
+                textInputAction: TextInputAction.next,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  labelText: t.eigenPasswortAlt,
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
             TextField(
               controller: _code,
               autofillHints: const [AutofillHints.oneTimeCode],
               contextMenuBuilder: einfuegbaresMenue,
               keyboardType: TextInputType.number,
+              onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
                 labelText: t.eigenTotpCode,
                 border: const OutlineInputBorder(),
               ),
-              onSubmitted: (_) => _laeuft ? null : _erzeugen(),
+              onSubmitted: (_) => _erzeugen(),
             ),
             const SizedBox(height: 12),
             FilledButton(
-              onPressed: _laeuft ? null : _erzeugen,
+              onPressed: _bereit ? _erzeugen : null,
               child: Text(t.eigenCodesNeu),
             ),
           ] else ...[
@@ -637,10 +724,14 @@ class KontoLoeschen extends StatefulWidget {
     super.key,
     required this.verbindung,
     required this.nachDemLoeschen,
+    this.abgemeldet,
   });
 
   final Serververbindung verbindung;
   final Future<void> Function() nachDemLoeschen;
+
+  /// Der Server hat dieses Gerät abgemeldet (siehe [bestaetigungsfehler]).
+  final VoidCallback? abgemeldet;
 
   @override
   State<KontoLoeschen> createState() => _KontoLoeschenState();
@@ -652,6 +743,7 @@ class _KontoLoeschenState extends State<KontoLoeschen> {
   final _code = TextEditingController();
   Map<String, Object?>? _konto;
   var _laeuft = false;
+  var _aus = false;
   String? _meldung;
 
   @override
@@ -699,13 +791,17 @@ class _KontoLoeschenState extends State<KontoLoeschen> {
         {'code': final String c} => c,
         _ => null,
       };
+      if (_abgemeldet(f)) {
+        _aus = true;
+        widget.abgemeldet?.call();
+      }
       if (mounted) {
         setState(() {
           _laeuft = false;
           _meldung = switch (code) {
             'letzter_verwalter' => t.kontoLoeschenLetzterVerwalter,
             'bestaetigung' => t.kontoLoeschenFalsch,
-            _ => fehlertext(t, f),
+            _ => bestaetigungsfehler(t, f),
           };
         });
       }
@@ -714,7 +810,7 @@ class _KontoLoeschenState extends State<KontoLoeschen> {
       if (mounted) {
         setState(() {
           _laeuft = false;
-          _meldung = fehlertext(t, x);
+          _meldung = bestaetigungsfehler(t, x);
         });
       }
       return;
@@ -751,6 +847,7 @@ class _KontoLoeschenState extends State<KontoLoeschen> {
     final bereit =
         k != null &&
         !_laeuft &&
+        !_aus &&
         (_mitPasswort
             ? _passwort.text.isNotEmpty
             : _name.text.trim().toLowerCase() ==

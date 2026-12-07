@@ -1702,6 +1702,22 @@ class AppTexteDe extends AppTexte {
   String get eigenPasswortGeaendert => 'Passwort geändert.';
 
   @override
+  String eigenZuVieleVersuche(int minuten) {
+    String _temp0 = intl.Intl.pluralLogic(
+      minuten,
+      locale: localeName,
+      other: 'Zu viele Fehlversuche. Bitte in $minuten Minuten noch einmal.',
+      one: 'Zu viele Fehlversuche. Bitte in einer Minute noch einmal.',
+      zero: 'Zu viele Fehlversuche. Bitte etwas später noch einmal.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get eigenFehlversucheAbgemeldet =>
+      'Zu viele Fehlversuche: Der Server hat dieses Gerät zur Sicherheit abgemeldet. Unter „Konto“ abmelden und neu verbinden.';
+
+  @override
   String get eigenTotpEingerichtet => 'TOTP eingerichtet';
 
   @override
@@ -2780,6 +2796,10 @@ class AppTexteDe extends AppTexte {
   @override
   String get eigenCodesHinweis =>
       'Mit einem Code aus der Authenticator-App bestätigen. Die bisherigen Wiederherstellungscodes gelten danach nicht mehr.';
+
+  @override
+  String get eigenCodesHinweisPasswort =>
+      'Mit dem Passwort und einem Code aus der Authenticator-App bestätigen. Die bisherigen Wiederherstellungscodes gelten danach nicht mehr.';
 
   @override
   String get eigenCodesFertig =>

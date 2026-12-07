@@ -164,6 +164,9 @@ class Konto extends StatelessWidget {
                 EigenesKonto(
                   verbindung: a.verbindung,
                   abmelden: () => _abmelden(context),
+                  // Der Abgleich fragt gleich nach und zeigt die Abmeldung
+                  // wie nach jedem anderen 401 (#530).
+                  abgemeldet: a.jetzt,
                 ),
                 GeteilteLinks(verbindung: a.verbindung),
                 // Die ganze Bibliothek für ein anderes Konto (#293).
@@ -256,6 +259,7 @@ class Konto extends StatelessWidget {
                     MaterialPageRoute<void>(
                       builder: (seite) => KontoLoeschen(
                         verbindung: a.verbindung,
+                        abgemeldet: a.jetzt,
                         nachDemLoeschen: () async {
                           if (!seite.mounted) return;
                           Navigator.of(seite).popUntil((r) => r.isFirst);
