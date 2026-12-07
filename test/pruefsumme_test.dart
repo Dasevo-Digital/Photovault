@@ -283,10 +283,13 @@ void main() {
       );
       final (r, belegt) = await _belegung(() => importe.importFile(q.path));
       expect(r.outcome, ImportOutcome.imported, reason: '${r.error}');
-      // Bis #536 zwei Durchgänge hier: Quelle und Kopie.
+      // Bis #536 zwei Durchgänge hier: Quelle und Kopie, also gut das
+      // Doppelte. Unter einem Durchgang heisst: Hier wird nicht gehasht.
+      // Die Grenze lag bei der Hälfte; der Linux-Rechner der CI brauchte
+      // für den Rest des Imports (Datenbank, Angaben) aber 64 %.
       expect(
         belegt,
-        lessThan(einmal * 0.5),
+        lessThan(einmal * 0.9),
         reason:
             'ein Durchgang ${einmal.inMilliseconds} ms, der Import belegte '
             '${belegt.inMilliseconds} ms',

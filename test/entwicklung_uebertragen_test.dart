@@ -314,17 +314,23 @@ void main() {
       expect(schritte.last.getan, 1, reason: '${schritte.last.grund}');
       expect(modell.vorbereitet, 1, reason: 'das Modell fragt nur das Motiv');
 
-      // Gerendert mit den neu gesuchten Masken und den Reglern der Quelle –
-      // der Pinselstrich wandert nicht mit.
-      final ebenen = gerendert.single;
-      expect([for (final m in ebenen) m['exposure']], [-0.7, 0.5]);
+      // Die neu gesuchten Masken mit den Reglern der Quelle – der
+      // Pinselstrich wandert nicht mit.
       final masken = await db.masksForAsset(ziel);
       expect([for (final m in masken) m.automatik], ['himmel', 'motiv']);
       expect([for (final m in masken) m.exposure], [-0.7, 0.5]);
-      expect(
-        [for (final m in ebenen) m['path']],
-        [for (final m in masken) paths.absolute(m.maskRelativePath).path],
-      );
+      // Gerendert wird mit genau diesen Masken. Mithören lässt sich das nur
+      // unter macOS: Dort rendert Core Image über den Kanal oben. Unter
+      // Linux und Windows rechnet der Shader (DevelopRender.istMassgeblich),
+      // ohne den Kanal.
+      if (Platform.isMacOS) {
+        final ebenen = gerendert.single;
+        expect([for (final m in ebenen) m['exposure']], [-0.7, 0.5]);
+        expect(
+          [for (final m in ebenen) m['path']],
+          [for (final m in masken) paths.absolute(m.maskRelativePath).path],
+        );
+      }
 
       // Die Himmelsmaske ist die des Zielfotos: oben hell, unten dunkel.
       final himmel = img.decodePng(

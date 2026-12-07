@@ -1631,45 +1631,62 @@ class _AssetViewerScreenState extends State<AssetViewerScreen>
         appBar: AppBar(
           backgroundColor: Colors.black,
           foregroundColor: Colors.white,
-          title: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // Kürzbar: Bei schmalem Fenster und voller Knopfleiste lief
-              // die Zeile sonst über (gemessen bei 800 Punkten Breite).
-              Flexible(
-                child: Text(
-                  asset.kalenderdatierung != null
-                      ? datierungstext(
-                          asset.kalenderdatierung!,
-                          Localizations.localeOf(context).toLanguageTag(),
-                        )
-                      : '${asset.fileCreatedAt.day}.${asset.fileCreatedAt.month}.${asset.fileCreatedAt.year}',
-                  overflow: TextOverflow.ellipsis,
-                  softWrap: false,
-                ),
-              ),
-              if (assetHasLocation(asset)) ...[
-                const SizedBox(width: 8),
-                const Icon(Icons.location_on, size: 16, color: Colors.white70),
-              ],
-              if (assetFormatLabel(asset).isNotEmpty) ...[
-                const SizedBox(width: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 2,
+          // Ortszeichen und Formatschild nur, wenn neben dem Datum Platz
+          // ist. Bei 800 Punkten Breite und voller Knopfleiste blieben dem
+          // Titel unter Linux 40 Punkte (ohne „Teilen“ ein Knopf weniger),
+          // und das Schild lief über; unter macOS blieb gar nichts, und der
+          // Titel fiel ganz weg.
+          title: LayoutBuilder(
+            builder: (context, platz) {
+              final beiwerk = platz.maxWidth >= 140;
+              return Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // Kürzbar: Bei schmalem Fenster und voller Knopfleiste
+                  // lief die Zeile sonst über.
+                  Flexible(
+                    child: Text(
+                      asset.kalenderdatierung != null
+                          ? datierungstext(
+                              asset.kalenderdatierung!,
+                              Localizations.localeOf(context).toLanguageTag(),
+                            )
+                          : '${asset.fileCreatedAt.day}.${asset.fileCreatedAt.month}.${asset.fileCreatedAt.year}',
+                      overflow: TextOverflow.ellipsis,
+                      softWrap: false,
+                    ),
                   ),
-                  decoration: BoxDecoration(
-                    color: Colors.white24,
-                    borderRadius: BorderRadius.circular(AppRadius.xs),
-                  ),
-                  child: Text(
-                    assetFormatLabel(asset),
-                    style: const TextStyle(fontSize: 11, color: Colors.white70),
-                  ),
-                ),
-              ],
-            ],
+                  if (beiwerk && assetHasLocation(asset)) ...[
+                    const SizedBox(width: 8),
+                    const Icon(
+                      Icons.location_on,
+                      size: 16,
+                      color: Colors.white70,
+                    ),
+                  ],
+                  if (beiwerk && assetFormatLabel(asset).isNotEmpty) ...[
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white24,
+                        borderRadius: BorderRadius.circular(AppRadius.xs),
+                      ),
+                      child: Text(
+                        assetFormatLabel(asset),
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: Colors.white70,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              );
+            },
           ),
           actions: [
             if (_assets.length > 1)
