@@ -83,6 +83,10 @@ class Suchvokabular {
   final List<String> regionen;
   final List<String> staedte;
 
+  /// Eigene Orte (#542), Kennung -> Name – „Zuhause“, auch als
+  /// „Ort: Zuhause“.
+  final Map<String, String> eigeneOrte;
+
   const Suchvokabular({
     this.personen = const {},
     this.schlagwoerter = const {},
@@ -90,6 +94,7 @@ class Suchvokabular {
     this.laender = const [],
     this.regionen = const [],
     this.staedte = const [],
+    this.eigeneOrte = const {},
   });
 }
 
@@ -285,14 +290,15 @@ Satzdeutung deuteSuchsatz(
     void suche(
       Iterable<MapEntry<String, String>> begriffe,
       Satzfundart art,
-      SearchFilters Function(SearchFilters f, String schluessel) anwenden,
-    ) {
+      SearchFilters Function(SearchFilters f, String schluessel) anwenden, {
+      String vorsatz = '',
+    }) {
       final sortiert = begriffe.toList()
         ..sort((a, b) => b.value.length.compareTo(a.value.length));
       for (final b in sortiert) {
         if (b.value.trim().isEmpty) continue;
         final muster = RegExp(
-          '(?<![\\wäöüß])${RegExp.escape(b.value)}(?![\\wäöüß])',
+          '(?<![\\wäöüß])$vorsatz${RegExp.escape(b.value)}(?![\\wäöüß])',
           caseSensitive: false,
         );
         final treffer = muster.firstMatch(uebrig);
@@ -351,6 +357,14 @@ Satzdeutung deuteSuchsatz(
       [for (final k in vokabular.kameras) MapEntry(k, k)],
       Satzfundart.kamera,
       (f, k) => f.copyWith(cameraModel: k),
+    );
+    // Eigene Orte vor den Städten: „Zuhause“ ist genauer als die Stadt,
+    // und ein Ort, der wie eine Stadt heisst, meint den eigenen.
+    suche(
+      vokabular.eigeneOrte.entries,
+      Satzfundart.ort,
+      (f, id) => f.copyWith(eigenerOrtId: id),
+      vorsatz: '(?:(?:ort|place)\\s*:\\s*)?',
     );
     suche(
       [for (final o in vokabular.staedte) MapEntry(o, o)],

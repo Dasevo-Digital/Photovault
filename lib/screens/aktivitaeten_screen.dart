@@ -8,6 +8,7 @@ import 'package:kern/db/rasterzeile.dart';
 import '../l10n/app_localizations.dart';
 import 'package:kern/services/aktivitaeten.dart';
 import '../services/meldungsdienst.dart';
+import 'package:kern/services/eigene_orte.dart' show festesZuhause;
 import 'package:kern/services/reisen.dart' show zuhause;
 import '../state/library_state.dart';
 import '../theme/app_spacing.dart';
@@ -79,6 +80,7 @@ class _AktivitaetenScreenState extends State<AktivitaetenScreen> {
     };
     final verworfen = await db.verworfeneAktivitaetsvorschlaege();
     final orte = await db.ortsbezugJeAktivitaet();
+    final festerWohnort = festesZuhause(await db.alleEigenenOrte());
     if (!mounted) return;
     final t = AppTexte.of(context);
 
@@ -95,21 +97,23 @@ class _AktivitaetenScreenState extends State<AktivitaetenScreen> {
     final vorschlaege = erkenneAktivitaeten(
       fuerErkennung,
       ohneOrt: t.aktivitaetenOhneOrt,
-      // Derselbe Wohnort wie bei der Reiseerkennung – aus denselben
-      // Aufnahmen geschlossen, damit „weit weg" beide Male dasselbe
-      // heisst.
-      wohnort: zuhause([
-        for (final a in roh)
-          (
-            id: a.id,
-            zeit: a.zeit,
-            breite: a.breite,
-            laenge: a.laenge,
-            land: a.land,
-            region: a.region,
-            stadt: a.stadt,
-          ),
-      ]),
+      // Derselbe Wohnort wie bei der Reiseerkennung – ein eigener Ort als
+      // „Zuhause“ (#542), sonst aus denselben Aufnahmen geschlossen, damit
+      // „weit weg" beide Male dasselbe heisst.
+      wohnort:
+          festerWohnort ??
+          zuhause([
+            for (final a in roh)
+              (
+                id: a.id,
+                zeit: a.zeit,
+                breite: a.breite,
+                laenge: a.laenge,
+                land: a.land,
+                region: a.region,
+                stadt: a.stadt,
+              ),
+          ]),
       bekannteIds: belegt,
       verworfen: verworfen,
     );

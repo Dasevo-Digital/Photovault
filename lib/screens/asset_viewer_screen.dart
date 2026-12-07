@@ -1497,6 +1497,8 @@ class _AssetViewerScreenState extends State<AssetViewerScreen>
           AppTexte.of(context).viewerExportiert(exported.join(', ')),
         );
       }
+    } on OrtNichtEntfernbar {
+      if (mounted) melde.warnung(AppTexte.of(context).privatzoneAusgelassen(1));
     } catch (e) {
       if (mounted) {
         melde.fehler(AppTexte.of(context).viewerExportFehlgeschlagen('$e'));
@@ -1510,21 +1512,38 @@ class _AssetViewerScreenState extends State<AssetViewerScreen>
   /// andere App übergeben. `fileNameOverrides` sorgt dafür, dass im
   /// Teilen-Dialog der echte Originalname erscheint statt des internen
   /// Entschlüsselungs-Cache-Dateinamens (siehe LibraryState.decryptForViewing).
+  ///
+  /// Aus einer Privatzone (#542) geht das Foto ohne Ort hinaus, als JPEG
+  /// wie beim Export ([ExportService.zumWeitergeben]); die Videohälfte
+  /// eines Live Photos lässt sich nicht säubern und bleibt dann weg.
   Future<void> _shareAsset() async {
     final asset = _currentAsset;
     try {
       final exporter = ExportService(widget.paths, library: widget.library);
-      final files = <XFile>[
-        XFile((await exporter.resolveSourceFile(asset)).path),
-      ];
+      // Nur angelegt, wenn eine Fassung ohne Ort nötig ist; liegen bleibt
+      // sie, weil die Ziel-App die Datei auch nach dem Dialog noch liest.
+      Directory? ordner;
+      Future<Directory> ohneOrt() async =>
+          ordner ??= await Directory.systemTemp.createTemp('pv_teilen_');
       // Der echte Name, auch aus dem gesperrten Ordner (BEA-132).
-      final names = <String>[(await exporter.benannt(asset)).originalFileName];
+      final erste = await exporter.zumWeitergeben(asset, ohneOrt);
+      final files = <XFile>[XFile(erste.datei.path)];
+      final names = <String>[erste.name];
+      var ausgelassen = 0;
       if (asset.linkedAssetId != null) {
         final partner = await widget.db.assetById(asset.linkedAssetId!);
         if (partner != null) {
-          files.add(XFile((await exporter.resolveSourceFile(partner)).path));
-          names.add((await exporter.benannt(partner)).originalFileName);
+          try {
+            final zweite = await exporter.zumWeitergeben(partner, ohneOrt);
+            files.add(XFile(zweite.datei.path));
+            names.add(zweite.name);
+          } on OrtNichtEntfernbar {
+            ausgelassen++;
+          }
         }
+      }
+      if (ausgelassen > 0 && mounted) {
+        melde.warnung(AppTexte.of(context).privatzoneAusgelassen(ausgelassen));
       }
       final box =
           _shareButtonKey.currentContext?.findRenderObject() as RenderBox?;
@@ -1538,6 +1557,8 @@ class _AssetViewerScreenState extends State<AssetViewerScreen>
           sharePositionOrigin: origin,
         ),
       );
+    } on OrtNichtEntfernbar {
+      if (mounted) melde.warnung(AppTexte.of(context).privatzoneAusgelassen(1));
     } catch (e) {
       if (mounted) {
         melde.fehler(AppTexte.of(context).viewerTeilenFehlgeschlagen('$e'));

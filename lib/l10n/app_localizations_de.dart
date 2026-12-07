@@ -312,6 +312,48 @@ class AppTexteDe extends AppTexte {
   String get albenGewoehnliche => 'Alben';
 
   @override
+  String get albenOrdnerNeu => 'Neuer Ordner';
+
+  @override
+  String get albenOrdnerName => 'Name des Ordners';
+
+  @override
+  String get albenOrdnerUmbenennen => 'Ordner umbenennen';
+
+  @override
+  String get albenOrdnerAufloesen => 'Ordner auflösen';
+
+  @override
+  String albenOrdnerAufloesenFrage(String name) {
+    return '„$name“ auflösen? Die Alben darin bleiben erhalten und stehen danach oben.';
+  }
+
+  @override
+  String albenOrdnerAufgeloest(String name) {
+    return 'Ordner „$name“ aufgelöst';
+  }
+
+  @override
+  String get albenOrdnerNachOben => 'Nach oben';
+
+  @override
+  String get albenOrdnerNachUnten => 'Nach unten';
+
+  @override
+  String get albenOrdnerLeer => 'Leer – Alben hierher ziehen.';
+
+  @override
+  String get albumInOrdner => 'In Ordner verschieben';
+
+  @override
+  String get albumOhneOrdner => 'Ohne Ordner';
+
+  @override
+  String albumVerschoben(String album) {
+    return '„$album“ verschoben';
+  }
+
+  @override
   String get albumLoeschen => 'Album löschen';
 
   @override
@@ -3143,6 +3185,25 @@ class AppTexteDe extends AppTexte {
 
   @override
   String get albumTitelbildGesetzt => 'Titelbild gesetzt';
+
+  @override
+  String get albumBeschreibung => 'Beschreibung';
+
+  @override
+  String get albumBeschreibungBearbeiten => 'Beschreibung bearbeiten';
+
+  @override
+  String get albumBeschreibungGeaendert => 'Beschreibung geändert';
+
+  @override
+  String get albumEigeneReihenfolge => 'Eigene Reihenfolge';
+
+  @override
+  String get albumReihenfolgeZiehen =>
+      'Fotos lassen sich jetzt an ihren Platz ziehen.';
+
+  @override
+  String get albumReihenfolgeGeaendert => 'Reihenfolge geändert';
 
   @override
   String albumFotosWaehlenTitel(String album) {
@@ -8354,6 +8415,55 @@ class AppTexteDe extends AppTexte {
   String get karteEigene => 'Eigene Karte';
 
   @override
+  String get eigeneOrte => 'Eigene Orte';
+
+  @override
+  String get eigeneOrteLeer =>
+      'Noch keine eigenen Orte. Ein Rechtsklick oder langes Drücken auf die Karte legt einen an.';
+
+  @override
+  String get eigenerOrtNeu => 'Eigenen Ort hier anlegen';
+
+  @override
+  String get eigenerOrtBearbeiten => 'Eigenen Ort bearbeiten';
+
+  @override
+  String get eigenerOrtName => 'Name, etwa „Zuhause“ oder „Kita“';
+
+  @override
+  String eigenerOrtRadius(String radius) {
+    return 'Radius: $radius';
+  }
+
+  @override
+  String get eigenerOrtPrivatzone => 'Privatzone';
+
+  @override
+  String get eigenerOrtPrivatzoneHinweis =>
+      'Wer Fotos aus diesem Kreis bekommt – Export, Teilen, Freigabe-Link, geteiltes Album, Partner –, bekommt sie ohne Ort, auch wenn „Ort mitgeben“ an ist.';
+
+  @override
+  String get eigenerOrtZuhause => 'Mein Zuhause';
+
+  @override
+  String get eigenerOrtZuhauseHinweis =>
+      'Die Reiseerkennung rechnet von hier aus, statt das Zuhause aus den Fotos zu schätzen.';
+
+  @override
+  String get eigenerOrtLoeschen => 'Ort löschen';
+
+  @override
+  String eigenerOrtGeloescht(String name) {
+    return '„$name“ gelöscht';
+  }
+
+  @override
+  String get eigenerOrtFotos => 'Fotos darin zeigen';
+
+  @override
+  String get eigenerOrtImInfo => 'Eigener Ort';
+
+  @override
   String get einstEigeneKarteTitel => 'Eigene Kartenquelle';
 
   @override
@@ -8931,6 +9041,17 @@ class AppTexteDe extends AppTexte {
       one: '1 Aufnahme ausgelassen',
     );
     return '$_temp0: Videos und Bilder, die sich nicht rendern lassen, bekommen kein Wasserzeichen.';
+  }
+
+  @override
+  String privatzoneAusgelassen(int anzahl) {
+    String _temp0 = intl.Intl.pluralLogic(
+      anzahl,
+      locale: localeName,
+      other: '$anzahl Aufnahmen aus einer Privatzone ausgelassen',
+      one: '1 Aufnahme aus einer Privatzone ausgelassen',
+    );
+    return '$_temp0: Aus Videos und Bildern, die sich nicht rendern lassen, lässt sich der Ort nicht entfernen.';
   }
 
   @override

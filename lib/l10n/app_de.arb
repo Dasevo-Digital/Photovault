@@ -145,6 +145,39 @@
   "albenLeer": "Noch keine Alben vorhanden.",
   "albenIntelligente": "Intelligente Alben",
   "albenGewoehnliche": "Alben",
+  "albenOrdnerNeu": "Neuer Ordner",
+  "albenOrdnerName": "Name des Ordners",
+  "albenOrdnerUmbenennen": "Ordner umbenennen",
+  "albenOrdnerAufloesen": "Ordner auflösen",
+  "albenOrdnerAufloesenFrage": "„{name}“ auflösen? Die Alben darin bleiben erhalten und stehen danach oben.",
+  "@albenOrdnerAufloesenFrage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "albenOrdnerAufgeloest": "Ordner „{name}“ aufgelöst",
+  "@albenOrdnerAufgeloest": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "albenOrdnerNachOben": "Nach oben",
+  "albenOrdnerNachUnten": "Nach unten",
+  "albenOrdnerLeer": "Leer – Alben hierher ziehen.",
+  "albumInOrdner": "In Ordner verschieben",
+  "albumOhneOrdner": "Ohne Ordner",
+  "albumVerschoben": "„{album}“ verschoben",
+  "@albumVerschoben": {
+    "placeholders": {
+      "album": {
+        "type": "String"
+      }
+    }
+  },
   "albumLoeschen": "Album löschen",
   "albumLoeschenFrage": "„{name}“ löschen? Die Fotos bleiben in der Bibliothek, nur das Album verschwindet.",
   "@albumLoeschenFrage": {
@@ -1669,6 +1702,12 @@
   "albumFotosHinzufuegen": "Fotos hinzufügen",
   "albumTitelbildSetzen": "Als Titelbild",
   "albumTitelbildGesetzt": "Titelbild gesetzt",
+  "albumBeschreibung": "Beschreibung",
+  "albumBeschreibungBearbeiten": "Beschreibung bearbeiten",
+  "albumBeschreibungGeaendert": "Beschreibung geändert",
+  "albumEigeneReihenfolge": "Eigene Reihenfolge",
+  "albumReihenfolgeZiehen": "Fotos lassen sich jetzt an ihren Platz ziehen.",
+  "albumReihenfolgeGeaendert": "Reihenfolge geändert",
   "albumFotosWaehlenTitel": "Fotos für „{album}“",
   "@albumFotosWaehlenTitel": {
     "placeholders": {
@@ -5377,6 +5416,34 @@
   "viewerRahmenNichtLesbar": "Das Foto liess sich nicht lesen – kein Gesicht angelegt.",
   "viewerAufziehenHinweis": "Ziehe einen Rahmen um das fehlende Gesicht.",
   "karteEigene": "Eigene Karte",
+  "eigeneOrte": "Eigene Orte",
+  "eigeneOrteLeer": "Noch keine eigenen Orte. Ein Rechtsklick oder langes Drücken auf die Karte legt einen an.",
+  "eigenerOrtNeu": "Eigenen Ort hier anlegen",
+  "eigenerOrtBearbeiten": "Eigenen Ort bearbeiten",
+  "eigenerOrtName": "Name, etwa „Zuhause“ oder „Kita“",
+  "eigenerOrtRadius": "Radius: {radius}",
+  "@eigenerOrtRadius": {
+    "placeholders": {
+      "radius": {
+        "type": "String"
+      }
+    }
+  },
+  "eigenerOrtPrivatzone": "Privatzone",
+  "eigenerOrtPrivatzoneHinweis": "Wer Fotos aus diesem Kreis bekommt – Export, Teilen, Freigabe-Link, geteiltes Album, Partner –, bekommt sie ohne Ort, auch wenn „Ort mitgeben“ an ist.",
+  "eigenerOrtZuhause": "Mein Zuhause",
+  "eigenerOrtZuhauseHinweis": "Die Reiseerkennung rechnet von hier aus, statt das Zuhause aus den Fotos zu schätzen.",
+  "eigenerOrtLoeschen": "Ort löschen",
+  "eigenerOrtGeloescht": "„{name}“ gelöscht",
+  "@eigenerOrtGeloescht": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "eigenerOrtFotos": "Fotos darin zeigen",
+  "eigenerOrtImInfo": "Eigener Ort",
   "einstEigeneKarteTitel": "Eigene Kartenquelle",
   "einstEigeneKarteText": "Die mitgelieferten Karten hören früh auf: OpenStreetMap liefert echte Kacheln bis Stufe 19, OpenTopoMap bis 17. Wer Hausnummern, Gebäudeumrisse oder ein Luftbild braucht, trägt hier eine eigene Quelle ein. Sie erscheint danach als vierter Eintrag im Kartenmenü.",
   "einstEigeneKarteAktiv": "{name} ist eingerichtet",
@@ -5773,6 +5840,14 @@
   },
   "wasserzeichenAusgelassen": "{anzahl, plural, =1{1 Aufnahme ausgelassen} other{{anzahl} Aufnahmen ausgelassen}}: Videos und Bilder, die sich nicht rendern lassen, bekommen kein Wasserzeichen.",
   "@wasserzeichenAusgelassen": {
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      }
+    }
+  },
+  "privatzoneAusgelassen": "{anzahl, plural, =1{1 Aufnahme aus einer Privatzone ausgelassen} other{{anzahl} Aufnahmen aus einer Privatzone ausgelassen}}: Aus Videos und Bildern, die sich nicht rendern lassen, lässt sich der Ort nicht entfernen.",
+  "@privatzoneAusgelassen": {
     "placeholders": {
       "anzahl": {
         "type": "int"

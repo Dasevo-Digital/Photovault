@@ -594,6 +594,78 @@ abstract class AppTexte {
   /// **'Alben'**
   String get albenGewoehnliche;
 
+  /// No description provided for @albenOrdnerNeu.
+  ///
+  /// In de, this message translates to:
+  /// **'Neuer Ordner'**
+  String get albenOrdnerNeu;
+
+  /// No description provided for @albenOrdnerName.
+  ///
+  /// In de, this message translates to:
+  /// **'Name des Ordners'**
+  String get albenOrdnerName;
+
+  /// No description provided for @albenOrdnerUmbenennen.
+  ///
+  /// In de, this message translates to:
+  /// **'Ordner umbenennen'**
+  String get albenOrdnerUmbenennen;
+
+  /// No description provided for @albenOrdnerAufloesen.
+  ///
+  /// In de, this message translates to:
+  /// **'Ordner auflösen'**
+  String get albenOrdnerAufloesen;
+
+  /// No description provided for @albenOrdnerAufloesenFrage.
+  ///
+  /// In de, this message translates to:
+  /// **'„{name}“ auflösen? Die Alben darin bleiben erhalten und stehen danach oben.'**
+  String albenOrdnerAufloesenFrage(String name);
+
+  /// No description provided for @albenOrdnerAufgeloest.
+  ///
+  /// In de, this message translates to:
+  /// **'Ordner „{name}“ aufgelöst'**
+  String albenOrdnerAufgeloest(String name);
+
+  /// No description provided for @albenOrdnerNachOben.
+  ///
+  /// In de, this message translates to:
+  /// **'Nach oben'**
+  String get albenOrdnerNachOben;
+
+  /// No description provided for @albenOrdnerNachUnten.
+  ///
+  /// In de, this message translates to:
+  /// **'Nach unten'**
+  String get albenOrdnerNachUnten;
+
+  /// No description provided for @albenOrdnerLeer.
+  ///
+  /// In de, this message translates to:
+  /// **'Leer – Alben hierher ziehen.'**
+  String get albenOrdnerLeer;
+
+  /// No description provided for @albumInOrdner.
+  ///
+  /// In de, this message translates to:
+  /// **'In Ordner verschieben'**
+  String get albumInOrdner;
+
+  /// No description provided for @albumOhneOrdner.
+  ///
+  /// In de, this message translates to:
+  /// **'Ohne Ordner'**
+  String get albumOhneOrdner;
+
+  /// No description provided for @albumVerschoben.
+  ///
+  /// In de, this message translates to:
+  /// **'„{album}“ verschoben'**
+  String albumVerschoben(String album);
+
   /// No description provided for @albumLoeschen.
   ///
   /// In de, this message translates to:
@@ -5356,6 +5428,42 @@ abstract class AppTexte {
   /// In de, this message translates to:
   /// **'Titelbild gesetzt'**
   String get albumTitelbildGesetzt;
+
+  /// No description provided for @albumBeschreibung.
+  ///
+  /// In de, this message translates to:
+  /// **'Beschreibung'**
+  String get albumBeschreibung;
+
+  /// No description provided for @albumBeschreibungBearbeiten.
+  ///
+  /// In de, this message translates to:
+  /// **'Beschreibung bearbeiten'**
+  String get albumBeschreibungBearbeiten;
+
+  /// No description provided for @albumBeschreibungGeaendert.
+  ///
+  /// In de, this message translates to:
+  /// **'Beschreibung geändert'**
+  String get albumBeschreibungGeaendert;
+
+  /// No description provided for @albumEigeneReihenfolge.
+  ///
+  /// In de, this message translates to:
+  /// **'Eigene Reihenfolge'**
+  String get albumEigeneReihenfolge;
+
+  /// No description provided for @albumReihenfolgeZiehen.
+  ///
+  /// In de, this message translates to:
+  /// **'Fotos lassen sich jetzt an ihren Platz ziehen.'**
+  String get albumReihenfolgeZiehen;
+
+  /// No description provided for @albumReihenfolgeGeaendert.
+  ///
+  /// In de, this message translates to:
+  /// **'Reihenfolge geändert'**
+  String get albumReihenfolgeGeaendert;
 
   /// No description provided for @albumFotosWaehlenTitel.
   ///
@@ -12817,6 +12925,90 @@ abstract class AppTexte {
   /// **'Eigene Karte'**
   String get karteEigene;
 
+  /// No description provided for @eigeneOrte.
+  ///
+  /// In de, this message translates to:
+  /// **'Eigene Orte'**
+  String get eigeneOrte;
+
+  /// No description provided for @eigeneOrteLeer.
+  ///
+  /// In de, this message translates to:
+  /// **'Noch keine eigenen Orte. Ein Rechtsklick oder langes Drücken auf die Karte legt einen an.'**
+  String get eigeneOrteLeer;
+
+  /// No description provided for @eigenerOrtNeu.
+  ///
+  /// In de, this message translates to:
+  /// **'Eigenen Ort hier anlegen'**
+  String get eigenerOrtNeu;
+
+  /// No description provided for @eigenerOrtBearbeiten.
+  ///
+  /// In de, this message translates to:
+  /// **'Eigenen Ort bearbeiten'**
+  String get eigenerOrtBearbeiten;
+
+  /// No description provided for @eigenerOrtName.
+  ///
+  /// In de, this message translates to:
+  /// **'Name, etwa „Zuhause“ oder „Kita“'**
+  String get eigenerOrtName;
+
+  /// No description provided for @eigenerOrtRadius.
+  ///
+  /// In de, this message translates to:
+  /// **'Radius: {radius}'**
+  String eigenerOrtRadius(String radius);
+
+  /// No description provided for @eigenerOrtPrivatzone.
+  ///
+  /// In de, this message translates to:
+  /// **'Privatzone'**
+  String get eigenerOrtPrivatzone;
+
+  /// No description provided for @eigenerOrtPrivatzoneHinweis.
+  ///
+  /// In de, this message translates to:
+  /// **'Wer Fotos aus diesem Kreis bekommt – Export, Teilen, Freigabe-Link, geteiltes Album, Partner –, bekommt sie ohne Ort, auch wenn „Ort mitgeben“ an ist.'**
+  String get eigenerOrtPrivatzoneHinweis;
+
+  /// No description provided for @eigenerOrtZuhause.
+  ///
+  /// In de, this message translates to:
+  /// **'Mein Zuhause'**
+  String get eigenerOrtZuhause;
+
+  /// No description provided for @eigenerOrtZuhauseHinweis.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Reiseerkennung rechnet von hier aus, statt das Zuhause aus den Fotos zu schätzen.'**
+  String get eigenerOrtZuhauseHinweis;
+
+  /// No description provided for @eigenerOrtLoeschen.
+  ///
+  /// In de, this message translates to:
+  /// **'Ort löschen'**
+  String get eigenerOrtLoeschen;
+
+  /// No description provided for @eigenerOrtGeloescht.
+  ///
+  /// In de, this message translates to:
+  /// **'„{name}“ gelöscht'**
+  String eigenerOrtGeloescht(String name);
+
+  /// No description provided for @eigenerOrtFotos.
+  ///
+  /// In de, this message translates to:
+  /// **'Fotos darin zeigen'**
+  String get eigenerOrtFotos;
+
+  /// No description provided for @eigenerOrtImInfo.
+  ///
+  /// In de, this message translates to:
+  /// **'Eigener Ort'**
+  String get eigenerOrtImInfo;
+
   /// No description provided for @einstEigeneKarteTitel.
   ///
   /// In de, this message translates to:
@@ -13710,6 +13902,12 @@ abstract class AppTexte {
   /// In de, this message translates to:
   /// **'{anzahl, plural, =1{1 Aufnahme ausgelassen} other{{anzahl} Aufnahmen ausgelassen}}: Videos und Bilder, die sich nicht rendern lassen, bekommen kein Wasserzeichen.'**
   String wasserzeichenAusgelassen(int anzahl);
+
+  /// No description provided for @privatzoneAusgelassen.
+  ///
+  /// In de, this message translates to:
+  /// **'{anzahl, plural, =1{1 Aufnahme aus einer Privatzone ausgelassen} other{{anzahl} Aufnahmen aus einer Privatzone ausgelassen}}: Aus Videos und Bildern, die sich nicht rendern lassen, lässt sich der Ort nicht entfernen.'**
+  String privatzoneAusgelassen(int anzahl);
 
   /// No description provided for @sicherTeilenTitel.
   ///

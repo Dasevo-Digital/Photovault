@@ -341,6 +341,7 @@ class _SearchScreenState extends State<SearchScreen>
       laender: await db.distinctCountries(),
       regionen: await db.distinctAlleStates(),
       staedte: await db.distinctAlleCities(),
+      eigeneOrte: {for (final o in await db.alleEigenenOrte()) o.id: o.name},
     );
     _vokabular = neu;
     return neu;

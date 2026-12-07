@@ -46,6 +46,7 @@ class Sortierungswahl extends StatelessWidget {
     required this.gewaehlt,
     required this.beiWahl,
     this.mitFundreihenfolge = false,
+    this.ohneSortierung,
   });
 
   /// Die aktuelle Wahl; `null` heisst Fundreihenfolge.
@@ -56,11 +57,15 @@ class Sortierungswahl extends StatelessWidget {
   /// Ob „Fundreihenfolge" als erster Eintrag angeboten wird.
   final bool mitFundreihenfolge;
 
+  /// Wie der Eintrag für `null` heisst, wo er nicht die Fundreihenfolge
+  /// ist – im Album die eigene Reihenfolge von Hand (#542).
+  final ({String name, IconData symbol})? ohneSortierung;
+
   @override
   Widget build(BuildContext context) {
     final t = AppTexte.of(context);
     final gewaehltesSymbol = gewaehlt == null
-        ? Icons.sort
+        ? ohneSortierung?.symbol ?? Icons.sort
         : sortierungSymbol(gewaehlt!);
     return PopupMenuButton<Object>(
       tooltip: t.sortReihenfolge,
@@ -76,11 +81,11 @@ class Sortierungswahl extends StatelessWidget {
       ),
       onSelected: (wert) => beiWahl(wert is Rastersortierung ? wert : null),
       itemBuilder: (context) => [
-        if (mitFundreihenfolge)
+        if (mitFundreihenfolge || ohneSortierung != null)
           CheckedPopupMenuItem<Object>(
             value: _fundreihenfolge,
             checked: gewaehlt == null,
-            child: Text(t.sortFundreihenfolge),
+            child: Text(ohneSortierung?.name ?? t.sortFundreihenfolge),
           ),
         for (final s in Rastersortierung.values)
           CheckedPopupMenuItem<Object>(

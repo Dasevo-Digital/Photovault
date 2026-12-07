@@ -22,6 +22,7 @@ import 'package:kern/services/storage_paths.dart';
 import '../state/library_state.dart';
 import '../theme/app_spacing.dart';
 import '../widgets/asset_thumbnail_tile.dart';
+import '../widgets/eigene_orte.dart';
 import '../widgets/wisch_zoom.dart';
 import '../widgets/zoomsteuerung.dart';
 import '../widgets/mini_location_map.dart';
@@ -571,6 +572,10 @@ class _MapScreenState extends State<MapScreen> {
       appBar: AppBar(
         title: Text(AppTexte.of(context).karteTitel),
         actions: [
+          EigeneOrteKnopf(
+            library: widget.library,
+            karte: _mode == Kartenansicht.globus ? null : _flacheKarte,
+          ),
           if (_mode != Kartenansicht.globus && (located?.isNotEmpty ?? false))
             IconButton(
               tooltip: AppTexte.of(context).karteAusschnittListe,
@@ -879,9 +884,15 @@ class _MapScreenState extends State<MapScreen> {
           // hinein: Rad, Kneifen, Doppelklick-Ziehen und Wischen.
           maxZoom: hoechsteStufe,
           onPositionChanged: _onFlatPositionChanged,
+          // Eigene Orte (#542): Rechtsklick oder langes Drücken legt einen an.
+          onLongPress: (_, p) =>
+              eigenenOrtAnlegen(context, widget.library.db, p),
+          onSecondaryTap: (_, p) =>
+              eigenenOrtAnlegen(context, widget.library.db, p),
         ),
         children: [
           Kachelschicht(stil: stil),
+          EigeneOrteEbene(db: widget.library.db),
           // **Der Massstab.** Bis hierher liess sich ueber Kartentiefe nur
           // in Zoomstufen reden, und „Stufe 17" sagt niemandem etwas. Mit
           // der Leiste steht die Antwort auf „wie nah komme ich heran"

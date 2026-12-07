@@ -1542,11 +1542,22 @@ Future<void> runBatchExport(
     );
     if (path == null || !context.mounted) return;
     try {
-      await SecureShareService(
+      final privat = await SecureShareService(
         ExportService(library.paths, library: library),
       ).createPackage(assets, File(path), passphrase, expiresAt: expiresAt);
       if (context.mounted) {
         melde.erfolg(AppTexte.of(context).sicherTeilenFertig(path));
+        if (privat > 0) {
+          melde.warnung(AppTexte.of(context).privatzoneAusgelassen(privat));
+        }
+      }
+    } on OrtNichtEntfernbar {
+      // Nur Videos aus einer Privatzone gewählt: kein Paket.
+      leerenPlatzhalterEntfernen(path);
+      if (context.mounted) {
+        melde.warnung(
+          AppTexte.of(context).privatzoneAusgelassen(assets.length),
+        );
       }
     } catch (error) {
       leerenPlatzhalterEntfernen(path);
@@ -1649,6 +1660,7 @@ Future<void> runBatchExport(
   var exported = 0;
   var ausgelassen = 0;
   var ohneWasserzeichen = 0;
+  var privat = 0;
   for (final asset in assets) {
     try {
       // Die laufende Nummer zählt die Fotos des Laufs, nicht die
@@ -1672,6 +1684,10 @@ Future<void> runBatchExport(
       // Dieselbe Zusage für das Wasserzeichen (#497): lieber auslassen und
       // sagen, als ein Bild ohne Zeichen hinauszugeben.
       ohneWasserzeichen++;
+    } on OrtNichtEntfernbar {
+      // Und für die Privatzone (#542): lieber auslassen als den Ort
+      // hinausgeben.
+      privat++;
     } catch (_) {
       // Einzelne fehlgeschlagene Datei überspringen, Rest weiter exportieren.
     }
@@ -1693,5 +1709,6 @@ Future<void> runBatchExport(
     if (ohneWasserzeichen > 0) {
       melde.warnung(t.wasserzeichenAusgelassen(ohneWasserzeichen));
     }
+    if (privat > 0) melde.warnung(t.privatzoneAusgelassen(privat));
   }
 }

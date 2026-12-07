@@ -157,9 +157,14 @@ class ExploreScreen extends StatelessWidget {
             textanteil: 26,
             kachelbreite: 120,
             hoechstens: _hoechstensKacheln,
-            // Bereits nach createdAt absteigend sortiert -> die ersten N
-            // sind die zuletzt angelegten Alben.
-            strom: (_) => library.db.watchAlbums(),
+            // Nach createdAt absteigend -> die ersten N sind die zuletzt
+            // angelegten Alben. Selbst sortiert: Die Albenliste steht seit
+            // #542 in der Reihenfolge, die man von Hand festlegt.
+            strom: (_) => library.db.watchAlbums().map(
+              (alben) =>
+                  [...alben]
+                    ..sort((a, b) => b.createdAt.compareTo(a.createdAt)),
+            ),
             // Nach dem Album und nicht nach der Stelle: Ein neues Album
             // vorn verschob sonst alle Vorschaubilder um eine Kachel (#433).
             kachel: (context, gezeigt, index) => _AlbumPreviewTile(

@@ -8,6 +8,8 @@ import '../l10n/app_localizations.dart';
 import 'package:kern/db/database.dart';
 import 'package:kern/services/storage_paths.dart';
 import 'package:kern/db/rasterzeile.dart';
+import 'package:kern/services/reihenfolge.dart';
+import 'package:kern/services/sortierung.dart';
 import '../services/export_service.dart';
 import '../state/library_state.dart';
 import '../widgets/fotobuch_export.dart';
@@ -15,7 +17,9 @@ import '../theme/app_spacing.dart';
 import '../widgets/asset_thumbnail_tile.dart';
 import '../widgets/pin_dialogs.dart';
 import '../widgets/rasterbedienung.dart';
+import '../widgets/namens_dialog.dart';
 import '../widgets/selection_action_bar.dart';
+import '../widgets/sortierungswahl.dart';
 import '../widgets/zusammenfuegen_dialog.dart';
 import 'asset_viewer_screen.dart';
 import 'aufnahmen_waehlen_screen.dart';
@@ -46,6 +50,10 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen>
   /// die löst hier jeder Pfeiltastendruck und jeder Klick in der
   /// Mehrfachauswahl aus.
   final _albumstrom = Stromhalter<List<AssetData>>();
+
+  /// Das Album selbst – Name, Beschreibung und Sortierung, auch wenn ein
+  /// anderes Gerät sie ändert (#542).
+  final _albumdaten = Stromhalter<AlbumData?>();
 
   /// Siehe [Rasterbedienung]: Beim Tastendruck gibt es weder den Datenstrom
   /// noch die Constraints, beides wird deshalb beim Bauen festgehalten.
@@ -206,10 +214,13 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen>
     );
 
     var exported = 0;
+    var privat = 0;
     for (final asset in assets) {
       try {
         await exporter.exportAsset(asset, destination);
         exported++;
+      } on OrtNichtEntfernbar {
+        privat++;
       } catch (_) {
         // Einzelne fehlgeschlagene Datei überspringen, Rest weiter exportieren.
       }
@@ -221,11 +232,9 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen>
       // Das Fenster liegt auf dem Wurzel-Navigator (showDialog), nicht auf
       // dem des Arbeitsbereichs (#406).
       Navigator.of(context, rootNavigator: true).pop(); // Ladeanzeige
-      melde.erfolg(
-        AppTexte.of(
-          context,
-        ).auswExportFertig(exported, assets.length, destination),
-      );
+      final t = AppTexte.of(context);
+      melde.erfolg(t.auswExportFertig(exported, assets.length, destination));
+      if (privat > 0) melde.warnung(t.privatzoneAusgelassen(privat));
     }
   }
 
@@ -258,6 +267,126 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen>
     }
   }
 
+  /// Die Beschreibung des Albums (#542); leer nimmt sie weg.
+  Future<void> _beschreibungBearbeiten(AlbumData? album) async {
+    final t = AppTexte.of(context);
+    final alt = album?.beschreibung;
+    final neu = await frageNamen(
+      context,
+      titel: t.albumBeschreibungBearbeiten,
+      feldbeschriftung: t.albumBeschreibung,
+      vorgabe: alt ?? '',
+      mehrzeilig: true,
+      leerErlaubt: true,
+    );
+    if (neu == null || neu == (alt ?? '')) return;
+    final db = widget.library.db;
+    await db.fuehreAus(AlbumBeschreibungSetzen(widget.albumId, neu));
+    melde.erfolg(
+      t.albumBeschreibungGeaendert,
+      aktion: (
+        beschriftung: t.allgRueckgaengig,
+        beiDruck: () =>
+            db.fuehreAus(AlbumBeschreibungSetzen(widget.albumId, alt)),
+      ),
+    );
+  }
+
+  /// Wie die Fotos stehen (#542) – für alle Geräte und den Browser, nicht
+  /// nur hier: Die Wahl gehört zum Album.
+  Future<void> _sortierungSetzen(Rastersortierung? r) async {
+    final t = AppTexte.of(context);
+    await widget.library.db.fuehreAus(
+      AlbumSortierungSetzen(widget.albumId, Albumsortierung.alsWert(r)),
+    );
+    if (r == null) melde.hinweis(t.albumReihenfolgeZiehen);
+  }
+
+  /// Zieht [bewegt] (in der gezeigten Reihenfolge) auf das Foto [ziel] –
+  /// nach vorn gezogen davor, nach hinten gezogen dahinter. Nur die
+  /// gezogenen bekommen eine neue Stelle ([neueStellen]); „Rückgängig“
+  /// setzt genau diese zurück.
+  Future<void> _verschiebe(List<String> bewegt, String ziel) async {
+    final t = AppTexte.of(context);
+    final db = widget.library.db;
+    final reihe = [for (final a in _geladen) a.id];
+    final von = reihe.indexOf(bewegt.first);
+    final nach = reihe.indexOf(ziel);
+    if (von < 0 || nach < 0) return;
+    String? vor = ziel;
+    if (von < nach) {
+      vor = null;
+      for (final id in reihe.skip(nach + 1)) {
+        if (!bewegt.contains(id)) {
+          vor = id;
+          break;
+        }
+      }
+    }
+    final stellen = await db.albumStellen(widget.albumId);
+    final neu = neueStellen(
+      reihe: reihe,
+      stellen: stellen,
+      bewegt: bewegt,
+      vor: vor,
+    );
+    if (neu.isEmpty) return;
+    final alt = {for (final id in neu.keys) id: stellen[id]};
+    await db.fuehreAus(AlbumReihenfolgeSetzen(widget.albumId, neu));
+    melde.erfolg(
+      t.albumReihenfolgeGeaendert,
+      aktion: (
+        beschriftung: t.allgRueckgaengig,
+        beiDruck: () =>
+            db.fuehreAus(AlbumReihenfolgeSetzen(widget.albumId, alt)),
+      ),
+    );
+  }
+
+  /// Eine Kachel, die sich in der eigenen Reihenfolge ziehen lässt. Ist
+  /// sie ausgewählt, geht die ganze Auswahl mit.
+  Widget _ziehbar(AssetData asset, Widget kachel) {
+    final daten = _selected.contains(asset.id) && _selected.length > 1
+        ? [
+            for (final a in _geladen)
+              if (_selected.contains(a.id)) a.id,
+          ]
+        : [asset.id];
+    return DragTarget<List<String>>(
+      onWillAcceptWithDetails: (d) => !d.data.contains(asset.id),
+      onAcceptWithDetails: (d) => _verschiebe(d.data, asset.id),
+      builder: (context, kandidaten, _) => Draggable<List<String>>(
+        data: daten,
+        feedback: Material(
+          elevation: 6,
+          borderRadius: BorderRadius.circular(4),
+          clipBehavior: Clip.antiAlias,
+          child: SizedBox.square(
+            dimension: 96,
+            child: AssetThumbnailTile(
+              asset: Rasterzeile.aus(asset),
+              paths: widget.library.paths,
+              onTap: () {},
+            ),
+          ),
+        ),
+        childWhenDragging: Opacity(opacity: 0.3, child: kachel),
+        child: kandidaten.isEmpty
+            ? kachel
+            : DecoratedBox(
+                position: DecorationPosition.foreground,
+                decoration: BoxDecoration(
+                  border: Border.all(
+                    color: Theme.of(context).colorScheme.primary,
+                    width: 3,
+                  ),
+                ),
+                child: kachel,
+              ),
+      ),
+    );
+  }
+
   Future<void> _titelbildSetzen(String assetId) async {
     await widget.library.db.fuehreAus(
       AlbumTitelbildSetzen(widget.albumId, assetId),
@@ -269,6 +398,19 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen>
 
   @override
   Widget build(BuildContext context) {
+    return StreamBuilder<AlbumData?>(
+      stream: _albumdaten.hole(
+        widget.albumId,
+        () => widget.library.db.watchAlbum(widget.albumId),
+      ),
+      builder: (context, albumSchnappschuss) =>
+          _baue(context, albumSchnappschuss.data),
+    );
+  }
+
+  Widget _baue(BuildContext context, AlbumData? album) {
+    final eigene = Albumsortierung.istEigene(album?.sortierung);
+    final beschreibung = album?.beschreibung;
     return StreamBuilder<List<AssetData>>(
       stream: _albumstrom.hole(
         widget.albumId,
@@ -279,8 +421,22 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen>
         _geladen = assets;
         return Scaffold(
           appBar: AppBar(
-            title: Text(widget.albumName),
+            title: Text(album?.name ?? widget.albumName),
             actions: [
+              // Wie die Fotos stehen – auch von Hand (#542).
+              Sortierungswahl(
+                gewaehlt: Albumsortierung.raster(album?.sortierung),
+                beiWahl: _sortierungSetzen,
+                ohneSortierung: (
+                  name: AppTexte.of(context).albumEigeneReihenfolge,
+                  symbol: Icons.drag_indicator,
+                ),
+              ),
+              IconButton(
+                icon: const Icon(Icons.notes),
+                tooltip: AppTexte.of(context).albumBeschreibungBearbeiten,
+                onPressed: () => _beschreibungBearbeiten(album),
+              ),
               // Aus dem Album heraus, nicht nur von aussen ueber "Zu
               // Album hinzufuegen": Wer ein Album offen hat und es
               // fuellen will, sucht den Knopf hier.
@@ -348,191 +504,212 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen>
               ),
             ],
           ),
-          body: assets.isEmpty
-              ? Center(child: Text(AppTexte.of(context).albumLeer))
-              : mitTastatur(
-                  kind: Stack(
-                    children: [
-                      LayoutBuilder(
-                        builder: (context, constraints) {
-                          _spalten = flachesRasterSpalten(
-                            constraints.maxWidth,
-                            seitenpolster: AppSpacing.md * 2,
-                          );
-                          return GridView.builder(
-                            padding: const EdgeInsets.all(AppSpacing.md),
-                            gridDelegate:
-                                const SliverGridDelegateWithMaxCrossAxisExtent(
-                                  maxCrossAxisExtent: 160,
-                                  mainAxisSpacing: 4,
-                                  crossAxisSpacing: 4,
-                                ),
-                            itemCount: assets.length,
-                            itemBuilder: (context, index) {
-                              final asset = assets[index];
-                              final kachel = AssetThumbnailTile(
-                                asset: Rasterzeile.aus(asset),
-                                paths: widget.library.paths,
-                                selected: _selected.contains(asset.id),
-                                onLongPress: () => _toggle(asset.id),
-                                onTap: () => rasterKlick(asset),
-                              );
-                              return asset.id == aktiveKachel
-                                  ? AktiveKachelRahmen(child: kachel)
-                                  : kachel;
-                            },
-                          );
-                        },
-                      ),
-                      if (_selected.isNotEmpty)
-                        SelectionActionBar(
-                          count: _selected.length,
-                          onClear: () => setState(_selected.clear),
-                          // Angaben übertragen (#511): kopieren nur bei genau einem
-                          // Foto, übertragen nur, wenn etwas kopiert wurde.
-                          onAngabenKopieren: _selected.length == 1
-                              ? () => angabenKopieren(
-                                  context,
-                                  widget.library,
-                                  _selected.single,
-                                )
-                              : null,
-                          onAngabenUebertragen:
-                              widget.library.kopierteAngaben != null
-                              ? () async {
-                                  final ok = await runAngabenUebertragen(
-                                    context,
-                                    widget.library,
-                                    _selected.toList(),
-                                  );
-                                  if (mounted && ok) setState(_selected.clear);
-                                }
-                              : null,
-                          onCompare: vergleichsAktion(
-                            context,
-                            widget.library,
-                            _selected.toList(),
-                          ),
-                          onCollage: collageAktion(
-                            context,
-                            widget.library,
-                            _selected.toList(),
-                            danach: () {
-                              if (mounted) setState(_selected.clear);
-                            },
-                          ),
-                          onZusammenfuegen: zusammenfuegenAktion(
-                            context,
-                            widget.library,
-                            _selected.toList(),
-                            danach: () {
-                              if (mounted) setState(_selected.clear);
-                            },
-                          ),
-                          onCreateVariants: _selected.length >= 2
-                              ? () async {
-                                  final erstellt =
-                                      await runBatchCreateVariantsDialog(
-                                        context,
-                                        widget.library,
-                                        _selected.toList(),
-                                      );
-                                  if (mounted && erstellt) {
-                                    setState(_selected.clear);
-                                  }
-                                }
-                              : null,
-
-                          onPasteDevelop: widget.library.hatKopierteEntwicklung
-                              ? () async {
-                                  await runBatchPasteDevelop(
-                                    context,
-                                    widget.library,
-                                    _selected.toList(),
-                                  );
-
-                                  if (mounted) setState(_selected.clear);
-                                }
-                              : null,
-                          onApplyPreset: () => runBatchApplyPreset(
-                            context,
-                            widget.library,
-                            _selected.toList(),
-                          ),
-                          onArchive: () async {
-                            await runBatchArchiv(
-                              widget.library,
-                              _selected.toList(),
-                              texte: AppTexte.of(context),
-                            );
-                            if (mounted) setState(_selected.clear);
-                          },
-                          onFavorite: () async {
-                            await runBatchFavorite(
-                              widget.library,
-                              _selected.toList(),
-                              texte: AppTexte.of(context),
-                            );
-                            if (mounted) setState(_selected.clear);
-                          },
-                          onAddToAlbum: () async {
-                            await runBatchAddToAlbumDialog(
-                              context,
-                              widget.library,
-                              _selected.toList(),
-                            );
-                            if (mounted) setState(_selected.clear);
-                          },
-                          onTag: () async {
-                            await runBatchTagDialog(
-                              context,
-                              widget.library,
-                              _selected.toList(),
-                            );
-                            if (mounted) setState(_selected.clear);
-                          },
-                          onSetRating: () async {
-                            await runBatchSetRating(
-                              context,
-                              widget.library,
-                              _selected.toList(),
-                            );
-                            if (mounted) setState(_selected.clear);
-                          },
-                          onSetColorLabel: () async {
-                            await runBatchSetColorLabel(
-                              context,
-                              widget.library,
-                              _selected.toList(),
-                            );
-                            if (mounted) setState(_selected.clear);
-                          },
-                          onEditMetadata: () async {
-                            await runBatchEditMetadataDialog(
-                              context,
-                              widget.library,
-                              _selected.toList(),
-                            );
-                            if (mounted) setState(_selected.clear);
-                          },
-                          onExport: () async {
-                            final selectedAssets = assets
-                                .where((a) => _selected.contains(a.id))
-                                .toList();
-                            await runBatchExport(
-                              context,
-                              widget.library,
-                              selectedAssets,
-                            );
-                            if (mounted) setState(_selected.clear);
-                          },
-                          onDelete: _deleteSelected,
-                        ),
-                    ],
+          body: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (beschreibung != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.lg,
+                    AppSpacing.md,
+                    AppSpacing.lg,
+                    0,
+                  ),
+                  child: SelectableText(
+                    beschreibung,
+                    style: Theme.of(context).textTheme.bodyMedium,
                   ),
                 ),
+              Expanded(child: _raster(context, assets, eigene)),
+            ],
+          ),
         );
       },
     );
+  }
+
+  Widget _raster(BuildContext context, List<AssetData> assets, bool eigene) {
+    return assets.isEmpty
+        ? Center(child: Text(AppTexte.of(context).albumLeer))
+        : mitTastatur(
+            kind: Stack(
+              children: [
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    _spalten = flachesRasterSpalten(
+                      constraints.maxWidth,
+                      seitenpolster: AppSpacing.md * 2,
+                    );
+                    return GridView.builder(
+                      padding: const EdgeInsets.all(AppSpacing.md),
+                      gridDelegate:
+                          const SliverGridDelegateWithMaxCrossAxisExtent(
+                            maxCrossAxisExtent: 160,
+                            mainAxisSpacing: 4,
+                            crossAxisSpacing: 4,
+                          ),
+                      itemCount: assets.length,
+                      itemBuilder: (context, index) {
+                        final asset = assets[index];
+                        final kachel = AssetThumbnailTile(
+                          asset: Rasterzeile.aus(asset),
+                          paths: widget.library.paths,
+                          selected: _selected.contains(asset.id),
+                          onLongPress: () => _toggle(asset.id),
+                          onTap: () => rasterKlick(asset),
+                        );
+                        final gerahmt = asset.id == aktiveKachel
+                            ? AktiveKachelRahmen(child: kachel)
+                            : kachel;
+                        return eigene ? _ziehbar(asset, gerahmt) : gerahmt;
+                      },
+                    );
+                  },
+                ),
+                if (_selected.isNotEmpty)
+                  SelectionActionBar(
+                    count: _selected.length,
+                    onClear: () => setState(_selected.clear),
+                    // Angaben übertragen (#511): kopieren nur bei genau einem
+                    // Foto, übertragen nur, wenn etwas kopiert wurde.
+                    onAngabenKopieren: _selected.length == 1
+                        ? () => angabenKopieren(
+                            context,
+                            widget.library,
+                            _selected.single,
+                          )
+                        : null,
+                    onAngabenUebertragen: widget.library.kopierteAngaben != null
+                        ? () async {
+                            final ok = await runAngabenUebertragen(
+                              context,
+                              widget.library,
+                              _selected.toList(),
+                            );
+                            if (mounted && ok) setState(_selected.clear);
+                          }
+                        : null,
+                    onCompare: vergleichsAktion(
+                      context,
+                      widget.library,
+                      _selected.toList(),
+                    ),
+                    onCollage: collageAktion(
+                      context,
+                      widget.library,
+                      _selected.toList(),
+                      danach: () {
+                        if (mounted) setState(_selected.clear);
+                      },
+                    ),
+                    onZusammenfuegen: zusammenfuegenAktion(
+                      context,
+                      widget.library,
+                      _selected.toList(),
+                      danach: () {
+                        if (mounted) setState(_selected.clear);
+                      },
+                    ),
+                    onCreateVariants: _selected.length >= 2
+                        ? () async {
+                            final erstellt = await runBatchCreateVariantsDialog(
+                              context,
+                              widget.library,
+                              _selected.toList(),
+                            );
+                            if (mounted && erstellt) {
+                              setState(_selected.clear);
+                            }
+                          }
+                        : null,
+
+                    onPasteDevelop: widget.library.hatKopierteEntwicklung
+                        ? () async {
+                            await runBatchPasteDevelop(
+                              context,
+                              widget.library,
+                              _selected.toList(),
+                            );
+
+                            if (mounted) setState(_selected.clear);
+                          }
+                        : null,
+                    onApplyPreset: () => runBatchApplyPreset(
+                      context,
+                      widget.library,
+                      _selected.toList(),
+                    ),
+                    onArchive: () async {
+                      await runBatchArchiv(
+                        widget.library,
+                        _selected.toList(),
+                        texte: AppTexte.of(context),
+                      );
+                      if (mounted) setState(_selected.clear);
+                    },
+                    onFavorite: () async {
+                      await runBatchFavorite(
+                        widget.library,
+                        _selected.toList(),
+                        texte: AppTexte.of(context),
+                      );
+                      if (mounted) setState(_selected.clear);
+                    },
+                    onAddToAlbum: () async {
+                      await runBatchAddToAlbumDialog(
+                        context,
+                        widget.library,
+                        _selected.toList(),
+                      );
+                      if (mounted) setState(_selected.clear);
+                    },
+                    onTag: () async {
+                      await runBatchTagDialog(
+                        context,
+                        widget.library,
+                        _selected.toList(),
+                      );
+                      if (mounted) setState(_selected.clear);
+                    },
+                    onSetRating: () async {
+                      await runBatchSetRating(
+                        context,
+                        widget.library,
+                        _selected.toList(),
+                      );
+                      if (mounted) setState(_selected.clear);
+                    },
+                    onSetColorLabel: () async {
+                      await runBatchSetColorLabel(
+                        context,
+                        widget.library,
+                        _selected.toList(),
+                      );
+                      if (mounted) setState(_selected.clear);
+                    },
+                    onEditMetadata: () async {
+                      await runBatchEditMetadataDialog(
+                        context,
+                        widget.library,
+                        _selected.toList(),
+                      );
+                      if (mounted) setState(_selected.clear);
+                    },
+                    onExport: () async {
+                      final selectedAssets = assets
+                          .where((a) => _selected.contains(a.id))
+                          .toList();
+                      await runBatchExport(
+                        context,
+                        widget.library,
+                        selectedAssets,
+                      );
+                      if (mounted) setState(_selected.clear);
+                    },
+                    onDelete: _deleteSelected,
+                  ),
+              ],
+            ),
+          );
   }
 }

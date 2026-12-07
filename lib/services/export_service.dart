@@ -232,6 +232,21 @@ class WasserzeichenNichtMoeglich implements Exception {
   String toString() => 'WasserzeichenNichtMoeglich($dateiname)';
 }
 
+/// Eine Aufnahme aus einer Privatzone (#542), aus der sich der Ort nicht
+/// entfernen lässt – ein Video, ein Bild, dessen Umwandlung scheitert.
+///
+/// Dieselbe Abwägung wie bei [DatenschutzNichtMoeglich]: Die Privatzone
+/// verspricht, dass der Ort beim Weitergeben fehlt. Was sich nur samt Ort
+/// kopieren liesse, wird ausgelassen und gezählt.
+class OrtNichtEntfernbar implements Exception {
+  const OrtNichtEntfernbar(this.dateiname);
+
+  final String dateiname;
+
+  @override
+  String toString() => 'OrtNichtEntfernbar($dateiname)';
+}
+
 /// Exportiert Original-Dateien aus der verwalteten Bibliothek zurück in
 /// einen normalen Ordner – z.B. um ein Foto extern weiterzubearbeiten oder zu
 /// teilen. Bewusst von [BackupService] getrennt: ein Backup sichert die
@@ -262,6 +277,37 @@ class ExportService {
       ? await _library.mitEchtenNamensangaben(asset)
       : asset;
 
+  /// Ob [asset] in einer Privatzone der Bibliothek liegt (#542) – die
+  /// Entscheidung trifft der Kern (`AppDatabase.inPrivatzone`), dieselbe
+  /// wie auf dem Server. Ohne Bibliothek (Prüfstände) nie.
+  Future<bool> imPrivatzone(AssetData asset) async =>
+      _library != null && await _library.db.inPrivatzone(asset);
+
+  /// Die Datei, die beim Weitergeben von [asset] hinausgeht (Teilen-Dialog,
+  /// Paket zum sicheren Teilen), und ihr Name: das Original – liegt die
+  /// Aufnahme in einer Privatzone (#542), ein Export ohne Ort in den
+  /// Ordner, den [ordner] erst dann anlegt (siehe [exportAsset]). Wirft
+  /// [OrtNichtEntfernbar] für ein Video darin.
+  Future<({File datei, String name, bool ohneOrt})> zumWeitergeben(
+    AssetData asset,
+    Future<Directory> Function() ordner,
+  ) async {
+    if (!await imPrivatzone(asset)) {
+      return (
+        datei: await resolveSourceFile(asset),
+        name: (await benannt(asset)).originalFileName,
+        ohneOrt: false,
+      );
+    }
+    final ziel = await ordner();
+    final name = await exportAsset(
+      asset,
+      ziel.path,
+      vorgabe: const Exportvorgabe(xmpDaneben: false),
+    );
+    return (datei: File(p.join(ziel.path, name)), name: name, ohneOrt: true);
+  }
+
   Future<File> _dateiZu(AssetData asset, String relativ) async {
     return asset.isLocked && _library != null
         ? await _library.decryptForViewing(relativ)
@@ -291,6 +337,13 @@ class ExportService {
   }) async {
     final v = vorgabe ?? Exportvorgabe.ausGroesse(groesse);
     final sourceFile = await resolveSourceFile(asset);
+    // **Privatzone (#542).** Liegt die Aufnahme in einer, geht der Ort
+    // nicht mit – auch nicht mit „Ort mitgeben“. Ein Foto, das sonst Bit
+    // für Bit kopiert würde, wird dafür gerendert wie mit „Nach JPEG“ (in
+    // voller Grösse, mit Aufnahmezeit und Kamera); das Original trüge den
+    // Ort im EXIF. Ein Video bleibt liegen ([OrtNichtEntfernbar]).
+    final privat = await imPrivatzone(asset);
+    final mitOrt = v.ortMitgeben && !privat;
 
     // `maxDimension: null` heisst für den nativen Wandler „nicht
     // begrenzen" – so lässt sich auch in voller Auflösung nach JPEG
@@ -304,7 +357,8 @@ class ExportService {
     }
     Uint8List? gerendert;
     if (v.raw16) gerendert = await RawPraezision.entwickle(sourceFile);
-    if ((v.nachJpeg || v.metadatenEntfernen) && asset.type == 'IMAGE') {
+    if ((v.nachJpeg || v.metadatenEntfernen || (privat && !v.raw16)) &&
+        asset.type == 'IMAGE') {
       // **Gerendert wird, was man sieht** (#212): restauriert, sonst
       // entwickelt, sonst das Original – wie beim Herunterladen als JPEG
       // im Browser und auf dem Telefon. Kopiert wird weiterhin das
@@ -367,7 +421,7 @@ class ExportService {
         );
       }
       if (!v.metadatenEntfernen) {
-        gerendert = mitAufnahmeangaben(gerendert, asset, mitOrt: v.ortMitgeben);
+        gerendert = mitAufnahmeangaben(gerendert, asset, mitOrt: mitOrt);
       }
     }
 
@@ -392,6 +446,10 @@ class ExportService {
     // sich nicht rendern liess, ginge sonst ohne Zeichen hinaus.
     if (v.wasserzeichen != null && gerendert == null) {
       throw WasserzeichenNichtMoeglich(asset.originalFileName);
+    }
+    // Und für die Privatzone: lieber auslassen als den Ort hinausgeben.
+    if (privat && gerendert == null) {
+      throw OrtNichtEntfernbar(asset.originalFileName);
     }
 
     // Die Endung richtet sich danach, was WIRKLICH geschrieben wird: Ist
@@ -432,7 +490,7 @@ class ExportService {
         asset,
         tagNames,
         gesichter: gesichter,
-        mitOrt: v.ortMitgeben,
+        mitOrt: mitOrt,
       );
       await File(_paths.xmpSidecarPath(targetPath)).writeAsString(xmp);
     }

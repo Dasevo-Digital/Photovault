@@ -66,7 +66,12 @@ class SecureShareService {
   /// Wie lang die Passphrase eines Pakets mindestens ist. Der Dialog
   /// prüft dieselbe Zahl, bevor nach Ablauf und Speicherort gefragt wird.
   static const mindestlaenge = 10;
-  Future<void> createPackage(
+
+  /// Schreibt das Paket nach [destination] und gibt zurück, wie viele
+  /// Aufnahmen fehlen: Ein Video aus einer Privatzone (#542) lässt sich
+  /// nicht ohne Ort weitergeben und bleibt draussen. Bliebe gar nichts
+  /// übrig, gibt es kein Paket ([OrtNichtEntfernbar]).
+  Future<int> createPackage(
     List<AssetData> assets,
     File destination,
     String passphrase, {
@@ -84,18 +89,36 @@ class SecureShareService {
     }
 
     final temp = await Directory.systemTemp.createTemp('pv_share_');
+    // Fassungen ohne Ort für Aufnahmen aus einer Privatzone (#542) – neben
+    // dem Arbeitsordner, der als Ganzes ins Paket geht: Klartext gehört
+    // nicht hinein.
+    Directory? ohneOrt;
     try {
       final dataDir = Directory(p.join(temp.path, 'data'));
       await dataDir.create(recursive: true);
       final wrapped = await VaultCrypto.createMasterKey(passphrase);
       final manifest = <Map<String, Object?>>[];
 
-      for (var i = 0; i < assets.length; i++) {
-        final asset = assets[i];
-        final source = await _exporter.resolveSourceFile(asset);
-        final opaqueName = '${(i + 1).toString().padLeft(6, '0')}.pve';
+      OrtNichtEntfernbar? ausgelassen;
+      var anzahlAusgelassen = 0;
+      for (final asset in assets) {
+        final ({File datei, String name, bool ohneOrt}) source;
+        try {
+          source = await _exporter.zumWeitergeben(
+            asset,
+            () async => ohneOrt ??= await Directory.systemTemp.createTemp(
+              'pv_share_ohne_ort_',
+            ),
+          );
+        } on OrtNichtEntfernbar catch (e) {
+          ausgelassen ??= e;
+          anzahlAusgelassen++;
+          continue;
+        }
+        final opaqueName =
+            '${(manifest.length + 1).toString().padLeft(6, '0')}.pve';
         await VaultCrypto.encryptFile(
-          source,
+          source.datei,
           File(p.join(dataDir.path, opaqueName)),
           wrapped.masterKey,
         );
@@ -104,12 +127,17 @@ class SecureShareService {
         final benannt = await _exporter.benannt(asset);
         manifest.add({
           'file': opaqueName,
-          'name': p.basename(benannt.originalFileName),
+          'name': p.basename(source.name),
           'type': asset.type,
           'capturedAt': benannt.fileCreatedAt.toIso8601String(),
-          'checksum': asset.checksum,
+          // Die Fassung ohne Ort ist eine andere Datei als das Original.
+          'checksum': source.ohneOrt
+              ? (await sha256.bind(source.datei.openRead()).first).toString()
+              : asset.checksum,
         });
       }
+
+      if (manifest.isEmpty && ausgelassen != null) throw ausgelassen;
 
       final manifestEncrypted = File(p.join(temp.path, 'manifest.pve'));
       final manifestPayload = <String, Object?>{
@@ -143,8 +171,12 @@ class SecureShareService {
         filename: destination.path,
         followLinks: false,
       );
+      return anzahlAusgelassen;
     } finally {
       if (await temp.exists()) await temp.delete(recursive: true);
+      if (await ohneOrt?.exists() ?? false) {
+        await ohneOrt!.delete(recursive: true);
+      }
     }
   }
 

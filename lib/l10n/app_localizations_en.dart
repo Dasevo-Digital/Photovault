@@ -309,6 +309,48 @@ class AppTexteEn extends AppTexte {
   String get albenGewoehnliche => 'Albums';
 
   @override
+  String get albenOrdnerNeu => 'New folder';
+
+  @override
+  String get albenOrdnerName => 'Folder name';
+
+  @override
+  String get albenOrdnerUmbenennen => 'Rename folder';
+
+  @override
+  String get albenOrdnerAufloesen => 'Remove folder';
+
+  @override
+  String albenOrdnerAufloesenFrage(String name) {
+    return 'Remove “$name”? The albums in it are kept and move to the top.';
+  }
+
+  @override
+  String albenOrdnerAufgeloest(String name) {
+    return 'Folder “$name” removed';
+  }
+
+  @override
+  String get albenOrdnerNachOben => 'Move up';
+
+  @override
+  String get albenOrdnerNachUnten => 'Move down';
+
+  @override
+  String get albenOrdnerLeer => 'Empty – drag albums here.';
+
+  @override
+  String get albumInOrdner => 'Move to folder';
+
+  @override
+  String get albumOhneOrdner => 'No folder';
+
+  @override
+  String albumVerschoben(String album) {
+    return 'Moved “$album”';
+  }
+
+  @override
   String get albumLoeschen => 'Delete album';
 
   @override
@@ -3122,6 +3164,24 @@ class AppTexteEn extends AppTexte {
 
   @override
   String get albumTitelbildGesetzt => 'Cover set';
+
+  @override
+  String get albumBeschreibung => 'Description';
+
+  @override
+  String get albumBeschreibungBearbeiten => 'Edit description';
+
+  @override
+  String get albumBeschreibungGeaendert => 'Description changed';
+
+  @override
+  String get albumEigeneReihenfolge => 'Custom order';
+
+  @override
+  String get albumReihenfolgeZiehen => 'You can now drag photos into place.';
+
+  @override
+  String get albumReihenfolgeGeaendert => 'Order changed';
 
   @override
   String albumFotosWaehlenTitel(String album) {
@@ -8313,6 +8373,55 @@ class AppTexteEn extends AppTexte {
   String get karteEigene => 'Custom map';
 
   @override
+  String get eigeneOrte => 'Your places';
+
+  @override
+  String get eigeneOrteLeer =>
+      'No places yet. Right-click or long-press the map to add one.';
+
+  @override
+  String get eigenerOrtNeu => 'Add a place here';
+
+  @override
+  String get eigenerOrtBearbeiten => 'Edit place';
+
+  @override
+  String get eigenerOrtName => 'Name, such as “Home” or “Daycare”';
+
+  @override
+  String eigenerOrtRadius(String radius) {
+    return 'Radius: $radius';
+  }
+
+  @override
+  String get eigenerOrtPrivatzone => 'Private zone';
+
+  @override
+  String get eigenerOrtPrivatzoneHinweis =>
+      'Anyone who receives photos from inside this circle – export, sharing, share link, shared album, partner – gets them without location, even with “Include location” on.';
+
+  @override
+  String get eigenerOrtZuhause => 'My home';
+
+  @override
+  String get eigenerOrtZuhauseHinweis =>
+      'Trip detection measures from here instead of guessing your home from the photos.';
+
+  @override
+  String get eigenerOrtLoeschen => 'Delete place';
+
+  @override
+  String eigenerOrtGeloescht(String name) {
+    return 'Deleted “$name”';
+  }
+
+  @override
+  String get eigenerOrtFotos => 'Show photos inside';
+
+  @override
+  String get eigenerOrtImInfo => 'Your place';
+
+  @override
   String get einstEigeneKarteTitel => 'Custom map source';
 
   @override
@@ -8882,6 +8991,17 @@ class AppTexteEn extends AppTexte {
       one: '1 item left out',
     );
     return '$_temp0: videos and images that cannot be rendered cannot get a watermark.';
+  }
+
+  @override
+  String privatzoneAusgelassen(int anzahl) {
+    String _temp0 = intl.Intl.pluralLogic(
+      anzahl,
+      locale: localeName,
+      other: '$anzahl items from a private zone left out',
+      one: '1 item from a private zone left out',
+    );
+    return '$_temp0: the location cannot be removed from videos and images that cannot be rendered.';
   }
 
   @override

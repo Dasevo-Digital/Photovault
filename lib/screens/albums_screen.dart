@@ -8,6 +8,7 @@ import '../widgets/namens_dialog.dart' show MitTextsteuerung;
 import '../state/library_state.dart';
 import '../theme/app_spacing.dart';
 import 'package:kern/db/rasterzeile.dart';
+import '../widgets/albenordnung.dart';
 import '../widgets/asset_thumbnail_tile.dart';
 import 'package:kern/services/search_filters.dart';
 import '../widgets/selection_action_bar.dart' show confirmDialog;
@@ -33,6 +34,10 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
   /// gelöscht), meldet er nicht. Vorher blieb so das Platzhaltersymbol
   /// stehen oder ein Foto aus dem Papierkorb (#433).
   int _stand = 0;
+
+  /// Die Albenordner (#542) – einmal geholt, nicht bei jedem Neubau.
+  late final Stream<List<AlbumOrdnerData>> _ordner = library.db
+      .watchAlbumOrdner();
 
   Future<void> _createAlbum(BuildContext context) async {
     final name = await showDialog<String>(
@@ -73,102 +78,174 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _createAlbum(context),
-        icon: const Icon(Icons.add),
-        label: Text(AppTexte.of(context).albumNeu),
+      floatingActionButton: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          FloatingActionButton.small(
+            heroTag: 'albenOrdnerNeu',
+            tooltip: AppTexte.of(context).albenOrdnerNeu,
+            onPressed: () => ordnerAnlegen(context, library.db),
+            child: const Icon(Icons.create_new_folder_outlined),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          FloatingActionButton.extended(
+            heroTag: 'albumNeu',
+            onPressed: () => _createAlbum(context),
+            icon: const Icon(Icons.add),
+            label: Text(AppTexte.of(context).albumNeu),
+          ),
+        ],
       ),
       body: StreamBuilder<List<AlbumData>>(
         stream: library.db.watchAlbums(),
         builder: (context, alben) {
-          return StreamBuilder<List<SavedSearchData>>(
-            stream: library.db.watchSavedSearches(),
-            builder: (context, gespeicherte) {
-              final albums = alben.data ?? const <AlbumData>[];
-              final klug = gespeicherte.data ?? const <SavedSearchData>[];
-              // Was andere Konten mit diesem teilen (#289) – nur mit Server.
-              final zugang = teilungszugang(library);
-              final leer = Padding(
-                padding: const EdgeInsets.all(AppSpacing.xxl),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(AppTexte.of(context).albenLeer),
-                    const SizedBox(height: AppSpacing.md),
-                    // Auch hier: sagen, wo das Fehlende herkommt.
-                    Text(
-                      AppTexte.of(context).albenIntelligentWoher,
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ],
-                ),
-              );
-              if (albums.isEmpty && klug.isEmpty && zugang == null) {
-                return Center(child: leer);
-              }
-              Future<void> oeffneAlbum(String id, String name) async {
-                // Neue Beiträge darin sind damit gesehen (#295).
-                await beitraegeGesehen(zugang?.verbindung, id);
-                if (!context.mounted) return;
-                await Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => AlbumDetailScreen(
-                      library: library,
-                      albumId: id,
-                      albumName: name,
-                    ),
-                  ),
-                );
-                if (mounted) setState(() => _stand++);
-              }
+          return StreamBuilder<List<AlbumOrdnerData>>(
+            stream: _ordner,
+            builder: (context, ordnerSchnappschuss) =>
+                StreamBuilder<List<SavedSearchData>>(
+                  stream: library.db.watchSavedSearches(),
+                  builder: (context, gespeicherte) {
+                    final albums = alben.data ?? const <AlbumData>[];
+                    final ordner =
+                        ordnerSchnappschuss.data ?? const <AlbumOrdnerData>[];
+                    final abschnitte = albenAbschnitte(albums, ordner);
+                    final klug = gespeicherte.data ?? const <SavedSearchData>[];
+                    // Was andere Konten mit diesem teilen (#289) – nur mit Server.
+                    final zugang = teilungszugang(library);
+                    final leer = Padding(
+                      padding: const EdgeInsets.all(AppSpacing.xxl),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(AppTexte.of(context).albenLeer),
+                          const SizedBox(height: AppSpacing.md),
+                          // Auch hier: sagen, wo das Fehlende herkommt.
+                          Text(
+                            AppTexte.of(context).albenIntelligentWoher,
+                            textAlign: TextAlign.center,
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                    );
+                    if (albums.isEmpty &&
+                        klug.isEmpty &&
+                        ordner.isEmpty &&
+                        zugang == null) {
+                      return Center(child: leer);
+                    }
+                    Future<void> oeffneAlbum(String id, String name) async {
+                      // Neue Beiträge darin sind damit gesehen (#295).
+                      await beitraegeGesehen(zugang?.verbindung, id);
+                      if (!context.mounted) return;
+                      await Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => AlbumDetailScreen(
+                            library: library,
+                            albumId: id,
+                            albumName: name,
+                          ),
+                        ),
+                      );
+                      if (mounted) setState(() => _stand++);
+                    }
 
-              return CustomScrollView(
-                slivers: [
-                  NeueBeitraege(
-                    verbindung: zugang?.verbindung,
-                    oeffne: oeffneAlbum,
-                  ),
-                  if (albums.isEmpty && klug.isEmpty)
-                    SliverToBoxAdapter(child: Center(child: leer)),
-                  // Die intelligenten Alben zuerst: Sie sind die kleinere
-                  // Gruppe und wuerden unter zwanzig gewoehnlichen Alben
-                  // nicht mehr gefunden. Ueberschriften nur, wenn es
-                  // wirklich zwei Gruppen gibt - eine einzelne
-                  // Ueberschrift ueber allem sagt nichts.
-                  if (klug.isNotEmpty) ...[
-                    if (albums.isNotEmpty)
-                      _Abschnitt(AppTexte.of(context).albenIntelligente),
-                    _Kachelfeld(
-                      anzahl: klug.length,
-                      bauen: (context, i) => _IntelligentesAlbum(
-                        eintrag: klug[i],
-                        library: library,
-                      ),
-                    ),
-                  ],
-                  if (albums.isNotEmpty) ...[
-                    if (klug.isNotEmpty)
-                      _Abschnitt(AppTexte.of(context).albenGewoehnliche),
-                    _Kachelfeld(
-                      anzahl: albums.length,
-                      bauen: (context, i) => _Albumkachel(
-                        // Nach dem Album und nicht nach der Stelle: Ein neues
-                        // Album oben verschob sonst alle Titelbilder (#433).
-                        key: ValueKey(albums[i].id),
-                        album: albums[i],
-                        stand: _stand,
-                        library: library,
-                        onTippen: () =>
-                            oeffneAlbum(albums[i].id, albums[i].name),
-                      ),
-                    ),
-                  ],
-                  GeteilteAlben(zugang: zugang, raster: _Kachelfeld.raster),
-                  const SliverToBoxAdapter(child: SizedBox(height: 80)),
-                ],
-              );
-            },
+                    return CustomScrollView(
+                      slivers: [
+                        NeueBeitraege(
+                          verbindung: zugang?.verbindung,
+                          oeffne: oeffneAlbum,
+                        ),
+                        if (albums.isEmpty && klug.isEmpty && ordner.isEmpty)
+                          SliverToBoxAdapter(child: Center(child: leer)),
+                        // Die intelligenten Alben zuerst: Sie sind die kleinere
+                        // Gruppe und wuerden unter zwanzig gewoehnlichen Alben
+                        // nicht mehr gefunden. Ueberschriften nur, wenn es
+                        // wirklich zwei Gruppen gibt - eine einzelne
+                        // Ueberschrift ueber allem sagt nichts.
+                        if (klug.isNotEmpty) ...[
+                          if (albums.isNotEmpty)
+                            _Abschnitt(AppTexte.of(context).albenIntelligente),
+                          _Kachelfeld(
+                            anzahl: klug.length,
+                            bauen: (context, i) => _IntelligentesAlbum(
+                              eintrag: klug[i],
+                              library: library,
+                            ),
+                          ),
+                        ],
+                        // Oben die Alben ohne Ordner, dann jeder Ordner als
+                        // eigener Abschnitt (#542). Die Überschrift oben nur, wenn
+                        // es etwas zu unterscheiden gibt – und als Ziel, um ein
+                        // Album aus einem Ordner herauszuziehen.
+                        for (final abschnitt in abschnitte)
+                          if (abschnitt.ordner != null ||
+                              abschnitt.alben.isNotEmpty) ...[
+                            if (abschnitt.ordner != null ||
+                                klug.isNotEmpty ||
+                                ordner.isNotEmpty)
+                              Ordnerkopf(
+                                db: library.db,
+                                abschnitte: abschnitte,
+                                ordner: abschnitt.ordner,
+                                titel:
+                                    abschnitt.ordner?.name ??
+                                    AppTexte.of(context).albenGewoehnliche,
+                              ),
+                            if (abschnitt.alben.isEmpty)
+                              SliverPadding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpacing.lg,
+                                  vertical: AppSpacing.sm,
+                                ),
+                                sliver: SliverToBoxAdapter(
+                                  child: Text(
+                                    AppTexte.of(context).albenOrdnerLeer,
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.bodySmall,
+                                  ),
+                                ),
+                              )
+                            else
+                              _Kachelfeld(
+                                anzahl: abschnitt.alben.length,
+                                bauen: (context, i) {
+                                  final album = abschnitt.alben[i];
+                                  return ZiehbaresAlbum(
+                                    // Nach dem Album und nicht nach der Stelle: Ein
+                                    // neues Album oben verschob sonst alle
+                                    // Titelbilder (#433).
+                                    key: ValueKey(album.id),
+                                    db: library.db,
+                                    abschnitte: abschnitte,
+                                    album: album,
+                                    child: _Albumkachel(
+                                      album: album,
+                                      stand: _stand,
+                                      library: library,
+                                      onTippen: () =>
+                                          oeffneAlbum(album.id, album.name),
+                                      menue: AlbumOrdnerMenue(
+                                        db: library.db,
+                                        abschnitte: abschnitte,
+                                        album: album,
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                          ],
+                        GeteilteAlben(
+                          zugang: zugang,
+                          raster: _Kachelfeld.raster,
+                        ),
+                        const SliverToBoxAdapter(child: SizedBox(height: 140)),
+                      ],
+                    );
+                  },
+                ),
           );
         },
       ),
@@ -331,16 +408,19 @@ class _Albumkachel extends StatefulWidget {
   final LibraryState library;
   final VoidCallback onTippen;
 
+  /// Oben rechts auf dem Titelbild, etwa „In Ordner verschieben“ (#542).
+  final Widget? menue;
+
   /// Siehe [_AlbumsScreenState._stand]: Ändert er sich, holt die Kachel
   /// ihr Titelbild neu.
   final int stand;
 
   const _Albumkachel({
-    super.key,
     required this.album,
     required this.library,
     required this.onTippen,
     this.stand = 0,
+    this.menue,
   });
 
   @override
@@ -370,7 +450,7 @@ class _AlbumkachelState extends State<_Albumkachel> {
   @override
   Widget build(BuildContext context) {
     final farben = Theme.of(context).colorScheme;
-    return Card(
+    final kachel = Card(
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -379,26 +459,20 @@ class _AlbumkachelState extends State<_Albumkachel> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Expanded(
-              child: FutureBuilder<AssetData?>(
-                future: _titelbild,
-                builder: (context, schnappschuss) {
-                  final bild = schnappschuss.data;
-                  if (bild == null) {
-                    return ColoredBox(
-                      color: farben.surfaceContainerHighest,
-                      child: Icon(
-                        Icons.photo_album_outlined,
-                        size: 40,
-                        color: farben.onSurfaceVariant,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  _titelbildFeld(farben),
+                  if (widget.menue case final m?)
+                    Align(
+                      alignment: Alignment.topRight,
+                      child: Material(
+                        color: farben.surface.withValues(alpha: 0.7),
+                        shape: const CircleBorder(),
+                        child: m,
                       ),
-                    );
-                  }
-                  return AssetThumbnailTile(
-                    asset: Rasterzeile.aus(bild),
-                    paths: widget.library.paths,
-                    onTap: widget.onTippen,
-                  );
-                },
+                    ),
+                ],
               ),
             ),
             // Rand und eine Grenze für den Namen: Ohne beides stand ein
@@ -418,6 +492,36 @@ class _AlbumkachelState extends State<_Albumkachel> {
           ],
         ),
       ),
+    );
+    // Die Beschreibung (#542) beim Darüberfahren – in der Kachel selbst
+    // wäre kein Platz, ohne den Namen zu kürzen.
+    final beschreibung = widget.album.beschreibung;
+    return beschreibung == null
+        ? kachel
+        : Tooltip(message: beschreibung, child: kachel);
+  }
+
+  Widget _titelbildFeld(ColorScheme farben) {
+    return FutureBuilder<AssetData?>(
+      future: _titelbild,
+      builder: (context, schnappschuss) {
+        final bild = schnappschuss.data;
+        if (bild == null) {
+          return ColoredBox(
+            color: farben.surfaceContainerHighest,
+            child: Icon(
+              Icons.photo_album_outlined,
+              size: 40,
+              color: farben.onSurfaceVariant,
+            ),
+          );
+        }
+        return AssetThumbnailTile(
+          asset: Rasterzeile.aus(bild),
+          paths: widget.library.paths,
+          onTap: widget.onTippen,
+        );
+      },
     );
   }
 }

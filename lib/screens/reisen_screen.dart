@@ -6,6 +6,7 @@ import 'package:uuid/uuid.dart';
 import 'package:kern/db/database.dart';
 import '../l10n/app_localizations.dart';
 import '../services/reisefortschritt.dart';
+import 'package:kern/services/eigene_orte.dart' show festesZuhause;
 import 'package:kern/services/reisen.dart';
 import '../state/library_state.dart';
 import '../theme/app_spacing.dart';
@@ -72,6 +73,8 @@ class _ReisenScreenState extends State<ReisenScreen> {
     final verworfen = await db.verworfeneReisevorschlaege();
     final besucht = await db.besuchteOrte();
     final orte = await db.ortsbezugJeReise();
+    // Ein eigener Ort als „Zuhause“ (#542) gilt statt des geschätzten.
+    final wohnort = festesZuhause(await db.alleEigenenOrte());
     if (!mounted) return;
     // Ohne den GeoNames-Datensatz gibt es keine Länderzahl, gegen die
     // sich zählen liesse – dann bleibt der Balken weg, statt „0 von 0"
@@ -104,6 +107,7 @@ class _ReisenScreenState extends State<ReisenScreen> {
           ),
       ],
       ohneOrt: t.reisenOhneOrt,
+      wohnort: wohnort,
       unverortet: ohneOrt,
       bekannteIds: zugeordnet,
       verworfen: verworfen,
