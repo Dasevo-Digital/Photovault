@@ -323,6 +323,19 @@
       }
     }
   },
+  "sicherungFavoritenUebernehmen": "Favoriten übernehmen",
+  "sicherungFavoritenUebernehmenHinweis": "Was auf dem Telefon Favorit ist, wird es nach dem Sichern auch in Photo Vault. Zurückgenommen wird nichts.",
+  "sicherungAlbenUebernehmen": "Alben übernehmen",
+  "sicherungAlbenUebernehmenKeine": "Keine",
+  "sicherungAlbenUebernehmenAnzahl": "{n, plural, =1{1 Album} other{{n} Alben}} – neue Fotos kommen dazu, entfernt wird nichts",
+  "@sicherungAlbenUebernehmenAnzahl": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "sicherungAlbenUebernehmenHinweis": "Jedes gewählte Album des Telefons wird ein Album in Photo Vault – oder das gleichnamige, das es dort schon gibt. Gesicherte Fotos kommen dazu; aus einem Album in Photo Vault entfernt die Sicherung nie etwas.",
   "sicherungHinweisIos": "Ist die App offen, sichert sie sofort. Im Hintergrund lässt iOS sie arbeiten, wann es das für richtig hält – meist nachts am Ladekabel.",
   "sicherungHinweisAndroid": "Ist die App offen, sichert sie sofort; im Hintergrund schaut sie alle 15 Minuten nach. Was beim Verlassen der App noch fehlt, lädt sie mit einer Benachrichtigung weiter.",
   "sicherungKeinZugriff": "Kein Zugriff auf die Fotos",

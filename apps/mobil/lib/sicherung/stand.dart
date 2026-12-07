@@ -73,7 +73,21 @@ class Sicherungsstand {
           id INTEGER PRIMARY KEY CHECK (id = 0),
           wert TEXT NOT NULL
         )''')
-      ..execute('CREATE TABLE IF NOT EXISTS serie (kennung TEXT PRIMARY KEY)');
+      ..execute('CREATE TABLE IF NOT EXISTS serie (kennung TEXT PRIMARY KEY)')
+      // Seit #542: was die Übernahme von Favoriten und Alben des Telefons
+      // schon erledigt hat (`album` leer für Favoriten), und welches Album
+      // der Bibliothek zu welchem Album des Telefons gehört.
+      ..execute('''
+        CREATE TABLE IF NOT EXISTS uebernommen (
+          lokal TEXT NOT NULL,
+          album TEXT NOT NULL,
+          PRIMARY KEY (lokal, album)
+        )''')
+      ..execute('''
+        CREATE TABLE IF NOT EXISTS albenzuordnung (
+          telefon TEXT PRIMARY KEY,
+          album TEXT NOT NULL
+        )''');
     // Seit 3.33: warum der Server etwas abgelehnt hat. Ein Stand von davor
     // hat die Spalte noch nicht.
     if (!db
@@ -352,6 +366,66 @@ class Sicherungsstand {
   /// Ergebnis für dieselbe Datenmenge (siehe [vergissFehler]).
   void vergissVoruebergehendeFehler() => _db.execute('DELETE FROM fehler');
 
+  // --- Übernahme von Favoriten und Alben (#542) ---------------------------
+
+  /// Die Einträge, deren Favorit schon übernommen ist.
+  Set<String> uebernommeneFavoriten() => _uebernommen('');
+
+  void merkeFavoriten(Iterable<String> lokal) => _merke('', lokal);
+
+  /// Die Einträge, die schon im Album zu [telefonalbum] liegen.
+  Set<String> uebernommenIn(String telefonalbum) => _uebernommen(telefonalbum);
+
+  void merkeIn(String telefonalbum, Iterable<String> lokal) =>
+      _merke(telefonalbum, lokal);
+
+  Set<String> _uebernommen(String album) => {
+    for (final z in _db.select(
+      'SELECT lokal FROM uebernommen WHERE album = ?',
+      [album],
+    ))
+      z['lokal'] as String,
+  };
+
+  void _merke(String album, Iterable<String> lokal) {
+    final liste = lokal.toList();
+    if (liste.isEmpty) return;
+    final stmt = _db.prepare(
+      'INSERT OR IGNORE INTO uebernommen (lokal, album) VALUES (?, ?)',
+    );
+    _db.execute('BEGIN');
+    try {
+      for (final l in liste) {
+        stmt.execute([l, album]);
+      }
+      _db.execute('COMMIT');
+    } catch (_) {
+      _db.execute('ROLLBACK');
+      rethrow;
+    } finally {
+      stmt.close();
+    }
+  }
+
+  /// Das Album der Bibliothek zum Album [telefonalbum] des Telefons.
+  String? albumZu(String telefonalbum) {
+    final z = _db.select('SELECT album FROM albenzuordnung WHERE telefon = ?', [
+      telefonalbum,
+    ]);
+    return z.isEmpty ? null : z.first['album'] as String;
+  }
+
+  void ordneZu(String telefonalbum, String album) => _db.execute(
+    'INSERT OR REPLACE INTO albenzuordnung (telefon, album) VALUES (?, ?)',
+    [telefonalbum, album],
+  );
+
+  /// Vergisst Zuordnung und Übernommenes von [telefonalbum] – wer es
+  /// abwählt und später wieder wählt, bekommt ein frisches Album.
+  void vergissAlbum(String telefonalbum) => _db
+    ..execute('DELETE FROM albenzuordnung WHERE telefon = ?', [telefonalbum])
+    ..execute('DELETE FROM uebernommen WHERE album = ?', [telefonalbum]);
+
   // --- Sperre --------------------------------------------------------------
 
   /// Nimmt die Sperre für [wer] bis [dauer] von jetzt – wenn sie frei,
@@ -397,6 +471,8 @@ class Sicherungseinstellungen {
     this.nurBeimLaden = false,
     this.alben = const [],
     this.vomTelefon = true,
+    this.favoritenUebernehmen = false,
+    this.albenUebernehmen = const [],
   });
 
   factory Sicherungseinstellungen.ausJson(Map<String, Object?> j) =>
@@ -407,6 +483,10 @@ class Sicherungseinstellungen {
         nurBeimLaden: j['nurBeimLaden'] == true,
         alben: [...?(j['alben'] as List?)?.cast<String>()],
         vomTelefon: j['vomTelefon'] != false,
+        favoritenUebernehmen: j['favoritenUebernehmen'] == true,
+        albenUebernehmen: [
+          ...?(j['albenUebernehmen'] as List?)?.cast<String>(),
+        ],
       );
 
   final bool an;
@@ -423,6 +503,12 @@ class Sicherungseinstellungen {
   /// gesetzt hat (#205) – die zuletzt getroffene Wahl.
   final bool vomTelefon;
 
+  /// Ob Favoriten des Telefons in der Bibliothek Favorit werden (#542).
+  final bool favoritenUebernehmen;
+
+  /// Die Alben des Telefons, die zu Alben der Bibliothek werden (#542).
+  final List<String> albenUebernehmen;
+
   Map<String, Object?> alsJson() => {
     'an': an,
     'videos': videos,
@@ -430,6 +516,8 @@ class Sicherungseinstellungen {
     'nurBeimLaden': nurBeimLaden,
     'alben': alben,
     'vomTelefon': vomTelefon,
+    'favoritenUebernehmen': favoritenUebernehmen,
+    'albenUebernehmen': albenUebernehmen,
   };
 
   Sicherungseinstellungen mit({
@@ -439,6 +527,8 @@ class Sicherungseinstellungen {
     bool? nurBeimLaden,
     List<String>? alben,
     bool? vomTelefon,
+    bool? favoritenUebernehmen,
+    List<String>? albenUebernehmen,
   }) => Sicherungseinstellungen(
     an: an ?? this.an,
     videos: videos ?? this.videos,
@@ -446,6 +536,8 @@ class Sicherungseinstellungen {
     nurBeimLaden: nurBeimLaden ?? this.nurBeimLaden,
     alben: alben ?? this.alben,
     vomTelefon: vomTelefon ?? this.vomTelefon,
+    favoritenUebernehmen: favoritenUebernehmen ?? this.favoritenUebernehmen,
+    albenUebernehmen: albenUebernehmen ?? this.albenUebernehmen,
   );
 }
 

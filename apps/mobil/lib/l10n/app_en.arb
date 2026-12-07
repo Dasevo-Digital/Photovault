@@ -267,6 +267,19 @@
   "sicherungAlben": "Albums",
   "sicherungAlleFotos": "All photos",
   "sicherungAlbenAnzahl": "{n, plural, =1{1 album} other{{n} albums}}",
+  "sicherungFavoritenUebernehmen": "Keep favorites",
+  "sicherungFavoritenUebernehmenHinweis": "Photos that are favorites on the phone become favorites in Photo Vault once backed up. Nothing is ever unmarked.",
+  "sicherungAlbenUebernehmen": "Keep albums",
+  "sicherungAlbenUebernehmenKeine": "None",
+  "sicherungAlbenUebernehmenAnzahl": "{n, plural, =1{1 album} other{{n} albums}} – new photos are added, nothing is removed",
+  "@sicherungAlbenUebernehmenAnzahl": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "sicherungAlbenUebernehmenHinweis": "Each selected phone album becomes an album in Photo Vault – or the one with the same name that already exists there. Backed-up photos are added; the backup never removes anything from an album in Photo Vault.",
   "sicherungHinweisIos": "While the app is open, it backs up right away. In the background, iOS lets it work when it sees fit – usually at night while charging.",
   "sicherungHinweisAndroid": "While the app is open, it backs up right away; in the background it checks every 15 minutes. Whatever is still missing when you leave the app continues to upload with a notification.",
   "sicherungKeinZugriff": "No access to photos",

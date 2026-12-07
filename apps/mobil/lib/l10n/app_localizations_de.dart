@@ -623,6 +623,34 @@ class AppTexteDe extends AppTexte {
   }
 
   @override
+  String get sicherungFavoritenUebernehmen => 'Favoriten übernehmen';
+
+  @override
+  String get sicherungFavoritenUebernehmenHinweis =>
+      'Was auf dem Telefon Favorit ist, wird es nach dem Sichern auch in Photo Vault. Zurückgenommen wird nichts.';
+
+  @override
+  String get sicherungAlbenUebernehmen => 'Alben übernehmen';
+
+  @override
+  String get sicherungAlbenUebernehmenKeine => 'Keine';
+
+  @override
+  String sicherungAlbenUebernehmenAnzahl(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n Alben',
+      one: '1 Album',
+    );
+    return '$_temp0 – neue Fotos kommen dazu, entfernt wird nichts';
+  }
+
+  @override
+  String get sicherungAlbenUebernehmenHinweis =>
+      'Jedes gewählte Album des Telefons wird ein Album in Photo Vault – oder das gleichnamige, das es dort schon gibt. Gesicherte Fotos kommen dazu; aus einem Album in Photo Vault entfernt die Sicherung nie etwas.';
+
+  @override
   String get sicherungHinweisIos =>
       'Ist die App offen, sichert sie sofort. Im Hintergrund lässt iOS sie arbeiten, wann es das für richtig hält – meist nachts am Ladekabel.';
 

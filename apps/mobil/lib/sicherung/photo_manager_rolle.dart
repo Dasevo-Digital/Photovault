@@ -39,6 +39,29 @@ class PhotoManagerRolle implements Kamerarolle {
   static Future<List<AssetPathEntity>> albenZurAuswahl() =>
       PhotoManager.getAssetPathList(type: RequestType.common);
 
+  /// Die Alben [alben] mit Namen und den Kennungen ihrer Einträge – für die
+  /// Übernahme in Alben der Bibliothek (#542). Ein Album, das es nicht mehr
+  /// gibt, fehlt in der Liste.
+  static Future<List<Telefonalbum>> albenMitEintraegen(
+    List<String> alben,
+  ) async {
+    if (alben.isEmpty) return const [];
+    final aus = <Telefonalbum>[];
+    for (final pfad in await albenZurAuswahl()) {
+      if (pfad.isAll || !alben.contains(pfad.id)) continue;
+      final n = await pfad.assetCountAsync;
+      final ids = <String>{};
+      for (var start = 0; start < n; start += _seite) {
+        final ende = start + _seite < n ? start + _seite : n;
+        for (final a in await pfad.getAssetListRange(start: start, end: ende)) {
+          ids.add(a.id);
+        }
+      }
+      aus.add(Telefonalbum(id: pfad.id, name: pfad.name, eintraege: ids));
+    }
+    return aus;
+  }
+
   @override
   Future<List<Rolleneintrag>> eintraege({required bool videos}) async {
     final zusatz = await _zusatzfotos();
@@ -136,6 +159,7 @@ class PhotoManagerRolle implements Kamerarolle {
     serie: z?.serie,
     serientitel: z?.titel ?? false,
     serienauswahl: z?.auswahl ?? false,
+    favorit: a.isFavorite,
   );
 
   /// Meldet unter iOS, wie ein Download aus iCloud vorangeht – einer für

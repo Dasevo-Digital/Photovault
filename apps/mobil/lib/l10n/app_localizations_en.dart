@@ -619,6 +619,34 @@ class AppTexteEn extends AppTexte {
   }
 
   @override
+  String get sicherungFavoritenUebernehmen => 'Keep favorites';
+
+  @override
+  String get sicherungFavoritenUebernehmenHinweis =>
+      'Photos that are favorites on the phone become favorites in Photo Vault once backed up. Nothing is ever unmarked.';
+
+  @override
+  String get sicherungAlbenUebernehmen => 'Keep albums';
+
+  @override
+  String get sicherungAlbenUebernehmenKeine => 'None';
+
+  @override
+  String sicherungAlbenUebernehmenAnzahl(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n albums',
+      one: '1 album',
+    );
+    return '$_temp0 – new photos are added, nothing is removed';
+  }
+
+  @override
+  String get sicherungAlbenUebernehmenHinweis =>
+      'Each selected phone album becomes an album in Photo Vault – or the one with the same name that already exists there. Backed-up photos are added; the backup never removes anything from an album in Photo Vault.';
+
+  @override
   String get sicherungHinweisIos =>
       'While the app is open, it backs up right away. In the background, iOS lets it work when it sees fit – usually at night while charging.';
 

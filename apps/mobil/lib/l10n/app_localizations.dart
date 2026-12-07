@@ -1057,6 +1057,42 @@ abstract class AppTexte {
   /// **'{n, plural, =1{1 Album} other{{n} Alben}}'**
   String sicherungAlbenAnzahl(int n);
 
+  /// No description provided for @sicherungFavoritenUebernehmen.
+  ///
+  /// In de, this message translates to:
+  /// **'Favoriten übernehmen'**
+  String get sicherungFavoritenUebernehmen;
+
+  /// No description provided for @sicherungFavoritenUebernehmenHinweis.
+  ///
+  /// In de, this message translates to:
+  /// **'Was auf dem Telefon Favorit ist, wird es nach dem Sichern auch in Photo Vault. Zurückgenommen wird nichts.'**
+  String get sicherungFavoritenUebernehmenHinweis;
+
+  /// No description provided for @sicherungAlbenUebernehmen.
+  ///
+  /// In de, this message translates to:
+  /// **'Alben übernehmen'**
+  String get sicherungAlbenUebernehmen;
+
+  /// No description provided for @sicherungAlbenUebernehmenKeine.
+  ///
+  /// In de, this message translates to:
+  /// **'Keine'**
+  String get sicherungAlbenUebernehmenKeine;
+
+  /// No description provided for @sicherungAlbenUebernehmenAnzahl.
+  ///
+  /// In de, this message translates to:
+  /// **'{n, plural, =1{1 Album} other{{n} Alben}} – neue Fotos kommen dazu, entfernt wird nichts'**
+  String sicherungAlbenUebernehmenAnzahl(int n);
+
+  /// No description provided for @sicherungAlbenUebernehmenHinweis.
+  ///
+  /// In de, this message translates to:
+  /// **'Jedes gewählte Album des Telefons wird ein Album in Photo Vault – oder das gleichnamige, das es dort schon gibt. Gesicherte Fotos kommen dazu; aus einem Album in Photo Vault entfernt die Sicherung nie etwas.'**
+  String get sicherungAlbenUebernehmenHinweis;
+
   /// No description provided for @sicherungHinweisIos.
   ///
   /// In de, this message translates to:

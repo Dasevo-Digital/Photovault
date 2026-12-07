@@ -19,6 +19,7 @@ import 'serien.dart';
 import 'sofort.dart';
 import 'stand.dart';
 import 'telefonloeschung.dart';
+import 'uebernahme.dart';
 
 /// Ob die App die Fotos lesen darf.
 enum Zugriff { unbekannt, erlaubt, teilweise, verweigert }
@@ -37,10 +38,13 @@ class Sicherungsdienst extends ChangeNotifier {
     this._kopie,
     @visibleForTesting Kamerarolle Function(List<String> alben)? rolle,
     @visibleForTesting Future<bool> Function(Sicherungseinstellungen e)? netz,
+    @visibleForTesting
+    Future<List<Telefonalbum>> Function(List<String> alben)? telefonalben,
   }) : _stand = Sicherungsstand.oeffne(ordner),
        _verbindung = Serververbindung(server, token),
        _rolle = rolle ?? ((alben) => PhotoManagerRolle(alben: alben)),
-       _netzPasst = netz ?? netzPasst;
+       _netzPasst = netz ?? netzPasst,
+       _telefonalben = telefonalben ?? PhotoManagerRolle.albenMitEintraegen;
 
   final Sicherungsstand _stand;
   final Serververbindung _verbindung;
@@ -49,6 +53,7 @@ class Sicherungsdienst extends ChangeNotifier {
   final AppDatabase? _kopie;
   final Kamerarolle Function(List<String> alben) _rolle;
   final Future<bool> Function(Sicherungseinstellungen e) _netzPasst;
+  final Future<List<Telefonalbum>> Function(List<String> alben) _telefonalben;
 
   /// Wie oft ein laufender Lauf nachsieht, ob das Netz noch passt.
   @visibleForTesting
@@ -86,6 +91,7 @@ class Sicherungsdienst extends ChangeNotifier {
         final alle = await _rolle(e.alben).eintraege(videos: e.videos);
         ungesichert = nochNichtGesichert(alle, _stand.bekannt().erledigt);
         await _stapleSerien(alle);
+        await _uebernimm(alle);
       } on MissingPluginException {
         return; // in Tests ohne Telefon
       }
@@ -113,6 +119,28 @@ class Sicherungsdienst extends ChangeNotifier {
   }
 
   var _stapelt = false;
+
+  /// Favoriten und Alben des Telefons übernehmen (#542) – Beiwerk wie der
+  /// Stapel, nie zwei auf einmal.
+  Future<void> _uebernimm(List<Rolleneintrag> alle) async {
+    final kopie = _kopie;
+    if (kopie == null || _beendet || _uebernimmt) return;
+    final e = einstellungen;
+    if (!e.favoritenUebernehmen && e.albenUebernehmen.isEmpty) return;
+    _uebernimmt = true;
+    try {
+      await Uebernahme(
+        stand: _stand,
+        db: kopie,
+      ).fuehreAus(alle, await _telefonalben(e.albenUebernehmen));
+    } on Exception catch (f) {
+      debugPrint('Favoriten und Alben übernehmen: $f');
+    } finally {
+      _uebernimmt = false;
+    }
+  }
+
+  var _uebernimmt = false;
 
   /// Warum gerade nicht gesichert wird, obwohl etwas offen ist.
   Wartegrund? wartet;
@@ -244,7 +272,14 @@ class Sicherungsdienst extends ChangeNotifier {
   Future<void> setze(Sicherungseinstellungen e) async {
     final vorher = _stand.einstellungen;
     final andereAuswahl =
-        !listEquals(e.alben, vorher.alben) || e.videos != vorher.videos;
+        !listEquals(e.alben, vorher.alben) ||
+        e.videos != vorher.videos ||
+        (e.favoritenUebernehmen && !vorher.favoritenUebernehmen) ||
+        e.albenUebernehmen.any((a) => !vorher.albenUebernehmen.contains(a));
+    // Wer ein Album abwählt und später wieder wählt, bekommt ein frisches.
+    for (final a in vorher.albenUebernehmen) {
+      if (!e.albenUebernehmen.contains(a)) _stand.vergissAlbum(a);
+    }
     _stand.einstellungen = e;
     await _plane(e);
     notifyListeners();

@@ -209,6 +209,32 @@ class Sicherungsseite extends StatelessWidget {
                   ),
                 ),
               ),
+              // Favoriten und Alben des Telefons übernehmen (#542).
+              SwitchListTile(
+                secondary: const Icon(Icons.favorite_border),
+                title: Text(t.sicherungFavoritenUebernehmen),
+                subtitle: Text(t.sicherungFavoritenUebernehmenHinweis),
+                value: e.favoritenUebernehmen,
+                onChanged: (v) => dienst.setze(e.mit(favoritenUebernehmen: v)),
+              ),
+              ListTile(
+                leading: const Icon(Icons.collections_bookmark_outlined),
+                title: Text(t.sicherungAlbenUebernehmen),
+                subtitle: Text(
+                  e.albenUebernehmen.isEmpty
+                      ? t.sicherungAlbenUebernehmenKeine
+                      : t.sicherungAlbenUebernehmenAnzahl(
+                          e.albenUebernehmen.length,
+                        ),
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) =>
+                        _Albenwahl(dienst: dienst, uebernahme: true),
+                  ),
+                ),
+              ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
                 child: Text(
@@ -373,11 +399,14 @@ class Sicherungsseite extends StatelessWidget {
   }
 }
 
-/// Welche Alben mitgehen – „Alle Fotos“ oder eine Auswahl.
+/// Welche Alben mitgehen – „Alle Fotos“ oder eine Auswahl. Mit
+/// [uebernahme]: welche Alben des Telefons zu Alben der Bibliothek werden
+/// (#542).
 class _Albenwahl extends StatefulWidget {
-  const _Albenwahl({required this.dienst});
+  const _Albenwahl({required this.dienst, this.uebernahme = false});
 
   final Sicherungsdienst dienst;
+  final bool uebernahme;
 
   @override
   State<_Albenwahl> createState() => _AlbenwahlState();
@@ -385,7 +414,11 @@ class _Albenwahl extends StatefulWidget {
 
 class _AlbenwahlState extends State<_Albenwahl> {
   late final Future<List<(AssetPathEntity, int)>> _alben = _lade();
-  late var _gewaehlt = {...widget.dienst.einstellungen.alben};
+  late var _gewaehlt = {
+    ...widget.uebernahme
+        ? widget.dienst.einstellungen.albenUebernehmen
+        : widget.dienst.einstellungen.alben,
+  };
 
   static Future<List<(AssetPathEntity, int)>> _lade() async => [
     for (final a in await PhotoManagerRolle.albenZurAuswahl())
@@ -394,14 +427,21 @@ class _AlbenwahlState extends State<_Albenwahl> {
 
   void _speichere() {
     final e = widget.dienst.einstellungen;
-    widget.dienst.setze(e.mit(alben: _gewaehlt.toList()..sort()));
+    final liste = _gewaehlt.toList()..sort();
+    widget.dienst.setze(
+      widget.uebernahme ? e.mit(albenUebernehmen: liste) : e.mit(alben: liste),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final t = AppTexte.of(context);
     return Scaffold(
-      appBar: AppBar(title: Text(t.sicherungAlben)),
+      appBar: AppBar(
+        title: Text(
+          widget.uebernahme ? t.sicherungAlbenUebernehmen : t.sicherungAlben,
+        ),
+      ),
       body: FutureBuilder<List<(AssetPathEntity, int)>>(
         future: _alben,
         builder: (context, snap) {
@@ -411,14 +451,20 @@ class _AlbenwahlState extends State<_Albenwahl> {
           }
           return ListView(
             children: [
-              CheckboxListTile(
-                title: Text(t.sicherungAlleFotos),
-                value: _gewaehlt.isEmpty,
-                onChanged: (_) {
-                  setState(() => _gewaehlt = {});
-                  _speichere();
-                },
-              ),
+              if (widget.uebernahme)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                  child: Text(t.sicherungAlbenUebernehmenHinweis),
+                )
+              else
+                CheckboxListTile(
+                  title: Text(t.sicherungAlleFotos),
+                  value: _gewaehlt.isEmpty,
+                  onChanged: (_) {
+                    setState(() => _gewaehlt = {});
+                    _speichere();
+                  },
+                ),
               const Divider(),
               for (final (album, anzahl) in alben)
                 CheckboxListTile(

@@ -39,6 +39,7 @@ class Rolleneintrag {
     this.serie,
     this.serientitel = false,
     this.serienauswahl = false,
+    this.favorit = false,
   });
 
   /// Die Kennung auf dem Telefon (MediaStore bzw. Fotomediathek).
@@ -82,8 +83,25 @@ class Rolleneintrag {
   /// gehören zwischen die Fotos der Zeitleiste.
   bool get eigenesBild => serie == null || serientitel || serienauswahl;
 
+  /// Ob er auf dem Telefon ein Favorit ist (#542).
+  final bool favorit;
+
   /// Die Serie, in deren Stapel er gehört; `null` für Ausgewählte.
   String? get stapelserie => serienauswahl ? null : serie;
+}
+
+/// Ein Album der Fotos-App mit den Kennungen seiner Einträge – für die
+/// Übernahme in ein Album der Bibliothek (#542).
+class Telefonalbum {
+  const Telefonalbum({
+    required this.id,
+    required this.name,
+    required this.eintraege,
+  });
+
+  final String id;
+  final String name;
+  final Set<String> eintraege;
 }
 
 /// Eine Datei eines Eintrags.
