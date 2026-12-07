@@ -950,6 +950,8 @@ Wege der Anmeldung.
 | `GET /aufnahmen/<id>` | alle Angaben einer Aufnahme |
 | `GET /aufnahmen/<id>/miniatur\|vorschau\|original` | die Datei, mit `Range` |
 | `GET /aufnahmen/<id>/voll` | das Foto in voller Auflösung für den Betrachter: JPEG, PNG, WebP und GIF unverändert, HEIC, RAW und DNG als JPEG in Originalgrösse ohne Angaben, einmal gewandelt und neben der Bibliothek aufgehoben (höchstens 2 GB, `vollbild/`); 422, wenn es sich nicht wandeln lässt (Issue #256) |
+| `POST /aufnahmen/<id>/fernsehadresse` | `{art?: "wiedergabe" \| "abspielbar"}` → `{adresse, bis}` – eine Adresse für den Fernseher (Google Cast, AirPlay), der das Video ohne Anmeldung holt: genau dieses eine eigene Video in dieser Fassung, vier Stunden lang, nur im Speicher des Servers; 404 für Fotos und gesperrte Aufnahmen (`funktionen.fernsehen`, Issue #542) |
+| `GET /fernsehen/<schluessel>/<art>` | ohne Anmeldung: das Video hinter einer Fernsehadresse, mit `Range` und `cross-origin-resource-policy: cross-origin`; 404, sobald die Adresse abgelaufen, das Gerät abgemeldet oder die Aufnahme gesperrt ist |
 | `POST /pruefsummen` | `{pruefsummen: [SHA-256 …]}` → `{vorhanden: {pruefsumme: kennung}}` – was schon da ist (Sicherung der Kamerarolle, Hochladen im Browser) |
 | `POST /beilage` | `{xmp}` (höchstens 2 MB) → `{angaben, darktable}`: eine XMP-Beilage, gelesen wie beim Import am Rechner; `angaben` ist der Text für das Feld `xmp` der Upload-Metadaten (oder `null`), `darktable`, ob eine darktable-Bearbeitung darin steht (`funktionen.beilage`, Issue #524) |
 | `GET /importplan` | `{regelstand, regeln, vorgaben, spaetereRegeln}` – der Stand der Import-Regeln: Mit `regeln` oder `vorgaben` > 0 lohnt eine Vorschau (`funktionen.planvorschau`, Issue #528) |

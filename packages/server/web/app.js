@@ -6281,6 +6281,8 @@ function oeffne(i) {
   $('holen').hidden = !korb;
   $('teilen').hidden = !teilenMoeglich;
   $('live').hidden = !(a.art !== 'video' && a.partner);
+  $('fernseher').hidden = !fernsehbar(a);
+  if (fernsehbar(a)) bereiteFernsehenVor(a);
   // Spielt dieser Browser kein HEVC, die Fassung des Bewegungsteils schon
   // jetzt anstossen – dann ist sie da, wenn man auf LIVE zeigt.
   if (a.art !== 'video' && a.partner && !kannHevc) holen(fassungUrl(a.partner, true), { credentials: 'same-origin' }).catch(() => {});
@@ -6536,6 +6538,113 @@ async function holeFassung(id, lauf, live) {
     await new Promise((fertig) => setTimeout(fertig, 1000));
   }
   if (lauf === videoLauf && !live) videoHinweis(t('Dieses Video lässt sich im Browser nicht abspielen – „Herunterladen“ holt das Original.'));
+}
+
+// --- Auf den Fernseher (#542) ------------------------------------------------
+//
+// Videos per Google Cast (Chrome, Edge: Remote Playback API) oder AirPlay
+// (Safari: webkitShowPlaybackTargetPicker) – mit dem, was der Browser selbst
+// kann. Das Cast-SDK bleibt draussen: Es käme von einem fremden Server, und
+// die Inhaltsregel der Oberfläche (script-src 'self') lässt das nicht zu.
+// Der Knopf steht nur da, wenn der Browser ein Ziel meldet, und nur bei
+// eigenen Videos.
+//
+// Der Fernseher holt das Video selbst, ohne das Cookie der Sitzung. Er
+// bekommt deshalb eine Fernsehadresse des Servers: dieses eine Video, vier
+// Stunden, ohne Anmeldung. Geholt wird sie, sobald der Knopf erscheint; der
+// Tipp darauf wechselt das Video dorthin (an derselben Stelle) und öffnet
+// gleich die Wahl des Geräts – ohne auf das Netz zu warten, denn beides
+// verlangt der Browser unmittelbar nach dem Tipp.
+const fernsehweg = (() => {
+  const v = $('video');
+  if (window.WebKitPlaybackTargetAvailabilityEvent && typeof v.webkitShowPlaybackTargetPicker === 'function') return 'airplay';
+  if (v.remote && typeof v.remote.watchAvailability === 'function') return 'cast';
+  return null;
+})();
+let fernseherDa = false;
+// Die Fernsehadresse eines Videos: {id, art, adresse, bis}.
+let fernsehziel = null;
+
+function fernsehbar(a) {
+  return !!(fernsehweg && fernseherDa && a && a.art === 'video' && !fremdeAufnahme(a) && !liveSpielt);
+}
+
+function zeigeFernseher() {
+  const a = offen >= 0 && liste ? liste.aufnahmen[offen] : null;
+  const da = fernsehbar(a);
+  if ($('fernseher').hidden === !da) return;
+  $('fernseher').hidden = !da;
+  if (offen >= 0) ordneKnoepfe();
+  if (da) bereiteFernsehenVor(a);
+}
+
+// Welche Fassung gerade läuft: die leichte, wenn der Browser das Original
+// nicht spielt – dann bekommt sie auch der Fernseher.
+function laufendeArt() {
+  return /\/abspielbar(\?|$)/.test($('video').getAttribute('src') || '') ? 'abspielbar' : 'wiedergabe';
+}
+
+function fernsehzielFuer(a) {
+  const z = fernsehziel;
+  // Eine halbe Stunde Rest muss sie noch haben – sonst endet der Film vorher.
+  return z && z.id === a.id && z.art === laufendeArt() && Date.parse(z.bis) - Date.now() > 30 * 60 * 1000 ? z : null;
+}
+
+async function bereiteFernsehenVor(a) {
+  if (fernsehzielFuer(a)) return;
+  const art = laufendeArt();
+  try {
+    const j = await api(`/api/v1/aufnahmen/${encodeURIComponent(a.id)}/fernsehadresse`, { methode: 'POST', json: { art } });
+    fernsehziel = { id: a.id, art, adresse: j.adresse, bis: j.bis };
+  } catch (_) { /* Dann holt sie der Tipp. */ }
+}
+
+// Wechselt das Video an derselben Stelle auf die Fernsehadresse.
+function aufFernsehadresse(z) {
+  const v = $('video');
+  if (v.getAttribute('src') === z.adresse) return;
+  const stelle = v.currentTime, lief = !v.paused;
+  v.src = z.adresse;
+  if (stelle > 0) v.currentTime = stelle;
+  if (lief) v.play().catch(() => {});
+}
+
+$('fernseher').addEventListener('click', async () => {
+  const a = liste && liste.aufnahmen[offen];
+  if (!fernsehbar(a)) return;
+  const v = $('video');
+  try {
+    let z = fernsehzielFuer(a);
+    if (!z) {
+      // Selten: Die Adresse kam noch nicht. Safari öffnet die Wahl dann
+      // womöglich erst beim zweiten Tipp.
+      await bereiteFernsehenVor(a);
+      z = fernsehzielFuer(a);
+      if (!z) { meldung(t('Das Video lässt sich gerade nicht an den Fernseher geben.')); return; }
+    }
+    aufFernsehadresse(z);
+    if (fernsehweg === 'airplay') v.webkitShowPlaybackTargetPicker();
+    else await v.remote.prompt();
+  } catch (x) {
+    // Abgebrochen oder kein Gerät gewählt: nichts zu melden.
+    if (!['NotAllowedError', 'AbortError', 'NotFoundError', 'InvalidStateError'].includes(x && x.name)) meldung(x.message);
+  }
+});
+
+function fernsehstand() {
+  const v = $('video');
+  const an = fernsehweg === 'airplay' ? !!v.webkitCurrentPlaybackTargetIsWireless : v.remote.state !== 'disconnected';
+  $('fernseher').setAttribute('aria-pressed', String(an));
+}
+
+if (fernsehweg === 'airplay') {
+  $('video').addEventListener('webkitplaybacktargetavailabilitychanged', (e) => { fernseherDa = e.availability === 'available'; zeigeFernseher(); });
+  $('video').addEventListener('webkitcurrentplaybacktargetiswirelesschanged', fernsehstand);
+} else if (fernsehweg === 'cast') {
+  const remote = $('video').remote;
+  // Beobachtet der Browser nicht (etwa im Datensparmodus), gibt es keinen Knopf.
+  remote.watchAvailability((da) => { fernseherDa = da; zeigeFernseher(); }).catch(() => {});
+  for (const ereignis of ['connecting', 'connect', 'disconnect']) remote.addEventListener(ereignis, fernsehstand);
 }
 
 // Live Photos: Zeigen oder Halten auf LIVE spielt den Bewegungsteil an der
@@ -6975,7 +7084,7 @@ function ordneKnoepfe() {
   // und der Tipp auf × traf den Papierkorb.
   const spalten = innerWidth <= 520 ? Math.max(1, Math.floor((innerWidth - 62) / 44)) : 99;
   let i = 0;
-  for (const id of ['favorit', 'gefaellt', 'kommentare-knopf', 'laden', 'teilen', 'info', 'gesichter-knopf', 'aufziehen-knopf', 'gesichtsmenue-knopf', 'bearbeiten', 'diashow-knopf', 'weg', 'holen', 'live']) {
+  for (const id of ['favorit', 'gefaellt', 'kommentare-knopf', 'laden', 'teilen', 'info', 'gesichter-knopf', 'aufziehen-knopf', 'gesichtsmenue-knopf', 'bearbeiten', 'diashow-knopf', 'fernseher', 'weg', 'holen', 'live']) {
     if ($(id).hidden) continue;
     $(id).style.setProperty('--platz', String(i % spalten));
     $(id).style.setProperty('--reihe', String(Math.floor(i / spalten)));

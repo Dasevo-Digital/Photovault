@@ -60,6 +60,7 @@ import 'bibliotheken.dart';
 import 'hochladen.dart' show Auszug, Hochladen;
 import 'dateiantwort.dart';
 import 'fassung.dart';
+import 'fernsehadressen.dart';
 import 'freigabe_api.dart';
 import 'konten/kontodienst.dart';
 import 'nachlass.dart';
@@ -117,6 +118,7 @@ Handler baueApi({
   http.Client? netz,
   DarktableEntwickler? darktable,
   Kartenkacheln? karte,
+  Fernsehadressen? fernsehadressen,
 }) {
   final von = absender ?? Absender();
   final dt = darktable ?? DarktableEntwickler();
@@ -165,6 +167,15 @@ Handler baueApi({
     speicher: speicher,
   );
   final nachlass = Nachlassapi(konten);
+  // Videos auf den Fernseher (#542), siehe [Fernsehadressen].
+  final fernsehen = Fernsehapi(
+    adressen: fernsehadressen ?? Fernsehadressen(),
+    bibliotheken: bibliotheken,
+    datei: api.dateiAus,
+    angemeldet: (konto, geraet) =>
+        konten.konto(konto) != null &&
+        konten.geraete(konto).any((g) => g.id == geraet),
+  );
   final abgleich = Abgleichsapi(bibliotheken);
   final umzug = Umzugsdienst(bibliotheken);
   final suche = Suchapi(bibliotheken);
@@ -349,6 +360,8 @@ Handler baueApi({
     ..post('/api/v1/aufnahmen/ki-beschreibungen', beschreibungen.uebernehmen)
     ..post('/api/v1/aufnahmen/<id>/gesichter', api.gesichtAnlegen)
     ..get('/api/v1/aufnahmen/<id>/<art>', api.datei)
+    ..post('/api/v1/aufnahmen/<id>/fernsehadresse', fernsehen.ausstellen)
+    ..get('/api/v1/fernsehen/<token>/<art>', fernsehen.abrufen)
     ..get('/api/v1/serien/<id>', api.serie)
     ..post('/api/v1/pruefsummen', api.pruefsummen)
     ..post('/api/v1/beilage', api.beilage)
@@ -799,7 +812,13 @@ Handler baueApi({
             'api/v1/passkeys/ticket',
             'app',
           },
-          offenPraefixe: {'app/', 'teilen/', 'api/v1/teilen/'},
+          // Fernsehadressen tragen ihren Schlüssel im Pfad (#542).
+          offenPraefixe: {
+            'app/',
+            'teilen/',
+            'api/v1/teilen/',
+            'api/v1/fernsehen/',
+          },
         ),
       )
       .addHandler(innen);
@@ -824,7 +843,10 @@ Middleware get _sicherheitskoepfe =>
             'referrer-policy': 'no-referrer',
           'x-frame-options': 'DENY',
           'cross-origin-opener-policy': 'same-origin',
-          'cross-origin-resource-policy': 'same-origin',
+          // Ausser die Antwort bringt eine eigene mit (ein Video für den
+          // Fernseher, siehe Fernsehapi).
+          if (!k.containsKey('cross-origin-resource-policy'))
+            'cross-origin-resource-policy': 'same-origin',
           if (!k.containsKey('content-security-policy'))
             'content-security-policy':
                 "default-src 'none'; frame-ancestors 'none'; sandbox",
@@ -983,6 +1005,8 @@ class _Api {
           // Bildbeschreibungen auf Deutsch, von Telefon und Browser aus
           // einzuschalten (#520). Ein älterer Server kennt den Befehl nicht.
           'beschreibungenUebersetzen': 1,
+          // Videos auf den Fernseher über kurzlebige Adressen (#542).
+          'fernsehen': 1,
         },
         'fassung': serverFassung,
         if (serverCommit.isNotEmpty) 'commit': serverCommit,

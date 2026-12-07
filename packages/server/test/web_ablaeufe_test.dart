@@ -603,4 +603,80 @@ void main() {
       expect(texte, contains("  '$text': '"), reason: text);
     }
   });
+
+  group('Auf den Fernseher (#542)', () {
+    late String html;
+    setUpAll(() => html = File('web/index.html').readAsStringSync());
+
+    test('der Knopf ist verborgen, bis der Browser ein Ziel meldet', () {
+      final knopf = RegExp(r'<button id="fernseher"[^>]*>').firstMatch(html);
+      expect(knopf, isNotNull);
+      expect(knopf![0], contains(' hidden'));
+      // Ein Ziel melden nur diese beiden; ohne sie bleibt der Weg leer.
+      expect(
+        app,
+        contains("addEventListener('webkitplaybacktargetavailabilitychanged'"),
+      );
+      expect(app, contains("e.availability === 'available'"));
+      expect(
+        app,
+        contains('remote.watchAvailability((da) => { fernseherDa = da;'),
+      );
+      // Gezeigt wird er nur mit Ziel, bei eigenen Videos.
+      final bar = funktion('fernsehbar');
+      expect(bar, contains('fernseherDa'));
+      expect(bar, contains("a.art === 'video'"));
+      expect(bar, contains('!fremdeAufnahme(a)'));
+      expect(
+        funktion('oeffne'),
+        contains("\$('fernseher').hidden = !fernsehbar(a);"),
+      );
+      expect(
+        funktion('zeigeFernseher'),
+        contains("\$('fernseher').hidden = !da;"),
+      );
+      // Und er rückt mit den anderen Knöpfen zusammen.
+      expect(funktion('ordneKnoepfe'), contains("'fernseher'"));
+    });
+
+    test('der Fernseher bekommt eine Fernsehadresse, und die Wahl des '
+        'Geräts folgt dem Tipp ohne Warten auf das Netz', () {
+      expect(funktion('bereiteFernsehenVor'), contains('/fernsehadresse`'));
+      final tipp = app.substring(
+        app.indexOf("\$('fernseher').addEventListener('click'"),
+        app.indexOf('function fernsehstand('),
+      );
+      final wechsel = tipp.indexOf('aufFernsehadresse(z);');
+      expect(wechsel, isNonNegative);
+      // Das einzige await vor dem Wechsel steht im seltenen Zweig ohne
+      // Adresse.
+      final vorher = tipp.substring(0, wechsel);
+      expect(RegExp('await ').allMatches(vorher).length, 1);
+      expect(vorher, contains('if (!z) {'));
+      expect(
+        tipp.substring(wechsel),
+        contains('v.webkitShowPlaybackTargetPicker()'),
+      );
+      expect(tipp.substring(wechsel), contains('v.remote.prompt()'));
+      // Kein Cast-SDK: Die Inhaltsregel erlaubt keine fremden Skripte.
+      expect(html, isNot(contains('gstatic.com')));
+      expect(app, isNot(contains('cast_sender')));
+    });
+
+    test('die Texte gibt es auf Englisch', () {
+      final texte = File('web/texte.js').readAsStringSync();
+      for (final text in [
+        'Auf dem Fernseher abspielen',
+        'Das Video lässt sich gerade nicht an den Fernseher geben.',
+      ]) {
+        expect(texte, contains("  '$text': '"), reason: text);
+      }
+    });
+  });
+
+  test('die Angaben nennen die benannten Tiere (#542)', () {
+    final angaben = funktion('zeigeAngaben');
+    expect(angaben, contains('d.tiere && d.tiere.length'));
+    expect(angaben, contains("el('span', 'marke', x.name)"));
+  });
 }

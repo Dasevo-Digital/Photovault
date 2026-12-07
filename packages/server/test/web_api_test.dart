@@ -1308,6 +1308,29 @@ void main() {
       'ids': [a, b],
       'titelId': a,
     });
+    // Ein Tier (#542): gefunden hat es die Auswertung, benannt wird es
+    // mit Befehlen wie eine Person.
+    await db.legeTierfundeAn([
+      TierfundeCompanion.insert(
+        id: 'tf1',
+        assetId: a,
+        art: 'hund',
+        sicherheit: 0.9,
+        boxX: 0.1,
+        boxY: 0.1,
+        boxW: 0.5,
+        boxH: 0.5,
+      ),
+    ]);
+    await befehl(erikaToken, 'tierAnlegen', {
+      'tierId': 'bello',
+      'name': 'Bello',
+      'tierart': 'hund',
+    });
+    await befehl(erikaToken, 'tierfundeZuordnen', {
+      'fundIds': ['tf1'],
+      'tierId': 'bello',
+    });
     final d = await jsonAus(
       await frag('GET', '/api/v1/aufnahmen/$a/angaben', token: erikaToken),
     );
@@ -1323,6 +1346,9 @@ void main() {
     ]);
     expect((d['alben']! as List).cast<Map>().map((x) => x['name']), ['Küste']);
     expect(d['personen'], isEmpty);
+    expect(d['tiere'], [
+      {'id': 'bello', 'name': 'Bello', 'art': 'hund'},
+    ]);
     expect((d['serie']! as Map)['groesse'], 2);
     expect(d.containsKey('formate'), isFalse, reason: 'nur Formatstapel');
     final serie = await jsonAus(

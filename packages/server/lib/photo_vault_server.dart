@@ -13,6 +13,7 @@ export 'src/darktable.dart' show DarktableEntwickler;
 export 'src/bibliothek.dart' show Bibliothek;
 export 'src/bibliotheken.dart' show Bibliotheken, Kontobereich;
 export 'src/einstellungen.dart' show Einstellungen, zeitzonenhinweis;
+export 'src/fernsehadressen.dart' show Fernsehadressen;
 export 'src/gastpruefung.dart'
     show Abschottung, Gastpruefung, gastPruefen, gastProzessEinrichten;
 export 'src/aussensicherung.dart'

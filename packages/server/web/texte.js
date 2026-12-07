@@ -427,6 +427,8 @@ const EN = {
   'Die gewählte Person geht in dieser auf: ihre Gesichter, Fotos und Verwandtschaft kommen hierher, ihr Name verschwindet.': 'The chosen person is merged into this one: their faces, photos and relationships move here, and their name disappears.',
   'Das Video wird für diesen Browser umgewandelt …': 'Converting the video for this browser …',
   'Dieses Video lässt sich im Browser nicht abspielen – „Herunterladen“ holt das Original.': 'This video cannot be played in the browser – “Download” fetches the original.',
+  'Auf dem Fernseher abspielen': 'Play on TV',
+  'Das Video lässt sich gerade nicht an den Fernseher geben.': 'The video can’t be sent to the TV right now.',
   'Live Photo abspielen': 'Play Live Photo',
   'Live Photo – halten oder darauf zeigen': 'Live Photo – hold or hover',
   'Fixierung lösen': 'Unpin the sidebar',
