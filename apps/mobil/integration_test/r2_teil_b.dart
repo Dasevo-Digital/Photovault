@@ -346,14 +346,19 @@ void sperreTests() {
     // Album (MOB-083) samt Diashow
     await _albumOeffnen(tester, 'Sperralbum');
     await warte(tester, find.widgetWithText(AppBar, 'Sperralbum'));
+    // Seit #538 steht nur die Diashow in der Leiste, der Rest im Menü.
+    expect(tooltip(de.diashow), findsOneWidget);
+    await tippe(tester, find.byWidgetPredicate((w) => w is PopupMenuButton));
     for (final t in [
-      de.diashow,
       de.albumAlsLink,
       tt.kontenTeilen,
       de.albumOfflineSpeichern,
+      de.albumLoeschen,
     ]) {
-      expect(tooltip(t), findsOneWidget, reason: t);
+      expect(find.text(t), findsOneWidget, reason: t);
     }
+    await tester.tapAt(const Offset(5, 5));
+    await ruhe(tester);
     await warteBis(
       tester,
       () => rasterIds(tester).isNotEmpty,
@@ -514,7 +519,7 @@ void albenTests() {
     final app = await starteApp(tester, server: hauptApp, konto: k.konto);
     await warteAufKacheln(tester, 2);
     await _albumOeffnen(tester, 'Offline089');
-    await tippe(tester, tooltip(de.albumOfflineSpeichern), ms: 200);
+    await imAlbummenue(tester, de.albumOfflineSpeichern, ms: 200);
     await meldung(
       tester,
       de.albumOfflineFertig(2),
@@ -539,7 +544,7 @@ void albenTests() {
     await tester.pumpWidget(PhotoVaultMobil(sitzung: s2));
     await ruhe(tester, 1500);
     await _albumOeffnen(tester, 'Offline089');
-    await warte(tester, tooltip(de.albumOfflineSpeichern));
+    await warte(tester, find.widgetWithText(AppBar, 'Offline089'));
     expect(find.textContaining('Offline auf diesem Telefon ·'), findsNothing);
     await tester.pumpWidget(const SizedBox());
     await s2.beende();
@@ -559,7 +564,7 @@ void albenTests() {
     expect(find.text(de.betrachterNichtGeladen), findsNothing);
     await schliesse(tester);
     await proxyAn();
-    await tippe(tester, tooltip(de.albumOfflineAufheben));
+    await imAlbummenue(tester, de.albumOfflineAufheben);
     await meldung(tester, de.albumOfflineEntfernt);
     expect(find.textContaining('Offline auf diesem Telefon ·'), findsNothing);
   });
@@ -589,7 +594,7 @@ void albenTests() {
       'Anfragen: $regel, Proxy-Status: ${[for (final e in await proxyLog())
         if ('${e['pfad']}'.contains('/regel')) e['status']]}',
     );
-    await tippe(tester, tooltip(tt.automatischFuellen), ms: 1500);
+    await imAlbummenue(tester, tt.automatischFuellen, ms: 1500);
     await warte(tester, find.text(tt.automatischTitel('Regelalbum')));
     await tippe(tester, find.text(tt.speichern).last, ms: 1500);
     await warte(tester, find.text(tt.regelMindestensEine));

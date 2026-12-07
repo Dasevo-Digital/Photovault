@@ -219,6 +219,18 @@ Finder text(String s) => find.text(s);
 Finder textEnthaelt(String s) => find.textContaining(s);
 Finder tooltip(String s) => find.byTooltip(s);
 
+/// Tippt [eintrag] im Menü „⋯“ der Albumseite an – dort stehen seit #538
+/// Link, Konten, Beschriftungen, Automatisch füllen, Offline und Löschen.
+Future<void> imAlbummenue(
+  WidgetTester tester,
+  String eintrag, {
+  int ms = 500,
+}) async {
+  await tippe(tester, find.byWidgetPredicate((w) => w is PopupMenuButton));
+  // „Automatisch füllen“ trägt mit Regel deren Text dahinter.
+  await tippe(tester, find.textContaining(eintrag).last, ms: ms);
+}
+
 /// Das Textfeld mit der Beschriftung [label].
 Finder feld(String label) => find.byWidgetPredicate(
   (w) => w is TextField && w.decoration?.labelText == label,

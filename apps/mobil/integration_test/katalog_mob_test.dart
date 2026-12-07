@@ -2573,14 +2573,19 @@ void albenTests() {
     await bereich(tester, de.navAlben);
     await tippe(tester, find.text('Albumseite'));
     await warte(tester, find.widgetWithText(AppBar, 'Albumseite'));
+    // Seit #538 steht nur die Diashow in der Leiste, der Rest im Menü.
+    expect(tooltip(de.diashow), findsOneWidget);
+    await tippe(tester, find.byWidgetPredicate((w) => w is PopupMenuButton));
     for (final t in [
-      de.diashow,
       de.albumAlsLink,
       tt.kontenTeilen,
       de.albumOfflineSpeichern,
+      de.albumLoeschen,
     ]) {
-      expect(tooltip(t), findsOneWidget, reason: t);
+      expect(find.text(t), findsOneWidget, reason: t);
     }
+    await tester.tapAt(const Offset(5, 5));
+    await ruhe(tester);
     await warteBis(tester, () => rasterIds(tester).isNotEmpty, grund: 'Raster');
     final ids = rasterIds(tester);
     print('MOB-083 Albumraster: $ids');
@@ -2717,7 +2722,7 @@ void albenTests() {
     await warteAufKacheln(tester, 4);
     await bereich(tester, de.navAlben);
     await tippe(tester, find.text('Offline'));
-    await tippe(tester, tooltip(de.albumOfflineSpeichern), ms: 200);
+    await imAlbummenue(tester, de.albumOfflineSpeichern, ms: 200);
     await meldung(
       tester,
       de.albumOfflineFertig(4),
@@ -2756,7 +2761,7 @@ void albenTests() {
     expect(find.text(de.betrachterNichtGeladen), findsNothing);
     await schliesse(tester);
     await proxyAn();
-    await tippe(tester, tooltip(de.albumOfflineAufheben));
+    await imAlbummenue(tester, de.albumOfflineAufheben);
     await meldung(tester, de.albumOfflineEntfernt);
     expect(find.textContaining('Offline auf diesem Telefon ·'), findsNothing);
     // Zweites Gerät desselben Kontos sieht es nicht als angeheftet.
@@ -2776,7 +2781,7 @@ void albenTests() {
     await tippe(tester, find.text('Abbruch'));
     // Originale bremsen, dann mitten im Laden den Server weg.
     await proxyRegel({'muster': '^/api/v1/dateien/', 'verzoegerung': 2});
-    await tippe(tester, tooltip(de.albumOfflineSpeichern), ms: 200);
+    await imAlbummenue(tester, de.albumOfflineSpeichern, ms: 200);
     await ruhe(tester, 3000);
     await proxyAus();
     await meldung(
@@ -2785,8 +2790,8 @@ void albenTests() {
       max: const Duration(seconds: 90),
     );
     expect(
-      tooltip(de.albumOfflineAufheben),
-      findsOneWidget,
+      app.sitzung.istAlbumOffline(album),
+      isTrue,
       reason: 'bleibt angeheftet',
     );
     await proxyZuruecksetzen();
@@ -2828,7 +2833,7 @@ void freigabenTests() {
     await starteApp(tester, server: hauptApp, konto: k.konto);
     await warteAufKacheln(tester, 4);
     await _albumOeffnen(tester, 'Album 1');
-    await tippe(tester, tooltip(de.albumAlsLink));
+    await imAlbummenue(tester, de.albumAlsLink);
     await warte(tester, find.text(de.linkTitel));
     expect(
       tester.widget<TextField>(feld(de.linkFeldTitel)).controller!.text,
@@ -2877,7 +2882,7 @@ void freigabenTests() {
     await starteApp(tester, server: hauptApp, konto: k.konto);
     await warteAufKacheln(tester, 1);
     await _albumOeffnen(tester, 'Linkalbum');
-    await tippe(tester, tooltip(de.albumAlsLink));
+    await imAlbummenue(tester, de.albumAlsLink);
     await schreibe(tester, feld(de.linkFeldTitel), '');
     await tippe(tester, find.text(de.linkErstellen));
     await warte(tester, find.text(de.linkTitelFehlt));
@@ -2913,7 +2918,7 @@ void freigabenTests() {
     await starteApp(tester, server: hauptApp, konto: k.konto);
     await warteAufKacheln(tester, 1);
     await _albumOeffnen(tester, 'Heimnetz');
-    await tippe(tester, tooltip(de.albumAlsLink));
+    await imAlbummenue(tester, de.albumAlsLink);
     await tippe(tester, find.text(de.linkErstellen), ms: 1500);
     await warte(tester, find.text(de.linkNurHeimnetz));
     expect(istRot(tester, de.linkNurHeimnetz), isTrue);
@@ -2926,7 +2931,7 @@ void freigabenTests() {
       'methode': 'POST',
       'patch': {'link': '$vpnAdresse/s/probe'},
     });
-    await tippe(tester, tooltip(de.albumAlsLink));
+    await imAlbummenue(tester, de.albumAlsLink);
     await tippe(tester, find.text(de.linkErstellen), ms: 1500);
     await warte(tester, find.text(de.linkWerHatSieht));
     final vpn = find.text(de.linkNurHeimnetz).evaluate().isNotEmpty;
@@ -3107,7 +3112,7 @@ void freigabenTests() {
     await starteApp(tester, server: hauptApp, konto: a.konto);
     await warteAufKacheln(tester, 1);
     await _albumOeffnen(tester, 'Teilalbum');
-    await tippe(tester, tooltip(tt.kontenTeilen), ms: 1500);
+    await imAlbummenue(tester, tt.kontenTeilen, ms: 1500);
     await warte(tester, find.text(tt.kontenTeilenTitel('Teilalbum')));
     expect(find.text(tt.kontenTeilenHinweis), findsOneWidget);
     // Konto B im Auswahlfeld wählen (es gibt mehrere Konten).
@@ -3134,7 +3139,7 @@ void freigabenTests() {
     await r.schliesse();
     await starteApp(tester, server: erster, konto: 'Erster');
     await _albumOeffnen(tester, 'Allein');
-    await tippe(tester, tooltip(tt.kontenTeilen), ms: 1500);
+    await imAlbummenue(tester, tt.kontenTeilen, ms: 1500);
     await warte(tester, find.text(tt.kontenKeineAnderen));
   });
 
@@ -5519,7 +5524,7 @@ void nachtragTests() {
     await starteApp(tester, server: hauptApp, konto: k.konto);
     await warteAufKacheln(tester, 3);
     await _albumOeffnen(tester, 'Regelalbum');
-    await tippe(tester, tooltip(tt.automatischFuellen), ms: 1500);
+    await imAlbummenue(tester, tt.automatischFuellen, ms: 1500);
     await warte(tester, find.text(tt.automatischTitel('Regelalbum')));
     await tippe(tester, find.text(tt.speichern).last, ms: 1500);
     await warte(tester, find.text(tt.regelMindestensEine));
@@ -5540,7 +5545,7 @@ void nachtragTests() {
     );
     expect(rasterIds(tester), [k.ids[0]]);
     await ruhe(tester, 4500);
-    await tippe(tester, tooltip(tt.automatischFuellen), ms: 1500);
+    await imAlbummenue(tester, tt.automatischFuellen, ms: 1500);
     await tippe(tester, find.text(tt.automatischAus), ms: 2000);
     await meldung(tester, tt.automatischAusGemacht);
   });
