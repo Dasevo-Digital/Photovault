@@ -14,6 +14,7 @@ import '../state/hintergrundlauf.dart' show abweisungstext;
 import '../state/library_state.dart';
 import '../theme/app_spacing.dart';
 import '../widgets/asset_thumbnail_tile.dart';
+import '../widgets/einfuegbares_menue.dart';
 import '../widgets/namens_dialog.dart' show frageNamen;
 import '../widgets/profilbild.dart';
 import 'asset_viewer_screen.dart';
@@ -398,7 +399,7 @@ class _TierUebersichtState extends State<TierUebersicht> {
             children: [
               for (final tier in stand.tiere)
                 InkWell(
-                  key: ValueKey('tier-${tier.id}'),
+                  key: ValueKey(tier.id),
                   onTap: () => _oeffneTier(tier),
                   onLongPress: () => _tierMenue(tier),
                   onSecondaryTap: () => _tierMenue(tier),
@@ -596,6 +597,7 @@ class _TierWahlState extends State<_TierWahl> {
               ],
               TextField(
                 controller: _eingabe,
+                contextMenuBuilder: einfuegbaresMenue,
                 autofocus: true,
                 decoration: InputDecoration(labelText: t.tiereNeuerName),
                 onSubmitted: (_) => _neu(),
