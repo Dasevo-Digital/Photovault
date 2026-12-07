@@ -1212,6 +1212,168 @@ abstract class AppTexte {
   /// **'Noch keine Personen angelegt. Wechsle zum Tab „Unbenannte Gesichter“, wähle ein paar Gesichter aus und ordne sie einer neuen Person zu.'**
   String get personenLeer;
 
+  /// No description provided for @tiereTab.
+  ///
+  /// In de, this message translates to:
+  /// **'Tiere'**
+  String get tiereTab;
+
+  /// No description provided for @tiereLeer.
+  ///
+  /// In de, this message translates to:
+  /// **'Noch keine Tiere gefunden. Gesucht wird nach Hunden, Katzen und Pferden.'**
+  String get tiereLeer;
+
+  /// No description provided for @tiereOhneModell.
+  ///
+  /// In de, this message translates to:
+  /// **'Ohne das Modell „Tiere erkennen“ findet Photo Vault keine Tiere. Es lässt sich unter Einstellungen › KI-Modelle laden.'**
+  String get tiereOhneModell;
+
+  /// No description provided for @tiereAmServer.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Server sucht nach Tieren; was er findet, kommt mit dem Abgleich.'**
+  String get tiereAmServer;
+
+  /// No description provided for @tiereOffen.
+  ///
+  /// In de, this message translates to:
+  /// **'{anzahl, plural, =1{1 Foto ist} other{{anzahl} Fotos sind}} noch nicht nach Tieren durchsucht.'**
+  String tiereOffen(int anzahl);
+
+  /// No description provided for @tiereJetztSuchen.
+  ///
+  /// In de, this message translates to:
+  /// **'Jetzt suchen'**
+  String get tiereJetztSuchen;
+
+  /// No description provided for @tiereSucheTitel.
+  ///
+  /// In de, this message translates to:
+  /// **'Nach Tieren suchen'**
+  String get tiereSucheTitel;
+
+  /// No description provided for @tiereNichtsZuSuchen.
+  ///
+  /// In de, this message translates to:
+  /// **'Alle Fotos sind schon nach Tieren durchsucht.'**
+  String get tiereNichtsZuSuchen;
+
+  /// No description provided for @tiereBenannt.
+  ///
+  /// In de, this message translates to:
+  /// **'Benannte Tiere'**
+  String get tiereBenannt;
+
+  /// No description provided for @tiereFotos.
+  ///
+  /// In de, this message translates to:
+  /// **'{anzahl, plural, =1{1 Foto} other{{anzahl} Fotos}}'**
+  String tiereFotos(int anzahl);
+
+  /// No description provided for @tiereIstEs.
+  ///
+  /// In de, this message translates to:
+  /// **'Ist das {name}?'**
+  String tiereIstEs(String name);
+
+  /// No description provided for @tiereDasIst.
+  ///
+  /// In de, this message translates to:
+  /// **'Das ist {name}'**
+  String tiereDasIst(String name);
+
+  /// No description provided for @tiereAlleBestaetigen.
+  ///
+  /// In de, this message translates to:
+  /// **'Alle bestätigen'**
+  String get tiereAlleBestaetigen;
+
+  /// No description provided for @tiereGruppen.
+  ///
+  /// In de, this message translates to:
+  /// **'Ähnliche ohne Namen'**
+  String get tiereGruppen;
+
+  /// No description provided for @tiereEinzelne.
+  ///
+  /// In de, this message translates to:
+  /// **'Weitere ohne Namen'**
+  String get tiereEinzelne;
+
+  /// No description provided for @tiereWeitere.
+  ///
+  /// In de, this message translates to:
+  /// **'… und {anzahl} weitere'**
+  String tiereWeitere(int anzahl);
+
+  /// No description provided for @tiereBenennen.
+  ///
+  /// In de, this message translates to:
+  /// **'Benennen …'**
+  String get tiereBenennen;
+
+  /// No description provided for @tiereBeiseitelegen.
+  ///
+  /// In de, this message translates to:
+  /// **'Beiseitelegen'**
+  String get tiereBeiseitelegen;
+
+  /// No description provided for @tiereBeiseitegelegt.
+  ///
+  /// In de, this message translates to:
+  /// **'Beiseitegelegt ({anzahl})'**
+  String tiereBeiseitegelegt(int anzahl);
+
+  /// No description provided for @tiereZurueckholen.
+  ///
+  /// In de, this message translates to:
+  /// **'Zurückholen'**
+  String get tiereZurueckholen;
+
+  /// No description provided for @tiereFotoOeffnen.
+  ///
+  /// In de, this message translates to:
+  /// **'Foto öffnen'**
+  String get tiereFotoOeffnen;
+
+  /// No description provided for @tiereWerIstDas.
+  ///
+  /// In de, this message translates to:
+  /// **'Wer ist das?'**
+  String get tiereWerIstDas;
+
+  /// No description provided for @tiereNeuerName.
+  ///
+  /// In de, this message translates to:
+  /// **'Oder ein neues Tier: Name'**
+  String get tiereNeuerName;
+
+  /// No description provided for @tiereUmbenennen.
+  ///
+  /// In de, this message translates to:
+  /// **'Umbenennen …'**
+  String get tiereUmbenennen;
+
+  /// No description provided for @tiereZusammenfuehrenMit.
+  ///
+  /// In de, this message translates to:
+  /// **'Ist dasselbe Tier wie …'**
+  String get tiereZusammenfuehrenMit;
+
+  /// No description provided for @tiereLoeschen.
+  ///
+  /// In de, this message translates to:
+  /// **'Tier löschen'**
+  String get tiereLoeschen;
+
+  /// No description provided for @tiereLoeschenText.
+  ///
+  /// In de, this message translates to:
+  /// **'„{name}“ löschen? Die Fotos bleiben; das Tier steht darauf danach wieder ohne Namen.'**
+  String tiereLoeschenText(String name);
+
   /// No description provided for @personenLangeDruecken.
   ///
   /// In de, this message translates to:
@@ -2381,6 +2543,12 @@ abstract class AppTexte {
   /// **'Gesichtsausschnitte'**
   String get belegung_faces;
 
+  /// No description provided for @belegung_tiere.
+  ///
+  /// In de, this message translates to:
+  /// **'Tierausschnitte'**
+  String get belegung_tiere;
+
   /// No description provided for @belegung_luts.
   ///
   /// In de, this message translates to:
@@ -2849,6 +3017,24 @@ abstract class AppTexte {
   /// **'MIT'**
   String get modellOcecLizenz;
 
+  /// No description provided for @modellTiereTitel.
+  ///
+  /// In de, this message translates to:
+  /// **'Tiere erkennen – YOLOX-S und DINOv2'**
+  String get modellTiereTitel;
+
+  /// No description provided for @modellTiereText.
+  ///
+  /// In de, this message translates to:
+  /// **'Findet Hunde, Katzen und Pferde auf Fotos und erkennt dasselbe Tier auf anderen Fotos wieder. Benannt wird unter Personen › Tiere. Gesucht wird nur auf Fotos, auf denen die Bildsuche (CLIP) ein Tier vermutet; ohne CLIP sieht der Erkenner jedes Foto.'**
+  String get modellTiereText;
+
+  /// No description provided for @modellTiereLizenz.
+  ///
+  /// In de, this message translates to:
+  /// **'Apache-2.0 (YOLOX: Megvii, über OpenCV Zoo; DINOv2: Meta, ONNX-Export: Xenova)'**
+  String get modellTiereLizenz;
+
   /// No description provided for @modellEsrganTitel.
   ///
   /// In de, this message translates to:
@@ -3266,7 +3452,7 @@ abstract class AppTexte {
   /// No description provided for @werkzAllesNachholenText.
   ///
   /// In de, this message translates to:
-  /// **'Startet alle rechenintensiven Schritte nacheinander im Hintergrund: Bildanalyse (Unschärfe, Gesichter, Bildsuche), Videobilder, Texterkennung, Schlagwörter, Bildbeschreibung, Spracherkennung und Wiedererkennung benannter Personen. Jeder Schritt überspringt, was er schon hat – die App bleibt bedienbar.'**
+  /// **'Startet alle rechenintensiven Schritte nacheinander im Hintergrund: Bildanalyse (Unschärfe, Gesichter, Bildsuche), Videobilder, Texterkennung, Schlagwörter, Tiere, Bildbeschreibung, Spracherkennung und Wiedererkennung benannter Personen. Jeder Schritt überspringt, was er schon hat – die App bleibt bedienbar.'**
   String get werkzAllesNachholenText;
 
   /// No description provided for @werkzAbschnittBibliothek.
@@ -3550,6 +3736,18 @@ abstract class AppTexte {
   /// In de, this message translates to:
   /// **'Grundlage für KI-Bildsuche und Duplikatsuche.'**
   String get aufgEmbeddingsText;
+
+  /// No description provided for @aufgTiereTitel.
+  ///
+  /// In de, this message translates to:
+  /// **'Tiere finden'**
+  String get aufgTiereTitel;
+
+  /// No description provided for @aufgTiereText.
+  ///
+  /// In de, this message translates to:
+  /// **'Sucht auf Fotos nach Hunden, Katzen und Pferden und schneidet sie für den Reiter „Tiere“ unter Personen aus. Mit der Bildsuche (CLIP) nur auf Fotos, auf denen sie ein Tier vermutet.'**
+  String get aufgTiereText;
 
   /// No description provided for @aufgKiTagsTitel.
   ///
@@ -7214,6 +7412,12 @@ abstract class AppTexte {
   /// In de, this message translates to:
   /// **'Schlagwörter'**
   String get stufeSchlagwoerter;
+
+  /// No description provided for @stufeTiere.
+  ///
+  /// In de, this message translates to:
+  /// **'Tiere'**
+  String get stufeTiere;
 
   /// No description provided for @stufeBildbeschreibung.
   ///

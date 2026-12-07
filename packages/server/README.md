@@ -528,8 +528,8 @@ Mit `PV_SELBST_RECHNEN` rechnet der Server nur noch, was dort steht:
 `nichts`, oder Stufen mit Komma, z. B.
 `PV_SELBST_RECHNEN=schlagwoerter,spracherkennung,wiedererkennung` für
 einen schwachen Server, dem die Rechner die Bildmodelle abnehmen. Bekannt
-sind `bildanalyse`, `texterkennung`, `schlagwoerter`, `bildbeschreibung`,
-`spracherkennung` und `wiedererkennung`. Was dann kein Rechner übernimmt,
+sind `bildanalyse`, `videobilder`, `texterkennung`, `schlagwoerter`,
+`tiere`, `bildbeschreibung`, `spracherkennung` und `wiedererkennung`. Was dann kein Rechner übernimmt,
 bleibt offen, bis einer kommt.
 
 ## Weboberfläche

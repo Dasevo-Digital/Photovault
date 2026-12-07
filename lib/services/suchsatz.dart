@@ -52,6 +52,7 @@ class Satzfund {
 enum Satzfundart {
   person,
   ohnePerson,
+  tier,
   schlagwort,
   ohneSchlagwort,
   kamera,
@@ -75,6 +76,9 @@ enum Satzfundart {
 class Suchvokabular {
   /// Kennung -> Name.
   final Map<String, String> personen;
+
+  /// Benannte Tiere (#542), Kennung -> Name.
+  final Map<String, String> tiere;
   final Map<String, String> schlagwoerter;
 
   /// Kameramodelle, wie sie in `Assets.cameraModel` stehen.
@@ -89,6 +93,7 @@ class Suchvokabular {
 
   const Suchvokabular({
     this.personen = const {},
+    this.tiere = const {},
     this.schlagwoerter = const {},
     this.kameras = const [],
     this.laender = const [],
@@ -347,6 +352,13 @@ Satzdeutung deuteSuchsatz(
       vokabular.personen.entries,
       Satzfundart.person,
       (f, id) => f.copyWith(personIds: [...f.personIds, id]),
+    );
+    // Nach den Personen: Heissen ein Mensch und ein Tier gleich, ist mit
+    // dem Namen eher der Mensch gemeint.
+    suche(
+      vokabular.tiere.entries,
+      Satzfundart.tier,
+      (f, id) => f.copyWith(tierIds: [...f.tierIds, id]),
     );
     suche(
       vokabular.schlagwoerter.entries,

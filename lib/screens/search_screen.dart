@@ -334,8 +334,10 @@ class _SearchScreenState extends State<SearchScreen>
     // element". Genau daran ist der Prüfstand hier zuerst gescheitert.
     final personen = await db.allePersonen();
     final schlagwoerter = await db.alleTags();
+    final tiere = await db.alleTiere();
     final neu = Suchvokabular(
       personen: {for (final p in personen) p.id: p.name},
+      tiere: {for (final t in tiere) t.id: t.name},
       schlagwoerter: {for (final t in schlagwoerter) t.id: t.name},
       kameras: await db.distinctCameraModels(),
       laender: await db.distinctCountries(),
@@ -966,6 +968,7 @@ class _Satzmarken extends StatelessWidget {
   static String _artName(AppTexte t, Satzfundart art) => switch (art) {
     Satzfundart.person => t.navPersonen,
     Satzfundart.ohnePerson => t.suchOhnePerson,
+    Satzfundart.tier => t.tiereTab,
     Satzfundart.schlagwort => t.suchoptTagsTitel,
     Satzfundart.ohneSchlagwort => t.suchOhneSchlagwort,
     Satzfundart.kamera => t.allgKamera,

@@ -20,6 +20,7 @@ import 'package:photo_vault/services/suchsatz.dart';
 
 const _vokabular = Suchvokabular(
   personen: {'p-anna': 'Anna', 'p-bernd': 'Bernd', 'p-ml': 'Marie Luise'},
+  tiere: {'t-bello': 'Bello', 't-anna': 'Anna'},
   schlagwoerter: {'t-strand': 'Strand', 't-berg': 'Berge'},
   kameras: ['Canon EOS R10', 'iPhone 13 Pro'],
   laender: ['Italien'],
@@ -302,6 +303,20 @@ void main() {
         deute('mit der Canon EOS R10').filter.cameraModel,
         'Canon EOS R10',
       );
+    });
+
+    test('erkennt ein benanntes Tier (#542)', () {
+      final d = deute('Bello am Strand');
+      expect(d.filter.tierIds, ['t-bello']);
+      expect(d.filter.personIds, isEmpty);
+      expect(d.funde.first.art, Satzfundart.tier);
+      expect(d.rest, isEmpty);
+    });
+
+    test('heissen Mensch und Tier gleich, gilt der Mensch', () {
+      final d = deute('Anna');
+      expect(d.filter.personIds, ['p-anna']);
+      expect(d.filter.tierIds, isEmpty);
     });
 
     test('ein Wortteil ist kein Treffer', () {

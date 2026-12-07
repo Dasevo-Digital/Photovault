@@ -390,6 +390,82 @@
   "personenTab": "Personen",
   "personenUnbenannteTab": "Unbenannte Gesichter",
   "personenLeer": "Noch keine Personen angelegt. Wechsle zum Tab „Unbenannte Gesichter“, wähle ein paar Gesichter aus und ordne sie einer neuen Person zu.",
+  "tiereTab": "Tiere",
+  "tiereLeer": "Noch keine Tiere gefunden. Gesucht wird nach Hunden, Katzen und Pferden.",
+  "tiereOhneModell": "Ohne das Modell „Tiere erkennen“ findet Photo Vault keine Tiere. Es lässt sich unter Einstellungen › KI-Modelle laden.",
+  "tiereAmServer": "Der Server sucht nach Tieren; was er findet, kommt mit dem Abgleich.",
+  "tiereOffen": "{anzahl, plural, =1{1 Foto ist} other{{anzahl} Fotos sind}} noch nicht nach Tieren durchsucht.",
+  "@tiereOffen": {
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      }
+    }
+  },
+  "tiereJetztSuchen": "Jetzt suchen",
+  "tiereSucheTitel": "Nach Tieren suchen",
+  "tiereNichtsZuSuchen": "Alle Fotos sind schon nach Tieren durchsucht.",
+  "tiereBenannt": "Benannte Tiere",
+  "tiereFotos": "{anzahl, plural, =1{1 Foto} other{{anzahl} Fotos}}",
+  "@tiereFotos": {
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      }
+    }
+  },
+  "tiereIstEs": "Ist das {name}?",
+  "@tiereIstEs": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "tiereDasIst": "Das ist {name}",
+  "@tiereDasIst": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "tiereAlleBestaetigen": "Alle bestätigen",
+  "tiereGruppen": "Ähnliche ohne Namen",
+  "tiereEinzelne": "Weitere ohne Namen",
+  "tiereWeitere": "… und {anzahl} weitere",
+  "@tiereWeitere": {
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      }
+    }
+  },
+  "tiereBenennen": "Benennen …",
+  "tiereBeiseitelegen": "Beiseitelegen",
+  "tiereBeiseitegelegt": "Beiseitegelegt ({anzahl})",
+  "@tiereBeiseitegelegt": {
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      }
+    }
+  },
+  "tiereZurueckholen": "Zurückholen",
+  "tiereFotoOeffnen": "Foto öffnen",
+  "tiereWerIstDas": "Wer ist das?",
+  "tiereNeuerName": "Oder ein neues Tier: Name",
+  "tiereUmbenennen": "Umbenennen …",
+  "tiereZusammenfuehrenMit": "Ist dasselbe Tier wie …",
+  "tiereLoeschen": "Tier löschen",
+  "tiereLoeschenText": "„{name}“ löschen? Die Fotos bleiben; das Tier steht darauf danach wieder ohne Namen.",
+  "@tiereLoeschenText": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "personenLangeDruecken": "lange drücken: zusammenführen",
   "personenKeineUnbenannten": "Keine unbenannten Gesichter (mehr). Neue erscheinen hier automatisch, sobald du weitere Fotos importierst oder erneut nach Gesichtern suchst. Einzelne kannst du auch selbst markieren: Foto öffnen, Rechtsklick → „Gesichter bearbeiten“ → „Gesicht nachtragen – Rahmen aufziehen“.",
   "personenOhneGesichtsmodell": "Ohne ein Modell für die Gesichtserkennung findet Photo Vault keine Gesichter.",
@@ -766,6 +842,7 @@
   "belegung_trimmed": "Zugeschnittene Videos",
   "belegung_masks": "Masken",
   "belegung_faces": "Gesichtsausschnitte",
+  "belegung_tiere": "Tierausschnitte",
   "belegung_luts": "Farbtabellen",
   "belegung_trash": "Papierkorb",
   "belegung_datenbank": "Datenbank",
@@ -956,6 +1033,9 @@
   "modellOcecTitel": "Geschlossene-Augen-Erkennung – OCEC",
   "modellOcecText": "Markiert Gesichter mit geschlossenen Augen in der Sichtung – schnelleres Aussortieren von Fotos mit Blinzlern in Porträt-/Gruppenserien.",
   "modellOcecLizenz": "MIT",
+  "modellTiereTitel": "Tiere erkennen – YOLOX-S und DINOv2",
+  "modellTiereText": "Findet Hunde, Katzen und Pferde auf Fotos und erkennt dasselbe Tier auf anderen Fotos wieder. Benannt wird unter Personen › Tiere. Gesucht wird nur auf Fotos, auf denen die Bildsuche (CLIP) ein Tier vermutet; ohne CLIP sieht der Erkenner jedes Foto.",
+  "modellTiereLizenz": "Apache-2.0 (YOLOX: Megvii, über OpenCV Zoo; DINOv2: Meta, ONNX-Export: Xenova)",
   "modellEsrganTitel": "KI-Restaurierung – Real-ESRGAN x4",
   "modellEsrganText": "Skaliert ein Foto um Faktor 4 hoch und entrauscht dabei. Läuft als Hintergrund-Warteschlange (Einstellungen/Entwickeln) und dauert je nach Fotogröße mehrere Minuten. Auch „Hochskalieren …“ (2×, 3×, 4×) im Vollbild und im Entwickeln rechnet damit.",
   "modellNafnetTitel": "KI-Entrauschen (NAFNet)",
@@ -1060,7 +1140,7 @@
   "werkzRegelnTitel": "Automatisierungsregeln verwalten",
   "werkzRegelnText": "Fotos automatisch anhand von Ort, KI-Tag oder Aufnahmedatum einem Album/Tag zuordnen oder favorisieren – wie Kamera-Presets, nur für andere Bedingungen.",
   "werkzAllesNachholenTitel": "Alle Auswertungen jetzt nachholen",
-  "werkzAllesNachholenText": "Startet alle rechenintensiven Schritte nacheinander im Hintergrund: Bildanalyse (Unschärfe, Gesichter, Bildsuche), Videobilder, Texterkennung, Schlagwörter, Bildbeschreibung, Spracherkennung und Wiedererkennung benannter Personen. Jeder Schritt überspringt, was er schon hat – die App bleibt bedienbar.",
+  "werkzAllesNachholenText": "Startet alle rechenintensiven Schritte nacheinander im Hintergrund: Bildanalyse (Unschärfe, Gesichter, Bildsuche), Videobilder, Texterkennung, Schlagwörter, Tiere, Bildbeschreibung, Spracherkennung und Wiedererkennung benannter Personen. Jeder Schritt überspringt, was er schon hat – die App bleibt bedienbar.",
   "werkzAbschnittBibliothek": "Bibliothek",
   "werkzSichtenTitel": "Unbewertete Fotos sichten",
   "werkzSichtenText": "Öffnet alle noch unbewerteten Fotos/Videos im Vollbild-Sichtungs-Modus, zum schnellen Durchgehen und Bewerten.",
@@ -1154,6 +1234,8 @@
   "aufgBeschreibungenText": "Erzeugt eine kurze, englische KI-Bildunterschrift pro Foto.",
   "aufgEmbeddingsTitel": "CLIP-Embeddings",
   "aufgEmbeddingsText": "Grundlage für KI-Bildsuche und Duplikatsuche.",
+  "aufgTiereTitel": "Tiere finden",
+  "aufgTiereText": "Sucht auf Fotos nach Hunden, Katzen und Pferden und schneidet sie für den Reiter „Tiere“ unter Personen aus. Mit der Bildsuche (CLIP) nur auf Fotos, auf denen sie ein Tier vermutet.",
   "aufgKiTagsTitel": "KI-Tags",
   "aufgKiTagsText": "Ordnet Fotos automatisch passende Tags aus dem Vokabular zu (auf CLIP-Basis).",
   "aufgUnschaerfeTitel": "Unschärfe",
@@ -2523,6 +2605,7 @@
   "stufeBildanalyse": "Bildanalyse",
   "stufeTexterkennung": "Texterkennung",
   "stufeSchlagwoerter": "Schlagwörter",
+  "stufeTiere": "Tiere",
   "stufeBildbeschreibung": "Bildbeschreibung",
   "aktualisierungKeineVeroeffentlichungen": "Keine Veröffentlichungen gefunden.",
   "aktualisierungKeineVersion": "Keine Versionsangabe in der Antwort gefunden.",

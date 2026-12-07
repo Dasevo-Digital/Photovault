@@ -43,6 +43,9 @@ class _SearchOptionsSheetState extends State<SearchOptionsSheet> {
   /// Person wählt sie, ein zweiter schliesst sie aus, ein dritter hebt
   /// beides auf.
   late Set<String> _ohnePersonIds;
+
+  /// Tiere, die auf dem Foto sein müssen (#542).
+  late Set<String> _tierIds;
   late SearchTextMode _textMode;
   late final TextEditingController _queryController;
   late Set<String> _tagIds;
@@ -108,6 +111,7 @@ class _SearchOptionsSheetState extends State<SearchOptionsSheet> {
     final f = widget.initialFilters;
     _personIds = f.personIds.toSet();
     _ohnePersonIds = f.ohnePersonIds.toSet();
+    _tierIds = f.tierIds.toSet();
     _textMode = f.textMode;
     _queryController = TextEditingController(text: f.query)
       // Löst (wie jede andere Filteränderung) einen Rebuild aus, damit
@@ -200,6 +204,7 @@ class _SearchOptionsSheetState extends State<SearchOptionsSheet> {
     setState(() {
       _personIds = {};
       _ohnePersonIds = {};
+      _tierIds = {};
       _textMode = SearchTextMode.context;
       _queryController.clear();
       _tagIds = {};
@@ -236,6 +241,7 @@ class _SearchOptionsSheetState extends State<SearchOptionsSheet> {
   SearchFilters _buildFilters() => SearchFilters(
     personIds: _personIds.toList(),
     ohnePersonIds: _ohnePersonIds.toList(),
+    tierIds: _tierIds.toList(),
     textMode: _textMode,
     query: _queryController.text,
     tagIds: _tagIds.toList(),
@@ -450,6 +456,7 @@ class _SearchOptionsSheetState extends State<SearchOptionsSheet> {
                 ),
                 children: [
                   _buildPeopleSection(),
+                  _buildTiereSection(),
                   const SizedBox(height: 24),
                   _buildTextModeSection(),
                   const SizedBox(height: 24),
@@ -817,6 +824,53 @@ class _SearchOptionsSheetState extends State<SearchOptionsSheet> {
             ),
           ),
       ],
+    );
+  }
+
+  /// Benannte Tiere (#542) als Chips – nur, wenn es welche gibt. Ohne
+  /// Ausschliessen: Wer ein Tier nicht sehen will, sucht selten danach.
+  Widget _buildTiereSection() {
+    return StreamBuilder<List<TierData>>(
+      stream: widget.library.db.watchTiere(),
+      builder: (context, snapshot) {
+        final tiere = snapshot.data ?? const <TierData>[];
+        if (tiere.isEmpty) return const SizedBox.shrink();
+        final t = AppTexte.of(context);
+        return Padding(
+          padding: const EdgeInsets.only(top: 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(t.tiereTab, style: Theme.of(context).textTheme.titleMedium),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final tier in tiere)
+                    FilterChip(
+                      avatar: Profilbild(
+                        datei: tier.titelbild == null
+                            ? null
+                            : widget.library.paths.absolute(tier.titelbild!),
+                        radius: 12,
+                        hintergrund: Colors.grey.shade800,
+                        symbolgroesse: 14,
+                      ),
+                      label: Text(tier.name),
+                      selected: _tierIds.contains(tier.id),
+                      onSelected: (an) => setState(
+                        () => an
+                            ? _tierIds.add(tier.id)
+                            : _tierIds.remove(tier.id),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 

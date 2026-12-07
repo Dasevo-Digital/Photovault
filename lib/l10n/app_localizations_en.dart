@@ -690,6 +690,117 @@ class AppTexteEn extends AppTexte {
       'No people yet. Switch to the “Unnamed faces” tab, pick a few faces and assign them to a new person.';
 
   @override
+  String get tiereTab => 'Pets';
+
+  @override
+  String get tiereLeer =>
+      'No pets found yet. The search looks for dogs, cats and horses.';
+
+  @override
+  String get tiereOhneModell =>
+      'Without the “Pet recognition” model Photo Vault finds no pets. You can download it under Settings › AI models.';
+
+  @override
+  String get tiereAmServer =>
+      'The server searches for pets; what it finds arrives with the sync.';
+
+  @override
+  String tiereOffen(int anzahl) {
+    String _temp0 = intl.Intl.pluralLogic(
+      anzahl,
+      locale: localeName,
+      other: '$anzahl photos have',
+      one: '1 photo has',
+    );
+    return '$_temp0 not been searched for pets yet.';
+  }
+
+  @override
+  String get tiereJetztSuchen => 'Search now';
+
+  @override
+  String get tiereSucheTitel => 'Search for pets';
+
+  @override
+  String get tiereNichtsZuSuchen =>
+      'All photos have already been searched for pets.';
+
+  @override
+  String get tiereBenannt => 'Named pets';
+
+  @override
+  String tiereFotos(int anzahl) {
+    String _temp0 = intl.Intl.pluralLogic(
+      anzahl,
+      locale: localeName,
+      other: '$anzahl photos',
+      one: '1 photo',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String tiereIstEs(String name) {
+    return 'Is this $name?';
+  }
+
+  @override
+  String tiereDasIst(String name) {
+    return 'This is $name';
+  }
+
+  @override
+  String get tiereAlleBestaetigen => 'Confirm all';
+
+  @override
+  String get tiereGruppen => 'Similar, not yet named';
+
+  @override
+  String get tiereEinzelne => 'More without a name';
+
+  @override
+  String tiereWeitere(int anzahl) {
+    return '… and $anzahl more';
+  }
+
+  @override
+  String get tiereBenennen => 'Name …';
+
+  @override
+  String get tiereBeiseitelegen => 'Set aside';
+
+  @override
+  String tiereBeiseitegelegt(int anzahl) {
+    return 'Set aside ($anzahl)';
+  }
+
+  @override
+  String get tiereZurueckholen => 'Bring back';
+
+  @override
+  String get tiereFotoOeffnen => 'Open photo';
+
+  @override
+  String get tiereWerIstDas => 'Who is this?';
+
+  @override
+  String get tiereNeuerName => 'Or a new pet: name';
+
+  @override
+  String get tiereUmbenennen => 'Rename …';
+
+  @override
+  String get tiereZusammenfuehrenMit => 'Is the same pet as …';
+
+  @override
+  String get tiereLoeschen => 'Delete pet';
+
+  @override
+  String tiereLoeschenText(String name) {
+    return 'Delete “$name”? The photos stay; the pet on them is unnamed again.';
+  }
+
+  @override
   String get personenLangeDruecken => 'press and hold: merge';
 
   @override
@@ -1422,6 +1533,9 @@ class AppTexteEn extends AppTexte {
   String get belegung_faces => 'Face crops';
 
   @override
+  String get belegung_tiere => 'Pet crops';
+
+  @override
   String get belegung_luts => 'Colour tables';
 
   @override
@@ -1702,6 +1816,17 @@ class AppTexteEn extends AppTexte {
   String get modellOcecLizenz => 'MIT';
 
   @override
+  String get modellTiereTitel => 'Pet recognition – YOLOX-S and DINOv2';
+
+  @override
+  String get modellTiereText =>
+      'Finds dogs, cats and horses in photos and recognises the same animal in other photos. You name them under People › Pets. Only photos where image search (CLIP) suspects an animal are searched; without CLIP the detector looks at every photo.';
+
+  @override
+  String get modellTiereLizenz =>
+      'Apache-2.0 (YOLOX: Megvii, via OpenCV Zoo; DINOv2: Meta, ONNX export: Xenova)';
+
+  @override
   String get modellEsrganTitel => 'AI restoration – Real-ESRGAN x4';
 
   @override
@@ -1942,7 +2067,7 @@ class AppTexteEn extends AppTexte {
 
   @override
   String get werkzAllesNachholenText =>
-      'Starts every expensive step one after another in the background: image analysis (blur, faces, image search), video stills, text recognition, tags, captions, speech recognition and recognition of named people. Each step skips what it already has, and the app stays usable throughout.';
+      'Starts every expensive step one after another in the background: image analysis (blur, faces, image search), video stills, text recognition, tags, pets, captions, speech recognition and recognition of named people. Each step skips what it already has, and the app stays usable throughout.';
 
   @override
   String get werkzAbschnittBibliothek => 'Library';
@@ -2106,6 +2231,13 @@ class AppTexteEn extends AppTexte {
   @override
   String get aufgEmbeddingsText =>
       'The basis for AI image search and duplicate detection.';
+
+  @override
+  String get aufgTiereTitel => 'Find pets';
+
+  @override
+  String get aufgTiereText =>
+      'Searches photos for dogs, cats and horses and crops them for the “Pets” tab under People. With image search (CLIP), only photos where it suspects an animal are searched.';
 
   @override
   String get aufgKiTagsTitel => 'AI tags';
@@ -4376,6 +4508,9 @@ class AppTexteEn extends AppTexte {
 
   @override
   String get stufeSchlagwoerter => 'Tags';
+
+  @override
+  String get stufeTiere => 'Pets';
 
   @override
   String get stufeBildbeschreibung => 'Captions';

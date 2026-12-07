@@ -18,6 +18,7 @@ String belegungName(AppTexte t, String schluessel) => switch (schluessel) {
   'trimmed' => t.belegung_trimmed,
   'masks' => t.belegung_masks,
   'faces' => t.belegung_faces,
+  'tiere' => t.belegung_tiere,
   'luts' => t.belegung_luts,
   'trash' => t.belegung_trash,
   'datenbank' => t.belegung_datenbank,

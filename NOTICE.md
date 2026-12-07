@@ -59,6 +59,8 @@ Quell-URLs stehen in `lib/services/model_catalog.dart`.
 |---|---|---|---|
 | YuNet | Gesichtserkennung | Apache-2.0 | [OpenCV Zoo](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet) |
 | SFace | Gesichts-Wiedererkennung | Apache-2.0 | [OpenCV Zoo](https://github.com/opencv/opencv_zoo/tree/main/models/face_recognition_sface) |
+| YOLOX-S | Tiere finden (Hund, Katze, Pferd) | Apache-2.0 (Megvii) | [OpenCV Zoo](https://github.com/opencv/opencv_zoo/tree/main/models/object_detection_yolox) |
+| DINOv2 small (int8) | Tiere wiedererkennen | Apache-2.0 (Meta), ONNX-Export von Xenova | [Xenova/HuggingFace](https://huggingface.co/Xenova/dinov2-small) |
 | CLIP ViT-B/32 | KI-Bildsuche | MIT (OpenAI-Gewichte) | [Xenova/HuggingFace](https://huggingface.co/Xenova/clip-vit-base-patch32) |
 | SAM ViT-Base | KI-Objektmasken | Apache-2.0 (Meta Segment Anything) | [Xenova/HuggingFace](https://huggingface.co/Xenova/sam-vit-base) |
 | Florence-2 base-ft | Bildbeschreibung | MIT | [onnx-community/HuggingFace](https://huggingface.co/onnx-community/Florence-2-base-ft) |

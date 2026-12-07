@@ -20,6 +20,7 @@ import 'face_cluster_review_screen.dart';
 import 'face_review_screen.dart';
 import 'person_detail_screen.dart';
 import 'soziogramm_screen.dart';
+import 'tiere_screen.dart';
 import 'vorschlaege_screen.dart';
 import '../services/meldungsdienst.dart';
 import '../widgets/profilbild.dart';
@@ -127,7 +128,7 @@ class _PeopleScreenState extends State<PeopleScreen>
   /// verändert hat.
   int _personenAnzahl = 0;
 
-  late final TabController _tabs = TabController(length: 3, vsync: this)
+  late final TabController _tabs = TabController(length: 4, vsync: this)
     ..addListener(_tabGewechselt);
 
   @override
@@ -938,6 +939,10 @@ class _PeopleScreenState extends State<PeopleScreen>
                   Tab(
                     text: _mitZahl(t.personenIgnoriertTab, _ignorierteAnzahl),
                   ),
+                  // Tiere (#542) stehen neben den Personen, weil man sie
+                  // genauso benennt – aber hinten, damit die Reiter der
+                  // Personen ihre Stelle behalten.
+                  Tab(text: t.tiereTab),
                 ],
               ),
             ),
@@ -997,6 +1002,7 @@ class _PeopleScreenState extends State<PeopleScreen>
                     _openPhotoForFace(face, _ignorierteFaces),
                 onRestore: _holeZurueck,
               ),
+              TierUebersicht(library: widget.library),
             ],
           ),
         ),

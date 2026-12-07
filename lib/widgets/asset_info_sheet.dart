@@ -16,6 +16,8 @@ import 'package:uuid/uuid.dart';
 
 import 'package:kern/db/database.dart';
 import '../screens/person_detail_screen.dart';
+import '../screens/search_screen.dart';
+import 'package:kern/services/search_filters.dart';
 import '../screens/serienvergleich_screen.dart';
 import 'package:kern/services/reverse_geocoder.dart';
 import 'package:kern/services/asset_format.dart';
@@ -98,6 +100,9 @@ class _AssetInfoSheetState extends State<AssetInfoSheet> {
   final TextEditingController _tagController = TextEditingController();
   List<TagData> _tags = [];
   List<_AssetFace> _peopleFaces = [];
+
+  /// Benannte Tiere auf dem Foto (#542).
+  List<TierData> _tiere = [];
 
   /// Was der Dateiname als Datum nennt, wenn es gelten sollte (#203).
   Datumsvorschlag? _datumsvorschlag;
@@ -321,6 +326,7 @@ class _AssetInfoSheetState extends State<AssetInfoSheet> {
   Future<void> _loadPeople() async {
     final faces = await widget.db.facesForAsset(_asset.id);
     final people = await widget.db.peopleForAsset(_asset.id);
+    final tiere = await widget.db.tiereAufAufnahme(_asset.id);
     final peopleById = {for (final p in people) p.id: p};
     final items = <_AssetFace>[];
     final seen = <String>{};
@@ -343,7 +349,12 @@ class _AssetInfoSheetState extends State<AssetInfoSheet> {
         ),
       );
     }
-    if (mounted) setState(() => _peopleFaces = items);
+    if (mounted) {
+      setState(() {
+        _peopleFaces = items;
+        _tiere = tiere;
+      });
+    }
   }
 
   Future<void> _addTag() async {
@@ -989,6 +1000,38 @@ class _AssetInfoSheetState extends State<AssetInfoSheet> {
                                   },
                                 ),
                         ),
+                        // Tiere (#542): nur wenn eines benannt ist. Ein Tipp
+                        // sucht alle Fotos des Tiers; benannt wird im
+                        // Reiter „Tiere“ unter Personen.
+                        if (_tiere.isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: [
+                              for (final tier in _tiere)
+                                ActionChip(
+                                  avatar: const Icon(
+                                    Icons.pets_outlined,
+                                    size: 16,
+                                  ),
+                                  label: Text(tier.name),
+                                  tooltip: AppTexte.of(context).tiereTab,
+                                  onPressed: () => Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                      builder: (_) => SearchScreen(
+                                        library: context.read<LibraryState>(),
+                                        startFilter: SearchFilters(
+                                          tierIds: [tier.id],
+                                        ),
+                                        titel: tier.name,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ],
                         const SizedBox(height: 16),
                       ],
 

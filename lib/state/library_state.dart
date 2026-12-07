@@ -116,6 +116,7 @@ String analysestufeName(AppTexte t, Analysestufe stufe) => switch (stufe) {
   Analysestufe.bildanalyse => t.stufeBildanalyse,
   Analysestufe.texterkennung => t.stufeTexterkennung,
   Analysestufe.schlagwoerter => t.stufeSchlagwoerter,
+  Analysestufe.tiere => t.stufeTiere,
   Analysestufe.bildbeschreibung => t.stufeBildbeschreibung,
   Analysestufe.videobilder => t.stufeVideobilder,
   Analysestufe.spracherkennung => t.stufeSpracherkennung,

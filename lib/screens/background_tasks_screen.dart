@@ -1177,6 +1177,31 @@ List<Aufgabe> _aufgaben(
       ),
     ],
   ),
+  // Tiere (#542): derselbe Schlüssel wie der Knopf im Reiter „Tiere“,
+  // damit nicht zwei Durchgänge dieselben Fotos absuchen.
+  Aufgabe(
+    schluessel: 'tiere',
+    rechenintensiv: true,
+    stufe: Analysestufe.tiere,
+    icon: Icons.pets_outlined,
+    titel: t.aufgTiereTitel,
+    beschreibung: t.aufgTiereText,
+    offeneZahl: () => library.db.offeneTiersuche(),
+    nichtVerfuegbar: _modelHint(
+      t,
+      library.modelle.tierHalter.installiert,
+      t.modellTiereTitel,
+      t.aufgWoModelle,
+    ),
+    aktionen: [
+      Aufgabenaktion(
+        modus: Aufgabenmodus.fehlende,
+        laufTitel: t.tiereSucheTitel,
+        emptyMessage: t.tiereNichtsZuSuchen,
+        stream: () => library.auswertungen.backfillTiere(),
+      ),
+    ],
+  ),
   Aufgabe(
     schluessel: 'unschaerfe',
     rechenintensiv: true,

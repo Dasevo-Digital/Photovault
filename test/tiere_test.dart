@@ -10,7 +10,6 @@ import 'package:image/image.dart' as img;
 import 'package:kern/abgleich/protokoll.dart';
 import 'package:kern/auswertung/auswertungen.dart';
 import 'package:kern/auswertung/modelle.dart';
-import 'package:kern/befehle/befehl.dart';
 import 'package:kern/db/database.dart';
 import 'package:kern/services/aufnahmeangaben.dart';
 import 'package:kern/services/bildwerkzeuge.dart';
