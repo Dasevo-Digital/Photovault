@@ -84,6 +84,9 @@ import '../services/tresor_dateiwechsel.dart';
 import '../services/tresorreihe.dart';
 import '../services/xmp_writer.dart';
 import 'package:kern/services/xmp_einmischen.dart';
+import 'package:kern/services/pruefsumme.dart' show pruefsummeDerDatei;
+import 'package:kern/services/urheberangaben.dart'
+    show leseUrheberangabenNach, nachlaufUrheberangaben;
 import 'hintergrundlauf.dart';
 import 'importlauf.dart';
 import 'package:kern/abgleich/spuren_nachreichen.dart';
@@ -439,6 +442,11 @@ class LibraryState extends ChangeNotifier {
         Nachbearbeitung.nachlaufLivePhotoGesichter,
         nachbearbeitung.entferneLivePhotoVideoGesichter,
       ),
+      // Urheber und Rechte aus den Dateien, die vor Schema 105 ohne sie
+      // hereinkamen (#542). Sonst stünden sie erst da, wenn jemand in den
+      // Einstellungen die Vorlage anwendet – und die nähme dann auch
+      // Fotos, deren Datei einen anderen Urheber nennt.
+      (nachlaufUrheberangaben, () => leseUrheberangabenNach(db, paths)),
     ];
     for (final (schluessel, lauf) in laeufe) {
       try {
@@ -1242,10 +1250,12 @@ class LibraryState extends ChangeNotifier {
     }
   }
 
-  /// Sucht Messenger-Kopien in der ganzen Bibliothek und legt sie unter ihr
-  /// Original (#513) – beim Start und nach dem Einschalten der
-  /// Formatstapel. Verbunden tut es der Server. Ein Fehler bleibt im
-  /// Protokoll: Es ist eine Aufräumarbeit, kein Auftrag des Nutzers.
+  /// Sucht Messenger-Kopien und legt sie unter ihr Original (#513) – beim
+  /// Start nur unter dem, was seit dem letzten Lauf dazukam, nach dem
+  /// Einschalten der Formatstapel in der ganzen Bibliothek (#536, siehe
+  /// [kopien.stapleMessengerKopien]). Verbunden tut es der Server. Ein
+  /// Fehler bleibt im Protokoll: Es ist eine Aufräumarbeit, kein Auftrag
+  /// des Nutzers.
   Future<void> stapleMessengerKopien() async {
     if (verbunden) return;
     try {
@@ -1629,9 +1639,10 @@ class LibraryState extends ChangeNotifier {
         // hochzugehen. Bis hierher ging jede Datei ganz zum Server, und
         // erst der verwarf sie als Dublette; der überwachte Ordner schickte
         // so nach jedem Start alles noch einmal.
+        // In einem eigenen Isolat (#536): Ein Video mit 2 GB hielt die
+        // Oberfläche sonst zehn Sekunden an.
         final summe =
-            pruefsummen?[filePath] ??
-            (await sha256.bind(datei.openRead()).first).toString();
+            pruefsummen?[filePath] ?? await pruefsummeDerDatei(filePath);
         if (plan == null && await db.checksumExists(summe)) {
           ausgang = 'duplicateSkipped';
         } else {
