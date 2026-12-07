@@ -19,6 +19,7 @@ import 'ort_waehlen.dart';
 import 'personen.dart';
 import 'raster.dart';
 import 'varianten.dart';
+import 'weitergabe.dart';
 
 /// Die Angaben zu einer Aufnahme – dieselben Zeilen wie im Browser
 /// (web/app.js, zeigeAngaben) und wie die Info-Ansicht des Rechners:
@@ -125,14 +126,14 @@ class _AngabenlisteState extends State<Angabenliste> {
     final bote = ScaffoldMessenger.of(context);
     bote.showSnackBar(SnackBar(content: Text(t.betrachterLaedtOriginal)));
     try {
-      final datei = await widget.sitzung.paths.bereit(f.relativePath);
+      // Aus einer Privatzone ohne Ort, wie im Betrachter (#542).
+      final w = await Weitergabe(widget.sitzung).datei(f);
       bote.hideCurrentSnackBar();
-      await SharePlus.instance.share(
-        ShareParams(
-          files: [XFile(datei.path)],
-          fileNameOverrides: [f.originalFileName],
-        ),
-      );
+      await teileDateien([XFile(w.datei.path)], [w.name]);
+    } on OrtNichtEntfernbar {
+      bote
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(t.teilenPrivatzoneVideo)));
     } catch (_) {
       bote
         ..hideCurrentSnackBar()

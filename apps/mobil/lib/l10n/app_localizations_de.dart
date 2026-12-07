@@ -2328,6 +2328,95 @@ class AppTexteDe extends AppTexte {
   }
 
   @override
+  String get albenOrdnerNeu => 'Neuer Ordner';
+
+  @override
+  String get albenOrdnerName => 'Name des Ordners';
+
+  @override
+  String get albenOrdnerUmbenennen => 'Ordner umbenennen';
+
+  @override
+  String get albenOrdnerAufloesen => 'Ordner auflösen';
+
+  @override
+  String albenOrdnerAufloesenFrage(String name) {
+    return '„$name“ auflösen? Die Alben darin bleiben erhalten und stehen danach oben.';
+  }
+
+  @override
+  String albenOrdnerAufgeloest(String name) {
+    return 'Ordner „$name“ aufgelöst';
+  }
+
+  @override
+  String get albenOrdnerNachOben => 'Nach oben';
+
+  @override
+  String get albenOrdnerNachUnten => 'Nach unten';
+
+  @override
+  String get albenOrdnerLeer =>
+      'Noch leer – ein Album lange drücken und „In Ordner verschieben“ wählen.';
+
+  @override
+  String albenOrdnerMenue(String name) {
+    return 'Ordner „$name“';
+  }
+
+  @override
+  String get albumInOrdner => 'In Ordner verschieben';
+
+  @override
+  String get albumOhneOrdner => 'Ohne Ordner';
+
+  @override
+  String albumVerschoben(String album) {
+    return '„$album“ verschoben';
+  }
+
+  @override
+  String get albumNachVorn => 'Nach vorn';
+
+  @override
+  String get albumNachHinten => 'Nach hinten';
+
+  @override
+  String get albumBeschreibung => 'Beschreibung';
+
+  @override
+  String get albumBeschreibungBearbeiten => 'Beschreibung bearbeiten';
+
+  @override
+  String get albumBeschreibungGeaendert => 'Beschreibung geändert';
+
+  @override
+  String get albumSortierung => 'Sortierung';
+
+  @override
+  String get albumEigeneReihenfolge => 'Eigene Reihenfolge';
+
+  @override
+  String get albumReihenfolgeEigeneHinweis =>
+      'Unter „Anordnen“ lassen sich die Fotos an ihren Platz ziehen.';
+
+  @override
+  String get albumAnordnen => 'Anordnen';
+
+  @override
+  String get albumAnordnenFertig => 'Fertig';
+
+  @override
+  String get albumAnordnenHinweis =>
+      'Ein Foto lange drücken oder am Griff ziehen. Die Reihenfolge gilt für dieses Album auf allen Geräten und im Browser.';
+
+  @override
+  String get albumAnordnenGriff => 'Ziehen zum Verschieben';
+
+  @override
+  String get albumReihenfolgeGeaendert => 'Reihenfolge geändert';
+
+  @override
   String get spurTitel => 'Aufgezeichnete Spur';
 
   @override
@@ -3133,6 +3222,26 @@ class AppTexteDe extends AppTexte {
   @override
   String get teilenOriginalHinweis =>
       'Die Datei, wie sie aufgenommen wurde – auch RAW und Video.';
+
+  @override
+  String get teilenPrivatzone => 'Aus einer Privatzone ohne Ort.';
+
+  @override
+  String get teilenPrivatzoneVideo =>
+      'Dieses Video liegt in einer Privatzone. Sein Ort lässt sich nicht entfernen, darum wird es nicht geteilt.';
+
+  @override
+  String teilenPrivatzoneAusgelassen(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other:
+          '$n Videos aus einer Privatzone bleiben aussen vor – ihr Ort lässt sich nicht entfernen.',
+      one:
+          '1 Video aus einer Privatzone bleibt aussen vor – sein Ort lässt sich nicht entfernen.',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get jpegVolleGroesse => 'JPEG – volle Grösse';

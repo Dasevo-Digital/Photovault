@@ -3625,6 +3625,162 @@ abstract class AppTexte {
   /// **'„{name}“ löschen? Die Fotos bleiben in der Bibliothek, nur das Album verschwindet – auch bei den Konten, mit denen es geteilt ist.'**
   String albumLoeschenFrageGeteilt(String name);
 
+  /// No description provided for @albenOrdnerNeu.
+  ///
+  /// In de, this message translates to:
+  /// **'Neuer Ordner'**
+  String get albenOrdnerNeu;
+
+  /// No description provided for @albenOrdnerName.
+  ///
+  /// In de, this message translates to:
+  /// **'Name des Ordners'**
+  String get albenOrdnerName;
+
+  /// No description provided for @albenOrdnerUmbenennen.
+  ///
+  /// In de, this message translates to:
+  /// **'Ordner umbenennen'**
+  String get albenOrdnerUmbenennen;
+
+  /// No description provided for @albenOrdnerAufloesen.
+  ///
+  /// In de, this message translates to:
+  /// **'Ordner auflösen'**
+  String get albenOrdnerAufloesen;
+
+  /// No description provided for @albenOrdnerAufloesenFrage.
+  ///
+  /// In de, this message translates to:
+  /// **'„{name}“ auflösen? Die Alben darin bleiben erhalten und stehen danach oben.'**
+  String albenOrdnerAufloesenFrage(String name);
+
+  /// No description provided for @albenOrdnerAufgeloest.
+  ///
+  /// In de, this message translates to:
+  /// **'Ordner „{name}“ aufgelöst'**
+  String albenOrdnerAufgeloest(String name);
+
+  /// No description provided for @albenOrdnerNachOben.
+  ///
+  /// In de, this message translates to:
+  /// **'Nach oben'**
+  String get albenOrdnerNachOben;
+
+  /// No description provided for @albenOrdnerNachUnten.
+  ///
+  /// In de, this message translates to:
+  /// **'Nach unten'**
+  String get albenOrdnerNachUnten;
+
+  /// No description provided for @albenOrdnerLeer.
+  ///
+  /// In de, this message translates to:
+  /// **'Noch leer – ein Album lange drücken und „In Ordner verschieben“ wählen.'**
+  String get albenOrdnerLeer;
+
+  /// No description provided for @albenOrdnerMenue.
+  ///
+  /// In de, this message translates to:
+  /// **'Ordner „{name}“'**
+  String albenOrdnerMenue(String name);
+
+  /// No description provided for @albumInOrdner.
+  ///
+  /// In de, this message translates to:
+  /// **'In Ordner verschieben'**
+  String get albumInOrdner;
+
+  /// No description provided for @albumOhneOrdner.
+  ///
+  /// In de, this message translates to:
+  /// **'Ohne Ordner'**
+  String get albumOhneOrdner;
+
+  /// No description provided for @albumVerschoben.
+  ///
+  /// In de, this message translates to:
+  /// **'„{album}“ verschoben'**
+  String albumVerschoben(String album);
+
+  /// No description provided for @albumNachVorn.
+  ///
+  /// In de, this message translates to:
+  /// **'Nach vorn'**
+  String get albumNachVorn;
+
+  /// No description provided for @albumNachHinten.
+  ///
+  /// In de, this message translates to:
+  /// **'Nach hinten'**
+  String get albumNachHinten;
+
+  /// No description provided for @albumBeschreibung.
+  ///
+  /// In de, this message translates to:
+  /// **'Beschreibung'**
+  String get albumBeschreibung;
+
+  /// No description provided for @albumBeschreibungBearbeiten.
+  ///
+  /// In de, this message translates to:
+  /// **'Beschreibung bearbeiten'**
+  String get albumBeschreibungBearbeiten;
+
+  /// No description provided for @albumBeschreibungGeaendert.
+  ///
+  /// In de, this message translates to:
+  /// **'Beschreibung geändert'**
+  String get albumBeschreibungGeaendert;
+
+  /// No description provided for @albumSortierung.
+  ///
+  /// In de, this message translates to:
+  /// **'Sortierung'**
+  String get albumSortierung;
+
+  /// No description provided for @albumEigeneReihenfolge.
+  ///
+  /// In de, this message translates to:
+  /// **'Eigene Reihenfolge'**
+  String get albumEigeneReihenfolge;
+
+  /// No description provided for @albumReihenfolgeEigeneHinweis.
+  ///
+  /// In de, this message translates to:
+  /// **'Unter „Anordnen“ lassen sich die Fotos an ihren Platz ziehen.'**
+  String get albumReihenfolgeEigeneHinweis;
+
+  /// No description provided for @albumAnordnen.
+  ///
+  /// In de, this message translates to:
+  /// **'Anordnen'**
+  String get albumAnordnen;
+
+  /// No description provided for @albumAnordnenFertig.
+  ///
+  /// In de, this message translates to:
+  /// **'Fertig'**
+  String get albumAnordnenFertig;
+
+  /// No description provided for @albumAnordnenHinweis.
+  ///
+  /// In de, this message translates to:
+  /// **'Ein Foto lange drücken oder am Griff ziehen. Die Reihenfolge gilt für dieses Album auf allen Geräten und im Browser.'**
+  String get albumAnordnenHinweis;
+
+  /// No description provided for @albumAnordnenGriff.
+  ///
+  /// In de, this message translates to:
+  /// **'Ziehen zum Verschieben'**
+  String get albumAnordnenGriff;
+
+  /// No description provided for @albumReihenfolgeGeaendert.
+  ///
+  /// In de, this message translates to:
+  /// **'Reihenfolge geändert'**
+  String get albumReihenfolgeGeaendert;
+
   /// No description provided for @spurTitel.
   ///
   /// In de, this message translates to:
@@ -4764,6 +4920,24 @@ abstract class AppTexte {
   /// In de, this message translates to:
   /// **'Die Datei, wie sie aufgenommen wurde – auch RAW und Video.'**
   String get teilenOriginalHinweis;
+
+  /// No description provided for @teilenPrivatzone.
+  ///
+  /// In de, this message translates to:
+  /// **'Aus einer Privatzone ohne Ort.'**
+  String get teilenPrivatzone;
+
+  /// No description provided for @teilenPrivatzoneVideo.
+  ///
+  /// In de, this message translates to:
+  /// **'Dieses Video liegt in einer Privatzone. Sein Ort lässt sich nicht entfernen, darum wird es nicht geteilt.'**
+  String get teilenPrivatzoneVideo;
+
+  /// No description provided for @teilenPrivatzoneAusgelassen.
+  ///
+  /// In de, this message translates to:
+  /// **'{n, plural, =1{1 Video aus einer Privatzone bleibt aussen vor – sein Ort lässt sich nicht entfernen.} other{{n} Videos aus einer Privatzone bleiben aussen vor – ihr Ort lässt sich nicht entfernen.}}'**
+  String teilenPrivatzoneAusgelassen(int n);
 
   /// No description provided for @jpegVolleGroesse.
   ///

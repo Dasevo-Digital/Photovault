@@ -24,6 +24,7 @@ import 'gesichter.dart';
 import 'gesichtsebene.dart';
 import 'loeschen.dart';
 import 'videospieler.dart';
+import 'weitergabe.dart';
 
 /// Der Weg in den Betrachter: durchsichtig, damit beim Wischen nach unten
 /// das Raster dahinter erscheint, und mit einer Blende statt eines Schubs
@@ -202,11 +203,24 @@ class _BetrachterState extends State<Betrachter> {
     final bote = ScaffoldMessenger.of(context);
     final a = await _lade(_aktuell);
     if (a == null) return;
+    // Aus einer Privatzone ohne Ort (#542, siehe [Weitergabe]); ein Video
+    // von dort bleibt hier.
+    final weitergabe = Weitergabe(widget.sitzung);
+    final privat = await weitergabe.inPrivatzone(a);
+    if (privat && a.type != 'IMAGE') {
+      bote.showSnackBar(SnackBar(content: Text(t.teilenPrivatzoneVideo)));
+      return;
+    }
     // Ein Foto: Original oder als JPEG – wie „Herunterladen“ im Browser
     // (#210). Ein Video geht gleich als Original.
     if (a.type != 'VIDEO') {
       if (!mounted) return;
-      final art = await frageTeilart(context, mitFotos: true, mitVideos: false);
+      final art = await frageTeilart(
+        context,
+        mitFotos: true,
+        mitVideos: false,
+        privatzone: privat,
+      );
       if (art == null) return;
       if (!art.original) {
         bote.showSnackBar(SnackBar(content: Text(t.teilenWandelt)));
@@ -225,14 +239,13 @@ class _BetrachterState extends State<Betrachter> {
     }
     bote.showSnackBar(SnackBar(content: Text(t.betrachterLaedtOriginal)));
     try {
-      final datei = await widget.sitzung.paths.bereit(a.relativePath);
+      final w = await weitergabe.datei(a);
       bote.hideCurrentSnackBar();
-      await SharePlus.instance.share(
-        ShareParams(
-          files: [XFile(datei.path)],
-          fileNameOverrides: [a.originalFileName],
-        ),
-      );
+      await teileDateien([XFile(w.datei.path)], [w.name]);
+    } on OrtNichtEntfernbar {
+      bote
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(t.teilenPrivatzoneVideo)));
     } catch (_) {
       bote
         ..hideCurrentSnackBar()

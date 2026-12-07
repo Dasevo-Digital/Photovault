@@ -7,6 +7,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../l10n/app_localizations.dart';
 import '../sitzung.dart';
+import 'weitergabe.dart' show teileDateien;
 
 /// Die Grössen, in denen ein Foto als JPEG geteilt werden kann – wie im
 /// Browser (web/app.js, `JPEG_GROESSEN`, #210). `0` ist die volle Grösse.
@@ -18,11 +19,13 @@ typedef Teilart = ({bool original, int kante});
 
 /// Fragt wie der Browser beim Herunterladen: Original oder JPEG in einer
 /// der vier Grössen. Ohne Fotos ([mitFotos]) stehen die JPEG-Zeilen
-/// ausgegraut da.
+/// ausgegraut da. Mit [privatzone] sagt „Original“, dass es aus einer
+/// Privatzone ohne Ort hinausgeht (#542, siehe `Weitergabe`).
 Future<Teilart?> frageTeilart(
   BuildContext context, {
   required bool mitFotos,
   required bool mitVideos,
+  bool privatzone = false,
 }) {
   final t = AppTexte.of(context);
   String groesse(int kante) =>
@@ -41,7 +44,12 @@ Future<Teilart?> frageTeilart(
             ListTile(
               leading: const Icon(Icons.insert_drive_file_outlined),
               title: Text(t.teilenOriginal),
-              subtitle: Text(t.teilenOriginalHinweis),
+              subtitle: Text(
+                [
+                  t.teilenOriginalHinweis,
+                  if (privatzone) t.teilenPrivatzone,
+                ].join(' '),
+              ),
               onTap: () => Navigator.pop(context, (original: true, kante: 0)),
             ),
             for (final kante in jpegKanten)
@@ -69,6 +77,12 @@ Future<Teilart?> frageTeilart(
 
 /// Woran die Ordner der JPEG-Kopien zu erkennen sind.
 const _jpegOrdner = 'pv_jpeg_';
+
+/// Ein neuer Ordner für Kopien zum Teilen – JPEGs und Fotos ohne Ort aus
+/// einer Privatzone (#542). [raeumeJpegKopienAuf] räumt ihn beim nächsten
+/// Start oder Abmelden weg.
+Future<Directory> neuerTeilordner() =>
+    Directory.systemTemp.createTemp(_jpegOrdner);
 
 /// Löscht die JPEG-Kopien früherer Teilvorgänge (#437) – beim Start und
 /// beim Abmelden. Gleich nach dem Teilen geht es nicht: Die empfangende
@@ -98,7 +112,7 @@ Future<void> teileAlsJpeg(
 ) async {
   final verbindung = sitzung.abgleich?.verbindung;
   if (verbindung == null) throw KeineVerbindung('ohne Server');
-  final ordner = await Directory.systemTemp.createTemp(_jpegOrdner);
+  final ordner = await neuerTeilordner();
   final dateien = <XFile>[];
   final namen = <String>[];
   for (final a in aufnahmen) {
@@ -113,7 +127,5 @@ Future<void> teileAlsJpeg(
     namen.add('${p.basenameWithoutExtension(a.name)}.jpg');
   }
   if (dateien.isEmpty) return;
-  await SharePlus.instance.share(
-    ShareParams(files: dateien, fileNameOverrides: namen),
-  );
+  await teileDateien(dateien, namen);
 }

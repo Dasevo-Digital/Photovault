@@ -23,6 +23,7 @@ import 'ort_waehlen.dart';
 import 'varianten.dart';
 import 'vergleich.dart';
 import 'freigaben.dart';
+import 'weitergabe.dart';
 
 /// Das Blatt unter einem Raster, sobald etwas ausgewählt ist (Issue
 /// #128), aufgebaut wie in Immich: oben wie viele, darunter die Aktionen
@@ -34,17 +35,16 @@ class Auswahlleiste extends StatefulWidget {
   @visibleForTesting
   static Geraeteablage ablage = const Geraeteablage();
 
-  /// Wie geteilt wird – in Tests eine Attrappe.
+  /// Wie geteilt wird – in Tests eine Attrappe. Derselbe Weg wie im
+  /// Betrachter ([teileDateien]).
   @visibleForTesting
-  static Future<void> Function(List<XFile> dateien, List<String> namen) teilen =
-      _teileUeberDasSystem;
+  static Future<void> Function(List<XFile> dateien, List<String> namen)
+  get teilen => teileDateien;
 
-  static Future<void> _teileUeberDasSystem(
-    List<XFile> dateien,
-    List<String> namen,
-  ) => SharePlus.instance.share(
-    ShareParams(files: dateien, fileNameOverrides: namen),
-  );
+  @visibleForTesting
+  static set teilen(
+    Future<void> Function(List<XFile> dateien, List<String> namen) wie,
+  ) => teileDateien = wie;
 
   const Auswahlleiste({
     super.key,
@@ -215,11 +215,17 @@ class _AuswahlleisteState extends State<Auswahlleiste> {
   Future<void> _teile(BuildContext context) async {
     final t = AppTexte.of(context);
     final bote = ScaffoldMessenger.of(context);
+    // Was in einer Privatzone liegt, geht ohne Ort hinaus (#542) – das
+    // Blatt sagt es vorher.
+    final weitergabe = Weitergabe(sitzung);
+    final privat = await weitergabe.zaehle(_ids);
+    if (!context.mounted) return;
     // Original oder als JPEG – wie „Herunterladen“ im Browser (#210).
     final art = await frageTeilart(
       context,
       mitFotos: zeilen.any((z) => z.type != 'VIDEO'),
       mitVideos: zeilen.any((z) => z.type == 'VIDEO'),
+      privatzone: privat > 0,
     );
     if (art == null) return;
     if (!art.original) {
@@ -239,30 +245,33 @@ class _AuswahlleisteState extends State<Auswahlleiste> {
       return;
     }
     // Mit Fortschritt und Abbrechen; was nicht lädt, fehlt nur selbst
-    // (#540). „Bisherige teilen“ teilt, was schon da ist.
+    // (#540). „Bisherige teilen“ teilt, was schon da ist. Aus einer
+    // Privatzone ohne Ort, Videos von dort bleiben liegen (#542).
     if (!context.mounted) return;
     final l = await ladeOriginale(
       context,
       sitzung,
       zeilen,
       bisherige: t.originaleBisherigeTeilen,
+      weitergabe: weitergabe,
     );
     if (l == null) return;
-    if (l.geladen.isEmpty) {
-      bote.showSnackBar(SnackBar(content: Text(t.betrachterNichtGeladen)));
-      return;
+    final hinweis = [
+      if (l.geladen.isEmpty && l.ausgelassen == 0)
+        t.betrachterNichtGeladen
+      else if (l.geladen.isNotEmpty &&
+          l.geladen.length + l.ausgelassen < zeilen.length)
+        t.originaleNurTeils(l.geladen.length, zeilen.length),
+      if (l.ausgelassen > 0) t.teilenPrivatzoneAusgelassen(l.ausgelassen),
+    ];
+    if (hinweis.isNotEmpty) {
+      bote.showSnackBar(SnackBar(content: Text(hinweis.join(' '))));
     }
-    if (l.geladen.length < zeilen.length) {
-      bote.showSnackBar(
-        SnackBar(
-          content: Text(t.originaleNurTeils(l.geladen.length, zeilen.length)),
-        ),
-      );
-    }
+    if (l.geladen.isEmpty) return;
     try {
-      await Auswahlleiste.teilen(
-        [for (final (_, f) in l.geladen) XFile(f.path)],
-        [for (final (z, _) in l.geladen) z.originalFileName],
+      await teileDateien(
+        [for (final (_, f, _) in l.geladen) XFile(f.path)],
+        [for (final (_, _, name) in l.geladen) name],
       );
       aufheben();
     } on Object catch (f) {
@@ -302,6 +311,10 @@ class _AuswahlleisteState extends State<Auswahlleiste> {
   /// (von hier gesichert oder schon einmal „Aufs Gerät“), nicht noch
   /// einmal. Vorher legte ein zweiter Versuch nach einem Fehler die ersten
   /// doppelt an.
+  ///
+  /// Immer die Originale, auch aus einer Privatzone (#542): Die
+  /// Fotomediathek ist die eigene Ablage des Nutzers, kein Weitergeben –
+  /// dorthin sichert das Telefon ohnehin, und von dort kommen die Fotos.
   Future<void> _aufsTelefon(BuildContext context) async {
     final t = AppTexte.of(context);
     final bote = ScaffoldMessenger.of(context);
@@ -325,7 +338,11 @@ class _AuswahlleisteState extends State<Auswahlleiste> {
     ];
     if (!context.mounted) return;
     final l = offen.isEmpty
-        ? (geladen: const <(Rasterzeile, File)>[], fehlgeschlagen: 0)
+        ? (
+            geladen: const <(Rasterzeile, File, String)>[],
+            fehlgeschlagen: 0,
+            ausgelassen: 0,
+          )
         : await ladeOriginale(
             context,
             sitzung,
