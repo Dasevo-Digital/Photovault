@@ -12,12 +12,22 @@ import '../services/storage_paths.dart';
 /// Sucht Messenger-Kopien und legt sie unter ihr Original (#513). Gibt
 /// zurück, wie viele Kopien dazukamen.
 ///
-/// Ohne [nur] über die ganze Bibliothek: beim Einschalten und beim Öffnen.
+/// Ohne [nur] beim Öffnen und nach dem Einschalten: für alles, was seit
+/// dem Beginn des letzten solchen Laufs dazukam oder eine neue
+/// Bildeinbettung bekam ([Kopienstapel.neuFuerKopien]). Über die ganze
+/// Bibliothek nur, wenn es diesen Stand nicht gibt – beim ersten Mal und
+/// nach dem Umlegen des Schalters ([FormateStapelnSetzen]). Bis #536 lief
+/// bei jedem Öffnen der volle Vergleich, an 6000 möglichen Kopien und
+/// 40 000 Originalen 34,5 s Rechenzeit, auch wenn nichts dazugekommen war.
+///
 /// Mit [nur] für die Aufnahmen, die gerade eine Bildeinbettung bekommen
-/// haben ([EinbettungsAbfragen.nimmNeueEinbettungen]) – in beide
-/// Richtungen, denn die Kopie kann vor ihrem Original ankommen: Eine neue
-/// Kopie sucht unter allen Originalen, ein neues Original unter allen
-/// Kopien.
+/// haben ([EinbettungsAbfragen.nimmNeueEinbettungen]). Diese Liste lebt
+/// nur im Speicher; was mit dem Beenden verloren geht, holt der nächste
+/// Lauf ohne [nur] nach.
+///
+/// Neues prüft in beide Richtungen, denn die Kopie kann vor ihrem Original
+/// ankommen: Eine neue Kopie sucht unter allen Originalen, ein neues
+/// Original unter allen Kopien.
 ///
 /// Nur wer die Bilddateien hat, stapelt: Im verbundenen Betrieb tut es der
 /// Server, und die Kopie des Geräts erfährt es über den Abgleich.
@@ -28,11 +38,44 @@ Future<int> stapleMessengerKopien(
   Set<String>? nur,
 }) async {
   if (db.umleitung != null || !await db.formateStapeln()) return 0;
+  if (nur != null) return _staple(db, pfade, nur);
+  final beginn = DateTime.now();
+  final lauf = await db.beginneKopienlauf();
+  final stand = lauf.stand;
+  // Ein Stand in der Zukunft heisst, die Uhr ging zurück: dann alles.
+  final neu = stand == null || stand.isAfter(beginn)
+      ? null
+      : await db.neuFuerKopien(stand);
+  final n = await _staple(db, pfade, neu);
+  await db.beendeKopienlauf(lauf.marke, beginn);
+  return n;
+}
+
+/// [stapleMessengerKopien] für [nur] oder, ohne, für die ganze Bibliothek.
+Future<int> _staple(
+  AppDatabase db,
+  StoragePaths pfade,
+  Set<String>? nur,
+) async {
   if (nur != null && nur.isEmpty) return 0;
   final kandidaten = await db.kopiekandidaten();
   if (kandidaten.isEmpty) return 0;
   final originale = await db.kopieoriginale();
   if (originale.isEmpty) return 0;
+  final neueKopien = nur == null
+      ? kandidaten
+      : [
+          for (final k in kandidaten)
+            if (nur.contains(k.id)) k,
+        ];
+  final neueOriginale = [
+    if (nur != null)
+      for (final o in originale)
+        if (nur.contains(o.id)) o,
+  ];
+  // Erst jetzt alle Einbettungen: Ist nichts Neues darunter, braucht es
+  // sie nicht.
+  if (neueKopien.isEmpty && neueOriginale.isEmpty) return 0;
   final einbettungen = await db.einbettungenImSpeicher();
 
   List<Kopiebild> mitVektor(
@@ -44,17 +87,20 @@ Future<int> stapleMessengerKopien(
   ];
 
   final suchen = <Kopiesuche>[];
-  if (nur == null) {
-    suchen.add(Kopiesuche(mitVektor(kandidaten), mitVektor(originale)));
-  } else {
-    final neueKopien = mitVektor(kandidaten.where((k) => nur.contains(k.id)));
-    final neueOriginale = mitVektor(originale.where((o) => nur.contains(o.id)));
-    if (neueKopien.isNotEmpty) {
-      suchen.add(Kopiesuche(neueKopien, mitVektor(originale)));
-    }
-    if (neueOriginale.isNotEmpty) {
-      suchen.add(Kopiesuche(mitVektor(kandidaten), neueOriginale));
-    }
+  if (neueKopien.isNotEmpty) {
+    suchen.add(Kopiesuche(mitVektor(neueKopien), mitVektor(originale)));
+  }
+  if (neueOriginale.isNotEmpty) {
+    // Die neuen Kopien haben eben alle Originale gesehen. Sind auch alle
+    // Originale neu, etwa nach dem Neuberechnen der Einbettungen, brächte
+    // ein zweiter Blick nur dieselben Paare noch einmal.
+    final kopien = neueOriginale.length < originale.length
+        ? kandidaten
+        : [
+            for (final k in kandidaten)
+              if (!nur!.contains(k.id)) k,
+          ];
+    suchen.add(Kopiesuche(mitVektor(kopien), mitVektor(neueOriginale)));
   }
   final vorschlaege =
       <String, List<({String original, double aehnlichkeit})>>{};

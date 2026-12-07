@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:drift/native.dart';
@@ -170,22 +171,30 @@ class Bibliothek {
       vergabe,
     );
     // Messenger-Kopien (#513) aus demselben Grund, aber nebenher: Sie
-    // brauchen die Bildeinbettungen aller Fotos und ihre Miniaturen, und
-    // der Server soll gleich antworten.
+    // brauchen Bildeinbettungen und Miniaturen, und der Server soll gleich
+    // antworten. Geprüft wird nur, was seit dem letzten Lauf dazukam (#536).
     if (await db.formateStapeln()) bibliothek._stapleKopienNebenher();
     return bibliothek;
   }
 
-  /// Sucht Messenger-Kopien in der ganzen Bibliothek und stapelt sie
-  /// ([stapleMessengerKopien]), ohne darauf zu warten. Läufe kommen
+  /// Sucht Messenger-Kopien und stapelt sie ([stapleMessengerKopien]),
+  /// ohne darauf zu warten: was seit dem letzten Lauf dazukam, nach dem
+  /// Umlegen des Schalters in der ganzen Bibliothek. Läufe kommen
   /// nacheinander, und [schliesse] wartet auf den laufenden.
   ///
   /// Ohne vorherigen Lauf beginnt er sofort, nicht erst in einer späteren
   /// Runde: Sonst setzte ein gleich folgendes [schliesse] erst
   /// [wirdGeschlossen], und der Lauf fiele still aus.
+  ///
+  /// Er läuft in der Zone, in der die Bibliothek geöffnet wurde, nicht in
+  /// der des Befehls, der ihn anstösst: Befehle eines Geräts kommen im
+  /// Stapel, jeder in einer Transaktion (`Abgleichsapi.befehle`), und drift
+  /// schickt jede Abfrage aus deren Zone in diese Transaktion. Der Lauf
+  /// schrieb so in eine längst abgeschlossene Transaktion, und die Kopien
+  /// blieben trotz „gestapelt“ im Protokoll einzeln (#536).
   void _stapleKopienNebenher() {
     final vorher = _kopienlauf;
-    _kopienlauf = () async {
+    _kopienlauf = _zone.run(() async {
       if (vorher != null) await vorher;
       if (wirdGeschlossen) return;
       try {
@@ -193,8 +202,12 @@ class Bibliothek {
       } on Object catch (e) {
         if (!wirdGeschlossen) stderr.writeln('Messenger-Kopien: $e');
       }
-    }();
+    });
   }
+
+  /// Die Zone, in der die Bibliothek geöffnet wurde – ausserhalb jeder
+  /// Transaktion (siehe [_stapleKopienNebenher]).
+  final Zone _zone = Zone.current;
 
   Future<void>? _kopienlauf;
 

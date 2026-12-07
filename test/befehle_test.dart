@@ -1391,6 +1391,11 @@ const _einordnung = <String, _Art>{
   // Auswertung, das Auflösen gehört zum Befehl FormateStapelnSetzen.
   'stapleKopien': _Art.ergebnis,
   'loeseKopienstapelAuf': _Art.befehl,
+  // Wie weit die Läufe über die Messenger-Kopien sind (#536): in
+  // aufgabenlaeufe, gilt nur auf diesem Rechner.
+  'beginneKopienlauf': _Art.lokal,
+  'beendeKopienlauf': _Art.lokal,
+  'vergissKopienlauf': _Art.lokal,
   'setzeUebersetzeSucheUndTags': _Art.befehl,
   'setzeUebersetzeBeschreibungen': _Art.befehl,
   // Gesperrter Ordner: Inhalte werden auf dem Gerät verschlüsselt

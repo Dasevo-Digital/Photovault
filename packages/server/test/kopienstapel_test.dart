@@ -3,8 +3,10 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:drift/drift.dart' show Value;
+import 'package:drift/native.dart';
 import 'package:image/image.dart' as img;
 import 'package:kern/db/database.dart';
+import 'package:path/path.dart' as p;
 import 'package:photo_vault_server/photo_vault_server.dart';
 import 'package:test/test.dart';
 
@@ -99,6 +101,58 @@ void main() {
     expect(await stapelVon('jpg'), isNull, reason: 'Öffnen ohne Kopie davor');
     // Das Öffnen in stapelVon hat gestapelt; das nächste sieht es.
     expect(istKopienstapel(await stapelVon('jpg')), isTrue);
+  });
+
+  /// Der Stapel von [id], ohne die Bibliothek zu öffnen – also ohne den
+  /// Lauf, den das Öffnen anstösst.
+  Future<String?> stapelDirekt(String id) async {
+    final db = AppDatabase(
+      NativeDatabase(File(p.join(ordner.path, 'library.sqlite'))),
+    );
+    try {
+      return (await db.assetById(id))!.stackId;
+    } finally {
+      await db.close();
+    }
+  }
+
+  test('auch, wenn der Befehl im Stapel eines Geräts kommt', () async {
+    final b = await Bibliothek.oeffne(ordner);
+    await legePaar(b);
+    // Wie Abgleichsapi.befehle: jeder Befehl eines Stapels in einer eigenen
+    // Transaktion. Der Lauf schrieb vorher in diese, als sie schon
+    // abgeschlossen war, und die Kopie blieb einzeln.
+    await b.db.transaction(
+      () => b.db.transaction(
+        () => b.db.fuehreAus(const FormateStapelnSetzen(true)),
+        requireNew: true,
+      ),
+    );
+    await b.schliesse();
+    expect(istKopienstapel(await stapelDirekt('jpg')), isTrue);
+  });
+
+  test('beim Öffnen prüft er nur, was seit dem letzten Lauf dazukam; nach '
+      'dem Umlegen wieder alles (#536)', () async {
+    // Eingeschaltet in der leeren Bibliothek: Der Lauf danach setzt den
+    // Stand.
+    final erst = await Bibliothek.oeffne(ordner);
+    await erst.db.fuehreAus(const FormateStapelnSetzen(true));
+    await erst.schliesse();
+
+    // Ein Paar mit Import und Einbettung von vorher: nicht neu.
+    final zweit = await Bibliothek.oeffne(ordner);
+    await legePaar(zweit);
+    await zweit.schliesse();
+    final dritt = await Bibliothek.oeffne(ordner);
+    await dritt.schliesse();
+    expect(await stapelDirekt('jpg'), isNull, reason: 'nichts Neues');
+
+    final viert = await Bibliothek.oeffne(ordner);
+    await viert.db.fuehreAus(const FormateStapelnSetzen(false));
+    await viert.db.fuehreAus(const FormateStapelnSetzen(true));
+    await viert.schliesse();
+    expect(istKopienstapel(await stapelDirekt('jpg')), isTrue);
   });
 
   test('ausgeschaltet bleibt die Kopie einzeln', () async {

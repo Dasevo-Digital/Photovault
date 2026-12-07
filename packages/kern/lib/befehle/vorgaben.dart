@@ -346,6 +346,10 @@ final class FormateStapelnSetzen extends Befehl<void> {
 
   @override
   Future<void> anwenden(AppDatabase db) => db.transaction(() async {
+    // Umgelegt prüft der nächste Lauf über die Messenger-Kopien wieder die
+    // ganze Bibliothek, sonst nur Neues (#536): Ausschalten löst ihre
+    // Stapel auf, und wer wieder einschaltet, will den Stand von vorher.
+    if (await db.formateStapeln() != an) await db.vergissKopienlauf();
     await db.setzeFormateStapeln(an);
     if (db.umleitung != null) return;
     if (an) {

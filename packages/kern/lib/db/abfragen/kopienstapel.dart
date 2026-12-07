@@ -89,7 +89,103 @@ bool kopieMassePassen(
   return (verhaeltnis - 1).abs() <= kopieSeitenSpielraum;
 }
 
+/// Unter diesem Schlüssel steht in [Aufgabenlaeufe], ab wann der nächste
+/// Lauf über die Messenger-Kopien nur noch Neues prüfen muss
+/// ([Kopienstapel.kopienlaufStand], #536). [Aufgabenlaeufe] gleicht nicht
+/// ab: Rechner und Server führen ihren Stand jeder für sich.
+const kopienlaufSchluessel = 'kopienstapel';
+
+/// Jeder laufende Lauf hinterlegt eine Marke unter diesem Präfix
+/// ([Kopienstapel.beginneKopienlauf]). Das Umlegen des Schalters räumt sie
+/// weg, und ein Lauf ohne Marke setzt am Ende keinen Stand.
+const _kopienlaufMarke = 'kopienstapel-lauf:';
+
+/// So viel früher als sein Beginn gilt ein Lauf als Stand: Was eine
+/// andere Verbindung kurz vorher geschrieben, aber noch nicht abgeschlossen
+/// hatte, sah er nicht, und die Datenbank führt die Zeit nur auf die
+/// Sekunde genau.
+const _kopienlaufVorlauf = Duration(minutes: 1);
+
 extension Kopienstapel on AppDatabase {
+  /// Ab wann der nächste Lauf über die Messenger-Kopien nur noch prüfen
+  /// muss, was danach dazukam ([neuFuerKopien]); `null`, wenn er die ganze
+  /// Bibliothek prüfen muss – beim ersten Mal und nach dem Umlegen des
+  /// Schalters ([vergissKopienlauf]).
+  Future<DateTime?> kopienlaufStand() => aufgabeFertigAm(kopienlaufSchluessel);
+
+  /// Beginnt einen Lauf über die Messenger-Kopien: hinterlegt seine Marke
+  /// und gibt den [kopienlaufStand] zurück. Marken, die ein abgebrochener
+  /// Lauf liegen liess, räumt der nächste nach einem Tag weg.
+  Future<({DateTime? stand, String marke})> beginneKopienlauf() =>
+      transaction(() async {
+        final gestern = DateTime.now().subtract(const Duration(days: 1));
+        await (delete(aufgabenlaeufe)..where(
+              (t) =>
+                  t.schluessel.like('$_kopienlaufMarke%') &
+                  t.fertigAm.isSmallerThanValue(gestern),
+            ))
+            .go();
+        final marke = '$_kopienlaufMarke${const Uuid().v4()}';
+        await merkeAufgabenlauf(marke);
+        return (stand: await kopienlaufStand(), marke: marke);
+      });
+
+  /// Beendet den Lauf mit [marke], der um [beginn] anfing: Er hat alles
+  /// geprüft, was bis dahin da war. Der Stand ist deshalb sein Beginn,
+  /// nicht sein Ende – was während des Laufs eine Einbettung bekam, hat er
+  /// womöglich nicht gesehen.
+  ///
+  /// Ist die Marke weg, hat jemand den Schalter umgelegt, während der Lauf
+  /// unterwegs war ([vergissKopienlauf]). Er sah die Bibliothek dann vor dem
+  /// Auflösen der Stapel, und der nächste muss wieder alles prüfen.
+  Future<void> beendeKopienlauf(String marke, DateTime beginn) =>
+      transaction(() async {
+        final hatteMarke = await (delete(
+          aufgabenlaeufe,
+        )..where((t) => t.schluessel.equals(marke))).go();
+        if (hatteMarke == 0) return;
+        await into(aufgabenlaeufe).insertOnConflictUpdate(
+          AufgabenlaeufeCompanion.insert(
+            schluessel: kopienlaufSchluessel,
+            fertigAm: beginn.subtract(_kopienlaufVorlauf),
+          ),
+        );
+      });
+
+  /// Der Schalter für die Formatstapel ist umgelegt: Der nächste Lauf über
+  /// die Messenger-Kopien prüft wieder die ganze Bibliothek, und einer, der
+  /// schon unterwegs ist, setzt keinen Stand mehr.
+  Future<void> vergissKopienlauf() =>
+      (delete(aufgabenlaeufe)..where(
+            (t) =>
+                t.schluessel.equals(kopienlaufSchluessel) |
+                t.schluessel.like('$_kopienlaufMarke%'),
+          ))
+          .go();
+
+  /// Die Bilder mit Einbettung, die seit [stand] in die Bibliothek kamen
+  /// oder eine neue Einbettung bekamen – das, was ein Lauf über die
+  /// Messenger-Kopien seitdem noch nicht gesehen hat.
+  ///
+  /// Die neue Einbettung steht als Herkunft der Art `clip` in
+  /// [Ergebnisherkunft] (siehe `Ergebnisart.clip`), gleich, wer sie
+  /// gerechnet hat: dieser Rechner, der Server oder ein Rechner für den
+  /// Server. Ihre Zeit ist die Uhr dessen, der sie in diese Datenbank
+  /// schrieb, wie der Stand. Mit „ab“ statt „nach“, weil beide nur auf die
+  /// Sekunde genau sind.
+  Future<Set<String>> neuFuerKopien(DateTime stand) async {
+    final zeilen = await customSelect(
+      'SELECT id FROM ('
+      "SELECT asset_id AS id FROM ergebnisherkunft WHERE art = 'clip' "
+      'AND zeit >= ?1 '
+      'UNION SELECT id FROM assets WHERE imported_at >= ?1'
+      ') WHERE id IN (SELECT asset_id FROM image_embeddings)',
+      variables: [Variable.withDateTime(stand)],
+      readsFrom: {ergebnisherkunft, assets, imageEmbeddings},
+    ).get();
+    return {for (final z in zeilen) z.read<String>('id')};
+  }
+
   /// Kennung und Masse aller möglichen Kopien, die noch in keinem Stapel
   /// liegen und nicht von Hand ausgenommen sind ([kopieausnahme]).
   Future<List<({String id, int breite, int hoehe})>> kopiekandidaten() async {
