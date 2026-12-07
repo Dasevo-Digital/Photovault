@@ -340,20 +340,20 @@ function zeigeCodes(codes) {
   return new Promise((fertig) => d.addEventListener('close', fertig, { once: true }));
 }
 
+// Der Text von [knoten] in die Zwischenablage. Über http im Heimnetz gibt
+// es navigator.clipboard nicht – dann über die Markierung.
+async function kopiereText(knoten) {
+  try { await navigator.clipboard.writeText(knoten.textContent); return true; } catch (_) { /* weiter unten */ }
+  const r = document.createRange();
+  r.selectNodeContents(knoten);
+  const s = getSelection();
+  s.removeAllRanges();
+  s.addRange(r);
+  try { return document.execCommand('copy'); } catch (_) { return false; }
+}
+
 $('codes-kopieren').addEventListener('click', async () => {
-  const text = $('codes-liste').textContent;
-  let ok = false;
-  // Über http im Heimnetz gibt es navigator.clipboard nicht – dann über die
-  // Markierung.
-  try { await navigator.clipboard.writeText(text); ok = true; } catch (_) { /* weiter unten */ }
-  if (!ok) {
-    const r = document.createRange();
-    r.selectNodeContents($('codes-liste'));
-    const s = getSelection();
-    s.removeAllRanges();
-    s.addRange(r);
-    try { ok = document.execCommand('copy'); } catch (_) { ok = false; }
-  }
+  const ok = await kopiereText($('codes-liste'));
   $('codes-meldung').textContent = ok ? t('Kopiert.') : t('Bitte markieren und mit Strg+C bzw. ⌘C kopieren.');
 });
 
@@ -4299,6 +4299,7 @@ async function zeigeKonto() {
   zeigeBeitraege().catch(() => {});
   zeigeOidc(k).catch(() => {});
   zeigePasskeys().catch((x) => { $('passkey-meldung').textContent = x.message; });
+  zeigeSchluessel().catch((x) => { $('schluessel-meldung').textContent = x.message; });
   const g = await api('/api/v1/geraete');
   const ul = $('geraete');
   ul.replaceChildren();
@@ -4317,6 +4318,130 @@ async function zeigeKonto() {
     ul.append(li);
   }
 }
+
+// --- API-Schlüssel (#542) --------------------------------------------------------
+//
+// Für Skripte, Home Assistant und Bilderrahmen: nur mit den Rechten, die er
+// hier bekommt. Der Schlüssel selbst steht genau einmal da, gleich nach dem
+// Anlegen; der Server kennt nur seinen Hash.
+
+let schluesselAlben = [];
+
+function schluesselBeschreibung(s, namen) {
+  const rechte = [];
+  if (s.lesen) rechte.push(t('lesen'));
+  if (s.rahmen) rechte.push(t('Bilderrahmen'));
+  if (s.hochladen) rechte.push(t('hochladen in „{album}“', { album: namen.get(s.hochladen) ?? '?' }));
+  const teile = [s.name, rechte.join(', ')];
+  if (s.alben) teile.push(s.alben.map((id) => namen.get(id) ?? '?').join(', '));
+  teile.push(s.abgelaufen ? t('abgelaufen') : s.ablauf ? t('bis {datum}', { datum: datumZeit.format(new Date(s.ablauf)) }) : t('unbegrenzt'));
+  teile.push(s.zuletzt ? t('zuletzt {datum}', { datum: datumZeit.format(new Date(s.zuletzt)) }) : t('noch nie benutzt'));
+  if (s.adresse) teile.push(s.adresse);
+  return teile.join(' · ');
+}
+
+async function zeigeSchluessel() {
+  const [d, a] = await Promise.all([api('/api/v1/konto/schluessel'), api('/api/v1/alben')]);
+  schluesselAlben = a.alben;
+  const namen = new Map(a.alben.map((x) => [x.id, x.name]));
+  const ul = $('schluessel-liste');
+  ul.replaceChildren();
+  if (!d.schluessel.length) ul.append(el('li', 'leise', t('Noch keiner.')));
+  for (const s of d.schluessel) {
+    const li = el('li');
+    li.append(el('span', null, schluesselBeschreibung(s, namen)));
+    const b = el('button', null, t('Widerrufen'));
+    b.type = 'button';
+    b.addEventListener('click', async () => {
+      if (!confirm(t('Den Schlüssel „{name}“ widerrufen? Was ihn benutzt, kommt danach nicht mehr herein.', { name: s.name }))) return;
+      try { await api(`/api/v1/konto/schluessel/${encodeURIComponent(s.id)}`, { methode: 'DELETE' }); await zeigeSchluessel(); } catch (y) { $('schluessel-meldung').textContent = y.message; }
+    });
+    li.append(b);
+    ul.append(li);
+  }
+}
+
+// Was gerade gilt: Alben zur Auswahl nur, wenn der Schlüssel etwas sieht;
+// das Album zum Hochladen nur mit dem Haken.
+function schluesselFelder() {
+  const f = $('form-schluessel').elements;
+  const sieht = f.lesen.checked || f.rahmen.checked;
+  f.bereich.disabled = !sieht;
+  $('schluessel-alben').hidden = !sieht || f.bereich.value !== 'alben';
+  f.hochladen.disabled = !schluesselAlben.length;
+  f.hochladenAlbum.disabled = !f.hochladen.checked;
+}
+
+$('schluessel-anlegen').addEventListener('click', async () => {
+  $('schluessel-meldung').textContent = '';
+  try { schluesselAlben = (await api('/api/v1/alben')).alben; } catch (x) { $('schluessel-meldung').textContent = x.message; return; }
+  const form = $('form-schluessel');
+  form.reset();
+  form.elements.hochladenAlbum.replaceChildren(...schluesselAlben.map((a) => {
+    const o = el('option', null, a.name);
+    o.value = a.id;
+    return o;
+  }));
+  $('schluessel-alben').replaceChildren(...schluesselAlben.map((a) => {
+    const l = el('label', 'haken');
+    const c = el('input');
+    c.type = 'checkbox';
+    c.value = a.id;
+    l.append(c, a.name);
+    return l;
+  }));
+  $('schluessel-angaben').hidden = false;
+  $('schluessel-fertig').hidden = true;
+  $('schluessel-fehler').textContent = '';
+  $('schluessel-kopiert').textContent = '';
+  $('schluessel-kopieren').hidden = true;
+  $('schluessel-los').hidden = false;
+  $('schluessel-schliessen').textContent = t('Abbrechen');
+  schluesselFelder();
+  $('schluessel-dialog').showModal();
+});
+
+$('form-schluessel').addEventListener('change', schluesselFelder);
+
+$('form-schluessel').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!$('schluessel-fertig').hidden) return;
+  const f = e.target.elements;
+  const tage = Number(f.tage.value);
+  $('schluessel-fehler').textContent = '';
+  try {
+    const d = await api('/api/v1/konto/schluessel', {
+      methode: 'POST',
+      json: {
+        name: f.name.value.trim(),
+        lesen: f.lesen.checked,
+        rahmen: f.rahmen.checked,
+        hochladen: f.hochladen.checked ? f.hochladenAlbum.value : null,
+        alben: f.bereich.value === 'alben' ? [...$('schluessel-alben').querySelectorAll('input:checked')].map((c) => c.value) : null,
+        ablauf: tage ? new Date(Date.now() + tage * 86400000).toISOString() : null,
+      },
+    });
+    $('schluessel-geheimnis').textContent = d.geheimnis;
+    $('schluessel-angaben').hidden = true;
+    $('schluessel-fertig').hidden = false;
+    $('schluessel-los').hidden = true;
+    $('schluessel-kopieren').hidden = false;
+    $('schluessel-schliessen').textContent = t('Fertig');
+    zeigeSchluessel().catch((x) => { $('schluessel-meldung').textContent = x.message; });
+  } catch (x) {
+    $('schluessel-fehler').textContent = x.message;
+  }
+});
+
+$('schluessel-kopieren').addEventListener('click', async () => {
+  const ok = await kopiereText($('schluessel-geheimnis'));
+  $('schluessel-kopiert').textContent = ok ? t('Kopiert.') : t('Bitte markieren und mit Strg+C bzw. ⌘C kopieren.');
+});
+
+$('schluessel-schliessen').addEventListener('click', () => $('schluessel-dialog').close());
+
+// Danach steht er nirgends mehr.
+$('schluessel-dialog').addEventListener('close', () => { $('schluessel-geheimnis').textContent = ''; });
 
 // --- Passkeys des Kontos (#277) --------------------------------------------------
 

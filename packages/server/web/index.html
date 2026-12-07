@@ -415,6 +415,15 @@
         <p id="passkey-meldung" class="leise"></p>
       </div>
     </div>
+    <!-- API-Schlüssel (#542): Zugang für Skripte, Home Assistant und
+         Bilderrahmen, nur mit den Rechten, die er bekommt. -->
+    <h3>API-Schlüssel</h3>
+    <div class="karte schmal">
+      <p class="leise klein">Ein API-Schlüssel gibt einem Skript, Home Assistant oder einem Bilderrahmen Zugang ohne Passwort – nur mit den Rechten, die du ihm gibst. Konten, Passwörter, Geräte und Schlüssel verwaltet er nie.</p>
+      <ul id="schluessel-liste"></ul>
+      <p><button id="schluessel-anlegen" type="button">Schlüssel anlegen …</button></p>
+      <p id="schluessel-meldung" class="leise" role="status"></p>
+    </div>
     <h3>Passwort ändern</h3>
     <form id="form-passwort" class="karte schmal">
       <label>Aktuelles Passwort <input name="alt" type="password" autocomplete="current-password" required></label>
@@ -872,6 +881,50 @@
       <button type="button" id="codes-kopieren">Kopieren</button>
       <button type="button" id="codes-sichern">Als Datei sichern</button>
       <button type="submit">Fertig</button>
+    </menu>
+  </form>
+</dialog>
+
+<!-- Einen API-Schlüssel anlegen (#542); danach steht er hier genau
+     einmal. -->
+<dialog id="schluessel-dialog">
+  <form id="form-schluessel">
+    <h3>API-Schlüssel anlegen</h3>
+    <div id="schluessel-angaben">
+      <label>Name <input name="name" maxlength="80" autocomplete="off" required placeholder="etwa Home Assistant"></label>
+      <fieldset>
+        <legend>Darf</legend>
+        <label class="haken"><input name="lesen" type="checkbox"> Lesen: Alben, Fotos und Videos ansehen und laden</label>
+        <label class="haken"><input name="rahmen" type="checkbox"> Bilderrahmen: Zufallsbild und Rückblick, ohne Ort</label>
+        <label class="haken"><input name="hochladen" type="checkbox"> Hochladen in dieses Album:</label>
+        <select name="hochladenAlbum" aria-label="Album zum Hochladen"></select>
+      </fieldset>
+      <label>Sieht
+        <select name="bereich">
+          <option value="alle">die ganze Bibliothek</option>
+          <option value="alben">nur ausgewählte Alben</option>
+        </select>
+      </label>
+      <div id="schluessel-alben" hidden></div>
+      <label>Gültig
+        <select name="tage">
+          <option value="7">7 Tage</option>
+          <option value="30">30 Tage</option>
+          <option value="365" selected>1 Jahr</option>
+          <option value="">Unbegrenzt</option>
+        </select>
+      </label>
+      <p id="schluessel-fehler" class="fehler klein" role="alert"></p>
+    </div>
+    <div id="schluessel-fertig" hidden>
+      <p class="leise klein">Der Schlüssel steht nur jetzt hier. Bitte gleich kopieren und dort eintragen, wo er gebraucht wird – in Home Assistant etwa als Passwort.</p>
+      <pre id="schluessel-geheimnis"></pre>
+      <p id="schluessel-kopiert" class="leise klein" role="status"></p>
+    </div>
+    <menu>
+      <button type="button" id="schluessel-kopieren" hidden>Kopieren</button>
+      <button type="button" id="schluessel-schliessen">Abbrechen</button>
+      <button type="submit" id="schluessel-los">Anlegen</button>
     </menu>
   </form>
 </dialog>

@@ -296,6 +296,19 @@ Gerät mit PKCE. Der Server hält nur den öffentlichen Schlüssel
 (`server.sqlite`, Tabelle `passkeys`); eine Herkunftsbescheinigung des
 Geräts wird nicht verlangt.
 
+## API-Schlüssel
+
+Für Skripte, Home Assistant und Bilderrahmen: Unter Einstellungen → Konto
+im Browser legt jeder Schlüssel mit eingeschränkten Rechten an – lesen
+(ganze Bibliothek oder einzelne Alben), Zufallsbild und Rückblick für einen
+Bilderrahmen (immer ohne Ort), hochladen in ein festes Album –, mit
+Ablaufdatum, widerrufbar. Übergeben wird er als `Authorization: Bearer
+pvk_…` oder als Passwort einer Basic-Anmeldung. Alles, was nicht
+ausdrücklich freigegeben ist, verweigert der Server; Konten, Passwörter,
+Geräte und Schlüssel verwaltet ein Schlüssel nie. In `server.sqlite`
+(Tabelle `apischluessel`) steht nur sein Hash. Wege und Beispiele (curl,
+Home Assistant, Bilderrahmen): [docs/api-schluessel.md](../../docs/api-schluessel.md).
+
 ## Docker
 
 Das Bild bringt alles mit: den Server, die ONNX Runtime 1.28.3 und die
@@ -921,6 +934,7 @@ Wege der Anmeldung.
 | `POST /konto/wiederherstellungscodes` | `{passwort, code}` → zehn neue |
 | `POST /konto/oidc` | `{rueckweg, pruefwert}` → `{adresse}` zum Verknüpfen |
 | `GET /geraete`, `DELETE /geraete/<id>` | angemeldete Geräte, eines abmelden |
+| `GET /konto/schluessel`, `POST /konto/schluessel`, `DELETE /konto/schluessel/<id>` | API-Schlüssel (siehe [docs/api-schluessel.md](../../docs/api-schluessel.md)) |
 | `GET /konten`, `POST /konten` | Verwalter: alle Konten; `{name, passwort, verwalter?}` legt eines an |
 | `POST /konten/<id>/passwort\|totp-zuruecksetzen\|entsperren`, `DELETE /konten/<id>` | Verwalter: für ein anderes Konto – `{neu}` meldet dessen Geräte ab; Entfernen legt die Bibliothek beiseite |
 | `GET /abgleich/stand` | wie weit das Protokoll reicht |

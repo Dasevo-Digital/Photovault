@@ -777,6 +777,17 @@ body.teilen { min-height: 100vh; }
 #link-dialog label.haken { display: flex; align-items: center; gap: 8px; }
 #link-dialog input[type=range] { width: 100%; }
 #link-adresse { width: 100%; padding: 10px; border: 1px solid var(--akzent); border-radius: 8px; background: var(--grund); color: var(--text); font-family: ui-monospace, monospace; font-size: .85em; }
+/* API-Schlüssel (#542) */
+#schluessel-dialog { max-width: 30em; width: calc(100vw - 32px); }
+#schluessel-dialog fieldset { border: 0; padding: 0; margin: 10px 0 0; }
+#schluessel-dialog legend { padding: 0; }
+#schluessel-dialog select { width: 100%; padding: 8px; border: 1px solid var(--rand); border-radius: 8px; background: var(--grund); color: var(--text); }
+#schluessel-dialog label.haken { display: flex; align-items: center; gap: 8px; }
+#schluessel-alben { max-height: 12em; overflow: auto; padding: 0 8px; border: 1px solid var(--rand); border-radius: 8px; }
+#schluessel-geheimnis { white-space: pre-wrap; word-break: break-all; user-select: all; padding: 10px; border: 1px solid var(--akzent); border-radius: 8px; font-size: .85em; }
+#schluessel-liste { list-style: none; padding: 0; margin: 0; }
+#schluessel-liste li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--rand); }
+#schluessel-liste button { padding: 6px 12px; border: 1px solid var(--rand); border-radius: 8px; background: var(--karte); color: var(--text); }
 #freigaben { list-style: none; padding: 0; margin: 0; }
 #freigaben li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--rand); }
 #freigaben li .knoepfe { display: flex; gap: 6px; flex: none; }

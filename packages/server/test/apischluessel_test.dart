@@ -644,6 +644,98 @@ void main() {
     });
   });
 
+  group('Browser', () {
+    late String app;
+    late String html;
+    late String texte;
+    setUpAll(() {
+      app = File('web/app.js').readAsStringSync();
+      html = File('web/index.html').readAsStringSync();
+      texte = File('web/texte.js').readAsStringSync();
+    });
+
+    String abschnitt(String text, String von, String bis) {
+      final beginn = text.indexOf(von);
+      expect(beginn, isNonNegative, reason: von);
+      final ende = text.indexOf(bis, beginn);
+      expect(ende, greaterThan(beginn), reason: bis);
+      return text.substring(beginn, ende);
+    }
+
+    test('in den Einstellungen des Kontos: anlegen, einmal zeigen, '
+        'widerrufen', () {
+      final js = abschnitt(
+        app,
+        '// --- API-Schlüssel (#542)',
+        '// --- Passkeys des Kontos',
+      );
+      expect(
+        app,
+        contains("zeigeSchluessel().catch((x) => { \$('schluessel-meldung')"),
+      );
+      expect(js, contains("api('/api/v1/konto/schluessel', {"));
+      for (final feld in [
+        'lesen: f.lesen.checked',
+        'rahmen: f.rahmen.checked',
+        'hochladen: f.hochladen.checked ? f.hochladenAlbum.value : null',
+        "alben: f.bereich.value === 'alben'",
+        'ablauf: tage ?',
+      ]) {
+        expect(js, contains(feld), reason: feld);
+      }
+      expect(
+        js,
+        contains("\$('schluessel-geheimnis').textContent = d.geheimnis;"),
+      );
+      // Nach dem Schliessen steht er nirgends mehr.
+      expect(
+        js,
+        contains(
+          "\$('schluessel-dialog').addEventListener('close', () => { "
+          "\$('schluessel-geheimnis').textContent = ''; });",
+        ),
+      );
+      expect(js, contains("{ methode: 'DELETE' }"));
+      expect(js, contains('kopiereText('));
+      for (final id in [
+        'schluessel-liste',
+        'schluessel-anlegen',
+        'schluessel-dialog',
+        'form-schluessel',
+        'schluessel-alben',
+        'schluessel-geheimnis',
+      ]) {
+        expect(html, contains('id="$id"'), reason: id);
+      }
+    });
+
+    test('alle Texte auch auf Englisch', () {
+      final teile =
+          abschnitt(
+            html,
+            '<h3>API-Schlüssel</h3>',
+            '<h3>Passwort ändern</h3>',
+          ) +
+          abschnitt(html, '<dialog id="schluessel-dialog">', '</dialog>');
+      final deutsch = <String>{
+        for (final m in RegExp(r'>([^<]+)<').allMatches(teile))
+          if (m[1]!.trim().isNotEmpty) m[1]!.trim(),
+        for (final m in RegExp(
+          r'(?:placeholder|aria-label|title)="([^"]+)"',
+        ).allMatches(teile))
+          m[1]!,
+        for (final m in RegExp(r"(?<![\w$.])t\('([^']+)'").allMatches(
+          abschnitt(app, '// --- API-Schlüssel (#542)', '// --- Passkeys'),
+        ))
+          m[1]!,
+      };
+      expect(deutsch, contains('Schlüssel anlegen …'));
+      for (final d in deutsch) {
+        expect(texte, contains("  '$d': '"), reason: d);
+      }
+    });
+  });
+
   test('server.sqlite: Stufe 16 legt die Tabelle an', () async {
     final datei = File('${ordner.path}/server.sqlite');
     final alt = Serverdatenbank.oeffne(datei);
