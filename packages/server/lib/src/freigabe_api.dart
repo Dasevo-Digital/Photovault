@@ -28,6 +28,7 @@ import 'gastpruefung.dart';
 import 'konten/bremse.dart';
 import 'speicher.dart';
 import 'teilbilder.dart';
+import 'teilung_api.dart' show Aufnahmedatei;
 import 'videofassung.dart';
 import 'web.dart';
 import 'zeitangaben.dart';
@@ -50,7 +51,8 @@ Response _json(Object? daten, {int status = 200, Map<String, String>? kopf}) =>
 /// **Was ein Besucher bekommt:** Bilder, neu gerechnet und ohne
 /// Metadaten (siehe [Teilbilder]), Videos als H.264 ohne Metadaten (siehe
 /// [Videofassungen]); Originale nur, wenn der Besitzer Herunterladen
-/// erlaubt hat. Keine Orte, keine Personen, keine Namen. Gesperrte
+/// erlaubt hat – aus einer Privatzone (#542) ohne den Ort im EXIF. Keine
+/// Orte, keine Personen, keine Namen. Gesperrte
 /// Aufnahmen und der Papierkorb kommen nie dazu, auch nicht über ein
 /// Album.
 ///
@@ -70,6 +72,7 @@ class Freigabeapi {
     this.beitraege,
     Gastpruefung? pruefung,
     this.speicher,
+    this.ohneOrtAusliefern,
     this.hoechstensBeitrag = 2 * 1024 * 1024 * 1024,
     this.hoechstensOffeneBytes = Gastbeitraege.hoechstensOffeneBytes,
     this.gleichzeitigJeAbsender = gastGleichzeitigJeAbsender,
@@ -99,6 +102,11 @@ class Freigabeapi {
 
   /// Bei vollem Speicher nehmen auch Freigaben nichts mehr an.
   final Speicherwaechter? speicher;
+
+  /// Die Auslieferung ohne Ort (`dateiAus` in api.dart) – für das Original
+  /// eines Fotos in einer Privatzone (#542). Fehlt sie, gibt es ein
+  /// solches Original nicht (404) statt einem mit Ort.
+  final Aufnahmedatei? ohneOrtAusliefern;
 
   /// Die grösste Datei, die ein Gast schicken darf.
   final int hoechstensBeitrag;
@@ -439,7 +447,9 @@ class Freigabeapi {
     );
   }
 
-  /// `{titel, herunterladen, ablauf, aufnahmen}`; 401 `{passwort: true}`,
+  /// `{titel, beschreibung?, herunterladen, ablauf, aufnahmen}` – die
+  /// Beschreibung des Albums (#542), wenn der Link eines teilt; 401
+  /// `{passwort: true}`,
   /// solange das Passwort fehlt.
   Future<Response> inhalt(Request r, String link) async {
     final o = await _oeffne(link);
@@ -452,8 +462,12 @@ class Freigabeapi {
     }
     dienst.aufgerufen(f);
     final liste = await _aufnahmen(f, o.bibliothek.db);
+    final album = f.album == null
+        ? null
+        : await o.bibliothek.db.albumMitKennung(f.album!);
     return _json({
       'titel': f.titel,
+      'beschreibung': ?album?.beschreibung,
       'herunterladen': f.herunterladen,
       'hochladen': f.hochladen && beitraege != null,
       'ablauf': f.ablauf?.toUtc().toIso8601String(),
@@ -609,6 +623,20 @@ class Freigabeapi {
             : _json({'bereit': false}, status: 202);
       case 'original':
         if (!f.herunterladen) return Response.notFound(null);
+        // Sonst Bit für Bit – in einer Privatzone (#542) aber ohne den Ort:
+        // ein Foto als JPEG mit Aufnahmezeit und Kamera, ein Video als
+        // Fassung ohne Metadaten, wie für ein Konto ohne den Ort (#463).
+        if (await b.db.inPrivatzone(a)) {
+          final ohneOrt = ohneOrtAusliefern;
+          if (ohneOrt == null) return Response.notFound(null);
+          return ohneOrt(
+            r,
+            await bibliotheken.fuer(f.konto),
+            a,
+            'original',
+            ohneOrt: true,
+          );
+        }
         final q = ausDer(a.relativePath);
         if (q == null || !await q.exists()) return Response.notFound(null);
         final antwort = await dateiAntwort(r, q);

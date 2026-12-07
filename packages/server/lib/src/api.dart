@@ -156,6 +156,7 @@ Handler baueApi({
     beitraege: konten.beitraege,
     pruefung: gastpruefung,
     speicher: speicher,
+    ohneOrtAusliefern: api.dateiAus,
   );
   final teilung = Teilungsapi(
     konten: konten,
@@ -1150,6 +1151,11 @@ class _Api {
     final eigenJson = {
       for (final (i, j) in (await alsJson(eigene)).indexed) eigene[i].id: j,
     };
+    // Fotos in einer Privatzone des Partners kommen ohne Ort, auch wenn er
+    // ihn sonst gibt (#542).
+    final zonen = {
+      for (final p in partner) p: await privatzonenFuer(p.freigabe, p.db),
+    };
     final mehr = <String, Listenangaben>{};
     if (voll) {
       for (final p in partner) {
@@ -1161,21 +1167,27 @@ class _Api {
         );
       }
     }
+    Map<String, Object?> partnerzeile(Rasterzeile z, _Partnerquelle p) {
+      final mitOrt = zonen[p]!.ortErlaubt(
+        p.freigabe.mitOrt,
+        z.latitude,
+        z.longitude,
+      );
+      return {
+        ...partnerzeileAlsJson(z, mitOrt: mitOrt),
+        if (mehr[z.id] case final l?)
+          ...(mitOrt
+              ? listenangabenAlsJson(l)
+              : zeileOhneOrt(listenangabenAlsJson(l))),
+        'konto': p.freigabe.besitzer,
+        'von': p.name,
+      };
+    }
+
     return _json({
       'aufnahmen': [
         for (final e in seite)
-          if (e.von case final p?)
-            {
-              ...partnerzeileAlsJson(e.z, mitOrt: p.freigabe.mitOrt),
-              if (mehr[e.z.id] case final l?)
-                ...(p.freigabe.mitOrt
-                    ? listenangabenAlsJson(l)
-                    : zeileOhneOrt(listenangabenAlsJson(l))),
-              'konto': p.freigabe.besitzer,
-              'von': p.name,
-            }
-          else
-            eigenJson[e.z.id]!,
+          if (e.von case final p?) partnerzeile(e.z, p) else eigenJson[e.z.id]!,
       ],
       'weiter': seite.length < anzahl
           ? null
@@ -2362,10 +2374,14 @@ class _Api {
     });
   }
 
-  /// Die Alben mit Anzahl und Titelbild – für den Browser.
+  /// Die Alben mit Anzahl und Titelbild – für den Browser. In ihrer
+  /// Reihenfolge (#542), mit Beschreibung, Ordner und Sortierung; dazu
+  /// die Ordner, ebenfalls in ihrer Reihenfolge. Ein Album ohne `ordner`
+  /// steht oben, vor allen Ordnern.
   Future<Response> alben(Request anfrage) async {
     final db = (await _bereich(anfrage)).bibliothek.db;
     final liste = await db.alleAlben();
+    final ordner = await db.alleAlbumOrdner();
     final anzahlen = await db.albumAnzahlen();
     // Mit wie vielen Konten jedes Album geteilt ist.
     final geteilt = <String, int>{};
@@ -2386,18 +2402,29 @@ class _Api {
           {
             'id': a.id,
             'name': a.name,
+            'beschreibung': ?a.beschreibung,
+            'ordner': ?a.ordnerId,
+            'position': ?a.position,
+            'sortierung': ?a.sortierung,
             'anzahl': anzahlen[a.id] ?? 0,
             'titelbild': titelbilder[a.id],
             'geteilt': ?geteilt[a.id],
             if (automatisch.contains(a.id)) 'automatisch': true,
           },
       ],
+      'ordner': [
+        for (final o in ordner)
+          {'id': o.id, 'name': o.name, 'position': ?o.position},
+      ],
     });
   }
 
+  /// Ein Album: `{album: {id, name, beschreibung?, ordner?, sortierung?},
+  /// aufnahmen: [...]}` – die Aufnahmen in der Reihenfolge des Albums
+  /// (#542; `albumAufnahmen` im Kern).
   Future<Response> album(Request anfrage, String id) async {
     final db = (await _bereich(anfrage)).bibliothek.db;
-    final a = (await db.alleAlben()).where((x) => x.id == id).firstOrNull;
+    final a = await db.albumMitKennung(id);
     if (a == null) return _json({'fehler': 'unbekannt'}, status: 404);
     final aufnahmen = await db.albumAufnahmen(id);
     // Was andere Konten in ein geteiltes Album gelegt haben (#105).
@@ -2408,7 +2435,13 @@ class _Api {
         ) ??
         const {};
     return _json({
-      'album': {'id': a.id, 'name': a.name},
+      'album': {
+        'id': a.id,
+        'name': a.name,
+        'beschreibung': ?a.beschreibung,
+        'ordner': ?a.ordnerId,
+        'sortierung': ?a.sortierung,
+      },
       'aufnahmen': [
         for (final x in aufnahmen)
           {...zeileAlsJson(Rasterzeile.aus(x)), 'von': ?von[x.id]?.name},

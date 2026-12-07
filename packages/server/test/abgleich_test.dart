@@ -201,6 +201,89 @@ void main() {
     );
   });
 
+  test('Albenordner, Beschreibung, eigene Reihenfolge und eigene Orte '
+      'gehen über den Server zum anderen Gerät und zurück (#542)', () async {
+    final s = await serverDb();
+    for (final id in ['a1', 'a2', 'a3']) {
+      await aufnahme(s, id);
+    }
+    await s.fuehreAus(AlbumAnlegen('al1', 'Sommer', DateTime(2026, 7, 1)));
+    await s.fuehreAus(const AlbumFuellen('al1', ['a1', 'a2', 'a3']));
+    final (dbA, a) = await geraet('Rechner');
+    final (dbB, b) = await geraet('Telefon');
+
+    await dbA.fuehreAus(
+      AlbumOrdnerAnlegen('o1', 'Reisen', DateTime(2026, 12, 7), position: 1),
+    );
+    await dbA.fuehreAus(
+      const AlbenEinordnen({'al1': (ordnerId: 'o1', position: 512)}),
+    );
+    await dbA.fuehreAus(const AlbumBeschreibungSetzen('al1', 'Am Meer'));
+    await dbA.fuehreAus(const AlbumSortierungSetzen('al1', 'eigene'));
+    await dbA.fuehreAus(
+      const AlbumReihenfolgeSetzen('al1', {'a3': 1024, 'a1': 2048, 'a2': 3072}),
+    );
+    await dbA.fuehreAus(
+      EigenenOrtSpeichern(
+        ortId: 'zuhause',
+        name: 'Zuhause',
+        breite: 54.32,
+        laenge: 10.13,
+        radiusM: 200,
+        angelegtAm: DateTime.utc(2026, 12, 7),
+        privatzone: true,
+        zuhause: true,
+      ),
+    );
+    await a.sende();
+
+    Future<void> pruefe(AppDatabase db, String wo) async {
+      final album = (await db.albumMitKennung('al1'))!;
+      expect(album.beschreibung, 'Am Meer', reason: wo);
+      expect(album.ordnerId, 'o1', reason: wo);
+      expect(album.position, 512, reason: wo);
+      expect(album.sortierung, 'eigene', reason: wo);
+      expect(await db.albumStellen('al1'), {
+        'a1': 2048,
+        'a2': 3072,
+        'a3': 1024,
+      }, reason: wo);
+      expect(
+        [for (final x in await db.albumAufnahmen('al1')) x.id],
+        ['a3', 'a1', 'a2'],
+        reason: wo,
+      );
+      final ordner = (await db.alleAlbumOrdner()).single;
+      expect(
+        (ordner.id, ordner.name, ordner.position),
+        ('o1', 'Reisen', 1.0),
+        reason: wo,
+      );
+      final ort = (await db.alleEigenenOrte()).single;
+      expect(
+        (ort.name, ort.breite, ort.laenge, ort.radiusM),
+        ('Zuhause', 54.32, 10.13, 200.0),
+        reason: wo,
+      );
+      expect((ort.privatzone, ort.zuhause), (true, true), reason: wo);
+    }
+
+    await pruefe(s, 'Server');
+    await b.empfange();
+    await pruefe(dbB, 'Telefon');
+
+    // Und vom Server zurück: was dort geändert wird, kommt an.
+    await s.fuehreAus(const AlbumBeschreibungSetzen('al1', null));
+    await s.fuehreAus(const AlbumOrdnerLoeschen('o1'));
+    await s.fuehreAus(const EigenenOrtLoeschen('zuhause'));
+    await a.empfange();
+    final album = (await dbA.albumMitKennung('al1'))!;
+    expect(album.beschreibung, isNull);
+    expect(album.ordnerId, isNull);
+    expect(await dbA.alleAlbumOrdner(), isEmpty);
+    expect(await dbA.alleEigenenOrte(), isEmpty);
+  });
+
   test('offline: Befehle warten und gehen nach, Schlagwörter mit derselben '
       'Kennung', () async {
     await aufnahme(await serverDb(), 'a1');

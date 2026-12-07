@@ -120,8 +120,9 @@ extension AlbenordnungAbfragen on AppDatabase {
   /// nach Aufnahmedatum; sonst wie die Kachelwand ([_sortierterme]).
   List<OrderingTerm> _albumSortierterme(String? sortierung) {
     final raster = Albumsortierung.raster(sortierung);
-    if (raster != null)
+    if (raster != null) {
       return [for (final t in _sortierterme(raster)) t(assets)];
+    }
     return [
       // Ohne `NULLS LAST`: Ein älteres SQLite auf einem Server kennt es
       // nicht.

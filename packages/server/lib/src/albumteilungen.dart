@@ -67,6 +67,7 @@ class Partnerfreigabe {
     required this.inZeitleiste,
     required this.angelegt,
     this.mitOrt = false,
+    this.nachlass = false,
   });
 
   final String besitzer;
@@ -87,6 +88,10 @@ class Partnerfreigabe {
   /// Gilt der Zugang als Nachlasskontakt, zeigt die Freigabe alles, auch
   /// den Ort.
   final bool mitOrt;
+
+  /// Ob der Zugang als Nachlasskontakt gilt (#300). Dann zeigt die
+  /// Freigabe alles – auch den Ort in Privatzonen (#542).
+  final bool nachlass;
 
   bool get eingeschraenkt => ab != null || personen != null;
 }
@@ -554,6 +559,7 @@ class Albumteilungen {
     inZeitleiste: z['in_zeitleiste'] == 1,
     angelegt: DateTime.fromMillisecondsSinceEpoch(z['angelegt']! as int),
     mitOrt: z['mit_ort'] == 1 || z['nachlass_frei'] == 1,
+    nachlass: z['nachlass_frei'] == 1,
   );
 
   /// Die Freigabe von [besitzer] für [partner], wenn es sie gibt.

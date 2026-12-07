@@ -9,6 +9,7 @@ import 'package:drift/drift.dart' show BooleanExpressionOperators, Variable;
 import 'package:kern/db/database.dart';
 import 'package:kern/db/rasterzeile.dart';
 import 'package:kern/protokoll.dart';
+import 'package:kern/services/eigene_orte.dart';
 import 'package:kern/services/import_service.dart' show ImportOutcome;
 import 'package:path/path.dart' as p;
 import 'package:shelf/shelf.dart';
@@ -69,6 +70,11 @@ Map<String, Object?> zeileOhneOrt(Map<String, Object?> j) {
 /// Was am Stand einer Zeile ohne Ort hängt (siehe [zeileOhneOrt]).
 const standOhneOrt = '-o';
 
+/// Die Privatzonen, die für die Partnerfreigabe [f] gelten (#542): die des
+/// Besitzers aus [db] – ein freigegebener Nachlasskontakt bekommt alles.
+Future<Privatzonen> privatzonenFuer(Partnerfreigabe f, AppDatabase db) async =>
+    f.nachlass ? Privatzonen.keine : await db.privatzonen();
+
 /// Alben zwischen Konten teilen (#105).
 ///
 /// **Für den Besitzer:** Er teilt ein Album mit anderen Konten dieses
@@ -84,7 +90,9 @@ const standOhneOrt = '-o';
 /// Empfänger den Ort bekommt. Ohne diese Erlaubnis – die Vorgabe – fehlt er
 /// in den Zeilen, und jede Datei kommt ohne ihn: Bilder ohne GPS im EXIF,
 /// das Original als JPEG mit Aufnahmezeit und Kamera, Videos nur als
-/// Fassung ohne Metadaten. Dasselbe gilt für die Partnerfreigabe.
+/// Fassung ohne Metadaten. Dasselbe gilt für die Partnerfreigabe. Fotos in
+/// einer Privatzone des Besitzers (#542) kommen immer so – auch mit der
+/// Erlaubnis; die Entscheidung dazu liegt im Kern (`Privatzonen`).
 ///
 /// **Beiträge:** Was ein Empfänger mit Recht zum Beitragen schickt, kommt
 /// ohne Prüfung und ohne Rückfrage in die Bibliothek des Besitzers und ins
@@ -528,10 +536,14 @@ class Teilungsapi {
     );
     final ich = kontoVon(r).id;
     final mitOrt = g.teilung.mitOrt;
+    // Was in einer Privatzone des Besitzers liegt, kommt auch mit der
+    // Erlaubnis ohne Ort (#542).
+    final zonen = await g.bereich.bibliothek.db.privatzonen();
     return _json({
       'album': {
         'id': id,
         'name': g.album.name,
+        'beschreibung': ?g.album.beschreibung,
         'besitzer': konten.konto(g.teilung.besitzer)?.name ?? '',
         'beitragen': g.teilung.beitragen,
         'mitOrt': mitOrt,
@@ -539,7 +551,10 @@ class Teilungsapi {
       'aufnahmen': [
         for (final a in aufnahmen)
           {
-            ...partnerzeileAlsJson(Rasterzeile.aus(a), mitOrt: mitOrt),
+            ...partnerzeileAlsJson(
+              Rasterzeile.aus(a),
+              mitOrt: zonen.ortErlaubt(mitOrt, a.latitude, a.longitude),
+            ),
             if (von[a.id] case final b?) 'von': b.name,
             if (von[a.id]?.konto == ich) 'eigene': true,
           },
@@ -568,7 +583,13 @@ class Teilungsapi {
             ))
             .get();
     if (drin.isEmpty) return Response.notFound(null);
-    return datei(r, g.bereich, a, art, ohneOrt: !g.teilung.mitOrt);
+    return datei(
+      r,
+      g.bereich,
+      a,
+      art,
+      ohneOrt: !g.teilung.mitOrt || await db.inPrivatzone(a),
+    );
   }
 
   /// Eine Aufnahme ins geteilte Album legen: der Körper ist die Datei,
@@ -1008,10 +1029,15 @@ class Teilungsapi {
         : null;
     final ab = zeit == null ? null : (zeit: zeit, id: nach![1]);
     final liste = await partnerzeilen(db, f, anzahl: anzahl, nach: ab);
+    final zonen = await privatzonenFuer(f, db);
     return _json({
       'name': konten.konto(konto)?.name ?? '',
       'aufnahmen': [
-        for (final z in liste) partnerzeileAlsJson(z, mitOrt: f.mitOrt),
+        for (final z in liste)
+          partnerzeileAlsJson(
+            z,
+            mitOrt: zonen.ortErlaubt(f.mitOrt, z.latitude, z.longitude),
+          ),
       ],
       'weiter': liste.length < anzahl
           ? null
@@ -1050,7 +1076,15 @@ class Teilungsapi {
           .getSingleOrNull();
       if (drin == null) return Response.notFound(null);
     }
-    return datei(r, bereich, a, art, ohneOrt: !f.mitOrt);
+    return datei(
+      r,
+      bereich,
+      a,
+      art,
+      ohneOrt:
+          !f.mitOrt ||
+          await db.inPrivatzone(a, zonen: await privatzonenFuer(f, db)),
+    );
   }
 }
 
