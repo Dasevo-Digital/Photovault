@@ -62,6 +62,7 @@ import 'freigabe_api.dart';
 import 'konten/kontodienst.dart';
 import 'nachlass.dart';
 import 'ohne_ort.dart';
+import 'ohne_ort_fassung.dart';
 import 'konten_api.dart';
 import 'gastpruefung.dart';
 import 'gesundheit.dart';
@@ -895,6 +896,9 @@ class _Api {
 
   /// Fotos in voller Auflösung für den Betrachter (#256).
   final Vollbilder vollbilder;
+
+  /// JPEGs ohne Ort für andere Konten, einmal erzeugt (#537).
+  final ohneOrtFassungen = OhneOrtFassungen();
   final DarktableEntwickler darktable;
 
   /// Ob der Server Kartenkacheln holt (#180, siehe [Kartenkacheln]).
@@ -2710,7 +2714,24 @@ class _Api {
   /// `jpeg` (ein unverändertes Original trüge den Ort im EXIF); ein Video
   /// nur als Fassung ohne Metadaten (`abspielbar`) – `wiedergabe` sagt 404,
   /// solange sie fehlt, und die Spieler holen sie dann selbst.
+  ///
+  /// **Zwischenspeicher (#537):** Nennt `?v=` den Stand der Aufnahme, wie
+  /// ihn die Liste trägt ([bildstand], ohne Ort mit `-o`, siehe
+  /// `zeileOhneOrt`), darf der Browser die Datei ein Jahr lang behalten
+  /// ([mitStand]).
   Future<Response> dateiAus(
+    Request anfrage,
+    Kontobereich bereich,
+    AssetData a,
+    String art, {
+    bool ohneOrt = false,
+  }) async => mitStand(
+    anfrage,
+    await _dateiAus(anfrage, bereich, a, art, ohneOrt: ohneOrt),
+    '${bildstand(Rasterzeile.aus(a))}${ohneOrt ? standOhneOrt : ''}',
+  );
+
+  Future<Response> _dateiAus(
     Request anfrage,
     Kontobereich bereich,
     AssetData a,
@@ -2759,7 +2780,8 @@ class _Api {
 
   /// [datei] (ein Bild) ohne Ortsangaben (#463). Ein JPEG verliert nur den
   /// GPS-Teil, XMP, IPTC und angehängte Bilder ([jpegOhneOrt]) – nichts wird
-  /// neu gerechnet, Drehung und Farbprofil bleiben. GIF und BMP tragen kein
+  /// neu gerechnet, Drehung und Farbprofil bleiben; einmal erzeugt und
+  /// aufgehoben ([OhneOrtFassungen], #537). GIF und BMP tragen kein
   /// EXIF und gehen, wie sie sind. Alles andere (PNG, WebP, HEIC …) und ein
   /// JPEG, das sich nicht lesen lässt, wird gewandelt wie für `voll` – der
   /// Wandler streift alle Angaben ab – und aufgehoben wie dort.
@@ -2780,28 +2802,13 @@ class _Api {
       return dateiAntwort(anfrage, datei);
     }
     if (beginnt(const [0xFF, 0xD8])) {
-      final stand = await datei.lastModified();
-      final groesse = await datei.length();
-      final etag =
-          '"${stand.millisecondsSinceEpoch.toRadixString(36)}-'
-          '${groesse.toRadixString(36)}-o"';
-      final kopfzeilen = {
-        'content-type': 'image/jpeg',
-        'etag': etag,
-        'cache-control': 'private, max-age=86400',
-      };
-      if (etagPasst(anfrage, etag)) {
-        return Response.notModified(headers: kopfzeilen);
-      }
-      try {
-        final bytes = jpegOhneOrt(await datei.readAsBytes());
-        return Response.ok(
-          bytes,
-          headers: {...kopfzeilen, 'content-length': '${bytes.length}'},
-        );
-      } on FormatException {
-        // Gewandelt wie alles andere.
-      }
+      final fertig = await ohneOrtFassungen.bereit(
+        OhneOrtFassungen.ordnerIn(b.ordner),
+        a.id,
+        datei,
+      );
+      if (fertig != null) return dateiAntwort(anfrage, fertig);
+      // Kein lesbares JPEG: gewandelt wie alles andere.
     }
     final fertig = await vollbilder.bereit(
       Directory(p.join(b.ordner.path, 'vollbild')),

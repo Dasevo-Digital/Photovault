@@ -53,11 +53,21 @@ typedef Aufnahmedatei =
 /// Eine Zeile für ein anderes Konto ohne den Ort (#463): ohne Koordinaten,
 /// Stadt und Land, dafür `ohneOrt`, damit die Oberfläche weiss, dass die
 /// Dateien ohne Ort kommen (das Original als JPEG, siehe `dateiAus`).
-Map<String, Object?> zeileOhneOrt(Map<String, Object?> j) => j
-  ..remove('ort')
-  ..remove('stadt')
-  ..remove('land')
-  ..['ohneOrt'] = true;
+///
+/// Der Stand bekommt [standOhneOrt] (#537): Der Browser behält eine Datei
+/// unter ihrer Adresse ein Jahr; mit und ohne Ort sind es zwei Dateien.
+Map<String, Object?> zeileOhneOrt(Map<String, Object?> j) {
+  j
+    ..remove('ort')
+    ..remove('stadt')
+    ..remove('land')
+    ..['ohneOrt'] = true;
+  if (j['stand'] case final String s) j['stand'] = '$s$standOhneOrt';
+  return j;
+}
+
+/// Was am Stand einer Zeile ohne Ort hängt (siehe [zeileOhneOrt]).
+const standOhneOrt = '-o';
 
 /// Alben zwischen Konten teilen (#105).
 ///

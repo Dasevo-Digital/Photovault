@@ -25,6 +25,42 @@ const _typen = {
 /// Grösser als jede Datei, für Zahlen in `Range`, die nicht in int passen.
 const _riesig = 1 << 62;
 
+/// Wie lange der Browser eine Datei ungefragt behalten darf, wenn ihre
+/// Adresse nichts über ihren Stand sagt: einen Tag.
+const dateiZwischenspeicher = 'private, max-age=86400';
+
+/// Für eine Adresse, deren `?v=` den Stand der Datei trägt (#537): ein Jahr,
+/// ohne je nachzufragen. Ändert sich die Datei, ändert sich die Adresse.
+///
+/// **`private`, nicht `public`:** Die Dateien gehören einem Konto. Ein
+/// Proxy oder CDN dazwischen darf sie nicht für alle aufheben – mit dem
+/// Cookie der Weboberfläche statt `Authorization` hielte ihn sonst nichts
+/// davon ab.
+const unveraenderlichZwischenspeicher = 'private, max-age=31536000, immutable';
+
+/// [antwort] mit [unveraenderlichZwischenspeicher], wenn die Anfrage genau
+/// den Stand [erwartet] nennt (`?v=`) und [antwort] eine gewöhnliche
+/// Dateiantwort ist (200, 206 oder 304 mit [dateiZwischenspeicher]); sonst
+/// unverändert.
+///
+/// **Warum der Stand verglichen wird.** Mit einer Liste von gestern fragt
+/// der Browser `?v=<alt>` und bekäme die neue Datei – ein Jahr lang
+/// unter einer Adresse, die einmal wieder gelten kann, etwa nach dem
+/// Zurücknehmen einer Bearbeitung. Mit einem fremden Stand bleibt es beim
+/// Tag wie bisher. Antworten, die gar nicht aufgehoben werden sollen
+/// (`no-store`, etwa `jpeg`), bleiben ebenso, wie sie sind.
+Response mitStand(Request anfrage, Response antwort, String erwartet) {
+  final v = anfrage.url.queryParameters['v'];
+  if (v == null || v != erwartet) return antwort;
+  if (!const {200, 206, 304}.contains(antwort.statusCode)) return antwort;
+  if (antwort.headers['cache-control'] != dateiZwischenspeicher) {
+    return antwort;
+  }
+  return antwort.change(
+    headers: {'cache-control': unveraenderlichZwischenspeicher},
+  );
+}
+
 /// Antwortet mit [datei], auf Wunsch einem Teil davon (`Range`) – damit
 /// sich ein Video abspielen lässt, ohne es ganz zu laden.
 Future<Response> dateiAntwort(Request anfrage, File datei) async {
@@ -39,7 +75,7 @@ Future<Response> dateiAntwort(Request anfrage, File datei) async {
         'application/octet-stream',
     'accept-ranges': 'bytes',
     'etag': etag,
-    'cache-control': 'private, max-age=86400',
+    'cache-control': dateiZwischenspeicher,
   };
   if (etagPasst(anfrage, etag)) {
     return Response.notModified(headers: kopf);
