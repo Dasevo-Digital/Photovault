@@ -355,9 +355,12 @@ class ExportService {
             asset.type != 'IMAGE')) {
       throw const FormatException('pv_raw16_vorgabe');
     }
+    // Die 16-Bit-Fassung kommt vom RAW-Werkzeug des Systems und kann den
+    // Ort in ihren TIFF-Angaben tragen; sie lässt sich hier nicht säubern.
+    if (privat && v.raw16) throw OrtNichtEntfernbar(asset.originalFileName);
     Uint8List? gerendert;
     if (v.raw16) gerendert = await RawPraezision.entwickle(sourceFile);
-    if ((v.nachJpeg || v.metadatenEntfernen || (privat && !v.raw16)) &&
+    if ((v.nachJpeg || v.metadatenEntfernen || privat) &&
         asset.type == 'IMAGE') {
       // **Gerendert wird, was man sieht** (#212): restauriert, sonst
       // entwickelt, sonst das Original – wie beim Herunterladen als JPEG

@@ -349,6 +349,18 @@ void main() {
     },
   );
 
+  test('die 16-Bit-Fassung aus dem RAW bleibt in der Zone liegen', () async {
+    final a = await foto('heim.jpg', 54.3205, 10.1290);
+    await expectLater(
+      ExportService(
+        paths,
+        library: library,
+      ).exportAsset(a, ziel.path, vorgabe: const Exportvorgabe(raw16: true)),
+      throwsA(isA<OrtNichtEntfernbar>()),
+    );
+    expect(ziel.listSync(), isEmpty);
+  });
+
   test('ohne Bibliothek gibt es keine Zone', () async {
     final a = await foto('heim.jpg', 54.3205, 10.1290);
     final export = ExportService(paths);
