@@ -154,6 +154,15 @@ Developer-ID-Fassung.
   die Info.plist, also ein neuer Build. Deshalb ist Frankreich seit 3.81.0
   aus der Verfügbarkeit genommen und die Frage mit „Nein“ beantwortet
   (#584).
+- **China (Festland).** Dort verlangt App Store Connect für Apps mit
+  KI-Funktionen (Gesichter, Bildinhalt, Tiere) eine Sicherheitsbewertung und
+  eine Registrierung als Dienst für KI-generierte Inhalte. Wie bei der
+  iPhone-App ist China deshalb nicht in der Verfügbarkeit; Hongkong, Macau
+  und Taiwan sind es.
+- **App-Sandbox-Informationen.** App Store Connect übernimmt die Ausnahmen
+  nicht aus dem Build. Auf der Versionsseite trägt man die Ausnahme für
+  `/Volumes/` über „+“ selbst ein und begründet sie (Text wie in den
+  Prüfhinweisen).
 - **Datenschutz.** `macos/Runner/PrivacyInfo.xcprivacy`: kein Tracking, keine
   erfassten Daten. Begründete Zugriffe: `UserDefaults` (CA92.1, eigene
   Einstellungen) und Dateizeiten (C617.1 und 3B52.1, Dateien in der eigenen
