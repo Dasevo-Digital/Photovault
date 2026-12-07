@@ -1214,6 +1214,68 @@ def store_profil_maengel(profil, team, kennung=STORE_KENNUNG):
     return m
 
 
+def store_ressourcenbuendel(app):
+    """Die reinen Ressourcen-Bündel unter Contents/Resources: Swift Package
+    Manager legt für jedes Plugin mit Ressourcen (meist nur dem
+    Privacy-Manifest) eines an, ohne eigenes Programm darin.
+
+    Xcode signiert sie beim Archivieren mit der Entwickleridentität, der
+    Export für den Store signiert danach aber nur App, Frameworks und
+    Programme neu, diese Bündel nicht. App Store Connect lehnte 3.81.0
+    (381000) deshalb mit ITMS-90284 ab (\"must be signed with the
+    certificate that is contained in the provisioning profile\")."""
+    import plistlib
+    ergebnis = []
+    for b in sorted((Path(app) / 'Contents/Resources').glob('*.bundle')):
+        info = b / 'Contents/Info.plist'
+        try:
+            angaben = plistlib.loads(info.read_bytes()) if info.exists() else {}
+        except Exception:
+            angaben = {}
+        if (b / 'Contents/MacOS').exists() or angaben.get('CFBundleExecutable'):
+            continue
+        ergebnis.append(b)
+    return ergebnis
+
+
+def store_ressourcenbuendel_entsiegeln(app):
+    """Nimmt den Ressourcen-Bündeln im Archiv ihre Entwicklersignatur
+    (Contents/_CodeSignature). Danach versiegelt die Signatur der App beim
+    Export sie als gewöhnliche Dateien – wie CocoaPods seine
+    Ressourcen-Bündel ohnehin unsigniert lässt. Gibt die Namen zurück."""
+    namen = []
+    for b in store_ressourcenbuendel(app):
+        siegel = b / 'Contents/_CodeSignature'
+        if siegel.exists():
+            shutil.rmtree(siegel)
+            namen.append(b.name)
+    return namen
+
+
+STORE_ZERTIFIKATE = ('Apple Distribution:', '3rd Party Mac Developer Application:')
+
+
+def store_signatur_maengel(app):
+    """Jedes signierte Teil der App muss mit dem Zertifikat aus dem
+    Store-Profil signiert sein – nicht nur die App selbst. Gibt die Teile
+    mit einer anderen Signatur zurück (ITMS-90284)."""
+    app = Path(app)
+    teile = {app}
+    for siegel in app.rglob('_CodeSignature'):
+        teil = siegel.parent
+        teile.add(teil.parent if teil.name == 'Contents' else teil)
+    for muster in ('*.dylib', '*.so'):
+        teile.update(app.rglob(muster))
+    m = []
+    for teil in sorted(teile):
+        r = subprocess.run(['codesign', '-dvv', str(teil)], capture_output=True, text=True)
+        zert = next((z.split('=', 1)[1] for z in r.stderr.splitlines() if z.startswith('Authority=')), '')
+        if not zert.startswith(STORE_ZERTIFIKATE):
+            name = teil.relative_to(app.parent)
+            m.append(f'{name}: {zert or "nicht signiert"}')
+    return m
+
+
 @contextmanager
 def _asc_schluessel(z):
     """Der API-Schlüssel für App Store Connect als Aufrufparameter für
@@ -1324,6 +1386,9 @@ def store(args):
                          '-allowProvisioningUpdates', *auth,
                          'PV_RECHTE=Store', f'DEVELOPMENT_TEAM={team}', 'CODE_SIGN_STYLE=Automatic',
                          'CODE_SIGN_IDENTITY=Apple Development', 'archive'], log, REPO / 'macos')
+            entsiegelt = store_ressourcenbuendel_entsiegeln(archiv / 'Products/Applications/Photo Vault.app')
+            if entsiegelt:
+                print('Ressourcen-Bündel ohne Entwicklersignatur:', ', '.join(entsiegelt), flush=True)
             _xcodebuild(['xcodebuild', '-exportArchive', '-archivePath', str(archiv),
                          '-exportPath', str(export), '-exportOptionsPlist', str(a / 'ExportOptions.plist'),
                          '-allowProvisioningUpdates', *auth], log, REPO / 'macos')
@@ -1401,12 +1466,14 @@ def _pruefe_store_paket(paket, a, fassung, nummer, team):
         r = subprocess.run(['codesign', '--verify', '--deep', '--strict', str(app)], capture_output=True, text=True)
         if r.returncode != 0:
             fehler.append(f'Signatur der App ungültig: {r.stderr.strip()[-300:]}')
+        fehler += [f'falsch signiert: {x}' for x in store_signatur_maengel(app)]
         binaer = app / 'Contents/Frameworks/App.framework/App'
         if binaer.exists() and b'ko-fi.com' in binaer.read_bytes():
             print('Hinweis: ko-fi.com steht im Code (angezeigt wird der Link nur ohne PV_STORE).')
         if fehler:
             sys.exit('Die Store-Fassung taugt nicht:\n- ' + '\n- '.join(fehler))
-        print(f'Geprüft: {STORE_KENNUNG} {fassung} ({nummer}), Sandbox, Store-Profil, ohne Entwicklerrechte.')
+        print(f'Geprüft: {STORE_KENNUNG} {fassung} ({nummer}), Sandbox, Store-Profil, ohne Entwicklerrechte, '
+              'jedes Teil mit dem Store-Zertifikat.')
     finally:
         # Die ausgepackte App nicht liegen lassen.
         shutil.rmtree(aus, ignore_errors=True)

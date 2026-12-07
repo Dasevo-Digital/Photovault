@@ -828,6 +828,52 @@ class MacAppStore(unittest.TestCase):
                     'com.apple.developer.team-identifier': self.TEAM})
         self.assertTrue(release.store_rechte_maengel(rel, self.TEAM))
 
+    def test_ressourcenbuendel_verlieren_nur_ihre_entwicklersignatur(self):
+        """ITMS-90284 bei 3.81.0 (381000): Ressourcen-Bündel aus Swift
+        Package Manager behielten die Signatur aus dem Archiv."""
+        import plistlib
+        with tempfile.TemporaryDirectory() as t:
+            app = Path(t) / 'Photo Vault.app'
+            res = app / 'Contents/Resources'
+
+            def buendel(name, programm=None, signiert=True):
+                b = res / name / 'Contents'
+                b.mkdir(parents=True)
+                info = {'CFBundleIdentifier': name}
+                if programm:
+                    info['CFBundleExecutable'] = programm
+                    (b / 'MacOS').mkdir()
+                    (b / 'MacOS' / programm).write_bytes(b'\0')
+                (b / 'Info.plist').write_bytes(plistlib.dumps(info))
+                if signiert:
+                    (b / '_CodeSignature').mkdir()
+                    (b / '_CodeSignature/CodeResources').write_text('x')
+                return b
+
+            nur_daten = buendel('share_plus_share_plus.bundle')
+            ohne_siegel = buendel('ohne.bundle', signiert=False)
+            mit_programm = buendel('helfer.bundle', programm='helfer')
+            self.assertEqual([b.name for b in release.store_ressourcenbuendel(app)],
+                             ['ohne.bundle', 'share_plus_share_plus.bundle'])
+            self.assertEqual(release.store_ressourcenbuendel_entsiegeln(app),
+                             ['share_plus_share_plus.bundle'])
+            self.assertFalse((nur_daten / '_CodeSignature').exists())
+            self.assertTrue((nur_daten / 'Info.plist').exists())
+            self.assertFalse((ohne_siegel / '_CodeSignature').exists())
+            self.assertTrue((mit_programm / '_CodeSignature/CodeResources').exists())
+            self.assertEqual(release.store_ressourcenbuendel_entsiegeln(Path(t) / 'fehlt.app'), [])
+
+    @unittest.skipUnless(shutil.which('codesign'), 'codesign gibt es nur unter macOS')
+    def test_signatur_maengel_melden_unsignierte_teile(self):
+        with tempfile.TemporaryDirectory() as t:
+            app = Path(t) / 'Photo Vault.app'
+            (app / 'Contents/Frameworks').mkdir(parents=True)
+            (app / 'Contents/Frameworks/libx.dylib').write_bytes(b'kein Mach-O')
+            m = release.store_signatur_maengel(app)
+            self.assertEqual(len(m), 2)
+            self.assertTrue(all(x.endswith('nicht signiert') for x in m))
+            self.assertTrue(any('libx.dylib' in x for x in m))
+
     def test_profil(self):
         gut = {'Platform': ['OSX'], 'Entitlements': {
             'com.apple.application-identifier': f'{self.TEAM}.de.dasevo.photovault.mac'}}
