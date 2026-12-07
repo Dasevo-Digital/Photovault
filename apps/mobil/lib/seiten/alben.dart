@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:teilen_ui/beschriftungen.dart';
 import 'package:flutter/material.dart';
 import 'package:kern/db/database.dart';
 import 'package:kern/db/rasterzeile.dart';
 import 'package:kern/services/intelligente_alben.dart';
+import 'package:kern/services/reihenfolge.dart';
 import 'package:kern/services/suchlauf.dart';
 import 'package:kern/services/search_filters.dart' show SearchTextMode;
 
@@ -15,11 +18,18 @@ import 'raster.dart';
 import 'diashow.dart';
 import 'freigaben.dart';
 import 'package:teilen_ui/geteilte_alben.dart';
+import 'albenordnung.dart';
+import 'albumreihenfolge.dart';
+import 'ansichtsleiste.dart';
 import 'geteilt_handy.dart';
 
 /// Die Alben der Bibliothek, jedes mit seinem Titelbild – darunter die
 /// intelligenten Alben, die gemerkten Suchen (#187), und was andere Konten
 /// mit diesem teilen (#105).
+///
+/// Oben stehen die Alben ohne Ordner, darunter jeder Albenordner als
+/// eigener Abschnitt (#542, siehe albenordnung.dart); ein langer Druck auf
+/// ein Album verschiebt es.
 class Alben extends StatelessWidget {
   const Alben({super.key, required this.sitzung});
 
@@ -28,76 +38,115 @@ class Alben extends StatelessWidget {
   @override
   Widget build(BuildContext context) => StreamBuilder<List<AlbumData>>(
     stream: sitzung.db.watchAlbums(),
-    builder: (context, snap) => StreamBuilder<List<SavedSearchData>>(
-      stream: sitzung.db.watchSavedSearches(),
-      builder: (context, klug) {
-        final t = AppTexte.of(context);
-        final alben = snap.data;
-        final suchen = klug.data ?? const <SavedSearchData>[];
-        if (alben == null) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        const raster = SliverGridDelegateWithMaxCrossAxisExtent(
-          maxCrossAxisExtent: 200,
-          mainAxisSpacing: 12,
-          crossAxisSpacing: 12,
-          childAspectRatio: 0.82,
-        );
-        return CustomScrollView(
-          slivers: [
-            // Was andere Konten in eigene Alben gelegt haben (#295).
-            NeueBeitraege(
-              verbindung: sitzung.abgleich?.verbindung,
-              oeffne: (id, name) async {
-                final a = alben.where((x) => x.id == id).firstOrNull;
-                if (a == null) return;
-                await Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => AlbumSeite(sitzung: sitzung, album: a),
-                  ),
-                );
-              },
-            ),
-            if (alben.isEmpty && suchen.isEmpty)
-              SliverPadding(
-                padding: const EdgeInsets.all(32),
-                sliver: SliverToBoxAdapter(
-                  child: Center(child: Text(t.albenLeer)),
-                ),
+    builder: (context, snap) => StreamBuilder<List<AlbumOrdnerData>>(
+      stream: sitzung.db.watchAlbumOrdner(),
+      builder: (context, ordnerSnap) => StreamBuilder<List<SavedSearchData>>(
+        stream: sitzung.db.watchSavedSearches(),
+        builder: (context, klug) {
+          final t = AppTexte.of(context);
+          final alben = snap.data;
+          final ordner = ordnerSnap.data ?? const <AlbumOrdnerData>[];
+          final suchen = klug.data ?? const <SavedSearchData>[];
+          if (alben == null) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          final abschnitte = albenAbschnitte(alben, ordner);
+          const raster = SliverGridDelegateWithMaxCrossAxisExtent(
+            maxCrossAxisExtent: 200,
+            mainAxisSpacing: 12,
+            crossAxisSpacing: 12,
+            childAspectRatio: 0.82,
+          );
+          return CustomScrollView(
+            slivers: [
+              // Was andere Konten in eigene Alben gelegt haben (#295).
+              NeueBeitraege(
+                verbindung: sitzung.abgleich?.verbindung,
+                oeffne: (id, name) async {
+                  final a = alben.where((x) => x.id == id).firstOrNull;
+                  if (a == null) return;
+                  await Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => AlbumSeite(sitzung: sitzung, album: a),
+                    ),
+                  );
+                },
               ),
-            SliverPadding(
-              padding: const EdgeInsets.all(12),
-              sliver: SliverGrid.builder(
-                gridDelegate: raster,
-                itemCount: alben.length,
-                itemBuilder: (context, i) =>
-                    _AlbumKachel(sitzung: sitzung, album: alben[i]),
-              ),
-            ),
-            if (suchen.isNotEmpty) ...[
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                  child: Text(
-                    t.albenIntelligent,
-                    style: Theme.of(context).textTheme.titleMedium,
+              if (alben.isEmpty && suchen.isEmpty && ordner.isEmpty)
+                SliverPadding(
+                  padding: const EdgeInsets.all(32),
+                  sliver: SliverToBoxAdapter(
+                    child: Center(child: Text(t.albenLeer)),
                   ),
                 ),
-              ),
-              SliverPadding(
-                padding: const EdgeInsets.all(12),
-                sliver: SliverGrid.builder(
-                  gridDelegate: raster,
-                  itemCount: suchen.length,
-                  itemBuilder: (context, i) =>
-                      _KlugeKachel(sitzung: sitzung, suche: suchen[i]),
+              // Oben steht der Kopf mit „Neuer Ordner“, sobald es Alben
+              // gibt – auch wenn alle in Ordnern liegen.
+              for (final abschnitt in abschnitte)
+                if (alben.isNotEmpty || ordner.isNotEmpty) ...[
+                  Ordnerkopf(
+                    db: sitzung.db,
+                    abschnitte: abschnitte,
+                    ordner: abschnitt.ordner,
+                  ),
+                  if (abschnitt.alben.isEmpty && abschnitt.ordner == null)
+                    const SliverToBoxAdapter(child: SizedBox.shrink())
+                  else if (abschnitt.alben.isEmpty)
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                      sliver: SliverToBoxAdapter(
+                        child: Text(
+                          t.albenOrdnerLeer,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ),
+                    )
+                  else
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+                      sliver: SliverGrid.builder(
+                        gridDelegate: raster,
+                        itemCount: abschnitt.alben.length,
+                        itemBuilder: (context, i) => _AlbumKachel(
+                          // Nach dem Album, nicht nach der Stelle: Sonst
+                          // wanderten die Titelbilder beim Verschieben.
+                          key: ValueKey(abschnitt.alben[i].id),
+                          sitzung: sitzung,
+                          album: abschnitt.alben[i],
+                          ordnen: () => zeigeAlbumOrdnung(
+                            context,
+                            sitzung.db,
+                            abschnitte,
+                            abschnitt.alben[i],
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              if (suchen.isNotEmpty) ...[
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                    child: Text(
+                      t.albenIntelligent,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ),
                 ),
-              ),
+                SliverPadding(
+                  padding: const EdgeInsets.all(12),
+                  sliver: SliverGrid.builder(
+                    gridDelegate: raster,
+                    itemCount: suchen.length,
+                    itemBuilder: (context, i) =>
+                        _KlugeKachel(sitzung: sitzung, suche: suchen[i]),
+                  ),
+                ),
+              ],
+              GeteilteAlben(zugang: teilungszugang(sitzung), raster: raster),
             ],
-            GeteilteAlben(zugang: teilungszugang(sitzung), raster: raster),
-          ],
-        );
-      },
+          );
+        },
+      ),
     ),
   );
 }
@@ -348,14 +397,23 @@ class _IntelligentesAlbumSeiteState extends State<IntelligentesAlbumSeite> {
 }
 
 class _AlbumKachel extends StatelessWidget {
-  const _AlbumKachel({required this.sitzung, required this.album});
+  const _AlbumKachel({
+    super.key,
+    required this.sitzung,
+    required this.album,
+    required this.ordnen,
+  });
 
   final Sitzung sitzung;
   final AlbumData album;
 
+  /// Der lange Druck: verschieben, in einen Ordner legen (#542).
+  final VoidCallback ordnen;
+
   @override
   Widget build(BuildContext context) => InkWell(
     borderRadius: BorderRadius.circular(12),
+    onLongPress: ordnen,
     onTap: () {
       // Neue Beiträge darin sind damit gesehen (#295).
       beitraegeGesehen(sitzung.abgleich?.verbindung, album.id);
@@ -404,11 +462,39 @@ class AlbumSeite extends StatefulWidget {
   State<AlbumSeite> createState() => _AlbumSeiteState();
 }
 
-enum _Albumaktion { link, konten, beschriftungen, fuellen, offline, loeschen }
+enum _Albumaktion {
+  beschreibung,
+  sortierung,
+  anordnen,
+  link,
+  konten,
+  beschriftungen,
+  fuellen,
+  offline,
+  loeschen,
+}
 
 class _AlbumSeiteState extends State<AlbumSeite> {
   Sitzung get sitzung => widget.sitzung;
-  AlbumData get album => widget.album;
+
+  /// Das Album, wie es gerade in der Kopie steht – Name, Beschreibung und
+  /// Sortierung ändern sich auch auf anderen Geräten (#542).
+  AlbumData get album => _album ?? widget.album;
+  AlbumData? _album;
+  StreamSubscription<AlbumData?>? _albumAbo;
+
+  /// Die Fotos in der Reihenfolge, die das Album trägt – einmal je Seite,
+  /// nicht bei jedem Neubau.
+  late final Stream<List<AssetData>> _aufnahmen = sitzung.db.watchAlbumAssets(
+    widget.album.id,
+  );
+
+  /// Wie die Sortierung im Menü heisst.
+  String _sortierungsname(AppTexte t) =>
+      switch (Albumsortierung.raster(album.sortierung)) {
+        null => t.albumEigeneReihenfolge,
+        final r => Ansichtsleiste.sortierungText(t, r),
+      };
 
   /// Ob der Server „Automatisch füllen“ kann, und die Regel, falls eine
   /// gilt – wie beim Knopf, der vorher in der Leiste stand.
@@ -420,6 +506,15 @@ class _AlbumSeiteState extends State<AlbumSeite> {
   void initState() {
     super.initState();
     _ladeRegel();
+    _albumAbo = sitzung.db.watchAlbum(widget.album.id).listen((a) {
+      if (a != null && mounted) setState(() => _album = a);
+    });
+  }
+
+  @override
+  void dispose() {
+    _albumAbo?.cancel();
+    super.dispose();
   }
 
   Future<void> _ladeRegel() async {
@@ -508,6 +603,19 @@ class _AlbumSeiteState extends State<AlbumSeite> {
   Future<void> _waehle(_Albumaktion a) async {
     final v = sitzung.abgleich?.verbindung;
     switch (a) {
+      case _Albumaktion.beschreibung:
+        await bearbeiteAlbumbeschreibung(context, sitzung.db, album);
+      case _Albumaktion.sortierung:
+        await waehleAlbumsortierung(
+          context,
+          sitzung.db,
+          album,
+          // Erst beim Tippen gelesen: Dann steht die eigene Reihenfolge
+          // schon im Album.
+          anordnen: () => ordneAlbumAn(context, sitzung, album),
+        );
+      case _Albumaktion.anordnen:
+        await ordneAlbumAn(context, sitzung, album);
       case _Albumaktion.link:
         await alsLinkTeilen(context, v, albumId: album.id, titel: album.name);
       case _Albumaktion.konten when v != null:
@@ -591,6 +699,23 @@ class _AlbumSeiteState extends State<AlbumSeite> {
           PopupMenuButton<_Albumaktion>(
             onSelected: _waehle,
             itemBuilder: (context) => [
+              // Was zum Album selbst gehört (#542).
+              eintrag(
+                _Albumaktion.beschreibung,
+                Icons.notes,
+                t.albumBeschreibungBearbeiten,
+              ),
+              eintrag(
+                _Albumaktion.sortierung,
+                Icons.sort,
+                '${t.albumSortierung}: ${_sortierungsname(t)}',
+              ),
+              eintrag(
+                _Albumaktion.anordnen,
+                Icons.drag_indicator,
+                t.albumAnordnen,
+              ),
+              const PopupMenuDivider(),
               eintrag(_Albumaktion.link, Icons.link_rounded, t.albumAlsLink),
               if (v != null) ...[
                 eintrag(
@@ -638,16 +763,35 @@ class _AlbumSeiteState extends State<AlbumSeite> {
           _OfflineStand(sitzung: sitzung, albumId: album.id),
           Expanded(
             child: StreamBuilder<List<AssetData>>(
-              stream: sitzung.db.watchAlbumAssets(album.id),
+              stream: _aufnahmen,
               builder: (context, snap) {
                 final a = snap.data;
                 if (a == null) {
                   return const Center(child: CircularProgressIndicator());
                 }
+                final beschreibung = album.beschreibung;
                 return AufnahmenRaster(
                   sitzung: sitzung,
                   album: album,
                   zeilen: [for (final x in a) Rasterzeile.aus(x)],
+                  // Die Beschreibung über den Fotos, sie rollt mit (#542);
+                  // ein Tipp darauf bearbeitet sie.
+                  kopf: beschreibung == null
+                      ? null
+                      : InkWell(
+                          onTap: () => bearbeiteAlbumbeschreibung(
+                            context,
+                            sitzung.db,
+                            album,
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                            child: Text(
+                              beschreibung,
+                              style: Theme.of(context).textTheme.bodyMedium,
+                            ),
+                          ),
+                        ),
                 );
               },
             ),
