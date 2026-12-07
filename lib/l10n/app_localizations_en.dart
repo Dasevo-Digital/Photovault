@@ -1095,6 +1095,78 @@ class AppTexteEn extends AppTexte {
   }
 
   @override
+  String get einstUrheberTitel => 'Creator and copyright';
+
+  @override
+  String get einstUrheberText =>
+      'Photos whose file names neither a creator nor a copyright get these details on import. Whatever the file or its XMP sidecar says stays as it is. Exported photos and XMP sidecars carry the details; the export without metadata leaves them out.';
+
+  @override
+  String get einstUrheberFeld => 'Creator';
+
+  @override
+  String get einstUrheberFeldHinweis => 'First and last name';
+
+  @override
+  String get einstRechteFeld => 'Copyright';
+
+  @override
+  String einstRechteFeldHinweis(String platzhalter) {
+    return '© $platzhalter First and last name';
+  }
+
+  @override
+  String einstRechteJahr(String platzhalter) {
+    return '$platzhalter stands for the year the photo was taken.';
+  }
+
+  @override
+  String get einstUrheberGespeichert =>
+      'Template saved. It applies to every photo that comes in from now on.';
+
+  @override
+  String get einstUrheberAnwenden => 'Apply to existing photos without details';
+
+  @override
+  String get einstUrheberAnwendenText =>
+      'Fills in photos in the library that carry neither a creator nor a copyright. Existing details stay, and locked photos are left alone.';
+
+  @override
+  String get einstUrheberLiestDateien =>
+      'Reading what the files already say first …';
+
+  @override
+  String einstUrheberAngewendet(int anzahl) {
+    String _temp0 = intl.Intl.pluralLogic(
+      anzahl,
+      locale: localeName,
+      other: 'Filled in $anzahl photos.',
+      one: 'Filled in 1 photo.',
+      zero: 'No photo without details found.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get einstUrheberAmServer =>
+      'The server fills in the photos; the details arrive with the next sync.';
+
+  @override
+  String get einstUrheberKeineVorlage => 'Enter and save a template first.';
+
+  @override
+  String einstUrheberFehler(String fehler) {
+    return 'Failed: $fehler';
+  }
+
+  @override
+  String get einstUrheberJeKamera => 'Different for individual cameras';
+
+  @override
+  String get einstUrheberJeKameraText =>
+      'In the camera presets you can set a creator and copyright of their own for each camera. They then replace this template.';
+
+  @override
   String get einstKiHinweis =>
       'As in digiKam, every AI feature runs offline on this machine. The model files are not bundled with the app but downloaded on demand from official open-source sources – once, after which everything works offline.';
 
@@ -4712,6 +4784,27 @@ class AppTexteEn extends AppTexte {
   }
 
   @override
+  String presetZeileUrheber(String urheber) {
+    return 'Creator: $urheber';
+  }
+
+  @override
+  String presetZeileRechte(String rechte) {
+    return 'Copyright: $rechte';
+  }
+
+  @override
+  String get presetUrheber => 'Creator (optional)';
+
+  @override
+  String get presetRechte => 'Copyright (optional)';
+
+  @override
+  String presetUrheberText(String platzhalter) {
+    return 'Replaces the template from the settings under “Creator and copyright” for this camera. $platzhalter stands for the year the photo was taken.';
+  }
+
+  @override
   String get presetKeineAktion => 'No action configured';
 
   @override
@@ -5365,6 +5458,10 @@ class AppTexteEn extends AppTexte {
   @override
   String get einstBeschrUeberwacht =>
       'Folders that new photos come in from on their own';
+
+  @override
+  String get einstBeschrUrheber =>
+      'Who took the photos and who holds the rights – on import and in exports';
 
   @override
   String get einstBeschrBibliotheken => 'Switch between several libraries';

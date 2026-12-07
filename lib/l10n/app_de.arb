@@ -634,6 +634,51 @@
       }
     }
   },
+  "einstUrheberTitel": "Urheber und Copyright",
+  "einstUrheberText": "Fotos, deren Datei weder Urheber noch Copyright nennt, bekommen beim Import diese Angaben. Was in der Datei oder in ihrer XMP-Beilage steht, bleibt unverändert. Exportierte Fotos und XMP-Beilagen tragen die Angaben mit; der Export ohne Metadaten lässt sie weg.",
+  "einstUrheberFeld": "Urheber",
+  "einstUrheberFeldHinweis": "Vor- und Nachname",
+  "einstRechteFeld": "Copyright",
+  "einstRechteFeldHinweis": "© {platzhalter} Vor- und Nachname",
+  "@einstRechteFeldHinweis": {
+    "placeholders": {
+      "platzhalter": {
+        "type": "String"
+      }
+    }
+  },
+  "einstRechteJahr": "{platzhalter} steht für das Aufnahmejahr des Fotos.",
+  "@einstRechteJahr": {
+    "placeholders": {
+      "platzhalter": {
+        "type": "String"
+      }
+    }
+  },
+  "einstUrheberGespeichert": "Vorlage gespeichert. Sie gilt für alle Fotos, die von jetzt an hereinkommen.",
+  "einstUrheberAnwenden": "Auf vorhandene Fotos ohne Angabe anwenden",
+  "einstUrheberAnwendenText": "Ergänzt Fotos der Bibliothek, die weder Urheber noch Copyright tragen. Vorhandene Angaben bleiben, gesperrte Fotos bleiben unberührt.",
+  "einstUrheberLiestDateien": "Lese zuerst, was die Dateien schon nennen …",
+  "einstUrheberAngewendet": "{anzahl, plural, =0{Kein Foto ohne Angabe gefunden.} =1{1 Foto ergänzt.} other{{anzahl} Fotos ergänzt.}}",
+  "@einstUrheberAngewendet": {
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      }
+    }
+  },
+  "einstUrheberAmServer": "Der Server ergänzt die Fotos; die Angaben kommen mit dem nächsten Abgleich.",
+  "einstUrheberKeineVorlage": "Erst eine Vorlage eintragen und speichern.",
+  "einstUrheberFehler": "Fehlgeschlagen: {fehler}",
+  "@einstUrheberFehler": {
+    "placeholders": {
+      "fehler": {
+        "type": "String"
+      }
+    }
+  },
+  "einstUrheberJeKamera": "Für einzelne Kameras abweichend",
+  "einstUrheberJeKameraText": "In den Kamera-Presets lässt sich je Kamera ein eigener Urheber und ein eigenes Copyright eintragen. Sie ersetzen dann diese Vorlage.",
   "einstKiHinweis": "Wie bei digiKam laufen alle KI-Funktionen offline auf diesem Rechner. Die Modelldateien werden nicht mitgeliefert, sondern bei Bedarf aus offiziellen Open-Source-Quellen heruntergeladen (einmalig, danach komplett offline nutzbar).",
   "einstFormateStapelnTitel": "Gleiche Aufnahme in mehreren Formaten stapeln",
   "einstFormateStapelnFehler": "Stapeln fehlgeschlagen: {fehler}",
@@ -2858,6 +2903,32 @@
       }
     }
   },
+  "presetZeileUrheber": "Urheber: {urheber}",
+  "@presetZeileUrheber": {
+    "placeholders": {
+      "urheber": {
+        "type": "String"
+      }
+    }
+  },
+  "presetZeileRechte": "Copyright: {rechte}",
+  "@presetZeileRechte": {
+    "placeholders": {
+      "rechte": {
+        "type": "String"
+      }
+    }
+  },
+  "presetUrheber": "Urheber (optional)",
+  "presetRechte": "Copyright (optional)",
+  "presetUrheberText": "Ersetzt für diese Kamera die Vorlage aus den Einstellungen unter „Urheber und Copyright“. {platzhalter} steht für das Aufnahmejahr.",
+  "@presetUrheberText": {
+    "placeholders": {
+      "platzhalter": {
+        "type": "String"
+      }
+    }
+  },
   "presetKeineAktion": "Keine Aktion konfiguriert",
   "presetNeuTitel": "Neues Kamera-Preset",
   "presetBearbeitenTitel": "Kamera-Preset bearbeiten",
@@ -3327,6 +3398,7 @@
   "einstBeschrErscheinungsbild": "Hell, dunkel oder wie das System",
   "einstBeschrSprache": "Sprache der Oberfläche und der Schlagwörter",
   "einstBeschrUeberwacht": "Ordner, aus denen neue Fotos von selbst hereinkommen",
+  "einstBeschrUrheber": "Wer die Fotos gemacht hat und wem die Rechte gehören – beim Import und im Export",
   "einstBeschrBibliotheken": "Zwischen mehreren Bibliotheken wechseln",
   "einstBeschrSpeicherort": "Wo die Bibliothek liegt und wie viel Platz sie braucht",
   "einstBeschrModelle": "Herunterladen und entfernen der lokalen Modelle; ob nach dem Import automatisch ausgewertet wird",

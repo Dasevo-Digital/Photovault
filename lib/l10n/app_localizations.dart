@@ -1800,6 +1800,108 @@ abstract class AppTexte {
   /// **'{anzahl, plural, =1{1 neues Foto aus dem Ordner übernommen.} other{{anzahl} neue Fotos aus dem Ordner übernommen.}}'**
   String einstUeberwachtUebernommen(int anzahl);
 
+  /// No description provided for @einstUrheberTitel.
+  ///
+  /// In de, this message translates to:
+  /// **'Urheber und Copyright'**
+  String get einstUrheberTitel;
+
+  /// No description provided for @einstUrheberText.
+  ///
+  /// In de, this message translates to:
+  /// **'Fotos, deren Datei weder Urheber noch Copyright nennt, bekommen beim Import diese Angaben. Was in der Datei oder in ihrer XMP-Beilage steht, bleibt unverändert. Exportierte Fotos und XMP-Beilagen tragen die Angaben mit; der Export ohne Metadaten lässt sie weg.'**
+  String get einstUrheberText;
+
+  /// No description provided for @einstUrheberFeld.
+  ///
+  /// In de, this message translates to:
+  /// **'Urheber'**
+  String get einstUrheberFeld;
+
+  /// No description provided for @einstUrheberFeldHinweis.
+  ///
+  /// In de, this message translates to:
+  /// **'Vor- und Nachname'**
+  String get einstUrheberFeldHinweis;
+
+  /// No description provided for @einstRechteFeld.
+  ///
+  /// In de, this message translates to:
+  /// **'Copyright'**
+  String get einstRechteFeld;
+
+  /// No description provided for @einstRechteFeldHinweis.
+  ///
+  /// In de, this message translates to:
+  /// **'© {platzhalter} Vor- und Nachname'**
+  String einstRechteFeldHinweis(String platzhalter);
+
+  /// No description provided for @einstRechteJahr.
+  ///
+  /// In de, this message translates to:
+  /// **'{platzhalter} steht für das Aufnahmejahr des Fotos.'**
+  String einstRechteJahr(String platzhalter);
+
+  /// No description provided for @einstUrheberGespeichert.
+  ///
+  /// In de, this message translates to:
+  /// **'Vorlage gespeichert. Sie gilt für alle Fotos, die von jetzt an hereinkommen.'**
+  String get einstUrheberGespeichert;
+
+  /// No description provided for @einstUrheberAnwenden.
+  ///
+  /// In de, this message translates to:
+  /// **'Auf vorhandene Fotos ohne Angabe anwenden'**
+  String get einstUrheberAnwenden;
+
+  /// No description provided for @einstUrheberAnwendenText.
+  ///
+  /// In de, this message translates to:
+  /// **'Ergänzt Fotos der Bibliothek, die weder Urheber noch Copyright tragen. Vorhandene Angaben bleiben, gesperrte Fotos bleiben unberührt.'**
+  String get einstUrheberAnwendenText;
+
+  /// No description provided for @einstUrheberLiestDateien.
+  ///
+  /// In de, this message translates to:
+  /// **'Lese zuerst, was die Dateien schon nennen …'**
+  String get einstUrheberLiestDateien;
+
+  /// No description provided for @einstUrheberAngewendet.
+  ///
+  /// In de, this message translates to:
+  /// **'{anzahl, plural, =0{Kein Foto ohne Angabe gefunden.} =1{1 Foto ergänzt.} other{{anzahl} Fotos ergänzt.}}'**
+  String einstUrheberAngewendet(int anzahl);
+
+  /// No description provided for @einstUrheberAmServer.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Server ergänzt die Fotos; die Angaben kommen mit dem nächsten Abgleich.'**
+  String get einstUrheberAmServer;
+
+  /// No description provided for @einstUrheberKeineVorlage.
+  ///
+  /// In de, this message translates to:
+  /// **'Erst eine Vorlage eintragen und speichern.'**
+  String get einstUrheberKeineVorlage;
+
+  /// No description provided for @einstUrheberFehler.
+  ///
+  /// In de, this message translates to:
+  /// **'Fehlgeschlagen: {fehler}'**
+  String einstUrheberFehler(String fehler);
+
+  /// No description provided for @einstUrheberJeKamera.
+  ///
+  /// In de, this message translates to:
+  /// **'Für einzelne Kameras abweichend'**
+  String get einstUrheberJeKamera;
+
+  /// No description provided for @einstUrheberJeKameraText.
+  ///
+  /// In de, this message translates to:
+  /// **'In den Kamera-Presets lässt sich je Kamera ein eigener Urheber und ein eigenes Copyright eintragen. Sie ersetzen dann diese Vorlage.'**
+  String get einstUrheberJeKameraText;
+
   /// No description provided for @einstKiHinweis.
   ///
   /// In de, this message translates to:
@@ -7687,6 +7789,36 @@ abstract class AppTexte {
   /// **'Tags: {tags}'**
   String presetZeileTags(String tags);
 
+  /// No description provided for @presetZeileUrheber.
+  ///
+  /// In de, this message translates to:
+  /// **'Urheber: {urheber}'**
+  String presetZeileUrheber(String urheber);
+
+  /// No description provided for @presetZeileRechte.
+  ///
+  /// In de, this message translates to:
+  /// **'Copyright: {rechte}'**
+  String presetZeileRechte(String rechte);
+
+  /// No description provided for @presetUrheber.
+  ///
+  /// In de, this message translates to:
+  /// **'Urheber (optional)'**
+  String get presetUrheber;
+
+  /// No description provided for @presetRechte.
+  ///
+  /// In de, this message translates to:
+  /// **'Copyright (optional)'**
+  String get presetRechte;
+
+  /// No description provided for @presetUrheberText.
+  ///
+  /// In de, this message translates to:
+  /// **'Ersetzt für diese Kamera die Vorlage aus den Einstellungen unter „Urheber und Copyright“. {platzhalter} steht für das Aufnahmejahr.'**
+  String presetUrheberText(String platzhalter);
+
   /// No description provided for @presetKeineAktion.
   ///
   /// In de, this message translates to:
@@ -8742,6 +8874,12 @@ abstract class AppTexte {
   /// In de, this message translates to:
   /// **'Ordner, aus denen neue Fotos von selbst hereinkommen'**
   String get einstBeschrUeberwacht;
+
+  /// No description provided for @einstBeschrUrheber.
+  ///
+  /// In de, this message translates to:
+  /// **'Wer die Fotos gemacht hat und wem die Rechte gehören – beim Import und im Export'**
+  String get einstBeschrUrheber;
 
   /// No description provided for @einstBeschrBibliotheken.
   ///

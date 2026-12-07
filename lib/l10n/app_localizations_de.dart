@@ -1105,6 +1105,80 @@ class AppTexteDe extends AppTexte {
   }
 
   @override
+  String get einstUrheberTitel => 'Urheber und Copyright';
+
+  @override
+  String get einstUrheberText =>
+      'Fotos, deren Datei weder Urheber noch Copyright nennt, bekommen beim Import diese Angaben. Was in der Datei oder in ihrer XMP-Beilage steht, bleibt unverändert. Exportierte Fotos und XMP-Beilagen tragen die Angaben mit; der Export ohne Metadaten lässt sie weg.';
+
+  @override
+  String get einstUrheberFeld => 'Urheber';
+
+  @override
+  String get einstUrheberFeldHinweis => 'Vor- und Nachname';
+
+  @override
+  String get einstRechteFeld => 'Copyright';
+
+  @override
+  String einstRechteFeldHinweis(String platzhalter) {
+    return '© $platzhalter Vor- und Nachname';
+  }
+
+  @override
+  String einstRechteJahr(String platzhalter) {
+    return '$platzhalter steht für das Aufnahmejahr des Fotos.';
+  }
+
+  @override
+  String get einstUrheberGespeichert =>
+      'Vorlage gespeichert. Sie gilt für alle Fotos, die von jetzt an hereinkommen.';
+
+  @override
+  String get einstUrheberAnwenden =>
+      'Auf vorhandene Fotos ohne Angabe anwenden';
+
+  @override
+  String get einstUrheberAnwendenText =>
+      'Ergänzt Fotos der Bibliothek, die weder Urheber noch Copyright tragen. Vorhandene Angaben bleiben, gesperrte Fotos bleiben unberührt.';
+
+  @override
+  String get einstUrheberLiestDateien =>
+      'Lese zuerst, was die Dateien schon nennen …';
+
+  @override
+  String einstUrheberAngewendet(int anzahl) {
+    String _temp0 = intl.Intl.pluralLogic(
+      anzahl,
+      locale: localeName,
+      other: '$anzahl Fotos ergänzt.',
+      one: '1 Foto ergänzt.',
+      zero: 'Kein Foto ohne Angabe gefunden.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get einstUrheberAmServer =>
+      'Der Server ergänzt die Fotos; die Angaben kommen mit dem nächsten Abgleich.';
+
+  @override
+  String get einstUrheberKeineVorlage =>
+      'Erst eine Vorlage eintragen und speichern.';
+
+  @override
+  String einstUrheberFehler(String fehler) {
+    return 'Fehlgeschlagen: $fehler';
+  }
+
+  @override
+  String get einstUrheberJeKamera => 'Für einzelne Kameras abweichend';
+
+  @override
+  String get einstUrheberJeKameraText =>
+      'In den Kamera-Presets lässt sich je Kamera ein eigener Urheber und ein eigenes Copyright eintragen. Sie ersetzen dann diese Vorlage.';
+
+  @override
   String get einstKiHinweis =>
       'Wie bei digiKam laufen alle KI-Funktionen offline auf diesem Rechner. Die Modelldateien werden nicht mitgeliefert, sondern bei Bedarf aus offiziellen Open-Source-Quellen heruntergeladen (einmalig, danach komplett offline nutzbar).';
 
@@ -4743,6 +4817,27 @@ class AppTexteDe extends AppTexte {
   }
 
   @override
+  String presetZeileUrheber(String urheber) {
+    return 'Urheber: $urheber';
+  }
+
+  @override
+  String presetZeileRechte(String rechte) {
+    return 'Copyright: $rechte';
+  }
+
+  @override
+  String get presetUrheber => 'Urheber (optional)';
+
+  @override
+  String get presetRechte => 'Copyright (optional)';
+
+  @override
+  String presetUrheberText(String platzhalter) {
+    return 'Ersetzt für diese Kamera die Vorlage aus den Einstellungen unter „Urheber und Copyright“. $platzhalter steht für das Aufnahmejahr.';
+  }
+
+  @override
   String get presetKeineAktion => 'Keine Aktion konfiguriert';
 
   @override
@@ -5399,6 +5494,10 @@ class AppTexteDe extends AppTexte {
   @override
   String get einstBeschrUeberwacht =>
       'Ordner, aus denen neue Fotos von selbst hereinkommen';
+
+  @override
+  String get einstBeschrUrheber =>
+      'Wer die Fotos gemacht hat und wem die Rechte gehören – beim Import und im Export';
 
   @override
   String get einstBeschrBibliotheken =>

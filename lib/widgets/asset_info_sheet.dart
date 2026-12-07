@@ -1155,6 +1155,14 @@ class _AssetInfoSheetState extends State<AssetInfoSheet> {
                           objektiv: objektiv,
                           werte: werte,
                         ),
+                      // Urheber und Copyright (#542), nur zum Lesen: aus der
+                      // Datei, ihrer Beilage oder der Vorlage beim Import.
+                      if (asset.urheber ?? asset.rechte case final erste?)
+                        _IconDetailRow(
+                          icon: Icons.copyright_outlined,
+                          title: erste,
+                          subtitle: asset.urheber == null ? null : asset.rechte,
+                        ),
                       // Ein geerbter Ort steht hier mit anderem Zeichen und
                       // sagt es in der Unterzeile: Er ist eine begruendete
                       // Vermutung aus den Nachbaraufnahmen, keine Messung.
