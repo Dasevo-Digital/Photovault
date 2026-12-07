@@ -5,6 +5,13 @@ import 'package:kern/db/database.dart';
 import 'package:kern/services/search_filters.dart';
 import 'package:sqlite3/sqlite3.dart' as sqlite;
 
+const _sortierindizes = [
+  'idx_assets_sortierung_import',
+  'idx_assets_sortierung_name',
+  'idx_assets_sortierung_bewertung',
+  'idx_assets_sortierung_groesse',
+];
+
 void main() {
   test(
     '100 auf 101 erhält Originaldatum, ergänzt nullable Bereiche und Indizes',
@@ -28,6 +35,11 @@ void main() {
       await vorher.close();
       final raw = sqlite.sqlite3.open(f.path);
       raw.execute('DROP INDEX idx_assets_kalender');
+      // Die Indizes der Reihenfolgen kamen erst mit #536 – und sie tragen
+      // `datum_von`, das es in Fassung 100 noch nicht gab.
+      for (final i in _sortierindizes) {
+        raw.execute('DROP INDEX $i');
+      }
       // Der Index der Zeitleiste trägt die Spalten der Datierung erst seit
       // #435; in Fassung 100 stand er ohne sie.
       raw.execute('DROP INDEX idx_assets_sichtbar');
@@ -77,6 +89,17 @@ void main() {
         await db.searchAssetIds(SearchFilters(endDate: DateTime(1984, 3, 3))),
         isEmpty,
       );
+      final indizes = {
+        for (final r
+            in await db
+                .customSelect(
+                  "SELECT name FROM sqlite_master WHERE type = 'index' "
+                  "AND tbl_name = 'assets'",
+                )
+                .get())
+          r.read<String>('name'),
+      };
+      expect(indizes, containsAll(_sortierindizes));
       expect(
         (await db.customSelect('PRAGMA integrity_check').get())
             .single
