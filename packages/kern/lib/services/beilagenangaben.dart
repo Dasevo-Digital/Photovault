@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:uuid/uuid.dart';
 
 import '../db/database.dart';
+import 'urheberangaben.dart';
 
 /// Was eine XMP-Beilage neben einem Foto über dieses sagt und beim Import
 /// mitkommt (#346): Wer in darktable oder Lightroom sortiert hat, soll das
@@ -23,6 +24,8 @@ class Beilagenangaben {
     this.datierung,
     this.alben = const [],
     this.favorit = false,
+    this.urheber,
+    this.rechte,
   });
 
   /// 1 bis 5; `null`, wenn keine vergeben sind.
@@ -37,6 +40,10 @@ class Beilagenangaben {
   final AufnahmeDatierung? datierung;
   final List<String> alben;
   final bool favorit;
+
+  /// `dc:creator` und `dc:rights` (#542).
+  final String? urheber;
+  final String? rechte;
 
   /// So viel darf als Text in die Metadaten eines Uploads: Sie gehen als
   /// Kopfzeile über die Leitung.
@@ -55,33 +62,39 @@ class Beilagenangaben {
     'datierung': ?datierung?.alsJson(),
     if (alben.isNotEmpty) 'alben': alben,
     if (favorit) 'favorit': true,
+    'urheber': ?urheber,
+    'rechte': ?rechte,
   };
 
   /// Als Text für den Upload. Passt er nicht, fehlen Beschreibung und
   /// Schlagwörter: Das Urteil ist der Teil, den niemand neu vergeben will.
+  /// Passt es dann noch nicht, fehlen auch Urheber und Rechte (#542) – die
+  /// trägt die Datei meist selbst, und sonst füllt sie die Vorlage.
   String alsText() {
     if (alben.toSet().length > hoechstensAlben) {
       throw const FormatException('pv_umzug_angaben_zu_gross');
     }
     final ganz = jsonEncode(alsMap());
     if (utf8.encode(ganz).length <= hoechstensBytes) return ganz;
-    final gekuerzt = jsonEncode(
-      Beilagenangaben(
-        sterne: sterne,
-        abgelehnt: abgelehnt,
-        farbe: farbe,
-        breite: breite,
-        laenge: laenge,
-        aufgenommenAm: aufgenommenAm,
-        datierung: datierung,
-        alben: alben,
-        favorit: favorit,
-      ).alsMap(),
-    );
-    if (utf8.encode(gekuerzt).length > hoechstensBytes) {
-      throw const FormatException('pv_umzug_angaben_zu_gross');
+    for (final mitUrheber in [true, false]) {
+      final gekuerzt = jsonEncode(
+        Beilagenangaben(
+          sterne: sterne,
+          abgelehnt: abgelehnt,
+          farbe: farbe,
+          breite: breite,
+          laenge: laenge,
+          aufgenommenAm: aufgenommenAm,
+          datierung: datierung,
+          alben: alben,
+          favorit: favorit,
+          urheber: mitUrheber ? urheber : null,
+          rechte: mitUrheber ? rechte : null,
+        ).alsMap(),
+      );
+      if (utf8.encode(gekuerzt).length <= hoechstensBytes) return gekuerzt;
     }
-    return gekuerzt;
+    throw const FormatException('pv_umzug_angaben_zu_gross');
   }
 
   /// Aus [alsMap]; was nicht passt, fällt weg, statt den Upload scheitern
@@ -103,6 +116,10 @@ class Beilagenangaben {
     double? zahl(Object? v, double grenze) =>
         v is num && v.abs() <= grenze ? v.toDouble() : null;
     String? text(Object? v) => v is String && v.isNotEmpty ? v : null;
+    final urheber = Urheberangaben.bereinigt(
+      text(j['urheber']),
+      text(j['rechte']),
+    );
     final a = Beilagenangaben(
       sterne: s is int && s >= 1 && s <= 5 ? s : null,
       abgelehnt: j['abgelehnt'] == true,
@@ -122,6 +139,8 @@ class Beilagenangaben {
       datierung: _datierung(j['datierung']),
       alben: alben,
       favorit: j['favorit'] == true,
+      urheber: urheber.urheber,
+      rechte: urheber.rechte,
     );
     return a.alsMap().isEmpty ? null : a;
   }
@@ -163,6 +182,16 @@ class Beilagenangaben {
     if (beschreibung case final b?
         when oben?.description?.trim().isNotEmpty != true) {
       await db.fuehreAus(BeschreibungSetzen([id], b));
+    }
+    // Urheber und Rechte (#542): Die Beilage ist, was jemand in darktable
+    // oder Lightroom zu genau diesem Foto eingetragen hat. Sie geht dem vor,
+    // was der Import aus der Datei las oder aus der Vorlage nahm – als
+    // Ganzes, wie jede Quelle (siehe urheberangaben.dart). Die Hauptversion
+    // eines Stapels ergänzt sie nur.
+    final eigene = Urheberangaben.bereinigt(urheber, rechte);
+    if (!eigene.leer &&
+        (oben == null || (oben.urheber ?? oben.rechte) == null)) {
+      await db.fuehreAus(UrheberangabenSetzen([id], eigene));
     }
     for (final t in schlagwoerter) {
       await db.fuehreAus(SchlagwortAnheften([id], t));

@@ -363,6 +363,60 @@ final class FormateStapelnSetzen extends Befehl<void> {
   });
 }
 
+/// Die Vorlage für Urheber und Rechte neuer Aufnahmen (#542), mit `{jahr}`
+/// als Platzhalter. Abweichende Angaben je Kamera stehen in den
+/// Kameravorgaben ([KameravorgabeSpeichern]).
+final class UrhebervorlageSetzen extends Befehl<void> {
+  UrhebervorlageSetzen(Urheberangaben vorlage)
+    : urheber = vorlage.urheber,
+      rechte = vorlage.rechte;
+
+  static UrhebervorlageSetzen aus(Map<String, Object?> w) =>
+      UrhebervorlageSetzen(
+        Urheberangaben.bereinigt(
+          w['urheber'] as String?,
+          w['rechte'] as String?,
+        ),
+      );
+
+  final String? urheber;
+  final String? rechte;
+
+  @override
+  String get art => 'urhebervorlageSetzen';
+
+  @override
+  Map<String, Object?> get werte => {'urheber': urheber, 'rechte': rechte};
+
+  @override
+  Future<void> anwenden(AppDatabase db) =>
+      db.setzeUrhebervorlage(Urheberangaben.bereinigt(urheber, rechte));
+}
+
+/// Trägt die Vorlage bei allen Aufnahmen ein, die weder Urheber noch Rechte
+/// tragen (#542); liefert ihre Zahl. Was schon dasteht, bleibt.
+///
+/// Wie [FormateStapelnSetzen]: Ein Gerät mit Server nimmt den Lauf über die
+/// ganze Bibliothek nicht vorweg – er gehörte nicht in die Warteschlange,
+/// und die Zahl der Zeilen sprengte die Grenze eines Befehls. Der Server
+/// trägt ein, die Zeilen kommen im Abgleich zurück; das Gerät meldet 0.
+final class UrhebervorlageAnwenden extends Befehl<int> {
+  const UrhebervorlageAnwenden();
+
+  static UrhebervorlageAnwenden aus(Map<String, Object?> w) =>
+      const UrhebervorlageAnwenden();
+
+  @override
+  String get art => 'urhebervorlageAnwenden';
+
+  @override
+  Map<String, Object?> get werte => const {};
+
+  @override
+  Future<int> anwenden(AppDatabase db) async =>
+      db.umleitung != null ? 0 : await db.fuelleUrheberangabenAusVorlage();
+}
+
 /// Ob neu gesperrte Fotos auch ihre lesbaren Angaben verschlüsselt ablegen
 /// (Ort, Beschreibung …), statt sie in der Datenbank zu lassen.
 final class AngabenSchuetzenSetzen extends Befehl<void> {

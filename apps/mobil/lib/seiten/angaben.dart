@@ -360,6 +360,13 @@ class _AngabenlisteState extends State<Angabenliste> {
             haupt: Text(kamera),
             neben: [?a.lensModel, if (werte.isNotEmpty) werte].join('\n'),
           ),
+        // Urheber und Rechte (#542), nur zum Lesen.
+        if (a.urheber ?? a.rechte case final erste?)
+          _Reihe(
+            symbol: Icons.copyright_outlined,
+            haupt: Text(erste),
+            neben: a.urheber == null ? null : a.rechte,
+          ),
         _Reihe(
           symbol: Icons.place_outlined,
           // Ein Name ohne Koordinaten, etwa ein angenommener Ortsvorschlag

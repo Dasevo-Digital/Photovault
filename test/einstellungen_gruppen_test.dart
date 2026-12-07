@@ -18,6 +18,7 @@ import 'package:kern/services/model_catalog.dart';
 import 'package:photo_vault/services/modelltexte.dart';
 import 'package:kern/services/model_download_service.dart';
 import 'package:kern/services/storage_paths.dart';
+import 'package:kern/services/urheberangaben.dart';
 import 'package:kern/unterstuetzen.dart';
 import 'package:photo_vault/state/library_state.dart';
 import 'package:photo_vault/theme/app_theme.dart';
@@ -205,6 +206,63 @@ void main() {
       await suche(tester, de.einstUeberwachtTitel);
       expect(find.text(de.einstUeberwachtKeiner), findsOneWidget);
       expect(find.text(de.einstUeberwachtWaehlen), findsOneWidget);
+      await raeumeAb(tester);
+    });
+  });
+
+  testWidgets('Urheber und Copyright: Vorlage laden, speichern und auf '
+      'vorhandene Fotos anwenden (#542)', (tester) async {
+    await tester.runAsync(() async {
+      await db
+          .into(db.assets)
+          .insert(
+            AssetsCompanion.insert(
+              id: 'a1',
+              originalFileName: 'a1.jpg',
+              relativePath: 'originals/a1.jpg',
+              checksum: 'pruef-a1',
+              type: 'IMAGE',
+              fileCreatedAt: DateTime(2019, 5, 4),
+              importedAt: DateTime(2026),
+            ),
+          );
+      await db.fuehreAus(
+        UrhebervorlageSetzen(const Urheberangaben(urheber: 'Anna')),
+      );
+      await zeige(tester);
+      await suche(tester, de.einstUrheberTitel);
+      final urheberFeld = find.widgetWithText(TextField, de.einstUrheberFeld);
+      final rechteFeld = find.widgetWithText(TextField, de.einstRechteFeld);
+      expect(tester.widget<TextField>(urheberFeld).controller!.text, 'Anna');
+      expect(find.text(de.einstRechteJahr('{jahr}')), findsOneWidget);
+
+      await tester.enterText(urheberFeld, 'Max');
+      await tester.enterText(rechteFeld, '© {jahr} Max');
+      await tester.tap(
+        inGruppe(
+          de.einstUrheberTitel,
+          find.widgetWithText(FilledButton, de.allgSpeichern),
+        ),
+      );
+      await takte(tester);
+      expect(
+        await db.urhebervorlage(),
+        const Urheberangaben(urheber: 'Max', rechte: '© {jahr} Max'),
+      );
+
+      melde.verlaufLeeren();
+      await tester.tap(find.text(de.einstUrheberAnwenden));
+      AssetData? a1;
+      for (var i = 0; i < 100 && a1?.urheber == null; i++) {
+        await takte(tester, 1);
+        a1 = (await db.assetsByIds(['a1'])).single;
+      }
+      expect((a1!.urheber, a1.rechte), ('Max', '© 2019 Max'));
+      await takte(tester);
+      expect(
+        melde.verlauf.map((m) => m.text),
+        contains(de.einstUrheberAngewendet(1)),
+      );
       await raeumeAb(tester);
     });
   });

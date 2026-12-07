@@ -16,6 +16,13 @@ class CameraPresets extends Table {
   TextColumn get targetAlbumId => text().nullable()();
   BoolColumn get autoFavorite => boolean().withDefault(const Constant(false))();
 
+  /// Urheber und Rechte für Fotos dieser Kamera (#542), mit `{jahr}` als
+  /// Platzhalter. Nennt die Vorgabe eines davon, ersetzt sie die Vorlage der
+  /// Bibliothek ([AppSettings.urheberVorlage]) ganz – siehe
+  /// `urheberangaben.dart`.
+  TextColumn get urheber => text().nullable()();
+  TextColumn get rechte => text().nullable()();
+
   @override
   Set<Column> get primaryKey => {id};
 }

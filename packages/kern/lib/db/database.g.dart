@@ -257,6 +257,26 @@ class $AssetsTable extends Assets with TableInfo<$AssetsTable, AssetData> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _urheberMeta = const VerificationMeta(
+    'urheber',
+  );
+  @override
+  late final GeneratedColumn<String> urheber = GeneratedColumn<String>(
+    'urheber',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _rechteMeta = const VerificationMeta('rechte');
+  @override
+  late final GeneratedColumn<String> rechte = GeneratedColumn<String>(
+    'rechte',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _widthPxMeta = const VerificationMeta(
     'widthPx',
   );
@@ -882,6 +902,8 @@ class $AssetsTable extends Assets with TableInfo<$AssetsTable, AssetData> {
     isLocked,
     faceScanExcluded,
     description,
+    urheber,
+    rechte,
     widthPx,
     heightPx,
     durationSeconds,
@@ -1116,6 +1138,18 @@ class $AssetsTable extends Assets with TableInfo<$AssetsTable, AssetData> {
           data['description']!,
           _descriptionMeta,
         ),
+      );
+    }
+    if (data.containsKey('urheber')) {
+      context.handle(
+        _urheberMeta,
+        urheber.isAcceptableOrUnknown(data['urheber']!, _urheberMeta),
+      );
+    }
+    if (data.containsKey('rechte')) {
+      context.handle(
+        _rechteMeta,
+        rechte.isAcceptableOrUnknown(data['rechte']!, _rechteMeta),
       );
     }
     if (data.containsKey('width_px')) {
@@ -1598,6 +1632,14 @@ class $AssetsTable extends Assets with TableInfo<$AssetsTable, AssetData> {
         DriftSqlType.string,
         data['${effectivePrefix}description'],
       ),
+      urheber: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}urheber'],
+      ),
+      rechte: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}rechte'],
+      ),
       widthPx: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}width_px'],
@@ -1889,6 +1931,14 @@ class AssetData extends DataClass implements Insertable<AssetData> {
   /// jeder Durchlauf NEUE Stellen findet. Diese Marke gilt dem Bild.
   final bool faceScanExcluded;
   final String? description;
+
+  /// Wer das Foto gemacht hat und wem die Rechte gehören (#542) – wie
+  /// `dc:creator` und `dc:rights` im XMP bzw. `Artist` und `Copyright` im
+  /// EXIF. Beim Import aus der Datei oder ihrer Beilage gelesen, sonst aus
+  /// der Vorlage der Bibliothek (siehe `urheberangaben.dart`). `null` heisst
+  /// „keine Angabe“; so stand es bis Schema 104 für alles.
+  final String? urheber;
+  final String? rechte;
   final int? widthPx;
   final int? heightPx;
   final double? durationSeconds;
@@ -2169,6 +2219,8 @@ class AssetData extends DataClass implements Insertable<AssetData> {
     required this.isLocked,
     required this.faceScanExcluded,
     this.description,
+    this.urheber,
+    this.rechte,
     this.widthPx,
     this.heightPx,
     this.durationSeconds,
@@ -2261,6 +2313,12 @@ class AssetData extends DataClass implements Insertable<AssetData> {
     map['face_scan_excluded'] = Variable<bool>(faceScanExcluded);
     if (!nullToAbsent || description != null) {
       map['description'] = Variable<String>(description);
+    }
+    if (!nullToAbsent || urheber != null) {
+      map['urheber'] = Variable<String>(urheber);
+    }
+    if (!nullToAbsent || rechte != null) {
+      map['rechte'] = Variable<String>(rechte);
     }
     if (!nullToAbsent || widthPx != null) {
       map['width_px'] = Variable<int>(widthPx);
@@ -2424,6 +2482,12 @@ class AssetData extends DataClass implements Insertable<AssetData> {
       description: description == null && nullToAbsent
           ? const Value.absent()
           : Value(description),
+      urheber: urheber == null && nullToAbsent
+          ? const Value.absent()
+          : Value(urheber),
+      rechte: rechte == null && nullToAbsent
+          ? const Value.absent()
+          : Value(rechte),
       widthPx: widthPx == null && nullToAbsent
           ? const Value.absent()
           : Value(widthPx),
@@ -2580,6 +2644,8 @@ class AssetData extends DataClass implements Insertable<AssetData> {
       isLocked: serializer.fromJson<bool>(json['isLocked']),
       faceScanExcluded: serializer.fromJson<bool>(json['faceScanExcluded']),
       description: serializer.fromJson<String?>(json['description']),
+      urheber: serializer.fromJson<String?>(json['urheber']),
+      rechte: serializer.fromJson<String?>(json['rechte']),
       widthPx: serializer.fromJson<int?>(json['widthPx']),
       heightPx: serializer.fromJson<int?>(json['heightPx']),
       durationSeconds: serializer.fromJson<double?>(json['durationSeconds']),
@@ -2667,6 +2733,8 @@ class AssetData extends DataClass implements Insertable<AssetData> {
       'isLocked': serializer.toJson<bool>(isLocked),
       'faceScanExcluded': serializer.toJson<bool>(faceScanExcluded),
       'description': serializer.toJson<String?>(description),
+      'urheber': serializer.toJson<String?>(urheber),
+      'rechte': serializer.toJson<String?>(rechte),
       'widthPx': serializer.toJson<int?>(widthPx),
       'heightPx': serializer.toJson<int?>(heightPx),
       'durationSeconds': serializer.toJson<double?>(durationSeconds),
@@ -2742,6 +2810,8 @@ class AssetData extends DataClass implements Insertable<AssetData> {
     bool? isLocked,
     bool? faceScanExcluded,
     Value<String?> description = const Value.absent(),
+    Value<String?> urheber = const Value.absent(),
+    Value<String?> rechte = const Value.absent(),
     Value<int?> widthPx = const Value.absent(),
     Value<int?> heightPx = const Value.absent(),
     Value<double?> durationSeconds = const Value.absent(),
@@ -2826,6 +2896,8 @@ class AssetData extends DataClass implements Insertable<AssetData> {
     isLocked: isLocked ?? this.isLocked,
     faceScanExcluded: faceScanExcluded ?? this.faceScanExcluded,
     description: description.present ? description.value : this.description,
+    urheber: urheber.present ? urheber.value : this.urheber,
+    rechte: rechte.present ? rechte.value : this.rechte,
     widthPx: widthPx.present ? widthPx.value : this.widthPx,
     heightPx: heightPx.present ? heightPx.value : this.heightPx,
     durationSeconds: durationSeconds.present
@@ -2954,6 +3026,8 @@ class AssetData extends DataClass implements Insertable<AssetData> {
       description: data.description.present
           ? data.description.value
           : this.description,
+      urheber: data.urheber.present ? data.urheber.value : this.urheber,
+      rechte: data.rechte.present ? data.rechte.value : this.rechte,
       widthPx: data.widthPx.present ? data.widthPx.value : this.widthPx,
       heightPx: data.heightPx.present ? data.heightPx.value : this.heightPx,
       durationSeconds: data.durationSeconds.present
@@ -3097,6 +3171,8 @@ class AssetData extends DataClass implements Insertable<AssetData> {
           ..write('isLocked: $isLocked, ')
           ..write('faceScanExcluded: $faceScanExcluded, ')
           ..write('description: $description, ')
+          ..write('urheber: $urheber, ')
+          ..write('rechte: $rechte, ')
           ..write('widthPx: $widthPx, ')
           ..write('heightPx: $heightPx, ')
           ..write('durationSeconds: $durationSeconds, ')
@@ -3174,6 +3250,8 @@ class AssetData extends DataClass implements Insertable<AssetData> {
     isLocked,
     faceScanExcluded,
     description,
+    urheber,
+    rechte,
     widthPx,
     heightPx,
     durationSeconds,
@@ -3250,6 +3328,8 @@ class AssetData extends DataClass implements Insertable<AssetData> {
           other.isLocked == this.isLocked &&
           other.faceScanExcluded == this.faceScanExcluded &&
           other.description == this.description &&
+          other.urheber == this.urheber &&
+          other.rechte == this.rechte &&
           other.widthPx == this.widthPx &&
           other.heightPx == this.heightPx &&
           other.durationSeconds == this.durationSeconds &&
@@ -3324,6 +3404,8 @@ class AssetsCompanion extends UpdateCompanion<AssetData> {
   final Value<bool> isLocked;
   final Value<bool> faceScanExcluded;
   final Value<String?> description;
+  final Value<String?> urheber;
+  final Value<String?> rechte;
   final Value<int?> widthPx;
   final Value<int?> heightPx;
   final Value<double?> durationSeconds;
@@ -3397,6 +3479,8 @@ class AssetsCompanion extends UpdateCompanion<AssetData> {
     this.isLocked = const Value.absent(),
     this.faceScanExcluded = const Value.absent(),
     this.description = const Value.absent(),
+    this.urheber = const Value.absent(),
+    this.rechte = const Value.absent(),
     this.widthPx = const Value.absent(),
     this.heightPx = const Value.absent(),
     this.durationSeconds = const Value.absent(),
@@ -3471,6 +3555,8 @@ class AssetsCompanion extends UpdateCompanion<AssetData> {
     this.isLocked = const Value.absent(),
     this.faceScanExcluded = const Value.absent(),
     this.description = const Value.absent(),
+    this.urheber = const Value.absent(),
+    this.rechte = const Value.absent(),
     this.widthPx = const Value.absent(),
     this.heightPx = const Value.absent(),
     this.durationSeconds = const Value.absent(),
@@ -3551,6 +3637,8 @@ class AssetsCompanion extends UpdateCompanion<AssetData> {
     Expression<bool>? isLocked,
     Expression<bool>? faceScanExcluded,
     Expression<String>? description,
+    Expression<String>? urheber,
+    Expression<String>? rechte,
     Expression<int>? widthPx,
     Expression<int>? heightPx,
     Expression<double>? durationSeconds,
@@ -3630,6 +3718,8 @@ class AssetsCompanion extends UpdateCompanion<AssetData> {
       if (isLocked != null) 'is_locked': isLocked,
       if (faceScanExcluded != null) 'face_scan_excluded': faceScanExcluded,
       if (description != null) 'description': description,
+      if (urheber != null) 'urheber': urheber,
+      if (rechte != null) 'rechte': rechte,
       if (widthPx != null) 'width_px': widthPx,
       if (heightPx != null) 'height_px': heightPx,
       if (durationSeconds != null) 'duration_seconds': durationSeconds,
@@ -3708,6 +3798,8 @@ class AssetsCompanion extends UpdateCompanion<AssetData> {
     Value<bool>? isLocked,
     Value<bool>? faceScanExcluded,
     Value<String?>? description,
+    Value<String?>? urheber,
+    Value<String?>? rechte,
     Value<int?>? widthPx,
     Value<int?>? heightPx,
     Value<double?>? durationSeconds,
@@ -3784,6 +3876,8 @@ class AssetsCompanion extends UpdateCompanion<AssetData> {
       isLocked: isLocked ?? this.isLocked,
       faceScanExcluded: faceScanExcluded ?? this.faceScanExcluded,
       description: description ?? this.description,
+      urheber: urheber ?? this.urheber,
+      rechte: rechte ?? this.rechte,
       widthPx: widthPx ?? this.widthPx,
       heightPx: heightPx ?? this.heightPx,
       durationSeconds: durationSeconds ?? this.durationSeconds,
@@ -3913,6 +4007,12 @@ class AssetsCompanion extends UpdateCompanion<AssetData> {
     }
     if (description.present) {
       map['description'] = Variable<String>(description.value);
+    }
+    if (urheber.present) {
+      map['urheber'] = Variable<String>(urheber.value);
+    }
+    if (rechte.present) {
+      map['rechte'] = Variable<String>(rechte.value);
     }
     if (widthPx.present) {
       map['width_px'] = Variable<int>(widthPx.value);
@@ -4096,6 +4196,8 @@ class AssetsCompanion extends UpdateCompanion<AssetData> {
           ..write('isLocked: $isLocked, ')
           ..write('faceScanExcluded: $faceScanExcluded, ')
           ..write('description: $description, ')
+          ..write('urheber: $urheber, ')
+          ..write('rechte: $rechte, ')
           ..write('widthPx: $widthPx, ')
           ..write('heightPx: $heightPx, ')
           ..write('durationSeconds: $durationSeconds, ')
@@ -10088,6 +10190,26 @@ class $CameraPresetsTable extends CameraPresets
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _urheberMeta = const VerificationMeta(
+    'urheber',
+  );
+  @override
+  late final GeneratedColumn<String> urheber = GeneratedColumn<String>(
+    'urheber',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _rechteMeta = const VerificationMeta('rechte');
+  @override
+  late final GeneratedColumn<String> rechte = GeneratedColumn<String>(
+    'rechte',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -10095,6 +10217,8 @@ class $CameraPresetsTable extends CameraPresets
     cameraModel,
     targetAlbumId,
     autoFavorite,
+    urheber,
+    rechte,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -10150,6 +10274,18 @@ class $CameraPresetsTable extends CameraPresets
         ),
       );
     }
+    if (data.containsKey('urheber')) {
+      context.handle(
+        _urheberMeta,
+        urheber.isAcceptableOrUnknown(data['urheber']!, _urheberMeta),
+      );
+    }
+    if (data.containsKey('rechte')) {
+      context.handle(
+        _rechteMeta,
+        rechte.isAcceptableOrUnknown(data['rechte']!, _rechteMeta),
+      );
+    }
     return context;
   }
 
@@ -10179,6 +10315,14 @@ class $CameraPresetsTable extends CameraPresets
         DriftSqlType.bool,
         data['${effectivePrefix}auto_favorite'],
       )!,
+      urheber: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}urheber'],
+      ),
+      rechte: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}rechte'],
+      ),
     );
   }
 
@@ -10195,12 +10339,21 @@ class CameraPresetData extends DataClass
   final String cameraModel;
   final String? targetAlbumId;
   final bool autoFavorite;
+
+  /// Urheber und Rechte für Fotos dieser Kamera (#542), mit `{jahr}` als
+  /// Platzhalter. Nennt die Vorgabe eines davon, ersetzt sie die Vorlage der
+  /// Bibliothek ([AppSettings.urheberVorlage]) ganz – siehe
+  /// `urheberangaben.dart`.
+  final String? urheber;
+  final String? rechte;
   const CameraPresetData({
     required this.id,
     required this.cameraMake,
     required this.cameraModel,
     this.targetAlbumId,
     required this.autoFavorite,
+    this.urheber,
+    this.rechte,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -10212,6 +10365,12 @@ class CameraPresetData extends DataClass
       map['target_album_id'] = Variable<String>(targetAlbumId);
     }
     map['auto_favorite'] = Variable<bool>(autoFavorite);
+    if (!nullToAbsent || urheber != null) {
+      map['urheber'] = Variable<String>(urheber);
+    }
+    if (!nullToAbsent || rechte != null) {
+      map['rechte'] = Variable<String>(rechte);
+    }
     return map;
   }
 
@@ -10224,6 +10383,12 @@ class CameraPresetData extends DataClass
           ? const Value.absent()
           : Value(targetAlbumId),
       autoFavorite: Value(autoFavorite),
+      urheber: urheber == null && nullToAbsent
+          ? const Value.absent()
+          : Value(urheber),
+      rechte: rechte == null && nullToAbsent
+          ? const Value.absent()
+          : Value(rechte),
     );
   }
 
@@ -10238,6 +10403,8 @@ class CameraPresetData extends DataClass
       cameraModel: serializer.fromJson<String>(json['cameraModel']),
       targetAlbumId: serializer.fromJson<String?>(json['targetAlbumId']),
       autoFavorite: serializer.fromJson<bool>(json['autoFavorite']),
+      urheber: serializer.fromJson<String?>(json['urheber']),
+      rechte: serializer.fromJson<String?>(json['rechte']),
     );
   }
   @override
@@ -10249,6 +10416,8 @@ class CameraPresetData extends DataClass
       'cameraModel': serializer.toJson<String>(cameraModel),
       'targetAlbumId': serializer.toJson<String?>(targetAlbumId),
       'autoFavorite': serializer.toJson<bool>(autoFavorite),
+      'urheber': serializer.toJson<String?>(urheber),
+      'rechte': serializer.toJson<String?>(rechte),
     };
   }
 
@@ -10258,6 +10427,8 @@ class CameraPresetData extends DataClass
     String? cameraModel,
     Value<String?> targetAlbumId = const Value.absent(),
     bool? autoFavorite,
+    Value<String?> urheber = const Value.absent(),
+    Value<String?> rechte = const Value.absent(),
   }) => CameraPresetData(
     id: id ?? this.id,
     cameraMake: cameraMake ?? this.cameraMake,
@@ -10266,6 +10437,8 @@ class CameraPresetData extends DataClass
         ? targetAlbumId.value
         : this.targetAlbumId,
     autoFavorite: autoFavorite ?? this.autoFavorite,
+    urheber: urheber.present ? urheber.value : this.urheber,
+    rechte: rechte.present ? rechte.value : this.rechte,
   );
   CameraPresetData copyWithCompanion(CameraPresetsCompanion data) {
     return CameraPresetData(
@@ -10282,6 +10455,8 @@ class CameraPresetData extends DataClass
       autoFavorite: data.autoFavorite.present
           ? data.autoFavorite.value
           : this.autoFavorite,
+      urheber: data.urheber.present ? data.urheber.value : this.urheber,
+      rechte: data.rechte.present ? data.rechte.value : this.rechte,
     );
   }
 
@@ -10292,14 +10467,23 @@ class CameraPresetData extends DataClass
           ..write('cameraMake: $cameraMake, ')
           ..write('cameraModel: $cameraModel, ')
           ..write('targetAlbumId: $targetAlbumId, ')
-          ..write('autoFavorite: $autoFavorite')
+          ..write('autoFavorite: $autoFavorite, ')
+          ..write('urheber: $urheber, ')
+          ..write('rechte: $rechte')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, cameraMake, cameraModel, targetAlbumId, autoFavorite);
+  int get hashCode => Object.hash(
+    id,
+    cameraMake,
+    cameraModel,
+    targetAlbumId,
+    autoFavorite,
+    urheber,
+    rechte,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -10308,7 +10492,9 @@ class CameraPresetData extends DataClass
           other.cameraMake == this.cameraMake &&
           other.cameraModel == this.cameraModel &&
           other.targetAlbumId == this.targetAlbumId &&
-          other.autoFavorite == this.autoFavorite);
+          other.autoFavorite == this.autoFavorite &&
+          other.urheber == this.urheber &&
+          other.rechte == this.rechte);
 }
 
 class CameraPresetsCompanion extends UpdateCompanion<CameraPresetData> {
@@ -10317,6 +10503,8 @@ class CameraPresetsCompanion extends UpdateCompanion<CameraPresetData> {
   final Value<String> cameraModel;
   final Value<String?> targetAlbumId;
   final Value<bool> autoFavorite;
+  final Value<String?> urheber;
+  final Value<String?> rechte;
   final Value<int> rowid;
   const CameraPresetsCompanion({
     this.id = const Value.absent(),
@@ -10324,6 +10512,8 @@ class CameraPresetsCompanion extends UpdateCompanion<CameraPresetData> {
     this.cameraModel = const Value.absent(),
     this.targetAlbumId = const Value.absent(),
     this.autoFavorite = const Value.absent(),
+    this.urheber = const Value.absent(),
+    this.rechte = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   CameraPresetsCompanion.insert({
@@ -10332,6 +10522,8 @@ class CameraPresetsCompanion extends UpdateCompanion<CameraPresetData> {
     required String cameraModel,
     this.targetAlbumId = const Value.absent(),
     this.autoFavorite = const Value.absent(),
+    this.urheber = const Value.absent(),
+    this.rechte = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        cameraMake = Value(cameraMake),
@@ -10342,6 +10534,8 @@ class CameraPresetsCompanion extends UpdateCompanion<CameraPresetData> {
     Expression<String>? cameraModel,
     Expression<String>? targetAlbumId,
     Expression<bool>? autoFavorite,
+    Expression<String>? urheber,
+    Expression<String>? rechte,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -10350,6 +10544,8 @@ class CameraPresetsCompanion extends UpdateCompanion<CameraPresetData> {
       if (cameraModel != null) 'camera_model': cameraModel,
       if (targetAlbumId != null) 'target_album_id': targetAlbumId,
       if (autoFavorite != null) 'auto_favorite': autoFavorite,
+      if (urheber != null) 'urheber': urheber,
+      if (rechte != null) 'rechte': rechte,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -10360,6 +10556,8 @@ class CameraPresetsCompanion extends UpdateCompanion<CameraPresetData> {
     Value<String>? cameraModel,
     Value<String?>? targetAlbumId,
     Value<bool>? autoFavorite,
+    Value<String?>? urheber,
+    Value<String?>? rechte,
     Value<int>? rowid,
   }) {
     return CameraPresetsCompanion(
@@ -10368,6 +10566,8 @@ class CameraPresetsCompanion extends UpdateCompanion<CameraPresetData> {
       cameraModel: cameraModel ?? this.cameraModel,
       targetAlbumId: targetAlbumId ?? this.targetAlbumId,
       autoFavorite: autoFavorite ?? this.autoFavorite,
+      urheber: urheber ?? this.urheber,
+      rechte: rechte ?? this.rechte,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -10390,6 +10590,12 @@ class CameraPresetsCompanion extends UpdateCompanion<CameraPresetData> {
     if (autoFavorite.present) {
       map['auto_favorite'] = Variable<bool>(autoFavorite.value);
     }
+    if (urheber.present) {
+      map['urheber'] = Variable<String>(urheber.value);
+    }
+    if (rechte.present) {
+      map['rechte'] = Variable<String>(rechte.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -10404,6 +10610,8 @@ class CameraPresetsCompanion extends UpdateCompanion<CameraPresetData> {
           ..write('cameraModel: $cameraModel, ')
           ..write('targetAlbumId: $targetAlbumId, ')
           ..write('autoFavorite: $autoFavorite, ')
+          ..write('urheber: $urheber, ')
+          ..write('rechte: $rechte, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -15952,6 +16160,28 @@ class $AppSettingsTable extends AppSettings
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _urheberVorlageMeta = const VerificationMeta(
+    'urheberVorlage',
+  );
+  @override
+  late final GeneratedColumn<String> urheberVorlage = GeneratedColumn<String>(
+    'urheber_vorlage',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _rechteVorlageMeta = const VerificationMeta(
+    'rechteVorlage',
+  );
+  @override
+  late final GeneratedColumn<String> rechteVorlage = GeneratedColumn<String>(
+    'rechte_vorlage',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -15998,6 +16228,8 @@ class $AppSettingsTable extends AppSettings
     translateCaptions,
     translateSearchAndTags,
     formateStapeln,
+    urheberVorlage,
+    rechteVorlage,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -16395,6 +16627,24 @@ class $AppSettingsTable extends AppSettings
         ),
       );
     }
+    if (data.containsKey('urheber_vorlage')) {
+      context.handle(
+        _urheberVorlageMeta,
+        urheberVorlage.isAcceptableOrUnknown(
+          data['urheber_vorlage']!,
+          _urheberVorlageMeta,
+        ),
+      );
+    }
+    if (data.containsKey('rechte_vorlage')) {
+      context.handle(
+        _rechteVorlageMeta,
+        rechteVorlage.isAcceptableOrUnknown(
+          data['rechte_vorlage']!,
+          _rechteVorlageMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -16580,6 +16830,14 @@ class $AppSettingsTable extends AppSettings
         DriftSqlType.bool,
         data['${effectivePrefix}formate_stapeln'],
       )!,
+      urheberVorlage: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}urheber_vorlage'],
+      ),
+      rechteVorlage: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}rechte_vorlage'],
+      ),
     );
   }
 
@@ -16908,6 +17166,13 @@ class AppSettingsData extends DataClass implements Insertable<AppSettingsData> {
   /// Ob dieselbe Aufnahme in mehreren Dateiformaten als ein Stapel in der
   /// Zeitleiste steht (#361). Standard aus: Es ändert, was man sieht.
   final bool formateStapeln;
+
+  /// Die Vorlage für Urheber und Rechte neu importierter Fotos (#542), mit
+  /// `{jahr}` für das Aufnahmejahr. Gilt für die ganze Bibliothek – auch der
+  /// Server trägt sie ein, wenn ein Telefon hochlädt. Eine Kameravorgabe mit
+  /// eigenen Angaben geht vor ([CameraPresets.urheber]).
+  final String? urheberVorlage;
+  final String? rechteVorlage;
   const AppSettingsData({
     required this.id,
     required this.themeMode,
@@ -16953,6 +17218,8 @@ class AppSettingsData extends DataClass implements Insertable<AppSettingsData> {
     required this.translateCaptions,
     required this.translateSearchAndTags,
     required this.formateStapeln,
+    this.urheberVorlage,
+    this.rechteVorlage,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -17049,6 +17316,12 @@ class AppSettingsData extends DataClass implements Insertable<AppSettingsData> {
     map['translate_captions'] = Variable<bool>(translateCaptions);
     map['translate_search_and_tags'] = Variable<bool>(translateSearchAndTags);
     map['formate_stapeln'] = Variable<bool>(formateStapeln);
+    if (!nullToAbsent || urheberVorlage != null) {
+      map['urheber_vorlage'] = Variable<String>(urheberVorlage);
+    }
+    if (!nullToAbsent || rechteVorlage != null) {
+      map['rechte_vorlage'] = Variable<String>(rechteVorlage);
+    }
     return map;
   }
 
@@ -17140,6 +17413,12 @@ class AppSettingsData extends DataClass implements Insertable<AppSettingsData> {
       translateCaptions: Value(translateCaptions),
       translateSearchAndTags: Value(translateSearchAndTags),
       formateStapeln: Value(formateStapeln),
+      urheberVorlage: urheberVorlage == null && nullToAbsent
+          ? const Value.absent()
+          : Value(urheberVorlage),
+      rechteVorlage: rechteVorlage == null && nullToAbsent
+          ? const Value.absent()
+          : Value(rechteVorlage),
     );
   }
 
@@ -17233,6 +17512,8 @@ class AppSettingsData extends DataClass implements Insertable<AppSettingsData> {
         json['translateSearchAndTags'],
       ),
       formateStapeln: serializer.fromJson<bool>(json['formateStapeln']),
+      urheberVorlage: serializer.fromJson<String?>(json['urheberVorlage']),
+      rechteVorlage: serializer.fromJson<String?>(json['rechteVorlage']),
     );
   }
   @override
@@ -17289,6 +17570,8 @@ class AppSettingsData extends DataClass implements Insertable<AppSettingsData> {
       'translateCaptions': serializer.toJson<bool>(translateCaptions),
       'translateSearchAndTags': serializer.toJson<bool>(translateSearchAndTags),
       'formateStapeln': serializer.toJson<bool>(formateStapeln),
+      'urheberVorlage': serializer.toJson<String?>(urheberVorlage),
+      'rechteVorlage': serializer.toJson<String?>(rechteVorlage),
     };
   }
 
@@ -17337,6 +17620,8 @@ class AppSettingsData extends DataClass implements Insertable<AppSettingsData> {
     bool? translateCaptions,
     bool? translateSearchAndTags,
     bool? formateStapeln,
+    Value<String?> urheberVorlage = const Value.absent(),
+    Value<String?> rechteVorlage = const Value.absent(),
   }) => AppSettingsData(
     id: id ?? this.id,
     themeMode: themeMode ?? this.themeMode,
@@ -17428,6 +17713,12 @@ class AppSettingsData extends DataClass implements Insertable<AppSettingsData> {
     translateSearchAndTags:
         translateSearchAndTags ?? this.translateSearchAndTags,
     formateStapeln: formateStapeln ?? this.formateStapeln,
+    urheberVorlage: urheberVorlage.present
+        ? urheberVorlage.value
+        : this.urheberVorlage,
+    rechteVorlage: rechteVorlage.present
+        ? rechteVorlage.value
+        : this.rechteVorlage,
   );
   AppSettingsData copyWithCompanion(AppSettingsCompanion data) {
     return AppSettingsData(
@@ -17557,6 +17848,12 @@ class AppSettingsData extends DataClass implements Insertable<AppSettingsData> {
       formateStapeln: data.formateStapeln.present
           ? data.formateStapeln.value
           : this.formateStapeln,
+      urheberVorlage: data.urheberVorlage.present
+          ? data.urheberVorlage.value
+          : this.urheberVorlage,
+      rechteVorlage: data.rechteVorlage.present
+          ? data.rechteVorlage.value
+          : this.rechteVorlage,
     );
   }
 
@@ -17606,7 +17903,9 @@ class AppSettingsData extends DataClass implements Insertable<AppSettingsData> {
           ..write('maxGleichzeitig: $maxGleichzeitig, ')
           ..write('translateCaptions: $translateCaptions, ')
           ..write('translateSearchAndTags: $translateSearchAndTags, ')
-          ..write('formateStapeln: $formateStapeln')
+          ..write('formateStapeln: $formateStapeln, ')
+          ..write('urheberVorlage: $urheberVorlage, ')
+          ..write('rechteVorlage: $rechteVorlage')
           ..write(')'))
         .toString();
   }
@@ -17657,6 +17956,8 @@ class AppSettingsData extends DataClass implements Insertable<AppSettingsData> {
     translateCaptions,
     translateSearchAndTags,
     formateStapeln,
+    urheberVorlage,
+    rechteVorlage,
   ]);
   @override
   bool operator ==(Object other) =>
@@ -17705,7 +18006,9 @@ class AppSettingsData extends DataClass implements Insertable<AppSettingsData> {
           other.maxGleichzeitig == this.maxGleichzeitig &&
           other.translateCaptions == this.translateCaptions &&
           other.translateSearchAndTags == this.translateSearchAndTags &&
-          other.formateStapeln == this.formateStapeln);
+          other.formateStapeln == this.formateStapeln &&
+          other.urheberVorlage == this.urheberVorlage &&
+          other.rechteVorlage == this.rechteVorlage);
 }
 
 class AppSettingsCompanion extends UpdateCompanion<AppSettingsData> {
@@ -17753,6 +18056,8 @@ class AppSettingsCompanion extends UpdateCompanion<AppSettingsData> {
   final Value<bool> translateCaptions;
   final Value<bool> translateSearchAndTags;
   final Value<bool> formateStapeln;
+  final Value<String?> urheberVorlage;
+  final Value<String?> rechteVorlage;
   const AppSettingsCompanion({
     this.id = const Value.absent(),
     this.themeMode = const Value.absent(),
@@ -17798,6 +18103,8 @@ class AppSettingsCompanion extends UpdateCompanion<AppSettingsData> {
     this.translateCaptions = const Value.absent(),
     this.translateSearchAndTags = const Value.absent(),
     this.formateStapeln = const Value.absent(),
+    this.urheberVorlage = const Value.absent(),
+    this.rechteVorlage = const Value.absent(),
   });
   AppSettingsCompanion.insert({
     this.id = const Value.absent(),
@@ -17844,6 +18151,8 @@ class AppSettingsCompanion extends UpdateCompanion<AppSettingsData> {
     this.translateCaptions = const Value.absent(),
     this.translateSearchAndTags = const Value.absent(),
     this.formateStapeln = const Value.absent(),
+    this.urheberVorlage = const Value.absent(),
+    this.rechteVorlage = const Value.absent(),
   });
   static Insertable<AppSettingsData> custom({
     Expression<int>? id,
@@ -17890,6 +18199,8 @@ class AppSettingsCompanion extends UpdateCompanion<AppSettingsData> {
     Expression<bool>? translateCaptions,
     Expression<bool>? translateSearchAndTags,
     Expression<bool>? formateStapeln,
+    Expression<String>? urheberVorlage,
+    Expression<String>? rechteVorlage,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -17955,6 +18266,8 @@ class AppSettingsCompanion extends UpdateCompanion<AppSettingsData> {
       if (translateSearchAndTags != null)
         'translate_search_and_tags': translateSearchAndTags,
       if (formateStapeln != null) 'formate_stapeln': formateStapeln,
+      if (urheberVorlage != null) 'urheber_vorlage': urheberVorlage,
+      if (rechteVorlage != null) 'rechte_vorlage': rechteVorlage,
     });
   }
 
@@ -18003,6 +18316,8 @@ class AppSettingsCompanion extends UpdateCompanion<AppSettingsData> {
     Value<bool>? translateCaptions,
     Value<bool>? translateSearchAndTags,
     Value<bool>? formateStapeln,
+    Value<String?>? urheberVorlage,
+    Value<String?>? rechteVorlage,
   }) {
     return AppSettingsCompanion(
       id: id ?? this.id,
@@ -18061,6 +18376,8 @@ class AppSettingsCompanion extends UpdateCompanion<AppSettingsData> {
       translateSearchAndTags:
           translateSearchAndTags ?? this.translateSearchAndTags,
       formateStapeln: formateStapeln ?? this.formateStapeln,
+      urheberVorlage: urheberVorlage ?? this.urheberVorlage,
+      rechteVorlage: rechteVorlage ?? this.rechteVorlage,
     );
   }
 
@@ -18223,6 +18540,12 @@ class AppSettingsCompanion extends UpdateCompanion<AppSettingsData> {
     if (formateStapeln.present) {
       map['formate_stapeln'] = Variable<bool>(formateStapeln.value);
     }
+    if (urheberVorlage.present) {
+      map['urheber_vorlage'] = Variable<String>(urheberVorlage.value);
+    }
+    if (rechteVorlage.present) {
+      map['rechte_vorlage'] = Variable<String>(rechteVorlage.value);
+    }
     return map;
   }
 
@@ -18272,7 +18595,9 @@ class AppSettingsCompanion extends UpdateCompanion<AppSettingsData> {
           ..write('maxGleichzeitig: $maxGleichzeitig, ')
           ..write('translateCaptions: $translateCaptions, ')
           ..write('translateSearchAndTags: $translateSearchAndTags, ')
-          ..write('formateStapeln: $formateStapeln')
+          ..write('formateStapeln: $formateStapeln, ')
+          ..write('urheberVorlage: $urheberVorlage, ')
+          ..write('rechteVorlage: $rechteVorlage')
           ..write(')'))
         .toString();
   }
@@ -31147,6 +31472,8 @@ typedef $$AssetsTableCreateCompanionBuilder =
       Value<bool> isLocked,
       Value<bool> faceScanExcluded,
       Value<String?> description,
+      Value<String?> urheber,
+      Value<String?> rechte,
       Value<int?> widthPx,
       Value<int?> heightPx,
       Value<double?> durationSeconds,
@@ -31222,6 +31549,8 @@ typedef $$AssetsTableUpdateCompanionBuilder =
       Value<bool> isLocked,
       Value<bool> faceScanExcluded,
       Value<String?> description,
+      Value<String?> urheber,
+      Value<String?> rechte,
       Value<int?> widthPx,
       Value<int?> heightPx,
       Value<double?> durationSeconds,
@@ -31416,6 +31745,16 @@ class $$AssetsTableFilterComposer
 
   ColumnFilters<String> get description => $composableBuilder(
     column: $table.description,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get urheber => $composableBuilder(
+    column: $table.urheber,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get rechte => $composableBuilder(
+    column: $table.rechte,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -31811,6 +32150,16 @@ class $$AssetsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get urheber => $composableBuilder(
+    column: $table.urheber,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get rechte => $composableBuilder(
+    column: $table.rechte,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get widthPx => $composableBuilder(
     column: $table.widthPx,
     builder: (column) => ColumnOrderings(column),
@@ -32164,6 +32513,12 @@ class $$AssetsTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<String> get urheber =>
+      $composableBuilder(column: $table.urheber, builder: (column) => column);
+
+  GeneratedColumn<String> get rechte =>
+      $composableBuilder(column: $table.rechte, builder: (column) => column);
+
   GeneratedColumn<int> get widthPx =>
       $composableBuilder(column: $table.widthPx, builder: (column) => column);
 
@@ -32457,6 +32812,8 @@ class $$AssetsTableTableManager
                 Value<bool> isLocked = const Value.absent(),
                 Value<bool> faceScanExcluded = const Value.absent(),
                 Value<String?> description = const Value.absent(),
+                Value<String?> urheber = const Value.absent(),
+                Value<String?> rechte = const Value.absent(),
                 Value<int?> widthPx = const Value.absent(),
                 Value<int?> heightPx = const Value.absent(),
                 Value<double?> durationSeconds = const Value.absent(),
@@ -32530,6 +32887,8 @@ class $$AssetsTableTableManager
                 isLocked: isLocked,
                 faceScanExcluded: faceScanExcluded,
                 description: description,
+                urheber: urheber,
+                rechte: rechte,
                 widthPx: widthPx,
                 heightPx: heightPx,
                 durationSeconds: durationSeconds,
@@ -32605,6 +32964,8 @@ class $$AssetsTableTableManager
                 Value<bool> isLocked = const Value.absent(),
                 Value<bool> faceScanExcluded = const Value.absent(),
                 Value<String?> description = const Value.absent(),
+                Value<String?> urheber = const Value.absent(),
+                Value<String?> rechte = const Value.absent(),
                 Value<int?> widthPx = const Value.absent(),
                 Value<int?> heightPx = const Value.absent(),
                 Value<double?> durationSeconds = const Value.absent(),
@@ -32678,6 +33039,8 @@ class $$AssetsTableTableManager
                 isLocked: isLocked,
                 faceScanExcluded: faceScanExcluded,
                 description: description,
+                urheber: urheber,
+                rechte: rechte,
                 widthPx: widthPx,
                 heightPx: heightPx,
                 durationSeconds: durationSeconds,
@@ -35955,6 +36318,8 @@ typedef $$CameraPresetsTableCreateCompanionBuilder =
       required String cameraModel,
       Value<String?> targetAlbumId,
       Value<bool> autoFavorite,
+      Value<String?> urheber,
+      Value<String?> rechte,
       Value<int> rowid,
     });
 typedef $$CameraPresetsTableUpdateCompanionBuilder =
@@ -35964,6 +36329,8 @@ typedef $$CameraPresetsTableUpdateCompanionBuilder =
       Value<String> cameraModel,
       Value<String?> targetAlbumId,
       Value<bool> autoFavorite,
+      Value<String?> urheber,
+      Value<String?> rechte,
       Value<int> rowid,
     });
 
@@ -35998,6 +36365,16 @@ class $$CameraPresetsTableFilterComposer
 
   ColumnFilters<bool> get autoFavorite => $composableBuilder(
     column: $table.autoFavorite,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get urheber => $composableBuilder(
+    column: $table.urheber,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get rechte => $composableBuilder(
+    column: $table.rechte,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -36035,6 +36412,16 @@ class $$CameraPresetsTableOrderingComposer
     column: $table.autoFavorite,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get urheber => $composableBuilder(
+    column: $table.urheber,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get rechte => $composableBuilder(
+    column: $table.rechte,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$CameraPresetsTableAnnotationComposer
@@ -36068,6 +36455,12 @@ class $$CameraPresetsTableAnnotationComposer
     column: $table.autoFavorite,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get urheber =>
+      $composableBuilder(column: $table.urheber, builder: (column) => column);
+
+  GeneratedColumn<String> get rechte =>
+      $composableBuilder(column: $table.rechte, builder: (column) => column);
 }
 
 class $$CameraPresetsTableTableManager
@@ -36110,6 +36503,8 @@ class $$CameraPresetsTableTableManager
                 Value<String> cameraModel = const Value.absent(),
                 Value<String?> targetAlbumId = const Value.absent(),
                 Value<bool> autoFavorite = const Value.absent(),
+                Value<String?> urheber = const Value.absent(),
+                Value<String?> rechte = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => CameraPresetsCompanion(
                 id: id,
@@ -36117,6 +36512,8 @@ class $$CameraPresetsTableTableManager
                 cameraModel: cameraModel,
                 targetAlbumId: targetAlbumId,
                 autoFavorite: autoFavorite,
+                urheber: urheber,
+                rechte: rechte,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -36126,6 +36523,8 @@ class $$CameraPresetsTableTableManager
                 required String cameraModel,
                 Value<String?> targetAlbumId = const Value.absent(),
                 Value<bool> autoFavorite = const Value.absent(),
+                Value<String?> urheber = const Value.absent(),
+                Value<String?> rechte = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => CameraPresetsCompanion.insert(
                 id: id,
@@ -36133,6 +36532,8 @@ class $$CameraPresetsTableTableManager
                 cameraModel: cameraModel,
                 targetAlbumId: targetAlbumId,
                 autoFavorite: autoFavorite,
+                urheber: urheber,
+                rechte: rechte,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -38725,6 +39126,8 @@ typedef $$AppSettingsTableCreateCompanionBuilder =
       Value<bool> translateCaptions,
       Value<bool> translateSearchAndTags,
       Value<bool> formateStapeln,
+      Value<String?> urheberVorlage,
+      Value<String?> rechteVorlage,
     });
 typedef $$AppSettingsTableUpdateCompanionBuilder =
     AppSettingsCompanion Function({
@@ -38772,6 +39175,8 @@ typedef $$AppSettingsTableUpdateCompanionBuilder =
       Value<bool> translateCaptions,
       Value<bool> translateSearchAndTags,
       Value<bool> formateStapeln,
+      Value<String?> urheberVorlage,
+      Value<String?> rechteVorlage,
     });
 
 class $$AppSettingsTableFilterComposer
@@ -39000,6 +39405,16 @@ class $$AppSettingsTableFilterComposer
 
   ColumnFilters<bool> get formateStapeln => $composableBuilder(
     column: $table.formateStapeln,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get urheberVorlage => $composableBuilder(
+    column: $table.urheberVorlage,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get rechteVorlage => $composableBuilder(
+    column: $table.rechteVorlage,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -39232,6 +39647,16 @@ class $$AppSettingsTableOrderingComposer
     column: $table.formateStapeln,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get urheberVorlage => $composableBuilder(
+    column: $table.urheberVorlage,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get rechteVorlage => $composableBuilder(
+    column: $table.rechteVorlage,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$AppSettingsTableAnnotationComposer
@@ -39456,6 +39881,16 @@ class $$AppSettingsTableAnnotationComposer
     column: $table.formateStapeln,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get urheberVorlage => $composableBuilder(
+    column: $table.urheberVorlage,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get rechteVorlage => $composableBuilder(
+    column: $table.rechteVorlage,
+    builder: (column) => column,
+  );
 }
 
 class $$AppSettingsTableTableManager
@@ -39533,6 +39968,8 @@ class $$AppSettingsTableTableManager
                 Value<bool> translateCaptions = const Value.absent(),
                 Value<bool> translateSearchAndTags = const Value.absent(),
                 Value<bool> formateStapeln = const Value.absent(),
+                Value<String?> urheberVorlage = const Value.absent(),
+                Value<String?> rechteVorlage = const Value.absent(),
               }) => AppSettingsCompanion(
                 id: id,
                 themeMode: themeMode,
@@ -39578,6 +40015,8 @@ class $$AppSettingsTableTableManager
                 translateCaptions: translateCaptions,
                 translateSearchAndTags: translateSearchAndTags,
                 formateStapeln: formateStapeln,
+                urheberVorlage: urheberVorlage,
+                rechteVorlage: rechteVorlage,
               ),
           createCompanionCallback:
               ({
@@ -39625,6 +40064,8 @@ class $$AppSettingsTableTableManager
                 Value<bool> translateCaptions = const Value.absent(),
                 Value<bool> translateSearchAndTags = const Value.absent(),
                 Value<bool> formateStapeln = const Value.absent(),
+                Value<String?> urheberVorlage = const Value.absent(),
+                Value<String?> rechteVorlage = const Value.absent(),
               }) => AppSettingsCompanion.insert(
                 id: id,
                 themeMode: themeMode,
@@ -39670,6 +40111,8 @@ class $$AppSettingsTableTableManager
                 translateCaptions: translateCaptions,
                 translateSearchAndTags: translateSearchAndTags,
                 formateStapeln: formateStapeln,
+                urheberVorlage: urheberVorlage,
+                rechteVorlage: rechteVorlage,
               ),
           withReferenceMapper: (p0) => p0
               .map(

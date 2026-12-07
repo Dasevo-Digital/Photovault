@@ -55,6 +55,27 @@ extension EinstellungsAbfragen on AppDatabase {
         ),
       );
 
+  /// Die Vorlage für Urheber und Rechte der Bibliothek (#542), noch mit
+  /// Platzhalter – siehe [AppSettings.urheberVorlage].
+  Future<Urheberangaben> urhebervorlage() async {
+    final zeile = await (select(
+      appSettings,
+    )..where((t) => t.id.equals(0))).getSingleOrNull();
+    return Urheberangaben.bereinigt(
+      zeile?.urheberVorlage,
+      zeile?.rechteVorlage,
+    );
+  }
+
+  Future<void> setzeUrhebervorlage(Urheberangaben vorlage) =>
+      into(appSettings).insertOnConflictUpdate(
+        AppSettingsCompanion.insert(
+          id: const Value(0),
+          urheberVorlage: Value(vorlage.urheber),
+          rechteVorlage: Value(vorlage.rechte),
+        ),
+      );
+
   Future<void> setAutoAnalyzeAfterImport(bool an) =>
       into(appSettings).insertOnConflictUpdate(
         AppSettingsCompanion.insert(

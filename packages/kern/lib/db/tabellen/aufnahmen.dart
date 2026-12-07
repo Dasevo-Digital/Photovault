@@ -89,6 +89,14 @@ class Assets extends Table {
   BoolColumn get faceScanExcluded =>
       boolean().withDefault(const Constant(false))();
   TextColumn get description => text().nullable()();
+
+  /// Wer das Foto gemacht hat und wem die Rechte gehören (#542) – wie
+  /// `dc:creator` und `dc:rights` im XMP bzw. `Artist` und `Copyright` im
+  /// EXIF. Beim Import aus der Datei oder ihrer Beilage gelesen, sonst aus
+  /// der Vorlage der Bibliothek (siehe `urheberangaben.dart`). `null` heisst
+  /// „keine Angabe“; so stand es bis Schema 104 für alles.
+  TextColumn get urheber => text().nullable()();
+  TextColumn get rechte => text().nullable()();
   IntColumn get widthPx => integer().nullable()();
   IntColumn get heightPx => integer().nullable()();
   RealColumn get durationSeconds => real().nullable()();

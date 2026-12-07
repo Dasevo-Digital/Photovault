@@ -5,9 +5,11 @@ import '../l10n/app_localizations.dart';
 import 'package:uuid/uuid.dart';
 
 import 'package:kern/db/database.dart';
+import 'package:kern/services/urheberangaben.dart' show Urheberangaben;
 import '../state/library_state.dart';
 import '../theme/app_spacing.dart';
 import '../widgets/einfuegbares_menue.dart';
+import 'einstellungen/urheberangaben.dart' show jahrPlatzhalterFuer;
 
 /// Kombiniert Hersteller + Modell zu einem Anzeigenamen, analog zu
 /// [cameraLabel] in asset_format.dart – hier aber für rohe Strings statt
@@ -21,7 +23,8 @@ String _cameraDisplayName(String make, String model) {
 
 /// Verwaltung von Kamera-Presets: pro erkannter Kamera (Hersteller + Modell)
 /// hinterlegte Aktionen, die bei jedem künftigen Import automatisch
-/// angewendet werden (Zielalbum, Tags, automatisches Favorisieren) – analog
+/// angewendet werden (Zielalbum, Tags, automatisches Favorisieren, eigener
+/// Urheber und eigenes Copyright statt der Vorlage der Bibliothek) – analog
 /// zu Digikams "Kamera für den Import voreinstellen". Angewendet wird das
 /// beim Import selbst (siehe LibraryState._applyCameraPreset) sowie beim
 /// nachträglichen "Kameradaten einlesen" in den Werkzeugen.
@@ -77,6 +80,8 @@ class _CameraPresetsScreenState extends State<CameraPresetsScreen> {
           cameraModel: result.cameraModel,
           targetAlbumId: Value(albumId),
           autoFavorite: Value(result.autoFavorite),
+          urheber: Value(result.urheber),
+          rechte: Value(result.rechte),
         ),
       ),
     );
@@ -232,6 +237,8 @@ class _CameraPresetTile extends StatelessWidget {
       if (albumName != null) t.presetZeileAlbum(albumName!),
       if (preset.autoFavorite) t.presetFavorisieren,
       if (tagLabels.isNotEmpty) t.presetZeileTags(tagLabels.join(', ')),
+      if (preset.urheber case final u?) t.presetZeileUrheber(u),
+      if (preset.rechte case final r?) t.presetZeileRechte(r),
     ];
     final fehler = Theme.of(context).colorScheme.error;
     return Card(
@@ -285,6 +292,11 @@ class _PresetEditResult {
   final bool autoFavorite;
   final Set<String> tagIds;
 
+  /// Urheber und Rechte für Fotos dieser Kamera (#542); `null` heisst: die
+  /// Vorlage der Bibliothek.
+  final String? urheber;
+  final String? rechte;
+
   const _PresetEditResult({
     required this.cameraMake,
     required this.cameraModel,
@@ -292,6 +304,8 @@ class _PresetEditResult {
     this.newAlbumName,
     required this.autoFavorite,
     required this.tagIds,
+    this.urheber,
+    this.rechte,
   });
 }
 
@@ -323,6 +337,12 @@ class _CameraPresetEditorDialogState extends State<_CameraPresetEditorDialog> {
     text: widget.existing?.cameraModel ?? '',
   );
   late final _newAlbumCtrl = TextEditingController();
+  late final _urheberCtrl = TextEditingController(
+    text: widget.existing?.urheber ?? '',
+  );
+  late final _rechteCtrl = TextEditingController(
+    text: widget.existing?.rechte ?? '',
+  );
   AlbumData? _selectedAlbum;
   late bool _autoFavorite = widget.existing?.autoFavorite ?? false;
   late Set<String> _tagIds = Set.of(widget.initialTagIds);
@@ -343,6 +363,8 @@ class _CameraPresetEditorDialogState extends State<_CameraPresetEditorDialog> {
     _makeCtrl.dispose();
     _modelCtrl.dispose();
     _newAlbumCtrl.dispose();
+    _urheberCtrl.dispose();
+    _rechteCtrl.dispose();
     super.dispose();
   }
 
@@ -429,6 +451,10 @@ class _CameraPresetEditorDialogState extends State<_CameraPresetEditorDialog> {
       return;
     }
     final newAlbumName = _newAlbumCtrl.text.trim();
+    final urheber = Urheberangaben.bereinigt(
+      _urheberCtrl.text,
+      _rechteCtrl.text,
+    );
     Navigator.pop(
       context,
       _PresetEditResult(
@@ -438,6 +464,8 @@ class _CameraPresetEditorDialogState extends State<_CameraPresetEditorDialog> {
         newAlbumName: newAlbumName.isEmpty ? null : newAlbumName,
         autoFavorite: _autoFavorite,
         tagIds: _tagIds,
+        urheber: urheber.urheber,
+        rechte: urheber.rechte,
       ),
     );
   }
@@ -576,6 +604,26 @@ class _CameraPresetEditorDialogState extends State<_CameraPresetEditorDialog> {
                               ),
                           ],
                         ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                contextMenuBuilder: einfuegbaresMenue,
+                controller: _urheberCtrl,
+                decoration: InputDecoration(
+                  labelText: AppTexte.of(context).presetUrheber,
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                contextMenuBuilder: einfuegbaresMenue,
+                controller: _rechteCtrl,
+                decoration: InputDecoration(
+                  labelText: AppTexte.of(context).presetRechte,
+                  helperText: AppTexte.of(
+                    context,
+                  ).presetUrheberText(jahrPlatzhalterFuer(context)),
+                  helperMaxLines: 3,
                 ),
               ),
             ],

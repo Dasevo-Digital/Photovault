@@ -6953,6 +6953,9 @@ async function zeigeAngaben() {
     const werte = [k.brennweite ? `${k.brennweite} mm` : '', k.blende ? `f/${k.blende}` : '', k.belichtung ? belichtung(k.belichtung) : '', k.iso ? `ISO ${k.iso}` : ''].filter(Boolean).join(' · ');
     teile.push(reihe('📷', modell, [k.objektiv, werte].filter(Boolean).join('\n')));
   }
+  // Urheber und Rechte (#542), nur zum Lesen: aus der Datei, ihrer Beilage
+  // oder der Vorlage der Bibliothek.
+  if (d.urheber || d.rechte) teile.push(reihe('©', d.urheber || d.rechte, d.urheber ? d.rechte : null));
   const ortKnopf = el('button', 'marke', d.ort ? t('Ort ändern') : t('Ort setzen'));
   ortKnopf.type = 'button';
   ortKnopf.addEventListener('click', async () => { if (await eingabenFreigeben()) ortDialog([a], Boolean(d.ort), zeigeAngaben); });

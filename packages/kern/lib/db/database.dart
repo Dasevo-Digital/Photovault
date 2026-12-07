@@ -57,6 +57,7 @@ import '../services/videostandbilder.dart'
     show videoZweitblickAb, videostandbildstellen;
 import '../services/xmp_regionen.dart';
 import '../services/eigenkarte.dart';
+import '../services/urheberangaben.dart' show Urheberangaben, Urhebervorlagen;
 
 // **Aufbau (#85).** Diese Bibliothek ist auf Teildateien verteilt: die
 // Tabellen unter tabellen/, die Schritte der Migration in migration.dart,

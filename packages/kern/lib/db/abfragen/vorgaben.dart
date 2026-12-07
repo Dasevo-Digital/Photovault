@@ -157,6 +157,17 @@ extension VorgabenAbfragen on AppDatabase {
     return rows.isEmpty ? null : rows.first;
   }
 
+  /// Die Vorlagen für Urheber und Rechte (#542): die der Bibliothek und die
+  /// der Kameravorgaben, die eines davon nennen.
+  Future<Urhebervorlagen> urhebervorlagen() async {
+    final jeKamera = <(String, String), Urheberangaben>{};
+    for (final v in await select(cameraPresets).get()) {
+      final a = Urheberangaben.bereinigt(v.urheber, v.rechte);
+      if (!a.leer) jeKamera.putIfAbsent((v.cameraMake, v.cameraModel), () => a);
+    }
+    return Urhebervorlagen(await urhebervorlage(), jeKamera);
+  }
+
   // -----------------------------------------------------------------------
   // Automatisierungs-Regelwerk (Verallgemeinerung der Kamera-Presets auf
   // Ort/Datum/KI-Tag, siehe AutomationRules-Tabelle)

@@ -74,6 +74,8 @@ class Einstellungsstand extends ChangeNotifier {
     library.removeListener(_bibliothekMeldet);
     aiTagVocabularyController.dispose();
     cartoSchluessel.dispose();
+    urheberVorlage.dispose();
+    rechteVorlage.dispose();
     super.dispose();
   }
 
@@ -106,6 +108,16 @@ class Einstellungsstand extends ChangeNotifier {
   /// Nutzer.
   final TextEditingController cartoSchluessel = TextEditingController();
   bool cartoGeladen = false;
+
+  /// Die Vorlage für Urheber und Rechte (#542) – aus demselben Grund wie
+  /// [cartoSchluessel] hier: einmal geladen, danach gehört das Feld dem
+  /// Nutzer, auch über das Zuklappen der Gruppe hinweg.
+  final TextEditingController urheberVorlage = TextEditingController();
+  final TextEditingController rechteVorlage = TextEditingController();
+  bool urhebervorlageGeladen = false;
+
+  /// Läuft „Auf vorhandene Fotos anwenden“? Dann ruhen die Knöpfe.
+  bool urhebervorlageLaeuft = false;
 
   // Als Felder statt inline im FutureBuilder erzeugt: ein dort direkt
   // aufgerufenes `future: someQuery()` würde bei JEDEM Rebuild dieses

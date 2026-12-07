@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kern/abgleich/abgleichsplan.dart';
@@ -9,6 +9,7 @@ import 'package:kern/abgleich/protokoll.dart';
 import 'package:kern/db/database.dart';
 import 'package:kern/services/erinnerungsfilter.dart';
 import 'package:kern/services/beschriftungsvorschlaege.dart';
+import 'package:kern/services/urheberangaben.dart';
 
 /// Der Abgleich zwischen Server und verbundener App (Issue #86, Stufe 2).
 void main() {
@@ -200,6 +201,51 @@ void main() {
       final e = await geraet.select(geraet.appSettings).getSingle();
       expect(e.themeMode, 'dark');
       expect(e.faceSimilarityThreshold, 0.5);
+    });
+
+    // #542: Die Vorlage gilt für die ganze Bibliothek – wer vom Telefon
+    // hochlädt, bekommt dieselbe wie am Rechner. Ebenso die Angaben je
+    // Kamera und was an den Aufnahmen steht.
+    test('Urheber und Rechte: Vorlage, Kameravorgabe und Aufnahme kommen '
+        'an', () async {
+      await geraet.setThemeMode('dark');
+      await aufnahme(server, 'a1');
+      await server.fuehreAus(
+        UrhebervorlageSetzen(
+          const Urheberangaben(urheber: 'Max', rechte: '© {jahr} Max'),
+        ),
+      );
+      await server.fuehreAus(
+        KameravorgabeSpeichern(
+          CameraPresetsCompanion.insert(
+            id: 'k1',
+            cameraMake: 'Canon',
+            cameraModel: 'EOS R10',
+            urheber: const Value('Anna'),
+            rechte: const Value('© {jahr} Anna'),
+          ),
+        ),
+      );
+      await server.fuehreAus(
+        UrheberangabenSetzen([
+          'a1',
+        ], const Urheberangaben(urheber: 'Lena', rechte: 'CC BY 4.0')),
+      );
+      await gleicheAb(0);
+      expect(
+        await geraet.urhebervorlage(),
+        const Urheberangaben(urheber: 'Max', rechte: '© {jahr} Max'),
+      );
+      expect(
+        (await geraet.urhebervorlagen()).fuer('Canon', 'EOS R10', 2024),
+        const Urheberangaben(urheber: 'Anna', rechte: '© 2024 Anna'),
+      );
+      final a1 = (await geraet.assetsByIds(['a1'])).single;
+      expect((a1.urheber, a1.rechte), ('Lena', 'CC BY 4.0'));
+      expect(
+        (await geraet.select(geraet.appSettings).getSingle()).themeMode,
+        'dark',
+      );
     });
 
     test('nur Lokales wandert nicht', () async {

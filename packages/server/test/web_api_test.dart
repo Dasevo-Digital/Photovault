@@ -1271,6 +1271,39 @@ void main() {
     },
   );
 
+  test('Urheber und Rechte (#542): die Vorlage füllt beim Hochladen und '
+      'nachträglich, die Angaben stehen in der Antwort', () async {
+    Future<(Object?, Object?)> angaben(String id) async {
+      final d = await jsonAus(
+        await frag('GET', '/api/v1/aufnahmen/$id/angaben', token: erikaToken),
+      );
+      return (d['urheber'], d['rechte']);
+    }
+
+    final vorher = await ladeHoch(erikaToken, 'vorher.jpg', 20);
+    expect(await angaben(vorher), (null, null));
+    await befehl(erikaToken, 'urhebervorlageSetzen', {
+      'urheber': 'Erika',
+      'rechte': '© Erika',
+    });
+    final neu = await ladeHoch(erikaToken, 'neu.jpg', 90);
+    expect(await angaben(neu), ('Erika', '© Erika'));
+
+    // Was ein verbundenes Gerät nicht vorwegnimmt, tut der Server.
+    final anwenden = await jsonAus(
+      await befehl(erikaToken, 'urhebervorlageAnwenden', {}),
+    );
+    expect(anwenden['ergebnis'], 1);
+    expect(await angaben(vorher), ('Erika', '© Erika'));
+
+    await befehl(erikaToken, 'urheberangabenSetzen', {
+      'ids': [neu],
+      'urheber': 'Max',
+      'rechte': null,
+    });
+    expect(await angaben(neu), ('Max', null));
+  });
+
   test('Angaben: Datei, Kamera, Ort, Schlagwort, Album; Serie', () async {
     final a = await ladeHoch(erikaToken, 'a1.jpg', 10);
     final b = await ladeHoch(erikaToken, 'a2.jpg', 60);

@@ -252,6 +252,26 @@
             "dsl_features": []
           },
           {
+            "name": "urheber",
+            "getter_name": "urheber",
+            "moor_type": "string",
+            "nullable": true,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "rechte",
+            "getter_name": "rechte",
+            "moor_type": "string",
+            "nullable": true,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
             "name": "width_px",
             "getter_name": "widthPx",
             "moor_type": "int",
@@ -1941,6 +1961,26 @@
             "default_dart": "const CustomExpression('0')",
             "default_client_dart": null,
             "dsl_features": []
+          },
+          {
+            "name": "urheber",
+            "getter_name": "urheber",
+            "moor_type": "string",
+            "nullable": true,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "rechte",
+            "getter_name": "rechte",
+            "moor_type": "string",
+            "nullable": true,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
           }
         ],
         "is_virtual": false,
@@ -3390,6 +3430,26 @@
               "sqlite": "CHECK (\"formate_stapeln\" IN (0, 1))"
             },
             "default_dart": "const CustomExpression('0')",
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "urheber_vorlage",
+            "getter_name": "urheberVorlage",
+            "moor_type": "string",
+            "nullable": true,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "rechte_vorlage",
+            "getter_name": "rechteVorlage",
+            "moor_type": "string",
+            "nullable": true,
+            "customConstraints": null,
+            "default_dart": null,
             "default_client_dart": null,
             "dsl_features": []
           }
@@ -5841,7 +5901,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"assets\" (\"id\" TEXT NOT NULL, \"original_file_name\" TEXT NOT NULL, \"relative_path\" TEXT NOT NULL, \"thumbnail_relative_path\" TEXT NULL, \"preview_relative_path\" TEXT NULL, \"developed_relative_path\" TEXT NULL, \"trimmed_relative_path\" TEXT NULL, \"restored_relative_path\" TEXT NULL, \"checksum\" TEXT NOT NULL UNIQUE, \"type\" TEXT NOT NULL, \"dateiformat\" TEXT NULL, \"file_created_at\" INTEGER NOT NULL, \"imported_at\" INTEGER NOT NULL, \"is_favorite\" INTEGER NOT NULL DEFAULT 0 CHECK (\"is_favorite\" IN (0, 1)), \"is_archived\" INTEGER NOT NULL DEFAULT 0 CHECK (\"is_archived\" IN (0, 1)), \"is_trashed\" INTEGER NOT NULL DEFAULT 0 CHECK (\"is_trashed\" IN (0, 1)), \"trashed_at\" INTEGER NULL, \"papierkorb_aktion\" TEXT NULL, \"is_locked\" INTEGER NOT NULL DEFAULT 0 CHECK (\"is_locked\" IN (0, 1)), \"face_scan_excluded\" INTEGER NOT NULL DEFAULT 0 CHECK (\"face_scan_excluded\" IN (0, 1)), \"description\" TEXT NULL, \"width_px\" INTEGER NULL, \"height_px\" INTEGER NULL, \"duration_seconds\" REAL NULL, \"file_size_bytes\" INTEGER NOT NULL DEFAULT 0, \"backed_up\" INTEGER NOT NULL DEFAULT 0 CHECK (\"backed_up\" IN (0, 1)), \"auto_backed_up\" INTEGER NOT NULL DEFAULT 0 CHECK (\"auto_backed_up\" IN (0, 1)), \"faces_scanned\" INTEGER NOT NULL DEFAULT 0 CHECK (\"faces_scanned\" IN (0, 1)), \"linked_asset_id\" TEXT NULL, \"latitude\" REAL NULL, \"longitude\" REAL NULL, \"camera_make\" TEXT NULL, \"camera_model\" TEXT NULL, \"lens_model\" TEXT NULL, \"focal_length_mm\" REAL NULL, \"f_number\" REAL NULL, \"iso\" INTEGER NULL, \"exposure_time_seconds\" REAL NULL, \"exposure_bias_ev\" REAL NULL, \"focal_length35mm\" REAL NULL, \"location_country\" TEXT NULL, \"location_state\" TEXT NULL, \"location_city\" TEXT NULL, \"rating\" INTEGER NOT NULL DEFAULT 0, \"color_label\" TEXT NULL, \"ocr_text\" TEXT NULL, \"ocr_scanned\" INTEGER NOT NULL DEFAULT 0 CHECK (\"ocr_scanned\" IN (0, 1)), \"ocr_boxen\" TEXT NULL, \"gps_geprueft\" INTEGER NOT NULL DEFAULT 0 CHECK (\"gps_geprueft\" IN (0, 1)), \"datum_geschaetzt\" INTEGER NOT NULL DEFAULT 0 CHECK (\"datum_geschaetzt\" IN (0, 1)), \"datum_von\" INTEGER NULL, \"datum_bis\" INTEGER NULL, \"datum_genauigkeit\" TEXT NULL, \"datum_quelle\" TEXT NULL, \"datum_hinweis\" TEXT NULL, \"datum_geprueft\" INTEGER NOT NULL DEFAULT 0 CHECK (\"datum_geprueft\" IN (0, 1)), \"ort_geerbt\" INTEGER NOT NULL DEFAULT 0 CHECK (\"ort_geerbt\" IN (0, 1)), \"videobilder_geprueft\" INTEGER NOT NULL DEFAULT 0 CHECK (\"videobilder_geprueft\" IN (0, 1)), \"zeitversatz_minuten\" INTEGER NULL, \"ai_caption\" TEXT NULL, \"ai_caption_de\" TEXT NULL, \"ai_caption_scanned\" INTEGER NOT NULL DEFAULT 0 CHECK (\"ai_caption_scanned\" IN (0, 1)), \"ai_caption_edited\" INTEGER NOT NULL DEFAULT 0 CHECK (\"ai_caption_edited\" IN (0, 1)), \"ai_tags_scanned\" INTEGER NOT NULL DEFAULT 0 CHECK (\"ai_tags_scanned\" IN (0, 1)), \"transkript\" TEXT NULL, \"transkript_sprache\" TEXT NULL, \"transkript_geprueft\" INTEGER NOT NULL DEFAULT 0 CHECK (\"transkript_geprueft\" IN (0, 1)), \"sharpness_score\" REAL NULL, \"stack_id\" TEXT NULL, \"is_stack_cover\" INTEGER NOT NULL DEFAULT 0 CHECK (\"is_stack_cover\" IN (0, 1)), \"stack_size\" INTEGER NULL, PRIMARY KEY (\"id\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"assets\" (\"id\" TEXT NOT NULL, \"original_file_name\" TEXT NOT NULL, \"relative_path\" TEXT NOT NULL, \"thumbnail_relative_path\" TEXT NULL, \"preview_relative_path\" TEXT NULL, \"developed_relative_path\" TEXT NULL, \"trimmed_relative_path\" TEXT NULL, \"restored_relative_path\" TEXT NULL, \"checksum\" TEXT NOT NULL UNIQUE, \"type\" TEXT NOT NULL, \"dateiformat\" TEXT NULL, \"file_created_at\" INTEGER NOT NULL, \"imported_at\" INTEGER NOT NULL, \"is_favorite\" INTEGER NOT NULL DEFAULT 0 CHECK (\"is_favorite\" IN (0, 1)), \"is_archived\" INTEGER NOT NULL DEFAULT 0 CHECK (\"is_archived\" IN (0, 1)), \"is_trashed\" INTEGER NOT NULL DEFAULT 0 CHECK (\"is_trashed\" IN (0, 1)), \"trashed_at\" INTEGER NULL, \"papierkorb_aktion\" TEXT NULL, \"is_locked\" INTEGER NOT NULL DEFAULT 0 CHECK (\"is_locked\" IN (0, 1)), \"face_scan_excluded\" INTEGER NOT NULL DEFAULT 0 CHECK (\"face_scan_excluded\" IN (0, 1)), \"description\" TEXT NULL, \"urheber\" TEXT NULL, \"rechte\" TEXT NULL, \"width_px\" INTEGER NULL, \"height_px\" INTEGER NULL, \"duration_seconds\" REAL NULL, \"file_size_bytes\" INTEGER NOT NULL DEFAULT 0, \"backed_up\" INTEGER NOT NULL DEFAULT 0 CHECK (\"backed_up\" IN (0, 1)), \"auto_backed_up\" INTEGER NOT NULL DEFAULT 0 CHECK (\"auto_backed_up\" IN (0, 1)), \"faces_scanned\" INTEGER NOT NULL DEFAULT 0 CHECK (\"faces_scanned\" IN (0, 1)), \"linked_asset_id\" TEXT NULL, \"latitude\" REAL NULL, \"longitude\" REAL NULL, \"camera_make\" TEXT NULL, \"camera_model\" TEXT NULL, \"lens_model\" TEXT NULL, \"focal_length_mm\" REAL NULL, \"f_number\" REAL NULL, \"iso\" INTEGER NULL, \"exposure_time_seconds\" REAL NULL, \"exposure_bias_ev\" REAL NULL, \"focal_length35mm\" REAL NULL, \"location_country\" TEXT NULL, \"location_state\" TEXT NULL, \"location_city\" TEXT NULL, \"rating\" INTEGER NOT NULL DEFAULT 0, \"color_label\" TEXT NULL, \"ocr_text\" TEXT NULL, \"ocr_scanned\" INTEGER NOT NULL DEFAULT 0 CHECK (\"ocr_scanned\" IN (0, 1)), \"ocr_boxen\" TEXT NULL, \"gps_geprueft\" INTEGER NOT NULL DEFAULT 0 CHECK (\"gps_geprueft\" IN (0, 1)), \"datum_geschaetzt\" INTEGER NOT NULL DEFAULT 0 CHECK (\"datum_geschaetzt\" IN (0, 1)), \"datum_von\" INTEGER NULL, \"datum_bis\" INTEGER NULL, \"datum_genauigkeit\" TEXT NULL, \"datum_quelle\" TEXT NULL, \"datum_hinweis\" TEXT NULL, \"datum_geprueft\" INTEGER NOT NULL DEFAULT 0 CHECK (\"datum_geprueft\" IN (0, 1)), \"ort_geerbt\" INTEGER NOT NULL DEFAULT 0 CHECK (\"ort_geerbt\" IN (0, 1)), \"videobilder_geprueft\" INTEGER NOT NULL DEFAULT 0 CHECK (\"videobilder_geprueft\" IN (0, 1)), \"zeitversatz_minuten\" INTEGER NULL, \"ai_caption\" TEXT NULL, \"ai_caption_de\" TEXT NULL, \"ai_caption_scanned\" INTEGER NOT NULL DEFAULT 0 CHECK (\"ai_caption_scanned\" IN (0, 1)), \"ai_caption_edited\" INTEGER NOT NULL DEFAULT 0 CHECK (\"ai_caption_edited\" IN (0, 1)), \"ai_tags_scanned\" INTEGER NOT NULL DEFAULT 0 CHECK (\"ai_tags_scanned\" IN (0, 1)), \"transkript\" TEXT NULL, \"transkript_sprache\" TEXT NULL, \"transkript_geprueft\" INTEGER NOT NULL DEFAULT 0 CHECK (\"transkript_geprueft\" IN (0, 1)), \"sharpness_score\" REAL NULL, \"stack_id\" TEXT NULL, \"is_stack_cover\" INTEGER NOT NULL DEFAULT 0 CHECK (\"is_stack_cover\" IN (0, 1)), \"stack_size\" INTEGER NULL, PRIMARY KEY (\"id\"));"
         }
       ]
     },
@@ -5976,7 +6036,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"camera_presets\" (\"id\" TEXT NOT NULL, \"camera_make\" TEXT NOT NULL, \"camera_model\" TEXT NOT NULL, \"target_album_id\" TEXT NULL, \"auto_favorite\" INTEGER NOT NULL DEFAULT 0 CHECK (\"auto_favorite\" IN (0, 1)), PRIMARY KEY (\"id\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"camera_presets\" (\"id\" TEXT NOT NULL, \"camera_make\" TEXT NOT NULL, \"camera_model\" TEXT NOT NULL, \"target_album_id\" TEXT NULL, \"auto_favorite\" INTEGER NOT NULL DEFAULT 0 CHECK (\"auto_favorite\" IN (0, 1)), \"urheber\" TEXT NULL, \"rechte\" TEXT NULL, PRIMARY KEY (\"id\"));"
         }
       ]
     },
@@ -6057,7 +6117,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"app_settings\" (\"id\" INTEGER NOT NULL, \"theme_mode\" TEXT NOT NULL DEFAULT 'system', \"sprache\" TEXT NOT NULL DEFAULT 'system', \"erinnerungsfilter\" TEXT NULL, \"auto_analyze_after_import\" INTEGER NOT NULL DEFAULT 1 CHECK (\"auto_analyze_after_import\" IN (0, 1)), \"watched_folder_path\" TEXT NULL, \"watched_folder_token\" TEXT NULL, \"face_similarity_threshold\" REAL NOT NULL DEFAULT 0.363, \"vorschlaege_automatisch_ab\" REAL NULL, \"kartenansicht\" TEXT NOT NULL DEFAULT 'dunkel', \"carto_schluessel\" TEXT NULL, \"eigene_karte_name\" TEXT NULL, \"eigene_karte_url\" TEXT NULL, \"eigene_karte_nennung\" TEXT NULL, \"eigene_karte_stufe\" INTEGER NULL, \"eigene_karte_zugestimmt\" INTEGER NOT NULL DEFAULT 0 CHECK (\"eigene_karte_zugestimmt\" IN (0, 1)), \"karte_hochaufloesend\" INTEGER NOT NULL DEFAULT 1 CHECK (\"karte_hochaufloesend\" IN (0, 1)), \"gelaende_stimmung_nr\" INTEGER NOT NULL DEFAULT 1, \"gelaende_grund_nr\" INTEGER NOT NULL DEFAULT 4, \"gelaende_wege\" INTEGER NOT NULL DEFAULT 1 CHECK (\"gelaende_wege\" IN (0, 1)), \"gelaende_beschriftung\" INTEGER NOT NULL DEFAULT 1 CHECK (\"gelaende_beschriftung\" IN (0, 1)), \"gelaende_hoehenlinien\" INTEGER NOT NULL DEFAULT 1 CHECK (\"gelaende_hoehenlinien\" IN (0, 1)), \"gelaende_wanderobjekte\" INTEGER NOT NULL DEFAULT 1 CHECK (\"gelaende_wanderobjekte\" IN (0, 1)), \"schwebe_vorschau\" INTEGER NOT NULL DEFAULT 1 CHECK (\"schwebe_vorschau\" IN (0, 1)), \"stammbaum_ansicht\" TEXT NULL, \"stammbaum_person\" TEXT NULL, \"lebensbaum_richtung\" TEXT NULL, \"lebensbaum_stil\" TEXT NULL, \"lebensbaum_generationen\" INTEGER NULL, \"lebensbaum_familie_oben\" INTEGER NULL, \"lebensbaum_familie_unten\" INTEGER NULL, \"lebensbaum_familie_kreis\" TEXT NULL, \"stammbaum_oben\" INTEGER NULL, \"stammbaum_unten\" INTEGER NULL, \"stammbaum_kreis\" TEXT NULL, \"zeitleiste_kachelstufe\" INTEGER NOT NULL DEFAULT 2, \"zeitleiste_form_nr\" INTEGER NOT NULL DEFAULT 0, \"zeitleiste_sortierung_nr\" INTEGER NOT NULL DEFAULT 0, \"zeitleiste_mit_tagen\" INTEGER NOT NULL DEFAULT 0 CHECK (\"zeitleiste_mit_tagen\" IN (0, 1)), \"listenspalten\" TEXT NULL, \"max_gleichzeitig\" INTEGER NOT NULL DEFAULT 1, \"translate_captions\" INTEGER NOT NULL DEFAULT 0 CHECK (\"translate_captions\" IN (0, 1)), \"translate_search_and_tags\" INTEGER NOT NULL DEFAULT 0 CHECK (\"translate_search_and_tags\" IN (0, 1)), \"formate_stapeln\" INTEGER NOT NULL DEFAULT 0 CHECK (\"formate_stapeln\" IN (0, 1)), PRIMARY KEY (\"id\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"app_settings\" (\"id\" INTEGER NOT NULL, \"theme_mode\" TEXT NOT NULL DEFAULT 'system', \"sprache\" TEXT NOT NULL DEFAULT 'system', \"erinnerungsfilter\" TEXT NULL, \"auto_analyze_after_import\" INTEGER NOT NULL DEFAULT 1 CHECK (\"auto_analyze_after_import\" IN (0, 1)), \"watched_folder_path\" TEXT NULL, \"watched_folder_token\" TEXT NULL, \"face_similarity_threshold\" REAL NOT NULL DEFAULT 0.363, \"vorschlaege_automatisch_ab\" REAL NULL, \"kartenansicht\" TEXT NOT NULL DEFAULT 'dunkel', \"carto_schluessel\" TEXT NULL, \"eigene_karte_name\" TEXT NULL, \"eigene_karte_url\" TEXT NULL, \"eigene_karte_nennung\" TEXT NULL, \"eigene_karte_stufe\" INTEGER NULL, \"eigene_karte_zugestimmt\" INTEGER NOT NULL DEFAULT 0 CHECK (\"eigene_karte_zugestimmt\" IN (0, 1)), \"karte_hochaufloesend\" INTEGER NOT NULL DEFAULT 1 CHECK (\"karte_hochaufloesend\" IN (0, 1)), \"gelaende_stimmung_nr\" INTEGER NOT NULL DEFAULT 1, \"gelaende_grund_nr\" INTEGER NOT NULL DEFAULT 4, \"gelaende_wege\" INTEGER NOT NULL DEFAULT 1 CHECK (\"gelaende_wege\" IN (0, 1)), \"gelaende_beschriftung\" INTEGER NOT NULL DEFAULT 1 CHECK (\"gelaende_beschriftung\" IN (0, 1)), \"gelaende_hoehenlinien\" INTEGER NOT NULL DEFAULT 1 CHECK (\"gelaende_hoehenlinien\" IN (0, 1)), \"gelaende_wanderobjekte\" INTEGER NOT NULL DEFAULT 1 CHECK (\"gelaende_wanderobjekte\" IN (0, 1)), \"schwebe_vorschau\" INTEGER NOT NULL DEFAULT 1 CHECK (\"schwebe_vorschau\" IN (0, 1)), \"stammbaum_ansicht\" TEXT NULL, \"stammbaum_person\" TEXT NULL, \"lebensbaum_richtung\" TEXT NULL, \"lebensbaum_stil\" TEXT NULL, \"lebensbaum_generationen\" INTEGER NULL, \"lebensbaum_familie_oben\" INTEGER NULL, \"lebensbaum_familie_unten\" INTEGER NULL, \"lebensbaum_familie_kreis\" TEXT NULL, \"stammbaum_oben\" INTEGER NULL, \"stammbaum_unten\" INTEGER NULL, \"stammbaum_kreis\" TEXT NULL, \"zeitleiste_kachelstufe\" INTEGER NOT NULL DEFAULT 2, \"zeitleiste_form_nr\" INTEGER NOT NULL DEFAULT 0, \"zeitleiste_sortierung_nr\" INTEGER NOT NULL DEFAULT 0, \"zeitleiste_mit_tagen\" INTEGER NOT NULL DEFAULT 0 CHECK (\"zeitleiste_mit_tagen\" IN (0, 1)), \"listenspalten\" TEXT NULL, \"max_gleichzeitig\" INTEGER NOT NULL DEFAULT 1, \"translate_captions\" INTEGER NOT NULL DEFAULT 0 CHECK (\"translate_captions\" IN (0, 1)), \"translate_search_and_tags\" INTEGER NOT NULL DEFAULT 0 CHECK (\"translate_search_and_tags\" IN (0, 1)), \"formate_stapeln\" INTEGER NOT NULL DEFAULT 0 CHECK (\"formate_stapeln\" IN (0, 1)), \"urheber_vorlage\" TEXT NULL, \"rechte_vorlage\" TEXT NULL, PRIMARY KEY (\"id\"));"
         }
       ]
     },

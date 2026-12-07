@@ -25,6 +25,7 @@ import 'jpeg_ohne_angaben.dart';
 import 'raw_formats.dart';
 import 'raw_identify_parser.dart';
 import 'storage_paths.dart';
+import 'urheberangaben.dart';
 import 'video_gps.dart';
 import 'videoformate.dart';
 import 'video_metadaten.dart';
@@ -578,6 +579,17 @@ class ImportService {
         }
       }
 
+      // Urheber und Rechte (#542): was die Datei nennt, sonst die Vorlage –
+      // die einer passenden Kameravorgabe vor der der Bibliothek. Eine
+      // Beilage geht beiden vor (siehe Beilagenangaben.wendeAn).
+      final urheber = exifMeta.urheber.leer
+          ? (await _db.urhebervorlagen()).fuer(
+              kamera,
+              modell,
+              fileCreatedAt.year,
+            )
+          : exifMeta.urheber;
+
       await pruefeQuelle();
       if (referenzPfad != null) {
         await _paths.referenzen!.lesen(referenzPfad, inhaltPruefen: true);
@@ -613,6 +625,8 @@ class ImportService {
             fNumber: Value(exifMeta.camera.fNumber),
             iso: Value(exifMeta.camera.iso),
             exposureTimeSeconds: Value(exifMeta.camera.exposureTimeSeconds),
+            urheber: Value(urheber.urheber),
+            rechte: Value(urheber.rechte),
           ),
         );
         if (beiEintrag != null) await beiEintrag(assetId);
@@ -1166,6 +1180,12 @@ class ImportService {
         (await _istCr3(datei, null, endung)
             ? _alsGps(await leseCr3Gps(datei))
             : null);
+    // Urheber und Rechte (#542): aus dem EXIF, sonst aus dem eingebetteten
+    // XMP – ein JPEG aus Lightroom trägt sie oft nur dort.
+    final urheberImExif = urheberAusExif(tags);
+    final urheber = urheberImExif.leer
+        ? await urheberAusEingebettetemXmp(datei)
+        : urheberImExif;
 
     // Nur nachfassen, wenn wirklich nichts ankam UND es sich um ein
     // RAW-Format handelt. Ein Screenshot ohne EXIF ist der Normalfall und
@@ -1196,6 +1216,7 @@ class ImportService {
           gps,
           nativ.kamera,
           versatzMinuten: zeitversatzAusTags(tags),
+          urheber: urheber,
         );
       }
     }
@@ -1204,6 +1225,7 @@ class ImportService {
       gps,
       kamera,
       versatzMinuten: zeitversatzAusTags(tags),
+      urheber: urheber,
     );
   }
 
@@ -1418,7 +1440,16 @@ class _ExifMetadata {
   /// Der Zeitzonenversatz aus `OffsetTimeOriginal` (siehe
   /// `zeitversatz.dart`) – jede vierte Datei traegt ihn.
   final int? versatzMinuten;
-  const _ExifMetadata(this.date, this.gps, this.camera, {this.versatzMinuten});
+
+  /// Was die Datei über Urheber und Rechte sagt (#542).
+  final Urheberangaben urheber;
+  const _ExifMetadata(
+    this.date,
+    this.gps,
+    this.camera, {
+    this.versatzMinuten,
+    this.urheber = Urheberangaben.keine,
+  });
 }
 
 /// Die EXIF-Angaben einer JPEG-XL-Datei (#276). `package:exif` kennt das

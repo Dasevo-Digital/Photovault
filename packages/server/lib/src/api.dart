@@ -1724,6 +1724,9 @@ class _Api {
         'belichtung': a.exposureTimeSeconds,
         'korrektur': a.exposureBiasEv,
       },
+      // Urheber und Rechte (#542), aus der Datei oder der Vorlage.
+      'urheber': a.urheber,
+      'rechte': a.rechte,
       if (a.latitude != null && a.longitude != null)
         'ort': {
           'breite': a.latitude,

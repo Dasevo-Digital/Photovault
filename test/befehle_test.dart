@@ -9,6 +9,7 @@ import 'package:kern/services/exif_camera.dart';
 import 'package:kern/services/erinnerungsfilter.dart';
 import 'package:kern/services/search_filters.dart';
 import 'package:kern/services/stammbaum.dart';
+import 'package:kern/services/urheberangaben.dart';
 import 'package:kern/services/verwandtschaftsgrad.dart';
 
 import 'hilfen/quelltext.dart';
@@ -234,6 +235,11 @@ void main() {
       const AuswertenNachImportSetzen(false),
       const ArchivSetzen(['a1'], true),
       const FormateStapelnSetzen(true),
+      UrhebervorlageSetzen(
+        const Urheberangaben(urheber: 'Max', rechte: '© {jahr} Max'),
+      ),
+      UrhebervorlageSetzen(Urheberangaben.keine),
+      const UrhebervorlageAnwenden(),
       const SucheUebersetzenSetzen(true),
       const BeschreibungenUebersetzenSetzen(true),
       const AngabenSchuetzenSetzen(true),
@@ -257,6 +263,11 @@ void main() {
         'a1',
         CameraInfo(make: 'Canon', model: 'EOS R10', iso: 400, fNumber: 2.8),
       ),
+      UrheberangabenSetzen([
+        'a1',
+        'a2',
+      ], const Urheberangaben(urheber: 'Anna', rechte: '© 2024 Anna')),
+      UrheberangabenSetzen(['a1'], const Urheberangaben(rechte: 'CC BY 4.0')),
       const BildbeschreibungSetzen('a1', 'Ein Hafen', deutsch: true),
       const JahrSchaetzen('a1', 1987),
       AufnahmedatenSetzen([
@@ -475,11 +486,14 @@ void main() {
       AuswertenNachImportSetzen() => 'auswertenNachImportSetzen',
       ArchivSetzen() => 'archivSetzen',
       FormateStapelnSetzen() => 'formateStapelnSetzen',
+      UrhebervorlageSetzen() => 'urhebervorlageSetzen',
+      UrhebervorlageAnwenden() => 'urhebervorlageAnwenden',
       SucheUebersetzenSetzen() => 'sucheUebersetzenSetzen',
       BeschreibungenUebersetzenSetzen() => 'beschreibungenUebersetzenSetzen',
       AngabenSchuetzenSetzen() => 'angabenSchuetzenSetzen',
       OrtSetzen() => 'ortSetzen',
       KameraangabenSetzen() => 'kameraangabenSetzen',
+      UrheberangabenSetzen() => 'urheberangabenSetzen',
       BildbeschreibungSetzen() => 'bildbeschreibungSetzen',
       JahrSchaetzen() => 'jahrSchaetzen',
       AufnahmedatenSetzen() => 'aufnahmedatenSetzen',
@@ -1385,6 +1399,13 @@ const _einordnung = <String, _Art>{
   'setAutoAnalyzeAfterImport': _Art.befehl,
   'setzeArchiviert': _Art.befehl,
   'setzeFormateStapeln': _Art.befehl,
+  // Urheber und Rechte (#542): Vorlage, Nachtragen aus der Vorlage und
+  // die Angaben einer Beilage sind Befehle; was die Dateien selbst nennen,
+  // liest eine Auswertung ein.
+  'setzeUrhebervorlage': _Art.befehl,
+  'fuelleUrheberangabenAusVorlage': _Art.befehl,
+  'setzeUrheberangaben': _Art.befehl,
+  'uebernimmUrheberangabenAusDatei': _Art.ergebnis,
   'loeseFormatstapelAuf': _Art.befehl,
   'stapleFormate': _Art.ergebnis,
   // Messenger-Kopien (#513): Erkennen und Stapeln ist ein Ergebnis der

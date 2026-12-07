@@ -114,6 +114,9 @@ extension NachtragsAbfragen on AppDatabase {
       gpsGeprueft: const Value(true),
       cameraMake: Value(foto.cameraMake),
       cameraModel: Value(foto.cameraModel),
+      // Das Video gehört zum Foto, auch mit Urheber und Rechten (#542).
+      urheber: Value(foto.urheber),
+      rechte: Value(foto.rechte),
     ),
   );
 
@@ -144,8 +147,89 @@ extension NachtragsAbfragen on AppDatabase {
       gpsGeprueft: const Value(true),
       cameraMake: Value(video.cameraMake),
       cameraModel: Value(video.cameraModel),
+      urheber: Value(video.urheber),
+      rechte: Value(video.rechte),
     ),
   );
+
+  /// Urheber und Rechte (#542) an [ids], beide zugleich – auch das Leeren.
+  /// Siehe [UrheberangabenSetzen].
+  Future<void> setzeUrheberangaben(List<String> ids, Urheberangaben a) =>
+      (update(assets)..where((t) => t.id.isIn(ids))).write(
+        AssetsCompanion(urheber: Value(a.urheber), rechte: Value(a.rechte)),
+      );
+
+  /// Was die Datei von [id] nennt – nur, solange die Aufnahme weder Urheber
+  /// noch Rechte trägt. Siehe [leseUrheberangabenNach].
+  Future<void> uebernimmUrheberangabenAusDatei(String id, Urheberangaben a) =>
+      (update(assets)..where(
+            (t) => t.id.equals(id) & t.urheber.isNull() & t.rechte.isNull(),
+          ))
+          .write(
+            AssetsCompanion(urheber: Value(a.urheber), rechte: Value(a.rechte)),
+          );
+
+  /// Fotos ohne Urheber und ohne Rechte, als (Kennung, Ablage) – für
+  /// [leseUrheberangabenNach]. Gesperrte bleiben aussen vor: Ihr Original
+  /// liegt verschlüsselt.
+  Future<List<(String, String)>> fotosOhneUrheberangaben() async {
+    final zeilen =
+        await (selectOnly(assets)
+              ..addColumns([assets.id, assets.relativePath])
+              ..where(
+                assets.type.equals('IMAGE') &
+                    assets.isLocked.equals(false) &
+                    assets.urheber.isNull() &
+                    assets.rechte.isNull(),
+              ))
+            .get();
+    return [
+      for (final z in zeilen)
+        (z.read(assets.id)!, z.read(assets.relativePath)!),
+    ];
+  }
+
+  /// Trägt die Vorlage bei jeder Aufnahme ein, die weder Urheber noch
+  /// Rechte trägt; `{jahr}` ist das Jahr ihrer Aufnahme. Gibt zurück, wie
+  /// viele etwas bekamen. Siehe [UrhebervorlageAnwenden].
+  ///
+  /// Gesperrte bleiben aussen vor, wie ihre übrigen Angaben.
+  Future<int> fuelleUrheberangabenAusVorlage() => transaction(() async {
+    final v = await urhebervorlagen();
+    if (v.leer) return 0;
+    final zeilen =
+        await (selectOnly(assets)
+              ..addColumns([
+                assets.id,
+                assets.cameraMake,
+                assets.cameraModel,
+                assets.fileCreatedAt,
+              ])
+              ..where(
+                assets.isLocked.equals(false) &
+                    assets.urheber.isNull() &
+                    assets.rechte.isNull(),
+              ))
+            .get();
+    var gefuellt = 0;
+    await batch((b) {
+      for (final z in zeilen) {
+        final a = v.fuer(
+          z.read(assets.cameraMake),
+          z.read(assets.cameraModel),
+          z.read(assets.fileCreatedAt)!.year,
+        );
+        if (a.leer) continue;
+        b.update(
+          assets,
+          AssetsCompanion(urheber: Value(a.urheber), rechte: Value(a.rechte)),
+          where: (t) => t.id.equals(z.read(assets.id)!),
+        );
+        gefuellt++;
+      }
+    });
+    return gefuellt;
+  });
 
   /// Die Daten, aus denen die Ortsvorschlaege entstehen: die
   /// unverorteten Aufnahmen und die verorteten, je nur mit dem, was die

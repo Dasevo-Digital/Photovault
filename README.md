@@ -290,6 +290,12 @@ echter Hardware.
   SHA-256-Prüfsumme automatisch übersprungen. **Kamera-Presets** legen pro
   Kamera-Modell automatisch Album/Tags/Favorit-Status beim Import fest
   (digiKam-Stil)
+- **Urheber und Copyright** – eine Vorlage in den Einstellungen (etwa
+  „© {jahr} Name“, je Kamera abweichend über die Kamera-Presets) füllt beim
+  Import, was weder die Datei (EXIF `Artist`/`Copyright`, XMP
+  `dc:creator`/`dc:rights`) noch ihre XMP-Beilage nennt; vorhandene Angaben
+  bleiben. Exportierte Fotos und XMP-Beilagen tragen die Angaben mit, der
+  Export ohne Metadaten nicht
 - **Fotokammer** – mit einem Server wahlweise „Erst in die Fotokammer“
   importieren (am Rechner und beim Hochladen im Browser): Die Fotos liegen
   dann schon auf dem Server, erscheinen aber nirgends, bis man sie sichtet

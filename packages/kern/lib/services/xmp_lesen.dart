@@ -39,6 +39,10 @@ class XmpFields {
   /// keine enthält.
   final List<Gesichtsregion> gesichter;
 
+  /// `dc:creator` (mehrere durch Komma verbunden) und `dc:rights` (#542).
+  final String? urheber;
+  final String? rechte;
+
   const XmpFields({
     this.rating,
     this.datierung,
@@ -49,6 +53,8 @@ class XmpFields {
     this.latitude,
     this.longitude,
     this.gesichter = const [],
+    this.urheber,
+    this.rechte,
   });
 
   bool get isEmpty =>
@@ -60,7 +66,9 @@ class XmpFields {
       tags == null &&
       latitude == null &&
       longitude == null &&
-      gesichter.isEmpty;
+      gesichter.isEmpty &&
+      urheber == null &&
+      rechte == null;
 
   /// Was davon beim Import mitkommt. 0 Sterne heisst „nicht bewertet“.
   Beilagenangaben get alsBeilage => Beilagenangaben(
@@ -72,6 +80,8 @@ class XmpFields {
     schlagwoerter: tags ?? const [],
     breite: latitude,
     laenge: longitude,
+    urheber: urheber,
+    rechte: rechte,
   );
 }
 
@@ -150,6 +160,30 @@ XmpFields? parseXmpContent(String xmlContent) {
     if (items.isNotEmpty) tags = items;
   }
 
+  // Urheber und Rechte (#542): `dc:creator` als Liste (rdf:Seq), `dc:rights`
+  // als Sprachalternative – die Fassung „x-default“, sonst die erste.
+  String? urheber;
+  final creator = findChild('dc:creator');
+  if (creator != null) {
+    final namen = [
+      for (final li in creator.findAllElements('rdf:li'))
+        if (li.innerText.trim() case final n when n.isNotEmpty) n,
+    ];
+    if (namen.isNotEmpty) urheber = namen.join(', ');
+  }
+  String? rechte;
+  final rights = findChild('dc:rights');
+  if (rights != null) {
+    final fassungen = rights.findAllElements('rdf:li').toList();
+    final li =
+        fassungen
+            .where((l) => l.getAttribute('xml:lang') == 'x-default')
+            .firstOrNull ??
+        fassungen.firstOrNull;
+    final text = li?.innerText.trim();
+    if (text != null && text.isNotEmpty) rechte = text;
+  }
+
   AufnahmeDatierung? datierung;
   try {
     final d = findAttribute('pv:Dating');
@@ -171,6 +205,8 @@ XmpFields? parseXmpContent(String xmlContent) {
     latitude: latitude,
     longitude: longitude,
     gesichter: _regionen(doc),
+    urheber: urheber,
+    rechte: rechte,
   );
   return fields.isEmpty ? null : fields;
 }

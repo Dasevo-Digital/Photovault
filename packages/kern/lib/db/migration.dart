@@ -1686,6 +1686,37 @@ extension Migrationsschritte on AppDatabase {
       // Spalte ändert sich. Ihre Indizes stehen in [indizesOhneStufe].
       await m.createTable(tiere);
       await m.createTable(tierfunde);
+      // Urheber und Rechte (#542): je Aufnahme, als Vorlage der Bibliothek
+      // und je Kameravorgabe. `NULL` ist, was bis 104 für alles galt: keine
+      // Angabe. Was die Dateien schon tragen, liest ein Nachlauf ein
+      // (siehe `leseUrheberangabenNach`).
+      for (final (tabelle, spalte, tabellenName, spaltenName)
+          in <(TableInfo, GeneratedColumn, String, String)>[
+            (assets, assets.urheber, 'assets', 'urheber'),
+            (assets, assets.rechte, 'assets', 'rechte'),
+            (
+              appSettings,
+              appSettings.urheberVorlage,
+              'app_settings',
+              'urheber_vorlage',
+            ),
+            (
+              appSettings,
+              appSettings.rechteVorlage,
+              'app_settings',
+              'rechte_vorlage',
+            ),
+            (cameraPresets, cameraPresets.urheber, 'camera_presets', 'urheber'),
+            (cameraPresets, cameraPresets.rechte, 'camera_presets', 'rechte'),
+          ]) {
+        await _addColumnIfMissing(
+          m,
+          tabelle,
+          spalte,
+          tabellenName,
+          spaltenName,
+        );
+      }
     }
   }
 

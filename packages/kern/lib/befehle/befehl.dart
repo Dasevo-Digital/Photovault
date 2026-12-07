@@ -41,6 +41,7 @@ import '../services/erinnerungsfilter.dart';
 import '../services/reihenfolge.dart' show Albumsortierung;
 import '../services/search_filters.dart';
 import '../services/stammbaum.dart';
+import '../services/urheberangaben.dart' show Urheberangaben;
 import '../services/verwandtschaftsgrad.dart';
 
 part 'alben.dart';
@@ -178,11 +179,14 @@ const Map<String, Befehl<Object?> Function(Map<String, Object?>)> _arten = {
   'auswertenNachImportSetzen': AuswertenNachImportSetzen.aus,
   'erinnerungsfilterSetzen': ErinnerungsfilterSetzen.aus,
   'formateStapelnSetzen': FormateStapelnSetzen.aus,
+  'urhebervorlageSetzen': UrhebervorlageSetzen.aus,
+  'urhebervorlageAnwenden': UrhebervorlageAnwenden.aus,
   'sucheUebersetzenSetzen': SucheUebersetzenSetzen.aus,
   'beschreibungenUebersetzenSetzen': BeschreibungenUebersetzenSetzen.aus,
   'angabenSchuetzenSetzen': AngabenSchuetzenSetzen.aus,
   'ortSetzen': OrtSetzen.aus,
   'kameraangabenSetzen': KameraangabenSetzen.aus,
+  'urheberangabenSetzen': UrheberangabenSetzen.aus,
   'bildbeschreibungSetzen': BildbeschreibungSetzen.aus,
   'jahrSchaetzen': JahrSchaetzen.aus,
   'aufnahmedatenSetzen': AufnahmedatenSetzen.aus,

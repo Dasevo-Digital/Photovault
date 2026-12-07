@@ -257,6 +257,41 @@ final class KameraangabenSetzen extends Befehl<void> {
   Future<void> anwenden(AppDatabase db) => db.setCameraMetadata(id, angaben);
 }
 
+/// Urheber und Rechte (#542) an Aufnahmen, beide zugleich – so, wie sie die
+/// Beilage eines Fotos nennt (`Beilagenangaben.wendeAn`).
+final class UrheberangabenSetzen extends Befehl<void> {
+  UrheberangabenSetzen(this.ids, Urheberangaben angaben)
+    : urheber = angaben.urheber,
+      rechte = angaben.rechte;
+
+  static UrheberangabenSetzen aus(Map<String, Object?> w) =>
+      UrheberangabenSetzen(
+        _kennungen(w['ids']),
+        Urheberangaben.bereinigt(
+          w['urheber'] as String?,
+          w['rechte'] as String?,
+        ),
+      );
+
+  final List<String> ids;
+  final String? urheber;
+  final String? rechte;
+
+  @override
+  String get art => 'urheberangabenSetzen';
+
+  @override
+  Map<String, Object?> get werte => {
+    'ids': ids,
+    'urheber': urheber,
+    'rechte': rechte,
+  };
+
+  @override
+  Future<void> anwenden(AppDatabase db) =>
+      db.setzeUrheberangaben(ids, Urheberangaben.bereinigt(urheber, rechte));
+}
+
 /// Die Bildbeschreibung von Hand (deutsch oder englisch); leer nimmt sie
 /// zurück.
 final class BildbeschreibungSetzen extends Befehl<void> {

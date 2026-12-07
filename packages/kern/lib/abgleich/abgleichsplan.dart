@@ -34,6 +34,10 @@ class Abgleichsplan {
       'translate_search_and_tags',
       'formate_stapeln',
       'erinnerungsfilter',
+      // Die Vorlage für Urheber und Rechte (#542): Auch der Server trägt sie
+      // ein, wenn ein Telefon hochlädt.
+      'urheber_vorlage',
+      'rechte_vorlage',
     },
     // PIN und Tresorschlüssel bleiben auf dem Gerät: Der Tresor ist Ende zu
     // Ende verschlüsselt, der Schlüssel kommt nie zum Server.

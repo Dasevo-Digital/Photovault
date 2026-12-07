@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:image/image.dart' as img;
@@ -5,8 +6,9 @@ import 'package:image/image.dart' as img;
 import '../db/database.dart';
 
 /// Schreibt in eine gewandelte JPEG-Datei, was ein anderes Programm über die
-/// Aufnahme wissen sollte (#210): den Aufnahmezeitpunkt, die Kamera und die
-/// Ausrichtung „oben“ – die Pixel sind beim Wandeln schon gedreht.
+/// Aufnahme wissen sollte (#210): den Aufnahmezeitpunkt, die Kamera, Urheber
+/// und Rechte (#542) und die Ausrichtung „oben“ – die Pixel sind beim
+/// Wandeln schon gedreht.
 ///
 /// **Warum nachträglich.** Der Wandler streift jeden EXIF-Anhang ab (siehe
 /// `DesktopImageTools.convertToJpeg`), weil der Datenschutzexport und das
@@ -47,6 +49,15 @@ Uint8List mitAufnahmeangaben(
     }
     if (a.cameraModel case final m? when m.trim().isNotEmpty) {
       exif.imageIfd.model = m;
+    }
+    // Urheber und Rechte (#542) – als UTF-8: Das Bildpaket schriebe sonst
+    // jedes Zeichen als ein Byte, und „Łukasz“ käme als „Aukasz“ an. Der
+    // Import liest UTF-8 zuerst (siehe `urheberAusExif`).
+    if (a.urheber case final u? when u.trim().isNotEmpty) {
+      exif.imageIfd['Artist'] = img.IfdValueAscii.list(utf8.encode(u));
+    }
+    if (a.rechte case final r? when r.trim().isNotEmpty) {
+      exif.imageIfd['Copyright'] = img.IfdValueAscii.list(utf8.encode(r));
     }
     if (a.datumVon == null) {
       exif.exifIfd['DateTimeOriginal'] = img.IfdValueAscii(zeit);

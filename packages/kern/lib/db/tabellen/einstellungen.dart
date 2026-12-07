@@ -461,6 +461,13 @@ class AppSettings extends Table {
   BoolColumn get formateStapeln =>
       boolean().withDefault(const Constant(false))();
 
+  /// Die Vorlage für Urheber und Rechte neu importierter Fotos (#542), mit
+  /// `{jahr}` für das Aufnahmejahr. Gilt für die ganze Bibliothek – auch der
+  /// Server trägt sie ein, wenn ein Telefon hochlädt. Eine Kameravorgabe mit
+  /// eigenen Angaben geht vor ([CameraPresets.urheber]).
+  TextColumn get urheberVorlage => text().nullable()();
+  TextColumn get rechteVorlage => text().nullable()();
+
   @override
   Set<Column> get primaryKey => {id};
 }

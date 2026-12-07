@@ -21,6 +21,7 @@ import 'einstellungen/sprache.dart';
 import 'einstellungen/standortdaten.dart';
 import 'einstellungen/ueber.dart';
 import 'einstellungen/ueberwachter_ordner.dart';
+import 'einstellungen/urheberangaben.dart';
 import 'einstellungen/vokabular.dart';
 import '../widgets/einfuegbares_menue.dart';
 
@@ -89,6 +90,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
       titel: t.einstUeberwachtTitel,
       beschreibung: t.einstBeschrUeberwacht,
       inhalt: () => [UeberwachterOrdnerGruppe(_stand)],
+    ),
+    _Gruppe(
+      icon: Icons.copyright_outlined,
+      titel: t.einstUrheberTitel,
+      beschreibung: t.einstBeschrUrheber,
+      inhalt: () => [UrheberangabenGruppe(_stand)],
     ),
     _Gruppe(
       icon: Icons.photo_library_outlined,

@@ -7,6 +7,7 @@ import 'package:kern/services/bildnachlauf.dart';
 import 'package:kern/services/gesichtsausschnitte.dart';
 import 'package:kern/protokoll.dart';
 import 'package:kern/services/speicher_rueckgabe.dart';
+import 'package:kern/services/urheberangaben.dart';
 
 import 'bibliothek.dart';
 import 'rechnen.dart';
@@ -222,6 +223,16 @@ class Auswertungsdienst {
       (
         Nachbearbeitung.nachlaufLivePhotoGesichter,
         () => bibliothek.nachbearbeitung.entferneLivePhotoVideoGesichter(),
+      ),
+      // Urheber und Rechte aus den Dateien, die vor Schema 105 ohne sie
+      // ankamen (#542) – bevor jemand die Vorlage auf sie anwendet.
+      (
+        nachlaufUrheberangaben,
+        () => leseUrheberangabenNach(
+          db,
+          bibliothek.pfade,
+          abbrechen: () => _beendet,
+        ),
       ),
     ];
     for (final (schluessel, lauf) in laeufe) {

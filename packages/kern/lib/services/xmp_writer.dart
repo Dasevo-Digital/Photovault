@@ -104,6 +104,33 @@ String buildXmpPacket(
                   ),
                 );
               }
+              // Urheber und Rechte (#542): `dc:creator` ist eine geordnete
+              // Liste, `dc:rights` eine Sprachalternative – so lesen es
+              // Lightroom, darktable und digiKam.
+              if (asset.urheber case final urheber?
+                  when urheber.trim().isNotEmpty) {
+                builder.element(
+                  'dc:creator',
+                  nest: () => builder.element(
+                    'rdf:Seq',
+                    nest: () => builder.element('rdf:li', nest: urheber),
+                  ),
+                );
+              }
+              if (asset.rechte case final rechte?
+                  when rechte.trim().isNotEmpty) {
+                builder.element(
+                  'dc:rights',
+                  nest: () => builder.element(
+                    'rdf:Alt',
+                    nest: () => builder.element(
+                      'rdf:li',
+                      attributes: {'xml:lang': 'x-default'},
+                      nest: rechte,
+                    ),
+                  ),
+                );
+              }
               if (tagNames.isNotEmpty) {
                 builder.element(
                   'dc:subject',
