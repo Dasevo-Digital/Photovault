@@ -136,9 +136,10 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen>
       AppTexte.of(context).albumFotosLoeschenText,
     );
     if (!confirmed) return;
-    for (final id in ids) {
-      await widget.library.db.fuehreAus(AusAlbumNehmen(widget.albumId, [id]));
-    }
+    // Ein Befehl für alle, nicht einer je Foto (#536): Jeder einzelne war
+    // eine eigene Schreibrunde samt Neuaufbau des Albums – und verbunden ein
+    // eigener Befehl an den Server.
+    await widget.library.db.fuehreAus(AusAlbumNehmen(widget.albumId, ids));
     await widget.library.db.fuehreAus(InDenPapierkorb(ids));
     if (mounted) setState(_selected.clear);
   }
@@ -261,9 +262,12 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen>
       await widget.library.db.fuehreAus(AlbumFuellen(widget.albumId, dazu));
     }
     // Abwaehlen zaehlt auch: Der Waehler zeigt das Vorhandene angehakt,
-    // und ein entferntes Haekchen ist eine Ansage.
-    for (final id in weg) {
-      await widget.library.db.fuehreAus(AusAlbumNehmen(widget.albumId, [id]));
+    // und ein entferntes Haekchen ist eine Ansage. Wie beim Hinzufuegen
+    // ein Befehl fuer alle.
+    if (weg.isNotEmpty) {
+      await widget.library.db.fuehreAus(
+        AusAlbumNehmen(widget.albumId, weg.toList()),
+      );
     }
   }
 

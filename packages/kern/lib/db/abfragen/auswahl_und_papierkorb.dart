@@ -84,14 +84,20 @@ extension AuswahlAbfragen on AppDatabase {
 
   /// Nimmt [assetIds] aus dem Album [albumId]; mit [albumLoeschen] auch das
   /// Album selbst – wenn es erst für diese Aktion angelegt wurde.
+  ///
+  /// In Stücken wie [moveToTrash]: Das Album nimmt seit #536 die ganze
+  /// Auswahl in einem Befehl heraus, und mehr als 32.766 Kennungen nähme
+  /// SQLite in einem `IN (…)` nicht.
   Future<void> nimmAusAlbum(
     String albumId,
     List<String> assetIds, {
     bool albumLoeschen = false,
   }) => transaction(() async {
-    await (delete(
-      albumAssets,
-    )..where((t) => t.albumId.equals(albumId) & t.assetId.isIn(assetIds))).go();
+    for (final stueck in inStuecken(assetIds)) {
+      await (delete(
+        albumAssets,
+      )..where((t) => t.albumId.equals(albumId) & t.assetId.isIn(stueck))).go();
+    }
     if (albumLoeschen) {
       await (delete(albumAssets)..where((t) => t.albumId.equals(albumId))).go();
       await (delete(albums)..where((t) => t.id.equals(albumId))).go();
