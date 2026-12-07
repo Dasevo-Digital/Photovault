@@ -209,9 +209,9 @@ class _AngabenlisteState extends State<Angabenliste> {
     if (mounted) setState(() => _bewertung = neu);
   }
 
-  void _oeffne(Widget seite) => Navigator.of(
-    context,
-  ).push(MaterialPageRoute<void>(builder: (_) => seite));
+  void _oeffne(Widget seite) =>
+      Navigator.of(context)
+          .push(MaterialPageRoute<void>(builder: (_) => seite));
 
   @override
   Widget build(BuildContext context) {
@@ -345,6 +345,16 @@ class _AngabenlisteState extends State<Angabenliste> {
                     ),
                   ),
               ],
+            ),
+          ),
+        // Die benannten Tiere (#542); benannt wird am Rechner.
+        if (g.tiere.isNotEmpty)
+          _Reihe(
+            symbol: Icons.pets_outlined,
+            haupt: Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              children: [for (final t in g.tiere) Chip(label: Text(t.name))],
             ),
           ),
         // Jedes Gesicht für sich – zum Benennen und Ändern (wie im

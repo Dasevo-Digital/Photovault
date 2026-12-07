@@ -1722,6 +1722,11 @@ class _Api {
       'personen': [
         for (final p in angaben.personen) {'id': p.id, 'name': p.name},
       ],
+      // Die benannten Tiere (#542) – nur zum Anzeigen, wie die Personen.
+      'tiere': [
+        for (final t in angaben.tiere)
+          {'id': t.id, 'name': t.name, 'art': t.art},
+      ],
       // Jedes Gesicht für sich – zum Benennen und Ändern (Issue #166).
       'gesichter': [
         for (final (:gesicht, :person)

@@ -333,7 +333,11 @@ extension GesperrteAbfragen on AppDatabase {
   /// wird nichts zurückgehängt – jeder gültige Ausschnitt tut es, und ein
   /// automatisches Zurücksetzen würde eine inzwischen von Hand getroffene
   /// Wahl überschreiben.
+  ///
+  /// Dasselbe für die Profilbilder der Tiere (#542, [verlegeTierbilderVon]);
+  /// gezählt werden nur die Personen.
   Future<int> verlegeProfilbilderVon(List<String> assetIds) async {
+    await verlegeTierbilderVon(assetIds);
     final betroffen =
         await (select(faces)..where(
               (t) => t.assetId.isIn(assetIds) & t.cropRelativePath.isNotNull(),

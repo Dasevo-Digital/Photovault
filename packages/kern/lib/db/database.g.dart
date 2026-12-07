@@ -29914,6 +29914,1035 @@ class EigeneOrteCompanion extends UpdateCompanion<EigenerOrtData> {
   }
 }
 
+class $TiereTable extends Tiere with TableInfo<$TiereTable, TierData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $TiereTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _artMeta = const VerificationMeta('art');
+  @override
+  late final GeneratedColumn<String> art = GeneratedColumn<String>(
+    'art',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _titelbildMeta = const VerificationMeta(
+    'titelbild',
+  );
+  @override
+  late final GeneratedColumn<String> titelbild = GeneratedColumn<String>(
+    'titelbild',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, name, art, titelbild];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'tiere';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<TierData> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('art')) {
+      context.handle(
+        _artMeta,
+        art.isAcceptableOrUnknown(data['art']!, _artMeta),
+      );
+    }
+    if (data.containsKey('titelbild')) {
+      context.handle(
+        _titelbildMeta,
+        titelbild.isAcceptableOrUnknown(data['titelbild']!, _titelbildMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  TierData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return TierData(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      art: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}art'],
+      ),
+      titelbild: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}titelbild'],
+      ),
+    );
+  }
+
+  @override
+  $TiereTable createAlias(String alias) {
+    return $TiereTable(attachedDatabase, alias);
+  }
+}
+
+class TierData extends DataClass implements Insertable<TierData> {
+  final String id;
+  final String name;
+
+  /// `hund`, `katze`, `pferd` (siehe `Tierart`), oder `null`, solange es
+  /// niemand weiss. Nur zur Anzeige: Die Erkennung verwechselt eine
+  /// getigerte Katze gelegentlich mit einem Hund, und deshalb vergleicht
+  /// die Wiedererkennung über alle Arten hinweg.
+  final String? art;
+
+  /// Der Ausschnitt eines seiner Funde als Profilbild (relativer Pfad).
+  final String? titelbild;
+  const TierData({
+    required this.id,
+    required this.name,
+    this.art,
+    this.titelbild,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['name'] = Variable<String>(name);
+    if (!nullToAbsent || art != null) {
+      map['art'] = Variable<String>(art);
+    }
+    if (!nullToAbsent || titelbild != null) {
+      map['titelbild'] = Variable<String>(titelbild);
+    }
+    return map;
+  }
+
+  TiereCompanion toCompanion(bool nullToAbsent) {
+    return TiereCompanion(
+      id: Value(id),
+      name: Value(name),
+      art: art == null && nullToAbsent ? const Value.absent() : Value(art),
+      titelbild: titelbild == null && nullToAbsent
+          ? const Value.absent()
+          : Value(titelbild),
+    );
+  }
+
+  factory TierData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return TierData(
+      id: serializer.fromJson<String>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      art: serializer.fromJson<String?>(json['art']),
+      titelbild: serializer.fromJson<String?>(json['titelbild']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'name': serializer.toJson<String>(name),
+      'art': serializer.toJson<String?>(art),
+      'titelbild': serializer.toJson<String?>(titelbild),
+    };
+  }
+
+  TierData copyWith({
+    String? id,
+    String? name,
+    Value<String?> art = const Value.absent(),
+    Value<String?> titelbild = const Value.absent(),
+  }) => TierData(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    art: art.present ? art.value : this.art,
+    titelbild: titelbild.present ? titelbild.value : this.titelbild,
+  );
+  TierData copyWithCompanion(TiereCompanion data) {
+    return TierData(
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      art: data.art.present ? data.art.value : this.art,
+      titelbild: data.titelbild.present ? data.titelbild.value : this.titelbild,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TierData(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('art: $art, ')
+          ..write('titelbild: $titelbild')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, name, art, titelbild);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is TierData &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.art == this.art &&
+          other.titelbild == this.titelbild);
+}
+
+class TiereCompanion extends UpdateCompanion<TierData> {
+  final Value<String> id;
+  final Value<String> name;
+  final Value<String?> art;
+  final Value<String?> titelbild;
+  final Value<int> rowid;
+  const TiereCompanion({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.art = const Value.absent(),
+    this.titelbild = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  TiereCompanion.insert({
+    required String id,
+    required String name,
+    this.art = const Value.absent(),
+    this.titelbild = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       name = Value(name);
+  static Insertable<TierData> custom({
+    Expression<String>? id,
+    Expression<String>? name,
+    Expression<String>? art,
+    Expression<String>? titelbild,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (art != null) 'art': art,
+      if (titelbild != null) 'titelbild': titelbild,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  TiereCompanion copyWith({
+    Value<String>? id,
+    Value<String>? name,
+    Value<String?>? art,
+    Value<String?>? titelbild,
+    Value<int>? rowid,
+  }) {
+    return TiereCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      art: art ?? this.art,
+      titelbild: titelbild ?? this.titelbild,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (art.present) {
+      map['art'] = Variable<String>(art.value);
+    }
+    if (titelbild.present) {
+      map['titelbild'] = Variable<String>(titelbild.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TiereCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('art: $art, ')
+          ..write('titelbild: $titelbild, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $TierfundeTable extends Tierfunde
+    with TableInfo<$TierfundeTable, TierfundData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $TierfundeTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _assetIdMeta = const VerificationMeta(
+    'assetId',
+  );
+  @override
+  late final GeneratedColumn<String> assetId = GeneratedColumn<String>(
+    'asset_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _tierIdMeta = const VerificationMeta('tierId');
+  @override
+  late final GeneratedColumn<String> tierId = GeneratedColumn<String>(
+    'tier_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _artMeta = const VerificationMeta('art');
+  @override
+  late final GeneratedColumn<String> art = GeneratedColumn<String>(
+    'art',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sicherheitMeta = const VerificationMeta(
+    'sicherheit',
+  );
+  @override
+  late final GeneratedColumn<double> sicherheit = GeneratedColumn<double>(
+    'sicherheit',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _boxXMeta = const VerificationMeta('boxX');
+  @override
+  late final GeneratedColumn<double> boxX = GeneratedColumn<double>(
+    'box_x',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _boxYMeta = const VerificationMeta('boxY');
+  @override
+  late final GeneratedColumn<double> boxY = GeneratedColumn<double>(
+    'box_y',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _boxWMeta = const VerificationMeta('boxW');
+  @override
+  late final GeneratedColumn<double> boxW = GeneratedColumn<double>(
+    'box_w',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _boxHMeta = const VerificationMeta('boxH');
+  @override
+  late final GeneratedColumn<double> boxH = GeneratedColumn<double>(
+    'box_h',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _ausschnittMeta = const VerificationMeta(
+    'ausschnitt',
+  );
+  @override
+  late final GeneratedColumn<String> ausschnitt = GeneratedColumn<String>(
+    'ausschnitt',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _einbettungMeta = const VerificationMeta(
+    'einbettung',
+  );
+  @override
+  late final GeneratedColumn<Uint8List> einbettung = GeneratedColumn<Uint8List>(
+    'einbettung',
+    aliasedName,
+    true,
+    type: DriftSqlType.blob,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _beiseiteMeta = const VerificationMeta(
+    'beiseite',
+  );
+  @override
+  late final GeneratedColumn<bool> beiseite = GeneratedColumn<bool>(
+    'beiseite',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("beiseite" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    assetId,
+    tierId,
+    art,
+    sicherheit,
+    boxX,
+    boxY,
+    boxW,
+    boxH,
+    ausschnitt,
+    einbettung,
+    beiseite,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'tierfunde';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<TierfundData> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('asset_id')) {
+      context.handle(
+        _assetIdMeta,
+        assetId.isAcceptableOrUnknown(data['asset_id']!, _assetIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_assetIdMeta);
+    }
+    if (data.containsKey('tier_id')) {
+      context.handle(
+        _tierIdMeta,
+        tierId.isAcceptableOrUnknown(data['tier_id']!, _tierIdMeta),
+      );
+    }
+    if (data.containsKey('art')) {
+      context.handle(
+        _artMeta,
+        art.isAcceptableOrUnknown(data['art']!, _artMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_artMeta);
+    }
+    if (data.containsKey('sicherheit')) {
+      context.handle(
+        _sicherheitMeta,
+        sicherheit.isAcceptableOrUnknown(data['sicherheit']!, _sicherheitMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_sicherheitMeta);
+    }
+    if (data.containsKey('box_x')) {
+      context.handle(
+        _boxXMeta,
+        boxX.isAcceptableOrUnknown(data['box_x']!, _boxXMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_boxXMeta);
+    }
+    if (data.containsKey('box_y')) {
+      context.handle(
+        _boxYMeta,
+        boxY.isAcceptableOrUnknown(data['box_y']!, _boxYMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_boxYMeta);
+    }
+    if (data.containsKey('box_w')) {
+      context.handle(
+        _boxWMeta,
+        boxW.isAcceptableOrUnknown(data['box_w']!, _boxWMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_boxWMeta);
+    }
+    if (data.containsKey('box_h')) {
+      context.handle(
+        _boxHMeta,
+        boxH.isAcceptableOrUnknown(data['box_h']!, _boxHMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_boxHMeta);
+    }
+    if (data.containsKey('ausschnitt')) {
+      context.handle(
+        _ausschnittMeta,
+        ausschnitt.isAcceptableOrUnknown(data['ausschnitt']!, _ausschnittMeta),
+      );
+    }
+    if (data.containsKey('einbettung')) {
+      context.handle(
+        _einbettungMeta,
+        einbettung.isAcceptableOrUnknown(data['einbettung']!, _einbettungMeta),
+      );
+    }
+    if (data.containsKey('beiseite')) {
+      context.handle(
+        _beiseiteMeta,
+        beiseite.isAcceptableOrUnknown(data['beiseite']!, _beiseiteMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  TierfundData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return TierfundData(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      assetId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}asset_id'],
+      )!,
+      tierId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}tier_id'],
+      ),
+      art: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}art'],
+      )!,
+      sicherheit: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}sicherheit'],
+      )!,
+      boxX: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}box_x'],
+      )!,
+      boxY: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}box_y'],
+      )!,
+      boxW: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}box_w'],
+      )!,
+      boxH: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}box_h'],
+      )!,
+      ausschnitt: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}ausschnitt'],
+      ),
+      einbettung: attachedDatabase.typeMapping.read(
+        DriftSqlType.blob,
+        data['${effectivePrefix}einbettung'],
+      ),
+      beiseite: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}beiseite'],
+      )!,
+    );
+  }
+
+  @override
+  $TierfundeTable createAlias(String alias) {
+    return $TierfundeTable(attachedDatabase, alias);
+  }
+}
+
+class TierfundData extends DataClass implements Insertable<TierfundData> {
+  final String id;
+  final String assetId;
+  final String? tierId;
+
+  /// Was die Erkennung gesehen hat (`hund`, `katze`, `pferd`).
+  final String art;
+
+  /// Wie sicher die Erkennung war (0..1).
+  final double sicherheit;
+
+  /// Der Kasten, relativ zum Bild (0..1) – wie bei [Faces].
+  final double boxX;
+  final double boxY;
+  final double boxW;
+  final double boxH;
+
+  /// Der quadratische Ausschnitt (relativer Pfad, `tiere/<id>.jpg`).
+  final String? ausschnitt;
+
+  /// 384 Zahlen aus DINOv2 (siehe `Tiererkennung.einbetten`), als Blob
+  /// wie die übrigen Einbettungen.
+  final Uint8List? einbettung;
+
+  /// Beiseitegelegt: kein Tier, ein fremdes, eines, das niemand benennen
+  /// will. Wie [Faces.isIgnored] ein Merkmal statt eines Löschens – der
+  /// nächste Lauf fände die Stelle sonst wieder.
+  final bool beiseite;
+  const TierfundData({
+    required this.id,
+    required this.assetId,
+    this.tierId,
+    required this.art,
+    required this.sicherheit,
+    required this.boxX,
+    required this.boxY,
+    required this.boxW,
+    required this.boxH,
+    this.ausschnitt,
+    this.einbettung,
+    required this.beiseite,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['asset_id'] = Variable<String>(assetId);
+    if (!nullToAbsent || tierId != null) {
+      map['tier_id'] = Variable<String>(tierId);
+    }
+    map['art'] = Variable<String>(art);
+    map['sicherheit'] = Variable<double>(sicherheit);
+    map['box_x'] = Variable<double>(boxX);
+    map['box_y'] = Variable<double>(boxY);
+    map['box_w'] = Variable<double>(boxW);
+    map['box_h'] = Variable<double>(boxH);
+    if (!nullToAbsent || ausschnitt != null) {
+      map['ausschnitt'] = Variable<String>(ausschnitt);
+    }
+    if (!nullToAbsent || einbettung != null) {
+      map['einbettung'] = Variable<Uint8List>(einbettung);
+    }
+    map['beiseite'] = Variable<bool>(beiseite);
+    return map;
+  }
+
+  TierfundeCompanion toCompanion(bool nullToAbsent) {
+    return TierfundeCompanion(
+      id: Value(id),
+      assetId: Value(assetId),
+      tierId: tierId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(tierId),
+      art: Value(art),
+      sicherheit: Value(sicherheit),
+      boxX: Value(boxX),
+      boxY: Value(boxY),
+      boxW: Value(boxW),
+      boxH: Value(boxH),
+      ausschnitt: ausschnitt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(ausschnitt),
+      einbettung: einbettung == null && nullToAbsent
+          ? const Value.absent()
+          : Value(einbettung),
+      beiseite: Value(beiseite),
+    );
+  }
+
+  factory TierfundData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return TierfundData(
+      id: serializer.fromJson<String>(json['id']),
+      assetId: serializer.fromJson<String>(json['assetId']),
+      tierId: serializer.fromJson<String?>(json['tierId']),
+      art: serializer.fromJson<String>(json['art']),
+      sicherheit: serializer.fromJson<double>(json['sicherheit']),
+      boxX: serializer.fromJson<double>(json['boxX']),
+      boxY: serializer.fromJson<double>(json['boxY']),
+      boxW: serializer.fromJson<double>(json['boxW']),
+      boxH: serializer.fromJson<double>(json['boxH']),
+      ausschnitt: serializer.fromJson<String?>(json['ausschnitt']),
+      einbettung: serializer.fromJson<Uint8List?>(json['einbettung']),
+      beiseite: serializer.fromJson<bool>(json['beiseite']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'assetId': serializer.toJson<String>(assetId),
+      'tierId': serializer.toJson<String?>(tierId),
+      'art': serializer.toJson<String>(art),
+      'sicherheit': serializer.toJson<double>(sicherheit),
+      'boxX': serializer.toJson<double>(boxX),
+      'boxY': serializer.toJson<double>(boxY),
+      'boxW': serializer.toJson<double>(boxW),
+      'boxH': serializer.toJson<double>(boxH),
+      'ausschnitt': serializer.toJson<String?>(ausschnitt),
+      'einbettung': serializer.toJson<Uint8List?>(einbettung),
+      'beiseite': serializer.toJson<bool>(beiseite),
+    };
+  }
+
+  TierfundData copyWith({
+    String? id,
+    String? assetId,
+    Value<String?> tierId = const Value.absent(),
+    String? art,
+    double? sicherheit,
+    double? boxX,
+    double? boxY,
+    double? boxW,
+    double? boxH,
+    Value<String?> ausschnitt = const Value.absent(),
+    Value<Uint8List?> einbettung = const Value.absent(),
+    bool? beiseite,
+  }) => TierfundData(
+    id: id ?? this.id,
+    assetId: assetId ?? this.assetId,
+    tierId: tierId.present ? tierId.value : this.tierId,
+    art: art ?? this.art,
+    sicherheit: sicherheit ?? this.sicherheit,
+    boxX: boxX ?? this.boxX,
+    boxY: boxY ?? this.boxY,
+    boxW: boxW ?? this.boxW,
+    boxH: boxH ?? this.boxH,
+    ausschnitt: ausschnitt.present ? ausschnitt.value : this.ausschnitt,
+    einbettung: einbettung.present ? einbettung.value : this.einbettung,
+    beiseite: beiseite ?? this.beiseite,
+  );
+  TierfundData copyWithCompanion(TierfundeCompanion data) {
+    return TierfundData(
+      id: data.id.present ? data.id.value : this.id,
+      assetId: data.assetId.present ? data.assetId.value : this.assetId,
+      tierId: data.tierId.present ? data.tierId.value : this.tierId,
+      art: data.art.present ? data.art.value : this.art,
+      sicherheit: data.sicherheit.present
+          ? data.sicherheit.value
+          : this.sicherheit,
+      boxX: data.boxX.present ? data.boxX.value : this.boxX,
+      boxY: data.boxY.present ? data.boxY.value : this.boxY,
+      boxW: data.boxW.present ? data.boxW.value : this.boxW,
+      boxH: data.boxH.present ? data.boxH.value : this.boxH,
+      ausschnitt: data.ausschnitt.present
+          ? data.ausschnitt.value
+          : this.ausschnitt,
+      einbettung: data.einbettung.present
+          ? data.einbettung.value
+          : this.einbettung,
+      beiseite: data.beiseite.present ? data.beiseite.value : this.beiseite,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TierfundData(')
+          ..write('id: $id, ')
+          ..write('assetId: $assetId, ')
+          ..write('tierId: $tierId, ')
+          ..write('art: $art, ')
+          ..write('sicherheit: $sicherheit, ')
+          ..write('boxX: $boxX, ')
+          ..write('boxY: $boxY, ')
+          ..write('boxW: $boxW, ')
+          ..write('boxH: $boxH, ')
+          ..write('ausschnitt: $ausschnitt, ')
+          ..write('einbettung: $einbettung, ')
+          ..write('beiseite: $beiseite')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    assetId,
+    tierId,
+    art,
+    sicherheit,
+    boxX,
+    boxY,
+    boxW,
+    boxH,
+    ausschnitt,
+    $driftBlobEquality.hash(einbettung),
+    beiseite,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is TierfundData &&
+          other.id == this.id &&
+          other.assetId == this.assetId &&
+          other.tierId == this.tierId &&
+          other.art == this.art &&
+          other.sicherheit == this.sicherheit &&
+          other.boxX == this.boxX &&
+          other.boxY == this.boxY &&
+          other.boxW == this.boxW &&
+          other.boxH == this.boxH &&
+          other.ausschnitt == this.ausschnitt &&
+          $driftBlobEquality.equals(other.einbettung, this.einbettung) &&
+          other.beiseite == this.beiseite);
+}
+
+class TierfundeCompanion extends UpdateCompanion<TierfundData> {
+  final Value<String> id;
+  final Value<String> assetId;
+  final Value<String?> tierId;
+  final Value<String> art;
+  final Value<double> sicherheit;
+  final Value<double> boxX;
+  final Value<double> boxY;
+  final Value<double> boxW;
+  final Value<double> boxH;
+  final Value<String?> ausschnitt;
+  final Value<Uint8List?> einbettung;
+  final Value<bool> beiseite;
+  final Value<int> rowid;
+  const TierfundeCompanion({
+    this.id = const Value.absent(),
+    this.assetId = const Value.absent(),
+    this.tierId = const Value.absent(),
+    this.art = const Value.absent(),
+    this.sicherheit = const Value.absent(),
+    this.boxX = const Value.absent(),
+    this.boxY = const Value.absent(),
+    this.boxW = const Value.absent(),
+    this.boxH = const Value.absent(),
+    this.ausschnitt = const Value.absent(),
+    this.einbettung = const Value.absent(),
+    this.beiseite = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  TierfundeCompanion.insert({
+    required String id,
+    required String assetId,
+    this.tierId = const Value.absent(),
+    required String art,
+    required double sicherheit,
+    required double boxX,
+    required double boxY,
+    required double boxW,
+    required double boxH,
+    this.ausschnitt = const Value.absent(),
+    this.einbettung = const Value.absent(),
+    this.beiseite = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       assetId = Value(assetId),
+       art = Value(art),
+       sicherheit = Value(sicherheit),
+       boxX = Value(boxX),
+       boxY = Value(boxY),
+       boxW = Value(boxW),
+       boxH = Value(boxH);
+  static Insertable<TierfundData> custom({
+    Expression<String>? id,
+    Expression<String>? assetId,
+    Expression<String>? tierId,
+    Expression<String>? art,
+    Expression<double>? sicherheit,
+    Expression<double>? boxX,
+    Expression<double>? boxY,
+    Expression<double>? boxW,
+    Expression<double>? boxH,
+    Expression<String>? ausschnitt,
+    Expression<Uint8List>? einbettung,
+    Expression<bool>? beiseite,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (assetId != null) 'asset_id': assetId,
+      if (tierId != null) 'tier_id': tierId,
+      if (art != null) 'art': art,
+      if (sicherheit != null) 'sicherheit': sicherheit,
+      if (boxX != null) 'box_x': boxX,
+      if (boxY != null) 'box_y': boxY,
+      if (boxW != null) 'box_w': boxW,
+      if (boxH != null) 'box_h': boxH,
+      if (ausschnitt != null) 'ausschnitt': ausschnitt,
+      if (einbettung != null) 'einbettung': einbettung,
+      if (beiseite != null) 'beiseite': beiseite,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  TierfundeCompanion copyWith({
+    Value<String>? id,
+    Value<String>? assetId,
+    Value<String?>? tierId,
+    Value<String>? art,
+    Value<double>? sicherheit,
+    Value<double>? boxX,
+    Value<double>? boxY,
+    Value<double>? boxW,
+    Value<double>? boxH,
+    Value<String?>? ausschnitt,
+    Value<Uint8List?>? einbettung,
+    Value<bool>? beiseite,
+    Value<int>? rowid,
+  }) {
+    return TierfundeCompanion(
+      id: id ?? this.id,
+      assetId: assetId ?? this.assetId,
+      tierId: tierId ?? this.tierId,
+      art: art ?? this.art,
+      sicherheit: sicherheit ?? this.sicherheit,
+      boxX: boxX ?? this.boxX,
+      boxY: boxY ?? this.boxY,
+      boxW: boxW ?? this.boxW,
+      boxH: boxH ?? this.boxH,
+      ausschnitt: ausschnitt ?? this.ausschnitt,
+      einbettung: einbettung ?? this.einbettung,
+      beiseite: beiseite ?? this.beiseite,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (assetId.present) {
+      map['asset_id'] = Variable<String>(assetId.value);
+    }
+    if (tierId.present) {
+      map['tier_id'] = Variable<String>(tierId.value);
+    }
+    if (art.present) {
+      map['art'] = Variable<String>(art.value);
+    }
+    if (sicherheit.present) {
+      map['sicherheit'] = Variable<double>(sicherheit.value);
+    }
+    if (boxX.present) {
+      map['box_x'] = Variable<double>(boxX.value);
+    }
+    if (boxY.present) {
+      map['box_y'] = Variable<double>(boxY.value);
+    }
+    if (boxW.present) {
+      map['box_w'] = Variable<double>(boxW.value);
+    }
+    if (boxH.present) {
+      map['box_h'] = Variable<double>(boxH.value);
+    }
+    if (ausschnitt.present) {
+      map['ausschnitt'] = Variable<String>(ausschnitt.value);
+    }
+    if (einbettung.present) {
+      map['einbettung'] = Variable<Uint8List>(einbettung.value);
+    }
+    if (beiseite.present) {
+      map['beiseite'] = Variable<bool>(beiseite.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TierfundeCompanion(')
+          ..write('id: $id, ')
+          ..write('assetId: $assetId, ')
+          ..write('tierId: $tierId, ')
+          ..write('art: $art, ')
+          ..write('sicherheit: $sicherheit, ')
+          ..write('boxX: $boxX, ')
+          ..write('boxY: $boxY, ')
+          ..write('boxW: $boxW, ')
+          ..write('boxH: $boxH, ')
+          ..write('ausschnitt: $ausschnitt, ')
+          ..write('einbettung: $einbettung, ')
+          ..write('beiseite: $beiseite, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -30007,6 +31036,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       $BeschriftungsvorschlaegeTable(this);
   late final $AlbumOrdnerTable albumOrdner = $AlbumOrdnerTable(this);
   late final $EigeneOrteTable eigeneOrte = $EigeneOrteTable(this);
+  late final $TiereTable tiere = $TiereTable(this);
+  late final $TierfundeTable tierfunde = $TierfundeTable(this);
   late final Index developVariantsAsset = Index(
     'develop_variants_asset',
     'CREATE INDEX develop_variants_asset ON develop_variants (asset_id)',
@@ -30074,6 +31105,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     beschriftungsvorschlaege,
     albumOrdner,
     eigeneOrte,
+    tiere,
+    tierfunde,
     developVariantsAsset,
     developVariantFilesPath,
   ];
@@ -45486,6 +46519,537 @@ typedef $$EigeneOrteTableProcessedTableManager =
       EigenerOrtData,
       PrefetchHooks Function()
     >;
+typedef $$TiereTableCreateCompanionBuilder =
+    TiereCompanion Function({
+      required String id,
+      required String name,
+      Value<String?> art,
+      Value<String?> titelbild,
+      Value<int> rowid,
+    });
+typedef $$TiereTableUpdateCompanionBuilder =
+    TiereCompanion Function({
+      Value<String> id,
+      Value<String> name,
+      Value<String?> art,
+      Value<String?> titelbild,
+      Value<int> rowid,
+    });
+
+class $$TiereTableFilterComposer extends Composer<_$AppDatabase, $TiereTable> {
+  $$TiereTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get art => $composableBuilder(
+    column: $table.art,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get titelbild => $composableBuilder(
+    column: $table.titelbild,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$TiereTableOrderingComposer
+    extends Composer<_$AppDatabase, $TiereTable> {
+  $$TiereTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get art => $composableBuilder(
+    column: $table.art,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get titelbild => $composableBuilder(
+    column: $table.titelbild,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$TiereTableAnnotationComposer
+    extends Composer<_$AppDatabase, $TiereTable> {
+  $$TiereTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get art =>
+      $composableBuilder(column: $table.art, builder: (column) => column);
+
+  GeneratedColumn<String> get titelbild =>
+      $composableBuilder(column: $table.titelbild, builder: (column) => column);
+}
+
+class $$TiereTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $TiereTable,
+          TierData,
+          $$TiereTableFilterComposer,
+          $$TiereTableOrderingComposer,
+          $$TiereTableAnnotationComposer,
+          $$TiereTableCreateCompanionBuilder,
+          $$TiereTableUpdateCompanionBuilder,
+          (TierData, BaseReferences<_$AppDatabase, $TiereTable, TierData>),
+          TierData,
+          PrefetchHooks Function()
+        > {
+  $$TiereTableTableManager(_$AppDatabase db, $TiereTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$TiereTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$TiereTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$TiereTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String?> art = const Value.absent(),
+                Value<String?> titelbild = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => TiereCompanion(
+                id: id,
+                name: name,
+                art: art,
+                titelbild: titelbild,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String name,
+                Value<String?> art = const Value.absent(),
+                Value<String?> titelbild = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => TiereCompanion.insert(
+                id: id,
+                name: name,
+                art: art,
+                titelbild: titelbild,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$TiereTable, TierData>(table),
+                  BaseReferences<_$AppDatabase, $TiereTable, TierData>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$TiereTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $TiereTable,
+      TierData,
+      $$TiereTableFilterComposer,
+      $$TiereTableOrderingComposer,
+      $$TiereTableAnnotationComposer,
+      $$TiereTableCreateCompanionBuilder,
+      $$TiereTableUpdateCompanionBuilder,
+      (TierData, BaseReferences<_$AppDatabase, $TiereTable, TierData>),
+      TierData,
+      PrefetchHooks Function()
+    >;
+typedef $$TierfundeTableCreateCompanionBuilder =
+    TierfundeCompanion Function({
+      required String id,
+      required String assetId,
+      Value<String?> tierId,
+      required String art,
+      required double sicherheit,
+      required double boxX,
+      required double boxY,
+      required double boxW,
+      required double boxH,
+      Value<String?> ausschnitt,
+      Value<Uint8List?> einbettung,
+      Value<bool> beiseite,
+      Value<int> rowid,
+    });
+typedef $$TierfundeTableUpdateCompanionBuilder =
+    TierfundeCompanion Function({
+      Value<String> id,
+      Value<String> assetId,
+      Value<String?> tierId,
+      Value<String> art,
+      Value<double> sicherheit,
+      Value<double> boxX,
+      Value<double> boxY,
+      Value<double> boxW,
+      Value<double> boxH,
+      Value<String?> ausschnitt,
+      Value<Uint8List?> einbettung,
+      Value<bool> beiseite,
+      Value<int> rowid,
+    });
+
+class $$TierfundeTableFilterComposer
+    extends Composer<_$AppDatabase, $TierfundeTable> {
+  $$TierfundeTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get assetId => $composableBuilder(
+    column: $table.assetId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get tierId => $composableBuilder(
+    column: $table.tierId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get art => $composableBuilder(
+    column: $table.art,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get sicherheit => $composableBuilder(
+    column: $table.sicherheit,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get boxX => $composableBuilder(
+    column: $table.boxX,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get boxY => $composableBuilder(
+    column: $table.boxY,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get boxW => $composableBuilder(
+    column: $table.boxW,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get boxH => $composableBuilder(
+    column: $table.boxH,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get ausschnitt => $composableBuilder(
+    column: $table.ausschnitt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<Uint8List> get einbettung => $composableBuilder(
+    column: $table.einbettung,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get beiseite => $composableBuilder(
+    column: $table.beiseite,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$TierfundeTableOrderingComposer
+    extends Composer<_$AppDatabase, $TierfundeTable> {
+  $$TierfundeTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get assetId => $composableBuilder(
+    column: $table.assetId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get tierId => $composableBuilder(
+    column: $table.tierId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get art => $composableBuilder(
+    column: $table.art,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get sicherheit => $composableBuilder(
+    column: $table.sicherheit,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get boxX => $composableBuilder(
+    column: $table.boxX,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get boxY => $composableBuilder(
+    column: $table.boxY,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get boxW => $composableBuilder(
+    column: $table.boxW,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get boxH => $composableBuilder(
+    column: $table.boxH,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get ausschnitt => $composableBuilder(
+    column: $table.ausschnitt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<Uint8List> get einbettung => $composableBuilder(
+    column: $table.einbettung,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get beiseite => $composableBuilder(
+    column: $table.beiseite,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$TierfundeTableAnnotationComposer
+    extends Composer<_$AppDatabase, $TierfundeTable> {
+  $$TierfundeTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get assetId =>
+      $composableBuilder(column: $table.assetId, builder: (column) => column);
+
+  GeneratedColumn<String> get tierId =>
+      $composableBuilder(column: $table.tierId, builder: (column) => column);
+
+  GeneratedColumn<String> get art =>
+      $composableBuilder(column: $table.art, builder: (column) => column);
+
+  GeneratedColumn<double> get sicherheit => $composableBuilder(
+    column: $table.sicherheit,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get boxX =>
+      $composableBuilder(column: $table.boxX, builder: (column) => column);
+
+  GeneratedColumn<double> get boxY =>
+      $composableBuilder(column: $table.boxY, builder: (column) => column);
+
+  GeneratedColumn<double> get boxW =>
+      $composableBuilder(column: $table.boxW, builder: (column) => column);
+
+  GeneratedColumn<double> get boxH =>
+      $composableBuilder(column: $table.boxH, builder: (column) => column);
+
+  GeneratedColumn<String> get ausschnitt => $composableBuilder(
+    column: $table.ausschnitt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<Uint8List> get einbettung => $composableBuilder(
+    column: $table.einbettung,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get beiseite =>
+      $composableBuilder(column: $table.beiseite, builder: (column) => column);
+}
+
+class $$TierfundeTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $TierfundeTable,
+          TierfundData,
+          $$TierfundeTableFilterComposer,
+          $$TierfundeTableOrderingComposer,
+          $$TierfundeTableAnnotationComposer,
+          $$TierfundeTableCreateCompanionBuilder,
+          $$TierfundeTableUpdateCompanionBuilder,
+          (
+            TierfundData,
+            BaseReferences<_$AppDatabase, $TierfundeTable, TierfundData>,
+          ),
+          TierfundData,
+          PrefetchHooks Function()
+        > {
+  $$TierfundeTableTableManager(_$AppDatabase db, $TierfundeTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$TierfundeTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$TierfundeTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$TierfundeTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> assetId = const Value.absent(),
+                Value<String?> tierId = const Value.absent(),
+                Value<String> art = const Value.absent(),
+                Value<double> sicherheit = const Value.absent(),
+                Value<double> boxX = const Value.absent(),
+                Value<double> boxY = const Value.absent(),
+                Value<double> boxW = const Value.absent(),
+                Value<double> boxH = const Value.absent(),
+                Value<String?> ausschnitt = const Value.absent(),
+                Value<Uint8List?> einbettung = const Value.absent(),
+                Value<bool> beiseite = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => TierfundeCompanion(
+                id: id,
+                assetId: assetId,
+                tierId: tierId,
+                art: art,
+                sicherheit: sicherheit,
+                boxX: boxX,
+                boxY: boxY,
+                boxW: boxW,
+                boxH: boxH,
+                ausschnitt: ausschnitt,
+                einbettung: einbettung,
+                beiseite: beiseite,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String assetId,
+                Value<String?> tierId = const Value.absent(),
+                required String art,
+                required double sicherheit,
+                required double boxX,
+                required double boxY,
+                required double boxW,
+                required double boxH,
+                Value<String?> ausschnitt = const Value.absent(),
+                Value<Uint8List?> einbettung = const Value.absent(),
+                Value<bool> beiseite = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => TierfundeCompanion.insert(
+                id: id,
+                assetId: assetId,
+                tierId: tierId,
+                art: art,
+                sicherheit: sicherheit,
+                boxX: boxX,
+                boxY: boxY,
+                boxW: boxW,
+                boxH: boxH,
+                ausschnitt: ausschnitt,
+                einbettung: einbettung,
+                beiseite: beiseite,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$TierfundeTable, TierfundData>(table),
+                  BaseReferences<_$AppDatabase, $TierfundeTable, TierfundData>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$TierfundeTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $TierfundeTable,
+      TierfundData,
+      $$TierfundeTableFilterComposer,
+      $$TierfundeTableOrderingComposer,
+      $$TierfundeTableAnnotationComposer,
+      $$TierfundeTableCreateCompanionBuilder,
+      $$TierfundeTableUpdateCompanionBuilder,
+      (
+        TierfundData,
+        BaseReferences<_$AppDatabase, $TierfundeTable, TierfundData>,
+      ),
+      TierfundData,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -45606,4 +47170,8 @@ class $AppDatabaseManager {
       $$AlbumOrdnerTableTableManager(_db, _db.albumOrdner);
   $$EigeneOrteTableTableManager get eigeneOrte =>
       $$EigeneOrteTableTableManager(_db, _db.eigeneOrte);
+  $$TiereTableTableManager get tiere =>
+      $$TiereTableTableManager(_db, _db.tiere);
+  $$TierfundeTableTableManager get tierfunde =>
+      $$TierfundeTableTableManager(_db, _db.tierfunde);
 }

@@ -37,6 +37,10 @@ Future<List<String>> dateienDerAufnahme(
   if (asset.trimmedRelativePath != null) asset.trimmedRelativePath!,
   for (final face in await db.facesForAsset(asset.id))
     if (face.cropRelativePath != null) face.cropRelativePath!,
+  // Die Ausschnitte der Tiere wie die der Gesichter (#542): Beim Sperren
+  // gehen sie mit in den Tresor, beim Löschen mit weg.
+  for (final fund in await db.tierfundeAufAufnahme(asset.id))
+    if (fund.ausschnitt != null) fund.ausschnitt!,
   for (final mask in await db.masksForAsset(asset.id)) mask.maskRelativePath,
   for (final f in await (db.select(
     db.developVariantFiles,

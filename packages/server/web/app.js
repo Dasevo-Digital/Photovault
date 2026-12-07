@@ -6862,6 +6862,12 @@ async function zeigeAngaben() {
     teile.push(reihe('📍', ortKnopf));
   }
   if (d.personen.length) teile.push(reihe('👤', verweise(d.personen, '#/personen')));
+  // Die benannten Tiere (#542) – nur zum Lesen; benannt wird am Rechner.
+  if (d.tiere && d.tiere.length) {
+    const box = el('div');
+    for (const x of d.tiere) box.append(el('span', 'marke', x.name));
+    teile.push(reihe('🐾', box));
+  }
   if (d.gesichter && d.gesichter.length) teile.push(reihe('🙂', gesichterReihe(d.gesichter), t('Antippen, um zu benennen oder zu ändern')));
   if (d.schlagwoerter.length) {
     const box = el('div');

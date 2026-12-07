@@ -4,6 +4,7 @@ import '../services/face_engine_service.dart';
 import '../services/florence_captioning_service.dart';
 import '../services/modell_halter.dart';
 import '../services/ocr_service.dart';
+import '../services/tiererkennung.dart';
 import '../services/translation_service.dart';
 import '../services/whisper_service.dart';
 
@@ -30,6 +31,7 @@ class Modelle {
     'translate-de-en',
   );
   ModellHalter<OcrService> ocrHalter = _leer('Texterkennung');
+  ModellHalter<Tiererkennung> tierHalter = _leer('Tiere');
 
   /// Ein Halter für ein Modell, das (noch) nicht da ist.
   static ModellHalter<T> _leer<T>(String name) => ModellHalter<T>(
@@ -50,6 +52,7 @@ class Modelle {
     uebersetzungEnDeHalter,
     uebersetzungDeEnHalter,
     ocrHalter,
+    tierHalter,
   ];
 
   /// Legt für jedes Modell in [ordner] einen frischen Halter an und gibt
@@ -125,6 +128,12 @@ class Modelle {
       name: 'Spracherkennung',
       installiert: WhisperService.isAvailable(ordner),
       laden: () => WhisperService.load(ordner),
+      entsorgen: (s) => s.dispose(),
+    );
+    tierHalter = ModellHalter<Tiererkennung>(
+      name: 'Tiere',
+      installiert: Tiererkennung.isAvailable(ordner),
+      laden: () async => (await Tiererkennung.load(ordner))!,
       entsorgen: (s) => s.dispose(),
     );
     return bisher;

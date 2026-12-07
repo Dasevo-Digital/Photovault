@@ -8,6 +8,9 @@ import '../db/database.dart';
 typedef Aufnahmeangaben = ({
   AssetData aufnahme,
   List<PersonData> personen,
+
+  /// Die benannten Tiere auf der Aufnahme (#542).
+  List<TierData> tiere,
   List<TagData> schlagwoerter,
   List<AlbumData> alben,
 
@@ -26,6 +29,7 @@ Future<Aufnahmeangaben?> aufnahmeangaben(AppDatabase db, String id) async {
   return (
     aufnahme: a,
     personen: await db.peopleForAsset(id),
+    tiere: await db.tiereAufAufnahme(id),
     schlagwoerter: await db.tagsForAsset(id),
     alben: [for (final z in alben) z.readTable(db.albums)],
     bearbeitet:

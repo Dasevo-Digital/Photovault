@@ -253,6 +253,10 @@ extension VokabularAbfragen on AppDatabase {
       wo.add(assets.id.isInQuery(_fotosVon(personId)));
     }
 
+    for (final tierId in filters.tierIds) {
+      wo.add(assets.id.isInQuery(_fotosVonTier(tierId)));
+    }
+
     for (final personId in filters.ohnePersonIds) {
       wo.add(assets.id.isNotInQuery(_fotosVon(personId)));
     }
@@ -338,7 +342,7 @@ extension VokabularAbfragen on AppDatabase {
   /// Beschreibung, erkannter Text, Bildbeschreibung, Transkript), in einem
   /// **Schlagwort**, im **Ort** (Stadt, Region, Land – das Land auch auf
   /// Deutsch, dazu die eigenen Orte wie „Zuhause“, #542) oder im Namen
-  /// einer **Person** auf dem Bild (Issue #113).
+  /// einer **Person** auf dem Bild (Issue #113) oder eines **Tieres** (#542).
   /// „Anna Rom“ findet so die Fotos von Anna in Rom, ohne dass jemand
   /// wissen muss, was davon Person und was Ort ist.
   ///
@@ -360,6 +364,9 @@ extension VokabularAbfragen on AppDatabase {
     final schlagwoerter = await customSelect('SELECT id, name FROM tags').get();
     final personen = await customSelect(
       "SELECT id, name FROM people WHERE name <> ''",
+    ).get();
+    final tierNamen = await customSelect(
+      "SELECT id, name FROM tiere WHERE name <> ''",
     ).get();
     final orte = await customSelect(
       'SELECT DISTINCT location_city AS stadt, location_state AS region, '
@@ -395,6 +402,14 @@ extension VokabularAbfragen on AppDatabase {
         for (final p in personen)
           if (passt(p.read<String>('name'))) p.read<String>('id'),
       ]);
+      await _kennungenZu(
+        ids,
+        'SELECT asset_id FROM tierfunde WHERE tier_id IN',
+        [
+          for (final t in tierNamen)
+            if (passt(t.read<String>('name'))) t.read<String>('id'),
+        ],
+      );
       final staedte = <String>{}, regionen = <String>{}, laender = <String>{};
       for (final o in orte) {
         final stadt = o.readNullable<String>('stadt');

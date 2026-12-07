@@ -339,6 +339,39 @@ class ModelCatalog {
     ],
   );
 
+  /// Tiere finden und wiedererkennen (#542, siehe `Tiererkennung`).
+  ///
+  /// - **YOLOX-S** aus OpenCV Zoo (Apache-2.0, Megvii): findet Hunde,
+  ///   Katzen und Pferde. Eingabe `images` [1,3,640,640] (BGR, 0..255),
+  ///   Ausgabe `output` [1,8400,85] als Rohwerte je Gitterzelle.
+  /// - **DINOv2-small** (Apache-2.0, Meta), ONNX-Export aus dem
+  ///   transformers.js-Projekt, in der 8-Bit-Fassung: Eingabe
+  ///   `pixel_values` [1,3,224,224], Ausgabe `last_hidden_state`
+  ///   [1,257,384]; der erste Vektor ist die Einbettung.
+  ///
+  /// Kein Ultralytics-YOLO (AGPL). Die 8-Bit-Fassung von DINOv2 trennt an
+  /// den Messbildern so gut wie die volle (Fläche unter der ROC-Kurve
+  /// 0,857 gegen 0,864) und ist mit 24 MB ein Viertel so gross.
+  static const tiere = ModelCatalogEntry(
+    id: 'pets_yolox_dinov2',
+    sourceUrl:
+        'https://github.com/opencv/opencv_zoo/tree/main/models/object_detection_yolox',
+    files: [
+      ModelFile(
+        'tiere_yolox_s.onnx',
+        'https://github.com/opencv/opencv_zoo/raw/main/models/object_detection_yolox/object_detection_yolox_2022nov.onnx',
+        'c5c2d13e59ae883e6af3b45daea64af4833a4951c92d116ec270d9ddbe998063',
+        35858002,
+      ),
+      ModelFile(
+        'tiere_dinov2_small.onnx',
+        'https://huggingface.co/Xenova/dinov2-small/resolve/main/onnx/model_quantized.onnx',
+        '3afdc8bc63b50558d6e5770f5b799bb82455c2311183a2de43803f343a29d917',
+        24451943,
+      ),
+    ],
+  );
+
   /// Real-ESRGAN x4, ONNX-Export – für KI-Restaurierung (Hochskalieren +
   /// Entrauschen in einem Durchgang, siehe RestoreService/RestoreJobs).
   /// Anders als die übrigen Modelle hier KEIN kleines, promptbares Modell,
@@ -677,6 +710,7 @@ class ModelCatalog {
     captioningFlorence,
     spracherkennung,
     eyeState,
+    tiere,
     neuralRestore,
     entrauschen,
     inpainting,

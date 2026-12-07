@@ -58,6 +58,7 @@ class StoragePaths {
       'trimmed',
       'masks',
       'faces',
+      'tiere',
       'vault_metadata',
       'luts',
       'trash',
@@ -91,6 +92,9 @@ class StoragePaths {
 
   Directory get masksDir => Directory(p.join(root.path, 'masks'));
   Directory get facesDir => Directory(p.join(root.path, 'faces'));
+
+  /// Die Ausschnitte der Tiere (#542) – wie [facesDir] für Gesichter.
+  Directory get tiereDir => Directory(p.join(root.path, 'tiere'));
   Directory get vaultMetadataDir =>
       Directory(p.join(root.path, 'vault_metadata'));
   Directory get trashDir => Directory(p.join(root.path, 'trash'));
@@ -172,6 +176,10 @@ class StoragePaths {
   /// ihrem Namen vor.
   String faceRelativePath(String faceId, [String zusatz = '']) =>
       p.posix.join('faces', '$faceId$zusatz.jpg');
+
+  /// Der Ausschnitt eines Tierfundes (siehe `Tierfunde.ausschnitt`).
+  String tierRelativePath(String fundId) =>
+      p.posix.join('tiere', '$fundId.jpg');
   String vaultMetadataRelativePath(String assetId) =>
       p.posix.join('vault_metadata', '$assetId.pvm');
 
@@ -334,6 +342,7 @@ class StoragePaths {
     'trimmed',
     'masks',
     'faces',
+    'tiere',
     'vault_metadata',
     'luts',
     'trash',

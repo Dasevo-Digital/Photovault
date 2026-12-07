@@ -77,7 +77,7 @@ class Dateibeschaffung {
 }
 
 /// Lädt im Hintergrund vor, was das Raster und die Personen sofort zeigen:
-/// Miniaturen und Gesichtsausschnitte. Klein genug, um alle zu halten, und
+/// Miniaturen, Gesichts- und Tierausschnitte. Klein genug, um alle zu halten, und
 /// danach geht die Bibliothek auch offline durchzublättern. Vorschauen
 /// und Originale kommen erst, wenn sie jemand öffnet.
 class Vorrat {
@@ -120,7 +120,9 @@ class Vorrat {
                 'UNION SELECT crop_relative_path FROM faces '
                 'WHERE crop_relative_path IS NOT NULL '
                 'UNION SELECT cover_face_crop_path FROM people '
-                'WHERE cover_face_crop_path IS NOT NULL',
+                'WHERE cover_face_crop_path IS NOT NULL '
+                'UNION SELECT ausschnitt FROM tierfunde '
+                'WHERE ausschnitt IS NOT NULL',
               )
               .get())
         z.read<String>('p'),

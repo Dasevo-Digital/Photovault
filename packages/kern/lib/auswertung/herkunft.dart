@@ -14,7 +14,8 @@ enum Ergebnisart {
     'florence_encoder.onnx',
     'florence_decoder.onnx',
   ]),
-  spracherkennung(['whisper_encoder.onnx', 'whisper_decoder.onnx']);
+  spracherkennung(['whisper_encoder.onnx', 'whisper_decoder.onnx']),
+  tiere(['tiere_yolox_s.onnx', 'tiere_dinov2_small.onnx']);
 
   const Ergebnisart(this.dateien);
 

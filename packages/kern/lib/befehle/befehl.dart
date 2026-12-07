@@ -50,6 +50,7 @@ part 'personen.dart';
 part 'reisen.dart';
 part 'schlagwoerter.dart';
 part 'stammbaum.dart';
+part 'tiere.dart';
 part 'vorgaben.dart';
 part 'zeilen.dart';
 
@@ -129,6 +130,14 @@ const Map<String, Befehl<Object?> Function(Map<String, Object?>)> _arten = {
   'gesichtssucheAusnehmen': GesichtssucheAusnehmen.aus,
   'gesichtLoeschen': GesichtLoeschen.aus,
   'gesichterLoeschen': GesichterLoeschen.aus,
+  'tierAnlegen': TierAnlegen.aus,
+  'tierUmbenennen': TierUmbenennen.aus,
+  'tierfundeZuordnen': TierfundeZuordnen.aus,
+  'tierfundeLoesen': TierfundeLoesen.aus,
+  'tierfundeBeiseitelegen': TierfundeBeiseitelegen.aus,
+  'tierTitelbildSetzen': TierTitelbildSetzen.aus,
+  'tiereZusammenfuehren': TiereZusammenfuehren.aus,
+  'tierLoeschen': TierLoeschen.aus,
   'beziehungHinzufuegen': BeziehungHinzufuegen.aus,
   'beziehungenHinzufuegen': BeziehungenHinzufuegen.aus,
   'beziehungEntfernen': BeziehungEntfernen.aus,

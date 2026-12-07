@@ -5600,6 +5600,204 @@
     },
     {
       "id": 54,
+      "references": [],
+      "type": "table",
+      "data": {
+        "name": "tiere",
+        "was_declared_in_moor": false,
+        "columns": [
+          {
+            "name": "id",
+            "getter_name": "id",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "name",
+            "getter_name": "name",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "art",
+            "getter_name": "art",
+            "moor_type": "string",
+            "nullable": true,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "titelbild",
+            "getter_name": "titelbild",
+            "moor_type": "string",
+            "nullable": true,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          }
+        ],
+        "is_virtual": false,
+        "without_rowid": false,
+        "constraints": [],
+        "explicit_pk": [
+          "id"
+        ]
+      }
+    },
+    {
+      "id": 55,
+      "references": [],
+      "type": "table",
+      "data": {
+        "name": "tierfunde",
+        "was_declared_in_moor": false,
+        "columns": [
+          {
+            "name": "id",
+            "getter_name": "id",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "asset_id",
+            "getter_name": "assetId",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "tier_id",
+            "getter_name": "tierId",
+            "moor_type": "string",
+            "nullable": true,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "art",
+            "getter_name": "art",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "sicherheit",
+            "getter_name": "sicherheit",
+            "moor_type": "double",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "box_x",
+            "getter_name": "boxX",
+            "moor_type": "double",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "box_y",
+            "getter_name": "boxY",
+            "moor_type": "double",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "box_w",
+            "getter_name": "boxW",
+            "moor_type": "double",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "box_h",
+            "getter_name": "boxH",
+            "moor_type": "double",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "ausschnitt",
+            "getter_name": "ausschnitt",
+            "moor_type": "string",
+            "nullable": true,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "einbettung",
+            "getter_name": "einbettung",
+            "moor_type": "blob",
+            "nullable": true,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "beiseite",
+            "getter_name": "beiseite",
+            "moor_type": "bool",
+            "nullable": false,
+            "customConstraints": null,
+            "defaultConstraints": "CHECK (\"beiseite\" IN (0, 1))",
+            "dialectAwareDefaultConstraints": {
+              "sqlite": "CHECK (\"beiseite\" IN (0, 1))"
+            },
+            "default_dart": "const CustomExpression('0')",
+            "default_client_dart": null,
+            "dsl_features": []
+          }
+        ],
+        "is_virtual": false,
+        "without_rowid": false,
+        "constraints": [],
+        "explicit_pk": [
+          "id"
+        ]
+      }
+    },
+    {
+      "id": 56,
       "references": [
         19
       ],
@@ -5618,7 +5816,7 @@
       }
     },
     {
-      "id": 55,
+      "id": 57,
       "references": [
         20
       ],
@@ -6121,6 +6319,24 @@
         {
           "dialect": "sqlite",
           "sql": "CREATE TABLE IF NOT EXISTS \"eigene_orte\" (\"id\" TEXT NOT NULL, \"name\" TEXT NOT NULL, \"breite\" REAL NOT NULL, \"laenge\" REAL NOT NULL, \"radius_m\" REAL NOT NULL, \"privatzone\" INTEGER NOT NULL DEFAULT 0 CHECK (\"privatzone\" IN (0, 1)), \"zuhause\" INTEGER NOT NULL DEFAULT 0 CHECK (\"zuhause\" IN (0, 1)), \"angelegt_am\" INTEGER NOT NULL, PRIMARY KEY (\"id\"));"
+        }
+      ]
+    },
+    {
+      "name": "tiere",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE TABLE IF NOT EXISTS \"tiere\" (\"id\" TEXT NOT NULL, \"name\" TEXT NOT NULL, \"art\" TEXT NULL, \"titelbild\" TEXT NULL, PRIMARY KEY (\"id\"));"
+        }
+      ]
+    },
+    {
+      "name": "tierfunde",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE TABLE IF NOT EXISTS \"tierfunde\" (\"id\" TEXT NOT NULL, \"asset_id\" TEXT NOT NULL, \"tier_id\" TEXT NULL, \"art\" TEXT NOT NULL, \"sicherheit\" REAL NOT NULL, \"box_x\" REAL NOT NULL, \"box_y\" REAL NOT NULL, \"box_w\" REAL NOT NULL, \"box_h\" REAL NOT NULL, \"ausschnitt\" TEXT NULL, \"einbettung\" BLOB NULL, \"beiseite\" INTEGER NOT NULL DEFAULT 0 CHECK (\"beiseite\" IN (0, 1)), PRIMARY KEY (\"id\"));"
         }
       ]
     },

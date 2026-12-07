@@ -19,6 +19,7 @@ import 'face_engine_service.dart';
 import 'gesichtsausschnitte.dart';
 import 'import_service.dart';
 import 'storage_paths.dart';
+import 'tierausschnitte.dart';
 import 'vault_crypto.dart';
 import 'varianten_sicherung.dart';
 import 'weissabgleich.dart' show temperaturAusFruehererBedeutung;
@@ -164,6 +165,11 @@ class BackupWiederhersteller {
             wiederherstellung: bilanz(false),
           );
           yield* _zeichneAusschnitteNach();
+          try {
+            await zeichneTierausschnitteNach(_db, _paths);
+          } catch (e) {
+            _problem('pv_restore_ausschnitt', e);
+          }
         } on Object catch (e) {
           if (streng) rethrow;
           _problem('pv_restore_schnappschuss', e);
@@ -348,6 +354,10 @@ class BackupWiederhersteller {
     'faces',
     'beschriftungsvorschlaege',
     'face_match_feedback',
+    // Die Namen der Tiere (#542); die Ausschnitte zeichnet
+    // [zeichneTierausschnitteNach] nach.
+    'tiere',
+    'tierfunde',
     'person_beziehungen',
     'lebensereignisse',
     'reisen',

@@ -186,6 +186,16 @@ extension Migrationsschritte on AppDatabase {
       'ON faces (person_id, asset_id)',
     );
     await customStatement('DROP INDEX IF EXISTS idx_faces_person_id');
+    // Tierfunde je Aufnahme (Angaben, Löschen) und je Tier (Suche nach dem
+    // Namen, Anzahlen) – wie die Gesichter (#542).
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_tierfunde_asset '
+      'ON tierfunde (asset_id)',
+    );
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_tierfunde_tier_asset '
+      'ON tierfunde (tier_id, asset_id)',
+    );
     // Der Partner eines Live Photos: Der Import jeder Datei las sonst alle
     // unverknüpften Aufnahmen.
     await customStatement(
@@ -1628,6 +1638,10 @@ extension Migrationsschritte on AppDatabase {
         'develop_presets',
         'automasken_json',
       );
+      // Tiere wiedererkennen (#542): zwei neue Tabellen, keine bestehende
+      // Spalte ändert sich. Ihre Indizes stehen in [indizesOhneStufe].
+      await m.createTable(tiere);
+      await m.createTable(tierfunde);
     }
   }
 

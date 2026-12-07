@@ -27,6 +27,9 @@ class SearchFilters {
 
   /// Personen, die **nicht** auf dem Foto sein dürfen („Anna ohne Max").
   final List<String> ohnePersonIds;
+
+  /// Tiere, die auf dem Foto sein müssen (#542) – wie [personIds].
+  final List<String> tierIds;
   final SearchTextMode textMode;
   final String query;
   final List<String> tagIds;
@@ -92,6 +95,7 @@ class SearchFilters {
   const SearchFilters({
     this.personIds = const [],
     this.ohnePersonIds = const [],
+    this.tierIds = const [],
     this.textMode = SearchTextMode.context,
     this.query = '',
     this.tagIds = const [],
@@ -127,6 +131,7 @@ class SearchFilters {
   bool get isEmpty =>
       personIds.isEmpty &&
       ohnePersonIds.isEmpty &&
+      tierIds.isEmpty &&
       query.trim().isEmpty &&
       tagIds.isEmpty &&
       ohneTagIds.isEmpty &&
@@ -164,6 +169,7 @@ class SearchFilters {
   SearchFilters copyWith({
     List<String>? personIds,
     List<String>? ohnePersonIds,
+    List<String>? tierIds,
     SearchTextMode? textMode,
     String? query,
     List<String>? tagIds,
@@ -215,6 +221,7 @@ class SearchFilters {
     return SearchFilters(
       personIds: personIds ?? this.personIds,
       ohnePersonIds: ohnePersonIds ?? this.ohnePersonIds,
+      tierIds: tierIds ?? this.tierIds,
       textMode: textMode ?? this.textMode,
       query: query ?? this.query,
       tagIds: tagIds ?? this.tagIds,
@@ -269,6 +276,7 @@ class SearchFilters {
   Map<String, dynamic> toJson() => {
     'personIds': personIds,
     'ohnePersonIds': ohnePersonIds,
+    'tierIds': tierIds,
     'textMode': textMode.name,
     'query': query,
     'tagIds': tagIds,
@@ -305,6 +313,7 @@ class SearchFilters {
     personIds: (json['personIds'] as List<dynamic>? ?? const []).cast<String>(),
     ohnePersonIds: (json['ohnePersonIds'] as List<dynamic>? ?? const [])
         .cast<String>(),
+    tierIds: (json['tierIds'] as List<dynamic>? ?? const []).cast<String>(),
     textMode: SearchTextMode.values.byName(
       json['textMode'] as String? ?? 'context',
     ),

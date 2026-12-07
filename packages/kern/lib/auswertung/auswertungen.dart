@@ -1,7 +1,9 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:image/image.dart' as img;
+import 'package:uuid/uuid.dart';
 
 import '../berechne.dart';
 import '../db/database.dart';
@@ -18,12 +20,14 @@ import '../services/face_clustering_service.dart';
 import '../services/face_engine_service.dart';
 import '../services/florence_captioning_service.dart';
 import '../services/import_service.dart';
+import '../services/jpeg_ohne_angaben.dart';
 import '../services/regelpruefung.dart';
 import '../services/modell_halter.dart';
 import '../services/ocr_service.dart';
 import '../services/personenvorschlag.dart';
 import '../services/storage_paths.dart';
 import '../services/textstellen.dart';
+import '../services/tiererkennung.dart';
 import '../services/translation_service.dart';
 import '../services/tresorreihe.dart';
 import '../services/videostandbilder.dart';
@@ -65,6 +69,12 @@ enum Analysestufe {
   /// Kein eigener CLIP-Schritt davor – die Einbettungen entstehen bereits
   /// in der Bildanalyse.
   schlagwoerter,
+
+  /// Hunde, Katzen und Pferde (#542). Nach der Bildanalyse, weil die
+  /// Vorauswahl ihre CLIP-Einbettungen liest, und vor der Bildbeschreibung,
+  /// weil sie je Foto billiger ist: Den Erkenner sehen nur die Fotos, auf
+  /// denen CLIP ein Tier vermutet.
+  tiere,
   bildbeschreibung,
 
   /// Nach der Bildbeschreibung: Sie ist je Aufnahme billiger als ein Video
@@ -198,6 +208,7 @@ class Auswertungen {
   ModellHalter<TranslationService> get uebersetzungDeEnHalter =>
       modelle.uebersetzungDeEnHalter;
   ModellHalter<OcrService> get ocrHalter => modelle.ocrHalter;
+  ModellHalter<Tiererkennung> get tierHalter => modelle.tierHalter;
 
   /// Der Lauf einer Stufe der Hintergrundanalyse (siehe [Analysestufe]).
   /// [backfillClipEmbeddings] gehört nicht dazu – es bleibt für den Aufruf
@@ -213,6 +224,7 @@ class Auswertungen {
       Analysestufe.videobilder => backfillVideobilder(),
       Analysestufe.texterkennung => backfillOcrText(),
       Analysestufe.schlagwoerter => backfillAiTags(onlyUntagged: true),
+      Analysestufe.tiere => backfillTiere(),
       Analysestufe.bildbeschreibung => _beschreibungenUndUebersetzung(),
       Analysestufe.spracherkennung => transkribiereVideos(),
       Analysestufe.wiedererkennung => backfillWiedererkennung(),
@@ -605,6 +617,168 @@ class Auswertungen {
       await db.uebernimmEinigeGruppen(gruppen);
     }
     await db.uebernimmSichereVorschlaege([for (final f in offen) f.id]);
+  }
+
+  /// Sucht auf den Fotos, die noch niemand nach Tieren durchsucht hat,
+  /// nach Hunden, Katzen und Pferden (#542) und legt je Tier einen Fund
+  /// an: Kasten, Ausschnitt, Einbettung. Benannt wird von Hand (siehe
+  /// befehle/tiere.dart); vorgeschlagen wird in der Oberfläche aus den
+  /// Einbettungen.
+  ///
+  /// **Zuerst die Vorauswahl** ([Tierschranke]): Wo CLIP kein Tier
+  /// vermutet, wird das Foto nicht einmal dekodiert, nur als durchsucht
+  /// vermerkt. Fehlt die Bildeinbettung noch, obwohl CLIP da ist (am
+  /// Server rechnet sie vielleicht gerade ein Rechner), bleibt das Foto für
+  /// den nächsten Lauf liegen. Ohne CLIP sieht der Erkenner jedes Foto.
+  ///
+  /// **Benannte und beiseitegelegte Funde bleiben.** Wird ein Foto noch
+  /// einmal durchsucht (neues Modell, zurückgeholte Sicherung), gehen nur
+  /// die offenen Funde, und wo schon ein Fund steht, entsteht kein zweiter.
+  Stream<ImportProgress> backfillTiere() async* {
+    final kandidaten = await db.aufnahmenFuerTiersuche();
+    if (kandidaten.isEmpty) {
+      yield ImportProgress(0, 0);
+      return;
+    }
+    final erkennung = await tierHalter.leihen();
+    if (erkennung == null) {
+      yield ImportProgress(0, 0);
+      return;
+    }
+    final clipDa = clipBildHalter.installiert;
+    Tierschranke? schranke;
+    if (clipTextHalter.installiert) {
+      try {
+        final text = await clipTextHalter.leihen();
+        if (text != null) {
+          try {
+            schranke = await Tierschranke.aus(text.embedText);
+          } finally {
+            clipTextHalter.zurueckgeben();
+          }
+        }
+      } catch (e) {
+        // Ohne Vorauswahl ist es nur langsamer, nicht falsch.
+        protokoll('Tiersuche ohne Vorauswahl: $e');
+      }
+    }
+    try {
+      var done = 0;
+      var gefunden = 0;
+      yield ImportProgress(0, kandidaten.length);
+      for (final (:asset, :bildvektor) in kandidaten) {
+        if (abgebrochen()) break;
+        try {
+          gefunden += await _tierkandidat(
+            asset,
+            bildvektor,
+            erkennung,
+            schranke: schranke,
+            clipDa: clipDa,
+          );
+        } catch (e) {
+          protokoll(
+            'Tiersuche fehlgeschlagen für ${asset.originalFileName}: $e',
+          );
+        }
+        done++;
+        yield ImportProgress(
+          done,
+          kandidaten.length,
+          currentFile: asset.originalFileName,
+          getan: gefunden,
+        );
+      }
+    } finally {
+      tierHalter.zurueckgeben();
+    }
+  }
+
+  /// Ein Foto der Tiersuche: Vorauswahl, Dekodieren, Suchen. Gibt zurück,
+  /// wie viele Tiere neu dazukamen.
+  Future<int> _tierkandidat(
+    AssetData asset,
+    Float32List? bildvektor,
+    Tiererkennung erkennung, {
+    required Tierschranke? schranke,
+    required bool clipDa,
+  }) async {
+    if (schranke != null && bildvektor != null) {
+      if (!schranke.laesstDurch(bildvektor)) {
+        await inOffeneAufnahme(
+          asset.id,
+          () => _vermerke(asset.id, Ergebnisart.tiere),
+        );
+        return 0;
+      }
+    } else if (clipDa && bildvektor == null) {
+      return 0;
+    }
+    final bild = await decodeAsset(asset);
+    if (bild == null) return 0;
+    return _sucheTiere(asset, bild, erkennung);
+  }
+
+  /// Sucht auf [bild] (dem dekodierten Bild von [asset]) nach Tieren und
+  /// legt die neuen Funde ab. Gibt zurück, wie viele es sind.
+  Future<int> _sucheTiere(
+    AssetData asset,
+    img.Image bild,
+    Tiererkennung erkennung,
+  ) async {
+    final boxen = await erkennung.erkenne(bild);
+    final bleiben = [
+      for (final f in await db.tierfundeAufAufnahme(asset.id))
+        if (f.tierId != null || f.beiseite) f,
+    ];
+    final neu = <({String id, Tierbox box, img.Image bild, Float32List v})>[];
+    for (final box in boxen) {
+      if (bleiben.any(
+        (f) => box.ueberlappung(f.boxX, f.boxY, f.boxW, f.boxH) > 0.5,
+      )) {
+        continue;
+      }
+      final ausschnitt = tierAusschnitt(bild, box);
+      neu.add((
+        id: const Uuid().v4(),
+        box: box,
+        bild: tierausschnittZumAblegen(ausschnitt),
+        v: await erkennung.einbetten(ausschnitt),
+      ));
+    }
+    await inOffeneAufnahme(asset.id, () async {
+      for (final pfad in await db.loescheOffeneTierfunde(asset.id)) {
+        try {
+          await paths.deletePermanently(pfad);
+        } catch (_) {
+          // Ein Rest bleibt liegen; die Integritätsprüfung findet ihn.
+        }
+      }
+      final zeilen = <TierfundeCompanion>[];
+      for (final n in neu) {
+        final pfad = paths.tierRelativePath(n.id);
+        final datei = paths.absolute(pfad);
+        await datei.parent.create(recursive: true);
+        await datei.writeAsBytes(jpegOhneAngaben(n.bild, quality: 85));
+        zeilen.add(
+          TierfundeCompanion.insert(
+            id: n.id,
+            assetId: asset.id,
+            art: n.box.art.name,
+            sicherheit: n.box.sicherheit,
+            boxX: n.box.x,
+            boxY: n.box.y,
+            boxW: n.box.w,
+            boxH: n.box.h,
+            ausschnitt: Value(pfad),
+            einbettung: Value(blobFromEmbeddingFloats(n.v)),
+          ),
+        );
+      }
+      await db.legeTierfundeAn(zeilen);
+      await _vermerke(asset.id, Ergebnisart.tiere);
+    });
+    return neu.length;
   }
 
   Stream<ImportProgress> backfillVideobilder({bool alle = false}) async* {

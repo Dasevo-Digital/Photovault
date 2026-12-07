@@ -591,6 +591,10 @@ extension AuswahlAbfragen on AppDatabase {
               .map((z) => z.read(faces.id)!)
               .get();
       if (gesichter.isNotEmpty) await loescheGesichter(gesichter);
+      // Tierfunde wie Gesichter; ein Profilbild, das auf einen ihrer
+      // Ausschnitte zeigt, bekommt ein anderes (#542).
+      await verlegeTierbilderVon(stueck);
+      await (delete(tierfunde)..where((t) => t.assetId.isIn(stueck))).go();
       await (delete(
         developVariantFiles,
       )..where((t) => t.assetId.isIn(stueck))).go();
@@ -657,6 +661,9 @@ extension AuswahlAbfragen on AppDatabase {
             .map((z) => z.read(faces.id)!)
             .get();
     if (gesichter.isNotEmpty) await loescheGesichter(gesichter);
+    await (delete(
+      tierfunde,
+    )..where((t) => t.assetId.isNotInQuery(vorhanden))).go();
     await (delete(
       albumAssets,
     )..where((t) => t.assetId.isNotInQuery(vorhanden))).go();
