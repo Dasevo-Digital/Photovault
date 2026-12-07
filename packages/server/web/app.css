@@ -521,6 +521,8 @@ dialog menu button[type=submit], dialog menu button.primaer { background: var(--
 #angaben-feld button.marke { font: inherit; font-size: 0.9em; color: inherit; cursor: pointer; }
 #angaben-feld button.marke:hover { border-color: var(--akzent, var(--rand)); }
 #angaben-feld .beschreibung { display: grid; gap: 6px; justify-items: start; }
+/* Die KI-Beschreibung und darunter der Knopf, sie zu übernehmen (#541). */
+#angaben-feld .ki-beschreibung { display: grid; gap: 4px; justify-items: start; margin-top: 4px; }
 #angaben-feld textarea { display: block; width: 100%; min-height: 3.5em; padding: 6px 8px; border: 1px solid var(--rand); border-radius: 8px; background: var(--grund); color: var(--text); font: inherit; resize: vertical; }
 #angaben-feld .sterne button { background: none; border: 0; color: var(--leise); font-size: 20px; padding: 0 2px; line-height: 1; }
 #angaben-feld .sterne button.voll { color: #e3a008; }

@@ -1121,7 +1121,8 @@ Future<List<Rasterzeile>> partnerzeilen(
 
 /// Eine Zeile aus der Bibliothek eines anderen Kontos – einer geteilten
 /// oder einem geteilten Album – ohne die persönlichen Marken des Besitzers
-/// und ohne [mitOrt] auch ohne den Ort ([zeileOhneOrt]).
+/// und ohne [mitOrt] auch ohne den Ort ([zeileOhneOrt]). Seine
+/// Beschreibung bleibt bei ihm, wie die übrigen Angaben der Bibliothek.
 Map<String, Object?> partnerzeileAlsJson(
   Rasterzeile z, {
   required bool mitOrt,
@@ -1129,7 +1130,8 @@ Map<String, Object?> partnerzeileAlsJson(
   final j = zeileAlsJson(z)
     ..remove('favorit')
     ..remove('bewertung')
-    ..remove('farbe');
+    ..remove('farbe')
+    ..remove('beschreibung');
   return mitOrt ? j : zeileOhneOrt(j);
 }
 

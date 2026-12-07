@@ -53,6 +53,7 @@ import 'albumteilungen.dart';
 import 'papierkorb.dart';
 import 'absender.dart';
 import 'anmeldung_api.dart';
+import 'beschreibung_api.dart';
 import 'bibliothek.dart';
 import 'bibliotheken.dart';
 import 'hochladen.dart' show Auszug, Hochladen;
@@ -170,6 +171,7 @@ Handler baueApi({
   final kammer = Fotokammerapi(bibliotheken, vollbilder);
   final darktableApi = Darktableapi(bibliotheken, dt);
   final kontenapi = Kontenapi(konten, bibliotheken, von);
+  final beschreibungen = Beschreibungsapi(bibliotheken);
   Future<Kontobereich> bereich(Request r) => bibliotheken.fuer(kontoVon(r).id);
 
   /// Bei vollem Speicher keine neuen Daten (siehe [Speicherwaechter]).
@@ -324,6 +326,10 @@ Handler baueApi({
     ..get('/api/v1/ansicht/stand', api.ansichtsstand)
     ..get('/api/v1/aufnahmen/<id>', api.aufnahme)
     ..get('/api/v1/aufnahmen/<id>/angaben', api.angaben)
+    // Beschreibung für den Betrachter (#537), KI-Beschreibung übernehmen
+    // (#541).
+    ..get('/api/v1/aufnahmen/<id>/beschreibungen', beschreibungen.beide)
+    ..post('/api/v1/aufnahmen/ki-beschreibungen', beschreibungen.uebernehmen)
     ..post('/api/v1/aufnahmen/<id>/gesichter', api.gesichtAnlegen)
     ..get('/api/v1/aufnahmen/<id>/<art>', api.datei)
     ..get('/api/v1/serien/<id>', api.serie)
@@ -1641,9 +1647,7 @@ class _Api {
       'format': a.dateiformat,
       'beschreibung': a.description,
       // In der Sprache der Oberfläche, wie auf dem Telefon.
-      'kiBeschreibung': _sprache(anfrage) == 'de'
-          ? (a.aiCaptionDe ?? a.aiCaption)
-          : a.aiCaption,
+      'kiBeschreibung': kiBeschreibungIn(a, _sprache(anfrage)),
       'text': a.ocrText,
       'transkript': a.transkript,
       'datumGeschaetzt': a.datumGeschaetzt,

@@ -489,6 +489,20 @@ function marken(k, a) {
   }
 }
 
+// Was ein Bildschirmleser zu einer Kachel sagt (#537): Art, Datum, Favorit,
+// Ort und Beschreibung. Vorher war sie eine Schaltfläche ohne Namen – das
+// Bild darin trägt bewusst keinen (alt = ''), sonst hörte man alles zweimal.
+const KACHELNAME_HOECHSTENS = 200;
+function kachelName(a) {
+  const teile = [a.art === 'video' ? t('Video') : a.partner ? t('Live Photo') : t('Foto'), aufnahmedatumText(a, datumZeit)];
+  if (a.favorit) teile.push(t('Favorit'));
+  const ort = [a.stadt, a.land].filter(Boolean).join(', ');
+  if (ort) teile.push(ort);
+  const b = (a.beschreibung || '').trim();
+  if (b) teile.push(b.length > KACHELNAME_HOECHSTENS ? `${b.slice(0, KACHELNAME_HOECHSTENS - 1)}…` : b);
+  return teile.join(', ');
+}
+
 // Grosse Kacheln werden scharf: Die Miniatur hat 400 Punkte an der langen
 // Seite. In wenigen Spalten auf einem Bildschirm mit doppelter Dichte ist
 // eine Kachel deutlich grösser, und das Foto sah weich aus. Steht eine
@@ -544,11 +558,13 @@ function kachel(a, index) {
   const vorrat = kachelVorrat && kachelVorrat.get(a.id);
   if (vorrat && vorrat.zeile === JSON.stringify(a)) {
     vorrat.k.dataset.index = index;
+    setzeGewaehlt(vorrat.k, a);
     return vorrat.k;
   }
   const k = el('button', 'kachel');
   k.type = 'button';
   k.dataset.index = index;
+  k.setAttribute('aria-label', kachelName(a));
   const img = el('img');
   img.loading = 'lazy';
   img.decoding = 'async';
@@ -570,7 +586,7 @@ function kachel(a, index) {
     k.style.setProperty('--v', seitenverhaeltnis(a).toFixed(4));
     marken(k, a);
   }
-  if (auswahl.has(a.id)) k.classList.add('gewaehlt');
+  setzeGewaehlt(k, a);
   if (schwebeVideoId(a)) {
     k.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') schwebeBeginn(k, a); });
     k.addEventListener('pointerleave', () => { if (schwebe.kachel === k) schwebeEnde(); });
@@ -923,7 +939,7 @@ function zeigeListe(neu, titel) {
   if (!still) $('erinnerungen').hidden = true;
   // Im Papierkorb nur, was dort Sinn hat: Ein Favorit, ein Album oder ein
   // Link für ein Foto, das gleich weg sein kann, nicht.
-  for (const id of ['auswahl-papierkorb', 'auswahl-kammer', 'auswahl-ort', 'auswahl-favorit', 'auswahl-album', 'auswahl-link']) $(id).hidden = !!liste.papierkorb;
+  for (const id of ['auswahl-papierkorb', 'auswahl-kammer', 'auswahl-ort', 'auswahl-favorit', 'auswahl-album', 'auswahl-link', 'auswahl-ki-beschreibung']) $(id).hidden = !!liste.papierkorb;
   $('auswahl-zurueck').hidden = !liste.papierkorb;
   $('auswahl-endgueltig').hidden = !liste.papierkorb;
   letzterTag = null;
@@ -4841,11 +4857,25 @@ $('form-konto-neu').addEventListener('submit', async (e) => {
 let auswahlModus = false;
 const auswahl = new Set();
 
+// Ob gerade ausgewählt wird: Dann wählt ein Klick auf eine Kachel, statt
+// den Betrachter zu öffnen.
+const waehltGerade = () => auswahlModus || auswahl.size > 0;
+
+// Gewählt oder nicht – zu sehen und, solange ausgewählt wird, auch zu
+// hören (#537): Dann ist die Kachel ein Schalter mit aria-pressed. Sonst
+// öffnet sie den Betrachter und ist keiner.
+function setzeGewaehlt(k, a) {
+  const an = !!a && auswahl.has(a.id);
+  k.classList.toggle('gewaehlt', an);
+  if (a && waehltGerade() && !fremdeAufnahme(a)) k.setAttribute('aria-pressed', String(an));
+  else k.removeAttribute('aria-pressed');
+}
+
 function schalteAuswahl(id, k) {
   const a = liste && liste.aufnahmen[Number(k.dataset.index)];
   if (fremdeAufnahme(a)) return;
   if (auswahl.has(id)) auswahl.delete(id); else auswahl.add(id);
-  k.classList.toggle('gewaehlt', auswahl.has(id));
+  setzeGewaehlt(k, a);
   zeichneTage(a ? [tagVon(a)] : undefined);
   zeigeAuswahl();
 }
@@ -4883,7 +4913,7 @@ function zeichneAuswahl(von, bis) {
     const tage = ganz ? undefined : new Set();
     for (let i = a0; i <= a1; i++) {
       const a = liste.aufnahmen[i];
-      liste.kacheln[i].classList.toggle('gewaehlt', !!a && auswahl.has(a.id));
+      setzeGewaehlt(liste.kacheln[i], a);
       if (tage && a) tage.add(tagVon(a));
     }
     zeichneTage(tage);
@@ -4906,8 +4936,15 @@ function zeigeAuswahl() {
   if (n > 0 && !war) ladeAlbenstreifen();
   $('auswahl-anzahl').textContent = t('{n} ausgewählt', { n });
   $('auswaehlen').classList.toggle('aktiv', auswahlModus);
+  $('auswaehlen').setAttribute('aria-pressed', String(auswahlModus));
   document.body.classList.toggle('mit-leiste', n > 0);
-  document.body.classList.toggle('waehlt', auswahlModus || n > 0);
+  // Beginnt oder endet das Auswählen, werden alle Kacheln zu Schaltern
+  // oder wieder zu Knöpfen (siehe setzeGewaehlt).
+  const vorher = document.body.classList.contains('waehlt');
+  document.body.classList.toggle('waehlt', waehltGerade());
+  if (vorher !== waehltGerade() && liste && liste.kacheln) {
+    liste.kacheln.forEach((k, i) => setzeGewaehlt(k, liste.aufnahmen[i]));
+  }
 }
 
 function auswahlAufheben() {
@@ -5730,6 +5767,24 @@ $('auswahl-favorit').addEventListener('click', async () => {
   } catch (x) { alert(x.message); }
 });
 
+// Für eine Auswahl (#541): die KI-Beschreibung als eigene, wo noch keine
+// steht. Der Server setzt sie je Foto mit beschreibungSetzen; vorhandene
+// eigene Texte bleiben, wie sie sind.
+$('auswahl-ki-beschreibung').addEventListener('click', async () => {
+  const g = gewaehlte();
+  if (!g.length || !(await eingabenFreigeben())) return;
+  try {
+    const d = await api('/api/v1/aufnahmen/ki-beschreibungen', { methode: 'POST', json: { ids: g.map((a) => a.id), sprache: SPRACHE } });
+    const neu = new Map(d.uebernommen.map((u) => [u.id, u.beschreibung]));
+    for (const a of g) if (neu.has(a.id)) beschreibungGesetzt(a, neu.get(a.id));
+    const teile = [t('{n} Beschreibungen übernommen', { n: neu.size })];
+    if (d.vorhanden) teile.push(t('{n} hatten schon eine', { n: d.vorhanden }));
+    if (d.ohne) teile.push(t('{n} ohne KI-Beschreibung', { n: d.ohne }));
+    meldung(teile.join(' · '));
+    if (angabenOffen && liste.aufnahmen[offen] && neu.has(liste.aufnahmen[offen].id)) zeigeAngaben();
+  } catch (x) { meldung(x.message, true); }
+});
+
 $('auswahl-archiv').addEventListener('click', async () => {
   const g = gewaehlte();
   if (!g.length) return;
@@ -5991,6 +6046,24 @@ function ladeVoll() {
   voll.src = aufnahmeUrl(ziel.a.id, 'voll', ziel.a.stand);
 }
 
+// Was ein Bildschirmleser zum Foto im Betrachter sagt (#537): die eigene
+// Beschreibung, sonst die der Bildanalyse, sonst wie die Kachel. Bis 3.80
+// war alt immer leer. Die KI-Beschreibung steht nicht in der Liste; sie
+// kommt mit einer kleinen Abfrage nach – nur für eigene Fotos, die eines
+// geteilten Albums gehören dem Besitzer.
+let bildtextLauf = 0;
+function setzeBildtext(a, fremd) {
+  const bild = $('bild');
+  const lauf = ++bildtextLauf;
+  bild.alt = (a.beschreibung || '').trim() || kachelName(a);
+  if (fremd || a.art === 'video' || (a.beschreibung || '').trim()) return;
+  api(`/api/v1/aufnahmen/${encodeURIComponent(a.id)}/beschreibungen?sprache=${SPRACHE}`).then((d) => {
+    if (lauf !== bildtextLauf) return;
+    const text = (d.beschreibung || d.kiBeschreibung || '').trim();
+    if (text) bild.alt = text;
+  }, () => { /* bleibt beim Namen der Kachel */ });
+}
+
 function oeffne(i) {
   if (!liste || i < 0 || i >= liste.aufnahmen.length) return;
   schwebeEnde();
@@ -6021,6 +6094,7 @@ function oeffne(i) {
   }
   // Was die eigene Bibliothek ändert, fehlt in einem geteilten Album.
   const fremd = fremdeAufnahme(a);
+  setzeBildtext(a, fremd);
   $('bearbeiten').hidden = a.art === 'video' || fremd;
   $('gesichter-knopf').hidden = a.art === 'video' || fremd;
   setzeAufziehen(false);
@@ -6504,6 +6578,7 @@ function beschreibungsfeld(a, gespeichert) {
       if (laeuft && laeuft.wert === wert) return laeuft.fertig;
       const fertig = befehl('beschreibungSetzen', { ids: [a.id], beschreibung: wert }).then(() => {
         gespeichert = wert;
+        beschreibungGesetzt(a, wert);
         if (text.value === wert) knopf.textContent = t('Gespeichert');
       }, (x) => { knopf.textContent = x.message; throw x; }).finally(() => { if (laeuft && laeuft.fertig === fertig) laeuft = null; });
       laeuft = { wert, fertig };
@@ -6521,6 +6596,38 @@ function beschreibungsfeld(a, gespeichert) {
   const box = el('div', 'beschreibung');
   box.append(text, knopf);
   return box;
+}
+
+// Die neue Beschreibung auch in der Zeile, im Namen der Kachel und im Text
+// des Bildes (#537) – sonst sagte ein Bildschirmleser noch die alte.
+function beschreibungGesetzt(a, wert) {
+  if ((wert || '').trim()) a.beschreibung = wert.trim(); else delete a.beschreibung;
+  if (!liste) return;
+  const i = liste.aufnahmen.indexOf(a);
+  if (i < 0) return;
+  if (liste.kacheln && liste.kacheln[i]) liste.kacheln[i].setAttribute('aria-label', kachelName(a));
+  if (i === offen && !$('betrachter').hidden) setzeBildtext(a, fremdeAufnahme(a));
+}
+
+// „Als Beschreibung übernehmen“ (#541): Die KI-Beschreibung stand im
+// Betrachter nur als Hinweis „Automatisch: …“ da. In XMP, Export,
+// Fotobuch und Sicherung geht aber nur die eigene. Der Knopf schreibt sie
+// ins Feld und setzt den Fokus dorthin – zum Anpassen. Gespeichert wird
+// wie sonst: mit dem Knopf, oder beim Verlassen des Felds, wenn das
+// automatische Speichern an ist (#462).
+function kiUebernehmenKnopf(box, ki) {
+  const knopf = el('button', 'marke', t('Als Beschreibung übernehmen'));
+  knopf.type = 'button';
+  knopf.addEventListener('click', () => {
+    const text = box.querySelector('textarea');
+    const jetzt = text.value.trim();
+    if (jetzt && jetzt !== ki && !confirm(t('Die eigene Beschreibung durch die automatische ersetzen?'))) return;
+    text.value = ki;
+    text.dispatchEvent(new Event('input'));
+    text.focus();
+    text.setSelectionRange(ki.length, ki.length);
+  });
+  return knopf;
 }
 
 async function zeigeAngaben() {
@@ -6597,7 +6704,13 @@ async function zeigeAngaben() {
     teile.push(reihe('🏷', box));
   }
   if (d.alben.length) teile.push(reihe('📚', verweise(d.alben, '#/alben')));
-  teile.push(reihe('✎', beschreibungsfeld(a, d.beschreibung || ''), d.kiBeschreibung ? t('Automatisch: {text}', { text: d.kiBeschreibung }) : null));
+  const beschreibung = beschreibungsfeld(a, d.beschreibung || '');
+  let ki = null;
+  if (d.kiBeschreibung) {
+    ki = el('div', 'neben ki-beschreibung');
+    ki.append(el('span', null, t('Automatisch: {text}', { text: d.kiBeschreibung })), kiUebernehmenKnopf(beschreibung, d.kiBeschreibung));
+  }
+  teile.push(reihe('✎', beschreibung, ki));
   // Bewertung
   const sterne = el('div', 'sterne');
   const male = (n) => { for (const [i, b] of [...sterne.children].entries()) b.classList.toggle('voll', i < n); };

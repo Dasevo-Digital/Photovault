@@ -43,6 +43,7 @@ const String rasterSpalten =
     'is_favorite, is_stack_cover, stack_id, stack_size, linked_asset_id, '
     'rating, color_label, width_px, height_px, latitude, longitude, '
     'camera_make, is_locked, dateiformat, datum_von, datum_bis, datum_genauigkeit, datum_quelle, datum_hinweis, '
+    'description, location_city, '
     'coalesce(restored_relative_path, developed_relative_path, '
     'trimmed_relative_path, preview_relative_path) AS fassung';
 
@@ -93,6 +94,8 @@ class Rasterzeile {
     this.dateiformat,
     this.fassung,
     this.datierung,
+    this.beschreibung,
+    this.stadt,
   });
 
   final AufnahmeDatierung? datierung;
@@ -140,6 +143,12 @@ class Rasterzeile {
   /// Der Browser hält Bilder unter ihrer Adresse vor.
   final String? fassung;
 
+  /// Die eigene Beschreibung (`Assets.description`) und der Ort in Worten
+  /// (`Assets.locationCity`) – für den Namen, den ein Bildschirmleser zu
+  /// einer Kachel im Browser sagt (#537).
+  final String? beschreibung;
+  final String? stadt;
+
   /// Aus einer vollen Zeile – für die Bildschirme, die ohnehin schon
   /// `AssetData` in der Hand halten (Alben, Suche, Personen und die
   /// anderen). Sie gewinnen nichts, verlieren aber auch nichts: Die
@@ -172,6 +181,8 @@ class Rasterzeile {
         a.developedRelativePath ??
         a.trimmedRelativePath ??
         a.previewRelativePath,
+    beschreibung: a.description,
+    stadt: a.locationCity,
   );
 
   /// Aus einer rohen Abfragezeile – der Weg, um dessentwillen es diese
@@ -214,6 +225,8 @@ class Rasterzeile {
     isLocked: r.read<int>('is_locked') != 0,
     dateiformat: r.readNullable<String>('dateiformat'),
     fassung: r.readNullable<String>('fassung'),
+    beschreibung: r.readNullable<String>('description'),
+    stadt: r.readNullable<String>('location_city'),
   );
 
   /// Das Format-Kürzel für die Kachel – dieselbe Rechnung wie für eine

@@ -45,6 +45,10 @@ Map<String, Object?> zeileAlsJson(Rasterzeile r) => {
   if (r.kuerzel.isNotEmpty) 'format': r.kuerzel,
   'miniatur': r.thumbnailRelativePath != null,
   'stand': bildstand(r),
+  // Für den Namen der Kachel, den ein Bildschirmleser sagt (#537). Der Ort
+  // in Worten fällt ohne Ortsfreigabe mit `zeileOhneOrt` weg.
+  if (r.beschreibung?.trim() case final b? when b.isNotEmpty) 'beschreibung': b,
+  if (r.stadt?.trim() case final s? when s.isNotEmpty) 'stadt': s,
 };
 
 /// Ein kurzes Merkmal dafür, welche Dateien Miniatur, Ansicht und volle
