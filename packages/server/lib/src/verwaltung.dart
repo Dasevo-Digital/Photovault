@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:kern/services/vault_crypto.dart' show PassphraseFalsch;
 import 'package:path/path.dart' as p;
 import 'package:qr/qr.dart';
 
@@ -11,6 +12,8 @@ import 'konten/passwort.dart';
 import 'konten/serverdatenbank.dart';
 import 'konten/totp.dart';
 import 'konten/tresorschluessel.dart';
+import 'laufsperre.dart';
+import 'serverdaten_sicherung.dart';
 import 'sicherungsdoppel.dart';
 
 /// Die Unterbefehle von `konto`, wie sie [hilfe] nennt.
@@ -25,6 +28,9 @@ const _befehle = {
   'oidc-loesen',
   'sicherungsdoppel',
 };
+
+/// Die Unterbefehle von `sicherung`.
+const _sicherungsbefehle = {'liste', 'zurueckspielen'};
 
 const hilfe = '''
 Photo Vault Server
@@ -43,8 +49,17 @@ Photo Vault Server
                                                   Telefons zeigen bzw. in den
                                                   Papierkorb legen (Server
                                                   vorher anhalten)
+  photo_vault_server sicherung liste [--von=ORDNER]
+                                                  Stände der Serverdaten (Konten,
+                                                  Geräte, Schlüssel) in der
+                                                  Sicherung
+  photo_vault_server sicherung zurueckspielen [STAND] [--von=ORDNER] [--ausfuehren]
+                                                  einen Stand mit der Passphrase
+                                                  prüfen bzw. zurückspielen
+                                                  (Server vorher anhalten)
 
-Die Einstellungen kommen wie beim Server aus der Umgebung (PV_DATEN …).
+Die Einstellungen kommen wie beim Server aus der Umgebung (PV_DATEN …,
+die Sicherung aus PV_SICHERUNG, sonst --von).
 Unter Docker: docker exec -it CONTAINER photo_vault_server konto …
 ''';
 
@@ -55,6 +70,12 @@ Unter Docker: docker exec -it CONTAINER photo_vault_server konto …
 /// Konto entstehen muss, bevor sich jemand anmelden kann – und wer auf der
 /// Maschine einen Befehl ausführen darf, darf ohnehin alles.
 Future<int> verwalte(List<String> argumente, Einstellungen e) async {
+  // Vor dem Öffnen der Serverdatenbank: Das Zurückspielen tauscht sie aus.
+  if (argumente.length >= 2 &&
+      argumente.first == 'sicherung' &&
+      _sicherungsbefehle.contains(argumente[1])) {
+    return _sicherung(argumente[1], argumente.skip(2).toList(), e);
+  }
   // Ein unbekannter Unterbefehl bekommt die Hilfe, bevor ein Konto gesucht
   // wird: „konto loeschen x“ meldete sonst, das Konto gebe es nicht.
   if (argumente.isEmpty ||
@@ -278,6 +299,115 @@ bool _taugt(String p) {
   } on ArgumentError catch (f) {
     stderr.writeln(f.message);
     return false;
+  }
+}
+
+/// `sicherung liste` und `sicherung zurueckspielen` (#533).
+Future<int> _sicherung(
+  String befehl,
+  List<String> rest,
+  Einstellungen e,
+) async {
+  String? von;
+  for (final a in rest) {
+    if (a.startsWith('--von=')) von = a.substring('--von='.length);
+  }
+  final quelle = von != null ? Directory(p.absolute(von)) : e.sicherung;
+  if (quelle == null) {
+    stderr.writeln(
+      'Wo liegt die Sicherung? PV_SICHERUNG setzen oder --von=ORDNER angeben.',
+    );
+    return 64;
+  }
+  final ordner = Serverdatensicherung.finde(quelle);
+  if (ordner == null) {
+    stderr.writeln(
+      'In ${quelle.path} liegen keine Serverdaten '
+      '(Ordner ${Serverdatensicherung.ordnerName}).',
+    );
+    return 1;
+  }
+  if (befehl == 'liste') {
+    final alle = await Serverdatensicherung.generationen(ordner);
+    if (alle.isEmpty) stdout.writeln('Noch kein vollständiger Stand.');
+    for (final g in alle) {
+      stdout.writeln(
+        '${g.name}  ${_zeit(g.angelegt)}  ${g.konten} Konten  '
+        'Schema ${g.schema}',
+      );
+    }
+    return 0;
+  }
+  final ausfuehren = rest.contains('--ausfuehren');
+  if (ausfuehren && await Laufsperre.gehalten(e.daten)) {
+    stderr.writeln(
+      'Ein Server nutzt ${e.daten.path} noch – erst anhalten. (Kennt das '
+      'Dateisystem keine Dateisperren, steht das hier immer.)',
+    );
+    return 1;
+  }
+  final stand = rest.where((a) => !a.startsWith('--')).firstOrNull;
+  final passphrase = _passphrase();
+  if (passphrase == null || passphrase.isEmpty) return 1;
+  try {
+    final r = await Serverdatensicherung.zurueckspielen(
+      ordner: ordner,
+      passphrase: passphrase,
+      daten: e.daten,
+      jetzt: DateTime.now(),
+      generation: stand,
+      ausfuehren: ausfuehren,
+    );
+    final g = r.generation;
+    stdout.writeln(
+      'Stand ${g.name} vom ${_zeit(g.angelegt)}: ${g.konten} Konten, '
+      'Schema ${g.schema} – geprüft, entschlüsselt einwandfrei.',
+    );
+    if (!ausfuehren) {
+      stdout.writeln(
+        'Nichts geändert. Zum Zurückspielen den Server anhalten und mit '
+        '--ausfuehren wiederholen.',
+      );
+      return 0;
+    }
+    stdout.writeln('server.sqlite und server.schluessel zurückgespielt.');
+    if (r.vorher != null) {
+      stdout.writeln('Der bisherige Stand liegt in ${r.vorher!.path}.');
+    }
+    if (r.aussensicherungNeu) {
+      stdout.writeln(
+        'Die Sicherung ausser Haus war mit dem bisherigen Schlüssel '
+        'eingerichtet und muss neu eingerichtet werden.',
+      );
+    }
+    stdout.writeln(
+      'Die Bibliotheken kommen über die App zurück (siehe README, '
+      '„Sicherung aufs NAS“).',
+    );
+    return 0;
+  } on PassphraseFalsch {
+    stderr.writeln('Die Passphrase passt nicht.');
+    return 1;
+  } on ArgumentError catch (f) {
+    stderr.writeln(f.message);
+    return 1;
+  } on StateError catch (f) {
+    stderr.writeln(f.message);
+    return 1;
+  }
+}
+
+/// Fragt nach der Passphrase der Sicherung, ohne sie anzuzeigen. Ohne
+/// Terminal gilt die erste Zeile der Eingabe.
+String? _passphrase() {
+  if (!stdin.hasTerminal) return stdin.readLineSync(encoding: utf8);
+  stdout.write('Passphrase der Sicherung: ');
+  stdin.echoMode = false;
+  try {
+    return stdin.readLineSync(encoding: utf8);
+  } finally {
+    stdin.echoMode = true;
+    stdout.writeln();
   }
 }
 

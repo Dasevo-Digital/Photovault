@@ -13,11 +13,13 @@ import 'package:kern/services/backup_service.dart';
 import 'package:kern/services/storage_paths.dart';
 import 'package:kern/services/vault_crypto.dart';
 import 'package:path/path.dart' as p;
+import 'package:sqlite3/sqlite3.dart' show Database;
 
 import 'bibliotheken.dart';
 import 'fotokammer.dart';
 import 'konten/kontodienst.dart';
 import 'konten/tresorschluessel.dart';
+import 'serverdaten_sicherung.dart';
 
 /// Wie die Sicherung steht – für die Apps.
 enum Sicherungsstufe {
@@ -56,6 +58,10 @@ enum Sicherungsstufe {
 /// öffnen. Damit der Server nachts ohne Passphrase sichern kann, liegt er
 /// zusätzlich mit dem Schlüssel des Servers verschlüsselt im Datenordner,
 /// wie die TOTP-Geheimnisse.
+///
+/// **Serverdaten (#533):** Mit [serverdatenbank] und [tresorDatei] sichert
+/// jeder Lauf auch `server.sqlite` und `server.schluessel`, siehe
+/// [Serverdatensicherung].
 class Serversicherung {
   Serversicherung({
     required this.daten,
@@ -65,6 +71,8 @@ class Serversicherung {
     required this.bibliotheken,
     this.um = (stunde: 3, minute: 30),
     this.nachDemLauf,
+    this.serverdatenbank,
+    this.tresorDatei,
     DateTime Function()? uhr,
     BackupService Function(AppDatabase db, StoragePaths pfade)? dienst,
   }) : _uhr = uhr ?? DateTime.now,
@@ -84,6 +92,11 @@ class Serversicherung {
   /// Wenn ein Lauf durch ist, auch ein gescheiterter: Was am Ziel liegt, ist
   /// in jedem Fall einwandfrei, nur vielleicht nicht vollständig.
   final Future<void> Function()? nachDemLauf;
+
+  /// Die Serverdatenbank und die Datei des Serverschlüssels; ohne sie
+  /// sichert der Lauf nur die Bibliotheken.
+  final Database? serverdatenbank;
+  final File? tresorDatei;
   final DateTime Function() _uhr;
 
   /// Wer eine Bibliothek sichert – in Tests ersetzbar.
@@ -241,7 +254,8 @@ class Serversicherung {
     if (ziel == null || !eingerichtet) return;
     final beginn = _uhr();
     final ergebnis = <Map<String, Object?>>[];
-    String? fehler, hinweis;
+    String? fehler, hinweis, serverFehler;
+    Map<String, Object?>? serverdaten;
     try {
       if (!_markeDa) {
         throw StateError(
@@ -258,6 +272,30 @@ class Serversicherung {
         nonce: base64.decode('${s['nonce']}'),
         wrapped: base64.decode('${s['wrapped']}'),
       );
+      // Zuerst, weil schnell: Ohne die Konten nützen die Bibliotheken nach
+      // einem Verlust des Datenordners nur halb.
+      final sdb = serverdatenbank, td = tresorDatei;
+      if (sdb != null && td != null) {
+        try {
+          final g = await Serverdatensicherung.sichere(
+            datenbank: sdb,
+            tresorDatei: td,
+            ziel: ziel!,
+            schluessel: schluessel,
+            verpackt: verpackt,
+            zwischen: Directory(p.join(daten.path, 'tmp')),
+            jetzt: _uhr(),
+          );
+          serverdaten = {
+            'stand': g.name,
+            'konten': g.konten,
+            'schema': g.schema,
+          };
+        } catch (e) {
+          protokoll('Sicherung der Serverdaten gescheitert: $e');
+          serverFehler = 'Serverdaten nicht gesichert: $e';
+        }
+      }
       // Jedes Konto für sich (#404): Ein Ziel, das sich für ein Konto nicht
       // beschreiben lässt, oder eine Bibliothek, die sich nicht öffnen
       // lässt, hielt vorher die übrigen Konten auf – der Lauf brach beim
@@ -346,6 +384,9 @@ class Serversicherung {
         }
       }
       if (kontofehler.isNotEmpty) fehler = kontofehler.join('; ');
+      if (serverFehler != null) {
+        fehler = fehler == null ? serverFehler : '$fehler; $serverFehler';
+      }
     } on StateError catch (e) {
       // Der Satz selbst, ohne „Bad state:“ davor – die Weboberfläche zeigt
       // ihn so, wie er hier steht.
@@ -366,6 +407,7 @@ class Serversicherung {
       // Code, die Apps und die Weboberfläche sagen es in ihrer Sprache.
       'hinweis': ?hinweis,
       'konten': ergebnis,
+      'serverdaten': ?serverdaten,
       'letzterErfolg': fehler == null
           ? ende.toUtc().toIso8601String()
           : vorher['letzterErfolg'],

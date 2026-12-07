@@ -557,7 +557,7 @@ class Aussensicherung {
 
   static final _generation = RegExp(
     r'^(.*/generations/[^/]+)/(?:library\.sqlite\.enc|metadata\.json|'
-    r'generation\.json)$',
+    r'generation\.json|server\.sqlite\.enc|server\.schluessel\.enc)$',
   );
 
   /// Nur Generationen, die daheim fehlen, und nur, wenn es daheim welche

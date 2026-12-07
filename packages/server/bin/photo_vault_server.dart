@@ -37,6 +37,8 @@ Future<void> main(List<String> argumente) async {
   // und Ton gehen über die Werkzeuge (ffmpeg, libheif, LibRaw).
   Bildwerkzeuge.standard = const WerkzeugBildwerkzeuge();
 
+  // Zeigt der Kommandozeile, dass hier ein Server läuft (#533).
+  final laufsperre = await Laufsperre.nimm(e.daten);
   final sdb = Serverdatenbank.oeffne(e.serverdatenbank);
   final tresor = Tresorschluessel.ladeOderLegeAn(e.tresorschluessel);
   final konten = Kontodienst(sdb, tresor, totpPflicht: e.totpPflicht);
@@ -98,6 +100,8 @@ Future<void> main(List<String> argumente) async {
     bibliotheken: bibliotheken,
     um: e.sicherungUm,
     nachDemLauf: aussensicherung.jetzt,
+    serverdatenbank: sdb.db,
+    tresorDatei: e.tresorschluessel,
   )..starte();
   final papierkorb = Papierkorbablauf(
     konten: konten,
@@ -206,6 +210,7 @@ Future<void> main(List<String> argumente) async {
   karte?.schliesse();
   sdb.schliesse();
   onnx?.beende();
+  await laufsperre?.gibFrei();
   exit(0);
 }
 

@@ -36,4 +36,23 @@ void main() {
     expect(await verwalte(['konto', 'entsperren'], e), 64);
     expect(await verwalte(['konto', 'liste'], e), 0);
   });
+
+  test('sicherung …: ohne Ziel ein falscher Aufruf, ohne Serverdaten 1, '
+      'und die Serverdatenbank bleibt unberührt (#533)', () async {
+    expect(await verwalte(['sicherung'], e), 64);
+    expect(await verwalte(['sicherung', 'liste'], e), 64);
+    final leer = Directory('${ordner.path}/leer')..createSync();
+    expect(await verwalte(['sicherung', 'liste', '--von=${leer.path}'], e), 1);
+    expect(
+      await verwalte([
+        'sicherung',
+        'zurueckspielen',
+        '--von=${leer.path}',
+        '--ausfuehren',
+      ], e),
+      1,
+    );
+    // Das Zurückspielen tauscht sie aus – angelegt wird sie dafür nicht.
+    expect(e.serverdatenbank.existsSync(), isFalse);
+  });
 }

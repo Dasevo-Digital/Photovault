@@ -64,6 +64,8 @@ In `PV_DATEN` liegen `server.sqlite` (Konten und Geräte),
 den Besitzer lesbar), `bibliotheken/<Konto>/` und `eingang/<Konto>/`.
 Gesichert gehört der ganze Ordner; nur `kartenkacheln/`, der
 Zwischenspeicher der Karten (höchstens 1 GB, siehe unten), darf fehlen.
+Die nächtliche Sicherung (siehe „Sicherung aufs NAS“) nimmt
+`server.sqlite` und `server.schluessel` seit 3.81 mit.
 Fehlt der Schlüssel, legt der Server einen neuen an. Fotos, Konten und
 Passwörter bleiben; nicht mehr lesbar sind dann die TOTP-Einrichtungen
 (`konto totp-zuruecksetzen`, die Wiederherstellungscodes gelten weiter),
@@ -157,6 +159,8 @@ photo_vault_server konto geraete NAME
 photo_vault_server konto abmelden NAME (GERÄT | --alle)
 photo_vault_server konto oidc-loesen NAME
 photo_vault_server konto sicherungsdoppel NAME [--seit=JJJJ-MM-TT] [--ausfuehren]
+photo_vault_server sicherung liste [--von=ORDNER]
+photo_vault_server sicherung zurueckspielen [STAND] [--von=ORDNER] [--ausfuehren]
 ```
 
 `konto anlegen` fragt das Passwort (mindestens 12 Zeichen), zeigt einen
@@ -669,11 +673,53 @@ zusätzlich mit `server.schluessel` verschlüsselt im Datenordner. Den Stand
 sehen Verwalter in der App; ein gescheiterter Lauf, eine fehlende
 Kennmarke oder 36 Stunden ohne Erfolg erscheinen als Warnung.
 
+**Serverdaten:** Jeder Lauf sichert auch die Konten, Geräte, Freigaben
+und Passkeys (`server.sqlite`) und `server.schluessel`, ohne den die
+TOTP-Einrichtungen und Freigabe-Links nicht lesbar sind. Sie liegen in
+`PhotoVault-Server/` neben den Ordnern der Konten, verschlüsselt mit dem
+Schlüssel der Sicherung; zum Öffnen genügt die Passphrase. Die Datenbank
+wird mit `VACUUM INTO` kopiert, also vollständig, auch während der Server
+schreibt. Jede Kopie wird vor dem Ablegen geprüft (`quick_check`, danach
+vollständig entschlüsselt und mit der Prüfsumme verglichen). Es bleiben
+sieben Stände.
+
 **Wiederherstellen:** In der Desktop-App eine neue, leere Bibliothek
 öffnen, unter Einstellungen → Sicherung „Wiederherstellen“ den Ordner
 `<Konto>_<Kennung>/PhotoVault-AutoBackup` auf dem NAS wählen und die
 Passphrase eingeben. Soll die Bibliothek wieder auf den Server, danach
 „Diese Bibliothek auf den Server umziehen“.
+
+Ist der Datenordner des Servers verloren, kommen zuerst die Serverdaten
+zurück, dann melden sich alle mit ihren bisherigen Passwörtern, Passkeys
+und TOTP-Codes an:
+
+```sh
+photo_vault_server sicherung liste                 # die Stände, der jüngste zuerst
+photo_vault_server sicherung zurueckspielen        # nur prüfen (fragt die Passphrase)
+photo_vault_server sicherung zurueckspielen --ausfuehren   # Server vorher anhalten
+```
+
+Ohne `--ausfuehren` prüft der Befehl den jüngsten Stand (oder den
+genannten) vollständig und ändert nichts. Mit `--ausfuehren` legt er
+`server.sqlite`, `server.schluessel` und `sicherung-schluessel.json` nach
+`vor-wiederherstellung-<Zeit>/` im Datenordner und spielt den Stand
+zurück; die nächtliche Sicherung läuft danach ohne neues Einrichten
+weiter. Ein Server, der den Datenordner noch nutzt, wird erkannt (über
+eine Dateisperre auf `server.lauf`), dann geschieht nichts. Die Sicherung
+kommt aus `PV_SICHERUNG` oder mit `--von=ORDNER` von woanders, etwa aus
+einem Download vom Speicher ausser Haus. Unter Docker den Container
+anhalten und den Befehl in einem eigenen ausführen, mit demselben Volume
+und dem Ziel der Sicherung:
+
+```sh
+docker stop photo-vault
+docker run --rm -it -v photo-vault-daten:/daten -v /mnt/sicherung:/sicherung \
+  -e PV_SICHERUNG=/sicherung photo-vault-server sicherung zurueckspielen --ausfuehren
+docker start photo-vault
+```
+
+War der Schlüssel ein anderer, muss die Sicherung ausser Haus neu
+eingerichtet werden; der Befehl sagt es dann.
 
 **Ausser Haus:** Ein Brand oder Einbruch trifft Server und NAS zugleich.
 Darum kann der Server die fertige Sicherung zusätzlich zu einem Speicher
@@ -695,7 +741,9 @@ Datenordner, in `aussensicherung.json`.
 
 Zum Wiederherstellen genügen der Speicher und die Passphrase: den Ordner
 `<Konto>_<Kennung>/PhotoVault-AutoBackup` mit einem beliebigen Werkzeug
-herunterladen (rclone, Cyberduck) und in der App wie oben öffnen.
+herunterladen (rclone, Cyberduck) und in der App wie oben öffnen, die
+Serverdaten aus `PhotoVault-Server/` mit
+`sicherung zurueckspielen --von=ORDNER`.
 
 **Mit systemd** braucht das Ziel ein `ReadWritePaths=` (die Einheit
 schützt das Dateisystem sonst gegen Schreiben):

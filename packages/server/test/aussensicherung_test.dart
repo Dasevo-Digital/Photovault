@@ -649,6 +649,42 @@ void main() {
       expect((await aussen.stand())['geloescht'], 3);
     });
 
+    test('alte Stände der Serverdaten gehen drüben auch (#533)', () async {
+      final schluessel = File('${ordner.path}/daten/server.schluessel')
+        ..writeAsBytesSync(List.filled(32, 9));
+      final mit = Serversicherung(
+        daten: Directory('${ordner.path}/daten'),
+        ziel: nas,
+        tresor: tresor,
+        konten: konten,
+        bibliotheken: bibliotheken,
+        serverdatenbank: sdb.db,
+        tresorDatei: schluessel,
+      );
+      await mit.jetzt();
+      await mit.jetzt();
+      final ordnerDerStaende = Directory(
+        '${nas.path}/${Serverdatensicherung.ordnerName}/generations',
+      );
+      final staende = ordnerDerStaende.listSync().whereType<Directory>();
+      expect(staende, hasLength(2));
+      await aussen.jetzt();
+      final erster = staende.first.path.split('/').last;
+      bool drueben(String name) =>
+          s3.dateien.keys.any((k) => k.contains('/generations/$name/'));
+      expect(drueben(erster), isTrue);
+      expect(
+        s3.dateien.keys.where(
+          (k) => k.endsWith('/${Serverdatensicherung.ordnerName}/vault.key'),
+        ),
+        hasLength(1),
+      );
+      staende.first.deleteSync(recursive: true);
+      await aussen.jetzt();
+      expect(drueben(erster), isFalse);
+      expect(drueben(staende.last.path.split('/').last), isTrue);
+    });
+
     test('aus der Kammer entfernte Kopien gehen auch drüben', () async {
       final b = '${Serversicherung.ordnerFuer(erika)}/PhotoVault-AutoBackup';
       final kopie = File('${nas.path}/$b/fotokammer/k1/datei.enc')
