@@ -2786,12 +2786,74 @@ class _Api {
 
   /// `miniatur`, `vorschau`, `ansicht`, `voll` oder `original` – mit
   /// Teilabruf (`Range`), damit sich ein Video abspielen lässt, ohne es
-  /// ganz zu laden.
+  /// ganz zu laden. Dazu `ohneort`, das Original eines Fotos ohne Ort
+  /// ([_originalOhneOrt]).
   Future<Response> datei(Request anfrage, String id, String art) async {
     final bereich = await _bereich(anfrage);
     final a = await bereich.bibliothek.db.assetById(id);
     if (a == null || a.isLocked) return Response.notFound(null);
+    if (art == 'ohneort') {
+      return _originalOhneOrt(anfrage, bereich.bibliothek, a);
+    }
     return dateiAus(anfrage, bereich, a, art);
+  }
+
+  /// Das eigene Original ohne Ort (#542): `GET /api/v1/aufnahmen/<id>/ohneort`
+  /// – für das Teilen am Telefon, wenn das Foto in einer Privatzone liegt.
+  /// Ob es das tut, entscheidet das Telefon mit seiner Kopie (der Kern,
+  /// `inPrivatzone`); hier geht es immer ohne Ort hinaus.
+  ///
+  /// - Ein JPEG verliert nur GPS, XMP, IPTC und angehängte Bilder
+  ///   ([jpegOhneOrt]); Bild, Drehung, Farbprofil, Aufnahmezeit und Kamera
+  ///   bleiben Bit für Bit. Es ist dieselbe aufgehobene Fassung, die ein
+  ///   Konto ohne Ortsfreigabe bekommt ([OhneOrtFassungen]).
+  /// - GIF und BMP tragen kein EXIF und gehen, wie sie sind.
+  /// - Alles andere (HEIC, RAW, PNG …) und ein JPEG, das sich nicht lesen
+  ///   lässt, kommt wie `jpeg` als JPEG mit Aufnahmezeit und Kamera – wie
+  ///   beim Export aus einer Privatzone am Rechner.
+  /// - Ein Video nicht (404): Ohne Ort gäbe es das nur neu gerechnet; das
+  ///   Telefon lässt es aus wie der Rechner.
+  ///
+  /// **Eine eigene Art, kein Schalter an `original`.** Ein Server von vor
+  /// dieser Fassung kennt die Art nicht und sagt 404. Einen Schalter
+  /// überginge er und gäbe das Original samt Ort hinaus.
+  Future<Response> _originalOhneOrt(
+    Request anfrage,
+    Bibliothek b,
+    AssetData a,
+  ) async {
+    if (a.type != 'IMAGE') return Response.notFound(null);
+    final datei = b.pfade.absolute(a.relativePath);
+    if (!p.isWithin(b.pfade.root.path, datei.path) || !await datei.exists()) {
+      return Response.notFound(null);
+    }
+    final art = await _bildkopf(datei);
+    if (art == _Bildkopf.ohneAngaben) return dateiAntwort(anfrage, datei);
+    if (art == _Bildkopf.jpeg) {
+      final fertig = await ohneOrtFassungen.bereit(
+        OhneOrtFassungen.ordnerIn(b.ordner),
+        a.id,
+        datei,
+      );
+      if (fertig != null) return dateiAntwort(anfrage, fertig);
+      // Kein lesbares JPEG: gewandelt wie alles andere.
+    }
+    return _alsJpeg(anfrage, b, a);
+  }
+
+  /// Was am Anfang von [datei] steht – so weit es für „ohne Ort“ zählt.
+  static Future<_Bildkopf> _bildkopf(File datei) async {
+    final kopf = await datei
+        .openRead(0, 4)
+        .fold(<int>[], (alle, teil) => alle..addAll(teil));
+    bool beginnt(List<int> vorne) =>
+        kopf.length >= vorne.length &&
+        Iterable.generate(vorne.length).every((i) => kopf[i] == vorne[i]);
+    if (beginnt(const [0x47, 0x49, 0x46, 0x38]) ||
+        beginnt(const [0x42, 0x4D])) {
+      return _Bildkopf.ohneAngaben;
+    }
+    return beginnt(const [0xFF, 0xD8]) ? _Bildkopf.jpeg : _Bildkopf.anderes;
   }
 
   /// Die Auslieferung zu [datei] für eine schon gefundene Aufnahme – auch
@@ -2880,17 +2942,9 @@ class _Api {
     AssetData a,
     File datei,
   ) async {
-    final kopf = await datei
-        .openRead(0, 4)
-        .fold(<int>[], (alle, teil) => alle..addAll(teil));
-    bool beginnt(List<int> vorne) =>
-        kopf.length >= vorne.length &&
-        Iterable.generate(vorne.length).every((i) => kopf[i] == vorne[i]);
-    if (beginnt(const [0x47, 0x49, 0x46, 0x38]) ||
-        beginnt(const [0x42, 0x4D])) {
-      return dateiAntwort(anfrage, datei);
-    }
-    if (beginnt(const [0xFF, 0xD8])) {
+    final art = await _bildkopf(datei);
+    if (art == _Bildkopf.ohneAngaben) return dateiAntwort(anfrage, datei);
+    if (art == _Bildkopf.jpeg) {
       final fertig = await ohneOrtFassungen.bereit(
         OhneOrtFassungen.ordnerIn(b.ordner),
         a.id,
@@ -3287,3 +3341,8 @@ class _Lesezeichen {
     return _Lesezeichen(zeit, text.substring(i + 1));
   }
 }
+
+/// Was eine Bilddatei am Anfang trägt, für die Auslieferung ohne Ort: ein
+/// JPEG (der Ort lässt sich herausschneiden), ein Format ohne EXIF (GIF,
+/// BMP – es geht, wie es ist) oder etwas anderes (es wird gewandelt).
+enum _Bildkopf { jpeg, ohneAngaben, anderes }
