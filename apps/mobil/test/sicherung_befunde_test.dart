@@ -238,11 +238,17 @@ void main() {
     late Serververbindung verbindung;
 
     setUp(() {
-      // Ohne Server: Jede Anfrage scheitert wie ohne Netz.
+      // Ein Server, der nur sagt, dass er die Frage nach dem Speicher
+      // nicht kennt (#531) – jede andere Anfrage scheitert wie ohne Netz.
       verbindung = Serververbindung(
         Uri.parse('http://localhost:1/'),
         'pv1_test',
-        client: MockClient((_) async => throw http.ClientException('weg')),
+        client: MockClient((r) async {
+          if (r.url.path.endsWith('/api/v1/speicher')) {
+            return http.Response('', 404);
+          }
+          throw http.ClientException('weg');
+        }),
       );
       ordner = Directory.systemTemp.createTempSync('pv_bereit_');
       stand = Sicherungsstand.oeffne(ordner)

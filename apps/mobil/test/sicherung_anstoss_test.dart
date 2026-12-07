@@ -6,6 +6,8 @@ import 'package:photo_vault_mobil/sicherung/dienst.dart';
 import 'package:photo_vault_mobil/sicherung/kamerarolle.dart';
 import 'package:photo_vault_mobil/sicherung/stand.dart';
 
+import 'hilfen/attrappe.dart';
+
 /// Eine Kamerarolle, deren erste Abfrage wartet, bis der Test sie freigibt –
 /// so lässt sich ein Anstoss mitten in einen Lauf legen.
 class _Rolle implements Kamerarolle {
@@ -128,9 +130,11 @@ void main() {
     }
     stand.schliesse();
     final rolle = _Merkrolle(['abgelehnt', 'pausiert'], zeit);
+    // Ein Server, der antwortet: Ohne ihn hört der Lauf seit #531 auf,
+    // bevor er etwas bereitstellt.
     final d = Sicherungsdienst(
       ordner: ordner,
-      server: Uri.parse('http://localhost:1/'),
+      server: await starteAttrappe(),
       token: 'pv1_test',
       rolle: (_) => rolle,
       netz: (_) async => true,

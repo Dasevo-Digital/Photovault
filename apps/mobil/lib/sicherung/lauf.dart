@@ -4,6 +4,7 @@ import 'dart:isolate';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:kern/abgleich/speicher.dart';
 import 'package:kern/abgleich/tus.dart';
 import 'package:kern/abgleich/verbindung.dart';
 
@@ -21,6 +22,18 @@ import 'stand.dart';
 /// Ein abgebrochener Upload geht beim nächsten Lauf an der Stelle weiter,
 /// die der Server hat (der Ort steht im [Sicherungsstand]). Ohne Netz endet
 /// der Lauf; das ist kein Fehler des Eintrags.
+///
+/// **Ist der Server voll oder gerade nicht bereit, hört der Lauf auf
+/// (#531).** Vorher galt jede Antwort ausser 415 als Fehlschlag der
+/// einen Datei: Mit 507 (Speicher voll), 429 oder 502–504 stellte der Lauf
+/// so die ganze Kamerarolle bereit – unter iOS samt Downloads aus iCloud –,
+/// rechnete alle Prüfsummen, zählte bei jedem Foto einen Fehlschlag (nach
+/// dreien zwölf Stunden Pause) und meldete der Sofortsicherung trotzdem
+/// „geschafft“; die verwarf darauf ihre Warteschlange. Jetzt fragt der Lauf vor dem ersten Bereitstellen
+/// nach dem Speicher des Servers, wiederholt 429 und 502–504 wie
+/// `ladeBeharrlich` am Rechner (mit `Retry-After`) und hört danach auf,
+/// ohne einem Eintrag etwas anzulasten. Warum, steht im [Laufbericht]
+/// ([Laufabbruch]).
 class Sicherungslauf {
   Sicherungslauf({
     required this.rolle,
@@ -34,6 +47,8 @@ class Sicherungslauf {
     this.bereitstellFrist = const Duration(minutes: 10),
     this.stillstand = const Duration(minutes: 30),
     @visibleForTesting this.pruefTakt = const Duration(seconds: 1),
+    @visibleForTesting this.wiederholung = TusHochladen.wiederholungsabstaende,
+    this.laengstesWarten = const Duration(minutes: 2),
   });
 
   final Kamerarolle rolle;
@@ -75,6 +90,15 @@ class Sicherungslauf {
   /// soll.
   final Duration pruefTakt;
 
+  /// Wie lange vor dem ersten, zweiten … neuen Versuch gewartet wird, wenn
+  /// der Server gerade nicht kann (429, 502–504) – wie `ladeBeharrlich`
+  /// am Rechner. Danach hört der Lauf auf ([Laufabbruch.serverWeg]).
+  final List<Duration> wiederholung;
+
+  /// Verlangt der Server mit `Retry-After` länger als das, wartet der Lauf
+  /// nicht, sondern hört auf; der nächste Lauf versucht es wieder.
+  final Duration laengstesWarten;
+
   /// Wann es zuletzt voranging (siehe [stillstand]).
   DateTime _voran = DateTime.now();
   void _geht() => _voran = DateTime.now();
@@ -100,9 +124,10 @@ class Sicherungslauf {
       }
     });
     bool halt() => verloren || (abbrechen?.call() ?? false);
-    var hochgeladen = 0, vorhanden = 0, fehlgeschlagen = 0;
+    var hochgeladen = 0, vorhanden = 0, fehlgeschlagen = 0, abgelehnt = 0;
     var gesamt = 0, sicher = 0;
     var vollstaendig = false;
+    Laufabbruch? abbruch;
     var offen = <Rolleneintrag>[];
     void melde({String? datei, int? bytes, int? von}) => meldung?.call(
       Fortschritt(
@@ -124,8 +149,10 @@ class Sicherungslauf {
         final ms = x.geaendert.millisecondsSinceEpoch;
         if (bekannt.erledigt[x.id] == ms) {
           sicher++;
-        } else if (bekannt.abgelehnt[x.id] == ms ||
-            bekannt.pausiert.contains(x.id)) {
+        } else if (bekannt.abgelehnt[x.id] == ms) {
+          fehlgeschlagen++;
+          abgelehnt++;
+        } else if (bekannt.pausiert.contains(x.id)) {
           fehlgeschlagen++;
         } else {
           offen.add(x);
@@ -133,6 +160,11 @@ class Sicherungslauf {
       }
       gesamt = eintraege.length;
       melde();
+
+      // Bevor eine einzige Datei bereitsteht (#531): Ist der Server voll
+      // oder nicht zu erreichen, kostete jede weitere nur Zeit, Akku und
+      // unter iOS Downloads aus iCloud.
+      if (offen.isNotEmpty && !halt()) await _pruefeServer();
 
       var i = 0;
       while (i < offen.length) {
@@ -163,6 +195,9 @@ class Sicherungslauf {
             }
           }
           await _sichere(bereit, ergebnis, abbrechen: halt, melde: melde);
+        } finally {
+          // Auch wenn der Lauf mitten in der Gruppe endet (#531): Was bis
+          // dahin sicher ist, gehört in den Bericht.
           for (final r in ergebnis.values) {
             switch (r) {
               case _Erfolg.hochgeladen:
@@ -173,10 +208,12 @@ class Sicherungslauf {
                 sicher++;
               case _Erfolg.fehlgeschlagen:
                 fehlgeschlagen++;
+              case _Erfolg.abgelehnt:
+                fehlgeschlagen++;
+                abgelehnt++;
             }
           }
           melde();
-        } finally {
           // Nur mit der Sperre: Der Zwischenspeicher gehört allen Läufen,
           // und wer sie übernommen hat, lädt gerade aus ihm hoch.
           if (stand.sperre(wer)) await rolle.aufraeumen();
@@ -188,7 +225,13 @@ class Sicherungslauf {
     } on _SperreVerloren {
       // Ein anderer Lauf arbeitet jetzt; was offen ist, sichert er.
     } on KeineVerbindung {
-      // Ohne Netz geht es beim nächsten Lauf weiter.
+      // Ohne Netz geht es beim nächsten Lauf weiter. Ob das Telefon kein
+      // Netz hat oder nur der Server fehlt, weiss der Aufrufer.
+      abbruch = Laufabbruch.serverWeg;
+    } on _ServerVoll {
+      abbruch = Laufabbruch.serverVoll;
+    } on _ServerWeg {
+      abbruch = Laufabbruch.serverWeg;
     } finally {
       puls.cancel();
       stand.gibFrei(wer);
@@ -200,10 +243,71 @@ class Sicherungslauf {
       hochgeladen: hochgeladen,
       vorhanden: vorhanden,
       fehlgeschlagen: fehlgeschlagen,
+      abgelehnt: abgelehnt,
       vollstaendig: vollstaendig,
+      abbruch: abbruch,
     );
     stand.letzterLauf = bericht;
     return bericht;
+  }
+
+  /// Ob der Server Platz hat und antwortet (#531). Wirft [_ServerVoll] oder
+  /// [_ServerWeg]; ein Server, der die Frage nicht kennt (404) oder sonst
+  /// nicht beantwortet, wird wie bisher einfach versucht.
+  Future<void> _pruefeServer() async {
+    final Serverspeicher? s;
+    try {
+      s = await Serverspeicher.hole(verbindung);
+    } on KeineVerbindung {
+      throw const _ServerWeg();
+    } on Serverfehler catch (f) {
+      if (f.abgemeldet) rethrow;
+      if (f.status == 507) throw const _ServerVoll();
+      if (_serverWeg(f)) throw const _ServerWeg();
+      return;
+    }
+    if (s?.voll ?? false) throw const _ServerVoll();
+  }
+
+  /// Ob der Server (oder ein Proxy davor) nur gerade nicht kann: zu viele
+  /// Anfragen, nicht bereit, nicht erreichbar. Ein neuer Versuch später
+  /// hat Aussicht; der Datei ist nichts anzulasten.
+  static bool _serverWeg(Serverfehler f) =>
+      const {429, 502, 503, 504}.contains(f.status);
+
+  /// Nach [f] und dem [versuch]-ten vergeblichen Anlauf: warten und es noch
+  /// einmal versuchen – oder, wenn es nichts mehr bringt, den Lauf beenden.
+  /// 507 beendet ihn sofort. Wirft [f] selbst weiter, wenn er nicht am
+  /// Server liegt, sondern an der Datei oder am Recht.
+  Future<void> _nachServerfehler(
+    Serverfehler f,
+    int versuch,
+    bool Function()? halt,
+  ) async {
+    if (f.abgemeldet) throw f;
+    if (f.status == 507) throw const _ServerVoll();
+    if (!TusHochladen.voruebergehend(f)) throw f;
+    final warten = versuch < wiederholung.length
+        ? TusHochladen.wartezeit(f, wiederholung[versuch])
+        : null;
+    if (warten == null || warten > laengstesWarten) {
+      // 408, 425 und 500 können an der Datei liegen und treffen nur sie.
+      if (_serverWeg(f)) throw const _ServerWeg();
+      throw f;
+    }
+    await _schlafe(warten, halt);
+  }
+
+  /// Wartet [dauer], hört aber auf ([Abgebrochen]), sobald [halt] es
+  /// verlangt – eine kurze Auffrischung unter iOS hat nur Sekunden.
+  Future<void> _schlafe(Duration dauer, bool Function()? halt) async {
+    final ende = DateTime.now().add(dauer);
+    while (true) {
+      if (halt?.call() ?? false) throw const Abgebrochen();
+      final rest = ende.difference(DateTime.now());
+      if (rest <= Duration.zero) return;
+      await Future<void>.delayed(rest < pruefTakt ? rest : pruefTakt);
+    }
   }
 
   /// Verlängert die Sperre – oder hört auf, wenn ein anderer Lauf sie
@@ -294,8 +398,9 @@ class Sicherungslauf {
   }
 
   /// Sichert, was [bereit] liegt, und trägt das Ergebnis in [aus] ein.
-  /// [Abgebrochen], [KeineVerbindung] und eine abgelaufene Anmeldung
-  /// beenden den Lauf; alles andere trifft nur den einen Eintrag.
+  /// [Abgebrochen], [KeineVerbindung], eine abgelaufene Anmeldung und ein
+  /// Server, der voll oder nicht bereit ist (#531), beenden den Lauf;
+  /// alles andere trifft nur den einen Eintrag.
   Future<void> _sichere(
     Map<Rolleneintrag, List<(Rollendatei, String)>> bereit,
     Map<String, _Erfolg> aus, {
@@ -307,16 +412,20 @@ class Sicherungslauf {
     // Was der Server schon hat. Ein Server ohne diese Frage nimmt
     // Dubletten beim Import ebenfalls nicht auf; dann eben hochladen.
     var schonDa = <String, String>{};
-    try {
-      final antwort = await verbindung.schicke('api/v1/pruefsummen', {
-        'pruefsummen': {
-          for (final l in bereit.values)
-            for (final (_, s) in l) s,
-        }.toList(),
-      });
-      schonDa = (antwort['vorhanden']! as Map).cast<String, String>();
-    } on Serverfehler catch (f) {
-      if (f.status != 404) rethrow;
+    for (var versuch = 0; ; versuch++) {
+      try {
+        final antwort = await verbindung.schicke('api/v1/pruefsummen', {
+          'pruefsummen': {
+            for (final l in bereit.values)
+              for (final (_, s) in l) s,
+          }.toList(),
+        });
+        schonDa = (antwort['vorhanden']! as Map).cast<String, String>();
+        break;
+      } on Serverfehler catch (f) {
+        if (f.status == 404) break;
+        await _nachServerfehler(f, versuch, abbrechen);
+      }
     }
 
     // Der Rest geht hoch.
@@ -347,33 +456,36 @@ class Sicherungslauf {
         }
         final Map<String, String> kopf;
         try {
-          kopf = await TusHochladen(verbindung, stueck: stueck).lade(
-            f.datei,
-            'api/v1/hochladen',
-            {
-              'filename': f.name,
-              'geaendert': '${x.aufgenommen.millisecondsSinceEpoch}',
-              'sha256': summe,
-              // Ein Original aus der Kamerarolle (#516): Liegt dieselbe
-              // Aufnahme mit anderen Bytes schon da, nimmt der Server sie
-              // nicht ein zweites Mal auf und nennt die vorhandene.
-              'quelle': 'kamerarolle',
-              if (bearbeitet && original != null) 'bearbeitungVon': original,
-              // Die Aufnahme des Originals, wie der Server sie nannte –
-              // auch wenn er es an anderen Bytes erkannt hat und seine
-              // Prüfsumme deshalb nicht kennt.
-              if (bearbeitet && aufnahme != null)
-                'bearbeitungVonAufnahme': aufnahme,
-            },
-            fortsetzen: stand.ort(x.id, f.teil, summe),
-            angelegt: (ort) => stand.merkeOrt(x.id, f.teil, summe, ort),
-            abbrechen: abbrechen,
-            fortschritt: (bytes, von) {
-              // Ein grosses Video braucht länger als die Sperre gilt.
-              _geht();
-              stand.sperre(wer);
-              melde(datei: f.name, bytes: bytes, von: von);
-            },
+          kopf = await _beharrlich(
+            () => TusHochladen(verbindung, stueck: stueck).lade(
+              f.datei,
+              'api/v1/hochladen',
+              {
+                'filename': f.name,
+                'geaendert': '${x.aufgenommen.millisecondsSinceEpoch}',
+                'sha256': summe,
+                // Ein Original aus der Kamerarolle (#516): Liegt dieselbe
+                // Aufnahme mit anderen Bytes schon da, nimmt der Server sie
+                // nicht ein zweites Mal auf und nennt die vorhandene.
+                'quelle': 'kamerarolle',
+                if (bearbeitet && original != null) 'bearbeitungVon': original,
+                // Die Aufnahme des Originals, wie der Server sie nannte –
+                // auch wenn er es an anderen Bytes erkannt hat und seine
+                // Prüfsumme deshalb nicht kennt.
+                if (bearbeitet && aufnahme != null)
+                  'bearbeitungVonAufnahme': aufnahme,
+              },
+              fortsetzen: stand.ort(x.id, f.teil, summe),
+              angelegt: (ort) => stand.merkeOrt(x.id, f.teil, summe, ort),
+              abbrechen: abbrechen,
+              fortschritt: (bytes, von) {
+                // Ein grosses Video braucht länger als die Sperre gilt.
+                _geht();
+                stand.sperre(wer);
+                melde(datei: f.name, bytes: bytes, von: von);
+              },
+            ),
+            abbrechen,
           );
         } on Serverfehler catch (s) {
           if (s.abgemeldet) rethrow;
@@ -421,7 +533,7 @@ class Sicherungslauf {
             ausgang: 'abgelehnt',
             grund: abgelehnt,
           );
-          aus[x.id] = _Erfolg.fehlgeschlagen;
+          aus[x.id] = _Erfolg.abgelehnt;
         } else {
           _scheitert(x, abgelehnt, aus);
         }
@@ -440,6 +552,23 @@ class Sicherungslauf {
     }
   }
 
+  /// Ein Upload mit Wiederholung (#531): Antwortet der Server 429 oder
+  /// 502–504, geht es nach einer Pause an der Stelle weiter, die er schon
+  /// hat ([lade] holt den Ort jedes Mal frisch aus dem Stand).
+  Future<Map<String, String>> _beharrlich(
+    Future<Map<String, String>> Function() lade,
+    bool Function()? halt,
+  ) async {
+    for (var versuch = 0; ; versuch++) {
+      try {
+        return await lade();
+      } on Serverfehler catch (s) {
+        await _nachServerfehler(s, versuch, halt);
+        _halteSperre();
+      }
+    }
+  }
+
   void _scheitert(Rolleneintrag x, String grund, Map<String, _Erfolg> aus) {
     stand.fehlschlag(x.id, grund);
     aus[x.id] = _Erfolg.fehlgeschlagen;
@@ -452,7 +581,18 @@ class Sicherungslauf {
   );
 }
 
-enum _Erfolg { hochgeladen, vorhanden, fehlgeschlagen }
+enum _Erfolg { hochgeladen, vorhanden, fehlgeschlagen, abgelehnt }
+
+/// Der Server ist voll (507, oder er sagt es vorher selbst).
+class _ServerVoll implements Exception {
+  const _ServerVoll();
+}
+
+/// Der Server ist nicht zu erreichen oder nicht bereit (429, 502–504),
+/// auch nach Wiederholungen.
+class _ServerWeg implements Exception {
+  const _ServerWeg();
+}
 
 /// Ein anderer Lauf (App oder Hintergrund) arbeitet gerade.
 class Gesperrt implements Exception {

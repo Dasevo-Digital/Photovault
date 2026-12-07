@@ -278,10 +278,12 @@ class Sicherungsseite extends StatelessWidget {
         f?.sicher ?? (b == null ? null : b.gesamt - b.offen - b.fehlgeschlagen);
     final probleme = dienst.fehlgeschlagen.length + dienst.abgelehnt;
     final sprache = Localizations.localeOf(context).toLanguageTag();
-    final warte = switch (dienst.wartet) {
+    final warte = switch (dienst.wartegrund) {
       Wartegrund.wlan => t.sicherungWartetWlan,
       Wartegrund.netz => t.sicherungWartetNetz,
       Wartegrund.hintergrund => t.sicherungImHintergrund,
+      Wartegrund.serverVoll => t.sicherungServerVoll,
+      Wartegrund.server => t.sicherungServerWeg,
       null => null,
     };
     final fehler = dienst.fehler;
@@ -503,6 +505,10 @@ Future<void> jetztSichern(
       sag(t.sicherungWartetNetz);
     case Sicherungsantwort.imHintergrund:
       sag(t.sicherungImHintergrund);
+    case Sicherungsantwort.serverVoll:
+      sag(t.sicherungServerVoll);
+    case Sicherungsantwort.serverWeg:
+      sag(t.sicherungServerWeg);
     case Sicherungsantwort.laeuft:
       sag(t.sicherungLaeuft);
     case Sicherungsantwort.fehler:

@@ -316,6 +316,8 @@
   "sicherungWartetWlan": "Wartet auf WLAN",
   "sicherungWartetNetz": "Wartet auf eine Verbindung",
   "sicherungImHintergrund": "Die Sicherung läuft gerade im Hintergrund.",
+  "sicherungServerVoll": "Der Server ist voll – die Sicherung macht weiter, sobald dort wieder Platz ist.",
+  "sicherungServerWeg": "Der Server ist gerade nicht zu erreichen – die Sicherung versucht es später wieder.",
   "sicherungNochNicht": "Noch nicht gesichert",
   "sicherungStand": "{sicher} von {gesamt} gesichert",
   "@sicherungStand": {

@@ -214,7 +214,7 @@ class _ZeitleisteState extends State<Zeitleiste> {
                             // Was gerade geschieht oder worauf es wartet –
                             // sonst sah ein Tipp auf „Jetzt sichern“ aus,
                             // als täte er nichts (#204).
-                            subtitle: switch ((d.laeuft, d.wartet)) {
+                            subtitle: switch ((d.laeuft, d.wartegrund)) {
                               (true, _) => Text(
                                 switch (d.fortschritt?.datei) {
                                   final f? => t.sicherungLaedt(f),
@@ -231,6 +231,12 @@ class _ZeitleisteState extends State<Zeitleiste> {
                               ),
                               (_, Wartegrund.hintergrund) => Text(
                                 t.sicherungImHintergrund,
+                              ),
+                              (_, Wartegrund.serverVoll) => Text(
+                                t.sicherungServerVoll,
+                              ),
+                              (_, Wartegrund.server) => Text(
+                                t.sicherungServerWeg,
                               ),
                               _ => null,
                             },

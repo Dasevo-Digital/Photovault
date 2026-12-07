@@ -597,6 +597,14 @@ class AppTexteDe extends AppTexte {
       'Die Sicherung läuft gerade im Hintergrund.';
 
   @override
+  String get sicherungServerVoll =>
+      'Der Server ist voll – die Sicherung macht weiter, sobald dort wieder Platz ist.';
+
+  @override
+  String get sicherungServerWeg =>
+      'Der Server ist gerade nicht zu erreichen – die Sicherung versucht es später wieder.';
+
+  @override
   String get sicherungNochNicht => 'Noch nicht gesichert';
 
   @override

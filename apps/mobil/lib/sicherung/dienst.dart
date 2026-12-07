@@ -117,6 +117,18 @@ class Sicherungsdienst extends ChangeNotifier {
   /// Warum gerade nicht gesichert wird, obwohl etwas offen ist.
   Wartegrund? wartet;
 
+  /// [wartet] – oder, wenn die App selbst nicht wartet, warum der letzte
+  /// Lauf (auch einer im Hintergrund) am Server aufhörte (#531).
+  Wartegrund? get wartegrund =>
+      wartet ??
+      (_laeuft
+          ? null
+          : switch (_stand.letzterLauf?.abbruch) {
+              Laufabbruch.serverVoll => Wartegrund.serverVoll,
+              Laufabbruch.serverWeg => Wartegrund.server,
+              null => null,
+            });
+
   /// Der letzte Fehler, der den ganzen Lauf beendete.
   Object? fehler;
 
@@ -389,6 +401,8 @@ class Sicherungsdienst extends ChangeNotifier {
       Wartegrund.wlan => Sicherungsantwort.wartetWlan,
       Wartegrund.netz => Sicherungsantwort.wartetNetz,
       Wartegrund.hintergrund => Sicherungsantwort.imHintergrund,
+      Wartegrund.serverVoll => Sicherungsantwort.serverVoll,
+      Wartegrund.server => Sicherungsantwort.serverWeg,
       null when fehler != null => Sicherungsantwort.fehler,
       // Kein neuer Bericht: Es lief schon einer, der den Tipp mitnimmt.
       null when _stand.letzterLauf?.ende == vorher => Sicherungsantwort.laeuft,
@@ -480,8 +494,18 @@ class Sicherungsdienst extends ChangeNotifier {
             abbrechen: () => _abbruch || _beendet || netzWeg,
             meldung: _melde,
           );
-      if (bericht.vollstaendig) unawaited(meldeGeschafft(beginn));
-      if (netzWeg) wartet = e.nurWlan ? Wartegrund.wlan : Wartegrund.netz;
+      // Nur wenn wirklich nichts mehr fehlt (#531): Die Sofortsicherung
+      // schickt danach nichts mehr, was vor [beginn] entstand.
+      if (bericht.geschafft) unawaited(meldeGeschafft(beginn));
+      wartet = switch (bericht.abbruch) {
+        _ when netzWeg => e.nurWlan ? Wartegrund.wlan : Wartegrund.netz,
+        Laufabbruch.serverVoll => Wartegrund.serverVoll,
+        // Fehlt das Netz des Telefons, liegt es nicht am Server.
+        Laufabbruch.serverWeg when !await _netzPasst(netz) =>
+          e.nurWlan ? Wartegrund.wlan : Wartegrund.netz,
+        Laufabbruch.serverWeg => Wartegrund.server,
+        null => null,
+      };
     } on Gesperrt {
       wartet = Wartegrund.hintergrund;
       // Der Lauf im Hintergrund kennt nur die Fotos von seinem Beginn;
@@ -502,7 +526,11 @@ class Sicherungsdienst extends ChangeNotifier {
       } else {
         notifyListeners();
         unawaited(zaehleUngesicherte());
-        if (_nochmal && wartet != Wartegrund.hintergrund) {
+        // Wartet der Server, bringt ein Lauf gleich danach nichts.
+        if (_nochmal &&
+            wartet != Wartegrund.hintergrund &&
+            wartet != Wartegrund.serverVoll &&
+            wartet != Wartegrund.server) {
           _nochmal = false;
           unawaited(sichere());
         }
@@ -584,7 +612,17 @@ class Sicherungsdienst extends ChangeNotifier {
   }
 }
 
-enum Wartegrund { wlan, netz, hintergrund }
+enum Wartegrund {
+  wlan,
+  netz,
+  hintergrund,
+
+  /// Der Server hat keinen Platz mehr (#531).
+  serverVoll,
+
+  /// Der Server ist nicht zu erreichen oder nicht bereit (#531).
+  server,
+}
 
 /// Wie „Jetzt sichern“ ausging (siehe [Sicherungsdienst.sichereJetzt]).
 enum Sicherungsantwort {
@@ -605,6 +643,12 @@ enum Sicherungsantwort {
 
   /// Ein Lauf im Hintergrund hält gerade die Sperre.
   imHintergrund,
+
+  /// Der Server ist voll; der Lauf hörte auf (#531).
+  serverVoll,
+
+  /// Der Server war nicht zu erreichen oder nicht bereit (#531).
+  serverWeg,
 
   /// Es lief schon einer.
   laeuft,

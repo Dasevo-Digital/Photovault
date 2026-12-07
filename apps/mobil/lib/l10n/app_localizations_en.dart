@@ -594,6 +594,14 @@ class AppTexteEn extends AppTexte {
       'The backup is running in the background.';
 
   @override
+  String get sicherungServerVoll =>
+      'The server is full – the backup will continue once there is space again.';
+
+  @override
+  String get sicherungServerWeg =>
+      'The server can\'t be reached right now – the backup will try again later.';
+
+  @override
   String get sicherungNochNicht => 'Not backed up yet';
 
   @override

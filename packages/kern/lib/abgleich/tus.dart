@@ -65,7 +65,7 @@ class TusHochladen {
       } else if (s.statusCode != 404 &&
           s.statusCode != 410 &&
           s.statusCode != 200) {
-        throw Serverfehler(s.statusCode, s.body);
+        throw Serverfehler.aus(s.statusCode, s.body, s.headers);
       }
     }
     if (ort == null) {
@@ -82,7 +82,7 @@ class TusHochladen {
         },
       );
       if (neu.statusCode != 201) {
-        throw Serverfehler(neu.statusCode, neu.body);
+        throw Serverfehler.aus(neu.statusCode, neu.body, neu.headers);
       }
       ort = neu.headers['location']!;
       angelegt?.call(ort);
@@ -114,7 +114,9 @@ class TusHochladen {
             versatz = stand;
             continue;
           }
-          if (r.statusCode != 204) throw Serverfehler(r.statusCode, r.body);
+          if (r.statusCode != 204) {
+            throw Serverfehler.aus(r.statusCode, r.body, r.headers);
+          }
           versatz = int.parse(r.headers['upload-offset']!);
           fehlversuche = 0;
           fortschritt?.call(versatz, laenge);
@@ -123,7 +125,9 @@ class TusHochladen {
           if (++fehlversuche > 5) rethrow;
           await Future<void>.delayed(Duration(seconds: 1 << fehlversuche));
           final s = await verbindung.anfrage('HEAD', ort, kopf: _tus);
-          if (s.statusCode != 200) throw Serverfehler(s.statusCode, s.body);
+          if (s.statusCode != 200) {
+            throw Serverfehler.aus(s.statusCode, s.body, s.headers);
+          }
           versatz = int.parse(s.headers['upload-offset']!);
           // Das letzte Stück kam an, nur die Antwort nicht: Das Ergebnis
           // des Imports steht im Stand.
@@ -164,9 +168,18 @@ class TusHochladen {
         );
       } on Object catch (e) {
         if (!voruebergehend(e) || versuch >= abstaende.length) rethrow;
-        await (warte ?? Future<void>.delayed)(abstaende[versuch]);
+        await (warte ?? Future<void>.delayed)(wartezeit(e, abstaende[versuch]));
       }
     }
+  }
+
+  /// Wie lange vor dem nächsten Versuch nach [fehler] zu warten ist: der
+  /// eigene [abstand], aber nie kürzer, als der Server mit `Retry-After`
+  /// verlangt (429, 503). Wer früher wiederkommt, wird nur wieder
+  /// abgewiesen.
+  static Duration wartezeit(Object fehler, Duration abstand) {
+    final verlangt = fehler is Serverfehler ? fehler.erneutNach : null;
+    return verlangt != null && verlangt > abstand ? verlangt : abstand;
   }
 
   /// Wie lange [ladeBeharrlich] vor dem ersten, zweiten … neuen Versuch
@@ -195,7 +208,9 @@ class TusHochladen {
   Future<Map<String, String>> _ergebnis(String ort) async {
     for (var i = 0; i < 60; i++) {
       final s = await verbindung.anfrage('GET', ort);
-      if (s.statusCode != 200) throw Serverfehler(s.statusCode, s.body);
+      if (s.statusCode != 200) {
+        throw Serverfehler.aus(s.statusCode, s.body, s.headers);
+      }
       final j = jsonDecode(s.body);
       final e = j is Map ? j['ergebnis'] : null;
       if (e is Map && e['ausgang'] is String) {

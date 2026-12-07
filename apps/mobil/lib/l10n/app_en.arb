@@ -263,6 +263,8 @@
   "sicherungWartetWlan": "Waiting for Wi-Fi",
   "sicherungWartetNetz": "Waiting for a connection",
   "sicherungImHintergrund": "The backup is running in the background.",
+  "sicherungServerVoll": "The server is full – the backup will continue once there is space again.",
+  "sicherungServerWeg": "The server can't be reached right now – the backup will try again later.",
   "sicherungNochNicht": "Not backed up yet",
   "sicherungStand": "{sicher} of {gesamt} backed up",
   "sicherungLaedt": "Uploading {datei}",

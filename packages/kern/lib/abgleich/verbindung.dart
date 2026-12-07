@@ -14,15 +14,43 @@ class KeineVerbindung implements Exception {
 
 /// Der Server hat geantwortet, aber abgelehnt.
 class Serverfehler implements Exception {
-  Serverfehler(this.status, this.text);
+  Serverfehler(this.status, this.text, {this.erneutNach});
+
+  /// Mit der Wartezeit aus `Retry-After` in [kopf], falls er sie nennt.
+  Serverfehler.aus(int status, String text, Map<String, String> kopf)
+    : this(status, text, erneutNach: erneutNachAus(kopf));
+
   final int status;
   final String text;
+
+  /// Wann ein neuer Versuch frühestens Sinn hat – aus `Retry-After` einer
+  /// Antwort 429 oder 503; `null`, wenn der Server es nicht sagt.
+  final Duration? erneutNach;
 
   /// Das Token gilt nicht mehr (abgemeldet, abgelaufen).
   bool get abgemeldet => status == 401;
 
   @override
   String toString() => 'Serverfehler($status): $text';
+}
+
+/// Die Wartezeit aus `Retry-After` (Sekunden oder ein HTTP-Datum);
+/// `null`, wenn der Kopf fehlt oder sich nicht lesen lässt.
+Duration? erneutNachAus(Map<String, String> kopf) {
+  final w = kopf['retry-after']?.trim();
+  if (w == null || w.isEmpty) return null;
+  final sekunden = int.tryParse(w);
+  if (sekunden != null) {
+    return sekunden < 0 ? null : Duration(seconds: sekunden);
+  }
+  try {
+    final bis = HttpDate.parse(w).difference(DateTime.now());
+    return bis.isNegative ? Duration.zero : bis;
+  } on HttpException {
+    return null;
+  } on FormatException {
+    return null;
+  }
 }
 
 /// [text] als JSON, oder `null`, wenn es keins ist.
@@ -120,7 +148,9 @@ class Serververbindung {
     Future<http.Response> Function(Future<void> abbruch) anfrage,
   ) async {
     final r = await _mitFrist(zeitlimit, anfrage);
-    if (r.statusCode >= 300) throw Serverfehler(r.statusCode, r.body);
+    if (r.statusCode >= 300) {
+      throw Serverfehler.aus(r.statusCode, r.body, r.headers);
+    }
     // Keine FormatException nach oben: Eine Antwort, die kein JSON ist
     // (ein Proxy, ein fremder Dienst), ist ein Fehler des Servers. Die
     // Aufrufer fangen Serverfehler und KeineVerbindung – eine

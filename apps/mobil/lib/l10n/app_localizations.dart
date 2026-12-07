@@ -1033,6 +1033,18 @@ abstract class AppTexte {
   /// **'Die Sicherung läuft gerade im Hintergrund.'**
   String get sicherungImHintergrund;
 
+  /// No description provided for @sicherungServerVoll.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Server ist voll – die Sicherung macht weiter, sobald dort wieder Platz ist.'**
+  String get sicherungServerVoll;
+
+  /// No description provided for @sicherungServerWeg.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Server ist gerade nicht zu erreichen – die Sicherung versucht es später wieder.'**
+  String get sicherungServerWeg;
+
   /// No description provided for @sicherungNochNicht.
   ///
   /// In de, this message translates to:

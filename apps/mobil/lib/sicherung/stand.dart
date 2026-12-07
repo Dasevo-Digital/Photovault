@@ -457,6 +457,8 @@ class Laufbericht {
     required this.vorhanden,
     required this.fehlgeschlagen,
     required this.vollstaendig,
+    this.abgelehnt = 0,
+    this.abbruch,
   });
 
   factory Laufbericht.ausJson(Map<String, Object?> j) => Laufbericht(
@@ -467,6 +469,8 @@ class Laufbericht {
     vorhanden: j['vorhanden']! as int,
     fehlgeschlagen: j['fehlgeschlagen']! as int,
     vollstaendig: j['vollstaendig'] == true,
+    abgelehnt: j['abgelehnt'] as int? ?? 0,
+    abbruch: Laufabbruch.values.asNameMap()[j['abbruch']],
   );
 
   final DateTime ende;
@@ -489,6 +493,25 @@ class Laufbericht {
   /// Ob der Lauf bis zum Ende kam (und nicht abgebrochen wurde).
   final bool vollstaendig;
 
+  /// Davon vom Server endgültig abgelehnt (etwa ein Format, das er nicht
+  /// liest). Ein weiterer Lauf ändert daran nichts.
+  final int abgelehnt;
+
+  /// Warum der Lauf vorzeitig aufhörte, wenn es am Server lag (#531).
+  final Laufabbruch? abbruch;
+
+  /// Ob alles sicher ist, was sich sichern lässt (#531): Der Lauf kam zu
+  /// Ende, nichts ist offen, und was fehlschlug, lehnte der Server
+  /// endgültig ab. Erst dann darf die Sofortsicherung von iOS hören, dass
+  /// sie ältere Fotos nicht mehr nachreichen muss – ein Foto, das nur
+  /// gerade scheiterte (oder für zwölf Stunden pausiert), wäre sonst
+  /// verloren, bis es sich ändert.
+  bool get geschafft =>
+      vollstaendig &&
+      abbruch == null &&
+      offen == 0 &&
+      fehlgeschlagen <= abgelehnt;
+
   Map<String, Object?> alsJson() => {
     'ende': ende.millisecondsSinceEpoch,
     'gesamt': gesamt,
@@ -497,5 +520,18 @@ class Laufbericht {
     'vorhanden': vorhanden,
     'fehlgeschlagen': fehlgeschlagen,
     'vollstaendig': vollstaendig,
+    'abgelehnt': abgelehnt,
+    if (abbruch != null) 'abbruch': abbruch!.name,
   };
+}
+
+/// Warum ein Lauf vorzeitig aufhörte, ohne dass eine Datei schuld war.
+enum Laufabbruch {
+  /// Der Server hat keinen Platz mehr (507, oder `api/v1/speicher` sagt
+  /// „voll“).
+  serverVoll,
+
+  /// Der Server antwortet nicht oder ist nicht bereit (keine Verbindung,
+  /// 429, 502–504) – auch nach den Wiederholungen.
+  serverWeg,
 }
