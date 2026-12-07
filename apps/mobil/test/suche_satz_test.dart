@@ -54,8 +54,13 @@ Future<(Sitzung, AppDatabase)> _sitzung(
     Uri.parse('https://fotos.example/'),
     't',
     client: MockClient((r) async {
+      // Den Suchvektor holt das Telefon nur noch, wenn der Satz Kriterien
+      // hat, die der Server nicht kennt; sonst rechnet er (#539).
       if (r.url.path == '/api/v1/suche/text') {
         gefragt.add('${(jsonDecode(r.body) as Map)['text']}');
+      }
+      if (r.url.path == '/api/v1/suche') {
+        gefragt.add(r.url.queryParameters['text']!);
       }
       return http.Response('{"fehler": "kein Modell"}', 404);
     }),

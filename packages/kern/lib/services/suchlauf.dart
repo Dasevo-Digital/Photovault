@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:drift/drift.dart';
@@ -113,6 +114,55 @@ class Suchfilter {
         _ => Aufnahmeherkunft.alle,
       },
     );
+  }
+
+  /// Das Gegenstück zu [ausParametern] – für eine Suche auf dem Server.
+  Map<String, List<String>> get alsParameter {
+    String tag(DateTime d) =>
+        '${d.year.toString().padLeft(4, '0')}-'
+        '${d.month.toString().padLeft(2, '0')}-'
+        '${d.day.toString().padLeft(2, '0')}';
+    return {
+      if (personen.isNotEmpty) 'person': personen,
+      if (land != null) 'land': [land!],
+      if (stadt != null) 'stadt': [stadt!],
+      if (von != null) 'von': [tag(von!)],
+      if (bis != null) 'bis': [tag(bis!)],
+      if (art != MediaTypeFilter.all)
+        'art': [art == MediaTypeFilter.video ? 'video' : 'bild'],
+      if (favoriten) 'favoriten': ['1'],
+      if (kamera != null) 'kamera': [kamera!],
+      if (ohneAlbum) 'ohneAlbum': ['1'],
+      if (herkunft != Aufnahmeherkunft.alle) 'herkunft': [herkunft.name],
+    };
+  }
+
+  /// [f] als [Suchfilter] – oder `null`, wenn [f] mehr verlangt, als sich
+  /// so schreiben lässt: Sterne, Farben, Schlagwörter, „ohne Anna“ und
+  /// alles andere, was nur der Rechner anbietet. Suchtext und Textart
+  /// zählen nicht mit.
+  ///
+  /// Verglichen wird über [SearchFilters.toJson]: So fällt auch ein Feld,
+  /// das später dazukommt, nicht unbemerkt unter den Tisch.
+  static Suchfilter? ausKriterien(SearchFilters f) {
+    DateTime? tag(DateTime? d) =>
+        d == null ? null : DateTime(d.year, d.month, d.day);
+    final s = Suchfilter(
+      personen: f.personIds,
+      land: f.locationCountry,
+      stadt: f.locationCity,
+      von: tag(f.startDate),
+      bis: tag(f.endDate),
+      art: f.mediaType,
+      favoriten: f.favoritesOnly,
+      kamera: f.cameraModel,
+      ohneAlbum: f.notInAnyAlbum,
+      herkunft: f.herkunft,
+    );
+    String ohneText(SearchFilters x) => jsonEncode(
+      x.copyWith(query: '', textMode: SearchTextMode.context).toJson(),
+    );
+    return ohneText(s.alsFilter) == ohneText(f) ? s : null;
   }
 }
 

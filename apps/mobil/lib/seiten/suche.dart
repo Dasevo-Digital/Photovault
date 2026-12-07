@@ -176,11 +176,25 @@ class _SucheState extends State<Suche> {
       }
       final suchtext = gelesen?.deutung.rest.trim() ?? text;
       final inhalt = suchtext.isNotEmpty && art == _Art.inhalt;
+      final kriterien = gelesen?.deutung.filter;
+      List<String>? rangfolge;
       Float32List? vektor;
       if (inhalt) {
         try {
-          vektor = await widget.sitzung.textvektor(suchtext);
-          if (vektor == null) hinweis = t.sucheKeinModell;
+          // Die Rangfolge rechnet der Server (#539) – ausser, der Satz
+          // verlangt etwas, das sich ihm nicht sagen lässt (Sterne,
+          // Schlagwörter …): Dann rechnet das Telefon wie bisher selbst,
+          // denn erst danach einzuschränken verlöre Treffer.
+          final fuerServer = kriterien == null
+              ? filter
+              : Suchfilter.ausKriterien(kriterien);
+          if (fuerServer != null) {
+            rangfolge = await widget.sitzung.inhaltssuche(suchtext, fuerServer);
+            if (rangfolge == null) hinweis = t.sucheKeinModell;
+          } else {
+            vektor = await widget.sitzung.textvektor(suchtext);
+            if (vektor == null) hinweis = t.sucheKeinModell;
+          }
         } on KeineVerbindung {
           // Den Suchtext bettet nur der Server ein. Ohne ihn hiess es
           // „Die Suche hat nicht geklappt.“, obwohl die Textsuche in der
@@ -194,14 +208,15 @@ class _SucheState extends State<Suche> {
       // braucht nur, was eine Kachel zeigt – an 36.000 Treffern 196 statt
       // 470 ms.
       treffer = await _db.rasterzeilenFuer(
-        await suchlaufKennungen(
-          _db,
-          text: suchtext,
-          art: vektor != null ? Suchart.inhalt : Suchart.text,
-          filter: filter,
-          kriterien: gelesen?.deutung.filter,
-          vektor: vektor,
-        ),
+        rangfolge ??
+            await suchlaufKennungen(
+              _db,
+              text: suchtext,
+              art: vektor != null ? Suchart.inhalt : Suchart.text,
+              filter: filter,
+              kriterien: kriterien,
+              vektor: vektor,
+            ),
       );
     } catch (_) {
       hinweis = t.sucheFehler;

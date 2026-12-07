@@ -24,6 +24,7 @@ import 'package:kern/services/listenspalten.dart';
 import 'package:kern/services/rasterstufen.dart';
 import 'package:kern/services/sortierung.dart';
 import 'package:kern/services/storage_paths.dart';
+import 'package:kern/services/suchlauf.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
@@ -719,8 +720,51 @@ class Sitzung extends ChangeNotifier {
     }
   }
 
+  /// Das System meldet Speicherdruck (#539): den Vorrat der Bildvektoren
+  /// freigeben, den Ähnlichkeit, Duplikate und Suchen mit Kriterien, die
+  /// der Server nicht kennt, noch im Speicher halten. Wer ihn wieder
+  /// braucht, lädt ihn neu – sonst gab er ihn erst nach drei Minuten Ruhe
+  /// frei, und bis dahin konnte iOS die App beenden.
+  void gibSpeicherFrei() {
+    if (abgleich != null) db.einbettungsvorratLeeren();
+  }
+
+  /// Die Suche nach Bildinhalt auf dem Server (#539): Er bettet [text] ein
+  /// und rechnet die Rangfolge unter [filter] – zurück kommen die besten
+  /// Kennungen, die beste zuerst. `null`, wenn er dafür kein Modell hat.
+  ///
+  /// **Warum.** Vorher holte das Telefon nur den Suchvektor ([textvektor])
+  /// und rechnete die Rangfolge selbst – mit allen Bildvektoren im
+  /// Speicher der Oberfläche: 97 MB bei 50.000 Fotos, und die Rechnung
+  /// hielt das Bild an. Den Server brauchte es ohnehin.
+  Future<List<String>?> inhaltssuche(String text, Suchfilter filter) async {
+    final anfrage = Uri(
+      queryParameters: {
+        'text': text,
+        'modus': 'inhalt',
+        // Die Zeilen hat das Telefon selbst; es braucht nur die Kennungen.
+        'anzahl': '1',
+        ...filter.alsParameter,
+      },
+    ).query;
+    try {
+      final a = await abgleich!.verbindung.hole('api/v1/suche?$anfrage');
+      final kennungen = a['kennungen'];
+      if (kennungen is! List) {
+        throw Serverfehler(200, 'Antwort ohne Kennungen');
+      }
+      return [for (final k in kennungen) '$k'];
+    } on Serverfehler catch (f) {
+      if (f.status == 404) return null;
+      rethrow;
+    }
+  }
+
   /// Den Text einer Bildsuche vom Server einbetten lassen (siehe dort
   /// `Suchapi`). `null`, wenn der Server dafür kein Modell hat.
+  ///
+  /// Nur noch für Suchen mit Kriterien, die der Server nicht kennt (siehe
+  /// [Suchfilter.ausKriterien]) – sonst [inhaltssuche].
   Future<Float32List?> textvektor(String text) async {
     try {
       final a = await abgleich!.verbindung.schicke('api/v1/suche/text', {

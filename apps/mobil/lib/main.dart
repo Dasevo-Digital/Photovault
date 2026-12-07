@@ -30,10 +30,21 @@ Future<void> main() async {
   final sitzung = Sitzung()..appSperre = await AppSperre.lade();
   // Vor runApp, damit die Sperre vor dem Navigator gefragt wird (#385).
   WidgetsBinding.instance.addObserver(SperrZurueck(sitzung.appSperre!));
+  WidgetsBinding.instance.addObserver(_Speicherdruck(sitzung));
   // Die Schriften des Lebensbaums stehen unter der SIL Open Font License.
   zierschriftenLizenzenAnmelden();
   runApp(PhotoVaultMobil(sitzung: sitzung));
   unawaited(sitzung.starte());
+}
+
+/// Gibt bei Speicherdruck frei, was sich neu laden lässt (#539).
+class _Speicherdruck with WidgetsBindingObserver {
+  _Speicherdruck(this.sitzung);
+
+  final Sitzung sitzung;
+
+  @override
+  void didHaveMemoryPressure() => sitzung.gibSpeicherFrei();
 }
 
 /// Photo Vault auf dem Telefon (Issue #86, Stufe 3).

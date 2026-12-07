@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:kern/db/database.dart';
 import 'package:kern/db/rasterzeile.dart';
 import 'package:kern/services/intelligente_alben.dart';
+import 'package:kern/services/suchlauf.dart';
 import 'package:kern/services/search_filters.dart' show SearchTextMode;
 
 import '../bilder.dart';
@@ -244,15 +245,22 @@ class _IntelligentesAlbumSeiteState extends State<IntelligentesAlbumSeite> {
     final db = widget.sitzung.db;
     final f = db.decodeSavedSearchFilters(widget.suche.filtersJson);
     if (!brauchtSuchvektor(f)) return intelligentesAlbum(db, f);
-    final vektor = await widget.sitzung.textvektor(f.query.trim());
-    if (vektor == null) {
-      if (mounted) setState(() => _ohneModell = true);
-      return intelligentesAlbum(
-        db,
-        f.copyWith(textMode: SearchTextMode.ueberall),
-      );
+    final text = f.query.trim();
+    // Wie die Suche: Die Rangfolge rechnet der Server, wenn er alle
+    // Kriterien kennt (#539), sonst das Telefon mit dem Suchvektor.
+    final fuerServer = Suchfilter.ausKriterien(f);
+    if (fuerServer != null) {
+      final rangfolge = await widget.sitzung.inhaltssuche(text, fuerServer);
+      if (rangfolge != null) return db.assetsByIds(rangfolge);
+    } else {
+      final vektor = await widget.sitzung.textvektor(text);
+      if (vektor != null) return intelligentesAlbum(db, f, vektor: vektor);
     }
-    return intelligentesAlbum(db, f, vektor: vektor);
+    if (mounted) setState(() => _ohneModell = true);
+    return intelligentesAlbum(
+      db,
+      f.copyWith(textMode: SearchTextMode.ueberall),
+    );
   }
 
   Future<void> _loeschen() async {
