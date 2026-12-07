@@ -219,6 +219,50 @@ extension Migrationsschritte on AppDatabase {
       'CREATE INDEX IF NOT EXISTS idx_asset_tags_tag '
       'ON asset_tags (tag_id, asset_id)',
     );
+    // Standen bis 3.80 nur im Weg der Wanderung (Stufen 40 und 42): Eine
+    // neu angelegte Bibliothek bekam sie nie, und die Verwandten einer
+    // Person und ihre Ereignisse lasen dort die ganze Tabelle (#536).
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_beziehung_andere '
+      'ON person_beziehungen (andere_id)',
+    );
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_ereignis_person '
+      'ON lebensereignisse (person_id)',
+    );
+    await _sortierindizes();
+  }
+
+  /// Je ein Index für die Reihenfolgen der Kachelwand ausser dem
+  /// Aufnahmedatum (das trägt `idx_assets_kalender`), siehe
+  /// [sortierungSql] (#536).
+  ///
+  /// **Aufbau.** Vorn `is_trashed, is_locked` – beide stehen als Gleichheit
+  /// in jeder Abfrage der Kachelwand, ob als Wert (`rasterSichtbar`) oder als
+  /// gebundener Parameter (drift). Ein Teilindex `WHERE is_trashed = 0 AND
+  /// is_locked = 0` wäre kleiner, aber SQLite nimmt ihn nur, wenn die
+  /// Abfrage dieselbe Bedingung **als Wert** nennt; die Fassung des
+  /// Abfragebauers ginge leer aus. Danach die Spalten hinter `ORDER BY`
+  /// samt dem zweiten Schlüssel: Ohne ihn bliebe bei der Bewertung (fast
+  /// alles 0) die Sortierung einer riesigen Gruppe im Speicher übrig.
+  /// Aufsteigend angelegt, weil SQLite einen Index auch rückwärts liest;
+  /// nur beim Namen läuft der zweite Schlüssel gegen den ersten.
+  Future<void> _sortierindizes() async {
+    const datum = 'coalesce(datum_von,file_created_at)';
+    for (final (name, spalten) in const [
+      ('idx_assets_sortierung_import', 'imported_at, $datum'),
+      (
+        'idx_assets_sortierung_name',
+        'original_file_name COLLATE NOCASE, $datum DESC',
+      ),
+      ('idx_assets_sortierung_bewertung', 'rating, $datum'),
+      ('idx_assets_sortierung_groesse', 'file_size_bytes, $datum'),
+    ]) {
+      await customStatement(
+        'CREATE INDEX IF NOT EXISTS $name '
+        'ON assets (is_trashed, is_locked, $spalten)',
+      );
+    }
   }
 
   Future<void> _createIndicesV55(Migrator m) async {

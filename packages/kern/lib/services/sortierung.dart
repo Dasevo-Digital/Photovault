@@ -68,24 +68,26 @@ bool sortierungAbsteigend(Rastersortierung s) =>
 
 /// Die Reihenfolge als SQL – der Teil hinter `ORDER BY`.
 ///
-/// **Was das kostet.** Nur `file_created_at` (in beiden Richtungen) wird
-/// von `idx_assets_sichtbar` getragen; die übrigen vier
-/// brauchen eine Sortierung im Speicher. An einer Bibliothek mit 105.274
-/// Aufnahmen gemessen, Ladefenster 600 Zeilen:
+/// **Jede Reihenfolge hat ihren Index.** Das Aufnahmedatum trägt
+/// `idx_assets_kalender`, die übrigen vier je einer aus
+/// `Migrationsschritte._sortierindizes` (#536). Ohne sie sortierte SQLite
+/// alle sichtbaren Zeilen im Speicher, um die ersten 600 zu zeigen – und
+/// das bei **jeder** Änderung an der Tabelle erneut, während eines Imports
+/// also immer wieder. An einer erfundenen Bibliothek mit 50.000 Aufnahmen
+/// gemessen (`tool/messe_sortierungen_test.dart`), Ladefenster 600:
 ///
 /// ```
-/// coalesce(datum_von,file_created_at) DESC                     0,8 ms
-/// coalesce(datum_von,file_created_at) ASC                      0,7 ms
-/// imported_at DESC                        68,3 ms
-/// original_file_name COLLATE NOCASE ASC   70,5 ms
-/// rating DESC                             70,1 ms
-/// file_size_bytes DESC                    69,7 ms
+///                         ohne Index   mit Index
+/// imported_at DESC           39 ms       2,3 ms
+/// original_file_name ASC     39 ms       2,2 ms
+/// rating DESC                39 ms       1,7 ms
+/// file_size_bytes DESC       37 ms       1,8 ms
 /// ```
 ///
-/// **Und warum trotzdem kein Index dafür.** Vier weitere Indizes auf der
-/// grössten Tabelle verteuern jeden Import und jede Änderung – dauerhaft,
-/// für eine Reihenfolge, die die Ausnahme ist. Siebzig Millisekunden
-/// zahlt, wer sie einstellt; nicht jeder andere.
+/// Früher stand hier die Abwägung, vier Indizes verteuerten jeden Import.
+/// Gemessen kosten sie beim Einfügen rund 30 µs je Aufnahme – neben dem
+/// Rechnen der Vorschaubilder nicht zu sehen – und bei einer Änderung nur,
+/// wenn sie eine ihrer Spalten schreibt.
 String sortierungSql(Rastersortierung s) => switch (s) {
   Rastersortierung.aufnahmeNeu => 'coalesce(datum_von,file_created_at) DESC',
   Rastersortierung.aufnahmeAlt => 'coalesce(datum_von,file_created_at) ASC',
