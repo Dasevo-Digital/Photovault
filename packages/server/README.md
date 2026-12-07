@@ -61,7 +61,11 @@ Alles über Umgebungsvariablen, gleich ob Docker, systemd oder von Hand:
 
 In `PV_DATEN` liegen `server.sqlite` (Konten und Geräte),
 `server.schluessel` (verschlüsselt die TOTP-Geheimnisse; beide nur für
-den Besitzer lesbar), `bibliotheken/<Konto>/` und `eingang/<Konto>/`.
+den Besitzer lesbar), `bibliotheken/<Konto>/` und `eingang/<Konto>/`,
+dazu `tmp/` für Zwischendateien (Abzüge für neue Geräte, Collagen,
+Umwandlungen, Schnappschüsse der Sicherung; der Server leert den Ordner
+beim Start) und `server.lauf`, an dessen Sperre die Kommandozeile einen
+laufenden Server erkennt.
 Gesichert gehört der ganze Ordner; nur `kartenkacheln/`, der
 Zwischenspeicher der Karten (höchstens 1 GB, siehe unten), darf fehlen.
 Die nächtliche Sicherung (siehe „Sicherung aufs NAS“) nimmt
@@ -80,7 +84,12 @@ einrichten).
 Einstellungen → Server, Telefon: oben und unter Konto). Unter
 `PV_SPEICHER_MINDEST` GB nimmt er keine Uploads mehr an (507): Eine Platte,
 die mitten im Schreiben der Datenbank voll läuft, kann sie beschädigen.
-Alles andere läuft weiter, und jeder Wechsel steht im Protokoll.
+Alles andere läuft weiter, und jeder Wechsel steht im Protokoll. Jeder
+Upload bekommt seinen Platz zugesagt, bevor er schreibt, und die Zusage
+wächst mit dem, was ankommt; was mit allen laufenden Uploads zusammen
+nicht mehr passt, wird mit 507 abgewiesen. Ein Upload, der 60 Sekunden
+lang nichts schickt, endet mit 408; ein tus-Upload macht danach an der
+Stelle weiter, an der er stand.
 
 **Modelle:** dieselben Dateien wie in der App. Am einfachsten den Inhalt
 des Modellordners der App (Einstellungen → KI-Modelle) nach `PV_MODELLE`
@@ -310,7 +319,7 @@ Starten, die Daten in einem eigenen Volume, nur auf dem eigenen Rechner
 erreichbar (davor gehört der Reverse Proxy):
 
 ```sh
-docker run -d --name photo-vault -p 127.0.0.1:8790:8790 \
+docker run -d --name photo-vault -p 127.0.0.1:8790:8790 --stop-timeout 120 \
   -e PV_PROXY=privat -e TZ=Europe/Berlin \
   -v photo-vault-daten:/daten photo-vault-server
 docker exec -it photo-vault photo_vault_server konto anlegen NAME
@@ -326,6 +335,13 @@ die Zeitzone des Rechners.
 Der Server läuft im Bild als Benutzer `photovault` (UID 8790). Wer statt
 eines Volumes einen Ordner einbindet, gibt ihn diesem Benutzer
 (`chown -R 8790:8790 …`). Die Gesundheitsprüfung fragt `/api/v1/zustand`.
+
+**Beenden:** Nach `SIGTERM` nimmt der Server nichts Neues mehr an und
+wartet bis zu 90 Sekunden auf laufende Anfragen (ein Upload, der gerade
+importiert wird, ein Befehl mitten im Schreiben) und auf eine laufende
+Sicherung; ein zweites Signal beendet sofort. Docker wartet ohne
+`--stop-timeout` (Compose: `stop_grace_period`) nur 10 Sekunden, systemd
+120.
 
 ## Beschleuniger
 
@@ -366,7 +382,7 @@ der ONNX Runtime rechnet wie die App.
 ```sh
 docker buildx build -f packages/server/Dockerfile --target openvino \
   --platform linux/amd64 -t photo-vault-server:openvino .
-docker run -d --name photo-vault -p 127.0.0.1:8790:8790 \
+docker run -d --name photo-vault -p 127.0.0.1:8790:8790 --stop-timeout 120 \
   --device /dev/dri --group-add "$(stat -c %g /dev/dri/renderD128)" \
   -e PV_PROXY=privat -e TZ=Europe/Berlin \
   -v photo-vault-daten:/daten photo-vault-server:openvino

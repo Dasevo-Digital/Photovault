@@ -16,6 +16,7 @@ import 'anmeldung_api.dart';
 import 'bibliothek.dart';
 import 'bibliotheken.dart';
 import 'dateiantwort.dart';
+import 'speicher.dart';
 
 Response _json(Object? daten, {int status = 200}) => Response(
   status,
@@ -40,7 +41,11 @@ class Abgleichsapi {
     this.takt = const Duration(milliseconds: 500),
     this.abzugsordner,
     this.ohneLeser = const Duration(minutes: 1),
+    this.leerlauf = uploadLeerlauf,
   });
+
+  /// Wie lange eine abgelegte Datei ohne neue Bytes stehen darf (#534).
+  final Duration leerlauf;
 
   final Bibliotheken bibliotheken;
 
@@ -524,32 +529,54 @@ class Abgleichsapi {
     if (laenge > hoechstensAbgeleitet) {
       return _json({'fehler': 'zu gross'}, status: 413);
     }
+    // Platz wie bei jedem Upload zusagen, mit Frist für einen Absender,
+    // der nichts mehr schickt (#534).
+    final speicher = bibliotheken.speicher;
+    final platz = speicher?.sageZu(laenge);
+    if (speicher != null && platz == null) {
+      return _json({'fehler': 'Der Speicher ist voll.'}, status: 507);
+    }
     await ziel.parent.create(recursive: true);
     // Jede Anfrage besitzt ihren eigenen Schreiber. Das Umbenennen eines
     // gemeinsamen .teil-Pfads liesse andere offene Schreiber das fertige
     // Ziel nachträglich verändern.
     final teil = File('${ziel.path}.${const Uuid().v4()}.teil');
-    final aus = teil.openWrite();
-    var bytes = 0;
+    var angekommen = false;
     try {
-      await aus.addStream(
-        anfrage.read().map((stueck) {
-          bytes += stueck.length;
-          if (bytes > laenge) {
-            throw const FormatException('mehr als angekündigt');
-          }
-          return stueck;
-        }),
+      final bytes = await schreibeUpload(
+        anfrage.read(),
+        teil,
+        laenge: laenge,
+        platz: platz,
+        leerlauf: leerlauf,
       );
-      await aus.close();
+      if (bytes > laenge) {
+        throw const FormatException('mehr als angekündigt');
+      }
       if (bytes != laenge) {
         throw const FormatException('weniger als angekündigt');
       }
+      angekommen = true;
       await _uebernehme(teil, ziel, b.db, relativ);
+    } on TimeoutException {
+      if (await teil.exists()) await teil.delete();
+      return Response(
+        408,
+        body: jsonEncode({'fehler': 'Zeitüberschreitung'}),
+        headers: {
+          'content-type': 'application/json; charset=utf-8',
+          'connection': 'close',
+        },
+      );
+    } on SpeicherVoll {
+      if (await teil.exists()) await teil.delete();
+      return _json({'fehler': 'Der Speicher ist voll.'}, status: 507);
     } catch (e) {
-      await aus.close().catchError((_) {});
+      angekommen = false;
       if (await teil.exists()) await teil.delete();
       return _json({'fehler': 'unvollständig: $e'}, status: 400);
+    } finally {
+      platz?.gib(geschrieben: angekommen);
     }
     return Response(204);
   }

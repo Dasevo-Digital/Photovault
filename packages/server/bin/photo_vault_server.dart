@@ -33,6 +33,13 @@ Future<void> main(List<String> argumente) async {
 
   protokollZiel = (meldung) =>
       stdout.writeln('${DateTime.now().toIso8601String()} $meldung');
+  // Zwischendateien unter PV_DATEN/tmp (#534) – nur hier, beim Server
+  // selbst: Die Kommandozeile räumte sonst einem laufenden Server weg, was
+  // er gerade schreibt.
+  final reste = await Zwischenordner.richteEin(e.daten);
+  if (reste > 0) {
+    protokoll('$reste Zwischendateien eines früheren Laufs entfernt');
+  }
   // Auf dem Server gibt es keinen nativen Kanal einer App: Bilder, Videos
   // und Ton gehen über die Werkzeuge (ffmpeg, libheif, LibRaw).
   Bildwerkzeuge.standard = const WerkzeugBildwerkzeuge();
@@ -135,20 +142,23 @@ Future<void> main(List<String> argumente) async {
     ),
   );
   final karte = e.karten ? Kartenkacheln(e.kartenkacheln) : null;
+  final laufende = LaufendeAnfragen();
   final server = await shelf_io.serve(
-    baueApi(
-      konten: konten,
-      bibliotheken: bibliotheken,
-      absender: Absender(e.proxys),
-      oidc: oidc,
-      beschleunigerZustand: onnx?.zustand,
-      speicher: speicher,
-      sicherung: sicherung,
-      aussensicherung: aussensicherung,
-      web: e.web,
-      oeffentlich: e.oeffentlich,
-      gastpruefung: gastpruefung,
-      karte: karte,
+    laufende.middleware(
+      baueApi(
+        konten: konten,
+        bibliotheken: bibliotheken,
+        absender: Absender(e.proxys),
+        oidc: oidc,
+        beschleunigerZustand: onnx?.zustand,
+        speicher: speicher,
+        sicherung: sicherung,
+        aussensicherung: aussensicherung,
+        web: e.web,
+        oeffentlich: e.oeffentlich,
+        gastpruefung: gastpruefung,
+        karte: karte,
+      ),
     ),
     e.adresse,
     e.port,
@@ -194,14 +204,49 @@ Future<void> main(List<String> argumente) async {
         : 'Modelle: ${installiert.join(', ')}',
   );
 
-  await Future.any([
-    ProcessSignal.sigint.watch().first,
-    if (!Platform.isWindows) ProcessSignal.sigterm.watch().first,
-  ]);
+  final signale = StreamController<ProcessSignal>.broadcast();
+  ProcessSignal.sigint.watch().listen(signale.add);
+  if (!Platform.isWindows) ProcessSignal.sigterm.watch().listen(signale.add);
+  await signale.stream.first;
   protokoll('Beende …');
+  // Erst zu Ende bringen, was läuft (#534): Nichts Neues mehr annehmen,
+  // auf die laufenden Anfragen und eine laufende Sicherung warten,
+  // höchstens [_beendenFrist]. Ein zweites Signal beendet sofort.
+  final frist = DateTime.now().add(_beendenFrist);
+  final anfragenFertig = laufende.beende(_beendenFrist);
   await server.close();
-  speicher.beende();
+  await bibliotheken.kuendigeEndeAn();
   sicherung.beende();
+  if (laufende.anzahl > 0 || sicherung.laeuft) {
+    protokoll(
+      'Warte auf ${laufende.anzahl} laufende Anfragen'
+      '${sicherung.laeuft ? ' und die Sicherung' : ''} '
+      '(höchstens ${_beendenFrist.inSeconds} s)',
+    );
+  }
+  final zweites = signale.stream.first.then((_) => false);
+  final alleFertig = await Future.any([
+    () async {
+      final anfragen = await anfragenFertig;
+      final rest = frist.difference(DateTime.now());
+      final gesichert = await sicherung
+          .warteAufLauf()
+          .then((_) => true)
+          .timeout(
+            rest.isNegative ? Duration.zero : rest,
+            onTimeout: () => false,
+          );
+      return anfragen && gesichert;
+    }(),
+    zweites,
+  ]);
+  if (!alleFertig) {
+    protokoll(
+      'Beende ohne weiteres Warten: ${laufende.anzahl} Anfragen'
+      '${sicherung.laeuft ? ' und die Sicherung' : ''} noch offen',
+    );
+  }
+  speicher.beende();
   papierkorb.beende();
   albumregeln.beende();
   nachlass.beende();
@@ -213,6 +258,11 @@ Future<void> main(List<String> argumente) async {
   await laufsperre?.gibFrei();
   exit(0);
 }
+
+/// So lange wartet das Beenden auf laufende Anfragen und eine laufende
+/// Sicherung (#534). systemd gibt 120 Sekunden (TimeoutStopSec), Docker
+/// ohne `--stop-timeout` nur 10.
+const _beendenFrist = Duration(seconds: 90);
 
 /// ONNX Runtime über FFI, falls eine Bibliothek angegeben ist. Ohne sie
 /// rechnet kein Modell – der Server läuft trotzdem.

@@ -14,6 +14,8 @@ import 'package:kern/services/isobmff.dart';
 import 'package:kern/services/video_metadaten.dart';
 import 'package:path/path.dart' as p;
 
+import 'zwischenordner.dart';
+
 part 'gast_abschottung.dart';
 
 /// Fremde Dateien, die Gäste über einen Link hochladen (Issue #106), laufen
@@ -459,7 +461,10 @@ class Gastpruefung {
         befund: {'grund': 'Isolierte Prüfung nicht verfügbar'},
       );
     }
-    final temp = await Directory.systemTemp.createTemp('pv_gast_isoliert_');
+    // Ausserhalb des Datenordners: Den überdeckt die Abschottung (#534).
+    final temp = await Zwischenordner.systemTemp.createTemp(
+      'pv_gast_isoliert_',
+    );
     Process? prozess;
     Timer? waechter;
     try {

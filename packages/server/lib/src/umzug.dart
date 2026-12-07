@@ -61,6 +61,7 @@ class Umzugsdienst {
         null,
         pfad: '/api/v1/umzug/hochladen',
         abschluss: (teil, a) => _lege(id, teil, a),
+        speicher: bibliotheken.speicher,
       ),
     );
   }

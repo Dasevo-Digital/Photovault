@@ -247,6 +247,16 @@ class Serversicherung {
 
   void beende() => _wecker?.cancel();
 
+  /// Wartet auf einen laufenden Lauf; ohne einen sofort fertig – für das
+  /// Beenden des Servers (#534).
+  Future<void> warteAufLauf() async {
+    try {
+      await _lauf;
+    } catch (_) {
+      // Der Lauf hat seinen Fehler schon in den Stand geschrieben.
+    }
+  }
+
   /// Sichert jetzt; läuft schon ein Lauf, wartet es auf diesen.
   Future<void> jetzt() => _lauf ??= _laufe().whenComplete(() => _lauf = null);
 

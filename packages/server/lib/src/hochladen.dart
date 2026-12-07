@@ -16,6 +16,7 @@ import 'package:uuid/uuid.dart';
 
 import 'bibliothek.dart';
 import 'fotokammer.dart';
+import 'speicher.dart';
 import 'zeitangaben.dart';
 import 'package:kern/services/import_plan.dart';
 
@@ -72,7 +73,21 @@ class Hochladen {
     this.pfad = '/api/v1/hochladen',
     this.abschluss,
     this.kammer,
+    this.speicher,
+    this.leerlauf = uploadLeerlauf,
   });
+
+  /// Sagt jedem Stück den Platz zu, den es braucht (#534) – wie bei den
+  /// Beiträgen von Gästen (#483). Vorher prüfte nur der Weg vor dem
+  /// Upload [Speicherwaechter.voll], einen Wert bis zu fünf Minuten alt;
+  /// viele gleichzeitige Stücke bestanden ihn alle.
+  final Speicherwaechter? speicher;
+
+  /// Wie lange ein Stück ohne neue Bytes stehen darf, bevor es mit 408
+  /// endet (#534). Ein Telefon, das mitten in einem Stück einschlief, hielt
+  /// sonst den Upload: Jede Fortsetzung wartete hinter dem hängenden Stück
+  /// ([_laeufe]), bis dessen Verbindung von selbst endete.
+  final Duration leerlauf;
 
   /// Wohin ein Upload mit `kammer` in den Metadaten kommt, statt in die
   /// Bibliothek (#336).
@@ -164,6 +179,10 @@ class Hochladen {
     // Platz“, wie bei vollem Speicher).
     if (laenge > hoechstens) {
       return Response(413, headers: {..._tus, 'tus-max-size': '$hoechstens'});
+    }
+    // Was jetzt schon nicht mehr passt, braucht nicht erst anzukommen.
+    if (!(speicher?.passt(laenge) ?? true)) {
+      return Response(507, body: 'Der Speicher ist voll.', headers: _tus);
     }
     final meta = _metadaten(anfrage.headers['upload-metadata']);
     if (meta['xmp'] case final text?) {
@@ -267,6 +286,10 @@ class Hochladen {
     if (laenge != null && laenge > hoechstens) {
       return _antwort(413, {'fehler': 'Datei zu gross'});
     }
+    final platz = speicher?.sageZu(laenge ?? Speicherwaechter.zusageSchritt);
+    if (speicher != null && platz == null) {
+      return _antwort(507, {'fehler': 'Der Speicher ist voll.'});
+    }
     final id = const Uuid().v4();
     final angaben = <String, Object?>{
       'laenge': laenge,
@@ -275,26 +298,38 @@ class Hochladen {
       'quelle': 'kamerarolle',
       'angelegt': DateTime.now().toUtc().toIso8601String(),
     };
-    await eingang.create(recursive: true);
-    // Die Angaben zuerst: Nach einem Absturz findet [raeumeAuf] den Rest
-    // nur über sie.
-    await _schreib(id, angaben);
+    var angekommen = false;
     try {
-      var geschrieben = 0;
-      final senke = _teil(id).openWrite();
+      await eingang.create(recursive: true);
+      // Die Angaben zuerst: Nach einem Absturz findet [raeumeAuf] den Rest
+      // nur über sie.
+      await _schreib(id, angaben);
+      final int geschrieben;
       try {
-        // addStream statt add: Es wartet auf die Platte. Sonst landet bei
-        // schnellem Netz und langsamem Speicher die ganze Datei im
-        // Arbeitsspeicher.
-        await senke.addStream(
-          anfrage.read().takeWhile((stueck) {
-            geschrieben += stueck.length;
-            return geschrieben <= hoechstens;
-          }),
+        // Wartet auf die Platte (sonst landet bei schnellem Netz und
+        // langsamem Speicher die ganze Datei im Arbeitsspeicher), mit Frist
+        // für einen Absender, der nichts mehr schickt.
+        geschrieben = await schreibeUpload(
+          anfrage.read(),
+          _teil(id),
+          laenge: laenge ?? hoechstens,
+          platz: platz,
+          leerlauf: leerlauf,
         );
-      } finally {
-        await senke.close();
+      } on TimeoutException {
+        return _antwort(
+          408,
+          {'fehler': 'Zeitüberschreitung'},
+          {'connection': 'close'},
+        );
+      } on SpeicherVoll {
+        return _antwort(
+          507,
+          {'fehler': 'Der Speicher ist voll.'},
+          {'connection': 'close'},
+        );
       }
+      angekommen = true;
       if (geschrieben > hoechstens) {
         return _antwort(413, {'fehler': 'Datei zu gross'});
       }
@@ -317,13 +352,18 @@ class Hochladen {
       });
     } finally {
       await _loesche(id);
+      platz?.gib(geschrieben: angekommen);
     }
   }
 
-  static Response _antwort(int status, Map<String, Object?> inhalt) => Response(
+  static Response _antwort(
+    int status,
+    Map<String, Object?> inhalt, [
+    Map<String, String> kopf = const {},
+  ]) => Response(
     status,
     body: jsonEncode(inhalt),
-    headers: {'content-type': 'application/json'},
+    headers: {'content-type': 'application/json', ...kopf},
   );
 
   /// Wie viel von [id] angekommen ist. Nach dem letzten Stück legt
@@ -412,27 +452,54 @@ class Hochladen {
       return Response(409, headers: {..._tus, 'upload-offset': '$ist'});
     }
 
-    final ziel = teil.openWrite(mode: FileMode.append);
-    var geschrieben = 0;
-    var zuViel = false;
-    try {
-      await for (final stueck in anfrage.read()) {
-        final platz = laenge - ist - geschrieben;
-        if (stueck.length > platz) {
-          ziel.add(stueck.sublist(0, platz));
-          geschrieben += platz;
-          zuViel = true;
-          break;
-        }
-        ziel.add(stueck);
-        geschrieben += stueck.length;
-      }
-    } finally {
-      await ziel.flush();
-      await ziel.close();
+    // Bis 3.80 schrieb hier eine Schleife jedes Stück mit `add`, ohne auf
+    // die Platte zu warten, ohne Frist und ohne Zusage von Platz (#534).
+    final rest = laenge - ist;
+    final platz = speicher?.sageZu(rest);
+    if (speicher != null && platz == null) {
+      return Response(
+        507,
+        body: 'Der Speicher ist voll.',
+        headers: {..._tus, 'upload-offset': '$ist'},
+      );
     }
-    final versatz = ist + geschrieben;
-    if (zuViel) {
+    final int gelesen;
+    try {
+      gelesen = await schreibeUpload(
+        anfrage.read(),
+        teil,
+        laenge: rest,
+        platz: platz,
+        leerlauf: leerlauf,
+        anhaengen: true,
+      );
+    } on TimeoutException {
+      // Was ankam, bleibt; die Fortsetzung fragt den Stand ab (HEAD).
+      return Response(
+        408,
+        headers: {
+          ..._tus,
+          'upload-offset': '${await teil.length()}',
+          'connection': 'close',
+        },
+      );
+    } on SpeicherVoll {
+      return Response(
+        507,
+        body: 'Der Speicher ist voll.',
+        headers: {
+          ..._tus,
+          'upload-offset': '${await teil.length()}',
+          'connection': 'close',
+        },
+      );
+    } finally {
+      // Was geschrieben ist, liegt auf der Platte; die nächste Messung
+      // sieht es.
+      platz?.gib(geschrieben: true);
+    }
+    final versatz = await teil.length();
+    if (gelesen > rest) {
       return Response(413, headers: {..._tus, 'upload-offset': '$versatz'});
     }
     final kopf = {..._tus, 'upload-offset': '$versatz'};

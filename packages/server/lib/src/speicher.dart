@@ -118,6 +118,10 @@ class Speicherwaechter {
     return s == null || s.frei - _reserviert - bytes >= mindestFrei;
   }
 
+  /// Ob [bytes] jetzt noch passen, ohne etwas zuzusagen – für einen
+  /// Upload, der erst angelegt wird und später in Stücken kommt (#534).
+  bool passt(int bytes) => _passt(bytes);
+
   /// Um so viel wächst eine Zusage aus [sageZu] auf einmal.
   static const zusageSchritt = 64 * 1024 * 1024;
 
@@ -260,15 +264,21 @@ const uploadLeerlauf = Duration(seconds: 60);
 /// dem Kopf nichts mehr schickte – ein Telefon, das mitten darin
 /// einschlief, oder ein Gast mit Absicht –, Verbindung und Zusage, bis die
 /// Verbindung von selbst endete.
+///
+/// Mit [anhaengen] kommt es an das Ende von [ziel] (ein weiteres Stück
+/// eines tus-Uploads, #534), sonst ersetzt es die Datei.
 Future<int> schreibeUpload(
   Stream<List<int>> koerper,
   File ziel, {
   required int laenge,
   required Speicherzusage? platz,
   Duration leerlauf = uploadLeerlauf,
+  bool anhaengen = false,
 }) async {
   var gelesen = 0;
-  final senke = ziel.openWrite();
+  final senke = ziel.openWrite(
+    mode: anhaengen ? FileMode.append : FileMode.write,
+  );
   var gescheitert = false;
   try {
     await senke.addStream(

@@ -141,6 +141,7 @@ Handler baueApi({
   // Welche Wasserzeichen die Links eines Kontos tragen, weiss nur der
   // Freigabedienst; das Aufräumen der Fassungen braucht es (#497).
   bibliotheken.lebendeZeichen ??= konten.freigaben.zeichenVon;
+  bibliotheken.speicher ??= speicher;
   final freigabe = Freigabeapi(
     dienst: konten.freigaben,
     bibliotheken: bibliotheken,

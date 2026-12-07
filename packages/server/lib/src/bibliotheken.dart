@@ -16,6 +16,7 @@ import 'fassungen_aufraeumen.dart';
 import 'rechnen.dart';
 import 'fotokammer.dart';
 import 'hochladen.dart';
+import 'speicher.dart';
 import 'videofassung.dart';
 
 /// Was zu einem Konto gehört: seine Bibliothek, sein Eingang für Uploads
@@ -70,6 +71,7 @@ class Bibliotheken {
     this.selbst = const {...Analysestufe.values},
     Videofassungen? videofassungen,
     this.lebendeZeichen,
+    this.speicher,
   }) : modelle = modelle ?? Modelle(),
        videofassungen = videofassungen ?? Videofassungen() {
     // drift warnt, sobald es AppDatabase zweimal gibt – für den Fall, dass
@@ -100,6 +102,10 @@ class Bibliotheken {
   /// Fassungen auch die Bilder für Gäste weg, deren Link es nicht mehr gibt.
   /// `baueApi` setzt es, wenn es fehlt.
   Set<String> Function(String kontoId)? lebendeZeichen;
+
+  /// Sagt den Uploads der Konten Platz zu (#534); `baueApi` setzt ihn,
+  /// wenn er fehlt. Gilt für Bereiche, die danach geöffnet werden.
+  Speicherwaechter? speicher;
 
   final _offen = <String, Future<Kontobereich>>{};
 
@@ -173,6 +179,7 @@ class Bibliotheken {
       nachImport: auswertung.anstossen,
       neueAufnahme: (id) => unawaited(_videoVorrat(b, id)),
       kammer: kammer,
+      speicher: speicher,
     );
     kammer.importiere = hochladen.importiereDatei;
     await hochladen.raeumeAuf();
@@ -326,6 +333,20 @@ class Bibliotheken {
       }
     }
     return weg;
+  }
+
+  /// Der Server wird beendet (#534): Wer auf eine Änderung wartet
+  /// (`warten` im Abgleich und in der Weboberfläche), bekommt sofort 503,
+  /// statt das Beenden bis zu 30 Sekunden aufzuhalten. Alles andere läuft
+  /// zu Ende; geschlossen wird erst mit [schliesseAlle].
+  Future<void> kuendigeEndeAn() async {
+    for (final f in _offen.values.toList()) {
+      try {
+        (await f).bibliothek.wirdGeschlossen = true;
+      } catch (_) {
+        // Was sich nicht öffnen liess, wartet auf nichts.
+      }
+    }
   }
 
   Future<void> schliesseAlle() async {
