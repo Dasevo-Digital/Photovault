@@ -25,6 +25,7 @@ import 'tiere_screen.dart';
 import 'vorschlaege_screen.dart';
 import '../services/meldungsdienst.dart';
 import '../widgets/profilbild.dart';
+import '../widgets/stromhalter.dart';
 
 /// Zeigt benannte Personen als Grid sowie – darunter – alle noch nicht
 /// zugeordneten erkannten Gesichter. Die lokale YuNet-Engine erkennt nur
@@ -1034,7 +1035,7 @@ class _PeopleScreenState extends State<PeopleScreen>
       : beschriftung;
 }
 
-class _PeopleGrid extends StatelessWidget {
+class _PeopleGrid extends StatefulWidget {
   final LibraryState library;
 
   /// Wird gerufen, wenn sich der Personenbestand durch eine Handlung in
@@ -1043,6 +1044,20 @@ class _PeopleGrid extends StatelessWidget {
   /// löschen lässt. Der Zähler am Reiter hängt daran.
   final Future<void> Function() onPersonenGeaendert;
   const _PeopleGrid({required this.library, required this.onPersonenGeaendert});
+
+  @override
+  State<_PeopleGrid> createState() => _PeopleGridState();
+}
+
+class _PeopleGridState extends State<_PeopleGrid> {
+  LibraryState get library => widget.library;
+  Future<void> Function() get onPersonenGeaendert => widget.onPersonenGeaendert;
+
+  /// Siehe [Stromhalter]: Im `build` erzeugt, kündigte jeder Neuaufbau des
+  /// Reiters – jedes angeklickte Gesicht nebenan – das Abo; das neue bildete
+  /// alle Personen noch einmal ab und baute das Raster ein zweites Mal
+  /// (#536).
+  final _personen = Stromhalter<List<PersonData>>();
 
   Future<void> _mergeInto(
     BuildContext context,
@@ -1100,7 +1115,7 @@ class _PeopleGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<List<PersonData>>(
-      stream: library.db.watchPeople(),
+      stream: _personen.hole(library.db, library.db.watchPeople),
       builder: (context, schnappschuss) =>
           _raster(context, schnappschuss.data ?? []),
     );

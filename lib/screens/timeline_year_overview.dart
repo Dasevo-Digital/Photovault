@@ -4,20 +4,32 @@ import 'package:kern/db/database.dart';
 import '../l10n/app_localizations.dart';
 import '../state/library_state.dart';
 import '../theme/app_spacing.dart';
+import '../widgets/stromhalter.dart';
 import 'calendar_screen.dart';
 
 /// Kompakte Einstiegslandkarte der Timeline. Anders als der frühere
 /// Monats-Scrubber lädt sie keine Medienliste, sondern nur eine SQL-Aggregation
 /// pro Jahr. So bleiben auch alte Jahre sichtbar, bevor jemand scrollt.
-class TimelineYearOverview extends StatelessWidget {
+class TimelineYearOverview extends StatefulWidget {
   const TimelineYearOverview({super.key, required this.library});
 
   final LibraryState library;
 
   @override
+  State<TimelineYearOverview> createState() => _TimelineYearOverviewState();
+}
+
+class _TimelineYearOverviewState extends State<TimelineYearOverview> {
+  /// Siehe [Stromhalter]: Im `build` erzeugt, kündigte jeder Neuaufbau
+  /// der Zeitleiste das Abo, und das neue bildete die Zählung noch einmal
+  /// und baute die Jahre ein zweites Mal (#536).
+  final _jahre = Stromhalter<Map<int, int>>();
+
+  @override
   Widget build(BuildContext context) {
+    final library = widget.library;
     return StreamBuilder<Map<int, int>>(
-      stream: library.db.watchAssetCountsByYear(),
+      stream: _jahre.hole(library.db, library.db.watchAssetCountsByYear),
       builder: (context, snapshot) {
         if (!snapshot.hasData) {
           return const Center(child: CircularProgressIndicator());

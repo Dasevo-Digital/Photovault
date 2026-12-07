@@ -16,6 +16,7 @@ import 'album_detail_screen.dart';
 import 'geteilt_rechner.dart';
 import 'search_screen.dart';
 import '../widgets/einfuegbares_menue.dart';
+import '../widgets/stromhalter.dart';
 
 class AlbumsScreen extends StatefulWidget {
   final LibraryState library;
@@ -38,6 +39,13 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
   /// Die Albenordner (#542) – einmal geholt, nicht bei jedem Neubau.
   late final Stream<List<AlbumOrdnerData>> _ordner = library.db
       .watchAlbumOrdner();
+
+  /// Siehe [Stromhalter]: Im `build` erzeugt, kündigte jeder Neuaufbau –
+  /// auch jeder [_stand] – beide Abos; die neuen bildeten alle Zeilen noch
+  /// einmal ab und bauten die Kacheln ein zweites Mal. Der innere Strom
+  /// entstand sogar bei jeder Meldung des äusseren neu (#536).
+  final _alben = Stromhalter<List<AlbumData>>();
+  final _gespeicherte = Stromhalter<List<SavedSearchData>>();
 
   Future<void> _createAlbum(BuildContext context) async {
     final name = await showDialog<String>(
@@ -98,13 +106,16 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
         ],
       ),
       body: StreamBuilder<List<AlbumData>>(
-        stream: library.db.watchAlbums(),
+        stream: _alben.hole(library.db, library.db.watchAlbums),
         builder: (context, alben) {
           return StreamBuilder<List<AlbumOrdnerData>>(
             stream: _ordner,
             builder: (context, ordnerSchnappschuss) =>
                 StreamBuilder<List<SavedSearchData>>(
-                  stream: library.db.watchSavedSearches(),
+                  stream: _gespeicherte.hole(
+                    library.db,
+                    library.db.watchSavedSearches,
+                  ),
                   builder: (context, gespeicherte) {
                     final albums = alben.data ?? const <AlbumData>[];
                     final ordner =

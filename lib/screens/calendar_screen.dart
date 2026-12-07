@@ -23,14 +23,25 @@ import '../widgets/bibliotheksbild.dart';
 /// Vorschaubilds darin.
 const double _kachelKante = 200;
 
-class CalendarScreen extends StatelessWidget {
+class CalendarScreen extends StatefulWidget {
   final LibraryState library;
   const CalendarScreen({super.key, required this.library});
 
   @override
+  State<CalendarScreen> createState() => _CalendarScreenState();
+}
+
+class _CalendarScreenState extends State<CalendarScreen> {
+  /// Siehe [Stromhalter]: Im `build` erzeugt, kündigte jeder Neuaufbau
+  /// das Abo, und das neue bildete die Zählung noch einmal und baute die
+  /// Kacheln ein zweites Mal (#536).
+  final _jahre = Stromhalter<Map<int, int>>();
+
+  @override
   Widget build(BuildContext context) {
+    final library = widget.library;
     return StreamBuilder<Map<int, int>>(
-      stream: library.db.watchAssetCountsByYear(),
+      stream: _jahre.hole(library.db, library.db.watchAssetCountsByYear),
       builder: (context, snapshot) {
         if (!snapshot.hasData) {
           return const Center(child: CircularProgressIndicator());
@@ -203,7 +214,7 @@ class _YearCardState extends State<_YearCard> {
 ///
 /// Gezeigt werden **nur Monate mit Aufnahmen**. Zwölf Kacheln, von denen
 /// sieben leer sind, sagen weniger als fünf volle.
-class MonatsuebersichtScreen extends StatelessWidget {
+class MonatsuebersichtScreen extends StatefulWidget {
   final LibraryState library;
   final int jahr;
 
@@ -214,7 +225,18 @@ class MonatsuebersichtScreen extends StatelessWidget {
   });
 
   @override
+  State<MonatsuebersichtScreen> createState() => _MonatsuebersichtScreenState();
+}
+
+class _MonatsuebersichtScreenState extends State<MonatsuebersichtScreen> {
+  /// Siehe [_CalendarScreenState._jahre]; der Schlüssel ist hier auch das
+  /// Jahr.
+  final _monate = Stromhalter<Map<int, int>>();
+
+  @override
   Widget build(BuildContext context) {
+    final library = widget.library;
+    final jahr = widget.jahr;
     final t = AppTexte.of(context);
     final sprache = Localizations.localeOf(context).toString();
     return Scaffold(
@@ -235,7 +257,10 @@ class MonatsuebersichtScreen extends StatelessWidget {
         ],
       ),
       body: StreamBuilder<Map<int, int>>(
-        stream: library.db.watchAssetCountsByMonth(jahr),
+        stream: _monate.hole((
+          library.db,
+          jahr,
+        ), () => library.db.watchAssetCountsByMonth(jahr)),
         builder: (context, snapshot) {
           if (!snapshot.hasData) {
             return const Center(child: CircularProgressIndicator());
