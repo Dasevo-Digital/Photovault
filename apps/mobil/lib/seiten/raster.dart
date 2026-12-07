@@ -111,9 +111,14 @@ class _Kachelmarke {
 
 class _AufnahmenRasterState extends State<AufnahmenRaster> {
   /// Zwei Finger auseinander: weniger, grössere Kacheln; zusammen: mehr.
-  /// Die Zahl gilt für dieses Gerät und bleibt (siehe Sitzung).
-  late var _spalten = widget.sitzung.rasterspalten;
+  /// Die Zahl gilt für dieses Gerät und bleibt (siehe Sitzung) – gemeint
+  /// für ein Telefon hochkant; wie viele es bei der Breite gerade sind,
+  /// sagt [_spalten].
+  late var _gewaehlt = widget.sitzung.rasterspalten;
   static const _wenigsteSpalten = 2, _meisteSpalten = 6;
+
+  /// Die Spalten bei der Breite, mit der zuletzt gebaut wurde (#539).
+  late var _spalten = _gewaehlt;
 
   // Form und Gliederung wie in der Ansichtsleiste gewählt (Issue #194) –
   // für jedes Raster dieses Geräts, wie im Browser.
@@ -130,7 +135,7 @@ class _AufnahmenRasterState extends State<AufnahmenRaster> {
       });
     }
     // Die Knöpfe der Leiste; während zwei Finger ziehen, gilt das Ziehen.
-    if (s.rasterspalten != _spalten && _kneifer.length < 2) {
+    if (s.rasterspalten != _gewaehlt && _kneifer.length < 2) {
       _setzeSpalten(s.rasterspalten);
     }
   }
@@ -336,7 +341,7 @@ class _AufnahmenRasterState extends State<AufnahmenRaster> {
     _kneifer[e.pointer] = e.position;
     if (_kneifer.length == 2) {
       _startAbstand = _abstand();
-      _startSpalten = _spalten;
+      _startSpalten = _gewaehlt;
     }
   }
 
@@ -349,7 +354,7 @@ class _AufnahmenRasterState extends State<AufnahmenRaster> {
       _wenigsteSpalten,
       _meisteSpalten,
     );
-    if (ziel != _spalten) {
+    if (ziel != _gewaehlt) {
       HapticFeedback.selectionClick();
       _setzeSpalten(ziel);
     }
@@ -359,7 +364,7 @@ class _AufnahmenRasterState extends State<AufnahmenRaster> {
     _kneifer.remove(e.pointer);
     if (_kneifer.length < 2 && _startAbstand != null) {
       _startAbstand = null;
-      unawaited(widget.sitzung.setzeRasterspalten(_spalten));
+      unawaited(widget.sitzung.setzeRasterspalten(_gewaehlt));
     }
   }
 
@@ -369,7 +374,7 @@ class _AufnahmenRasterState extends State<AufnahmenRaster> {
     final anteil = pos == null || pos.maxScrollExtent <= 0
         ? 0.0
         : pos.pixels / pos.maxScrollExtent;
-    setState(() => _spalten = n);
+    setState(() => _gewaehlt = n);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!_scroll.hasClients) return;
       final p = _scroll.position;
@@ -965,6 +970,12 @@ class _AufnahmenRasterState extends State<AufnahmenRaster> {
           zeile: z,
           format: l == null,
           herz: !_waehlt,
+          schaerfer: (kante) => schaerfereKachel(
+            widget.sitzung.paths,
+            widget.sitzung.abgleich?.verbindung,
+            z,
+            kante,
+          ),
         ),
         builder: (context, bild) {
           final gewaehlt = _auswahl.contains(z.id);
@@ -1297,6 +1308,7 @@ class _AufnahmenRasterState extends State<AufnahmenRaster> {
       LayoutBuilder(builder: (context, c) => _baue(context, c.maxWidth));
 
   Widget _baue(BuildContext context, double breite) {
+    _spalten = spaltenFuerBreite(_gewaehlt, breite);
     final zeilen = widget.zeilen;
     var mitMarken = false;
     final slivers = <Widget>[
@@ -1605,6 +1617,28 @@ class _Partnermarke extends StatelessWidget {
         ),
       ),
     ),
+  );
+}
+
+/// So breit ist ein Telefon hochkant höchstens (in Punkten): Bis dahin
+/// zeigt das Raster genau die gewählten Spalten.
+const telefonbreite = 440.0;
+
+/// Die meisten Spalten, die das Raster zeigt – auf dem iPad quer.
+const meisteSpaltenBreit = 12;
+
+/// Wie viele Spalten das Raster bei [breite] Punkten zeigt, wenn für ein
+/// Telefon hochkant [gewaehlt] gewählt sind (#539).
+///
+/// **Warum.** Die Zahl galt für jede Breite. Quer oder auf dem iPad wurden
+/// die Kacheln so zwei- bis dreimal so gross wie hochkant, und die
+/// Miniatur mit ihren 400 Punkten sah weich aus. Jetzt bleibt die Grösse
+/// einer Kachel ungefähr gleich, und es kommen Spalten dazu.
+int spaltenFuerBreite(int gewaehlt, double breite) {
+  if (!breite.isFinite || breite <= telefonbreite) return gewaehlt;
+  return (gewaehlt * breite / telefonbreite).round().clamp(
+    gewaehlt,
+    math.max(gewaehlt, meisteSpaltenBreit),
   );
 }
 

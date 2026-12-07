@@ -1173,6 +1173,10 @@ void main() {
   });
 
   testWidgets('zwei Finger ändern die Spaltenzahl', (tester) async {
+    // Ein Telefon hochkant: Dort gilt genau die gewählte Zahl (#539).
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     final tag = DateTime(2025, 6, 2, 12);
     await rasterMitTagen(tester, [
       for (var i = 0; i < 12; i++)

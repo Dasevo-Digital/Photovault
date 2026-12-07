@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:kern/abgleich/dateibeschaffung.dart';
+import 'package:kern/abgleich/verbindung.dart';
 import 'package:kern/db/database.dart';
 import 'package:kern/db/rasterzeile.dart';
 import 'package:kern/services/asset_display_path.dart';
@@ -53,6 +55,118 @@ class BibliotheksBild extends ImageProvider<BibliotheksBild> {
 
   @override
   int get hashCode => Object.hash(relativ, identityHashCode(paths));
+}
+
+/// Ein Foto als JPEG mit höchstens [kante] Punkten an der langen Seite,
+/// gewandelt vom Server (`api/v1/aufnahmen/<id>/jpeg`) – für grosse
+/// Kacheln, deren Foto keine Fassung hat, die das Telefon selbst liest
+/// (siehe [schaerfereKachel]). Es bleibt nur im Bildspeicher: Das Original
+/// dafür zu laden hiesse Megabytes je Kachel.
+class ServerJpeg extends ImageProvider<ServerJpeg> {
+  const ServerJpeg(this.verbindung, this.id, this.kante);
+
+  final Serververbindung verbindung;
+  final String id;
+  final int kante;
+
+  /// Die Anfrage an den Server.
+  String get pfad =>
+      'api/v1/aufnahmen/${Uri.encodeComponent(id)}/jpeg'
+      '?kante=$kante&qualitaet=85';
+
+  @override
+  Future<ServerJpeg> obtainKey(ImageConfiguration configuration) =>
+      SynchronousFuture<ServerJpeg>(this);
+
+  @override
+  ImageStreamCompleter loadImage(ServerJpeg key, ImageDecoderCallback decode) =>
+      MultiFrameImageStreamCompleter(
+        codec: _lade(key, decode),
+        scale: 1,
+        debugLabel: pfad,
+      );
+
+  Future<ui.Codec> _lade(ServerJpeg key, ImageDecoderCallback decode) async {
+    try {
+      final r = await verbindung.anfrage(
+        'GET',
+        pfad,
+        zeitlimit: const Duration(seconds: 30),
+      );
+      if (r.statusCode != 200) {
+        throw Serverfehler.aus(r.statusCode, r.body, r.headers);
+      }
+      return await decode(await ui.ImmutableBuffer.fromUint8List(r.bodyBytes));
+    } catch (_) {
+      // Offline oder abgelehnt: Die Miniatur bleibt, der nächste Halt
+      // versucht es noch einmal.
+      scheduleMicrotask(() => PaintingBinding.instance.imageCache.evict(key));
+      rethrow;
+    }
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is ServerJpeg &&
+      other.id == id &&
+      other.kante == kante &&
+      identical(other.verbindung, verbindung);
+
+  @override
+  int get hashCode => Object.hash(id, kante, identityHashCode(verbindung));
+}
+
+/// Die lange Kante der Miniaturen, die der Server anlegt.
+const miniaturKante = 400;
+
+/// Ob eine Kachel von [breite] × [hoehe] Bildpunkten mehr braucht, als die
+/// Miniatur eines Fotos von [bildBreite] × [bildHoehe] hat – dann die lange
+/// Kante, die das Foto dafür haben müsste, sonst `null` (auch ohne Masse).
+/// Mit etwas Spielraum, damit nicht jede Kachel knapp über der Grenze
+/// nachlädt.
+int? schaerfereKante(
+  double breite,
+  double hoehe,
+  int? bildBreite,
+  int? bildHoehe,
+) {
+  if (bildBreite == null ||
+      bildHoehe == null ||
+      bildBreite <= 0 ||
+      bildHoehe <= 0) {
+    return null;
+  }
+  final lang = math.max(bildBreite, bildHoehe).toDouble();
+  // Die Kachel ist gefüllt (BoxFit.cover): Das Bild muss sie in beiden
+  // Richtungen decken.
+  final faktor = math.max(
+    breite / (miniaturKante * bildBreite / lang),
+    hoehe / (miniaturKante * bildHoehe / lang),
+  );
+  return faktor <= 1.15 ? null : (miniaturKante * faktor).ceil();
+}
+
+/// Woraus eine grosse Kachel scharf wird (#539): die angezeigte Fassung
+/// (Vorschau, Entwicklung, Restaurierung, Standbild eines Videos), wenn das
+/// Telefon sie selbst liest – sie kommt in den Zwischenspeicher und dient
+/// danach auch dem Betrachter –, sonst bei einem Foto ein JPEG vom
+/// [server] mit der nötigen [kante], in Stufen zu 400 Punkten, damit
+/// Kacheln gleicher Grösse dasselbe teilen. `null`: Es bleibt bei der
+/// Miniatur.
+ImageProvider? schaerfereKachel(
+  StoragePaths paths,
+  Serververbindung? server,
+  Rasterzeile z,
+  int kante,
+) {
+  final f = z.fassung;
+  if (f != null && istDirektAnzeigbar(f)) return BibliotheksBild(paths, f);
+  if (z.type != 'IMAGE' || server == null) return null;
+  return ServerJpeg(
+    server,
+    z.id,
+    ((kante + 399) ~/ 400 * 400).clamp(800, 1600),
+  );
 }
 
 /// Das Foto [a] in voller Auflösung (#256) – oder `null`, wenn
@@ -127,10 +241,17 @@ class Miniatur extends StatelessWidget {
     this.format = true,
     this.herz = true,
     this.bild,
+    this.schaerfer,
   });
 
   final StoragePaths paths;
   final String? relativ;
+
+  /// Woher die Kachel ein schärferes Bild nimmt, wenn sie mehr braucht als
+  /// die Miniatur – zur langen Kante, die es haben müsste (siehe
+  /// [schaerfereKante], [schaerfereKachel]). Geholt wird es erst nach einer
+  /// Viertelsekunde Stillstand; beim schnellen Durchrollen nie.
+  final ImageProvider? Function(int kante)? schaerfer;
 
   /// Statt einer Datei der Bibliothek – etwa eine Miniatur aus der
   /// Fotomediathek des Telefons.
@@ -159,9 +280,20 @@ class Miniatur extends StatelessWidget {
     final z = zeile;
     return LayoutBuilder(
       builder: (context, c) {
-        final breite = (c.maxWidth * MediaQuery.devicePixelRatioOf(context))
-            .ceil()
-            .clamp(64, 1024);
+        final dichte = MediaQuery.devicePixelRatioOf(context);
+        final breite = (c.maxWidth * dichte).ceil().clamp(64, 1024);
+        // Grosse Kacheln – zwei Spalten, quer, Reihen – brauchen mehr als
+        // die 400 Punkte der Miniatur, sonst sehen die Fotos weich aus. Die
+        // Miniatur bleibt darunter, bis das scharfe Bild da ist.
+        final kante = schaerfer == null || z == null || bild != null
+            ? null
+            : schaerfereKante(
+                c.maxWidth * dichte,
+                c.maxHeight * dichte,
+                z.widthPx,
+                z.heightPx,
+              );
+        final scharf = kante == null ? null : schaerfer!(kante);
         // Auf kleinen Kacheln nur das Nötigste – wie im Browser.
         final klein = c.maxWidth < 72;
         final serie = z != null && z.isStackCover ? (z.stackSize ?? 0) : 0;
@@ -185,6 +317,24 @@ class Miniatur extends StatelessWidget {
                 errorBuilder: (_, _, _) => flaeche,
                 frameBuilder: (context, kind, frame, sofort) =>
                     frame == null && !sofort ? flaeche : kind,
+              ),
+            if (scharf != null && z != null)
+              _NachKurzemHalt(
+                key: ValueKey((z.id, kante)),
+                child: Image(
+                  image: _deckend(
+                    scharf,
+                    c.maxWidth * dichte,
+                    c.maxHeight * dichte,
+                    quer: (z.widthPx ?? 0) >= (z.heightPx ?? 0),
+                  ),
+                  fit: BoxFit.cover,
+                  gaplessPlayback: true,
+                  excludeFromSemantics: true,
+                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                  frameBuilder: (context, kind, frame, sofort) =>
+                      frame == null && !sofort ? const SizedBox.shrink() : kind,
+                ),
               ),
             if (z != null && z.type == 'VIDEO')
               Positioned(
@@ -289,6 +439,54 @@ class Miniatur extends StatelessWidget {
     fontSize: 10,
     fontWeight: FontWeight.w600,
   );
+
+  /// Auf die Grösse dekodiert, die die Kachel deckt: ein Querformat nach
+  /// ihrer Höhe, ein Hochformat nach ihrer Breite.
+  static ImageProvider _deckend(
+    ImageProvider bild,
+    double breite,
+    double hoehe, {
+    required bool quer,
+  }) => quer
+      ? ResizeImage(bild, height: hoehe.ceil().clamp(64, 2048))
+      : ResizeImage(bild, width: breite.ceil().clamp(64, 2048));
+}
+
+/// Zeigt [child] erst, wenn es eine Viertelsekunde im Baum stand – damit
+/// beim schnellen Durchrollen keine Kachel das schärfere Bild holt (wie am
+/// Rechner, asset_thumbnail_tile.dart).
+class _NachKurzemHalt extends StatefulWidget {
+  const _NachKurzemHalt({super.key, required this.child});
+
+  final Widget child;
+
+  static const warten = Duration(milliseconds: 250);
+
+  @override
+  State<_NachKurzemHalt> createState() => _NachKurzemHaltState();
+}
+
+class _NachKurzemHaltState extends State<_NachKurzemHalt> {
+  Timer? _uhr;
+  var _an = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _uhr = Timer(_NachKurzemHalt.warten, () {
+      if (mounted) setState(() => _an = true);
+    });
+  }
+
+  @override
+  void dispose() {
+    _uhr?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      _an ? widget.child : const SizedBox.shrink();
 }
 
 /// „m:ss“, ab einer Stunde „h:mm:ss“ – wie am Rechner.
