@@ -1089,6 +1089,9 @@ class AppTexteDe extends AppTexte {
   }
 
   @override
+  String get angabenKiUebernehmen => 'Als Beschreibung übernehmen';
+
+  @override
   String angabenSterne(int i) {
     return '$i von 5';
   }
@@ -3357,6 +3360,24 @@ class AppTexteDe extends AppTexte {
     );
     return '$_temp0';
   }
+
+  @override
+  String get auswahlKiBeschreibung => 'KI-Text';
+
+  @override
+  String auswahlKiBeschreibungFertig(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'Bei $n Aufnahmen die KI-Beschreibung übernommen',
+      one: 'Bei 1 Aufnahme die KI-Beschreibung übernommen',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get auswahlKiBeschreibungKeine =>
+      'Keine der Aufnahmen ohne eigene Beschreibung hat eine KI-Beschreibung.';
 
   @override
   String get auswahlTitelbild => 'Titelbild';

@@ -1087,6 +1087,9 @@ class AppTexteEn extends AppTexte {
   }
 
   @override
+  String get angabenKiUebernehmen => 'Use as description';
+
+  @override
   String angabenSterne(int i) {
     return '$i of 5';
   }
@@ -3345,6 +3348,24 @@ class AppTexteEn extends AppTexte {
     );
     return '$_temp0';
   }
+
+  @override
+  String get auswahlKiBeschreibung => 'AI text';
+
+  @override
+  String auswahlKiBeschreibungFertig(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'Used the AI description for $n items',
+      one: 'Used the AI description for 1 item',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get auswahlKiBeschreibungKeine =>
+      'None of the items without a description of their own has an AI description.';
 
   @override
   String get auswahlTitelbild => 'Cover';

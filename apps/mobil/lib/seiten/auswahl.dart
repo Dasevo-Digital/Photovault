@@ -14,6 +14,7 @@ import '../einfuegbares_menue.dart';
 import '../l10n/app_localizations.dart';
 import '../sitzung.dart';
 import 'als_jpeg.dart';
+import 'angaben.dart' show kiBeschreibung;
 import 'diashow.dart';
 import 'loeschen.dart';
 import 'markieren.dart';
@@ -153,6 +154,38 @@ class _AuswahlleisteState extends State<Auswahlleiste> {
         action: SnackBarAction(
           label: t.variantenRueckgaengig,
           onPressed: () => _db.fuehreAus(MarkierungenSetzen(vorher)),
+        ),
+      ),
+    );
+  }
+
+  /// Die automatische Beschreibung als eigene, wo noch keine steht (#541);
+  /// vorhandene eigene Texte bleiben. Gleiche Texte in einem Befehl.
+  Future<void> _kiBeschreibungen(BuildContext context) async {
+    final t = AppTexte.of(context);
+    final bote = ScaffoldMessenger.of(context);
+    final sprache = Localizations.localeOf(context).toLanguageTag();
+    final je = <String, List<String>>{};
+    for (final a in await _db.assetsByIds(_ids)) {
+      if ((a.description ?? '').trim().isNotEmpty) continue;
+      if (kiBeschreibung(a, sprache) case final k?) (je[k] ??= []).add(a.id);
+    }
+    if (je.isEmpty) {
+      bote.showSnackBar(SnackBar(content: Text(t.auswahlKiBeschreibungKeine)));
+      return;
+    }
+    for (final MapEntry(key: text, value: ids) in je.entries) {
+      await _db.fuehreAus(BeschreibungSetzen(ids, text));
+    }
+    final alle = [for (final l in je.values) ...l];
+    aufheben();
+    bote.showSnackBar(
+      SnackBar(
+        content: Text(t.auswahlKiBeschreibungFertig(alle.length)),
+        persist: false,
+        action: SnackBarAction(
+          label: t.variantenRueckgaengig,
+          onPressed: () => _db.fuehreAus(BeschreibungSetzen(alle, '')),
         ),
       ),
     );
@@ -491,6 +524,11 @@ class _AuswahlleisteState extends State<Auswahlleiste> {
                     icon: Icons.palette_outlined,
                     text: t.auswahlFarbe,
                     onPressed: () => _farbe(context),
+                  ),
+                  _Aktion(
+                    icon: Icons.notes_outlined,
+                    text: t.auswahlKiBeschreibung,
+                    onPressed: () => _kiBeschreibungen(context),
                   ),
                   if (widget.album case final album?) ...[
                     if (zeilen.length == 1)

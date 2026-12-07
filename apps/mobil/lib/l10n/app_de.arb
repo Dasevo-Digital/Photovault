@@ -631,6 +631,7 @@
       }
     }
   },
+  "angabenKiUebernehmen": "Als Beschreibung übernehmen",
   "angabenSterne": "{i} von 5",
   "@angabenSterne": {
     "placeholders": {
@@ -1606,6 +1607,10 @@
   "auswahlFarbe": "Farbe",
   "auswahlFarbeFertig": "{n, plural, =1{Farbmarke von 1 Aufnahme geändert} other{Farbmarke von {n} Aufnahmen geändert}}",
   "@auswahlFarbeFertig": {"placeholders": {"n": {"type": "int"}}},
+  "auswahlKiBeschreibung": "KI-Text",
+  "auswahlKiBeschreibungFertig": "{n, plural, =1{Bei 1 Aufnahme die KI-Beschreibung übernommen} other{Bei {n} Aufnahmen die KI-Beschreibung übernommen}}",
+  "@auswahlKiBeschreibungFertig": {"placeholders": {"n": {"type": "int"}}},
+  "auswahlKiBeschreibungKeine": "Keine der Aufnahmen ohne eigene Beschreibung hat eine KI-Beschreibung.",
   "auswahlTitelbild": "Titelbild",
   "auswahlTitelbildFertig": "Titelbild von „{album}“ gesetzt",
   "@auswahlTitelbildFertig": {"placeholders": {"album": {"type": "String"}}},

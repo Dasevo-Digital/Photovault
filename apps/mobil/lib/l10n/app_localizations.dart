@@ -1663,6 +1663,12 @@ abstract class AppTexte {
   /// **'Automatisch: {text}'**
   String angabenAutomatisch(String text);
 
+  /// No description provided for @angabenKiUebernehmen.
+  ///
+  /// In de, this message translates to:
+  /// **'Als Beschreibung übernehmen'**
+  String get angabenKiUebernehmen;
+
   /// No description provided for @angabenSterne.
   ///
   /// In de, this message translates to:
@@ -5082,6 +5088,24 @@ abstract class AppTexte {
   /// In de, this message translates to:
   /// **'{n, plural, =1{Farbmarke von 1 Aufnahme geändert} other{Farbmarke von {n} Aufnahmen geändert}}'**
   String auswahlFarbeFertig(int n);
+
+  /// No description provided for @auswahlKiBeschreibung.
+  ///
+  /// In de, this message translates to:
+  /// **'KI-Text'**
+  String get auswahlKiBeschreibung;
+
+  /// No description provided for @auswahlKiBeschreibungFertig.
+  ///
+  /// In de, this message translates to:
+  /// **'{n, plural, =1{Bei 1 Aufnahme die KI-Beschreibung übernommen} other{Bei {n} Aufnahmen die KI-Beschreibung übernommen}}'**
+  String auswahlKiBeschreibungFertig(int n);
+
+  /// No description provided for @auswahlKiBeschreibungKeine.
+  ///
+  /// In de, this message translates to:
+  /// **'Keine der Aufnahmen ohne eigene Beschreibung hat eine KI-Beschreibung.'**
+  String get auswahlKiBeschreibungKeine;
 
   /// No description provided for @auswahlTitelbild.
   ///

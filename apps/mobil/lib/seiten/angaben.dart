@@ -46,6 +46,16 @@ Future<void> zeigeAngaben(
   );
 }
 
+/// Die automatische Beschreibung von [a] in der Sprache der Oberfläche
+/// ([sprache]) – deutsch, wo es die Übersetzung gibt; `null`, wenn keine
+/// da ist.
+String? kiBeschreibung(AssetData a, String sprache) {
+  final k = sprache.startsWith('de')
+      ? (a.aiCaptionDe ?? a.aiCaption)
+      : a.aiCaption;
+  return (k ?? '').trim().isEmpty ? null : k!.trim();
+}
+
 /// Die Zeilen der Angaben.
 class Angabenliste extends StatefulWidget {
   const Angabenliste({
@@ -67,6 +77,7 @@ class _AngabenlisteState extends State<Angabenliste> {
   late final _beschreibung = TextEditingController(
     text: widget.angaben.aufnahme.description ?? '',
   );
+  final _beschreibungFokus = FocusNode();
   late int _bewertung = widget.angaben.aufnahme.rating;
   late String? _farbe = widget.angaben.aufnahme.colorLabel;
 
@@ -216,7 +227,23 @@ class _AngabenlisteState extends State<Angabenliste> {
   @override
   void dispose() {
     _beschreibung.dispose();
+    _beschreibungFokus.dispose();
     super.dispose();
+  }
+
+  /// Die automatische Beschreibung als eigene (#541): Nur die eigene geht
+  /// in XMP, Export, Fotobuch und Sicherung. Gespeichert wird erst mit
+  /// „Speichern“ – vorher lässt sie sich anpassen; der Fokus steht schon
+  /// im Feld.
+  void _kiUebernehmen(String ki) {
+    setState(() {
+      _beschreibung.value = TextEditingValue(
+        text: ki,
+        selection: TextSelection.collapsed(offset: ki.length),
+      );
+      _gespeichert = false;
+    });
+    _beschreibungFokus.requestFocus();
   }
 
   Future<void> _speichern() async {
@@ -281,9 +308,7 @@ class _AngabenlisteState extends State<Angabenliste> {
       a.locationState,
       landAnzeige(a.locationCountry, sprache),
     ].whereType<String>().where((s) => s.isNotEmpty).join(', ');
-    final ki = sprache.startsWith('de')
-        ? (a.aiCaptionDe ?? a.aiCaption)
-        : a.aiCaption;
+    final ki = kiBeschreibung(a, sprache);
     final serie = a.stackSize ?? 0;
     return ListView(
       controller: widget.scroll,
@@ -445,6 +470,7 @@ class _AngabenlisteState extends State<Angabenliste> {
             children: [
               TextField(
                 controller: _beschreibung,
+                focusNode: _beschreibungFokus,
                 minLines: 2,
                 maxLines: 5,
                 contextMenuBuilder: einfuegbaresMenue,
@@ -453,20 +479,32 @@ class _AngabenlisteState extends State<Angabenliste> {
                   border: const OutlineInputBorder(),
                   isDense: true,
                 ),
-                onChanged: (_) {
-                  if (_gespeichert) setState(() => _gespeichert = false);
-                },
+                // Neu zeichnen auch für „Als Beschreibung übernehmen“, das
+                // verschwindet, sobald der Text gleich ist.
+                onChanged: (_) => setState(() => _gespeichert = false),
               ),
               const SizedBox(height: 6),
-              OutlinedButton(
-                onPressed: _speichern,
-                child: Text(
-                  _gespeichert ? t.angabenGespeichert : t.angabenSpeichern,
-                ),
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  OutlinedButton(
+                    onPressed: _speichern,
+                    child: Text(
+                      _gespeichert ? t.angabenGespeichert : t.angabenSpeichern,
+                    ),
+                  ),
+                  if (ki != null && ki != _beschreibung.text.trim())
+                    TextButton.icon(
+                      onPressed: () => _kiUebernehmen(ki),
+                      icon: const Icon(Icons.subdirectory_arrow_left),
+                      label: Text(t.angabenKiUebernehmen),
+                    ),
+                ],
               ),
             ],
           ),
-          neben: (ki ?? '').isEmpty ? null : t.angabenAutomatisch(ki!),
+          neben: ki == null ? null : t.angabenAutomatisch(ki),
         ),
         _Reihe(
           symbol: Icons.star_outline,
