@@ -2586,6 +2586,16 @@
             "default_dart": null,
             "default_client_dart": null,
             "dsl_features": []
+          },
+          {
+            "name": "bearbeitung_json",
+            "getter_name": "bearbeitungJson",
+            "moor_type": "string",
+            "nullable": true,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
           }
         ],
         "is_virtual": false,
@@ -2757,6 +2767,16 @@
           {
             "name": "shape_definition_json",
             "getter_name": "shapeDefinitionJson",
+            "moor_type": "string",
+            "nullable": true,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "automatik",
+            "getter_name": "automatik",
             "moor_type": "string",
             "nullable": true,
             "customConstraints": null,
@@ -3796,6 +3816,16 @@
             "getter_name": "erstelltAm",
             "moor_type": "dateTime",
             "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "automasken_json",
+            "getter_name": "automaskenJson",
+            "moor_type": "string",
+            "nullable": true,
             "customConstraints": null,
             "default_dart": null,
             "default_client_dart": null,
@@ -5802,7 +5832,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"video_trims\" (\"asset_id\" TEXT NOT NULL, \"start_seconds\" REAL NOT NULL, \"end_seconds\" REAL NOT NULL, \"updated_at\" INTEGER NOT NULL, PRIMARY KEY (\"asset_id\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"video_trims\" (\"asset_id\" TEXT NOT NULL, \"start_seconds\" REAL NOT NULL, \"end_seconds\" REAL NOT NULL, \"updated_at\" INTEGER NOT NULL, \"bearbeitung_json\" TEXT NULL, PRIMARY KEY (\"asset_id\"));"
         }
       ]
     },
@@ -5811,7 +5841,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"develop_masks\" (\"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"asset_id\" TEXT NOT NULL, \"mask_relative_path\" TEXT NOT NULL, \"label\" TEXT NOT NULL, \"exposure\" REAL NOT NULL DEFAULT 0.0, \"temperature\" REAL NULL, \"tint\" REAL NULL, \"contrast\" REAL NOT NULL DEFAULT 0.0, \"shadows\" REAL NOT NULL DEFAULT 0.0, \"highlights\" REAL NOT NULL DEFAULT 0.0, \"sharpness\" REAL NOT NULL DEFAULT 0.0, \"noise_reduction\" REAL NOT NULL DEFAULT 0.0, \"lens_correction_enabled\" INTEGER NOT NULL DEFAULT 1 CHECK (\"lens_correction_enabled\" IN (0, 1)), \"created_at\" INTEGER NOT NULL, \"shape_definition_json\" TEXT NULL);"
+          "sql": "CREATE TABLE IF NOT EXISTS \"develop_masks\" (\"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"asset_id\" TEXT NOT NULL, \"mask_relative_path\" TEXT NOT NULL, \"label\" TEXT NOT NULL, \"exposure\" REAL NOT NULL DEFAULT 0.0, \"temperature\" REAL NULL, \"tint\" REAL NULL, \"contrast\" REAL NOT NULL DEFAULT 0.0, \"shadows\" REAL NOT NULL DEFAULT 0.0, \"highlights\" REAL NOT NULL DEFAULT 0.0, \"sharpness\" REAL NOT NULL DEFAULT 0.0, \"noise_reduction\" REAL NOT NULL DEFAULT 0.0, \"lens_correction_enabled\" INTEGER NOT NULL DEFAULT 1 CHECK (\"lens_correction_enabled\" IN (0, 1)), \"created_at\" INTEGER NOT NULL, \"shape_definition_json\" TEXT NULL, \"automatik\" TEXT NULL);"
         }
       ]
     },
@@ -5865,7 +5895,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"develop_presets\" (\"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"name\" TEXT NOT NULL UNIQUE, \"exposure\" REAL NOT NULL DEFAULT 0.0, \"temperature\" REAL NULL, \"tint\" REAL NULL, \"contrast\" REAL NOT NULL DEFAULT 0.0, \"shadows\" REAL NOT NULL DEFAULT 0.0, \"highlights\" REAL NOT NULL DEFAULT 0.0, \"sharpness\" REAL NOT NULL DEFAULT 0.0, \"noise_reduction\" REAL NOT NULL DEFAULT 0.0, \"lens_correction_enabled\" INTEGER NOT NULL DEFAULT 1 CHECK (\"lens_correction_enabled\" IN (0, 1)), \"clarity\" REAL NOT NULL DEFAULT 0.0, \"vignette\" REAL NOT NULL DEFAULT 0.0, \"lut_path\" TEXT NULL, \"lut_strength\" REAL NOT NULL DEFAULT 1.0, \"tone_curve_json\" TEXT NULL, \"color_mixer_json\" TEXT NULL, \"erstellt_am\" INTEGER NOT NULL);"
+          "sql": "CREATE TABLE IF NOT EXISTS \"develop_presets\" (\"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"name\" TEXT NOT NULL UNIQUE, \"exposure\" REAL NOT NULL DEFAULT 0.0, \"temperature\" REAL NULL, \"tint\" REAL NULL, \"contrast\" REAL NOT NULL DEFAULT 0.0, \"shadows\" REAL NOT NULL DEFAULT 0.0, \"highlights\" REAL NOT NULL DEFAULT 0.0, \"sharpness\" REAL NOT NULL DEFAULT 0.0, \"noise_reduction\" REAL NOT NULL DEFAULT 0.0, \"lens_correction_enabled\" INTEGER NOT NULL DEFAULT 1 CHECK (\"lens_correction_enabled\" IN (0, 1)), \"clarity\" REAL NOT NULL DEFAULT 0.0, \"vignette\" REAL NOT NULL DEFAULT 0.0, \"lut_path\" TEXT NULL, \"lut_strength\" REAL NOT NULL DEFAULT 1.0, \"tone_curve_json\" TEXT NULL, \"color_mixer_json\" TEXT NULL, \"erstellt_am\" INTEGER NOT NULL, \"automasken_json\" TEXT NULL);"
         }
       ]
     },

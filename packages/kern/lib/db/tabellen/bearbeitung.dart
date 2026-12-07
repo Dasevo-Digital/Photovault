@@ -73,6 +73,16 @@ class DevelopPresets extends Table {
   TextColumn get colorMixerJson => text().nullable()();
 
   DateTimeColumn get erstelltAm => dateTime()();
+
+  /// Automatische Masken der Vorgabe als JSON-Liste
+  /// (`Automaskenvorgabe.listeAlsJson`, siehe services/automasken.dart);
+  /// `null` = keine. Seit Schema 105 (#542).
+  ///
+  /// Anders als eine gezeichnete Maske hat eine automatische auf jedem
+  /// Foto eine Entsprechung: Der Himmel ist dort, wo dieses Foto seinen
+  /// Himmel hat. Gespeichert werden deshalb nur ihre Art und ihre Regler,
+  /// die Fläche wird beim Anwenden je Foto neu erkannt.
+  TextColumn get automaskenJson => text().nullable()();
 }
 
 /// Eine benannte Ausgabe-Vorgabe für den Export – Grösse, Format, Qualität,
@@ -269,6 +279,16 @@ class VideoTrims extends Table {
   RealColumn get endSeconds => real()();
   DateTimeColumn get updatedAt => dateTime()();
 
+  /// Drehen, Ton aus, Ausschnitt, Tempo und Beruhigen als JSON
+  /// (`Videobearbeitung.json`, siehe services/videobearbeitung.dart);
+  /// `null` = nur geschnitten. Seit Schema 105 (#542).
+  ///
+  /// Wie Start und Ende nur die Einstellung, damit der Editor beim
+  /// nächsten Öffnen dort weitermacht – das Ergebnis liegt gerechnet unter
+  /// `Assets.trimmedRelativePath`, und das spielen Rechner, Browser und
+  /// Handy ab.
+  TextColumn get bearbeitungJson => text().nullable()();
+
   @override
   Set<Column> get primaryKey => {assetId};
 }
@@ -382,6 +402,16 @@ class DevelopMasks extends Table {
   /// PNG-Cache, den die native Kompositierung tatsächlich konsumiert – bei
   /// jeder Formänderung wird er neu gerendert und überschrieben.
   TextColumn get shapeDefinitionJson => text().nullable()();
+
+  /// Die Art einer automatisch erkannten Maske (`Maskenautomatik.name`:
+  /// `motiv`, `himmel`, `hintergrund`, `personen`), `null` bei einer
+  /// gezeichneten oder angeklickten. Seit Schema 105 (#542).
+  ///
+  /// Die Fläche steht wie bei jeder Maske als PNG unter
+  /// [maskRelativePath], gerendert wird also auf allen Wegen dasselbe. Die
+  /// Art braucht es erst beim Übertragen auf andere Fotos: Dort wird die
+  /// Fläche je Foto neu erkannt statt die des Quellfotos zu übernehmen.
+  TextColumn get automatik => text().nullable()();
 }
 
 /// Ein KI-Restaurierungs-Auftrag (siehe RestoreQueueService,

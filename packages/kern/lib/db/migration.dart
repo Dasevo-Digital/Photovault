@@ -1604,6 +1604,30 @@ extension Migrationsschritte on AppDatabase {
       );
       await m.createTable(albumOrdner);
       await m.createTable(eigeneOrte);
+      // Videobearbeitung, automatische Masken und deren Vorgaben (#542).
+      // `NULL` ist, was bis 104 galt: nur geschnitten, gezeichnete Masken,
+      // Vorgaben ohne Masken.
+      await _addColumnIfMissing(
+        m,
+        videoTrims,
+        videoTrims.bearbeitungJson,
+        'video_trims',
+        'bearbeitung_json',
+      );
+      await _addColumnIfMissing(
+        m,
+        developMasks,
+        developMasks.automatik,
+        'develop_masks',
+        'automatik',
+      );
+      await _addColumnIfMissing(
+        m,
+        developPresets,
+        developPresets.automaskenJson,
+        'develop_presets',
+        'automasken_json',
+      );
     }
   }
 

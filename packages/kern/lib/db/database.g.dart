@@ -13556,12 +13556,24 @@ class $VideoTrimsTable extends VideoTrims
     type: DriftSqlType.dateTime,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _bearbeitungJsonMeta = const VerificationMeta(
+    'bearbeitungJson',
+  );
+  @override
+  late final GeneratedColumn<String> bearbeitungJson = GeneratedColumn<String>(
+    'bearbeitung_json',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     assetId,
     startSeconds,
     endSeconds,
     updatedAt,
+    bearbeitungJson,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -13610,6 +13622,15 @@ class $VideoTrimsTable extends VideoTrims
     } else if (isInserting) {
       context.missing(_updatedAtMeta);
     }
+    if (data.containsKey('bearbeitung_json')) {
+      context.handle(
+        _bearbeitungJsonMeta,
+        bearbeitungJson.isAcceptableOrUnknown(
+          data['bearbeitung_json']!,
+          _bearbeitungJsonMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -13635,6 +13656,10 @@ class $VideoTrimsTable extends VideoTrims
         DriftSqlType.dateTime,
         data['${effectivePrefix}updated_at'],
       )!,
+      bearbeitungJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}bearbeitung_json'],
+      ),
     );
   }
 
@@ -13649,11 +13674,22 @@ class VideoTrimData extends DataClass implements Insertable<VideoTrimData> {
   final double startSeconds;
   final double endSeconds;
   final DateTime updatedAt;
+
+  /// Drehen, Ton aus, Ausschnitt, Tempo und Beruhigen als JSON
+  /// (`Videobearbeitung.json`, siehe services/videobearbeitung.dart);
+  /// `null` = nur geschnitten. Seit Schema 105 (#542).
+  ///
+  /// Wie Start und Ende nur die Einstellung, damit der Editor beim
+  /// nächsten Öffnen dort weitermacht – das Ergebnis liegt gerechnet unter
+  /// `Assets.trimmedRelativePath`, und das spielen Rechner, Browser und
+  /// Handy ab.
+  final String? bearbeitungJson;
   const VideoTrimData({
     required this.assetId,
     required this.startSeconds,
     required this.endSeconds,
     required this.updatedAt,
+    this.bearbeitungJson,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -13662,6 +13698,9 @@ class VideoTrimData extends DataClass implements Insertable<VideoTrimData> {
     map['start_seconds'] = Variable<double>(startSeconds);
     map['end_seconds'] = Variable<double>(endSeconds);
     map['updated_at'] = Variable<DateTime>(updatedAt);
+    if (!nullToAbsent || bearbeitungJson != null) {
+      map['bearbeitung_json'] = Variable<String>(bearbeitungJson);
+    }
     return map;
   }
 
@@ -13671,6 +13710,9 @@ class VideoTrimData extends DataClass implements Insertable<VideoTrimData> {
       startSeconds: Value(startSeconds),
       endSeconds: Value(endSeconds),
       updatedAt: Value(updatedAt),
+      bearbeitungJson: bearbeitungJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(bearbeitungJson),
     );
   }
 
@@ -13684,6 +13726,7 @@ class VideoTrimData extends DataClass implements Insertable<VideoTrimData> {
       startSeconds: serializer.fromJson<double>(json['startSeconds']),
       endSeconds: serializer.fromJson<double>(json['endSeconds']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      bearbeitungJson: serializer.fromJson<String?>(json['bearbeitungJson']),
     );
   }
   @override
@@ -13694,6 +13737,7 @@ class VideoTrimData extends DataClass implements Insertable<VideoTrimData> {
       'startSeconds': serializer.toJson<double>(startSeconds),
       'endSeconds': serializer.toJson<double>(endSeconds),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'bearbeitungJson': serializer.toJson<String?>(bearbeitungJson),
     };
   }
 
@@ -13702,11 +13746,15 @@ class VideoTrimData extends DataClass implements Insertable<VideoTrimData> {
     double? startSeconds,
     double? endSeconds,
     DateTime? updatedAt,
+    Value<String?> bearbeitungJson = const Value.absent(),
   }) => VideoTrimData(
     assetId: assetId ?? this.assetId,
     startSeconds: startSeconds ?? this.startSeconds,
     endSeconds: endSeconds ?? this.endSeconds,
     updatedAt: updatedAt ?? this.updatedAt,
+    bearbeitungJson: bearbeitungJson.present
+        ? bearbeitungJson.value
+        : this.bearbeitungJson,
   );
   VideoTrimData copyWithCompanion(VideoTrimsCompanion data) {
     return VideoTrimData(
@@ -13718,6 +13766,9 @@ class VideoTrimData extends DataClass implements Insertable<VideoTrimData> {
           ? data.endSeconds.value
           : this.endSeconds,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      bearbeitungJson: data.bearbeitungJson.present
+          ? data.bearbeitungJson.value
+          : this.bearbeitungJson,
     );
   }
 
@@ -13727,13 +13778,20 @@ class VideoTrimData extends DataClass implements Insertable<VideoTrimData> {
           ..write('assetId: $assetId, ')
           ..write('startSeconds: $startSeconds, ')
           ..write('endSeconds: $endSeconds, ')
-          ..write('updatedAt: $updatedAt')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('bearbeitungJson: $bearbeitungJson')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(assetId, startSeconds, endSeconds, updatedAt);
+  int get hashCode => Object.hash(
+    assetId,
+    startSeconds,
+    endSeconds,
+    updatedAt,
+    bearbeitungJson,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -13741,7 +13799,8 @@ class VideoTrimData extends DataClass implements Insertable<VideoTrimData> {
           other.assetId == this.assetId &&
           other.startSeconds == this.startSeconds &&
           other.endSeconds == this.endSeconds &&
-          other.updatedAt == this.updatedAt);
+          other.updatedAt == this.updatedAt &&
+          other.bearbeitungJson == this.bearbeitungJson);
 }
 
 class VideoTrimsCompanion extends UpdateCompanion<VideoTrimData> {
@@ -13749,12 +13808,14 @@ class VideoTrimsCompanion extends UpdateCompanion<VideoTrimData> {
   final Value<double> startSeconds;
   final Value<double> endSeconds;
   final Value<DateTime> updatedAt;
+  final Value<String?> bearbeitungJson;
   final Value<int> rowid;
   const VideoTrimsCompanion({
     this.assetId = const Value.absent(),
     this.startSeconds = const Value.absent(),
     this.endSeconds = const Value.absent(),
     this.updatedAt = const Value.absent(),
+    this.bearbeitungJson = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   VideoTrimsCompanion.insert({
@@ -13762,6 +13823,7 @@ class VideoTrimsCompanion extends UpdateCompanion<VideoTrimData> {
     required double startSeconds,
     required double endSeconds,
     required DateTime updatedAt,
+    this.bearbeitungJson = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : assetId = Value(assetId),
        startSeconds = Value(startSeconds),
@@ -13772,6 +13834,7 @@ class VideoTrimsCompanion extends UpdateCompanion<VideoTrimData> {
     Expression<double>? startSeconds,
     Expression<double>? endSeconds,
     Expression<DateTime>? updatedAt,
+    Expression<String>? bearbeitungJson,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -13779,6 +13842,7 @@ class VideoTrimsCompanion extends UpdateCompanion<VideoTrimData> {
       if (startSeconds != null) 'start_seconds': startSeconds,
       if (endSeconds != null) 'end_seconds': endSeconds,
       if (updatedAt != null) 'updated_at': updatedAt,
+      if (bearbeitungJson != null) 'bearbeitung_json': bearbeitungJson,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -13788,6 +13852,7 @@ class VideoTrimsCompanion extends UpdateCompanion<VideoTrimData> {
     Value<double>? startSeconds,
     Value<double>? endSeconds,
     Value<DateTime>? updatedAt,
+    Value<String?>? bearbeitungJson,
     Value<int>? rowid,
   }) {
     return VideoTrimsCompanion(
@@ -13795,6 +13860,7 @@ class VideoTrimsCompanion extends UpdateCompanion<VideoTrimData> {
       startSeconds: startSeconds ?? this.startSeconds,
       endSeconds: endSeconds ?? this.endSeconds,
       updatedAt: updatedAt ?? this.updatedAt,
+      bearbeitungJson: bearbeitungJson ?? this.bearbeitungJson,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -13814,6 +13880,9 @@ class VideoTrimsCompanion extends UpdateCompanion<VideoTrimData> {
     if (updatedAt.present) {
       map['updated_at'] = Variable<DateTime>(updatedAt.value);
     }
+    if (bearbeitungJson.present) {
+      map['bearbeitung_json'] = Variable<String>(bearbeitungJson.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -13827,6 +13896,7 @@ class VideoTrimsCompanion extends UpdateCompanion<VideoTrimData> {
           ..write('startSeconds: $startSeconds, ')
           ..write('endSeconds: $endSeconds, ')
           ..write('updatedAt: $updatedAt, ')
+          ..write('bearbeitungJson: $bearbeitungJson, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -14012,6 +14082,17 @@ class $DevelopMasksTable extends DevelopMasks
         type: DriftSqlType.string,
         requiredDuringInsert: false,
       );
+  static const VerificationMeta _automatikMeta = const VerificationMeta(
+    'automatik',
+  );
+  @override
+  late final GeneratedColumn<String> automatik = GeneratedColumn<String>(
+    'automatik',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -14029,6 +14110,7 @@ class $DevelopMasksTable extends DevelopMasks
     lensCorrectionEnabled,
     createdAt,
     shapeDefinitionJson,
+    automatik,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -14152,6 +14234,12 @@ class $DevelopMasksTable extends DevelopMasks
         ),
       );
     }
+    if (data.containsKey('automatik')) {
+      context.handle(
+        _automatikMeta,
+        automatik.isAcceptableOrUnknown(data['automatik']!, _automatikMeta),
+      );
+    }
     return context;
   }
 
@@ -14221,6 +14309,10 @@ class $DevelopMasksTable extends DevelopMasks
         DriftSqlType.string,
         data['${effectivePrefix}shape_definition_json'],
       ),
+      automatik: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}automatik'],
+      ),
     );
   }
 
@@ -14258,6 +14350,16 @@ class DevelopMaskData extends DataClass implements Insertable<DevelopMaskData> {
   /// PNG-Cache, den die native Kompositierung tatsächlich konsumiert – bei
   /// jeder Formänderung wird er neu gerendert und überschrieben.
   final String? shapeDefinitionJson;
+
+  /// Die Art einer automatisch erkannten Maske (`Maskenautomatik.name`:
+  /// `motiv`, `himmel`, `hintergrund`, `personen`), `null` bei einer
+  /// gezeichneten oder angeklickten. Seit Schema 105 (#542).
+  ///
+  /// Die Fläche steht wie bei jeder Maske als PNG unter
+  /// [maskRelativePath], gerendert wird also auf allen Wegen dasselbe. Die
+  /// Art braucht es erst beim Übertragen auf andere Fotos: Dort wird die
+  /// Fläche je Foto neu erkannt statt die des Quellfotos zu übernehmen.
+  final String? automatik;
   const DevelopMaskData({
     required this.id,
     required this.assetId,
@@ -14274,6 +14376,7 @@ class DevelopMaskData extends DataClass implements Insertable<DevelopMaskData> {
     required this.lensCorrectionEnabled,
     required this.createdAt,
     this.shapeDefinitionJson,
+    this.automatik,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -14299,6 +14402,9 @@ class DevelopMaskData extends DataClass implements Insertable<DevelopMaskData> {
     if (!nullToAbsent || shapeDefinitionJson != null) {
       map['shape_definition_json'] = Variable<String>(shapeDefinitionJson);
     }
+    if (!nullToAbsent || automatik != null) {
+      map['automatik'] = Variable<String>(automatik);
+    }
     return map;
   }
 
@@ -14323,6 +14429,9 @@ class DevelopMaskData extends DataClass implements Insertable<DevelopMaskData> {
       shapeDefinitionJson: shapeDefinitionJson == null && nullToAbsent
           ? const Value.absent()
           : Value(shapeDefinitionJson),
+      automatik: automatik == null && nullToAbsent
+          ? const Value.absent()
+          : Value(automatik),
     );
   }
 
@@ -14351,6 +14460,7 @@ class DevelopMaskData extends DataClass implements Insertable<DevelopMaskData> {
       shapeDefinitionJson: serializer.fromJson<String?>(
         json['shapeDefinitionJson'],
       ),
+      automatik: serializer.fromJson<String?>(json['automatik']),
     );
   }
   @override
@@ -14372,6 +14482,7 @@ class DevelopMaskData extends DataClass implements Insertable<DevelopMaskData> {
       'lensCorrectionEnabled': serializer.toJson<bool>(lensCorrectionEnabled),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'shapeDefinitionJson': serializer.toJson<String?>(shapeDefinitionJson),
+      'automatik': serializer.toJson<String?>(automatik),
     };
   }
 
@@ -14391,6 +14502,7 @@ class DevelopMaskData extends DataClass implements Insertable<DevelopMaskData> {
     bool? lensCorrectionEnabled,
     DateTime? createdAt,
     Value<String?> shapeDefinitionJson = const Value.absent(),
+    Value<String?> automatik = const Value.absent(),
   }) => DevelopMaskData(
     id: id ?? this.id,
     assetId: assetId ?? this.assetId,
@@ -14409,6 +14521,7 @@ class DevelopMaskData extends DataClass implements Insertable<DevelopMaskData> {
     shapeDefinitionJson: shapeDefinitionJson.present
         ? shapeDefinitionJson.value
         : this.shapeDefinitionJson,
+    automatik: automatik.present ? automatik.value : this.automatik,
   );
   DevelopMaskData copyWithCompanion(DevelopMasksCompanion data) {
     return DevelopMaskData(
@@ -14439,6 +14552,7 @@ class DevelopMaskData extends DataClass implements Insertable<DevelopMaskData> {
       shapeDefinitionJson: data.shapeDefinitionJson.present
           ? data.shapeDefinitionJson.value
           : this.shapeDefinitionJson,
+      automatik: data.automatik.present ? data.automatik.value : this.automatik,
     );
   }
 
@@ -14459,7 +14573,8 @@ class DevelopMaskData extends DataClass implements Insertable<DevelopMaskData> {
           ..write('noiseReduction: $noiseReduction, ')
           ..write('lensCorrectionEnabled: $lensCorrectionEnabled, ')
           ..write('createdAt: $createdAt, ')
-          ..write('shapeDefinitionJson: $shapeDefinitionJson')
+          ..write('shapeDefinitionJson: $shapeDefinitionJson, ')
+          ..write('automatik: $automatik')
           ..write(')'))
         .toString();
   }
@@ -14481,6 +14596,7 @@ class DevelopMaskData extends DataClass implements Insertable<DevelopMaskData> {
     lensCorrectionEnabled,
     createdAt,
     shapeDefinitionJson,
+    automatik,
   );
   @override
   bool operator ==(Object other) =>
@@ -14500,7 +14616,8 @@ class DevelopMaskData extends DataClass implements Insertable<DevelopMaskData> {
           other.noiseReduction == this.noiseReduction &&
           other.lensCorrectionEnabled == this.lensCorrectionEnabled &&
           other.createdAt == this.createdAt &&
-          other.shapeDefinitionJson == this.shapeDefinitionJson);
+          other.shapeDefinitionJson == this.shapeDefinitionJson &&
+          other.automatik == this.automatik);
 }
 
 class DevelopMasksCompanion extends UpdateCompanion<DevelopMaskData> {
@@ -14519,6 +14636,7 @@ class DevelopMasksCompanion extends UpdateCompanion<DevelopMaskData> {
   final Value<bool> lensCorrectionEnabled;
   final Value<DateTime> createdAt;
   final Value<String?> shapeDefinitionJson;
+  final Value<String?> automatik;
   const DevelopMasksCompanion({
     this.id = const Value.absent(),
     this.assetId = const Value.absent(),
@@ -14535,6 +14653,7 @@ class DevelopMasksCompanion extends UpdateCompanion<DevelopMaskData> {
     this.lensCorrectionEnabled = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.shapeDefinitionJson = const Value.absent(),
+    this.automatik = const Value.absent(),
   });
   DevelopMasksCompanion.insert({
     this.id = const Value.absent(),
@@ -14552,6 +14671,7 @@ class DevelopMasksCompanion extends UpdateCompanion<DevelopMaskData> {
     this.lensCorrectionEnabled = const Value.absent(),
     required DateTime createdAt,
     this.shapeDefinitionJson = const Value.absent(),
+    this.automatik = const Value.absent(),
   }) : assetId = Value(assetId),
        maskRelativePath = Value(maskRelativePath),
        label = Value(label),
@@ -14572,6 +14692,7 @@ class DevelopMasksCompanion extends UpdateCompanion<DevelopMaskData> {
     Expression<bool>? lensCorrectionEnabled,
     Expression<DateTime>? createdAt,
     Expression<String>? shapeDefinitionJson,
+    Expression<String>? automatik,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -14591,6 +14712,7 @@ class DevelopMasksCompanion extends UpdateCompanion<DevelopMaskData> {
       if (createdAt != null) 'created_at': createdAt,
       if (shapeDefinitionJson != null)
         'shape_definition_json': shapeDefinitionJson,
+      if (automatik != null) 'automatik': automatik,
     });
   }
 
@@ -14610,6 +14732,7 @@ class DevelopMasksCompanion extends UpdateCompanion<DevelopMaskData> {
     Value<bool>? lensCorrectionEnabled,
     Value<DateTime>? createdAt,
     Value<String?>? shapeDefinitionJson,
+    Value<String?>? automatik,
   }) {
     return DevelopMasksCompanion(
       id: id ?? this.id,
@@ -14628,6 +14751,7 @@ class DevelopMasksCompanion extends UpdateCompanion<DevelopMaskData> {
           lensCorrectionEnabled ?? this.lensCorrectionEnabled,
       createdAt: createdAt ?? this.createdAt,
       shapeDefinitionJson: shapeDefinitionJson ?? this.shapeDefinitionJson,
+      automatik: automatik ?? this.automatik,
     );
   }
 
@@ -14683,6 +14807,9 @@ class DevelopMasksCompanion extends UpdateCompanion<DevelopMaskData> {
         shapeDefinitionJson.value,
       );
     }
+    if (automatik.present) {
+      map['automatik'] = Variable<String>(automatik.value);
+    }
     return map;
   }
 
@@ -14703,7 +14830,8 @@ class DevelopMasksCompanion extends UpdateCompanion<DevelopMaskData> {
           ..write('noiseReduction: $noiseReduction, ')
           ..write('lensCorrectionEnabled: $lensCorrectionEnabled, ')
           ..write('createdAt: $createdAt, ')
-          ..write('shapeDefinitionJson: $shapeDefinitionJson')
+          ..write('shapeDefinitionJson: $shapeDefinitionJson, ')
+          ..write('automatik: $automatik')
           ..write(')'))
         .toString();
   }
@@ -19471,6 +19599,17 @@ class $DevelopPresetsTable extends DevelopPresets
     type: DriftSqlType.dateTime,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _automaskenJsonMeta = const VerificationMeta(
+    'automaskenJson',
+  );
+  @override
+  late final GeneratedColumn<String> automaskenJson = GeneratedColumn<String>(
+    'automasken_json',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -19491,6 +19630,7 @@ class $DevelopPresetsTable extends DevelopPresets
     toneCurveJson,
     colorMixerJson,
     erstelltAm,
+    automaskenJson,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -19631,6 +19771,15 @@ class $DevelopPresetsTable extends DevelopPresets
     } else if (isInserting) {
       context.missing(_erstelltAmMeta);
     }
+    if (data.containsKey('automasken_json')) {
+      context.handle(
+        _automaskenJsonMeta,
+        automaskenJson.isAcceptableOrUnknown(
+          data['automasken_json']!,
+          _automaskenJsonMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -19712,6 +19861,10 @@ class $DevelopPresetsTable extends DevelopPresets
         DriftSqlType.dateTime,
         data['${effectivePrefix}erstellt_am'],
       )!,
+      automaskenJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}automasken_json'],
+      ),
     );
   }
 
@@ -19747,6 +19900,16 @@ class DevelopPresetData extends DataClass
   final String? toneCurveJson;
   final String? colorMixerJson;
   final DateTime erstelltAm;
+
+  /// Automatische Masken der Vorgabe als JSON-Liste
+  /// (`Automaskenvorgabe.listeAlsJson`, siehe services/automasken.dart);
+  /// `null` = keine. Seit Schema 105 (#542).
+  ///
+  /// Anders als eine gezeichnete Maske hat eine automatische auf jedem
+  /// Foto eine Entsprechung: Der Himmel ist dort, wo dieses Foto seinen
+  /// Himmel hat. Gespeichert werden deshalb nur ihre Art und ihre Regler,
+  /// die Fläche wird beim Anwenden je Foto neu erkannt.
+  final String? automaskenJson;
   const DevelopPresetData({
     required this.id,
     required this.name,
@@ -19766,6 +19929,7 @@ class DevelopPresetData extends DataClass
     this.toneCurveJson,
     this.colorMixerJson,
     required this.erstelltAm,
+    this.automaskenJson,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -19798,6 +19962,9 @@ class DevelopPresetData extends DataClass
       map['color_mixer_json'] = Variable<String>(colorMixerJson);
     }
     map['erstellt_am'] = Variable<DateTime>(erstelltAm);
+    if (!nullToAbsent || automaskenJson != null) {
+      map['automasken_json'] = Variable<String>(automaskenJson);
+    }
     return map;
   }
 
@@ -19829,6 +19996,9 @@ class DevelopPresetData extends DataClass
           ? const Value.absent()
           : Value(colorMixerJson),
       erstelltAm: Value(erstelltAm),
+      automaskenJson: automaskenJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(automaskenJson),
     );
   }
 
@@ -19858,6 +20028,7 @@ class DevelopPresetData extends DataClass
       toneCurveJson: serializer.fromJson<String?>(json['toneCurveJson']),
       colorMixerJson: serializer.fromJson<String?>(json['colorMixerJson']),
       erstelltAm: serializer.fromJson<DateTime>(json['erstelltAm']),
+      automaskenJson: serializer.fromJson<String?>(json['automaskenJson']),
     );
   }
   @override
@@ -19882,6 +20053,7 @@ class DevelopPresetData extends DataClass
       'toneCurveJson': serializer.toJson<String?>(toneCurveJson),
       'colorMixerJson': serializer.toJson<String?>(colorMixerJson),
       'erstelltAm': serializer.toJson<DateTime>(erstelltAm),
+      'automaskenJson': serializer.toJson<String?>(automaskenJson),
     };
   }
 
@@ -19904,6 +20076,7 @@ class DevelopPresetData extends DataClass
     Value<String?> toneCurveJson = const Value.absent(),
     Value<String?> colorMixerJson = const Value.absent(),
     DateTime? erstelltAm,
+    Value<String?> automaskenJson = const Value.absent(),
   }) => DevelopPresetData(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -19927,6 +20100,9 @@ class DevelopPresetData extends DataClass
         ? colorMixerJson.value
         : this.colorMixerJson,
     erstelltAm: erstelltAm ?? this.erstelltAm,
+    automaskenJson: automaskenJson.present
+        ? automaskenJson.value
+        : this.automaskenJson,
   );
   DevelopPresetData copyWithCompanion(DevelopPresetsCompanion data) {
     return DevelopPresetData(
@@ -19964,6 +20140,9 @@ class DevelopPresetData extends DataClass
       erstelltAm: data.erstelltAm.present
           ? data.erstelltAm.value
           : this.erstelltAm,
+      automaskenJson: data.automaskenJson.present
+          ? data.automaskenJson.value
+          : this.automaskenJson,
     );
   }
 
@@ -19987,7 +20166,8 @@ class DevelopPresetData extends DataClass
           ..write('lutStrength: $lutStrength, ')
           ..write('toneCurveJson: $toneCurveJson, ')
           ..write('colorMixerJson: $colorMixerJson, ')
-          ..write('erstelltAm: $erstelltAm')
+          ..write('erstelltAm: $erstelltAm, ')
+          ..write('automaskenJson: $automaskenJson')
           ..write(')'))
         .toString();
   }
@@ -20012,6 +20192,7 @@ class DevelopPresetData extends DataClass
     toneCurveJson,
     colorMixerJson,
     erstelltAm,
+    automaskenJson,
   );
   @override
   bool operator ==(Object other) =>
@@ -20034,7 +20215,8 @@ class DevelopPresetData extends DataClass
           other.lutStrength == this.lutStrength &&
           other.toneCurveJson == this.toneCurveJson &&
           other.colorMixerJson == this.colorMixerJson &&
-          other.erstelltAm == this.erstelltAm);
+          other.erstelltAm == this.erstelltAm &&
+          other.automaskenJson == this.automaskenJson);
 }
 
 class DevelopPresetsCompanion extends UpdateCompanion<DevelopPresetData> {
@@ -20056,6 +20238,7 @@ class DevelopPresetsCompanion extends UpdateCompanion<DevelopPresetData> {
   final Value<String?> toneCurveJson;
   final Value<String?> colorMixerJson;
   final Value<DateTime> erstelltAm;
+  final Value<String?> automaskenJson;
   const DevelopPresetsCompanion({
     this.id = const Value.absent(),
     this.name = const Value.absent(),
@@ -20075,6 +20258,7 @@ class DevelopPresetsCompanion extends UpdateCompanion<DevelopPresetData> {
     this.toneCurveJson = const Value.absent(),
     this.colorMixerJson = const Value.absent(),
     this.erstelltAm = const Value.absent(),
+    this.automaskenJson = const Value.absent(),
   });
   DevelopPresetsCompanion.insert({
     this.id = const Value.absent(),
@@ -20095,6 +20279,7 @@ class DevelopPresetsCompanion extends UpdateCompanion<DevelopPresetData> {
     this.toneCurveJson = const Value.absent(),
     this.colorMixerJson = const Value.absent(),
     required DateTime erstelltAm,
+    this.automaskenJson = const Value.absent(),
   }) : name = Value(name),
        erstelltAm = Value(erstelltAm);
   static Insertable<DevelopPresetData> custom({
@@ -20116,6 +20301,7 @@ class DevelopPresetsCompanion extends UpdateCompanion<DevelopPresetData> {
     Expression<String>? toneCurveJson,
     Expression<String>? colorMixerJson,
     Expression<DateTime>? erstelltAm,
+    Expression<String>? automaskenJson,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -20137,6 +20323,7 @@ class DevelopPresetsCompanion extends UpdateCompanion<DevelopPresetData> {
       if (toneCurveJson != null) 'tone_curve_json': toneCurveJson,
       if (colorMixerJson != null) 'color_mixer_json': colorMixerJson,
       if (erstelltAm != null) 'erstellt_am': erstelltAm,
+      if (automaskenJson != null) 'automasken_json': automaskenJson,
     });
   }
 
@@ -20159,6 +20346,7 @@ class DevelopPresetsCompanion extends UpdateCompanion<DevelopPresetData> {
     Value<String?>? toneCurveJson,
     Value<String?>? colorMixerJson,
     Value<DateTime>? erstelltAm,
+    Value<String?>? automaskenJson,
   }) {
     return DevelopPresetsCompanion(
       id: id ?? this.id,
@@ -20180,6 +20368,7 @@ class DevelopPresetsCompanion extends UpdateCompanion<DevelopPresetData> {
       toneCurveJson: toneCurveJson ?? this.toneCurveJson,
       colorMixerJson: colorMixerJson ?? this.colorMixerJson,
       erstelltAm: erstelltAm ?? this.erstelltAm,
+      automaskenJson: automaskenJson ?? this.automaskenJson,
     );
   }
 
@@ -20242,6 +20431,9 @@ class DevelopPresetsCompanion extends UpdateCompanion<DevelopPresetData> {
     if (erstelltAm.present) {
       map['erstellt_am'] = Variable<DateTime>(erstelltAm.value);
     }
+    if (automaskenJson.present) {
+      map['automasken_json'] = Variable<String>(automaskenJson.value);
+    }
     return map;
   }
 
@@ -20265,7 +20457,8 @@ class DevelopPresetsCompanion extends UpdateCompanion<DevelopPresetData> {
           ..write('lutStrength: $lutStrength, ')
           ..write('toneCurveJson: $toneCurveJson, ')
           ..write('colorMixerJson: $colorMixerJson, ')
-          ..write('erstelltAm: $erstelltAm')
+          ..write('erstelltAm: $erstelltAm, ')
+          ..write('automaskenJson: $automaskenJson')
           ..write(')'))
         .toString();
   }
@@ -36529,6 +36722,7 @@ typedef $$VideoTrimsTableCreateCompanionBuilder =
       required double startSeconds,
       required double endSeconds,
       required DateTime updatedAt,
+      Value<String?> bearbeitungJson,
       Value<int> rowid,
     });
 typedef $$VideoTrimsTableUpdateCompanionBuilder =
@@ -36537,6 +36731,7 @@ typedef $$VideoTrimsTableUpdateCompanionBuilder =
       Value<double> startSeconds,
       Value<double> endSeconds,
       Value<DateTime> updatedAt,
+      Value<String?> bearbeitungJson,
       Value<int> rowid,
     });
 
@@ -36566,6 +36761,11 @@ class $$VideoTrimsTableFilterComposer
 
   ColumnFilters<DateTime> get updatedAt => $composableBuilder(
     column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get bearbeitungJson => $composableBuilder(
+    column: $table.bearbeitungJson,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -36598,6 +36798,11 @@ class $$VideoTrimsTableOrderingComposer
     column: $table.updatedAt,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get bearbeitungJson => $composableBuilder(
+    column: $table.bearbeitungJson,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$VideoTrimsTableAnnotationComposer
@@ -36624,6 +36829,11 @@ class $$VideoTrimsTableAnnotationComposer
 
   GeneratedColumn<DateTime> get updatedAt =>
       $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get bearbeitungJson => $composableBuilder(
+    column: $table.bearbeitungJson,
+    builder: (column) => column,
+  );
 }
 
 class $$VideoTrimsTableTableManager
@@ -36661,12 +36871,14 @@ class $$VideoTrimsTableTableManager
                 Value<double> startSeconds = const Value.absent(),
                 Value<double> endSeconds = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
+                Value<String?> bearbeitungJson = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => VideoTrimsCompanion(
                 assetId: assetId,
                 startSeconds: startSeconds,
                 endSeconds: endSeconds,
                 updatedAt: updatedAt,
+                bearbeitungJson: bearbeitungJson,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -36675,12 +36887,14 @@ class $$VideoTrimsTableTableManager
                 required double startSeconds,
                 required double endSeconds,
                 required DateTime updatedAt,
+                Value<String?> bearbeitungJson = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => VideoTrimsCompanion.insert(
                 assetId: assetId,
                 startSeconds: startSeconds,
                 endSeconds: endSeconds,
                 updatedAt: updatedAt,
+                bearbeitungJson: bearbeitungJson,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -36734,6 +36948,7 @@ typedef $$DevelopMasksTableCreateCompanionBuilder =
       Value<bool> lensCorrectionEnabled,
       required DateTime createdAt,
       Value<String?> shapeDefinitionJson,
+      Value<String?> automatik,
     });
 typedef $$DevelopMasksTableUpdateCompanionBuilder =
     DevelopMasksCompanion Function({
@@ -36752,6 +36967,7 @@ typedef $$DevelopMasksTableUpdateCompanionBuilder =
       Value<bool> lensCorrectionEnabled,
       Value<DateTime> createdAt,
       Value<String?> shapeDefinitionJson,
+      Value<String?> automatik,
     });
 
 class $$DevelopMasksTableFilterComposer
@@ -36835,6 +37051,11 @@ class $$DevelopMasksTableFilterComposer
 
   ColumnFilters<String> get shapeDefinitionJson => $composableBuilder(
     column: $table.shapeDefinitionJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get automatik => $composableBuilder(
+    column: $table.automatik,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -36922,6 +37143,11 @@ class $$DevelopMasksTableOrderingComposer
     column: $table.shapeDefinitionJson,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get automatik => $composableBuilder(
+    column: $table.automatik,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$DevelopMasksTableAnnotationComposer
@@ -36989,6 +37215,9 @@ class $$DevelopMasksTableAnnotationComposer
     column: $table.shapeDefinitionJson,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get automatik =>
+      $composableBuilder(column: $table.automatik, builder: (column) => column);
 }
 
 class $$DevelopMasksTableTableManager
@@ -37037,6 +37266,7 @@ class $$DevelopMasksTableTableManager
                 Value<bool> lensCorrectionEnabled = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<String?> shapeDefinitionJson = const Value.absent(),
+                Value<String?> automatik = const Value.absent(),
               }) => DevelopMasksCompanion(
                 id: id,
                 assetId: assetId,
@@ -37053,6 +37283,7 @@ class $$DevelopMasksTableTableManager
                 lensCorrectionEnabled: lensCorrectionEnabled,
                 createdAt: createdAt,
                 shapeDefinitionJson: shapeDefinitionJson,
+                automatik: automatik,
               ),
           createCompanionCallback:
               ({
@@ -37071,6 +37302,7 @@ class $$DevelopMasksTableTableManager
                 Value<bool> lensCorrectionEnabled = const Value.absent(),
                 required DateTime createdAt,
                 Value<String?> shapeDefinitionJson = const Value.absent(),
+                Value<String?> automatik = const Value.absent(),
               }) => DevelopMasksCompanion.insert(
                 id: id,
                 assetId: assetId,
@@ -37087,6 +37319,7 @@ class $$DevelopMasksTableTableManager
                 lensCorrectionEnabled: lensCorrectionEnabled,
                 createdAt: createdAt,
                 shapeDefinitionJson: shapeDefinitionJson,
+                automatik: automatik,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -39115,6 +39348,7 @@ typedef $$DevelopPresetsTableCreateCompanionBuilder =
       Value<String?> toneCurveJson,
       Value<String?> colorMixerJson,
       required DateTime erstelltAm,
+      Value<String?> automaskenJson,
     });
 typedef $$DevelopPresetsTableUpdateCompanionBuilder =
     DevelopPresetsCompanion Function({
@@ -39136,6 +39370,7 @@ typedef $$DevelopPresetsTableUpdateCompanionBuilder =
       Value<String?> toneCurveJson,
       Value<String?> colorMixerJson,
       Value<DateTime> erstelltAm,
+      Value<String?> automaskenJson,
     });
 
 class $$DevelopPresetsTableFilterComposer
@@ -39234,6 +39469,11 @@ class $$DevelopPresetsTableFilterComposer
 
   ColumnFilters<DateTime> get erstelltAm => $composableBuilder(
     column: $table.erstelltAm,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get automaskenJson => $composableBuilder(
+    column: $table.automaskenJson,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -39336,6 +39576,11 @@ class $$DevelopPresetsTableOrderingComposer
     column: $table.erstelltAm,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get automaskenJson => $composableBuilder(
+    column: $table.automaskenJson,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$DevelopPresetsTableAnnotationComposer
@@ -39416,6 +39661,11 @@ class $$DevelopPresetsTableAnnotationComposer
     column: $table.erstelltAm,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get automaskenJson => $composableBuilder(
+    column: $table.automaskenJson,
+    builder: (column) => column,
+  );
 }
 
 class $$DevelopPresetsTableTableManager
@@ -39473,6 +39723,7 @@ class $$DevelopPresetsTableTableManager
                 Value<String?> toneCurveJson = const Value.absent(),
                 Value<String?> colorMixerJson = const Value.absent(),
                 Value<DateTime> erstelltAm = const Value.absent(),
+                Value<String?> automaskenJson = const Value.absent(),
               }) => DevelopPresetsCompanion(
                 id: id,
                 name: name,
@@ -39492,6 +39743,7 @@ class $$DevelopPresetsTableTableManager
                 toneCurveJson: toneCurveJson,
                 colorMixerJson: colorMixerJson,
                 erstelltAm: erstelltAm,
+                automaskenJson: automaskenJson,
               ),
           createCompanionCallback:
               ({
@@ -39513,6 +39765,7 @@ class $$DevelopPresetsTableTableManager
                 Value<String?> toneCurveJson = const Value.absent(),
                 Value<String?> colorMixerJson = const Value.absent(),
                 required DateTime erstelltAm,
+                Value<String?> automaskenJson = const Value.absent(),
               }) => DevelopPresetsCompanion.insert(
                 id: id,
                 name: name,
@@ -39532,6 +39785,7 @@ class $$DevelopPresetsTableTableManager
                 toneCurveJson: toneCurveJson,
                 colorMixerJson: colorMixerJson,
                 erstelltAm: erstelltAm,
+                automaskenJson: automaskenJson,
               ),
           withReferenceMapper: (p0) => p0
               .map(
