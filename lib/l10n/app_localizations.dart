@@ -4853,6 +4853,60 @@ abstract class AppTexte {
   /// **'Dieses Foto könnte eine Tiefenkarte mitbringen, aber das installierte Bildwerkzeug kann ihre Hilfsebene nicht lesen. Aktualisiere die mitgelieferte libheif-Werkzeugschicht.'**
   String get entwTiefenNurMacos;
 
+  /// No description provided for @entwAutomasken.
+  ///
+  /// In de, this message translates to:
+  /// **'Automatisch'**
+  String get entwAutomasken;
+
+  /// No description provided for @entwAutoMotiv.
+  ///
+  /// In de, this message translates to:
+  /// **'Motiv'**
+  String get entwAutoMotiv;
+
+  /// No description provided for @entwAutoHimmel.
+  ///
+  /// In de, this message translates to:
+  /// **'Himmel'**
+  String get entwAutoHimmel;
+
+  /// No description provided for @entwAutoHintergrund.
+  ///
+  /// In de, this message translates to:
+  /// **'Hintergrund'**
+  String get entwAutoHintergrund;
+
+  /// No description provided for @entwAutoPersonen.
+  ///
+  /// In de, this message translates to:
+  /// **'Personen'**
+  String get entwAutoPersonen;
+
+  /// No description provided for @entwAutoHinweis.
+  ///
+  /// In de, this message translates to:
+  /// **'Wird im Foto gesucht – auch beim Übertragen der Entwicklung auf andere Fotos.'**
+  String get entwAutoHinweis;
+
+  /// No description provided for @entwAutoKeinePersonen.
+  ///
+  /// In de, this message translates to:
+  /// **'Auf diesem Foto ist kein Gesicht erkannt. Die Maske findet Personen über ihre Gesichter.'**
+  String get entwAutoKeinePersonen;
+
+  /// No description provided for @entwAutoNichtGefunden.
+  ///
+  /// In de, this message translates to:
+  /// **'{art}: Auf diesem Foto nichts gefunden.'**
+  String entwAutoNichtGefunden(String art);
+
+  /// No description provided for @entwAutoFehler.
+  ///
+  /// In de, this message translates to:
+  /// **'Die automatische Maske ließ sich nicht berechnen: {fehler}'**
+  String entwAutoFehler(String fehler);
+
   /// No description provided for @entwLichter.
   ///
   /// In de, this message translates to:

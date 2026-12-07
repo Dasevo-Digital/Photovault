@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import '../db/database.dart';
+import 'automasken.dart' show Automaskenvorgabe;
 import '../protokoll.dart';
 import 'cube_lut.dart';
 import 'develop_color.dart';
@@ -147,12 +148,17 @@ class Entwicklungswerte {
   /// übersprungen. Bei einer Vorgabe `null`: Sie gehört zu keinem Foto.
   final String? quellAssetId;
 
+  /// Die automatischen Masken (#542): Art, Name und Regler, ohne Fläche.
+  /// Beim Übertragen wird jede auf dem Zielfoto neu gesucht.
+  final List<Automaskenvorgabe> automasken;
+
   const Entwicklungswerte({
     required this.regler,
     this.lutPath,
     this.toneCurveJson,
     this.colorMixerJson,
     this.quellAssetId,
+    this.automasken = const [],
   });
 }
 

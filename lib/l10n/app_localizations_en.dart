@@ -2844,6 +2844,39 @@ class AppTexteEn extends AppTexte {
       'This photo may carry a depth map, but the installed image tool cannot read its auxiliary image. Update the bundled libheif toolchain.';
 
   @override
+  String get entwAutomasken => 'Automatic';
+
+  @override
+  String get entwAutoMotiv => 'Subject';
+
+  @override
+  String get entwAutoHimmel => 'Sky';
+
+  @override
+  String get entwAutoHintergrund => 'Background';
+
+  @override
+  String get entwAutoPersonen => 'People';
+
+  @override
+  String get entwAutoHinweis =>
+      'Found in the photo – also when the development is transferred to other photos.';
+
+  @override
+  String get entwAutoKeinePersonen =>
+      'No face has been detected on this photo. The mask finds people by their faces.';
+
+  @override
+  String entwAutoNichtGefunden(String art) {
+    return '$art: nothing found on this photo.';
+  }
+
+  @override
+  String entwAutoFehler(String fehler) {
+    return 'The automatic mask could not be calculated: $fehler';
+  }
+
+  @override
   String get entwLichter => 'Highlights';
 
   @override

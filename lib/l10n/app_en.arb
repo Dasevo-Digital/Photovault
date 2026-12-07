@@ -929,6 +929,29 @@
   "entwTiefenKeine": "This photo carries no depth map. Only portrait shots from newer iPhones do.",
   "entwTiefenNichtLesbar": "The depth map could not be evaluated.",
   "entwTiefenNurMacos": "This photo may carry a depth map, but the installed image tool cannot read its auxiliary image. Update the bundled libheif toolchain.",
+  "entwAutomasken": "Automatic",
+  "entwAutoMotiv": "Subject",
+  "entwAutoHimmel": "Sky",
+  "entwAutoHintergrund": "Background",
+  "entwAutoPersonen": "People",
+  "entwAutoHinweis": "Found in the photo – also when the development is transferred to other photos.",
+  "entwAutoKeinePersonen": "No face has been detected on this photo. The mask finds people by their faces.",
+  "entwAutoNichtGefunden": "{art}: nothing found on this photo.",
+  "@entwAutoNichtGefunden": {
+    "placeholders": {
+      "art": {
+        "type": "String"
+      }
+    }
+  },
+  "entwAutoFehler": "The automatic mask could not be calculated: {fehler}",
+  "@entwAutoFehler": {
+    "placeholders": {
+      "fehler": {
+        "type": "String"
+      }
+    }
+  },
   "entwLichter": "Highlights",
   "entwSchatten": "Shadows",
   "entwSchaerfe": "Sharpness",

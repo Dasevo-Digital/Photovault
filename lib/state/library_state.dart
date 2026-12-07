@@ -22,6 +22,7 @@ import 'package:kern/services/bildnachlauf.dart';
 import 'package:kern/services/gesichtsausschnitte.dart';
 import 'package:kern/services/bildsuche.dart';
 import '../services/xmp_reader.dart';
+import '../services/automasken.dart';
 import '../services/backup_service.dart';
 import '../services/backup_koordinator.dart';
 export '../services/backup_koordinator.dart'
@@ -3784,6 +3785,12 @@ class LibraryState extends ChangeNotifier {
   DevelopSettingsData? get kopierteEntwicklung => _kopierteEntwicklung;
   bool get hatKopierteEntwicklung => _kopierteEntwicklung != null;
 
+  /// Die automatischen Masken der kopierten Entwicklung (#542) – Art,
+  /// Name und Regler. Beim Einsetzen und Übertragen wird jede auf dem
+  /// Zielfoto neu gesucht.
+  List<Automaskenvorgabe> _kopierteAutomasken = const [];
+  List<Automaskenvorgabe> get kopierteAutomasken => _kopierteAutomasken;
+
   /// Legt die GESPEICHERTEN Einstellungen eines Fotos in die
   /// Zwischenablage. Gibt `false` zurück, wenn das Foto gar nicht
   /// entwickelt wurde. Für Aufrufer ausserhalb des Entwickeln-Bildschirms,
@@ -3792,6 +3799,7 @@ class LibraryState extends ChangeNotifier {
     final s = await db.developSettingsForAsset(assetId);
     if (s == null) return false;
     _kopierteEntwicklung = s;
+    _kopierteAutomasken = await automaskenvorgabenVon(db, assetId);
     notifyListeners();
     return true;
   }
@@ -3805,13 +3813,18 @@ class LibraryState extends ChangeNotifier {
   /// also nach dem Einstellen gar nicht mehr zum Kopieren
   /// (Fehlerbericht). Wer Werte kopiert, will sie weitergeben – ob er sie
   /// für dieses Foto auch behält, ist eine andere Entscheidung.
-  void setzeKopierteEntwicklung(DevelopSettingsData werte) {
+  void setzeKopierteEntwicklung(
+    DevelopSettingsData werte, {
+    List<Automaskenvorgabe> automasken = const [],
+  }) {
     _kopierteEntwicklung = werte;
+    _kopierteAutomasken = List.unmodifiable(automasken);
     notifyListeners();
   }
 
   void leereEntwicklungsZwischenablage() {
     _kopierteEntwicklung = null;
+    _kopierteAutomasken = const [];
     notifyListeners();
   }
 
@@ -3824,6 +3837,7 @@ class LibraryState extends ChangeNotifier {
   Future<Entwicklungswerte> _werteAus(
     DevelopSettingsData d, {
     String? quellAssetId,
+    List<Automaskenvorgabe> automasken = const [],
   }) async => Entwicklungswerte(
     regler: reglerAusEinstellungen(
       d,
@@ -3833,17 +3847,23 @@ class LibraryState extends ChangeNotifier {
     toneCurveJson: d.toneCurveJson,
     colorMixerJson: d.colorMixerJson,
     quellAssetId: quellAssetId,
+    automasken: automasken,
   );
 
   Future<Entwicklungswerte?> _ausZwischenablage() async {
     final q = _kopierteEntwicklung;
     if (q == null) return null;
-    return _werteAus(q, quellAssetId: q.assetId);
+    return _werteAus(
+      q,
+      quellAssetId: q.assetId,
+      automasken: _kopierteAutomasken,
+    );
   }
 
   /// Dasselbe aus einer benannten Vorgabe. Ohne Quellfoto – eine Vorgabe
-  /// gehört zu keinem.
+  /// gehört zu keinem. Ihre automatischen Masken (#542) kommen mit.
   Future<Entwicklungswerte> werteAusVorgabe(DevelopPresetData v) => _werteAus(
+    automasken: Automaskenvorgabe.listeAus(v.automaskenJson),
     DevelopSettingsData(
       // Der Bezeichner wird nie benutzt: [quellAssetId] bleibt null,
       // also überspringt die Übertragung kein Foto.
@@ -3872,11 +3892,14 @@ class LibraryState extends ChangeNotifier {
   /// weil die Anzeige aus der entwickelten Datei kommt und nicht aus den
   /// Reglerwerten.
   ///
-  /// Masken werden bewusst NICHT mitübertragen: Sie umschliessen einen Ort
-  /// im Quellbild (ein Gesicht, einen Himmel) und hätten im Zielbild keine
+  /// Gezeichnete Masken werden bewusst NICHT mitübertragen: Sie
+  /// umschliessen einen Ort im Quellbild und hätten im Zielbild keine
   /// Entsprechung – eine Maske um den Kopf auf Foto A liegt auf Foto B
-  /// irgendwo im Nichts. Übertragen werden die Werte, die für das ganze
-  /// Bild gelten.
+  /// irgendwo im Nichts. **Automatische Masken (#542) dagegen schon:** Sie
+  /// wissen, was sie umschliessen (Himmel, Motiv …), und werden auf jedem
+  /// Zielfoto neu gesucht ([findeAutomasken]); eine vorhandene derselben
+  /// Art wird dabei ersetzt. Gerendert wird mit allen Masken des Zielfotos
+  /// – bis hierher fielen seine eigenen dabei weg.
   ///
   /// Der bisherige Stand jedes Zielfotos wandert über [saveDevelopResult]
   /// in dessen Verlauf; ein versehentlicher Übertrag lässt sich also je
@@ -3911,10 +3934,14 @@ class LibraryState extends ChangeNotifier {
     yield ImportProgress(0, ziele.length);
     for (final asset in ziele) {
       Object? grund;
+      var funde = const <Automaskenfund>[];
       try {
+        final original = await paths.bereit(asset.relativePath);
+        funde = await _findeAutomasken(asset, quelle.automasken);
         final bytes = await NativeImageConverter.developImage(
-          await paths.bereit(asset.relativePath),
+          original,
           adjustments: werte,
+          masks: await maskenebenenMit(db, paths, asset, funde),
           maxDimension: 4096,
           quality: 0.92,
         );
@@ -3948,6 +3975,13 @@ class LibraryState extends ChangeNotifier {
             updatedAt: DateTime.now(),
           ),
         );
+        await uebernimmAutomasken(
+          db: db,
+          paths: paths,
+          asset: asset,
+          funde: funde,
+        );
+        funde = const [];
         getan++;
       } on AufnahmeNichtAblegbar {
         // Inzwischen gesperrt oder gelöscht (#430): fällt heraus wie die,
@@ -3956,6 +3990,14 @@ class LibraryState extends ChangeNotifier {
         // Gemeldet, nicht nur protokolliert (BEA-058): Ohne das zählte
         // ein Foto ohne Original als erledigt, und niemand erfuhr davon.
         grund = e;
+      } finally {
+        // Gefunden, aber nicht übernommen: Die Dateien gehören zu nichts.
+        for (final f in funde) {
+          try {
+            final datei = paths.absolute(f.pfad);
+            if (await datei.exists()) await datei.delete();
+          } catch (_) {}
+        }
       }
       done++;
       yield ImportProgress(
@@ -3967,6 +4009,34 @@ class LibraryState extends ChangeNotifier {
         getan: done == ziele.length ? getan : null,
       );
     }
+  }
+
+  /// Ersetzt im Prüfstand das Segmentierungsmodell der automatischen
+  /// Masken.
+  @visibleForTesting
+  Segmentierer? automaskenErsatz;
+
+  /// Sucht die automatischen Masken [vorgaben] auf [asset] (#542) – mit
+  /// dem Segmentierungsmodell nur, wenn eine es braucht und es installiert
+  /// ist; ohne findet sich nur der Himmel.
+  Future<List<Automaskenfund>> _findeAutomasken(
+    AssetData asset,
+    List<Automaskenvorgabe> vorgaben,
+  ) async {
+    if (vorgaben.isEmpty) return const [];
+    Future<List<Automaskenfund>> suche(Segmentierer? s) => findeAutomasken(
+      db: db,
+      paths: paths,
+      asset: asset,
+      vorgaben: vorgaben,
+      segmentierer: s,
+    );
+    if (automaskenErsatz case final ersatz?) return suche(ersatz);
+    final halter = segmentationHalter;
+    if (!vorgaben.any((v) => v.art.brauchtModell) || !halter.installiert) {
+      return suche(null);
+    }
+    return await halter.mit((sam) => suche(SamSegmentierer(sam))) ?? const [];
   }
 
   /// Siehe [Auswertungen.backfillOcrText].

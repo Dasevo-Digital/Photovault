@@ -269,6 +269,12 @@ mixin _Verlauf on _EntwickelnBasis {
           colorMixerJson: Value(
             _colorMixer.istNeutral ? null : _colorMixer.encode(),
           ),
+          // Automatische Masken gehen mit (#542) – als Art und Regler, nicht
+          // als Fläche: Wer die Vorgabe anwendet, bekommt sie auf seinem
+          // Foto neu gesucht.
+          automaskenJson: Value(
+            Automaskenvorgabe.listeAlsJson(_automaskenvorgaben()),
+          ),
           erstelltAm: DateTime.now(),
         ),
       ),
@@ -321,11 +327,32 @@ mixin _Verlauf on _EntwickelnBasis {
       _colorMixer = colorMixerAus(gewaehlt.colorMixerJson);
     });
     _scheduleRerender();
+    await _automaskenEinsetzen(
+      Automaskenvorgabe.listeAus(gewaehlt.automaskenJson),
+    );
+  }
+
+  /// Sucht die automatischen Masken [vorgaben] auf diesem Foto und legt sie
+  /// mit ihren Reglern an (#542). Eine vorhandene derselben Art wird
+  /// ersetzt – wie beim Übertragen auf andere Fotos.
+  Future<void> _automaskenEinsetzen(List<Automaskenvorgabe> vorgaben) async {
+    for (final v in vorgaben) {
+      if (!mounted) return;
+      for (final alt in [
+        for (final m in _masks)
+          if ((_neueAutomatik[m.id] ?? Automaske.aus(m.automatik)) == v.art) m,
+      ]) {
+        await _deleteMask(alt);
+      }
+      if (!mounted) return;
+      await _automaskeAnlegen(v.art, name: v.name, regler: v.regler);
+    }
   }
 
   void _kopiereEinstellungen() {
     final a = _currentAdjustments();
     widget.onEinstellungenKopieren!(
+      automasken: _automaskenvorgaben(),
       DevelopSettingsData(
         assetId: widget.asset.id,
         exposure: a.exposure,
@@ -376,6 +403,11 @@ mixin _Verlauf on _EntwickelnBasis {
     await _requestPreview();
     if (!mounted) return;
     melde.erfolg(AppTexte.of(context).entwEingesetzt);
+    // Kopiert von einem anderen Foto: Die automatischen Masken werden hier
+    // neu gesucht. Vom selben Foto kopiert, sind sie schon da.
+    if (w.assetId != widget.asset.id) {
+      await _automaskenEinsetzen(widget.kopierteAutomasken?.call() ?? const []);
+    }
   }
 
   @override

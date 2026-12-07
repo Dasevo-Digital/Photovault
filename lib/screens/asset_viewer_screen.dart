@@ -1497,6 +1497,8 @@ class _AssetViewerScreenState extends State<AssetViewerScreen>
           restoreQueue: widget.library?.restoreQueue,
           onEinstellungenKopieren: widget.library?.setzeKopierteEntwicklung,
           kopierteEinstellungen: () => widget.library?.kopierteEntwicklung,
+          kopierteAutomasken: () =>
+              widget.library?.kopierteAutomasken ?? const [],
         ),
       ),
     );

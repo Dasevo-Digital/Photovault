@@ -1523,6 +1523,29 @@
   "entwTiefenKeine": "Dieses Foto bringt keine Tiefenkarte mit. Nur Porträtaufnahmen neuerer iPhones tragen eine.",
   "entwTiefenNichtLesbar": "Die Tiefenkarte liess sich nicht auswerten.",
   "entwTiefenNurMacos": "Dieses Foto könnte eine Tiefenkarte mitbringen, aber das installierte Bildwerkzeug kann ihre Hilfsebene nicht lesen. Aktualisiere die mitgelieferte libheif-Werkzeugschicht.",
+  "entwAutomasken": "Automatisch",
+  "entwAutoMotiv": "Motiv",
+  "entwAutoHimmel": "Himmel",
+  "entwAutoHintergrund": "Hintergrund",
+  "entwAutoPersonen": "Personen",
+  "entwAutoHinweis": "Wird im Foto gesucht – auch beim Übertragen der Entwicklung auf andere Fotos.",
+  "entwAutoKeinePersonen": "Auf diesem Foto ist kein Gesicht erkannt. Die Maske findet Personen über ihre Gesichter.",
+  "entwAutoNichtGefunden": "{art}: Auf diesem Foto nichts gefunden.",
+  "@entwAutoNichtGefunden": {
+    "placeholders": {
+      "art": {
+        "type": "String"
+      }
+    }
+  },
+  "entwAutoFehler": "Die automatische Maske ließ sich nicht berechnen: {fehler}",
+  "@entwAutoFehler": {
+    "placeholders": {
+      "fehler": {
+        "type": "String"
+      }
+    }
+  },
   "entwLichter": "Lichter",
   "entwSchatten": "Schatten",
   "entwSchaerfe": "Schärfe",

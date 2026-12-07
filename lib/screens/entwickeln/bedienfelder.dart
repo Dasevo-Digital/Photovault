@@ -442,6 +442,8 @@ mixin _Bedienfelder on _EntwickelnBasis {
                 ),
             ],
           ),
+          const SizedBox(height: 12),
+          _buildAutomaskenLeiste(),
           const SizedBox(height: 16),
           Expanded(child: _buildMaskFormTypePanel()),
           Row(
@@ -467,6 +469,60 @@ mixin _Bedienfelder on _EntwickelnBasis {
           ),
         ],
       ),
+    );
+  }
+
+  /// Die automatischen Masken (#542): ein Klick, und die Maske ist da –
+  /// gesucht im Foto statt gezeichnet. Ohne Segmentierungsmodell bleibt nur
+  /// der Himmel, der aus Farbe und Lage kommt.
+  Widget _buildAutomaskenLeiste() {
+    final t = AppTexte.of(context);
+    final modell = widget.segmentation?.installiert ?? false;
+    final frei = !_computingMask && !_computingEmbedding;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Tooltip(
+          message: t.entwAutoHinweis,
+          child: Text(
+            t.entwAutomasken,
+            style: const TextStyle(color: Colors.white70, fontSize: 12),
+          ),
+        ),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final (art, beschriftung, symbol) in [
+              (Automaske.motiv, t.entwAutoMotiv, Icons.center_focus_strong),
+              (Automaske.himmel, t.entwAutoHimmel, Icons.cloud_outlined),
+              (
+                Automaske.hintergrund,
+                t.entwAutoHintergrund,
+                Icons.flip_to_back,
+              ),
+              (Automaske.personen, t.entwAutoPersonen, Icons.people_outline),
+            ])
+              Tooltip(
+                message: !art.brauchtModell || modell
+                    ? beschriftung
+                    : t.entwFormKiFehlt,
+                child: ActionChip(
+                  label: Text(
+                    beschriftung,
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                  avatar: Icon(symbol, size: 15),
+                  visualDensity: VisualDensity.compact,
+                  onPressed: frei && (!art.brauchtModell || modell)
+                      ? () => unawaited(_automaskeAnlegen(art))
+                      : null,
+                ),
+              ),
+          ],
+        ),
+      ],
     );
   }
 

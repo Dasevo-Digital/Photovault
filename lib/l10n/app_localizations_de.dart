@@ -2864,6 +2864,39 @@ class AppTexteDe extends AppTexte {
       'Dieses Foto könnte eine Tiefenkarte mitbringen, aber das installierte Bildwerkzeug kann ihre Hilfsebene nicht lesen. Aktualisiere die mitgelieferte libheif-Werkzeugschicht.';
 
   @override
+  String get entwAutomasken => 'Automatisch';
+
+  @override
+  String get entwAutoMotiv => 'Motiv';
+
+  @override
+  String get entwAutoHimmel => 'Himmel';
+
+  @override
+  String get entwAutoHintergrund => 'Hintergrund';
+
+  @override
+  String get entwAutoPersonen => 'Personen';
+
+  @override
+  String get entwAutoHinweis =>
+      'Wird im Foto gesucht – auch beim Übertragen der Entwicklung auf andere Fotos.';
+
+  @override
+  String get entwAutoKeinePersonen =>
+      'Auf diesem Foto ist kein Gesicht erkannt. Die Maske findet Personen über ihre Gesichter.';
+
+  @override
+  String entwAutoNichtGefunden(String art) {
+    return '$art: Auf diesem Foto nichts gefunden.';
+  }
+
+  @override
+  String entwAutoFehler(String fehler) {
+    return 'Die automatische Maske ließ sich nicht berechnen: $fehler';
+  }
+
+  @override
   String get entwLichter => 'Lichter';
 
   @override

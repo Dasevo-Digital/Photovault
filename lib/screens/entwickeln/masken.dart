@@ -179,6 +179,16 @@ mixin _Masken on _EntwickelnBasis {
     }
     for (final befehl in _neueMasken.values) {
       await widget.db.fuehreAus(befehl);
+      // Die Art einer automatischen Maske (#542) – mit ihr wird sie beim
+      // Übertragen auf ein anderes Foto dort neu gesucht.
+      if (_neueAutomatik[befehl.id] case final art?) {
+        await widget.db.fuehreAus(
+          MaskeneinstellungAendern(
+            befehl.id,
+            DevelopMasksCompanion(automatik: Value(art.name)),
+          ),
+        );
+      }
     }
     // Alle Masken, an denen etwas geändert wurde, nicht nur die gewählte.
     _merkeMaskenentwurf();
@@ -190,6 +200,7 @@ mixin _Masken on _EntwickelnBasis {
     _geloeschteMasken.clear();
     _umgeformteMasken.clear();
     _neueMasken.clear();
+    _neueAutomatik.clear();
     _geaenderteMasken.clear();
   }
 
@@ -217,6 +228,7 @@ mixin _Masken on _EntwickelnBasis {
   @override
   Future<void> _deleteMask(DevelopMaskData mask) async {
     final neu = _neueMasken.remove(mask.id);
+    _neueAutomatik.remove(mask.id);
     final umgeformt = _umgeformteMasken.remove(mask.id);
     if (neu != null) {
       // Nie gespeichert: Die Datei gehört zu nichts mehr.
@@ -944,6 +956,144 @@ mixin _Masken on _EntwickelnBasis {
     _scheduleRerender();
   }
 
+  // --- Automatische Masken (#542) ----------------------------------------
+
+  /// Sucht [art] im Foto und legt daraus eine Maske an – wie eine
+  /// KI-Auswahl, nur ohne Klicken (siehe lib/services/automasken.dart).
+  ///
+  /// Gesucht wird auf der lesbaren Fassung, unbeschnitten und aufrecht,
+  /// nicht auf der Vorschau mit den Reglern: So findet das Übertragen auf
+  /// ein anderes Foto dieselbe Art auf dieselbe Weise, und der Zuschnitt
+  /// spielt keine Rolle. [name] und [regler] kommen beim Einsetzen einer
+  /// kopierten Entwicklung oder einer Vorgabe mit.
+  @override
+  Future<void> _automaskeAnlegen(
+    Automaske art, {
+    String? name,
+    Map<String, double> regler = const {},
+  }) async {
+    final t = AppTexte.of(context);
+    setState(() => _computingMask = true);
+    final img.Image? maske;
+    final Automaskenausgang ausgang;
+    try {
+      final bild = _automaskenbild ??= await ladeMaskenbild(
+        widget.paths,
+        widget.asset,
+      );
+      if (bild == null) {
+        if (mounted) {
+          setState(() => _computingMask = false);
+          melde.warnung(t.entwVorschauNichtDekodiert);
+        }
+        return;
+      }
+      final e = await erkenneAutomaske(
+        art,
+        bild,
+        gesichter: await gesichtsrahmen(widget.db, widget.asset.id),
+        frage: _automaskenFrage,
+      );
+      maske = e.maske;
+      ausgang = e.ausgang;
+    } catch (e) {
+      if (mounted) {
+        setState(() => _computingMask = false);
+        melde.fehler(t.entwAutoFehler('$e'));
+      }
+      return;
+    }
+    if (!mounted) return;
+    if (maske == null) {
+      setState(() => _computingMask = false);
+      melde.hinweis(switch (ausgang) {
+        Automaskenausgang.keinModell => t.entwFormKiFehlt,
+        Automaskenausgang.keineGesichter => t.entwAutoKeinePersonen,
+        _ => t.entwAutoNichtGefunden(_automaskeName(t, art)),
+      });
+      return;
+    }
+    final relativePath = widget.paths.maskRelativePath(const Uuid().v4());
+    final datei = widget.paths.absolute(relativePath);
+    await datei.parent.create(recursive: true);
+    await datei.writeAsBytes(await compute(_pngAusMaske, maske));
+    if (!mounted) {
+      await datei.delete();
+      return;
+    }
+    var neu = _maskeAnlegen(relativePath, name ?? _automaskeName(t, art));
+    _neueAutomatik[neu.id] = art;
+    if (regler.isNotEmpty) {
+      _geaenderteMasken[neu.id] = maskenwerte(regler, art);
+      neu = _mitEntwurf(neu);
+    }
+    setState(() {
+      _masks = [..._masks, neu];
+      _computingMask = false;
+      _maskEditMode = false;
+      _maskPoints.clear();
+      _pendingMaskResult = null;
+      _pendingMaskOverlayPng = null;
+      _draftShape = null;
+    });
+    _selectMask(neu);
+    _scheduleRerender();
+  }
+
+  /// Das Modell, vorbereitet für [_automaskenbild] – geliehen wie für die
+  /// KI-Auswahl und mit ihr geteilt: Beide geben es in [dispose] einmal
+  /// zurück. `null` ohne installiertes Modell.
+  Future<Maskenfrage?> _automaskenFrage() => _automaskenfrage ??=
+      () async {
+        final bild = _automaskenbild;
+        final halter = widget.segmentation;
+        if (bild == null || halter == null || !halter.installiert) {
+          return null;
+        }
+        // Eine laufende Einbettung für die KI-Auswahl leiht es gerade; erst
+        // danach, sonst gäbe es zwei Leihen und nur eine Rückgabe.
+        await _einbettungLaeuft;
+        var sam = _segmentation;
+        if (sam == null) {
+          sam = await halter.leihen();
+          if (sam == null) return null;
+          if (!mounted) {
+            halter.zurueckgeben();
+            return null;
+          }
+          _segmentation = sam;
+        }
+        return SamSegmentierer(sam).bereite(bild);
+      }().catchError((Object e) {
+        // Beim nächsten Mal neu versuchen.
+        _automaskenfrage = null;
+        throw e;
+      });
+
+  String _automaskeName(AppTexte t, Automaske art) => switch (art) {
+    Automaske.motiv => t.entwAutoMotiv,
+    Automaske.himmel => t.entwAutoHimmel,
+    Automaske.hintergrund => t.entwAutoHintergrund,
+    Automaske.personen => t.entwAutoPersonen,
+  };
+
+  /// Die automatischen Masken dieser Sitzung als Vorgaben – zum Kopieren
+  /// und für eine Entwicklungsvorgabe; mit den Reglern, wie sie gerade
+  /// stehen.
+  @override
+  List<Automaskenvorgabe> _automaskenvorgaben() {
+    _merkeMaskenentwurf();
+    return [
+      for (final m in _masks)
+        if (_neueAutomatik[m.id] ?? Automaske.aus(m.automatik) case final art?)
+          Automaskenvorgabe(
+            art: art,
+            name: m.label,
+            regler: maskenreglerVon(_mitEntwurf(m)),
+          ),
+    ];
+  }
+
   // --- Vektor-Masken: Zieh-Gesten -----------------------------------------
 
   // Der Entwurf ([_draftShape]) steht immer im Original, wie die
@@ -1205,3 +1355,6 @@ img.Image? _kleineFassung(Uint8List bytes) {
   final ganz = decodeImageBytes(bytes);
   return ganz == null ? null : img.copyResize(ganz, width: 320);
 }
+
+Uint8List _pngAusMaske(img.Image maske) =>
+    Uint8List.fromList(img.encodePng(maske));

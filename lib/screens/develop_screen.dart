@@ -40,6 +40,7 @@ import '../services/native_image_converter.dart';
 import '../services/restore_queue_service.dart';
 import '../services/restore_service.dart' show Restaurierungslauf;
 import '../services/segmentation_service.dart';
+import '../services/automasken.dart';
 import 'package:kern/services/storage_paths.dart';
 import '../services/vector_mask_service.dart';
 import 'restore_queue_screen.dart' show restaurLaufText;
@@ -119,7 +120,14 @@ class DevelopScreen extends StatefulWidget {
   /// Datenbank und Pfaden auskommt.
   /// Legt den aktuellen Reglerstand in die Zwischenablage (siehe
   /// LibraryState.setzeKopierteEntwicklung).
-  final void Function(DevelopSettingsData werte)? onEinstellungenKopieren;
+  ///
+  /// Mit den automatischen Masken der Sitzung (#542): Art, Name und
+  /// Regler; auf einem anderen Foto werden sie neu gesucht.
+  final void Function(
+    DevelopSettingsData werte, {
+    List<Automaskenvorgabe> automasken,
+  })?
+  onEinstellungenKopieren;
 
   /// Liefert zuvor kopierte Einstellungen, oder `null`, wenn nichts in der
   /// Zwischenablage liegt. Hier werden sie in die Regler gesetzt statt
@@ -127,6 +135,10 @@ class DevelopScreen extends StatefulWidget {
   /// Foto, und der Nutzer soll das Ergebnis sehen und noch nachjustieren
   /// können, bevor er speichert.
   final DevelopSettingsData? Function()? kopierteEinstellungen;
+
+  /// Die automatischen Masken der kopierten Einstellungen (#542) – beim
+  /// Einsetzen auf diesem Foto neu gesucht.
+  final List<Automaskenvorgabe> Function()? kopierteAutomasken;
 
   const DevelopScreen({
     super.key,
@@ -136,6 +148,7 @@ class DevelopScreen extends StatefulWidget {
     this.segmentation,
     this.onEinstellungenKopieren,
     this.kopierteEinstellungen,
+    this.kopierteAutomasken,
     this.restoreQueue,
     this.arbeitsvorschau = false,
     this.farbpfade,
@@ -334,6 +347,16 @@ abstract class _EntwickelnBasis extends State<DevelopScreen> {
   /// keine Maske zurück (BEA-046).
   final _neueMasken = <int, MaskeAnlegen>{};
 
+  /// Die Art jeder automatischen Maske (#542), die in dieser Sitzung
+  /// entstanden ist – gespeichert mit den neuen Masken.
+  final _neueAutomatik = <int, Automaske>{};
+
+  /// Das Bild, auf dem automatische Masken gesucht werden (die lesbare
+  /// Fassung, unbeschnitten), und das dafür vorbereitete Modell – beides
+  /// einmal je Sitzung.
+  img.Image? _automaskenbild;
+  Future<Maskenfrage?>? _automaskenfrage;
+
   /// Gespeicherte Masken, die in dieser Sitzung neu geformt wurden: der
   /// wartende Befehl und die Datei, die bis zum Speichern gilt.
   final _umgeformteMasken = <int, ({MaskenformAendern befehl, String alt})>{};
@@ -435,6 +458,12 @@ abstract class _EntwickelnBasis extends State<DevelopScreen> {
   Future<void> _maskenUebernehmen();
   Future<void> _alleMaskenLoeschen();
   Future<void> _startMaskCreation({DevelopMaskData? editingMask});
+  Future<void> _automaskeAnlegen(
+    Automaske art, {
+    String? name,
+    Map<String, double> regler,
+  });
+  List<Automaskenvorgabe> _automaskenvorgaben();
   void _switchMaskFormType(_MaskFormType type);
   void _cancelMaskCreation();
   Rect _imageDisplayRect(
