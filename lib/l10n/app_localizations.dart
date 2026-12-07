@@ -3383,6 +3383,12 @@ abstract class AppTexte {
   /// **'Schreibe XMP-Sidecars …'**
   String get werkzSchreibeXmp;
 
+  /// No description provided for @werkzXmpBilanz.
+  ///
+  /// In de, this message translates to:
+  /// **'{geschrieben} von {gesamt} geschrieben, {uebersprungen} übersprungen (unlesbar oder doppelt)'**
+  String werkzXmpBilanz(int geschrieben, int gesamt, int uebersprungen);
+
   /// No description provided for @werkzKeineFotosGesperrt.
   ///
   /// In de, this message translates to:
@@ -3950,7 +3956,7 @@ abstract class AppTexte {
   /// No description provided for @aufgXmpText.
   ///
   /// In de, this message translates to:
-  /// **'Legt für jedes Foto eine .xmp-Datei für Lightroom/darktable/digiKam daneben ab.'**
+  /// **'Legt für jedes Foto eine .xmp-Datei für Lightroom/darktable/digiKam daneben ab. Liegt dort schon eine von darktable oder Lightroom, kommen nur Sterne, Farbmarke, Beschreibung, Schlagwörter und Ort hinein – deren Bearbeitung bleibt.'**
   String get aufgXmpText;
 
   /// No description provided for @auswAufheben.

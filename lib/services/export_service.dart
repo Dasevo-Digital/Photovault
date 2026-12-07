@@ -18,6 +18,7 @@ import 'package:kern/services/textstellen.dart';
 import '../l10n/app_localizations.dart';
 import 'package:kern/services/xmp_regionen.dart';
 import 'xmp_writer.dart';
+import 'package:kern/services/xmp_einmischen.dart';
 import 'farbverwaltung.dart';
 import 'package:farbverwaltung/farbverwaltung.dart' show FarbprofilFehler;
 import 'package:kern/services/jpeg_icc.dart';
@@ -488,14 +489,19 @@ class ExportService {
       nummer: nummer,
       endung: endung,
     );
-    final targetPath = _uniqueDestinationPath(destinationDir, zielName);
+    final mitBeilage = v.xmpDaneben && !v.metadatenEntfernen;
+    final targetPath = _uniqueDestinationPath(
+      destinationDir,
+      zielName,
+      mitBeilage: mitBeilage,
+    );
     if (gerendert != null) {
       await File(targetPath).writeAsBytes(gerendert);
     } else {
       await (videofassung ?? sourceFile).copy(targetPath);
     }
 
-    if (v.xmpDaneben && !v.metadatenEntfernen) {
+    if (mitBeilage) {
       final tagNames = _library != null
           ? (await _library.db.tagsForAsset(
               asset.id,
@@ -513,7 +519,10 @@ class ExportService {
         gesichter: gesichter,
         mitOrt: mitOrt,
       );
-      await File(_paths.xmpSidecarPath(targetPath)).writeAsString(xmp);
+      // Der Name folgt dem eindeutigen Zielpfad, der auch die Beilage
+      // freihielt (siehe [_uniqueDestinationPath]); geschrieben wird
+      // trotzdem einmischend und atomar wie beim Werkzeug.
+      await schreibeXmpBeilage(File(_paths.xmpSidecarPath(targetPath)), xmp);
     }
 
     return p.basename(targetPath);
@@ -523,19 +532,31 @@ class ExportService {
   /// "(1)", "(2)", … an den Dateinamen an, statt die vorhandene Datei
   /// stillschweigend zu überschreiben.
   ///
+  /// Mit [mitBeilage] muss auch der Name der Beilage frei sein (#532). Sie
+  /// ersetzt die Endung: `IMG_0001.CR3` und `IMG_0001.JPG` – zwei Fotos,
+  /// zwei freie Dateinamen – teilten sich sonst `IMG_0001.xmp`, und die
+  /// zweite Beilage überschrieb die erste. Ebenso eine fremde Beilage, die
+  /// schon im Zielordner lag.
+  ///
   /// [fileName] wird zusätzlich über `p.basename()` geführt – reine
   /// Verteidigung in der Tiefe: der Name stammt aus [AssetData.originalFileName],
   /// das schon beim Import bzw. beim Backup-Restore auf den Basisnamen
   /// reduziert wird, aber ein Export-Ziel sollte auch bei einer künftigen
   /// Änderung dieser Invariante nie außerhalb von [dir] landen können.
-  String _uniqueDestinationPath(String dir, String fileName) {
+  String _uniqueDestinationPath(
+    String dir,
+    String fileName, {
+    bool mitBeilage = false,
+  }) {
+    bool belegt(String pfad) =>
+        File(pfad).existsSync() ||
+        (mitBeilage && File(_paths.xmpSidecarPath(pfad)).existsSync());
     final safeName = p.basename(fileName);
     var candidate = p.join(dir, safeName);
-    if (!File(candidate).existsSync()) return candidate;
     final stem = p.basenameWithoutExtension(safeName);
     final ext = p.extension(safeName);
     var i = 1;
-    while (File(candidate).existsSync()) {
+    while (belegt(candidate)) {
       candidate = p.join(dir, '$stem ($i)$ext');
       i++;
     }

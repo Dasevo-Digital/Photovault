@@ -83,6 +83,7 @@ import '../services/vault_crypto.dart';
 import '../services/tresor_dateiwechsel.dart';
 import '../services/tresorreihe.dart';
 import '../services/xmp_writer.dart';
+import 'package:kern/services/xmp_einmischen.dart';
 import 'hintergrundlauf.dart';
 import 'importlauf.dart';
 import 'package:kern/abgleich/spuren_nachreichen.dart';
@@ -4209,8 +4210,25 @@ class LibraryState extends ChangeNotifier {
 
   /// Schreibt die Beilagen aller Fotos neben die Originale. [ordnerWaehlen]
   /// fragt stattdessen nach einem Ordner: Mit Server liegen die Originale
-  /// nicht hier (#346). Dort heissen sie wie das Foto; tragen zwei denselben
-  /// Namen, gibt es nur eine.
+  /// nicht hier (#346). Dort heissen sie wie das Foto.
+  ///
+  /// Eine vorhandene fremde Beilage – darktable legt unter
+  /// `IMG_1234.CR3.xmp` seine Bearbeitung ab, Lightroom die aus Camera Raw –
+  /// wird nicht ersetzt: Photo Vault mischt seine Angaben ein und lässt
+  /// alles andere stehen; eine, die sich nicht sicher lesen lässt, bleibt
+  /// unangetastet (#532, siehe [schreibeXmpBeilage]). Vorher ersetzte jeder
+  /// Lauf sie ganz, und die Bearbeitung war endgültig fort.
+  ///
+  /// Tragen zwei Fotos im Ordner denselben Namen (Kameras zählen nach 9999
+  /// von vorn), bekommt das zweite einen eigenen wie beim Export
+  /// (`IMG_0001 (1).xmp`) – vorher fiel seine Beilage still weg. Neben den
+  /// Originalen kann das nur bei zwei verwiesenen Dateien desselben Ordners
+  /// geschehen (`IMG.CR3` und `IMG.JPG` teilen sich `IMG.xmp`); dort bleibt
+  /// es bei der ersten, statt neben die Dateien des Nutzers eine fremd
+  /// benannte zu legen.
+  ///
+  /// Die letzte Meldung nennt in [ImportProgress.getan], wie viele Beilagen
+  /// stimmen; der Rest ist übersprungen.
   Stream<ImportProgress> writeXmpSidecars({
     bool wieDarktable = false,
     Future<String?> Function()? ordnerWaehlen,
@@ -4225,7 +4243,11 @@ class LibraryState extends ChangeNotifier {
     // Eine Abfrage für alle, nicht eine je Foto – siehe
     // [AppDatabase.alleGesichtsregionen].
     final gesichterByAssetId = await db.alleGesichtsregionen();
+    String beilage(String quelle) => wieDarktable
+        ? paths.xmpSidecarPathDarktable(quelle)
+        : paths.xmpSidecarPath(quelle);
     var done = 0;
+    var stimmen = 0;
     yield ImportProgress(0, assets.length);
     for (final asset in assets) {
       final xmp = buildXmpPacket(
@@ -4233,24 +4255,38 @@ class LibraryState extends ChangeNotifier {
         tagsByAssetId[asset.id] ?? const [],
         gesichter: gesichterByAssetId[asset.id] ?? const [],
       );
-      final quelle = ordner != null
-          ? p.join(ordner, p.basename(asset.originalFileName))
-          : asset.relativePath;
-      final name = wieDarktable
-          ? paths.xmpSidecarPathDarktable(quelle)
-          : paths.xmpSidecarPath(quelle);
+      File? ziel;
       if (ordner == null) {
-        final ziel = paths.absolute(name);
-        await ziel.parent.create(recursive: true);
-        await ziel.writeAsString(xmp);
-      } else if (vergeben.add(name.toLowerCase())) {
-        await File(name).writeAsString(xmp);
+        final name = beilage(asset.relativePath);
+        if (vergeben.add(paths.absolute(name).path.toLowerCase())) {
+          ziel = paths.absolute(name);
+        }
+      } else {
+        final foto = p.basename(asset.originalFileName);
+        for (var i = 0; ziel == null; i++) {
+          final name = beilage(
+            p.join(
+              ordner,
+              i == 0
+                  ? foto
+                  : '${p.basenameWithoutExtension(foto)} ($i)'
+                        '${p.extension(foto)}',
+            ),
+          );
+          if (vergeben.add(name.toLowerCase())) ziel = File(name);
+        }
+      }
+      if (ziel != null &&
+          await schreibeXmpBeilage(ziel, xmp) !=
+              Beilagenausgang.uebersprungen) {
+        stimmen++;
       }
       done++;
       yield ImportProgress(
         done,
         assets.length,
         currentFile: asset.originalFileName,
+        getan: done == assets.length ? stimmen : null,
       );
     }
   }

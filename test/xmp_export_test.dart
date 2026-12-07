@@ -11,6 +11,7 @@ import 'package:photo_vault/services/export_service.dart';
 import 'package:kern/services/import_service.dart';
 import 'package:kern/services/storage_paths.dart';
 import 'package:photo_vault/state/library_state.dart';
+import 'package:photo_vault/services/xmp_reader.dart';
 import 'package:xml/xml.dart';
 
 /// Prüft die drei Schreib-Orte für XMP-Sidecars (siehe xmp_writer.dart):
@@ -120,6 +121,81 @@ void main() {
       },
     );
 
+    group('fremde Beilagen (#532)', () {
+      String darktableVorlage() => File(
+        p.join('test', 'fixtures', 'xmp', 'darktable_cr3.xmp'),
+      ).readAsStringSync();
+
+      test('wie darktable: Bearbeitung bleibt, Sterne kommen hinein', () async {
+        final a = await importPhoto('IMG_1234.jpg');
+        await db.setRating(a.id, 4);
+        final beilage = paths.absolute(
+          paths.xmpSidecarPathDarktable(a.relativePath),
+        )..writeAsStringSync(darktableVorlage());
+
+        final meldungen = await library
+            .writeXmpSidecars(wieDarktable: true)
+            .toList();
+
+        final inhalt = beilage.readAsStringSync();
+        expect(inhalt, contains('darktable:operation="filmicrgb"'));
+        expect(inhalt, contains('darktable:history_end="3"'));
+        expect(
+          XmlDocument.parse(inhalt)
+              .findAllElements('rdf:Description')
+              .single
+              .getAttribute('xmp:Rating'),
+          '4',
+        );
+        expect(meldungen.last.getan, 1);
+      });
+
+      test('unlesbare Beilage bleibt unangetastet und wird gezählt', () async {
+        final a = await importPhoto('a.jpg');
+        await importPhoto('b.jpg');
+        await db.setRating(a.id, 2);
+        final kaputt = paths.absolute(paths.xmpSidecarPath(a.relativePath))
+          ..writeAsStringSync('<x:xmpmeta><rdf:RDF');
+
+        final meldungen = await library.writeXmpSidecars().toList();
+
+        expect(kaputt.readAsStringSync(), '<x:xmpmeta><rdf:RDF');
+        expect(meldungen.last.total, 2);
+        expect(meldungen.last.getan, 1);
+      });
+
+      test('im Ordner bekommt auch das zweite Foto gleichen Namens seine '
+          'Beilage', () async {
+        library.verbindung = Verbindungsdatei(
+          server: Uri.parse('http://127.0.0.1:9'),
+          konto: 'erika',
+          geraet: 'Rechner',
+          token: 'probe',
+        );
+        final erstes = await importPhoto('IMG_0001.jpg');
+        final zweites = await importPhoto('IMG_0001.JPG');
+        await db.setDescription(erstes.id, 'erstes');
+        await db.setDescription(zweites.id, 'zweites');
+        final ziel = Directory(p.join(tempRoot.path, 'ziel'))..createSync();
+
+        final meldungen = await library
+            .writeXmpSidecars(ordnerWaehlen: () async => ziel.path)
+            .toList();
+
+        final namen = ziel.listSync().map((f) => p.basename(f.path)).toList()
+          ..sort();
+        expect(namen, ['IMG_0001 (1).xmp', 'IMG_0001.xmp']);
+        final texte = {
+          for (final n in namen)
+            parseXmpContent(
+              File(p.join(ziel.path, n)).readAsStringSync(),
+            )!.description,
+        };
+        expect(texte, {'erstes', 'zweites'});
+        expect(meldungen.last.getan, 2);
+      });
+    });
+
     test(
       'überspringt gesperrte Assets (kein Klartext-Sidecar neben verschlüsseltem Original)',
       () async {
@@ -163,6 +239,54 @@ void main() {
           .findAllElements('rdf:li')
           .map((e) => e.innerText);
       expect(tags, ['strand']);
+    });
+
+    test('zwei Fotos, deren Namen nur die Endung trennt, behalten beide '
+        'ihre Beilage (#532)', () async {
+      final raw = await importPhoto('IMG_0001.CR3');
+      final jpg = await importPhoto('IMG_0001.JPG');
+      await db.setDescription(raw.id, 'RAW');
+      await db.setDescription(jpg.id, 'JPEG');
+      final exporter = ExportService(
+        paths,
+        library: LibraryState()
+          ..db = db
+          ..paths = paths,
+      );
+      final ziel = Directory(p.join(tempRoot.path, 'export'))..createSync();
+
+      final erster = await exporter.exportAsset(
+        (await db.assetById(raw.id))!,
+        ziel.path,
+      );
+      final zweiter = await exporter.exportAsset(
+        (await db.assetById(jpg.id))!,
+        ziel.path,
+      );
+
+      expect(erster, 'IMG_0001.CR3');
+      // Die Datei selbst wäre frei gewesen – ihre Beilage nicht.
+      expect(zweiter, 'IMG_0001 (1).JPG');
+      String beschreibung(String name) => parseXmpContent(
+        File(
+          p.join(ziel.path, p.setExtension(name, '.xmp')),
+        ).readAsStringSync(),
+      )!.description!;
+      expect(beschreibung(erster), 'RAW');
+      expect(beschreibung(zweiter), 'JPEG');
+    });
+
+    test('eine fremde Beilage im Zielordner bleibt, wie sie ist', () async {
+      final a = await importPhoto('IMG_0002.jpg');
+      final ziel = Directory(p.join(tempRoot.path, 'export'))..createSync();
+      final fremd = File(p.join(ziel.path, 'IMG_0002.xmp'))
+        ..writeAsStringSync('fremd');
+
+      final name = await ExportService(paths).exportAsset(a, ziel.path);
+
+      expect(name, 'IMG_0002 (1).jpg');
+      expect(fremd.readAsStringSync(), 'fremd');
+      expect(File(p.join(ziel.path, 'IMG_0002 (1).xmp')).existsSync(), isTrue);
     });
 
     test(

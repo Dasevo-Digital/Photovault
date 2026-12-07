@@ -1466,6 +1466,7 @@ List<Aufgabe> _aufgaben(
         emptyMessage: t.werkzKeineFotosGesperrt,
         stream: () =>
             library.writeXmpSidecars(ordnerWaehlen: _beilagenOrdner(library)),
+        bilanztext: (getan, gesamt) => _xmpBilanz(t, getan, gesamt),
       ),
       Aufgabenaktion(
         modus: Aufgabenmodus.wieDarktable,
@@ -1475,10 +1476,18 @@ List<Aufgabe> _aufgaben(
           wieDarktable: true,
           ordnerWaehlen: _beilagenOrdner(library),
         ),
+        bilanztext: (getan, gesamt) => _xmpBilanz(t, getan, gesamt),
       ),
     ],
   ),
 ];
+
+/// Wie der Lauf „Beilagen schreiben“ endete: Was übersprungen wurde – eine
+/// fremde Beilage, die sich nicht sicher lesen liess, oder ein doppelter
+/// Name –, steht da, statt in „fertig“ unterzugehen (#532).
+String _xmpBilanz(AppTexte t, int getan, int gesamt) => getan >= gesamt
+    ? t.aufgFertigMit(gesamt)
+    : t.werkzXmpBilanz(getan, gesamt, gesamt - getan);
 
 /// Die Rückfrage vor der Datumskorrektur.
 Future<bool> _frageDatumskorrektur(BuildContext context) async {

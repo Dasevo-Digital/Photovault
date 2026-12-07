@@ -2057,6 +2057,11 @@ class AppTexteDe extends AppTexte {
   String get werkzSchreibeXmp => 'Schreibe XMP-Sidecars …';
 
   @override
+  String werkzXmpBilanz(int geschrieben, int gesamt, int uebersprungen) {
+    return '$geschrieben von $gesamt geschrieben, $uebersprungen übersprungen (unlesbar oder doppelt)';
+  }
+
+  @override
   String get werkzKeineFotosGesperrt =>
       'Keine Fotos gefunden (gesperrte Fotos werden übersprungen).';
 
@@ -2387,7 +2392,7 @@ class AppTexteDe extends AppTexte {
 
   @override
   String get aufgXmpText =>
-      'Legt für jedes Foto eine .xmp-Datei für Lightroom/darktable/digiKam daneben ab.';
+      'Legt für jedes Foto eine .xmp-Datei für Lightroom/darktable/digiKam daneben ab. Liegt dort schon eine von darktable oder Lightroom, kommen nur Sterne, Farbmarke, Beschreibung, Schlagwörter und Ort hinein – deren Bearbeitung bleibt.';
 
   @override
   String get auswAufheben => 'Auswahl aufheben';
