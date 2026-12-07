@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:kern/db/database.dart';
@@ -15,6 +18,13 @@ import 'raster.dart';
 /// Die Aufnahmen mit Ort auf der Karte – nahe beieinander liegende zu
 /// einem Punkt zusammengefasst, damit die Karte bei tausend Fotos lesbar
 /// bleibt. Ein Tipp öffnet die Fotos dieses Punkts.
+///
+/// **Leistung (#539).** Die Karte lud alle verorteten Aufnahmen als volle
+/// Zeilen und rechnete die Punkte bei jedem Bauen neu – 13 bis 37 ms je
+/// Zoomstufe im Takt der Oberfläche, mit bis zu 42.000 Markern. Jetzt holt
+/// sie nur Kennung und Ort ([AppDatabase.orteKurz]), rechnet die Punkte je
+/// Zoomstufe einmal und baut nur die im sichtbaren Ausschnitt; die Zeilen
+/// für die Bilder der Punkte und für einen Tipp kommen bei Bedarf.
 class Karte extends StatefulWidget {
   const Karte({super.key, required this.sitzung});
 
@@ -24,10 +34,68 @@ class Karte extends StatefulWidget {
   State<Karte> createState() => _KarteState();
 }
 
+/// Ein Punkt der Karte: die Aufnahmen, die er zusammenfasst, und ihr
+/// Schwerpunkt.
+typedef Kartenpunkt = ({List<String> ids, LatLng mitte});
+
+/// Ein Ausschnitt der Karte in Grad.
+typedef Ausschnitt = ({double sued, double nord, double west, double ost});
+
+/// Wofür die Karte ihre Punkte baut: [sichtbar], auf jeder Seite um die
+/// Hälfte erweitert – so baut nicht jedes Verschieben neu. `null` heisst
+/// „die ganze Welt“: Dann geht der sichtbare Teil um den Globus oder über
+/// die Datumsgrenze, und alle Punkte zu bauen ist das Einfachste.
+Ausschnitt? bauausschnitt(Ausschnitt sichtbar) {
+  final hoehe = sichtbar.nord - sichtbar.sued;
+  final breite = sichtbar.ost - sichtbar.west;
+  if (breite <= 0 ||
+      breite >= 180 ||
+      sichtbar.west < -180 ||
+      sichtbar.ost > 180) {
+    return null;
+  }
+  return (
+    sued: math.max(-90.0, sichtbar.sued - hoehe / 2),
+    nord: math.min(90.0, sichtbar.nord + hoehe / 2),
+    west: math.max(-180.0, sichtbar.west - breite / 2),
+    ost: math.min(180.0, sichtbar.ost + breite / 2),
+  );
+}
+
+/// Ob [a] ganz in [b] liegt; `null` ist die ganze Welt.
+bool liegtIn(Ausschnitt? a, Ausschnitt? b) =>
+    b == null ||
+    (a != null &&
+        a.sued >= b.sued &&
+        a.nord <= b.nord &&
+        a.west >= b.west &&
+        a.ost <= b.ost);
+
+bool _zeigt(Ausschnitt? a, LatLng p) =>
+    a == null ||
+    (p.latitude >= a.sued &&
+        p.latitude <= a.nord &&
+        p.longitude >= a.west &&
+        p.longitude <= a.ost);
+
 class _KarteState extends State<Karte> {
-  List<Rasterzeile>? _orte;
+  List<({String id, double breite, double laenge})>? _orte;
   LatLng? _mitte;
   double _zoom = 4;
+
+  /// Die Punkte je Zoomstufe, jede einmal gerechnet.
+  final _punkte = <int, List<Kartenpunkt>>{};
+
+  /// Wofür die Punkte gebaut sind; `null` heisst alles. Bis die Karte
+  /// ihren Ausschnitt kennt ([_bereichGilt]), sind es alle.
+  Ausschnitt? _bereich;
+  var _bereichGilt = false;
+  final _steuerung = MapController();
+
+  /// Die Zeilen für die Bilder der Punkte – und welche schon unterwegs
+  /// sind.
+  final _vorschau = <String, Rasterzeile>{};
+  final _angefragt = <String>{};
 
   @override
   void initState() {
@@ -35,25 +103,79 @@ class _KarteState extends State<Karte> {
     _lade();
   }
 
+  @override
+  void dispose() {
+    _steuerung.dispose();
+    super.dispose();
+  }
+
   Future<void> _lade() async {
     final db = widget.sitzung.db;
-    final alle = await db.assetsWithLocation();
+    final orte = await db.orteKurz();
     final s = await db.schwerpunktVerorteterFotos();
     if (!mounted) return;
     setState(() {
-      _orte = [
-        for (final a in alle)
-          if (!a.isLocked && !a.isTrashed) Rasterzeile.aus(a),
-      ];
+      _orte = orte;
       _mitte = s == null ? const LatLng(51, 10) : LatLng(s.breite, s.laenge);
     });
   }
 
-  void _oeffne(List<Rasterzeile> gruppe) {
+  List<Kartenpunkt> _punkteBei(int stufe) => _punkte.putIfAbsent(stufe, () {
+    final orte = _orte!;
+    return [
+      for (final g in kartengruppenVon(
+        orte,
+        stufe.toDouble(),
+        breite: (o) => o.breite,
+        laenge: (o) => o.laenge,
+      ))
+        (
+          ids: [for (final o in g) o.id],
+          mitte: LatLng(
+            g.map((o) => o.breite).reduce((a, b) => a + b) / g.length,
+            g.map((o) => o.laenge).reduce((a, b) => a + b) / g.length,
+          ),
+        ),
+    ];
+  });
+
+  void _kameraBewegt(MapCamera kamera) {
+    final b = kamera.visibleBounds;
+    final sichtbar = b.longitudeWidth >= 360
+        ? null
+        : (sued: b.south, nord: b.north, west: b.west, ost: b.east);
+    final neueStufe = kamera.zoom.round() != _zoom.round();
+    if (_bereichGilt && !neueStufe && liegtIn(sichtbar, _bereich)) return;
+    setState(() {
+      _zoom = kamera.zoom;
+      _bereich = sichtbar == null ? null : bauausschnitt(sichtbar);
+      _bereichGilt = true;
+    });
+  }
+
+  /// Holt die Zeilen für die Bilder von [punkte], die noch fehlen.
+  Future<void> _holeVorschau(Iterable<Kartenpunkt> punkte) async {
+    final fehlen = [
+      for (final p in punkte)
+        if (!_vorschau.containsKey(p.ids.first) && _angefragt.add(p.ids.first))
+          p.ids.first,
+    ];
+    if (fehlen.isEmpty) return;
+    final zeilen = await widget.sitzung.db.rasterzeilenFuer(fehlen);
+    if (!mounted) return;
+    setState(() {
+      for (final z in zeilen) {
+        _vorschau[z.id] = z;
+      }
+    });
+  }
+
+  Future<void> _oeffne(Kartenpunkt punkt) async {
     final sitzung = widget.sitzung;
-    final sortiert = [...gruppe]
+    final sortiert = [...await sitzung.db.rasterzeilenFuer(punkt.ids)]
       ..sort((a, b) => b.fileCreatedAt.compareTo(a.fileCreatedAt));
-    Navigator.of(context).push(
+    if (!mounted || sortiert.isEmpty) return;
+    await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (context) => sortiert.length == 1
             ? Betrachter(sitzung: sitzung, zeilen: sortiert, start: 0)
@@ -78,33 +200,38 @@ class _KarteState extends State<Karte> {
     if (orte.isEmpty) {
       return Center(child: Text(AppTexte.of(context).karteLeer));
     }
-    final gruppen = kartengruppen(orte, _zoom.roundToDouble());
+    final bereich = _bereich;
+    final punkte = [
+      for (final p in _punkteBei(_zoom.round()))
+        if (_zeigt(bereich, p.mitte)) p,
+    ];
+    unawaited(_holeVorschau(punkte));
     return FlutterMap(
+      mapController: _steuerung,
       options: MapOptions(
         initialCenter: _mitte!,
         initialZoom: _zoom,
         maxZoom: 18,
-        onPositionChanged: (kamera, _) {
-          if (kamera.zoom.round() != _zoom.round()) {
-            setState(() => _zoom = kamera.zoom);
-          }
-        },
+        onPositionChanged: (kamera, _) => _kameraBewegt(kamera),
+        // Erst jetzt kennt die Karte ihren Ausschnitt.
+        onMapReady: () => _kameraBewegt(_steuerung.camera),
       ),
       children: [
         kartenkacheln(context, widget.sitzung),
         MarkerLayer(
           markers: [
-            for (final g in gruppen)
+            for (final p in punkte)
               Marker(
-                point: LatLng(
-                  g.map((z) => z.latitude!).reduce((a, b) => a + b) / g.length,
-                  g.map((z) => z.longitude!).reduce((a, b) => a + b) / g.length,
-                ),
+                point: p.mitte,
                 width: 52,
                 height: 52,
                 child: GestureDetector(
-                  onTap: () => _oeffne(g),
-                  child: _Punkt(sitzung: widget.sitzung, gruppe: g),
+                  onTap: () => _oeffne(p),
+                  child: _Punkt(
+                    sitzung: widget.sitzung,
+                    vorschau: _vorschau[p.ids.first],
+                    anzahl: p.ids.length,
+                  ),
                 ),
               ),
           ],
@@ -119,10 +246,17 @@ class _KarteState extends State<Karte> {
 }
 
 class _Punkt extends StatelessWidget {
-  const _Punkt({required this.sitzung, required this.gruppe});
+  const _Punkt({
+    required this.sitzung,
+    required this.vorschau,
+    required this.anzahl,
+  });
 
   final Sitzung sitzung;
-  final List<Rasterzeile> gruppe;
+
+  /// Das Bild des Punkts; `null`, solange seine Zeile noch lädt.
+  final Rasterzeile? vorschau;
+  final int anzahl;
 
   @override
   Widget build(BuildContext context) => Stack(
@@ -138,11 +272,11 @@ class _Punkt extends StatelessWidget {
           borderRadius: BorderRadius.circular(6),
           child: Miniatur(
             paths: sitzung.paths,
-            relativ: gruppe.first.thumbnailRelativePath,
+            relativ: vorschau?.thumbnailRelativePath,
           ),
         ),
       ),
-      if (gruppe.length > 1)
+      if (anzahl > 1)
         Positioned(
           right: -6,
           top: -6,
@@ -153,7 +287,7 @@ class _Punkt extends StatelessWidget {
               borderRadius: BorderRadius.circular(10),
             ),
             child: Text(
-              '${gruppe.length}',
+              '$anzahl',
               style: TextStyle(
                 color: Theme.of(context).colorScheme.onPrimary,
                 fontSize: 11,
