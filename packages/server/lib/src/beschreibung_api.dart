@@ -18,15 +18,6 @@ Response _json(Object? daten, {int status = 200}) => Response(
 String spracheVon(Request anfrage) =>
     anfrage.url.queryParameters['sprache'] == 'en' ? 'en' : 'de';
 
-/// Die KI-Beschreibung von [a] in [sprache]: auf Deutsch die übersetzte
-/// Fassung, solange es sie noch nicht gibt die englische – so, wie der
-/// Betrachter sie zeigt. `null`, wenn es keine gibt.
-String? kiBeschreibungIn(AssetData a, String sprache) {
-  final text = sprache == 'de' ? (a.aiCaptionDe ?? a.aiCaption) : a.aiCaption;
-  final t = text?.trim();
-  return t == null || t.isEmpty ? null : t;
-}
-
 /// Die eigene Beschreibung und die der Bildanalyse, für den Browser.
 ///
 /// - Der Betrachter sagt einem Bildschirmleser, was auf dem Foto ist
@@ -55,7 +46,10 @@ class Beschreibungsapi {
     final eigen = a.description?.trim();
     return _json({
       'beschreibung': eigen == null || eigen.isEmpty ? null : eigen,
-      'kiBeschreibung': kiBeschreibungIn(a, spracheVon(anfrage)),
+      'kiBeschreibung': kiBeschreibungIn(
+        a,
+        deutsch: spracheVon(anfrage) == 'de',
+      ),
     });
   }
 
@@ -101,7 +95,7 @@ class Beschreibungsapi {
             vorhanden++;
             continue;
           }
-          final text = kiBeschreibungIn(a, sprache);
+          final text = kiBeschreibungIn(a, deutsch: sprache == 'de');
           if (text == null) {
             ohne++;
             continue;

@@ -1703,7 +1703,7 @@ class _Api {
       'format': a.dateiformat,
       'beschreibung': a.description,
       // In der Sprache der Oberfläche, wie auf dem Telefon.
-      'kiBeschreibung': kiBeschreibungIn(a, _sprache(anfrage)),
+      'kiBeschreibung': kiBeschreibungIn(a, deutsch: _sprache(anfrage) == 'de'),
       'text': a.ocrText,
       'transkript': a.transkript,
       'datumGeschaetzt': a.datumGeschaetzt,

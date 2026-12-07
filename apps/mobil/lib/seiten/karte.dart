@@ -79,7 +79,7 @@ bool _zeigt(Ausschnitt? a, LatLng p) =>
         p.longitude <= a.ost);
 
 class _KarteState extends State<Karte> {
-  List<({String id, double breite, double laenge})>? _orte;
+  List<Kartenort>? _orte;
   LatLng? _mitte;
   double _zoom = 4;
 
