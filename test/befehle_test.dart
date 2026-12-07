@@ -31,6 +31,7 @@ void main() {
       const BewertungSetzen(['a1'], 4),
       const FarbmarkeSetzen(['a1', 'a3'], null),
       const BeschreibungSetzen(['a2'], 'Am Strand – „mit Ü“'),
+      const KiBeschreibungUebernehmen(['a1', 'a2'], deutsch: true),
       const MarkierungenSetzen({
         'a1': (favorit: true, bewertung: 3, farbe: 'rot'),
         'a2': (favorit: false, bewertung: 0, farbe: null),
@@ -400,6 +401,7 @@ void main() {
       BewertungSetzen() => 'bewertungSetzen',
       FarbmarkeSetzen() => 'farbmarkeSetzen',
       BeschreibungSetzen() => 'beschreibungSetzen',
+      KiBeschreibungUebernehmen() => 'kiBeschreibungUebernehmen',
       MarkierungenSetzen() => 'markierungenSetzen',
       SchlagwortAnheften() => 'schlagwortAnheften',
       SchlagwortAnheftenPerKennung() => 'schlagwortAnheftenPerKennung',
@@ -1243,6 +1245,7 @@ const _einordnung = <String, _Art>{
   'setColorLabelBulk': _Art.befehl,
   'setDescription': _Art.befehl,
   'setDescriptionBulk': _Art.befehl,
+  'uebernimmKiBeschreibungen': _Art.befehl,
   'setzeMarkierungen': _Art.befehl,
   'setLocation': _Art.befehl,
   'setLocationBulk': _Art.befehl,

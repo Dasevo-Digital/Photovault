@@ -4097,6 +4097,12 @@ abstract class AppTexte {
   /// **'Ort entfernen'**
   String get auswOrtEntfernen;
 
+  /// No description provided for @auswKiUebernehmen.
+  ///
+  /// In de, this message translates to:
+  /// **'Wo keine Beschreibung steht, die KI-Beschreibung übernehmen'**
+  String get auswKiUebernehmen;
+
   /// No description provided for @auswTagTitel.
   ///
   /// In de, this message translates to:
@@ -12073,6 +12079,42 @@ abstract class AppTexte {
   /// **'Englische Fassung eintragen'**
   String get infoKiPlatzhalterEn;
 
+  /// No description provided for @infoKiAlsBeschreibung.
+  ///
+  /// In de, this message translates to:
+  /// **'Als Beschreibung übernehmen'**
+  String get infoKiAlsBeschreibung;
+
+  /// No description provided for @infoKiAlsBeschreibungHinweis.
+  ///
+  /// In de, this message translates to:
+  /// **'Kopiert diese Fassung in die eigene Beschreibung – nur die geht in XMP, Export, Fotobuch und Sicherung.'**
+  String get infoKiAlsBeschreibungHinweis;
+
+  /// No description provided for @infoKiErsetzenTitel.
+  ///
+  /// In de, this message translates to:
+  /// **'Eigene Beschreibung ersetzen?'**
+  String get infoKiErsetzenTitel;
+
+  /// No description provided for @infoKiErsetzenText.
+  ///
+  /// In de, this message translates to:
+  /// **'Das Foto hat schon eine eigene Beschreibung. Sie wird durch die KI-Beschreibung ersetzt.'**
+  String get infoKiErsetzenText;
+
+  /// No description provided for @infoKiErsetzen.
+  ///
+  /// In de, this message translates to:
+  /// **'Ersetzen'**
+  String get infoKiErsetzen;
+
+  /// No description provided for @infoKiBearbeitbar.
+  ///
+  /// In de, this message translates to:
+  /// **'Bearbeitbar – hineinklicken und ändern'**
+  String get infoKiBearbeitbar;
+
   /// No description provided for @duplGefunden.
   ///
   /// In de, this message translates to:
@@ -19935,6 +19977,12 @@ abstract class AppTexte {
   /// In de, this message translates to:
   /// **'Angaben für {anzahl, plural, =1{1 Foto} other{{anzahl} Fotos}} geändert'**
   String auswRueckMetadaten(int anzahl);
+
+  /// No description provided for @auswKiUebernommen.
+  ///
+  /// In de, this message translates to:
+  /// **'{anzahl, plural, =0{Keine KI-Beschreibung übernommen – die Fotos haben schon eine Beschreibung oder keine KI-Beschreibung} =1{KI-Beschreibung für 1 Foto übernommen} other{KI-Beschreibung für {anzahl} Fotos übernommen}}'**
+  String auswKiUebernommen(int anzahl);
 
   /// No description provided for @werkzStichwortImportTitel.
   ///

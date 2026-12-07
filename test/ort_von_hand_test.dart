@@ -208,7 +208,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
 
-    final haken = find.byType(CheckboxListTile);
+    final haken = find.widgetWithText(CheckboxListTile, 'Ort entfernen');
     await tester.ensureVisible(haken);
     await tester.pump();
     expect(find.text('Ort entfernen'), findsOneWidget);

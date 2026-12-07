@@ -295,6 +295,52 @@ class _AssetInfoSheetState extends State<AssetInfoSheet> {
     await _refresh();
   }
 
+  /// Übernimmt die KI-Beschreibung in der Sprache der Oberfläche als eigene
+  /// Beschreibung und setzt den Cursor dorthin, zum Anpassen (#541).
+  ///
+  /// Nur die eigene Beschreibung geht in XMP, Export, Fotobuch und
+  /// Sicherung; die der KI liess sich bis hierher ändern, kam aber nie
+  /// dorthin. Steht schon eine eigene da, wird vorher gefragt.
+  Future<void> _kiAlsBeschreibung() async {
+    await _saveKiBeschreibung();
+    if (!mounted || _nurLesen) return;
+    final t = AppTexte.of(context);
+    final text = kiBeschreibungIn(
+      _asset,
+      deutsch: Localizations.localeOf(context).languageCode == 'de',
+    );
+    if (text == null) return;
+    final bisher = _descriptionController.text.trim();
+    if (bisher.isNotEmpty && bisher != text) {
+      final ersetzen = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(t.infoKiErsetzenTitel),
+          content: Text(t.infoKiErsetzenText),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(t.allgAbbrechen),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(t.infoKiErsetzen),
+            ),
+          ],
+        ),
+      );
+      if (ersetzen != true || !mounted) return;
+    }
+    _descriptionController.text = text;
+    await widget.db.fuehreAus(BeschreibungSetzen([_asset.id], text));
+    await _refresh();
+    if (!mounted) return;
+    _descriptionFocusNode.requestFocus();
+    _descriptionController.selection = TextSelection.collapsed(
+      offset: _descriptionController.text.length,
+    );
+  }
+
   /// Wechselt zwischen deutscher und englischer Fassung. Speichert vorher,
   /// damit ein Umschalten nicht wie ein Verwerfen wirkt.
   Future<void> _kiSpracheWechseln(bool deutsch) async {
@@ -839,6 +885,7 @@ class _AssetInfoSheetState extends State<AssetInfoSheet> {
                           deutsch: kiDeutsch,
                           vonHand: asset.aiCaptionEdited,
                           onSprache: _kiSpracheWechseln,
+                          onAlsBeschreibung: _kiAlsBeschreibung,
                           nurLesen: _nurLesen,
                         ),
                         // Bei einem Video ruht die Beschreibung auf einem
@@ -1724,6 +1771,9 @@ class _KiBeschreibung extends StatelessWidget {
   final bool vonHand;
   final void Function(bool deutsch) onSprache;
 
+  /// Kopiert die Fassung in die eigene Beschreibung (#541).
+  final VoidCallback onAlsBeschreibung;
+
   /// Nur zeigen, nicht bearbeiten (gesperrter Ordner, #492).
   final bool nurLesen;
 
@@ -1733,6 +1783,7 @@ class _KiBeschreibung extends StatelessWidget {
     required this.deutsch,
     required this.vonHand,
     required this.onSprache,
+    required this.onAlsBeschreibung,
     this.nurLesen = false,
   });
 
@@ -1740,6 +1791,13 @@ class _KiBeschreibung extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = AppTexte.of(context);
     final farben = Theme.of(context).colorScheme;
+    // Ein Kasten mit Stift statt einer kursiven grauen Zeile über einem
+    // Strich (#541): So sah das Feld aus wie ein Hinweis, und dass es sich
+    // ändern lässt, fand nur, wer zufällig hineinklickte.
+    final rahmen = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(8),
+      borderSide: BorderSide(color: farben.outlineVariant),
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1765,6 +1823,7 @@ class _KiBeschreibung extends StatelessWidget {
               ),
           ],
         ),
+        const SizedBox(height: 4),
         TextField(
           contextMenuBuilder: einfuegbaresMenue,
           controller: controller,
@@ -1773,7 +1832,7 @@ class _KiBeschreibung extends StatelessWidget {
           maxLines: null,
           style: Theme.of(context).textTheme.bodySmall?.copyWith(
             fontStyle: FontStyle.italic,
-            color: farben.onSurfaceVariant,
+            color: nurLesen ? farben.onSurfaceVariant : farben.onSurface,
           ),
           decoration: nurLesen
               ? const InputDecoration.collapsed(hintText: null)
@@ -1781,8 +1840,25 @@ class _KiBeschreibung extends StatelessWidget {
                   hintText: deutsch
                       ? t.infoKiPlatzhalterDe
                       : t.infoKiPlatzhalterEn,
-                  border: const UnderlineInputBorder(),
                   isDense: true,
+                  filled: true,
+                  fillColor: farben.surfaceContainerHighest.withValues(
+                    alpha: 0.5,
+                  ),
+                  border: rahmen,
+                  enabledBorder: rahmen,
+                  suffixIcon: Tooltip(
+                    message: t.infoKiBearbeitbar,
+                    child: Icon(
+                      Icons.edit_outlined,
+                      size: 16,
+                      color: farben.onSurfaceVariant,
+                    ),
+                  ),
+                  suffixIconConstraints: const BoxConstraints(
+                    minWidth: 32,
+                    minHeight: 32,
+                  ),
                 ),
         ),
         if (vonHand) ...[
@@ -1794,6 +1870,22 @@ class _KiBeschreibung extends StatelessWidget {
             ).textTheme.labelSmall?.copyWith(color: farben.onSurfaceVariant),
           ),
         ],
+        if (!nurLesen)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Tooltip(
+              message: t.infoKiAlsBeschreibungHinweis,
+              child: TextButton.icon(
+                onPressed: onAlsBeschreibung,
+                icon: const Icon(Icons.subdirectory_arrow_left, size: 16),
+                label: Text(t.infoKiAlsBeschreibung),
+                style: TextButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                ),
+              ),
+            ),
+          ),
       ],
     );
   }

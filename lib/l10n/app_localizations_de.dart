@@ -2474,6 +2474,10 @@ class AppTexteDe extends AppTexte {
   String get auswOrtEntfernen => 'Ort entfernen';
 
   @override
+  String get auswKiUebernehmen =>
+      'Wo keine Beschreibung steht, die KI-Beschreibung übernehmen';
+
+  @override
   String auswTagTitel(int anzahl) {
     return 'Tag zu $anzahl Foto(s) hinzufügen';
   }
@@ -7855,6 +7859,26 @@ class AppTexteDe extends AppTexte {
   String get infoKiPlatzhalterEn => 'Englische Fassung eintragen';
 
   @override
+  String get infoKiAlsBeschreibung => 'Als Beschreibung übernehmen';
+
+  @override
+  String get infoKiAlsBeschreibungHinweis =>
+      'Kopiert diese Fassung in die eigene Beschreibung – nur die geht in XMP, Export, Fotobuch und Sicherung.';
+
+  @override
+  String get infoKiErsetzenTitel => 'Eigene Beschreibung ersetzen?';
+
+  @override
+  String get infoKiErsetzenText =>
+      'Das Foto hat schon eine eigene Beschreibung. Sie wird durch die KI-Beschreibung ersetzt.';
+
+  @override
+  String get infoKiErsetzen => 'Ersetzen';
+
+  @override
+  String get infoKiBearbeitbar => 'Bearbeitbar – hineinklicken und ändern';
+
+  @override
   String duplGefunden(int gruppen, int fotos) {
     return '$gruppen Gruppen mit $fotos Fotos';
   }
@@ -13183,6 +13207,19 @@ class AppTexteDe extends AppTexte {
       one: '1 Foto',
     );
     return 'Angaben für $_temp0 geändert';
+  }
+
+  @override
+  String auswKiUebernommen(int anzahl) {
+    String _temp0 = intl.Intl.pluralLogic(
+      anzahl,
+      locale: localeName,
+      other: 'KI-Beschreibung für $anzahl Fotos übernommen',
+      one: 'KI-Beschreibung für 1 Foto übernommen',
+      zero:
+          'Keine KI-Beschreibung übernommen – die Fotos haben schon eine Beschreibung oder keine KI-Beschreibung',
+    );
+    return '$_temp0';
   }
 
   @override

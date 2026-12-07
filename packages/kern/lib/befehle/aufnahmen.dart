@@ -108,6 +108,35 @@ final class BeschreibungSetzen extends Befehl<void> {
       : db.setDescriptionBulk(ids, beschreibung);
 }
 
+/// Die KI-Beschreibung als eigene übernehmen, wo noch keine steht (#541);
+/// liefert, wie viele eine bekamen. Vorhandene Texte bleiben.
+///
+/// Ein Befehl, damit Rechner, Browser und Handy ihn gleich ausführen und er
+/// verbunden über den Server läuft. [deutsch] ist die Sprache der
+/// Oberfläche, auf der übernommen wurde (siehe [kiBeschreibungIn]).
+final class KiBeschreibungUebernehmen extends Befehl<int> {
+  const KiBeschreibungUebernehmen(this.ids, {required this.deutsch});
+
+  static KiBeschreibungUebernehmen aus(Map<String, Object?> w) =>
+      KiBeschreibungUebernehmen(
+        _kennungen(w['ids']),
+        deutsch: w['deutsch']! as bool,
+      );
+
+  final List<String> ids;
+  final bool deutsch;
+
+  @override
+  String get art => 'kiBeschreibungUebernehmen';
+
+  @override
+  Map<String, Object?> get werte => {'ids': ids, 'deutsch': deutsch};
+
+  @override
+  Future<int> anwenden(AppDatabase db) =>
+      db.uebernimmKiBeschreibungen(ids, deutsch: deutsch);
+}
+
 /// Favorit, Sterne und Farbmarke je Aufnahme auf einmal – so stellt das
 /// Rückgängig einer Mehrfachmarkierung den Stand davor wieder her.
 final class MarkierungenSetzen extends Befehl<void> {

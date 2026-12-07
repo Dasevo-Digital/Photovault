@@ -1,5 +1,14 @@
 part of '../database.dart';
 
+/// Die Bildbeschreibung der KI in einer Sprache (#541): mit [deutsch] die
+/// übersetzte Fassung, sonst das englische Original – und fehlt die
+/// gewünschte, die andere. `null`, wenn es keine gibt.
+String? kiBeschreibungIn(AssetData a, {required bool deutsch}) {
+  String? sauber(String? s) => s == null || s.trim().isEmpty ? null : s.trim();
+  final de = sauber(a.aiCaptionDe), en = sauber(a.aiCaption);
+  return deutsch ? de ?? en : en ?? de;
+}
+
 /// Was die Auswahlleiste auf einmal ändert, Papierkorb und Ausnahmen der Duplikatsuche.
 extension AuswahlAbfragen on AppDatabase {
   // ---- Rückgängig für die Auswahlleiste -------------------------------
@@ -110,6 +119,45 @@ extension AuswahlAbfragen on AppDatabase {
       (update(assets)..where((t) => t.id.isIn(assetIds))).write(
         AssetsCompanion(description: Value(description)),
       );
+
+  /// Übernimmt bei [assetIds] die Bildbeschreibung der KI als eigene
+  /// Beschreibung – nur dort, wo noch keine steht (#541). Liefert, wie viele
+  /// eine bekamen.
+  ///
+  /// Nur die eigene Beschreibung geht in XMP, Export, Fotobuch und
+  /// Sicherung; die der KI blieb bis hierher in der Datenbank. Vorhandene
+  /// Texte bleiben unangetastet, auch ein leerer Text ändert nichts daran,
+  /// dass das Feld als leer gilt. Gesperrte Aufnahmen bleiben aussen vor:
+  /// Ihr Klartext gehört in den Tresor, nicht in die Spalte.
+  ///
+  /// [deutsch] wählt die Fassung (siehe [kiBeschreibungIn]) – die der
+  /// Oberfläche, auf der übernommen wurde, damit jede Kopie der Bibliothek
+  /// dasselbe Ergebnis hat.
+  Future<int> uebernimmKiBeschreibungen(
+    List<String> assetIds, {
+    required bool deutsch,
+  }) => transaction(() async {
+    var n = 0;
+    for (final teil in inStuecken(assetIds)) {
+      final zeilen =
+          await (select(assets)..where(
+                (t) =>
+                    t.id.isIn(teil) &
+                    t.isLocked.equals(false) &
+                    (t.description.isNull() | t.description.trim().equals('')),
+              ))
+              .get();
+      for (final a in zeilen) {
+        final text = kiBeschreibungIn(a, deutsch: deutsch);
+        if (text == null) continue;
+        await (update(assets)..where((t) => t.id.equals(a.id))).write(
+          AssetsCompanion(description: Value(text)),
+        );
+        n++;
+      }
+    }
+    return n;
+  });
 
   /// Setzt denselben Zeitpunkt für mehrere Assets auf einmal – bewusst kein
   /// relatives Verschieben (jedes Foto würde sonst seinen ursprünglichen

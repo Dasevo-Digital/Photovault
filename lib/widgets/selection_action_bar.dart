@@ -879,6 +879,34 @@ Future<void> runBatchEditMetadataDialog(
     ];
     zurueck.add(() => library.uebernimmAufnahmedaten(alt));
   }
+  int? uebernommen;
+  if (result.kiUebernehmen) {
+    final deutsch =
+        context.mounted && Localizations.localeOf(context).languageCode == 'de';
+    final n = await library.db.fuehreAus(
+      KiBeschreibungUebernehmen(assetIds, deutsch: deutsch),
+    );
+    uebernommen = n;
+    if (n == 0) {
+      // Nichts zurückzunehmen – aber sagen, warum sich nichts tat.
+      if (t != null) melde.hinweis(t.auswKiUebernommen(0));
+    } else {
+      // Nur die Fotos, die etwas bekommen haben können: Die übrigen
+      // (eigener Text, gesperrt) hat der Befehl nicht angefasst.
+      final nachText = <String, List<String>>{};
+      for (final a in vorher) {
+        if (a.isLocked || (a.description?.trim().isNotEmpty ?? false)) {
+          continue;
+        }
+        (nachText[a.description ?? ''] ??= []).add(a.id);
+      }
+      zurueck.add(() async {
+        for (final MapEntry(key: text, value: ids) in nachText.entries) {
+          await library.db.fuehreAus(BeschreibungSetzen(ids, text));
+        }
+      });
+    }
+  }
   final ortGeaendert =
       result.ortEntfernen ||
       (result.latitude != null && result.longitude != null);
@@ -891,7 +919,10 @@ Future<void> runBatchEditMetadataDialog(
   if (zurueck.isEmpty) return;
   _rueckgaengigAnbieten(
     t,
-    t?.auswRueckMetadaten(assetIds.length) ?? '',
+    (zurueck.length == 1 && uebernommen != null
+            ? t?.auswKiUebernommen(uebernommen)
+            : t?.auswRueckMetadaten(assetIds.length)) ??
+        '',
     () async {
       for (final schritt in zurueck.reversed) {
         await schritt();
@@ -914,12 +945,17 @@ class _BatchMetadataResult {
   /// was in dieser Woche entstand.
   final bool ortEntfernen;
 
+  /// Wo keine eigene Beschreibung steht, die der KI übernehmen (#541) –
+  /// statt einen Text für alle zu setzen.
+  final bool kiUebernehmen;
+
   const _BatchMetadataResult({
     this.description,
     this.date,
     this.latitude,
     this.longitude,
     this.ortEntfernen = false,
+    this.kiUebernehmen = false,
   });
 }
 
@@ -941,6 +977,7 @@ class _BatchMetadataDialogState extends State<_BatchMetadataDialog> {
   double? _latitude;
   double? _longitude;
   bool _ortEntfernen = false;
+  bool _kiUebernehmen = false;
   List<OrtsTreffer> _vorschlaege = const [];
 
   @override
@@ -986,9 +1023,10 @@ class _BatchMetadataDialogState extends State<_BatchMetadataDialog> {
     Navigator.pop(
       context,
       _BatchMetadataResult(
-        description: _descriptionCtrl.text.trim().isEmpty
+        description: _kiUebernehmen || _descriptionCtrl.text.trim().isEmpty
             ? null
             : _descriptionCtrl.text.trim(),
+        kiUebernehmen: _kiUebernehmen,
         date: _date,
         latitude: _latitude,
         longitude: _longitude,
@@ -1011,6 +1049,8 @@ class _BatchMetadataDialogState extends State<_BatchMetadataDialog> {
               TextField(
                 contextMenuBuilder: einfuegbaresMenue,
                 controller: _descriptionCtrl,
+                enabled: !_kiUebernehmen,
+                onChanged: (_) => setState(() {}),
                 decoration: InputDecoration(
                   labelText: AppTexte.of(context).auswBeschreibungFeld,
                   isDense: true,
@@ -1018,7 +1058,19 @@ class _BatchMetadataDialogState extends State<_BatchMetadataDialog> {
                 ),
                 maxLines: 2,
               ),
-              const SizedBox(height: 12),
+              // Entweder ein Text für alle oder die KI-Beschreibung je Foto,
+              // dort wo noch nichts steht – beides zugleich widerspräche sich.
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                dense: true,
+                value: _kiUebernehmen,
+                onChanged: _descriptionCtrl.text.trim().isEmpty
+                    ? (an) => setState(() => _kiUebernehmen = an ?? false)
+                    : null,
+                title: Text(AppTexte.of(context).auswKiUebernehmen),
+              ),
+              const SizedBox(height: 4),
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 title: Text(

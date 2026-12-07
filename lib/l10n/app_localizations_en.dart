@@ -2456,6 +2456,10 @@ class AppTexteEn extends AppTexte {
   String get auswOrtEntfernen => 'Remove location';
 
   @override
+  String get auswKiUebernehmen =>
+      'Where there is no description, use the AI description';
+
+  @override
   String auswTagTitel(int anzahl) {
     return 'Add a tag to $anzahl photo(s)';
   }
@@ -7812,6 +7816,26 @@ class AppTexteEn extends AppTexte {
   String get infoKiPlatzhalterEn => 'Write the English version';
 
   @override
+  String get infoKiAlsBeschreibung => 'Use as description';
+
+  @override
+  String get infoKiAlsBeschreibungHinweis =>
+      'Copies this version into your own description – only that goes into XMP, export, photo book and backup.';
+
+  @override
+  String get infoKiErsetzenTitel => 'Replace your description?';
+
+  @override
+  String get infoKiErsetzenText =>
+      'This photo already has a description of its own. It will be replaced by the AI description.';
+
+  @override
+  String get infoKiErsetzen => 'Replace';
+
+  @override
+  String get infoKiBearbeitbar => 'Editable – click in and change it';
+
+  @override
   String duplGefunden(int gruppen, int fotos) {
     return '$gruppen groups with $fotos photos';
   }
@@ -13102,6 +13126,19 @@ class AppTexteEn extends AppTexte {
       one: '1 photo',
     );
     return 'Metadata changed for $_temp0';
+  }
+
+  @override
+  String auswKiUebernommen(int anzahl) {
+    String _temp0 = intl.Intl.pluralLogic(
+      anzahl,
+      locale: localeName,
+      other: 'AI description used for $anzahl photos',
+      one: 'AI description used for 1 photo',
+      zero:
+          'No AI description used – the photos already have a description or no AI description',
+    );
+    return '$_temp0';
   }
 
   @override

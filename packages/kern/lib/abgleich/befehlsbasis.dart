@@ -193,7 +193,8 @@ class Befehlsbasis {
           'archivSetzen' => ['is_archived'],
           'bewertungSetzen' => ['rating'],
           'farbmarkeSetzen' => ['color_label'],
-          'beschreibungSetzen' => ['description'],
+          'beschreibungSetzen' ||
+          'kiBeschreibungUebernehmen' => ['description'],
           'markierungenSetzen' => ['is_favorite', 'rating', 'color_label'],
           'ortSetzen' => [
             'latitude',

@@ -1370,6 +1370,7 @@
   },
   "auswOrtHinweis": "Ort (unverändert lassen: nicht antippen)",
   "auswOrtEntfernen": "Ort entfernen",
+  "auswKiUebernehmen": "Wo keine Beschreibung steht, die KI-Beschreibung übernehmen",
   "auswTagTitel": "Tag zu {anzahl} Foto(s) hinzufügen",
   "@auswTagTitel": {
     "placeholders": {
@@ -4978,6 +4979,12 @@
   "infoSpracheEn": "EN",
   "infoKiPlatzhalterDe": "Deutsche Fassung eintragen",
   "infoKiPlatzhalterEn": "Englische Fassung eintragen",
+  "infoKiAlsBeschreibung": "Als Beschreibung übernehmen",
+  "infoKiAlsBeschreibungHinweis": "Kopiert diese Fassung in die eigene Beschreibung – nur die geht in XMP, Export, Fotobuch und Sicherung.",
+  "infoKiErsetzenTitel": "Eigene Beschreibung ersetzen?",
+  "infoKiErsetzenText": "Das Foto hat schon eine eigene Beschreibung. Sie wird durch die KI-Beschreibung ersetzt.",
+  "infoKiErsetzen": "Ersetzen",
+  "infoKiBearbeitbar": "Bearbeitbar – hineinklicken und ändern",
   "duplGefunden": "{gruppen} Gruppen mit {fotos} Fotos",
   "@duplGefunden": {
     "placeholders": {
@@ -8501,6 +8508,14 @@
   },
   "auswRueckMetadaten": "Angaben für {anzahl, plural, =1{1 Foto} other{{anzahl} Fotos}} geändert",
   "@auswRueckMetadaten": {
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      }
+    }
+  },
+  "auswKiUebernommen": "{anzahl, plural, =0{Keine KI-Beschreibung übernommen – die Fotos haben schon eine Beschreibung oder keine KI-Beschreibung} =1{KI-Beschreibung für 1 Foto übernommen} other{KI-Beschreibung für {anzahl} Fotos übernommen}}",
+  "@auswKiUebernommen": {
     "placeholders": {
       "anzahl": {
         "type": "int"
