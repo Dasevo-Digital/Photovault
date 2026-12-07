@@ -7,11 +7,12 @@
 # Warum selbst bauen statt den fertigen LGPL-Bau von BtbN zu nehmen: Der
 # bringt jeden Codec, jedes Format und jeden Filter mit – 124 MB DLLs,
 # fast die Hälfte des ganzen Windows-Pakets (Issue #3). Photo Vault ruft
-# ffmpeg für genau fünf Dinge auf:
+# ffmpeg für genau sechs Dinge auf:
 #
 #   - Vorschaubild eines Videos  (lesen, scale, JPEG schreiben)
 #   - Videolänge                 (ffprobe)
 #   - verlustfreier Zuschnitt    (-c copy in denselben Container)
+#   - Video bearbeiten           (drehen, Ausschnitt, Tempo, H.264, AAC)
 #   - Kameraflug, Diashow        (Rohbilder über die Pipe, H.264, MP4)
 #   - Musik unterlegen           (Audio lesen, AAC, afade)
 #
@@ -80,10 +81,15 @@ ENCODER="mjpeg,h264_mf,mpeg4,aac,pcm_s16le"
 MUXER="image2,mp4,mov,ipod,tgp,tg2,matroska,webm,avi,mpegts,mpeg1system,\
 mpeg2vob,ogg,ogv,asf,flv,dv,null,pcm_s16le"
 # Was die Aufrufe brauchen und was ffmpeg selbst einsetzt: Formatwandlung,
-# Drehen nach den Metadaten eines Telefonvideos, Abtastraten.
+# Drehen nach den Metadaten eines Telefonvideos, Abtastraten. Für die
+# Videobearbeitung (#542) dazu atempo (der Ton im geänderten Tempo) und
+# deshake (Beruhigen; vidstab stünde unter GPL). Die App fragt ffmpeg
+# selbst, welche Filter es kennt, ein älterer Bau ohne sie blendet nur die
+# Schalter aus.
 FILTER="buffer,buffersink,abuffer,abuffersink,format,aformat,scale,\
 aresample,null,anull,copy,acopy,transpose,hflip,vflip,rotate,afade,setsar,\
-setpts,asetpts,trim,atrim,fps,settb,asettb,crop,pad,split,asplit"
+setpts,asetpts,trim,atrim,fps,settb,asettb,crop,pad,split,asplit,atempo,\
+deshake"
 # Kameraflug und Diashow schicken ihre Bilder über `-i -`; das liest
 # ffmpeg 9 über das Protokoll fd, nicht mehr über pipe.
 PROTOKOLLE="file,pipe,fd"

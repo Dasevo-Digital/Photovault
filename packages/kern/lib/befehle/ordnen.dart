@@ -954,6 +954,60 @@ final class SchnittSpeichern extends Befehl<void> {
   );
 }
 
+/// Ein Video bearbeitet (#542): geschnitten von [start] bis [ende] und
+/// dazu gedreht, ohne Ton, im Ausschnitt, im Tempo oder beruhigt –
+/// [bearbeitung] ist `Videobearbeitung.json`. Das Ergebnis liegt wie bei
+/// [SchnittSpeichern] unter [pfad], erst die Datei, dann der Befehl.
+///
+/// Ein eigener Befehl statt eines weiteren Feldes an [SchnittSpeichern]:
+/// Eine ältere Fassung kennte das Feld nicht und speicherte still nur den
+/// Schnitt (siehe [Befehl.art]).
+final class VideobearbeitungSpeichern extends Befehl<void> {
+  const VideobearbeitungSpeichern(
+    this.assetId,
+    this.start,
+    this.ende,
+    this.pfad,
+    this.bearbeitung,
+  );
+
+  static VideobearbeitungSpeichern aus(Map<String, Object?> w) =>
+      VideobearbeitungSpeichern(
+        w['assetId']! as String,
+        (w['start']! as num).toDouble(),
+        (w['ende']! as num).toDouble(),
+        w['pfad']! as String,
+        w['bearbeitung'] as String?,
+      );
+
+  final String assetId;
+  final double start;
+  final double ende;
+  final String pfad;
+  final String? bearbeitung;
+
+  @override
+  String get art => 'videobearbeitungSpeichern';
+
+  @override
+  Map<String, Object?> get werte => {
+    'assetId': assetId,
+    'start': start,
+    'ende': ende,
+    'pfad': pfad,
+    'bearbeitung': bearbeitung,
+  };
+
+  @override
+  Future<void> anwenden(AppDatabase db) => db.saveVideoTrim(
+    assetId,
+    startSeconds: start,
+    endSeconds: ende,
+    trimmedRelativePath: pfad,
+    bearbeitungJson: bearbeitung,
+  );
+}
+
 /// Ein Video wieder ganz (#109).
 final class SchnittZuruecksetzen extends Befehl<void> {
   const SchnittZuruecksetzen(this.assetId);

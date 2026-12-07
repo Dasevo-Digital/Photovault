@@ -360,6 +360,13 @@ void main() {
       const EntwicklungsvarianteAktivieren('a1', 'var-1'),
       const EntwicklungsvarianteEntfernen('a1', 'var-1'),
       const SchnittSpeichern('v1', 1.5, 7.25, 'trimmed/v1-1.mp4'),
+      const VideobearbeitungSpeichern(
+        'v1',
+        1.5,
+        7.25,
+        'trimmed/v1-2.mp4',
+        '{"drehung":1,"stumm":true}',
+      ),
       const SchnittZuruecksetzen('v1'),
       DatierungSetzen(['a1'], AufnahmeDatierung.jahr(1985)),
     ];
@@ -490,6 +497,7 @@ void main() {
       MaskenformAendern() => 'maskenformAendern',
       MaskeLoeschen() => 'maskeLoeschen',
       SchnittSpeichern() => 'schnittSpeichern',
+      VideobearbeitungSpeichern() => 'videobearbeitungSpeichern',
       SchnittZuruecksetzen() => 'schnittZuruecksetzen',
       RestaurierungSpeichern() => 'restaurierungSpeichern',
       RestaurierungZuruecksetzen() => 'restaurierungZuruecksetzen',

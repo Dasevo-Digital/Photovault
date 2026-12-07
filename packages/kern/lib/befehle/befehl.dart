@@ -211,6 +211,7 @@ const Map<String, Befehl<Object?> Function(Map<String, Object?>)> _arten = {
   'maskenformAendern': MaskenformAendern.aus,
   'maskeLoeschen': MaskeLoeschen.aus,
   'schnittSpeichern': SchnittSpeichern.aus,
+  'videobearbeitungSpeichern': VideobearbeitungSpeichern.aus,
   'schnittZuruecksetzen': SchnittZuruecksetzen.aus,
   'restaurierungSpeichern': RestaurierungSpeichern.aus,
   'restaurierungZuruecksetzen': RestaurierungZuruecksetzen.aus,

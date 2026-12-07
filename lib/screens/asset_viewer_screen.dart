@@ -1765,7 +1765,7 @@ class _AssetViewerScreenState extends State<AssetViewerScreen>
               ),
             if (asset.type == 'VIDEO' && !asset.isLocked)
               IconButton(
-                icon: const Icon(Icons.content_cut),
+                icon: const Icon(Icons.movie_edit),
                 tooltip: AppTexte.of(context).viewerZuschneiden,
                 onPressed: _trimVideoAsset,
               ),

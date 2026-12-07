@@ -280,6 +280,36 @@ class ImageConverterChannel: NSObject {
                         result(success)
                     }
                 }
+            case "bearbeiteVideo":
+                // Schneiden samt Drehen, Ausschnitt, Tempo, stumm (#542).
+                guard
+                    let args = call.arguments as? [String: Any],
+                    let path = args["path"] as? String,
+                    let outputPath = args["outputPath"] as? String,
+                    let startSeconds = (args["startSeconds"] as? NSNumber)?.doubleValue,
+                    let endSeconds = (args["endSeconds"] as? NSNumber)?.doubleValue
+                else {
+                    result(FlutterError(code: "bad_args", message: "path/outputPath/startSeconds/endSeconds fehlt", details: nil))
+                    return
+                }
+                let drehung = (args["drehung"] as? NSNumber)?.intValue ?? 0
+                let stumm = (args["stumm"] as? NSNumber)?.boolValue ?? false
+                let tempo = (args["tempo"] as? NSNumber)?.doubleValue ?? 1
+                var ausschnitt: CGRect?
+                if let a = args["ausschnitt"] as? [NSNumber], a.count == 4 {
+                    ausschnitt = CGRect(
+                        x: a[0].doubleValue, y: a[1].doubleValue,
+                        width: a[2].doubleValue, height: a[3].doubleValue)
+                }
+                Videobearbeiter.bearbeite(
+                    quelle: URL(fileURLWithPath: path), ziel: URL(fileURLWithPath: outputPath),
+                    start: startSeconds, ende: endSeconds, drehung: drehung, stumm: stumm,
+                    ausschnitt: ausschnitt, tempo: tempo
+                ) { grund in
+                    DispatchQueue.main.async {
+                        result(grund == nil)
+                    }
+                }
             case "videoNativ":
                 // Fragt nur, ob dieser Bau den nativen Schreiber kennt.
                 // Ein `ping` genuegte dafuer nicht: Den gab es schon,
@@ -1834,6 +1864,152 @@ enum Tonunterleger {
             } else {
                 fertig(ausgabe.error?.localizedDescription ?? "Der Export ist gescheitert.")
             }
+        }
+    }
+}
+
+/// **Ein Video bearbeiten - schneiden, drehen, Ausschnitt, Tempo, stumm
+/// (#542).** Das Gegenstueck zu `ffmpegBearbeitung` in
+/// `packages/kern/lib/services/videobearbeitung.dart` fuer Linux und
+/// Windows; unter macOS gibt es kein ffmpeg (siehe Flugvideoschreiber).
+///
+/// Alles in einer Komposition: Die Spuren nur im geschnittenen Bereich,
+/// ohne Tonspur, wenn stumm; das Tempo ueber `scaleTimeRange`, das Bild
+/// und Ton gemeinsam staucht (die Tonhoehe haelt `audioTimePitchAlgorithm`).
+/// Ausschnitt und Drehung sind eine einzige Abbildung je Bild: erst die
+/// Lage, in der das Telefon aufgenommen hat (`preferredTransform`), dann
+/// den Ausschnitt in die Ecke schieben, dann drehen. Was ausserhalb von
+/// `renderSize` landet, schneidet die Ausgabe ab - das ist der Ausschnitt.
+///
+/// Der Ausschnitt kommt als Anteile (links, oben, Breite, Hoehe) im Bild,
+/// wie es ohne Drehung abgespielt wird; die Drehung in Vierteln im
+/// Uhrzeigersinn. Beruhigen kann AVFoundation nicht; der Schalter fehlt
+/// unter macOS deshalb.
+enum Videobearbeiter {
+    static func bearbeite(
+        quelle: URL, ziel: URL, start: Double, ende: Double,
+        drehung: Int, stumm: Bool, ausschnitt: CGRect?, tempo: Double,
+        fertig: @escaping (String?) -> Void
+    ) {
+        let film = AVURLAsset(url: quelle)
+        guard let bildspur = film.tracks(withMediaType: .video).first else {
+            fertig("Das Video hat keine Bildspur.")
+            return
+        }
+        let gesamt = CMTimeGetSeconds(film.duration)
+        let von = max(0, min(start, gesamt))
+        let bis = max(von, min(ende, gesamt))
+        guard bis - von > 0.01, tempo > 0 else {
+            fertig("Der Bereich ist leer.")
+            return
+        }
+        let bereich = CMTimeRange(
+            start: CMTime(seconds: von, preferredTimescale: 600),
+            end: CMTime(seconds: bis, preferredTimescale: 600))
+
+        let mischung = AVMutableComposition()
+        guard
+            let bild = mischung.addMutableTrack(
+                withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid)
+        else {
+            fertig("Die Bildspur ließ sich nicht anlegen.")
+            return
+        }
+        do {
+            try bild.insertTimeRange(bereich, of: bildspur, at: .zero)
+            if !stumm {
+                for tonspur in film.tracks(withMediaType: .audio) {
+                    guard
+                        let klang = mischung.addMutableTrack(
+                            withMediaType: .audio,
+                            preferredTrackID: kCMPersistentTrackID_Invalid)
+                    else { continue }
+                    try klang.insertTimeRange(bereich, of: tonspur, at: .zero)
+                }
+            }
+        } catch {
+            fertig(error.localizedDescription)
+            return
+        }
+        if abs(tempo - 1) > 0.0001 {
+            let laenge = mischung.duration
+            mischung.scaleTimeRange(
+                CMTimeRange(start: .zero, duration: laenge),
+                toDuration: CMTimeMultiplyByFloat64(laenge, multiplier: 1 / tempo))
+        }
+
+        let (lage, groesse) = abbildung(
+            natuerlich: bildspur.naturalSize, lage: bildspur.preferredTransform,
+            ausschnitt: ausschnitt, drehung: drehung)
+        let schicht = AVMutableVideoCompositionLayerInstruction(assetTrack: bild)
+        schicht.setTransform(lage, at: .zero)
+        let anweisung = AVMutableVideoCompositionInstruction()
+        anweisung.timeRange = CMTimeRange(start: .zero, duration: mischung.duration)
+        anweisung.layerInstructions = [schicht]
+        let komposition = AVMutableVideoComposition()
+        komposition.renderSize = groesse
+        let takt = bildspur.nominalFrameRate > 0 ? Double(bildspur.nominalFrameRate) : 30
+        komposition.frameDuration = CMTime(
+            value: 1, timescale: CMTimeScale(max(1, min(120, takt.rounded()))))
+        komposition.instructions = [anweisung]
+
+        guard
+            let ausgabe = AVAssetExportSession(
+                asset: mischung, presetName: AVAssetExportPresetHighestQuality)
+        else {
+            fertig("Der Export ließ sich nicht anlegen.")
+            return
+        }
+        try? FileManager.default.removeItem(at: ziel)
+        ausgabe.outputURL = ziel
+        ausgabe.outputFileType = .mp4
+        ausgabe.videoComposition = komposition
+        ausgabe.audioTimePitchAlgorithm = .spectral
+        ausgabe.shouldOptimizeForNetworkUse = true
+        ausgabe.exportAsynchronously {
+            if ausgabe.status == .completed {
+                fertig(nil)
+            } else {
+                fertig(ausgabe.error?.localizedDescription ?? "Der Export ist gescheitert.")
+            }
+        }
+    }
+
+    /// Die Abbildung vom gespeicherten Bild ins Ergebnis und dessen Groesse.
+    /// Die Ausgabe rechnet mit y nach unten, wie `preferredTransform`.
+    static func abbildung(
+        natuerlich: CGSize, lage: CGAffineTransform, ausschnitt: CGRect?, drehung: Int
+    ) -> (CGAffineTransform, CGSize) {
+        let gedreht = CGRect(origin: .zero, size: natuerlich).applying(lage)
+        let breite = abs(gedreht.width)
+        let hoehe = abs(gedreht.height)
+        // Zuerst aufrecht, mit der Ecke oben links im Ursprung.
+        var t = lage.concatenating(
+            CGAffineTransform(translationX: -gedreht.minX, y: -gedreht.minY))
+        let a = ausschnitt ?? CGRect(x: 0, y: 0, width: 1, height: 1)
+        // Gerade Kanten: H.264 in 4:2:0 nimmt keine ungeraden.
+        func gerade(_ w: CGFloat) -> CGFloat { max(2, (w / 2).rounded(.down) * 2) }
+        let schnitt = CGRect(
+            x: (a.minX * breite).rounded(.down), y: (a.minY * hoehe).rounded(.down),
+            width: gerade(a.width * breite), height: gerade(a.height * hoehe))
+        t = t.concatenating(
+            CGAffineTransform(translationX: -schnitt.minX, y: -schnitt.minY))
+        let w = schnitt.width
+        let h = schnitt.height
+        switch ((drehung % 4) + 4) % 4 {
+        case 1:
+            // Im Uhrzeigersinn: (x, y) -> (h - y, x).
+            t = t.concatenating(CGAffineTransform(a: 0, b: 1, c: -1, d: 0, tx: h, ty: 0))
+            return (t, CGSize(width: h, height: w))
+        case 2:
+            t = t.concatenating(CGAffineTransform(a: -1, b: 0, c: 0, d: -1, tx: w, ty: h))
+            return (t, CGSize(width: w, height: h))
+        case 3:
+            // Gegen den Uhrzeigersinn: (x, y) -> (y, w - x).
+            t = t.concatenating(CGAffineTransform(a: 0, b: -1, c: 1, d: 0, tx: 0, ty: w))
+            return (t, CGSize(width: h, height: w))
+        default:
+            return (t, CGSize(width: w, height: h))
         }
     }
 }

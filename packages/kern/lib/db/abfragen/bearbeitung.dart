@@ -486,11 +486,15 @@ extension BearbeitungsAbfragen on AppDatabase {
   /// Transaktion, analog zu [saveDevelopResult] – `Assets.trimmedRelativePath`
   /// zeigt nie auf eine VideoTrims-Zeile, die (durch einen Fehler
   /// mittendrin) gar nicht existiert.
+  ///
+  /// [bearbeitungJson] ist, was über Start und Ende hinaus eingestellt ist
+  /// (`Videobearbeitung.json`, #542); `null` = nur geschnitten.
   Future<void> saveVideoTrim(
     String assetId, {
     required double startSeconds,
     required double endSeconds,
     required String trimmedRelativePath,
+    String? bearbeitungJson,
   }) => transaction(() async {
     await into(videoTrims).insertOnConflictUpdate(
       VideoTrimsCompanion.insert(
@@ -498,6 +502,7 @@ extension BearbeitungsAbfragen on AppDatabase {
         startSeconds: startSeconds,
         endSeconds: endSeconds,
         updatedAt: DateTime.now(),
+        bearbeitungJson: Value(bearbeitungJson),
       ),
     );
     await (update(assets)..where((t) => t.id.equals(assetId))).write(

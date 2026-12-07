@@ -5423,19 +5423,24 @@ enum Videobildergebnis { gesichert, schonDa, fehlgeschlagen }
 /// Fassung: [position] zählt ab dem Schnittanfang, und die Länge ist die
 /// des Schnitts. Für die Uhrzeit kommt der Anfang wieder hinzu – sonst
 /// trüge ein Bild aus Minute drei die Zeit von Minute eins.
+///
+/// Mit geändertem Tempo (#542) ist die geschnittene Fassung kürzer oder
+/// länger als der Bereich im Original: Eine Sekunde im doppelt so
+/// schnellen Video sind zwei im Original.
 ({double anteil, DateTime wann}) videobildStelle(
   AssetData video,
   VideoTrimData? schnitt,
   Duration position,
 ) {
+  final tempo = Videobearbeitung.aus(schnitt?.bearbeitungJson).tempo;
   final dauer = schnitt != null
-      ? schnitt.endSeconds - schnitt.startSeconds
+      ? (schnitt.endSeconds - schnitt.startSeconds) / tempo
       : video.durationSeconds;
   final sekunden = position.inMilliseconds / 1000;
   final anteil = dauer == null || dauer <= 0
       ? 0.0
       : (sekunden / dauer).clamp(0.0, 1.0);
-  final ab = (schnitt?.startSeconds ?? 0) + sekunden;
+  final ab = (schnitt?.startSeconds ?? 0) + sekunden * tempo;
   return (
     anteil: anteil,
     wann: video.fileCreatedAt.add(Duration(milliseconds: (ab * 1000).round())),

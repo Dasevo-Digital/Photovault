@@ -993,7 +993,7 @@ abstract class AppTexte {
   /// No description provided for @viewerZuschneiden.
   ///
   /// In de, this message translates to:
-  /// **'Zuschneiden'**
+  /// **'Video bearbeiten'**
   String get viewerZuschneiden;
 
   /// No description provided for @viewerDiaschauStarten.
@@ -6698,13 +6698,13 @@ abstract class AppTexte {
   /// No description provided for @videoZuschneidenFehler.
   ///
   /// In de, this message translates to:
-  /// **'Zuschneiden fehlgeschlagen.'**
+  /// **'Das Video ließ sich nicht bearbeiten.'**
   String get videoZuschneidenFehler;
 
   /// No description provided for @videoZuschneiden.
   ///
   /// In de, this message translates to:
-  /// **'Zuschneiden'**
+  /// **'Video bearbeiten'**
   String get videoZuschneiden;
 
   /// No description provided for @xmpAlleUebernehmen.
@@ -17307,6 +17307,72 @@ abstract class AppTexte {
   /// In de, this message translates to:
   /// **'Länge {dauer}'**
   String videoSchnittLaenge(String dauer);
+
+  /// No description provided for @videoDrehenLinks.
+  ///
+  /// In de, this message translates to:
+  /// **'Nach links drehen'**
+  String get videoDrehenLinks;
+
+  /// No description provided for @videoDrehenRechts.
+  ///
+  /// In de, this message translates to:
+  /// **'Nach rechts drehen'**
+  String get videoDrehenRechts;
+
+  /// No description provided for @videoAusschnitt.
+  ///
+  /// In de, this message translates to:
+  /// **'Ausschnitt'**
+  String get videoAusschnitt;
+
+  /// No description provided for @videoAusschnittGanz.
+  ///
+  /// In de, this message translates to:
+  /// **'Ganzes Bild'**
+  String get videoAusschnittGanz;
+
+  /// No description provided for @videoAusschnittFrei.
+  ///
+  /// In de, this message translates to:
+  /// **'Frei'**
+  String get videoAusschnittFrei;
+
+  /// No description provided for @videoTonAus.
+  ///
+  /// In de, this message translates to:
+  /// **'Ton aus'**
+  String get videoTonAus;
+
+  /// No description provided for @videoTonAn.
+  ///
+  /// In de, this message translates to:
+  /// **'Ton an'**
+  String get videoTonAn;
+
+  /// No description provided for @videoTempo.
+  ///
+  /// In de, this message translates to:
+  /// **'Tempo'**
+  String get videoTempo;
+
+  /// No description provided for @videoBeruhigen.
+  ///
+  /// In de, this message translates to:
+  /// **'Beruhigen'**
+  String get videoBeruhigen;
+
+  /// No description provided for @videoBeruhigenHinweis.
+  ///
+  /// In de, this message translates to:
+  /// **'Gleicht Verwackeln aus. Am Rand geht dabei etwas Bild verloren; zu sehen ist es erst nach dem Speichern.'**
+  String get videoBeruhigenHinweis;
+
+  /// No description provided for @videoTempoOhneTon.
+  ///
+  /// In de, this message translates to:
+  /// **'Mit geändertem Tempo entfällt hier der Ton: Das ffmpeg dieses Rechners kann ihn nicht mitziehen.'**
+  String get videoTempoOhneTon;
 
   /// No description provided for @navFotokammer.
   ///

@@ -19,9 +19,12 @@ import 'package:kern/services/platform/desktop_image_tools.dart';
 import 'package:kern/services/textstellen.dart';
 import 'package:kern/services/raw_identify_parser.dart';
 import 'package:kern/services/raw_formats.dart';
+import 'package:kern/services/videobearbeitung.dart';
+import 'videobearbeiter.dart';
 
 // Die Reglerwerte liegen im Kern, damit die Handy-App dieselben benutzt.
 export 'package:kern/services/entwicklungswerte.dart';
+export 'package:kern/services/videobearbeitung.dart';
 
 /// Was sich für ein Foto an Tiefendaten holen lässt.
 ///
@@ -624,6 +627,93 @@ class NativeImageConverter {
     }
   }
 }
+
+/// Videos über Start und Ende hinaus bearbeiten (#542) – siehe
+/// [Videobearbeitung]. Eine eigene Klasse neben [NativeImageConverter],
+/// damit Tests den Weg ersetzen können (siehe [videobearbeitungErsatz]).
+abstract final class Videobearbeiten {
+  /// Was sich hier an einem Video bearbeiten lässt: unter macOS das, was
+  /// AVFoundation kann, sonst das, was das mitgelieferte ffmpeg kann.
+  static Future<Videomoeglichkeiten> moeglichkeiten() async {
+    final ersatz = videomoeglichkeitenErsatz;
+    if (ersatz != null) return ersatz;
+    if (!Platform.isMacOS) return ffmpegMoeglichkeiten();
+    return await NativeImageConverter.isSupported()
+        ? Videomoeglichkeiten.avFoundation
+        : Videomoeglichkeiten.keine;
+  }
+
+  /// Rechnet [quelle] von [start] bis [ende] mit [bearbeitung] nach
+  /// [zielPfad]. Ohne Bearbeitung bleibt es beim Schnitt, wie er war (unter
+  /// Linux und Windows verlustfrei, ohne neu zu kodieren).
+  static Future<bool> rechne(
+    File quelle, {
+    required double start,
+    required double ende,
+    required Videobearbeitung bearbeitung,
+    required String zielPfad,
+  }) async {
+    final ersatz = videobearbeitungErsatz;
+    if (ersatz != null) {
+      return ersatz(quelle, start, ende, bearbeitung, zielPfad);
+    }
+    if (bearbeitung.istNeutral) {
+      return NativeImageConverter.trimVideo(
+        quelle,
+        startSeconds: start,
+        endSeconds: ende,
+        outputPath: zielPfad,
+      );
+    }
+    if (!Platform.isMacOS) {
+      return bearbeiteVideoMitFfmpeg(
+        quelle,
+        start: start,
+        ende: ende,
+        b: bearbeitung,
+        zielPfad: zielPfad,
+      );
+    }
+    if (!await NativeImageConverter.isSupported()) return false;
+    try {
+      final a = bearbeitung.ausschnitt;
+      return await NativeImageConverter._channel.invokeMethod<bool>(
+            'bearbeiteVideo',
+            {
+              'path': quelle.path,
+              'outputPath': zielPfad,
+              'startSeconds': start,
+              'endSeconds': ende,
+              'drehung': bearbeitung.drehung % 4,
+              'stumm': bearbeitung.stumm,
+              'tempo': bearbeitung.tempo,
+              if (a != null && !a.istGanz)
+                'ausschnitt': [a.links, a.oben, a.breite, a.hoehe],
+            },
+          ) ??
+          false;
+    } on PlatformException {
+      return false;
+    } on MissingPluginException {
+      return false;
+    }
+  }
+}
+
+/// Für Tests: ersetzt [Videobearbeiten.moeglichkeiten].
+@visibleForTesting
+Videomoeglichkeiten? videomoeglichkeitenErsatz;
+
+/// Für Tests: ersetzt das Rechnen in [Videobearbeiten.rechne].
+@visibleForTesting
+Future<bool> Function(
+  File quelle,
+  double start,
+  double ende,
+  Videobearbeitung bearbeitung,
+  String zielPfad,
+)?
+videobearbeitungErsatz;
 
 /// Der Weg der App für Import und Auswertungen im Kern: unter macOS der
 /// native Kanal, sonst die Werkzeuge – genau das, was [NativeImageConverter]

@@ -2,6 +2,7 @@ import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kern/db/database.dart';
+import 'package:kern/services/videobearbeitung.dart';
 
 /// Prüft die DB-Seite des nicht-destruktiven Video-Zuschnitts (siehe
 /// VideoTrimScreen): Speichern/Zurücksetzen von Start/Ende samt
@@ -108,4 +109,43 @@ void main() {
       expect(await db.videoTrimForAsset(assetId), isNull);
     },
   );
+
+  test('Videobearbeitung (#542): der Befehl speichert die Einstellung, ein '
+      'späterer reiner Schnitt nimmt sie zurück', () async {
+    final assetId = await insertVideoAsset('b');
+    final bearbeitung = Videobearbeitung(
+      drehung: 1,
+      stumm: true,
+      ausschnitt: Videoausschnitt(0, 0, 0.5, 1),
+      tempo: 2,
+    );
+    await db.fuehreAus(
+      VideobearbeitungSpeichern(
+        assetId,
+        2,
+        6,
+        'trimmed/b-1.mp4',
+        bearbeitung.json,
+      ),
+    );
+    final trim = (await db.videoTrimForAsset(assetId))!;
+    expect(Videobearbeitung.aus(trim.bearbeitungJson), bearbeitung);
+    expect(
+      (await db.assetById(assetId))!.trimmedRelativePath,
+      'trimmed/b-1.mp4',
+    );
+
+    // Über JSON wie beim Abgleich.
+    final zurueck = Befehl.ausJson(
+      VideobearbeitungSpeichern(assetId, 2, 6, 'x', bearbeitung.json).alsJson(),
+    );
+    expect(zurueck, isA<VideobearbeitungSpeichern>());
+    expect(
+      (zurueck as VideobearbeitungSpeichern).bearbeitung,
+      bearbeitung.json,
+    );
+
+    await db.fuehreAus(SchnittSpeichern(assetId, 2, 6, 'trimmed/b-2.mp4'));
+    expect((await db.videoTrimForAsset(assetId))!.bearbeitungJson, isNull);
+  });
 }

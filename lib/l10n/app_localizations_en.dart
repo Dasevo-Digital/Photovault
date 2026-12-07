@@ -566,7 +566,7 @@ class AppTexteEn extends AppTexte {
   String get viewerBearbeiten => 'Edit';
 
   @override
-  String get viewerZuschneiden => 'Trim';
+  String get viewerZuschneiden => 'Edit video';
 
   @override
   String get viewerDiaschauStarten => 'Start slideshow';
@@ -3993,10 +3993,10 @@ class AppTexteEn extends AppTexte {
   String get videoNichtGeoeffnet => 'The video could not be opened.';
 
   @override
-  String get videoZuschneidenFehler => 'Trimming failed.';
+  String get videoZuschneidenFehler => 'The video could not be edited.';
 
   @override
-  String get videoZuschneiden => 'Trim';
+  String get videoZuschneiden => 'Edit video';
 
   @override
   String get xmpAlleUebernehmen => 'Apply all';
@@ -11431,6 +11431,41 @@ class AppTexteEn extends AppTexte {
   String videoSchnittLaenge(String dauer) {
     return 'Length $dauer';
   }
+
+  @override
+  String get videoDrehenLinks => 'Rotate left';
+
+  @override
+  String get videoDrehenRechts => 'Rotate right';
+
+  @override
+  String get videoAusschnitt => 'Crop';
+
+  @override
+  String get videoAusschnittGanz => 'Full frame';
+
+  @override
+  String get videoAusschnittFrei => 'Free';
+
+  @override
+  String get videoTonAus => 'Mute';
+
+  @override
+  String get videoTonAn => 'Unmute';
+
+  @override
+  String get videoTempo => 'Speed';
+
+  @override
+  String get videoBeruhigen => 'Stabilize';
+
+  @override
+  String get videoBeruhigenHinweis =>
+      'Reduces camera shake. A little of the edge is lost; the result shows after saving.';
+
+  @override
+  String get videoTempoOhneTon =>
+      'At a changed speed the sound is dropped here: this computer\'s ffmpeg cannot adjust it.';
 
   @override
   String get navFotokammer => 'Staging';

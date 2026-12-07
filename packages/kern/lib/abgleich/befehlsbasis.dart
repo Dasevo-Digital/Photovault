@@ -266,6 +266,7 @@ class Befehlsbasis {
           'restaurierungSpeichern' ||
           'restaurierungZuruecksetzen' => ['restored_relative_path'],
           'schnittSpeichern' ||
+          'videobearbeitungSpeichern' ||
           'schnittZuruecksetzen' => ['trimmed_relative_path'],
           _ => alle.toList(),
         };

@@ -153,6 +153,11 @@ class VideoPlaybackController {
   Future<void> setVolume(double prozent) =>
       _disposed ? Future.value() : _player.setVolume(prozent);
 
+  /// Abspieltempo (1 = wie aufgenommen) – für die Vorschau beim
+  /// Bearbeiten (#542), damit das Tempo vor dem Rechnen zu sehen ist.
+  Future<void> setRate(double tempo) =>
+      _disposed ? Future.value() : _player.setRate(tempo);
+
   Future<void> setLooping(bool loop) => _disposed
       ? Future.value()
       : _player.setPlaylistMode(loop ? PlaylistMode.loop : PlaylistMode.none);

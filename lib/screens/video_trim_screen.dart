@@ -14,12 +14,18 @@ import '../widgets/video_playback.dart';
 import '../services/meldungsdienst.dart';
 import 'schnittsteuerung.dart';
 
-/// Nicht-destruktiver Video-Zuschnitt: Start-/Endpunkt über eine
-/// Bereichsleiste wählen, "Speichern" schneidet nativ über AVFoundation
-/// (siehe ImageConverter.swift `trimVideo`) und legt das Ergebnis als
-/// separate Datei unter `Assets.trimmedRelativePath` ab – das Original wird
-/// nie verändert, analog zu [DevelopScreen] für Fotos. Nicht für gesperrte
-/// (verschlüsselte) Assets, aus demselben Grund wie dort.
+/// Nicht-destruktive Videobearbeitung: Start-/Endpunkt über eine
+/// Bereichsleiste wählen, dazu drehen, den Ton abschalten, einen
+/// Ausschnitt wählen, das Tempo ändern und – wo das Werkzeug es kann –
+/// beruhigen (#542). "Speichern" rechnet das Ergebnis (macOS über
+/// AVFoundation, siehe ImageConverter.swift `Videobearbeiter`; Linux und
+/// Windows über ffmpeg, siehe [ffmpegBearbeitung]) und legt es als
+/// separate Datei unter `Assets.trimmedRelativePath` ab – das Original
+/// wird nie verändert, analog zu [DevelopScreen] für Fotos. Nicht für
+/// gesperrte (verschlüsselte) Assets, aus demselben Grund wie dort.
+///
+/// Die Vorschau zeigt Drehung, Ausschnitt, Ton und Tempo schon vor dem
+/// Rechnen; nur das Beruhigen sieht man erst im Ergebnis.
 class VideoTrimScreen extends StatefulWidget {
   final AssetData asset;
   final AppDatabase db;
@@ -45,6 +51,17 @@ class _VideoTrimScreenState extends State<VideoTrimScreen> {
   bool _saving = false;
   bool _hasExistingTrim = false;
 
+  Videobearbeitung _b = Videobearbeitung.neutral;
+  Videomoeglichkeiten _moeglich = Videomoeglichkeiten.keine;
+
+  /// Ob gerade der Ausschnitt gewählt wird – dann steht das Video
+  /// ungedreht und ganz da, mit dem Rahmen darüber.
+  bool _ausschnittWaehlen = false;
+
+  /// Das Seitenverhältnis des Ergebnisses, an das der Rahmen gebunden ist,
+  /// `null` = frei.
+  double? _verhaeltnis;
+
   @override
   void initState() {
     super.initState();
@@ -54,6 +71,13 @@ class _VideoTrimScreenState extends State<VideoTrimScreen> {
   Future<void> _init() async {
     final controller = VideoPlaybackController();
     _controller = controller;
+    unawaited(
+      Videobearbeiten.moeglichkeiten().then((m) {
+        if (!mounted) return;
+        setState(() => _moeglich = m);
+        unawaited(_vorschauAnpassen());
+      }),
+    );
     // Verbunden liegt das Original beim Server (#109). Ohne Netz bleibt
     // es bei der Meldung unten.
     var ok = false;
@@ -98,7 +122,9 @@ class _VideoTrimScreenState extends State<VideoTrimScreen> {
       _hasExistingTrim = existing != null;
       _range = bereich;
       _steuerung = steuerung;
+      _b = Videobearbeitung.aus(existing?.bearbeitungJson);
     });
+    await _vorschauAnpassen();
     // Ein vorhandener Schnitt zeigt gleich sein erstes Bild.
     if (bereich.start > 0) {
       await controller.seek(
@@ -115,6 +141,30 @@ class _VideoTrimScreenState extends State<VideoTrimScreen> {
     _controller?.dispose();
     super.dispose();
   }
+
+  /// Ton und Tempo der Vorschau nach der Einstellung.
+  Future<void> _vorschauAnpassen() async {
+    final c = _controller;
+    if (c == null || !c.isReady) return;
+    await c.setVolume(_b.stumm || _tonEntfaellt ? 0 : 100);
+    await c.setRate(_b.tempo);
+  }
+
+  void _setze(Videobearbeitung neu) {
+    setState(() => _b = neu);
+    unawaited(_vorschauAnpassen());
+  }
+
+  /// Ob der Ton wegen des Tempos entfällt (ffmpeg ohne `atempo`).
+  bool get _tonEntfaellt =>
+      !_b.stumm && _b.tempo != 1 && !_moeglich.tempoMitTon;
+
+  /// Was gespeichert wird: ohne das, was hier nicht geht – etwa Beruhigen,
+  /// eingestellt unter Linux, gespeichert unter macOS.
+  Videobearbeitung get _wirksam => _b.kopie(
+    ruhig: _b.ruhig && _moeglich.beruhigen,
+    stumm: _b.stumm || _tonEntfaellt,
+  );
 
   void _griffBewegt(RangeValues neu) {
     setState(() => _range = neu);
@@ -145,11 +195,15 @@ class _VideoTrimScreenState extends State<VideoTrimScreen> {
   Future<void> _save() async {
     final range = _range;
     if (range == null) return;
-    setState(() => _saving = true);
+    setState(() {
+      _saving = true;
+      _ausschnittWaehlen = false;
+    });
     // Die Vorschau hält an, solange gerechnet wird.
     if (_steuerung?.spielt ?? false) {
       await _steuerung?.umschalten(Duration.zero);
     }
+    final bearbeitung = _wirksam;
 
     // Ein neuer Name je Schnitt, und das Original erst holen – verbunden
     // liegt es beim Server (#109).
@@ -169,14 +223,16 @@ class _VideoTrimScreenState extends State<VideoTrimScreen> {
       }
       return;
     }
-    final success = await NativeImageConverter.trimVideo(
+    final success = await Videobearbeiten.rechne(
       quelle,
-      startSeconds: range.start,
-      endSeconds: range.end,
-      outputPath: outputFile.path,
+      start: range.start,
+      ende: range.end,
+      bearbeitung: bearbeitung,
+      zielPfad: outputFile.path,
     );
 
     if (!success) {
+      if (await outputFile.exists()) await outputFile.delete();
       if (mounted) {
         setState(() => _saving = false);
         melde.fehler(AppTexte.of(context).videoZuschneidenFehler);
@@ -194,13 +250,23 @@ class _VideoTrimScreenState extends State<VideoTrimScreen> {
       }
       return;
     }
+    // Nur geschnitten bleibt es beim bisherigen Befehl, den auch ältere
+    // Fassungen kennen.
     await widget.db.fuehreAus(
-      SchnittSpeichern(
-        widget.asset.id,
-        range.start,
-        range.end,
-        outputRelativePath,
-      ),
+      bearbeitung.istNeutral
+          ? SchnittSpeichern(
+              widget.asset.id,
+              range.start,
+              range.end,
+              outputRelativePath,
+            )
+          : VideobearbeitungSpeichern(
+              widget.asset.id,
+              range.start,
+              range.end,
+              outputRelativePath,
+              bearbeitung.json,
+            ),
     );
     // Der vorige Schnitt hier; am Server bleibt er liegen (siehe
     // legeEntwicklungAb).
@@ -220,6 +286,29 @@ class _VideoTrimScreenState extends State<VideoTrimScreen> {
     );
     if (await trimmedFile.exists()) await trimmedFile.delete();
     if (mounted) Navigator.of(context).pop(true);
+  }
+
+  /// Bindet den Rahmen an [verhaeltnis] (Breite durch Höhe des
+  /// Ergebnisses) und legt ihn mittig ins Bild; `null` lässt ihn frei, mit
+  /// [ganz] gilt wieder das ganze Bild.
+  void _verhaeltnisWaehlen(double? verhaeltnis, {bool ganz = false}) {
+    final c = _controller;
+    if (c == null) return;
+    setState(() => _verhaeltnis = verhaeltnis);
+    if (ganz) {
+      _setze(_b.kopie(ohneAusschnitt: true));
+    } else if (verhaeltnis != null) {
+      _setze(
+        _b.kopie(
+          ausschnitt: Videoausschnitt.mittig(
+            verhaeltnis,
+            bildBreite: c.aspectRatio,
+            bildHoehe: 1,
+            quer: _b.quer,
+          ),
+        ),
+      );
+    }
   }
 
   @override
@@ -284,11 +373,9 @@ class _VideoTrimScreenState extends State<VideoTrimScreen> {
                 : Column(
                     children: [
                       Expanded(
-                        child: Center(
-                          child: AspectRatio(
-                            aspectRatio: controller.aspectRatio,
-                            child: VideoSurface(controller: controller),
-                          ),
+                        child: Padding(
+                          padding: const EdgeInsets.all(AppSpacing.lg),
+                          child: Center(child: _bild(controller)),
                         ),
                       ),
                       Padding(
@@ -319,8 +406,12 @@ class _VideoTrimScreenState extends State<VideoTrimScreen> {
                                       onPressed: _saving ? null : _umschalten,
                                     ),
                                     Text(
+                                      // Die Länge des Ergebnisses: Mit
+                                      // doppeltem Tempo ist es halb so lang.
                                       t.videoSchnittLaenge(
-                                        _formatSeconds(range.end - range.start),
+                                        _formatSeconds(
+                                          _b.dauer(range.start, range.end),
+                                        ),
                                       ),
                                       style: const TextStyle(
                                         color: Colors.white70,
@@ -340,6 +431,7 @@ class _VideoTrimScreenState extends State<VideoTrimScreen> {
                               max: _durationSeconds > 0 ? _durationSeconds : 1,
                               onChanged: _saving ? null : _griffBewegt,
                             ),
+                            _werkzeuge(t),
                           ],
                         ),
                       ),
@@ -350,4 +442,380 @@ class _VideoTrimScreenState extends State<VideoTrimScreen> {
       ),
     );
   }
+
+  /// Das Video, wie es nach dem Speichern aussieht – oder beim Wählen des
+  /// Ausschnitts ganz und ungedreht mit dem Rahmen darüber.
+  Widget _bild(VideoPlaybackController controller) {
+    final verhaeltnis = controller.aspectRatio;
+    if (_ausschnittWaehlen) {
+      final gebunden = _verhaeltnis;
+      return AspectRatio(
+        aspectRatio: verhaeltnis,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            VideoSurface(controller: controller, fit: BoxFit.fill),
+            Ausschnittsrahmen(
+              ausschnitt: _b.ausschnitt ?? Videoausschnitt.ganz,
+              // In Anteilen des Bildes: Ein quadratisches Ergebnis aus
+              // einem 16:9-Video ist 9/16 so breit wie hoch.
+              seitenverhaeltnis: gebunden == null
+                  ? null
+                  : (_b.quer ? 1 / gebunden : gebunden) / verhaeltnis,
+              geaendert: (a) => _setze(_b.kopie(ausschnitt: a)),
+            ),
+          ],
+        ),
+      );
+    }
+    final a = _b.ausschnitt ?? Videoausschnitt.ganz;
+    return RotatedBox(
+      quarterTurns: _b.drehung % 4,
+      child: AspectRatio(
+        aspectRatio: verhaeltnis * a.breite / a.hoehe,
+        child: Videoausschnittsflaeche(
+          ausschnitt: a,
+          child: VideoSurface(controller: controller, fit: BoxFit.fill),
+        ),
+      ),
+    );
+  }
+
+  Widget _werkzeuge(AppTexte t) {
+    final m = _moeglich;
+    final aus = _saving;
+    String stufe(double w) {
+      final zahl = w == w.roundToDouble() ? '${w.toInt()}' : '$w';
+      return '${zahl.replaceAll('.', ',')}×';
+    }
+
+    return Column(
+      children: [
+        Wrap(
+          alignment: WrapAlignment.center,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: AppSpacing.sm,
+          children: [
+            if (m.drehen) ...[
+              IconButton(
+                color: Colors.white,
+                tooltip: t.videoDrehenLinks,
+                icon: const Icon(Icons.rotate_left),
+                onPressed: aus
+                    ? null
+                    : () => _setze(_b.kopie(drehung: _b.drehung + 3)),
+              ),
+              IconButton(
+                color: Colors.white,
+                tooltip: t.videoDrehenRechts,
+                icon: const Icon(Icons.rotate_right),
+                onPressed: aus
+                    ? null
+                    : () => _setze(_b.kopie(drehung: _b.drehung + 1)),
+              ),
+            ],
+            if (m.ausschnitt)
+              IconButton(
+                color: _ausschnittWaehlen
+                    ? Colors.lightBlueAccent
+                    : Colors.white,
+                tooltip: t.videoAusschnitt,
+                icon: const Icon(Icons.crop),
+                onPressed: aus
+                    ? null
+                    : () => setState(
+                        () => _ausschnittWaehlen = !_ausschnittWaehlen,
+                      ),
+              ),
+            if (m.stumm)
+              IconButton(
+                color: Colors.white,
+                tooltip: _b.stumm ? t.videoTonAn : t.videoTonAus,
+                icon: Icon(_b.stumm ? Icons.volume_off : Icons.volume_up),
+                onPressed: aus
+                    ? null
+                    : () => _setze(_b.kopie(stumm: !_b.stumm)),
+              ),
+            if (m.tempo)
+              PopupMenuButton<double>(
+                tooltip: t.videoTempo,
+                enabled: !aus,
+                initialValue: _b.tempo,
+                onSelected: (w) => _setze(_b.kopie(tempo: w)),
+                itemBuilder: (context) => [
+                  for (final w in Videobearbeitung.tempi)
+                    PopupMenuItem(value: w, child: Text(stufe(w))),
+                ],
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpacing.sm),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.speed, color: Colors.white),
+                      const SizedBox(width: 4),
+                      Text(
+                        stufe(_b.tempo),
+                        style: const TextStyle(color: Colors.white),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            if (m.beruhigen)
+              Tooltip(
+                message: t.videoBeruhigenHinweis,
+                child: FilterChip(
+                  label: Text(t.videoBeruhigen),
+                  avatar: const Icon(Icons.vibration, size: 16),
+                  selected: _b.ruhig,
+                  onSelected: aus ? null : (w) => _setze(_b.kopie(ruhig: w)),
+                ),
+              ),
+          ],
+        ),
+        if (_ausschnittWaehlen)
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 6,
+            children: [
+              for (final (name, wert, ganz) in <(String, double?, bool)>[
+                (t.videoAusschnittGanz, null, true),
+                (t.videoAusschnittFrei, null, false),
+                ('1:1', 1, false),
+                ('4:5', 4 / 5, false),
+                ('16:9', 16 / 9, false),
+                ('9:16', 9 / 16, false),
+              ])
+                ChoiceChip(
+                  label: Text(name, style: const TextStyle(fontSize: 12)),
+                  visualDensity: VisualDensity.compact,
+                  selected: ganz
+                      ? (_b.ausschnitt?.istGanz ?? true)
+                      : wert == _verhaeltnis &&
+                            !(_b.ausschnitt?.istGanz ?? true),
+                  onSelected: aus
+                      ? null
+                      : (_) => _verhaeltnisWaehlen(wert, ganz: ganz),
+                ),
+            ],
+          ),
+        if (_tonEntfaellt)
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.sm),
+            child: Text(
+              t.videoTempoOhneTon,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white70, fontSize: 12),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Zeigt von [child] nur den [ausschnitt] – über die ganze eigene Fläche
+/// gestreckt. So sieht die Vorschau aus wie das gerechnete Video.
+class Videoausschnittsflaeche extends StatelessWidget {
+  const Videoausschnittsflaeche({
+    super.key,
+    required this.ausschnitt,
+    required this.child,
+  });
+
+  final Videoausschnitt ausschnitt;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (ausschnitt.istGanz) return child;
+    return LayoutBuilder(
+      builder: (context, box) {
+        final breite = box.maxWidth / ausschnitt.breite;
+        final hoehe = box.maxHeight / ausschnitt.hoehe;
+        return ClipRect(
+          child: OverflowBox(
+            alignment: Alignment.topLeft,
+            minWidth: breite,
+            maxWidth: breite,
+            minHeight: hoehe,
+            maxHeight: hoehe,
+            child: Transform.translate(
+              offset: Offset(
+                -ausschnitt.links * breite,
+                -ausschnitt.oben * hoehe,
+              ),
+              child: SizedBox(width: breite, height: hoehe, child: child),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Der Rahmen zum Wählen des Ausschnitts: innen ziehen verschiebt, an den
+/// Ecken ziehen ändert die Grösse. Ausserhalb wird abgedunkelt.
+///
+/// [seitenverhaeltnis] ist das Verhältnis der Anteile (Breite durch Höhe,
+/// je als Anteil des Bildes), an das der Rahmen gebunden ist, `null` =
+/// frei.
+class Ausschnittsrahmen extends StatefulWidget {
+  const Ausschnittsrahmen({
+    super.key,
+    required this.ausschnitt,
+    required this.geaendert,
+    this.seitenverhaeltnis,
+  });
+
+  final Videoausschnitt ausschnitt;
+  final ValueChanged<Videoausschnitt> geaendert;
+  final double? seitenverhaeltnis;
+
+  @override
+  State<Ausschnittsrahmen> createState() => _AusschnittsrahmenState();
+}
+
+enum _Griff { verschieben, obenLinks, obenRechts, untenLinks, untenRechts }
+
+class _AusschnittsrahmenState extends State<Ausschnittsrahmen> {
+  _Griff? _griff;
+  Videoausschnitt _start = Videoausschnitt.ganz;
+  Offset _summe = Offset.zero;
+
+  static const _eckenreichweite = 28.0;
+
+  _Griff? _griffBei(Offset p, Size s) {
+    final a = widget.ausschnitt;
+    final r = Rect.fromLTWH(
+      a.links * s.width,
+      a.oben * s.height,
+      a.breite * s.width,
+      a.hoehe * s.height,
+    );
+    for (final (ecke, griff) in [
+      (r.topLeft, _Griff.obenLinks),
+      (r.topRight, _Griff.obenRechts),
+      (r.bottomLeft, _Griff.untenLinks),
+      (r.bottomRight, _Griff.untenRechts),
+    ]) {
+      if ((ecke - p).distance <= _eckenreichweite) return griff;
+    }
+    return r.contains(p) ? _Griff.verschieben : null;
+  }
+
+  Videoausschnitt _gezogen(Size s) {
+    final dx = _summe.dx / s.width;
+    final dy = _summe.dy / s.height;
+    final a = _start;
+    return switch (_griff) {
+      null => a,
+      _Griff.verschieben => Videoausschnitt(
+        a.links + dx,
+        a.oben + dy,
+        a.breite,
+        a.hoehe,
+      ),
+      _ => _eckeZiehen(a, dx, dy),
+    };
+  }
+
+  Videoausschnitt _eckeZiehen(Videoausschnitt a, double dx, double dy) {
+    var links = a.links, oben = a.oben;
+    var rechts = a.links + a.breite, unten = a.oben + a.hoehe;
+    final g = _griff!;
+    final linksGezogen = g == _Griff.obenLinks || g == _Griff.untenLinks;
+    final obenGezogen = g == _Griff.obenLinks || g == _Griff.obenRechts;
+    if (linksGezogen) {
+      links = (links + dx).clamp(0.0, rechts - Videoausschnitt.kleinste);
+    } else {
+      rechts = (rechts + dx).clamp(links + Videoausschnitt.kleinste, 1.0);
+    }
+    if (obenGezogen) {
+      oben = (oben + dy).clamp(0.0, unten - Videoausschnitt.kleinste);
+    } else {
+      unten = (unten + dy).clamp(oben + Videoausschnitt.kleinste, 1.0);
+    }
+    final v = widget.seitenverhaeltnis;
+    if (v != null) {
+      // Gebunden: Die Breite führt, die Höhe folgt – an der Kante, die
+      // gerade gezogen wird. Stösst sie an den Rand, wird die Breite
+      // entsprechend kleiner.
+      final platz = obenGezogen ? unten : 1 - oben;
+      final hoehe = ((rechts - links) / v).clamp(
+        Videoausschnitt.kleinste,
+        platz,
+      );
+      final breite = hoehe * v;
+      if (obenGezogen) {
+        oben = unten - hoehe;
+      } else {
+        unten = oben + hoehe;
+      }
+      if (linksGezogen) {
+        links = rechts - breite;
+      } else {
+        rechts = links + breite;
+      }
+    }
+    return Videoausschnitt(links, oben, rechts - links, unten - oben);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, box) {
+        final s = Size(box.maxWidth, box.maxHeight);
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onPanStart: (d) {
+            _griff = _griffBei(d.localPosition, s);
+            _start = widget.ausschnitt;
+            _summe = Offset.zero;
+          },
+          onPanUpdate: (d) {
+            if (_griff == null) return;
+            _summe += d.delta;
+            widget.geaendert(_gezogen(s));
+          },
+          onPanEnd: (_) => _griff = null,
+          child: CustomPaint(size: s, painter: _RahmenMaler(widget.ausschnitt)),
+        );
+      },
+    );
+  }
+}
+
+class _RahmenMaler extends CustomPainter {
+  _RahmenMaler(this.a);
+
+  final Videoausschnitt a;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = Rect.fromLTWH(
+      a.links * size.width,
+      a.oben * size.height,
+      a.breite * size.width,
+      a.hoehe * size.height,
+    );
+    final aussen = Path()
+      ..fillType = PathFillType.evenOdd
+      ..addRect(Offset.zero & size)
+      ..addRect(r);
+    canvas.drawPath(aussen, Paint()..color = Colors.black54);
+    canvas.drawRect(
+      r,
+      Paint()
+        ..color = Colors.white
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5,
+    );
+    final griff = Paint()..color = Colors.white;
+    for (final e in [r.topLeft, r.topRight, r.bottomLeft, r.bottomRight]) {
+      canvas.drawCircle(e, 6, griff);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_RahmenMaler alt) => alt.a != a;
 }

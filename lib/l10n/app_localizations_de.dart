@@ -571,7 +571,7 @@ class AppTexteDe extends AppTexte {
   String get viewerBearbeiten => 'Bearbeiten';
 
   @override
-  String get viewerZuschneiden => 'Zuschneiden';
+  String get viewerZuschneiden => 'Video bearbeiten';
 
   @override
   String get viewerDiaschauStarten => 'Diaschau starten';
@@ -4020,10 +4020,10 @@ class AppTexteDe extends AppTexte {
   String get videoNichtGeoeffnet => 'Video konnte nicht geöffnet werden.';
 
   @override
-  String get videoZuschneidenFehler => 'Zuschneiden fehlgeschlagen.';
+  String get videoZuschneidenFehler => 'Das Video ließ sich nicht bearbeiten.';
 
   @override
-  String get videoZuschneiden => 'Zuschneiden';
+  String get videoZuschneiden => 'Video bearbeiten';
 
   @override
   String get xmpAlleUebernehmen => 'Alle übernehmen';
@@ -11495,6 +11495,41 @@ class AppTexteDe extends AppTexte {
   String videoSchnittLaenge(String dauer) {
     return 'Länge $dauer';
   }
+
+  @override
+  String get videoDrehenLinks => 'Nach links drehen';
+
+  @override
+  String get videoDrehenRechts => 'Nach rechts drehen';
+
+  @override
+  String get videoAusschnitt => 'Ausschnitt';
+
+  @override
+  String get videoAusschnittGanz => 'Ganzes Bild';
+
+  @override
+  String get videoAusschnittFrei => 'Frei';
+
+  @override
+  String get videoTonAus => 'Ton aus';
+
+  @override
+  String get videoTonAn => 'Ton an';
+
+  @override
+  String get videoTempo => 'Tempo';
+
+  @override
+  String get videoBeruhigen => 'Beruhigen';
+
+  @override
+  String get videoBeruhigenHinweis =>
+      'Gleicht Verwackeln aus. Am Rand geht dabei etwas Bild verloren; zu sehen ist es erst nach dem Speichern.';
+
+  @override
+  String get videoTempoOhneTon =>
+      'Mit geändertem Tempo entfällt hier der Ton: Das ffmpeg dieses Rechners kann ihn nicht mitziehen.';
 
   @override
   String get navFotokammer => 'Fotokammer';

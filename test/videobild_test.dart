@@ -2,6 +2,7 @@ import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kern/db/database.dart';
+import 'package:kern/services/videobearbeitung.dart';
 import 'package:photo_vault/state/library_state.dart';
 
 /// Ein Bild aus einem Video als Foto: an der richtigen Stelle gegriffen,
@@ -54,6 +55,23 @@ void main() {
     final s = videobildStelle(video, schnitt, const Duration(seconds: 10));
     expect(s.anteil, closeTo(0.25, 1e-9), reason: '10 von 40 Sekunden');
     expect(s.wann.toUtc(), DateTime.utc(2025, 7, 14, 10, 1, 10));
+  });
+
+  test('im geänderten Tempo zählt die Position im Original doppelt '
+      '(#542)', () async {
+    final video = await anlegen('v', 'VIDEO');
+    final schnitt = VideoTrimData(
+      assetId: 'v',
+      startSeconds: 60,
+      endSeconds: 100,
+      updatedAt: DateTime(2026),
+      bearbeitungJson: const Videobearbeitung(tempo: 2).json,
+    );
+    // Das gerechnete Video ist 20 s lang; Sekunde 10 ist die Mitte und
+    // im Original Sekunde 60 + 20.
+    final s = videobildStelle(video, schnitt, const Duration(seconds: 10));
+    expect(s.anteil, closeTo(0.5, 1e-9));
+    expect(s.wann.toUtc(), DateTime.utc(2025, 7, 14, 10, 1, 20));
   });
 
   test('ohne bekannte Länge vom Anfang, über das Ende nicht hinaus', () async {
