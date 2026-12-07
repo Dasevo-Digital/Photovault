@@ -943,6 +943,61 @@ class DesktopImageTools {
     }
   }
 
+  /// [anzahl] Bilder gleichmässig über die ganze Länge von [datei], als
+  /// JPEG mit höchstens [maxKante] Punkten an der langen Seite – für die
+  /// Live-Effekte (#542). `null`, wenn sich das Video nicht lesen lässt.
+  ///
+  /// **Ein Aufruf für alle Bilder.** [videoThumbnail] je Bild hiesse je
+  /// zwei Prozesse (Länge und Bild), bei 90 Bildern eines Abprallers gut
+  /// zwanzig Sekunden; so dekodiert ffmpeg das Video einmal durch. Der
+  /// Filter `fps` nimmt dabei das Bild, das der gewünschten Stelle am
+  /// nächsten liegt. Gedreht wird nach den Metadaten (ffmpeg tut es von
+  /// selbst), die Bilder stehen also aufrecht.
+  static Future<List<Uint8List>?> videobilder(
+    File datei, {
+    required int anzahl,
+    int maxKante = 1920,
+  }) async {
+    if (anzahl < 1) return null;
+    final werkzeug = await aufruf('ffmpeg');
+    if (werkzeug == null) return null;
+    final dauer = await videoDauer(datei);
+    if (dauer == null) return null;
+    Directory? temp;
+    try {
+      temp = await Directory.systemTemp.createTemp('pv_videobilder_');
+      final r = await Process.run(werkzeug, [
+        '-nostdin',
+        '-v',
+        'error',
+        '-y',
+        '-i',
+        datei.path,
+        '-vf',
+        'fps=${(anzahl / dauer).toStringAsFixed(6)},'
+            "scale='min($maxKante,iw)':'min($maxKante,ih)'"
+            ':force_original_aspect_ratio=decrease',
+        '-frames:v',
+        '$anzahl',
+        '-q:v',
+        '2',
+        p.join(temp.path, 'b%04d.jpg'),
+      ]);
+      if (r.exitCode != 0) return null;
+      final dateien = temp.listSync().whereType<File>().where((d) {
+        return d.path.endsWith('.jpg');
+      }).toList()..sort((a, b) => a.path.compareTo(b.path));
+      if (dateien.isEmpty) return null;
+      return [for (final d in dateien) await d.readAsBytes()];
+    } catch (_) {
+      return null;
+    } finally {
+      try {
+        await temp?.delete(recursive: true);
+      } catch (_) {}
+    }
+  }
+
   /// Videolänge in Sekunden über ffprobe (Teil von ffmpeg).
   static Future<double?> videoDauer(File datei) async {
     final werkzeug = await aufruf('ffprobe');

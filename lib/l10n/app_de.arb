@@ -3069,6 +3069,25 @@
   "xmpKeineSidecars": "Keine XMP-Sidecars gefunden.",
   "liveWiedergabeStoppen": "Wiedergabe stoppen",
   "liveDauerschleife": "In Dauerschleife abspielen",
+  "liveEffekte": "Live-Effekte",
+  "liveLangzeitbelichtung": "Langzeitbelichtung",
+  "liveAbpraller": "Abpraller",
+  "liveLaufLangzeit": "Langzeitbelichtung rechnen",
+  "liveLaufAbpraller": "Abpraller schreiben",
+  "liveFertigLangzeit": "Die Langzeitbelichtung liegt im Stapel des Live Photos.",
+  "liveFertigAbpraller": "Der Abpraller liegt als Video im Stapel des Live Photos.",
+  "liveLaeuftSchon": "Es wird schon ein Live-Effekt gerechnet. Der nächste lässt sich starten, sobald er fertig ist.",
+  "liveFehlerOhneVideo": "Zu diesem Live Photo gibt es kein Video mehr.",
+  "liveFehlerUnlesbar": "Das Video des Live Photos ließ sich nicht lesen.",
+  "liveFehlerKeinVideoschreiber": "Auf diesem Rechner lässt sich kein Video schreiben: ffmpeg fehlt.",
+  "liveFehlerAllgemein": "Der Live-Effekt ist gescheitert: {fehler}",
+  "@liveFehlerAllgemein": {
+    "placeholders": {
+      "fehler": {
+        "type": "String"
+      }
+    }
+  },
   "metaHersteller": "Kamera-Hersteller",
   "metaModell": "Kamera-Modell",
   "metaObjektiv": "Objektiv",
@@ -7542,6 +7561,9 @@
   "videoBeruhigen": "Beruhigen",
   "videoBeruhigenHinweis": "Gleicht Verwackeln aus. Am Rand geht dabei etwas Bild verloren; zu sehen ist es erst nach dem Speichern.",
   "videoTempoOhneTon": "Mit geändertem Tempo entfällt hier der Ton: Das ffmpeg dieses Rechners kann ihn nicht mitziehen.",
+  "videoAlsNeuesSichern": "Als neues Video sichern",
+  "videoNeuGesichert": "Das bearbeitete Video liegt als neue Aufnahme im Stapel des Originals.",
+  "videoNeuZusatz": "bearbeitet",
   "navFotokammer": "Fotokammer",
   "importKammerSchalter": "Erst in die Fotokammer",
   "importKammerHinweis": "Die Fotos liegen dann schon auf dem Server, erscheinen aber nirgends, bis du sie unter „Fotokammer“ freigibst. Regeln und Alben greifen beim Freigeben. Die nächtliche Sicherung nimmt sie schon vorher mit.",

@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:path/path.dart' as p;
 
 import '../l10n/app_localizations.dart';
 
@@ -25,17 +26,26 @@ import 'schnittsteuerung.dart';
 /// gesperrte (verschlüsselte) Assets, aus demselben Grund wie dort.
 ///
 /// Die Vorschau zeigt Drehung, Ausschnitt, Ton und Tempo schon vor dem
-/// Rechnen; nur das Beruhigen sieht man erst im Ergebnis.
+/// Rechnen; nur das Beruhigen sieht man erst im Ergebnis. „Als neues Video
+/// sichern“ legt das Ergebnis stattdessen als eigene Aufnahme ab
+/// ([VideoTrimScreen.alsNeuesVideo]).
 class VideoTrimScreen extends StatefulWidget {
   final AssetData asset;
   final AppDatabase db;
   final StoragePaths paths;
+
+  /// „Als neues Video sichern“ (#542): Legt die fertig gerechnete [datei]
+  /// unter [name] als neue Aufnahme neben das Original (in dessen
+  /// Variantenstapel) und gibt ihre Kennung zurück. Ohne Angabe gibt es
+  /// den Knopf nicht.
+  final Future<String?> Function(File datei, String name)? alsNeuesVideo;
 
   const VideoTrimScreen({
     super.key,
     required this.asset,
     required this.db,
     required this.paths,
+    this.alsNeuesVideo,
   });
 
   @override
@@ -278,6 +288,61 @@ class _VideoTrimScreenState extends State<VideoTrimScreen> {
     if (mounted) Navigator.of(context).pop(true);
   }
 
+  /// Rechnet die Bearbeitung in eine eigene Datei und legt sie als neue
+  /// Aufnahme ab; das Original und ein schon gespeicherter Schnitt bleiben,
+  /// wie sie sind. Name, Datum und Ort kommen vom Original (siehe
+  /// `ordneHochskaliertEin`).
+  Future<void> _alsNeuesSichern() async {
+    final range = _range;
+    final ablegen = widget.alsNeuesVideo;
+    if (range == null || ablegen == null) return;
+    final t = AppTexte.of(context);
+    setState(() {
+      _saving = true;
+      _ausschnittWaehlen = false;
+    });
+    if (_steuerung?.spielt ?? false) {
+      await _steuerung?.umschalten(Duration.zero);
+    }
+    final arbeit = await Directory.systemTemp.createTemp('pv_neues_video_');
+    var gesichert = false;
+    try {
+      final quelle = await widget.paths.bereit(widget.asset.relativePath);
+      final ziel = File(p.join(arbeit.path, 'video.mp4'));
+      final ok = await Videobearbeiten.rechne(
+        quelle,
+        start: range.start,
+        ende: range.end,
+        bearbeitung: _wirksam,
+        zielPfad: ziel.path,
+      );
+      if (ok) {
+        final stamm = p
+            .basenameWithoutExtension(widget.asset.originalFileName)
+            .trim();
+        final id = await ablegen(
+          ziel,
+          '${stamm.isEmpty ? 'VID' : stamm} (${t.videoNeuZusatz}).mp4',
+        );
+        gesichert = id != null;
+      }
+    } catch (_) {
+      gesichert = false;
+    } finally {
+      try {
+        await arbeit.delete(recursive: true);
+      } catch (_) {}
+    }
+    if (!mounted) return;
+    if (!gesichert) {
+      setState(() => _saving = false);
+      melde.fehler(t.videoZuschneidenFehler);
+      return;
+    }
+    melde.erfolg(t.videoNeuGesichert);
+    Navigator.of(context).pop(true);
+  }
+
   Future<void> _reset() async {
     final vorher = widget.asset.trimmedRelativePath;
     await widget.db.fuehreAus(SchnittZuruecksetzen(widget.asset.id));
@@ -348,12 +413,19 @@ class _VideoTrimScreenState extends State<VideoTrimScreen> {
                     ),
                   ),
                 )
-              else
+              else ...[
+                if (widget.alsNeuesVideo != null)
+                  IconButton(
+                    icon: const Icon(Icons.video_call_outlined),
+                    tooltip: AppTexte.of(context).videoAlsNeuesSichern,
+                    onPressed: _alsNeuesSichern,
+                  ),
                 IconButton(
                   icon: const Icon(Icons.check),
                   tooltip: AppTexte.of(context).allgSpeichern,
                   onPressed: _save,
                 ),
+              ],
             ],
           ),
           body: SafeArea(

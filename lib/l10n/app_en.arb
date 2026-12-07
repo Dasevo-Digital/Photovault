@@ -1853,6 +1853,25 @@
   "xmpKeineSidecars": "No XMP sidecars found.",
   "liveWiedergabeStoppen": "Stop playback",
   "liveDauerschleife": "Play on a loop",
+  "liveEffekte": "Live effects",
+  "liveLangzeitbelichtung": "Long exposure",
+  "liveAbpraller": "Bounce",
+  "liveLaufLangzeit": "Calculate long exposure",
+  "liveLaufAbpraller": "Write bounce",
+  "liveFertigLangzeit": "The long exposure is in the Live Photo's stack.",
+  "liveFertigAbpraller": "The bounce is in the Live Photo's stack as a video.",
+  "liveLaeuftSchon": "A Live effect is already being calculated. The next one can be started once it has finished.",
+  "liveFehlerOhneVideo": "This Live Photo no longer has a video.",
+  "liveFehlerUnlesbar": "The Live Photo's video could not be read.",
+  "liveFehlerKeinVideoschreiber": "No video can be written on this computer: ffmpeg is missing.",
+  "liveFehlerAllgemein": "The Live effect failed: {fehler}",
+  "@liveFehlerAllgemein": {
+    "placeholders": {
+      "fehler": {
+        "type": "String"
+      }
+    }
+  },
   "metaHersteller": "Camera make",
   "metaModell": "Camera model",
   "metaObjektiv": "Lens",
@@ -5610,6 +5629,9 @@
   "videoBeruhigen": "Stabilize",
   "videoBeruhigenHinweis": "Reduces camera shake. A little of the edge is lost; the result shows after saving.",
   "videoTempoOhneTon": "At a changed speed the sound is dropped here: this computer's ffmpeg cannot adjust it.",
+  "videoAlsNeuesSichern": "Save as new video",
+  "videoNeuGesichert": "The edited video is in the original's stack as a new item.",
+  "videoNeuZusatz": "edited",
   "navFotokammer": "Staging",
   "importKammerSchalter": "Into staging first",
   "importKammerHinweis": "The photos are then on the server but appear nowhere until you approve them under “Staging”. Rules and albums apply on approval. The nightly backup already includes them before that.",

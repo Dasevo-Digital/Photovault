@@ -33,6 +33,9 @@ import '../widgets/automatisch_zugeordnet_marke.dart';
 import '../widgets/gesichtsmenue.dart';
 import '../widgets/gesichtsrahmen.dart';
 import '../widgets/hochskalieren_dialog.dart';
+import '../widgets/live_effekt_start.dart';
+import '../services/hochskalieren_ablegen.dart' show Hochskalierablage;
+import '../services/live_effekte_dienst.dart' show LiveEffekt;
 import '../services/gesicht_von_hand.dart';
 import '../widgets/fokusrahmen.dart';
 import '../widgets/textrahmen.dart';
@@ -69,6 +72,8 @@ enum _ContextMenuAction {
   entwicklungEinfuegen,
   originalHerstellen,
   hochskalieren,
+  liveLangzeitbelichtung,
+  liveAbpraller,
   angabenKopieren,
   angabenEinfuegen,
 }
@@ -1224,6 +1229,26 @@ class _AssetViewerScreenState extends State<AssetViewerScreen>
           Icons.open_in_full,
           t.hochskalierenMenue,
         ),
+      // Live-Effekte (#542): aus dem Video eines Live Photos eine neue
+      // Variante – wie beim Hochskalieren nur ausserhalb des gesperrten
+      // Ordners.
+      if (widget.library != null && liveEffekteMoeglich(_currentAsset))
+        SubmenuButton(
+          leadingIcon: const Icon(Icons.motion_photos_on_outlined, size: 20),
+          menuChildren: [
+            punkt(
+              _ContextMenuAction.liveLangzeitbelichtung,
+              Icons.blur_on,
+              t.liveLangzeitbelichtung,
+            ),
+            punkt(
+              _ContextMenuAction.liveAbpraller,
+              Icons.sync_alt,
+              t.liveAbpraller,
+            ),
+          ],
+          child: Text(t.liveEffekte),
+        ),
       punkt(
         _ContextMenuAction.editMetadata,
         Icons.edit_note_outlined,
@@ -1394,6 +1419,20 @@ class _AssetViewerScreenState extends State<AssetViewerScreen>
           warteschlange: widget.library?.restoreQueue,
           asset: _currentAsset,
         );
+      case _ContextMenuAction.liveLangzeitbelichtung:
+      case _ContextMenuAction.liveAbpraller:
+        // Nicht abwarten: Der Lauf steht in der Aufgabenleiste und meldet
+        // sich am Ende selbst.
+        unawaited(
+          starteLiveEffekt(
+            AppTexte.of(context),
+            widget.library!,
+            _currentAsset,
+            aktion == _ContextMenuAction.liveAbpraller
+                ? LiveEffekt.abpraller
+                : LiveEffekt.langzeitbelichtung,
+          ),
+        );
     }
   }
 
@@ -1469,8 +1508,21 @@ class _AssetViewerScreenState extends State<AssetViewerScreen>
     final asset = _currentAsset;
     final saved = await Navigator.of(context, rootNavigator: true).push<bool>(
       MaterialPageRoute(
-        builder: (_) =>
-            VideoTrimScreen(asset: asset, db: widget.db, paths: widget.paths),
+        builder: (_) => VideoTrimScreen(
+          asset: asset,
+          db: widget.db,
+          paths: widget.paths,
+          alsNeuesVideo: switch (widget.library) {
+            final l? => (datei, name) => l.legeAbgeleitetAb(
+              Hochskalierablage.datei(
+                originalId: asset.id,
+                datei: datei,
+                name: name,
+              ),
+            ),
+            null => null,
+          },
+        ),
       ),
     );
     if (saved == true) await _refreshAsset(asset.id);

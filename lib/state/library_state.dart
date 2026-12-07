@@ -2655,6 +2655,13 @@ class LibraryState extends ChangeNotifier {
     );
   }
 
+  /// Legt eine abgeleitete Aufnahme – einen Live-Effekt, ein als neues
+  /// Video gesichertes bearbeitetes Video (#542) – als Variante neben ihre
+  /// Quelle, auf demselben Weg wie eine Vergrösserung (siehe
+  /// [_legeHochskaliertAb] und [Hochskalierablage.datei]).
+  Future<String?> legeAbgeleitetAb(Hochskalierablage ablage) =>
+      _legeHochskaliertAb(ablage);
+
   /// Siehe [Nachbearbeitung.neueAufnahme].
   Future<void> _postProcessNewAsset(String assetId) =>
       nachbearbeitung.neueAufnahme(assetId);

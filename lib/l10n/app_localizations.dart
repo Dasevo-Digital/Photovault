@@ -7969,6 +7969,78 @@ abstract class AppTexte {
   /// **'In Dauerschleife abspielen'**
   String get liveDauerschleife;
 
+  /// No description provided for @liveEffekte.
+  ///
+  /// In de, this message translates to:
+  /// **'Live-Effekte'**
+  String get liveEffekte;
+
+  /// No description provided for @liveLangzeitbelichtung.
+  ///
+  /// In de, this message translates to:
+  /// **'Langzeitbelichtung'**
+  String get liveLangzeitbelichtung;
+
+  /// No description provided for @liveAbpraller.
+  ///
+  /// In de, this message translates to:
+  /// **'Abpraller'**
+  String get liveAbpraller;
+
+  /// No description provided for @liveLaufLangzeit.
+  ///
+  /// In de, this message translates to:
+  /// **'Langzeitbelichtung rechnen'**
+  String get liveLaufLangzeit;
+
+  /// No description provided for @liveLaufAbpraller.
+  ///
+  /// In de, this message translates to:
+  /// **'Abpraller schreiben'**
+  String get liveLaufAbpraller;
+
+  /// No description provided for @liveFertigLangzeit.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Langzeitbelichtung liegt im Stapel des Live Photos.'**
+  String get liveFertigLangzeit;
+
+  /// No description provided for @liveFertigAbpraller.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Abpraller liegt als Video im Stapel des Live Photos.'**
+  String get liveFertigAbpraller;
+
+  /// No description provided for @liveLaeuftSchon.
+  ///
+  /// In de, this message translates to:
+  /// **'Es wird schon ein Live-Effekt gerechnet. Der nächste lässt sich starten, sobald er fertig ist.'**
+  String get liveLaeuftSchon;
+
+  /// No description provided for @liveFehlerOhneVideo.
+  ///
+  /// In de, this message translates to:
+  /// **'Zu diesem Live Photo gibt es kein Video mehr.'**
+  String get liveFehlerOhneVideo;
+
+  /// No description provided for @liveFehlerUnlesbar.
+  ///
+  /// In de, this message translates to:
+  /// **'Das Video des Live Photos ließ sich nicht lesen.'**
+  String get liveFehlerUnlesbar;
+
+  /// No description provided for @liveFehlerKeinVideoschreiber.
+  ///
+  /// In de, this message translates to:
+  /// **'Auf diesem Rechner lässt sich kein Video schreiben: ffmpeg fehlt.'**
+  String get liveFehlerKeinVideoschreiber;
+
+  /// No description provided for @liveFehlerAllgemein.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Live-Effekt ist gescheitert: {fehler}'**
+  String liveFehlerAllgemein(String fehler);
+
   /// No description provided for @metaHersteller.
   ///
   /// In de, this message translates to:
@@ -17373,6 +17445,24 @@ abstract class AppTexte {
   /// In de, this message translates to:
   /// **'Mit geändertem Tempo entfällt hier der Ton: Das ffmpeg dieses Rechners kann ihn nicht mitziehen.'**
   String get videoTempoOhneTon;
+
+  /// No description provided for @videoAlsNeuesSichern.
+  ///
+  /// In de, this message translates to:
+  /// **'Als neues Video sichern'**
+  String get videoAlsNeuesSichern;
+
+  /// No description provided for @videoNeuGesichert.
+  ///
+  /// In de, this message translates to:
+  /// **'Das bearbeitete Video liegt als neue Aufnahme im Stapel des Originals.'**
+  String get videoNeuGesichert;
+
+  /// No description provided for @videoNeuZusatz.
+  ///
+  /// In de, this message translates to:
+  /// **'bearbeitet'**
+  String get videoNeuZusatz;
 
   /// No description provided for @navFotokammer.
   ///

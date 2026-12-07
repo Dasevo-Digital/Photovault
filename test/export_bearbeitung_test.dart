@@ -143,6 +143,57 @@ void main() {
     expect(bild.exif.gpsIfd.isEmpty, isTrue, reason: 'der Ort bleibt daheim');
   });
 
+  test('ein bearbeitetes Video geht gerendert so hinaus, wie man es sieht '
+      '(#542); „Original“ bleibt das Original', () async {
+    final original = paths.absolute('originals/v.mov')
+      ..parent.createSync(recursive: true)
+      ..writeAsStringSync('original');
+    await db
+        .into(db.assets)
+        .insert(
+          AssetsCompanion.insert(
+            id: 'v',
+            originalFileName: 'Ausflug.mov',
+            relativePath: 'originals/v.mov',
+            checksum: 'c-v',
+            type: 'VIDEO',
+            fileCreatedAt: DateTime(2026, 1, 1),
+            importedAt: DateTime(2026, 1, 1),
+          ),
+        );
+    const bearbeitet = 'trimmed/v-1.mp4';
+    paths.absolute(bearbeitet)
+      ..parent.createSync(recursive: true)
+      ..writeAsStringSync('gedreht und stumm');
+    await db.saveVideoTrim(
+      'v',
+      startSeconds: 0,
+      endSeconds: 3,
+      trimmedRelativePath: bearbeitet,
+      bearbeitungJson: '{"drehung":1,"stumm":true}',
+    );
+    final a = (await db.assetById('v'))!;
+    final export = ExportService(paths);
+
+    final gerendert = await export.exportAsset(
+      a,
+      ziel.path,
+      vorgabe: Exportvorgabe.ausGroesse(Exportgroesse.web),
+    );
+    expect(gerendert, 'Ausflug.mp4', reason: 'die Endung der Datei, die geht');
+    expect(
+      File(p.join(ziel.path, gerendert)).readAsStringSync(),
+      'gedreht und stumm',
+    );
+
+    final unveraendert = await export.exportAsset(a, ziel.path);
+    expect(unveraendert, 'Ausflug.mov');
+    expect(
+      File(p.join(ziel.path, unveraendert)).readAsStringSync(),
+      original.readAsStringSync(),
+    );
+  });
+
   group('der Ort geht in Bild und Beilage gemeinsam hinaus (BEA-128)', () {
     Future<AssetData> mitOrt() async {
       final rein = File(p.join(tempRoot.path, 'gipfel.jpg'))

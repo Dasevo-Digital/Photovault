@@ -4931,6 +4931,50 @@ class AppTexteDe extends AppTexte {
   String get liveDauerschleife => 'In Dauerschleife abspielen';
 
   @override
+  String get liveEffekte => 'Live-Effekte';
+
+  @override
+  String get liveLangzeitbelichtung => 'Langzeitbelichtung';
+
+  @override
+  String get liveAbpraller => 'Abpraller';
+
+  @override
+  String get liveLaufLangzeit => 'Langzeitbelichtung rechnen';
+
+  @override
+  String get liveLaufAbpraller => 'Abpraller schreiben';
+
+  @override
+  String get liveFertigLangzeit =>
+      'Die Langzeitbelichtung liegt im Stapel des Live Photos.';
+
+  @override
+  String get liveFertigAbpraller =>
+      'Der Abpraller liegt als Video im Stapel des Live Photos.';
+
+  @override
+  String get liveLaeuftSchon =>
+      'Es wird schon ein Live-Effekt gerechnet. Der nächste lässt sich starten, sobald er fertig ist.';
+
+  @override
+  String get liveFehlerOhneVideo =>
+      'Zu diesem Live Photo gibt es kein Video mehr.';
+
+  @override
+  String get liveFehlerUnlesbar =>
+      'Das Video des Live Photos ließ sich nicht lesen.';
+
+  @override
+  String get liveFehlerKeinVideoschreiber =>
+      'Auf diesem Rechner lässt sich kein Video schreiben: ffmpeg fehlt.';
+
+  @override
+  String liveFehlerAllgemein(String fehler) {
+    return 'Der Live-Effekt ist gescheitert: $fehler';
+  }
+
+  @override
   String get metaHersteller => 'Kamera-Hersteller';
 
   @override
@@ -11530,6 +11574,16 @@ class AppTexteDe extends AppTexte {
   @override
   String get videoTempoOhneTon =>
       'Mit geändertem Tempo entfällt hier der Ton: Das ffmpeg dieses Rechners kann ihn nicht mitziehen.';
+
+  @override
+  String get videoAlsNeuesSichern => 'Als neues Video sichern';
+
+  @override
+  String get videoNeuGesichert =>
+      'Das bearbeitete Video liegt als neue Aufnahme im Stapel des Originals.';
+
+  @override
+  String get videoNeuZusatz => 'bearbeitet';
 
   @override
   String get navFotokammer => 'Fotokammer';

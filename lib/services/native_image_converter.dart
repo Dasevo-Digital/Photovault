@@ -533,6 +533,41 @@ class NativeImageConverter {
     }
   }
 
+  /// [anzahl] Bilder gleichmässig über die ganze Länge von [file], als
+  /// JPEG mit höchstens [maxKante] Punkten an der langen Seite – für die
+  /// Live-Effekte (#542). `null`, wenn sich das Video nicht lesen lässt.
+  ///
+  /// Unter macOS je Bild über [generateVideoThumbnail] mit Anteil: Dort
+  /// greift AVFoundation genau das Bild an der Stelle, nicht das nächste
+  /// Schlüsselbild. Sonst in einem Durchgang über ffmpeg
+  /// ([DesktopImageTools.videobilder]).
+  static Future<List<Uint8List>?> videobilder(
+    File file, {
+    required int anzahl,
+    int maxKante = 1920,
+  }) async {
+    if (anzahl < 1) return null;
+    if (_ueberWerkzeuge) {
+      return DesktopImageTools.videobilder(
+        file,
+        anzahl: anzahl,
+        maxKante: maxKante,
+      );
+    }
+    final bilder = <Uint8List>[];
+    for (var i = 0; i < anzahl; i++) {
+      final r = await generateVideoThumbnail(
+        file,
+        maxDimension: maxKante,
+        anteil: (i + 0.5) / anzahl,
+        hoheQualitaet: true,
+      );
+      if (r == null) return null;
+      bilder.add(r.jpegBytes);
+    }
+    return bilder;
+  }
+
   /// Die Tonspur eines Videos als 16-kHz-Mono-PCM (16 Bit) für die
   /// Spracherkennung – unter macOS über AVFoundation, sonst über ffmpeg.
   ///

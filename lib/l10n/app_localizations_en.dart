@@ -4900,6 +4900,48 @@ class AppTexteEn extends AppTexte {
   String get liveDauerschleife => 'Play on a loop';
 
   @override
+  String get liveEffekte => 'Live effects';
+
+  @override
+  String get liveLangzeitbelichtung => 'Long exposure';
+
+  @override
+  String get liveAbpraller => 'Bounce';
+
+  @override
+  String get liveLaufLangzeit => 'Calculate long exposure';
+
+  @override
+  String get liveLaufAbpraller => 'Write bounce';
+
+  @override
+  String get liveFertigLangzeit =>
+      'The long exposure is in the Live Photo\'s stack.';
+
+  @override
+  String get liveFertigAbpraller =>
+      'The bounce is in the Live Photo\'s stack as a video.';
+
+  @override
+  String get liveLaeuftSchon =>
+      'A Live effect is already being calculated. The next one can be started once it has finished.';
+
+  @override
+  String get liveFehlerOhneVideo => 'This Live Photo no longer has a video.';
+
+  @override
+  String get liveFehlerUnlesbar => 'The Live Photo\'s video could not be read.';
+
+  @override
+  String get liveFehlerKeinVideoschreiber =>
+      'No video can be written on this computer: ffmpeg is missing.';
+
+  @override
+  String liveFehlerAllgemein(String fehler) {
+    return 'The Live effect failed: $fehler';
+  }
+
+  @override
   String get metaHersteller => 'Camera make';
 
   @override
@@ -11466,6 +11508,16 @@ class AppTexteEn extends AppTexte {
   @override
   String get videoTempoOhneTon =>
       'At a changed speed the sound is dropped here: this computer\'s ffmpeg cannot adjust it.';
+
+  @override
+  String get videoAlsNeuesSichern => 'Save as new video';
+
+  @override
+  String get videoNeuGesichert =>
+      'The edited video is in the original\'s stack as a new item.';
+
+  @override
+  String get videoNeuZusatz => 'edited';
 
   @override
   String get navFotokammer => 'Staging';

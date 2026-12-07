@@ -324,8 +324,10 @@ class ExportService {
   ///
   /// Mit [groesse] ungleich [Exportgroesse.original] wird das Foto nach JPEG
   /// gerendert. Videos und alles, was sich nicht konvertieren lässt, werden
-  /// dabei unverändert kopiert statt übersprungen – ein Export soll nichts
-  /// auslassen, nur weil eine Grössenvorgabe darauf nicht anwendbar ist.
+  /// dabei kopiert statt übersprungen – ein Export soll nichts auslassen,
+  /// nur weil eine Grössenvorgabe darauf nicht anwendbar ist. Ein
+  /// geschnittenes oder bearbeitetes Video geht dabei so hinaus, wie man es
+  /// sieht (#542), „Original“ bleibt die unveränderte Datei.
   /// [nummer] ist die laufende Nummer innerhalb des Export-Laufs (ab 1) und
   /// wird nur gebraucht, wenn das Namensmuster `{nr}` enthält.
   Future<String> exportAsset(
@@ -455,6 +457,20 @@ class ExportService {
       throw OrtNichtEntfernbar(asset.originalFileName);
     }
 
+    // **Auch beim Video, was man sieht** (#542): Gedreht, stumm, im
+    // Ausschnitt, schneller oder nur geschnitten liegt es als eigene Datei
+    // vor – dieselbe, die Browser und Telefon abspielen. Gerendert wird
+    // dafür nichts; mit „Original“ geht weiterhin die unveränderte Datei.
+    // Ein gesperrtes Video spielt auch die Ansicht im Original ab, und
+    // nur das liegt verschlüsselt im Tresor.
+    final bearbeitetesVideo =
+        asset.type == 'VIDEO' && v.nachJpeg && !asset.isLocked
+        ? asset.trimmedRelativePath
+        : null;
+    final videofassung = gerendert == null && bearbeitetesVideo != null
+        ? await _dateiZu(asset, bearbeitetesVideo)
+        : null;
+
     // Die Endung richtet sich danach, was WIRKLICH geschrieben wird: Ist
     // das Rendern fehlgeschlagen (oder war es ein Video), wird kopiert –
     // dann darf dort auch kein `.jpg` stehen.
@@ -463,6 +479,8 @@ class ExportService {
         ? v.raw16
               ? '.tiff'
               : '.jpg'
+        : videofassung != null
+        ? p.extension(bearbeitetesVideo!)
         : p.extension(mitNamen.originalFileName);
     final zielName = dateiname(
       v.namensmuster,
@@ -474,7 +492,7 @@ class ExportService {
     if (gerendert != null) {
       await File(targetPath).writeAsBytes(gerendert);
     } else {
-      await sourceFile.copy(targetPath);
+      await (videofassung ?? sourceFile).copy(targetPath);
     }
 
     if (v.xmpDaneben && !v.metadatenEntfernen) {

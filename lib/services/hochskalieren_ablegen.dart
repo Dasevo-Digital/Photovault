@@ -30,23 +30,49 @@ import 'tresorreihe.dart';
 /// wird in beiden Fällen gleich ([ordneHochskaliertEin]), über Befehle, die
 /// verbunden zum Server gehen.
 
-/// Was zum Ablegen eines fertig gerechneten Hochskalierens gehört.
+/// Was zum Ablegen eines fertig gerechneten Hochskalierens gehört – und
+/// jeder anderen Aufnahme, die als Variante neben ihre Quelle kommt
+/// ([Hochskalierablage.datei]).
 class Hochskalierablage {
   const Hochskalierablage({
     required this.originalId,
-    required this.jpeg,
+    required Uint8List this.jpeg,
     required this.faktor,
     this.abgebrochen,
     this.hochladeort,
     this.hochladeortMerken,
-  });
+  }) : datei = null,
+       name = null;
+
+  /// **Eine abgeleitete Aufnahme aus einer fertigen Datei (#542):** ein
+  /// Live-Effekt oder ein bearbeitetes Video, das als neue Aufnahme
+  /// gesichert wird. Sie geht denselben Weg wie eine Vergrösserung –
+  /// Import oder Hochladen, Angaben der Quelle, Variantenstapel mit der
+  /// Quelle als Hauptbild ([ordneHochskaliertEin]). [datei] wird kopiert,
+  /// nicht verschoben; [name] ist der Dateiname der neuen Aufnahme.
+  const Hochskalierablage.datei({
+    required this.originalId,
+    required File this.datei,
+    required String this.name,
+    this.abgebrochen,
+    this.hochladeort,
+    this.hochladeortMerken,
+  }) : jpeg = null,
+       faktor = 1;
 
   final String originalId;
 
   /// Die fertige Datei, schon mit den Angaben des Originals (siehe
-  /// [mitHochskalierangaben]).
-  final Uint8List jpeg;
+  /// [mitHochskalierangaben]) – oder `null`, wenn sie als [datei] vorliegt.
+  final Uint8List? jpeg;
   final int faktor;
+
+  /// Die fertige Datei auf der Platte, statt [jpeg].
+  final File? datei;
+
+  /// Der Dateiname der neuen Aufnahme; ohne ihn der einer Vergrösserung
+  /// ([hochskalierName]).
+  final String? name;
 
   /// Gefragt vor jedem Schritt, der die Datenbank oder den Server anfasst:
   /// Beim Beenden schliesst die App die Datenbank nach einer kurzen Frist,
@@ -457,13 +483,21 @@ Future<T> _mitDatei<T>(
 ) async {
   final ordner = await Directory.systemTemp.createTemp('pv_hochskaliert_');
   try {
+    // Nur der Name: Ein Pfad darin landete sonst ausserhalb des Ordners.
+    final name = ablage.name?.replaceAll(RegExp(r'[/\\]'), '_').trim();
     final datei = File(
       p.join(
         ordner.path,
-        hochskalierName(original.originalFileName, ablage.faktor),
+        name == null || name.isEmpty
+            ? hochskalierName(original.originalFileName, ablage.faktor)
+            : name,
       ),
     );
-    await datei.writeAsBytes(ablage.jpeg, flush: true);
+    if (ablage.datei case final quelle?) {
+      await quelle.copy(datei.path);
+    } else {
+      await datei.writeAsBytes(ablage.jpeg!, flush: true);
+    }
     await datei.setLastModified(original.fileCreatedAt);
     return await arbeit(datei, await _pruefsumme(datei.path));
   } finally {
