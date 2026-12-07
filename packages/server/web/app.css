@@ -739,6 +739,7 @@ body.teilen { min-height: 100vh; }
 #teilen-kopf img { border-radius: 8px; flex: none; }
 #teilen-kopf h1 { margin: 0; font-size: 1.15em; }
 #teilen-unterzeile { margin: 2px 0 0; color: var(--leise); font-size: .85em; }
+#teilen-beschreibung { margin: 6px 0 0; white-space: pre-line; }
 #teilen-inhalt { padding: 2px; }
 #teilen-hinweis { padding: 24px 16px; }
 #teilen-beitragen { margin: 10px; padding: 12px 14px; border: 1px solid var(--rand); border-radius: 14px; background: var(--karte); }

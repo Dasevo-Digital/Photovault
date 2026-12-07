@@ -42,6 +42,9 @@ function zeige() {
   const d = freigabe;
   document.title = d.titel;
   $('teilen-titel').textContent = d.titel;
+  // Die Beschreibung des Albums (#542), wenn der Link eines teilt.
+  $('teilen-beschreibung').hidden = !d.beschreibung;
+  $('teilen-beschreibung').textContent = d.beschreibung || '';
   const n = d.aufnahmen.length;
   $('teilen-unterzeile').textContent = [
     n === 1 ? t('1 Aufnahme') : t('{n} Aufnahmen', { n }),

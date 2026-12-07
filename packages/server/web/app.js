@@ -1317,11 +1317,25 @@ async function zeigeAlben() {
   $('karten').replaceChildren();
   const neuIn = new Map(neu.alben.map((x) => [x.id, x.anzahl]));
   if (d.alben.length === 0) $('karten').append(el('p', 'leise', t('Noch keine Alben.')));
-  for (const a of d.alben) {
-    const n = neuIn.get(a.id);
-    $('karten').append(karte(a.titelbild ? miniaturUrl(a.titelbild) : null, a.name, anzahlText(a.anzahl), `#/alben/${encodeURIComponent(a.id)}`, {
-      kennzeichen: n ? t('{n} neu', { n }) : a.geteilt ? t('Geteilt') : a.automatisch ? t('Automatisch') : null,
-    }));
+  // Albenordner (#542): oben die Alben ohne Ordner, dann jeder Ordner als
+  // Abschnitt – in der Reihenfolge, die der Server schickt. Ein Ordner, den
+  // es nicht (mehr) gibt, zählt wie keiner.
+  const ordner = d.ordner || [];
+  const bekannt = new Set(ordner.map((o) => o.id));
+  const abschnitte = [
+    { name: ordner.length ? t('Alben') : null, alben: d.alben.filter((a) => !a.ordner || !bekannt.has(a.ordner)) },
+    ...ordner.map((o) => ({ name: o.name, alben: d.alben.filter((a) => a.ordner === o.id) })),
+  ];
+  for (const ab of abschnitte) {
+    if (ab.name && ab.alben.length) $('karten').append(el('h3', 'karten-abschnitt', ab.name));
+    for (const a of ab.alben) {
+      const n = neuIn.get(a.id);
+      const k = karte(a.titelbild ? miniaturUrl(a.titelbild) : null, a.name, anzahlText(a.anzahl), `#/alben/${encodeURIComponent(a.id)}`, {
+        kennzeichen: n ? t('{n} neu', { n }) : a.geteilt ? t('Geteilt') : a.automatisch ? t('Automatisch') : null,
+      });
+      if (a.beschreibung) k.title = a.beschreibung;
+      $('karten').append(k);
+    }
   }
   // Was andere Konten mit diesem teilen (#105) – Alben und ganze
   // Bibliotheken (#293).
@@ -1426,6 +1440,17 @@ async function zeigeOrt(land, stadt) {
   zeigeListe({ aufnahmen: d.aufnahmen, kopf }, stadt ? `${stadt} · ${name}` : name);
 }
 
+// Die Reihenfolgen eines Albums (#542): die der Zeitleiste und die eigene.
+const ALBUMSORTIERUNGEN = [
+  ['aufnahmeNeu', 'Aufnahmedatum, neueste zuerst'],
+  ['aufnahmeAlt', 'Aufnahmedatum, älteste zuerst'],
+  ['importNeu', 'Zuletzt hinzugefügt'],
+  ['name', 'Dateiname, A–Z'],
+  ['bewertung', 'Bewertung, beste zuerst'],
+  ['groesse', 'Dateigrösse, grösste zuerst'],
+  ['eigene', 'Eigene Reihenfolge'],
+];
+
 async function zeigeAlbum(id) {
   markiereNav('alben');
   zeigeBereich(['raster']);
@@ -1453,7 +1478,27 @@ async function zeigeAlbum(id) {
   const konten = el('button', 'knopf', t('Mit Konten teilen …'));
   konten.type = 'button';
   konten.addEventListener('click', () => oeffneKontenDialog(d.album.id, d.album.name));
-  kopf.append(diashow, teilen, konten);
+  // Wie die Fotos stehen (#542) – gilt für alle Geräte, wie am Rechner.
+  // Ziehen gibt es nur am Rechner; hier lässt sich die eigene Reihenfolge
+  // wählen und ansehen.
+  const reihenfolge = el('select');
+  reihenfolge.title = t('Reihenfolge');
+  reihenfolge.setAttribute('aria-label', t('Reihenfolge'));
+  for (const [wert, text] of ALBUMSORTIERUNGEN) reihenfolge.append(new Option(t(text), wert));
+  reihenfolge.value = d.album.sortierung || 'aufnahmeNeu';
+  reihenfolge.addEventListener('change', async () => {
+    const wert = reihenfolge.value === 'aufnahmeNeu' ? null : reihenfolge.value;
+    try { await befehl('albumSortierungSetzen', { albumId: id, sortierung: wert }); zeigeAlbum(id); } catch (x) { meldung(x.message); }
+  });
+  const beschreiben = el('button', 'knopf', t('Beschreibung …'));
+  beschreiben.type = 'button';
+  beschreiben.addEventListener('click', async () => {
+    const text = prompt(t('Beschreibung des Albums (leer: keine)'), d.album.beschreibung || '');
+    if (text === null) return;
+    try { await befehl('albumBeschreibungSetzen', { albumId: id, beschreibung: text }); zeigeAlbum(id); } catch (x) { meldung(x.message); }
+  });
+  if (d.album.beschreibung) kopf.append(el('p', 'notiz', d.album.beschreibung));
+  kopf.append(diashow, teilen, konten, beschreiben, reihenfolge);
   if (regel) {
     const r = regel.regel;
     const fuellen = el('button', 'knopf', r ? t('Automatisch füllen ✓') : t('Automatisch füllen …'));
@@ -1998,6 +2043,7 @@ async function zeigeGeteiltesAlbum(id) {
   }
   const kopf = el('div', 'reisekopf');
   kopf.append(el('span', 'leise', t('Geteilt von {name}', { name: d.album.besitzer })));
+  if (d.album.beschreibung) kopf.append(el('p', 'notiz', d.album.beschreibung));
   const diashow = el('button', 'knopf', t('Diashow'));
   diashow.type = 'button';
   diashow.addEventListener('click', () => starteDiashow(liste.aufnahmen, 0));
