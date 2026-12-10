@@ -192,6 +192,8 @@ class _StartState extends State<Start> {
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _bereich,
+        // Die Glanzkachel zeigt die Wahl – siehe [Reiterkachel].
+        indicatorColor: Colors.transparent,
         onDestinationSelected: (i) {
           if (i == 0) _zeitleisteNachOben.value++;
           setState(() {
@@ -201,17 +203,27 @@ class _StartState extends State<Start> {
         },
         destinations: [
           NavigationDestination(
-            icon: const Icon(Bibliothekssymbole.fotos),
-            selectedIcon: const Icon(Bibliothekssymbole.fotosGewaehlt),
+            icon: const Reiterkachel(Bibliothekssymbole.fotos),
+            selectedIcon: const Reiterkachel(
+              Bibliothekssymbole.fotosGewaehlt,
+              aktiv: true,
+            ),
             label: t.navZeitleiste,
           ),
           NavigationDestination(
-            icon: const Icon(Bibliothekssymbole.suche),
+            icon: const Reiterkachel(Bibliothekssymbole.suche),
+            selectedIcon: const Reiterkachel(
+              Bibliothekssymbole.suche,
+              aktiv: true,
+            ),
             label: t.navSuche,
           ),
           NavigationDestination(
-            icon: const Icon(Bibliothekssymbole.alben),
-            selectedIcon: const Icon(Bibliothekssymbole.albenGewaehlt),
+            icon: const Reiterkachel(Bibliothekssymbole.alben),
+            selectedIcon: const Reiterkachel(
+              Bibliothekssymbole.albenGewaehlt,
+              aktiv: true,
+            ),
             label: t.navAlben,
           ),
           NavigationDestination(
@@ -223,10 +235,13 @@ class _StartState extends State<Start> {
               builder: (context, _) => Badge(
                 isLabelVisible:
                     (widget.sitzung.abgleichszustand?.faelle ?? 0) > 0,
-                child: const Icon(Bibliothekssymbole.bibliothek),
+                child: const Reiterkachel(Bibliothekssymbole.bibliothek),
               ),
             ),
-            selectedIcon: const Icon(Bibliothekssymbole.bibliothekGewaehlt),
+            selectedIcon: const Reiterkachel(
+              Bibliothekssymbole.bibliothekGewaehlt,
+              aktiv: true,
+            ),
             label: t.navBibliothek,
           ),
         ],

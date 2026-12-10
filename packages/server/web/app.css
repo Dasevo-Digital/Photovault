@@ -44,8 +44,22 @@ input { font: inherit; }
 .symbol { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 #nav a { text-decoration: none; }
 .nav-marke, .nav-gruppe a, .nav-haupt a { color: var(--text); }
-.farbsymbol { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 32px; height: 32px; border-radius: 10px; color: var(--farbe); background: color-mix(in srgb, var(--farbe) 15%, transparent); }
-.farbsymbol .symbol { width: 19px; height: 19px; stroke-width: 2; }
+/* Die Glanzkachel eines Eintrags – wie Farbsymbol in packages/zierbild:
+   ein Verlauf der Farbe von oben links nach unten rechts, oben eine
+   Lichtkante, über der oberen Hälfte ein Glanz (::before) und darunter ein
+   weicher Schatten. Am gewählten Eintrag (a.aktiv) steht die Kachel voll in
+   der Farbe, das Symbol weiss, und rundum leuchtet die Farbe nach. Die
+   Hauptbereiche bekommen als --farbe den Akzent. */
+:root { --kante: rgba(255,255,255,.7); --glanz: rgba(255,255,255,.35); --auflage: rgba(0,0,0,.12); --kachel-ton: 26%; --kachel-ton-ende: 10%; --nachleuchten: 42%; }
+@media (prefers-color-scheme: dark) {
+  :root { --kante: rgba(255,255,255,.2); --glanz: rgba(255,255,255,.1); --auflage: rgba(0,0,0,.4); --kachel-ton: 36%; --kachel-ton-ende: 16%; --nachleuchten: 60%; }
+}
+.farbsymbol { position: relative; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; flex: none; width: 32px; height: 32px; border-radius: 10px; color: var(--farbe); background: linear-gradient(135deg, color-mix(in srgb, var(--farbe) var(--kachel-ton), transparent), color-mix(in srgb, var(--farbe) var(--kachel-ton-ende), transparent)); box-shadow: inset 0 1px 0 var(--kante), 0 1.5px 3px var(--auflage), 0 2px 8px color-mix(in srgb, var(--farbe) 14%, transparent); }
+.farbsymbol::before { content: ''; position: absolute; inset: 0 0 50%; background: linear-gradient(var(--glanz), transparent); }
+.farbsymbol .symbol { position: relative; width: 19px; height: 19px; stroke-width: 2; filter: drop-shadow(0 1px 1px rgba(0,0,0,.18)); }
+.aktiv .farbsymbol { color: #fff; background: linear-gradient(135deg, color-mix(in srgb, var(--farbe) 72%, #fff), var(--farbe) 55%, color-mix(in srgb, var(--farbe) 78%, #000)); box-shadow: inset 0 1px 0 rgba(255,255,255,.6), inset 0 -1px 0 rgba(0,0,0,.12), 0 1.5px 3px var(--auflage), 0 4px 16px color-mix(in srgb, var(--farbe) var(--nachleuchten), transparent); }
+.aktiv .farbsymbol::before { background: linear-gradient(rgba(255,255,255,.3), transparent); }
+.aktiv .farbsymbol .symbol { filter: drop-shadow(0 1px 1px rgba(0,0,0,.35)); }
 
 @media (min-width: 900px) {
   /* Ohne Pinnnadel belegt die Leiste nur die Symbolspalte; geöffnet legt
@@ -63,10 +77,17 @@ input { font: inherit; }
   .nav-marke img { width: 30px; height: 30px; border-radius: 8px; flex: none; }
   .nav-haupt, .nav-gruppe { display: flex; flex-direction: column; gap: 2px; }
   .nav-haupt a, .nav-gruppe a, .nav-nadel { display: flex; align-items: center; gap: 12px; padding: 7px 8px; border-radius: 12px; font-weight: 520; }
-  .nav-haupt .nav-symbol, .nav-nadel .nav-symbol { display: inline-flex; justify-content: center; flex: none; width: 32px; color: var(--leise); }
+  /* Die Kachel ist breiter als das blosse Symbol der Nadel (36 statt 32):
+     der Rand entsprechend schmaler, damit Symbole und Texte aller Zeilen
+     auf einer Linie stehen. */
+  .nav-haupt a, .nav-gruppe a { gap: 10px; padding: 3px 6px; }
+  .nav-haupt .farbsymbol, .nav-gruppe .farbsymbol { width: 36px; height: 36px; border-radius: 11px; }
+  .nav-haupt .farbsymbol .symbol, .nav-gruppe .farbsymbol .symbol { width: 20px; height: 20px; }
+  .nav-nadel .nav-symbol { display: inline-flex; justify-content: center; flex: none; width: 32px; color: var(--leise); }
   .nav-haupt a:hover, .nav-gruppe a:hover, .nav-nadel:hover { background: color-mix(in srgb, var(--text) 6%, transparent); }
-  .nav-haupt a.aktiv, .nav-gruppe a.aktiv { background: color-mix(in srgb, var(--akzent) 14%, transparent); font-weight: 650; }
-  .nav-haupt a.aktiv .nav-symbol { color: var(--akzent); }
+  /* Ein Hauch der eigenen Farbe hinter der ganzen Zeile, damit an der
+     offenen Leiste auch der Name als gewählt liest. */
+  .nav-haupt a.aktiv, .nav-gruppe a.aktiv { background: color-mix(in srgb, var(--farbe, var(--akzent)) 10%, transparent); font-weight: 650; }
   .nav-gruppe { margin-top: 10px; padding-top: 6px; border-top: 1px solid transparent; transition: border-color .12s ease .25s; }
   body:not(.nav-fixiert) #nav:not(:hover):not(:focus-within) .nav-gruppe { border-top-color: var(--rand); }
   .nav-gruppe h2 { margin: 0 10px 6px; font-size: .72em; font-weight: 650; letter-spacing: .08em; text-transform: uppercase; color: var(--leise); }
@@ -85,9 +106,7 @@ input { font: inherit; }
   #nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 4; height: var(--unten); padding-bottom: env(safe-area-inset-bottom); background: color-mix(in srgb, var(--karte) 90%, transparent); -webkit-backdrop-filter: saturate(1.4) blur(14px); backdrop-filter: saturate(1.4) blur(14px); border-top: 1px solid var(--rand); }
   .nav-haupt { display: flex; height: 64px; }
   #nav .nav-haupt a { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: var(--leise); font-size: .75em; font-weight: 600; }
-  .nav-haupt .nav-symbol { display: flex; align-items: center; justify-content: center; width: 60px; height: 30px; border-radius: 15px; transition: background .15s; }
   #nav .nav-haupt a.aktiv { color: var(--text); }
-  .nav-haupt a.aktiv .nav-symbol { color: var(--akzent); background: color-mix(in srgb, var(--akzent) 20%, transparent); }
   #inhalt { padding-bottom: var(--unten); }
   #kopf { padding: 0 10px 0 14px; }
   #kopf .lang { display: none; }

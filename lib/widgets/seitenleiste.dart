@@ -22,8 +22,8 @@ class Leisteneintrag {
   final IconData icon;
   final IconData? iconGewaehlt;
 
-  /// Die Farbe des Felds unter dem Symbol, wie in der Bibliothek von
-  /// Browser und Handy. Ohne steht das Symbol schlicht da – so die
+  /// Die Farbe der Kachel unter dem Symbol, wie in der Bibliothek von
+  /// Browser und Handy. Ohne steht die Kachel im Akzent – so die
   /// Hauptbereiche oben.
   final Color? farbe;
 
@@ -68,6 +68,9 @@ class Seitenleiste extends StatefulWidget {
 
   static const schmal = 68.0;
   static const offen = 248.0;
+
+  /// Die Kantenlänge der Glanzkachel eines Ziels ([Farbsymbol]).
+  static const kachel = 36.0;
 
   final List<Leistengruppe> gruppen;
   final int gewaehlt;
@@ -450,34 +453,25 @@ class _Zeile extends StatelessWidget {
   final bool aufgeklappt;
   final VoidCallback beiTippen;
 
-  /// Der Knopf zum Importieren: das Symbol auf vollem Akzent.
+  /// Der Knopf zum Importieren: die Kachel leuchtet immer.
   final bool betont;
 
   @override
   Widget build(BuildContext context) {
     final thema = Theme.of(context);
     final farben = thema.colorScheme;
-    final farbe = eintrag.farbe;
-    final Widget grundsymbol = betont
-        ? Container(
-            width: 32,
-            height: 32,
-            decoration: BoxDecoration(
-              color: farben.primary,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(eintrag.icon, size: 19, color: farben.onPrimary),
-          )
-        : farbe != null
-        ? Farbsymbol(icon: eintrag.icon, farbe: farbe, groesse: 32)
-        : SizedBox(
-            width: 32,
-            child: Icon(
-              gewaehlt ? (eintrag.iconGewaehlt ?? eintrag.icon) : eintrag.icon,
-              size: 22,
-              color: gewaehlt ? farben.primary : farben.onSurfaceVariant,
-            ),
-          );
+    // Jedes Ziel auf einer Glanzkachel: die Bereiche der Bibliothek in
+    // ihrer Farbe, die Hauptbereiche und der Knopf zum Importieren im
+    // Akzent. Das gewählte Ziel leuchtet – so ist es auch an der
+    // zugeklappten Leiste zu erkennen, ohne dass die Zeile einen Grund
+    // bräuchte.
+    final farbe = eintrag.farbe ?? farben.primary;
+    final Widget grundsymbol = Farbsymbol(
+      icon: gewaehlt ? (eintrag.iconGewaehlt ?? eintrag.icon) : eintrag.icon,
+      farbe: farbe,
+      groesse: Seitenleiste.kachel,
+      aktiv: gewaehlt || betont,
+    );
     final zaehler = eintrag.zaehler;
     // Am Symbol, damit die Zahl auch bei eingeklappter Leiste zu sehen ist.
     final symbol = zaehler == null
@@ -497,19 +491,22 @@ class _Zeile extends StatelessWidget {
         selected: gewaehlt,
         button: true,
         child: Material(
-          color: gewaehlt
-              ? farben.primary.withValues(alpha: 0.14)
-              : Colors.transparent,
+          // Ein Hauch der eigenen Farbe hinter der ganzen Zeile, damit an
+          // der offenen Leiste auch der Name als gewählt liest.
+          color: gewaehlt ? farbe.withValues(alpha: 0.1) : Colors.transparent,
           borderRadius: BorderRadius.circular(12),
           child: InkWell(
             onTap: beiTippen,
             borderRadius: BorderRadius.circular(12),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              // Die Kachel ist breiter als das blosse Symbol der Nadel
+              // (36 statt 32): der Rand entsprechend schmaler, damit
+              // Symbole und Texte aller Zeilen auf einer Linie stehen.
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
               child: Row(
                 children: [
                   symbol,
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: _Blende(
                       sichtbar: aufgeklappt,

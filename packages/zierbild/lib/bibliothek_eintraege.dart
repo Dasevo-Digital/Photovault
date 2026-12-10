@@ -58,31 +58,172 @@ abstract final class Bibliothekssymbole {
   static const werkzeuge = Icons.build_outlined;
 }
 
-/// Das Symbol eines Eintrags auf einem Feld seiner Farbe – wie
-/// `.farbsymbol` im Browser.
+/// Das Symbol eines Eintrags auf einer Glanzkachel seiner Farbe – wie
+/// `.farbsymbol` im Browser (packages/server/web/app.css).
+///
+/// Die Kachel ist leicht gewölbt gezeichnet: ein Verlauf von oben links
+/// nach unten rechts, ein lichter Rand, der oben am hellsten ist, ein
+/// Glanz über der oberen Hälfte und ein weicher Schatten darunter. Das
+/// Symbol wirft seinerseits einen Hauch Schatten, damit es auf der Kachel
+/// liegt statt in ihr. Ohne [aktiv] bleibt die Kachel ein zarter Ton der
+/// Farbe mit dem Symbol in der Farbe; [aktiv] hebt sie: voll in der Farbe
+/// mit weissem Symbol, und rundum leuchtet die Farbe nach.
+///
+/// Alle Masse hängen an [groesse], damit die Kachel in der Seitenleiste
+/// (36), in Listen (32–36) und auf der Bibliotheksseite (40) dieselbe
+/// Form hat.
 class Farbsymbol extends StatelessWidget {
   const Farbsymbol({
     super.key,
     required this.icon,
     required this.farbe,
     this.groesse = 40,
+    this.aktiv = false,
   });
 
   final IconData icon;
   final Color farbe;
   final double groesse;
 
+  /// Der gewählte Bereich oder ein Knopf, der immer leuchten soll.
+  final bool aktiv;
+
   @override
   Widget build(BuildContext context) {
     final dunkel = Theme.of(context).brightness == Brightness.dark;
+    final radius = groesse * 0.3;
+    final ton = HSLColor.fromColor(farbe);
+    final licht = ton
+        .withLightness((ton.lightness + 0.14).clamp(0.0, 1.0))
+        .withSaturation((ton.saturation * 0.9).clamp(0.0, 1.0))
+        .toColor();
+    final tiefe = ton
+        .withLightness((ton.lightness - 0.13).clamp(0.0, 1.0))
+        .toColor();
+    final fuellung = aktiv
+        ? LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [licht, farbe, tiefe],
+            stops: const [0, 0.55, 1],
+          )
+        : LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              farbe.withValues(alpha: dunkel ? 0.36 : 0.26),
+              farbe.withValues(alpha: dunkel ? 0.16 : 0.10),
+            ],
+          );
+    // Der Rand: oben hell wie eine Lichtkante, nach unten hin verschwindend.
+    final rand = LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: [
+        Colors.white.withValues(alpha: aktiv ? 0.6 : (dunkel ? 0.2 : 0.7)),
+        Colors.white.withValues(alpha: aktiv ? 0.08 : 0),
+      ],
+    );
     return Container(
       width: groesse,
       height: groesse,
+      padding: const EdgeInsets.all(1),
       decoration: BoxDecoration(
-        color: farbe.withValues(alpha: dunkel ? 0.22 : 0.14),
-        borderRadius: BorderRadius.circular(groesse * 0.3),
+        borderRadius: BorderRadius.circular(radius),
+        gradient: rand,
+        boxShadow: [
+          // Das Auflegen: ein kurzer, dunkler Schatten direkt darunter.
+          BoxShadow(
+            color: Colors.black.withValues(alpha: dunkel ? 0.4 : 0.12),
+            blurRadius: 3,
+            offset: const Offset(0, 1.5),
+          ),
+          // Das Leuchten in der eigenen Farbe – aktiv weit, sonst ein Hauch.
+          if (aktiv)
+            BoxShadow(
+              color: farbe.withValues(alpha: dunkel ? 0.6 : 0.42),
+              blurRadius: groesse * 0.5,
+              spreadRadius: -1,
+              offset: Offset(0, groesse * 0.12),
+            )
+          else
+            BoxShadow(
+              color: farbe.withValues(alpha: dunkel ? 0.2 : 0.14),
+              blurRadius: groesse * 0.25,
+              offset: const Offset(0, 2),
+            ),
+        ],
       ),
-      child: Icon(icon, color: farbe, size: groesse * 0.55),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(radius - 1),
+          gradient: fuellung,
+        ),
+        child: Stack(
+          children: [
+            // Der Glanz: die obere Hälfte wie von oben beleuchtet.
+            Positioned(
+              left: 0,
+              right: 0,
+              top: 0,
+              height: groesse * 0.5,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.vertical(
+                    top: Radius.circular(radius - 1),
+                  ),
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Colors.white.withValues(
+                        alpha: aktiv ? 0.3 : (dunkel ? 0.1 : 0.35),
+                      ),
+                      Colors.white.withValues(alpha: 0),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            Center(
+              child: Icon(
+                icon,
+                size: groesse * 0.55,
+                color: aktiv ? Colors.white : farbe,
+                shadows: [
+                  Shadow(
+                    color: Colors.black.withValues(alpha: aktiv ? 0.35 : 0.18),
+                    blurRadius: 2,
+                    offset: const Offset(0, 1),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
+}
+
+/// Ein Ziel der Leiste unten (am Handy und am schmalen Rechnerfenster):
+/// die Glanzkachel im Akzent des Themas, gewählt leuchtend. Der Streifen,
+/// den die [NavigationBar] sonst hinter das gewählte Symbol legt, bleibt
+/// dabei unsichtbar ([Colors.transparent]) – die Kachel selbst zeigt die
+/// Wahl.
+class Reiterkachel extends StatelessWidget {
+  const Reiterkachel(this.icon, {super.key, this.aktiv = false});
+
+  final IconData icon;
+  final bool aktiv;
+
+  static const groesse = 32.0;
+
+  @override
+  Widget build(BuildContext context) => Farbsymbol(
+    icon: icon,
+    farbe: Theme.of(context).colorScheme.primary,
+    groesse: groesse,
+    aktiv: aktiv,
+  );
 }

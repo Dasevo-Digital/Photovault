@@ -178,7 +178,8 @@ function symbol(name) {
 // Das farbige Feld mit dem Symbol eines Eintrags der Bibliothek.
 function farbsymbol(e) {
   const f = el('span', 'farbsymbol');
-  f.style.setProperty('--farbe', e.farbe);
+  // Ohne eigene Farbe (Hauptbereiche) erbt die Kachel --farbe vom Eintrag.
+  if (e.farbe) f.style.setProperty('--farbe', e.farbe);
   f.append(symbol(e.symbol));
   return f;
 }
@@ -192,8 +193,9 @@ function baueNavigation() {
     a.dataset.bereich = e.bereich;
     a.title = t(e.text);
     a.setAttribute('aria-label', t(e.text));
-    a.append(el('span', 'nav-symbol'), el('span', 'nav-text', t(e.text)));
-    a.firstChild.append(symbol(e.symbol));
+    // Auch die Hauptbereiche auf einer Glanzkachel, im Akzent des Themas.
+    a.style.setProperty('--farbe', 'var(--akzent)');
+    a.append(farbsymbol(e), el('span', 'nav-text', t(e.text)));
     if (e.bereich === 'fotos') a.addEventListener('click', fotosNachOben);
     haupt.append(a);
   }
@@ -214,6 +216,9 @@ function baueNavigation() {
       a.dataset.bereich = e.bereich;
       a.title = t(e.text);
       a.setAttribute('aria-label', t(e.text));
+      // Am Eintrag selbst, damit die gewählte Zeile ihren Grund in der
+      // eigenen Farbe bekommt (a.aktiv in app.css).
+      a.style.setProperty('--farbe', e.farbe);
       a.append(farbsymbol(e), el('span', 'nav-text', t(e.text)));
       gruppe.append(a);
     }

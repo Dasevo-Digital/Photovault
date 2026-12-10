@@ -961,6 +961,8 @@ class _HomeShellState extends State<HomeShell> {
                 ? null
                 : NavigationBar(
                     selectedIndex: math.min(seite, Hauptbereich.reiter),
+                    // Die Glanzkachel zeigt die Wahl – siehe [Reiterkachel].
+                    indicatorColor: Colors.transparent,
                     onDestinationSelected: (index) {
                       if (index < Hauptbereich.reiter) {
                         _zielGewaehlt(index);
@@ -971,14 +973,18 @@ class _HomeShellState extends State<HomeShell> {
                     destinations: [
                       for (final z in ziele.take(Hauptbereich.reiter))
                         NavigationDestination(
-                          icon: Icon(z.icon),
-                          selectedIcon: Icon(z.iconGewaehlt ?? z.icon),
+                          icon: Reiterkachel(z.icon),
+                          selectedIcon: Reiterkachel(
+                            z.iconGewaehlt ?? z.icon,
+                            aktiv: true,
+                          ),
                           label: z.text,
                         ),
                       NavigationDestination(
-                        icon: const Icon(Bibliothekssymbole.bibliothek),
-                        selectedIcon: const Icon(
+                        icon: const Reiterkachel(Bibliothekssymbole.bibliothek),
+                        selectedIcon: const Reiterkachel(
                           Bibliothekssymbole.bibliothekGewaehlt,
+                          aktiv: true,
                         ),
                         label: t.navBibliothek,
                       ),
@@ -1048,9 +1054,12 @@ class _CommandPaletteDelegate extends SearchDelegate<int?> {
         final i = matches[index];
         final z = ziele[i];
         return ListTile(
-          leading: z.farbe == null
-              ? Icon(z.icon)
-              : Farbsymbol(icon: z.icon, farbe: z.farbe!, groesse: 32),
+          leading: Farbsymbol(
+            icon: z.icon,
+            farbe: z.farbe ?? Theme.of(context).colorScheme.primary,
+            groesse: 32,
+            aktiv: i == current,
+          ),
           title: Text(z.text),
           selected: i == current,
           onTap: () => close(context, i),

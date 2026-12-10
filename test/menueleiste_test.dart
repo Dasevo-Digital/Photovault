@@ -207,8 +207,15 @@ void main() {
     expect(find.text(t.navGruppeEntdecken), findsOneWidget);
     expect(find.text(t.navGruppeVerwalten), findsOneWidget);
     // Neun unter „Entdecken“, sechs unter „Verwalten“ (mit Fotokammer und
-    // Archiv).
-    expect(find.byType(Farbsymbol), findsNWidgets(15));
+    // Archiv). Nur im Blatt gezählt: Die vier Reiter der Leiste unten sind
+    // seit #587 ebenfalls Glanzkacheln.
+    expect(
+      find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.byType(Farbsymbol),
+      ),
+      findsNWidgets(15),
+    );
     expect(find.byIcon(Icons.archive_outlined), findsOneWidget);
     expect(find.byIcon(Icons.move_to_inbox_outlined), findsOneWidget);
     expect(find.byIcon(Icons.build_outlined), findsOneWidget);
