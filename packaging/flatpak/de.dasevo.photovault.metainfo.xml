@@ -75,6 +75,12 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="3.82.0" date="2026-12-10">
+      <description>
+        <p>The menu tiles in the sidebar, in the bottom bar and in the command palette are now semi-transparent glass tiles with a slight curvature and a glow; the icons look embossed. The library page and the tab bar of the mobile app and the web interface use the same look.</p>
+        <p>Full screen: the title no longer overflows when the button bar is full. Library format 105 and server format 16 are unchanged; apps and server of 3.81 and 3.82 work together.</p>
+      </description>
+    </release>
     <release version="3.81.0" date="2026-12-07">
       <description>
         <p>New: album folders with album descriptions and a manual order of photos; your own named places with privacy zones, whose photos leave the library without location (export, sharing, share links, shared albums); recognising pets with a new optional model (YOLOX-S and DINOv2, Apache-2.0); editing videos (rotate, mute, crop, speed, stabilise) and creating long exposures or bounces from Live Photos; automatic masks for subject, sky, background and people; copying the AI description into your own description; author and copyright from import into XMP and export; a filtered map from search, album or person.</p>
