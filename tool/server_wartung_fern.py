@@ -1,7 +1,9 @@
 """Eigenständiger Wartungsschritt: sichern, verifizieren, tauschen, prüfen.
 
 Daten und Rückfallkopien verlassen den Server nicht. Rückfallkopien werden
-nie automatisch gelöscht. Das Modul bleibt ohne expliziten main-Aufruf passiv.
+nie automatisch gelöscht: „aufraeumen“ entfernt nur die Kennungen, die der
+Aufrufer nach Rückfrage nennt, „bestand“ meldet Platz, Bedarf und Kopien
+rein lesend (#585). Das Modul bleibt ohne expliziten main-Aufruf passiv.
 """
 import hashlib
 import json
@@ -205,6 +207,139 @@ def pruefe_datenbanken(sicherung, arbeit):
             shutil.rmtree(arbeit)
 
 
+GB = 1024 ** 3
+SICHERUNGEN = Path('/var/backups')
+PROGRAMM = Path('/opt/photo-vault-server')
+KENNUNG = re.compile('[a-f0-9]{32}')
+
+
+def groesse(dateien):
+    return sum(p.stat().st_size for p in dateien if p.is_file() and not p.is_symlink())
+
+
+def ordnergroesse(ordner):
+    return groesse(Path(w) / n for w, _, ns in os.walk(ordner) for n in ns)
+
+
+def orte(daten, programm, sicherungen=SICHERUNGEN):
+    """Wo Sicherung, Staging und Rückweg Platz brauchen."""
+    return [sicherungen, daten.parent, programm.parent]
+
+
+def _getrennt(daten, programm):
+    if daten == Path('/') or daten == programm or daten.is_relative_to(programm) or programm.is_relative_to(daten):
+        raise ValueError('Daten- und Programmordner müssen getrennt sein')
+
+
+def _platten(pfade):
+    platten = {}
+    for ort in pfade:
+        nutzung = shutil.disk_usage(ort)
+        platten[str(ort)] = {'frei': nutzung.free, 'gesamt': nutzung.total}
+    return platten
+
+
+def platzbedarf(daten, programm, paketgroesse, pfade):
+    """Welcher Sicherungsumfang an allen Orten passt – oder was fehlt.
+
+    Je Ort muss das Doppelte des gesicherten Umfangs frei sein (Sicherung
+    und Wiederherstellung) plus Reserve: sechsmal das Paket und 1 GB.
+    Zuerst die Vollsicherung; sonst nur der Zustand (Datenbanken und
+    Kopfdateien, siehe zustandsdateien), denn die Fotos schreibt das Update
+    nicht. Passt auch das nicht, nennt „fehlt“ den größten Fehlbetrag.
+    """
+    zusatz = paketgroesse * 6 + GB
+    programmgroesse = ordnergroesse(programm)
+    voll = ordnergroesse(daten) + programmgroesse
+    zustand = groesse(daten / r for r in zustandsdateien(daten)) + programmgroesse
+    platten = _platten(pfade)
+
+    def passt(umfang):
+        return all(p['frei'] >= umfang * 2 + zusatz for p in platten.values())
+    umfang = 'voll' if passt(voll) else 'zustand' if passt(zustand) else None
+    fehlt = 0 if umfang else max(zustand * 2 + zusatz - p['frei'] for p in platten.values())
+    return {'orte': platten, 'voll': voll, 'zustand': zustand, 'zusatz': zusatz, 'umfang': umfang, 'fehlt': fehlt}
+
+
+def rueckfallkopien(sicherungen=SICHERUNGEN, programm=PROGRAMM):
+    """Rückfallkopien je Wartungskennung, älteste zuerst.
+
+    Ein Update legt <sicherungen>/photovault-<kennung> an (Zustand oder
+    Daten, Programm, Konfiguration, geprueft.json mit der dann eingespielten
+    Fassung) und lässt das ersetzte Programm als <programm>.alt-<kennung>
+    stehen. Beides gehört zusammen; fehlt eine Seite, wird die andere
+    trotzdem gemeldet. Die Zeit ist die der Sicherung: Der alt-Ordner trägt
+    nur das Datum seiner eigenen Installation.
+    """
+    kopien = {}
+
+    def eintrag(kennung):
+        return kopien.setdefault(kennung, {'kennung': kennung, 'sicherung': None, 'programm': None,
+                                           'groesse': 0, 'zeit': None, 'version': None, 'umfang': None})
+
+    def ordner(wurzel, praefix):
+        if wurzel.is_dir():
+            for p in sorted(wurzel.iterdir()):
+                rest = p.name[len(praefix):]
+                if p.name.startswith(praefix) and KENNUNG.fullmatch(rest) and p.is_dir() and not p.is_symlink():
+                    yield rest, p
+    for kennung, p in ordner(sicherungen, 'photovault-'):
+        e = eintrag(kennung)
+        e['sicherung'], e['zeit'] = str(p), p.stat().st_mtime
+        e['groesse'] += ordnergroesse(p)
+        geprueft = p / 'geprueft.json'
+        if geprueft.is_file():
+            try:
+                info = json.loads(geprueft.read_text())
+                e['version'], e['umfang'] = info.get('version'), info.get('umfang')
+            except ValueError:
+                pass
+    for kennung, p in ordner(programm.parent, programm.name + '.alt-'):
+        e = eintrag(kennung)
+        e['programm'] = str(p)
+        e['groesse'] += ordnergroesse(p)
+        if e['zeit'] is None:
+            e['zeit'] = p.stat().st_mtime
+    return sorted(kopien.values(), key=lambda e: (e['zeit'], e['kennung']))
+
+
+def bestand(args, *, sicherungen=SICHERUNGEN, programm=PROGRAMM):
+    """Nur lesend: Platz, Sicherungsbedarf für ein Paket dieser Größe, Rückfallkopien."""
+    daten = Path(args['daten']).resolve()
+    _getrennt(daten, programm)
+    if not daten.is_dir():
+        raise ValueError('Datenordner fehlt')
+    return {'bedarf': platzbedarf(daten, programm, int(args['paketgroesse']), orte(daten, programm, sicherungen)),
+            'kopien': rueckfallkopien(sicherungen, programm)}
+
+
+def aufraeumen(args, *, sicherungen=SICHERUNGEN, programm=PROGRAMM):
+    """Löscht die Rückfallkopien der genannten Kennungen: erst alle prüfen, dann löschen."""
+    daten = Path(args['daten']).resolve()
+    _getrennt(daten, programm)
+    kennungen = list(args['kennungen'])
+    if not kennungen:
+        raise ValueError('Keine Kennung genannt')
+    ziele = []
+    for kennung in kennungen:
+        if not isinstance(kennung, str) or not KENNUNG.fullmatch(kennung):
+            raise ValueError('Ungültige Wartungskennung')
+        kandidaten = [sicherungen / ('photovault-' + kennung), programm.with_name(programm.name + '.alt-' + kennung)]
+        vorhanden = [p for p in kandidaten if p.is_dir() and not p.is_symlink()]
+        if not vorhanden:
+            raise ValueError('Keine Rückfallkopie zu ' + kennung)
+        for p in vorhanden:
+            if p == programm or daten.is_relative_to(p) or programm.is_relative_to(p):
+                raise ValueError('Rückfallkopie überdeckt Daten oder Programm')
+        ziele.extend(vorhanden)
+    geloescht = []
+    for p in ziele:
+        shutil.rmtree(p)
+        geloescht.append(str(p))
+    return {'geloescht': geloescht, 'kopien': rueckfallkopien(sicherungen, programm),
+            'orte': _platten(orte(daten, programm, sicherungen))}
+
+
 class RueckwegFehler(RuntimeError):
     pass
 
@@ -250,17 +385,16 @@ def tausche_mit_rueckweg(programm, neu, daten, sicherung, kennung, *, starte, st
     return alt
 
 
-def main(args):
-    if not re.fullmatch('[a-f0-9]{32}', args['kennung']):
+def aktualisiere(args):
+    if not KENNUNG.fullmatch(args['kennung']):
         raise ValueError('Ungültige Wartungskennung')
     dienst = 'photo-vault-server'
     def run(*cmd):
         return subprocess.run(cmd, check=True, text=True, capture_output=True).stdout.strip()
     daten = Path(args['daten']).resolve()
-    programm = Path('/opt/photo-vault-server')
+    programm = PROGRAMM
     paket = Path(args['paket'])
-    if daten == Path('/') or daten == programm or daten.is_relative_to(programm) or programm.is_relative_to(daten):
-        raise ValueError('Daten- und Programmordner müssen getrennt sein')
+    _getrennt(daten, programm)
     if not daten.is_dir() or sha256(paket) != args['sha256']:
         raise ValueError('Datenordner oder Paketprüfung fehlgeschlagen')
     pid = int(run('systemctl', 'show', dienst, '--property=MainPID', '--value'))
@@ -280,23 +414,13 @@ def main(args):
             konfiguration.add(p)
     if not konfiguration or any(not p.is_absolute() or not p.is_file() for p in konfiguration):
         raise ValueError('Dienstkonfiguration nicht vollständig lesbar')
-    def groesse(dateien):
-        return sum(p.stat().st_size for p in dateien if p.is_file() and not p.is_symlink())
-    alle_daten = [Path(w) / n for w, _, ns in os.walk(daten) for n in ns]
-    programmgroesse = groesse(programm.rglob('*'))
-    zusatz = paket.stat().st_size * 6 + 1024**3
-    basis = Path('/var/backups') / ('photovault-' + args['kennung'])
-    orte = [basis.parent, daten.parent, programm.parent]
-    def passt(umfang):
-        return all(shutil.disk_usage(p).free >= umfang * 2 + zusatz for p in orte)
+    basis = SICHERUNGEN / ('photovault-' + args['kennung'])
     # Die Vollsicherung, wo sie passt; sonst nur, was das Update ändert
-    # (siehe zustandsdateien). Die Fotos schreibt das Update nicht.
-    if passt(groesse(alle_daten) + programmgroesse):
-        zustand = False
-    elif passt(groesse(daten / r for r in zustandsdateien(daten)) + programmgroesse):
-        zustand = True
-    else:
+    # (siehe platzbedarf und zustandsdateien). Die Fotos schreibt das Update nicht.
+    bedarf = platzbedarf(daten, programm, paket.stat().st_size, orte(daten, programm))
+    if bedarf['umfang'] is None:
         raise ValueError('Zu wenig Platz für Sicherung und Rückweg')
+    zustand = bedarf['umfang'] == 'zustand'
     basis.mkdir(mode=0o700)
     staging = Path('/opt') / ('photovault-neu-' + args['kennung'])
     staging.mkdir(mode=0o700)
@@ -350,6 +474,19 @@ def main(args):
         # Prüf-/Rückfallstände bleiben absichtlich für die Abnahme vorhanden.
         if erfolg and programm.exists() and paket.exists():
             paket.unlink()
+
+
+def main(args):
+    """Verteilt nach „aktion“; ohne Angabe läuft wie bisher das Update."""
+    aktion = args.get('aktion', 'aktualisieren')
+    if aktion == 'bestand':
+        print(json.dumps(bestand(args)))
+    elif aktion == 'aufraeumen':
+        print(json.dumps(aufraeumen(args)))
+    elif aktion == 'aktualisieren':
+        aktualisiere(args)
+    else:
+        raise ValueError('Unbekannte Wartungsaktion')
 
 
 if __name__ == '__main__':

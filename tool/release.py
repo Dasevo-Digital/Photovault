@@ -28,8 +28,11 @@ entwurf       Gitea-Freigabe als Entwurf mit RELEASE-TEXT-v<x>.md aus dem
 einspielen    Desktop-Apps installieren; laufende Apps zuvor geordnet beenden.
               Vorprüfung, Vorbereitung, Austausch und Nachprüfung werden
               getrennt ausgeführt, bei Fehlern wird die Vorversion geprüft
-              zurückgesetzt. Der Server nur
-              mit --server und nach ausdrücklichem „ja“ – er ist produktiv.
+              zurückgesetzt. Der Server nur mit --server: erst Platz,
+              Sicherungsbedarf und Rückfallkopien melden und alte Kopien
+              zum Löschen anbieten (nach Auswahl und „ja“, #585), dann das
+              Update nach ausdrücklichem „ja“ – er ist produktiv. Danach
+              der Platz und die neue Rückfallkopie.
 veroeffentlichen  Entwurf ausschließlich auf Gitea freigeben.
                  Das GitHub-Release wird anschließend von Hand angelegt.
 store         Die Fassung für den Mac App Store (#529): Store-Rechte
@@ -1055,12 +1058,21 @@ def einspielen(args):
     except Installationsfehler as e:
         sys.exit(str(e))
     if args.server:
+        from server_wartung import aktualisieren, nachbericht, vorbereiten
+        paket = a / 'paket-openvino' / 'photo-vault-server-linux-amd64-openvino.tar.gz'
+        if not paket.is_file():
+            sys.exit('Serverpaket fehlt.')
+        # Erst Platz und Rückfallkopien melden und das Aufräumen anbieten
+        # (#585), dann fragen: Bei 3.81.0 brach das Update erst nach dem
+        # Hochladen an „Zu wenig Platz“ ab, und die Kopien sammelten sich.
+        stand = vorbereiten(z, paket)
+        if stand['bedarf']['umfang'] is None:
+            sys.exit('Zu wenig Platz für Sicherung und Rückweg; Server nicht angefasst.')
         antwort = input(f'Produktivserver auf {fassung} bringen? Zum Bestätigen „ja“ eingeben: ').strip().lower()
         if antwort != 'ja':
             sys.exit('Server nicht angefasst.')
-        from server_wartung import aktualisieren
-        paket = a / 'paket-openvino' / 'photo-vault-server-linux-amd64-openvino.tar.gz'
         aktualisieren(z, paket, fassung)
+        nachbericht(z, paket, stand)
 
 
 # --- veroeffentlichen -------------------------------------------------------------
