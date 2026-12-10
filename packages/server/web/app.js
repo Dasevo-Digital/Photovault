@@ -180,7 +180,11 @@ function farbsymbol(e) {
   const f = el('span', 'farbsymbol');
   // Ohne eigene Farbe (Hauptbereiche) erbt die Kachel --farbe vom Eintrag.
   if (e.farbe) f.style.setProperty('--farbe', e.farbe);
-  f.append(symbol(e.symbol));
+  // Das Symbol und darüber seine helle, nach unten ausgeblendete Kopie:
+  // so bekommt es Licht von oben (app.css, .glanz).
+  const glanz = symbol(e.symbol);
+  glanz.classList.add('glanz');
+  f.append(symbol(e.symbol), glanz);
   return f;
 }
 

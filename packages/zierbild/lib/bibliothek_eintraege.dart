@@ -58,16 +58,17 @@ abstract final class Bibliothekssymbole {
   static const werkzeuge = Icons.build_outlined;
 }
 
-/// Das Symbol eines Eintrags auf einer Glanzkachel seiner Farbe – wie
+/// Das Symbol eines Eintrags auf einer Glaskachel seiner Farbe – wie
 /// `.farbsymbol` im Browser (packages/server/web/app.css).
 ///
-/// Die Kachel ist leicht gewölbt gezeichnet: ein Verlauf von oben links
-/// nach unten rechts, ein lichter Rand, der oben am hellsten ist, ein
-/// Glanz über der oberen Hälfte und ein weicher Schatten darunter. Das
-/// Symbol wirft seinerseits einen Hauch Schatten, damit es auf der Kachel
-/// liegt statt in ihr. Ohne [aktiv] bleibt die Kachel ein zarter Ton der
-/// Farbe mit dem Symbol in der Farbe; [aktiv] hebt sie: voll in der Farbe
-/// mit weissem Symbol, und rundum leuchtet die Farbe nach.
+/// Die Kachel ist eine halb durchsichtige Scheibe: Ihre Farbe liegt wie
+/// getöntes Glas auf dem Grund, oben eine Lichtkante und ein gewölbter
+/// Glanz, unten eine Spur Tiefe, darunter ein weicher Schatten. Das Symbol
+/// steht darauf wie ein Körper: ein Verlauf von Licht oben zur Farbe
+/// unten, ein heller Saum an der Oberkante und ein Schatten, den es auf
+/// die Scheibe wirft. Ohne [aktiv] bleibt das Glas zart getönt und das
+/// Symbol in der Farbe; [aktiv] macht die Scheibe dicht und hell, das
+/// Symbol weiss, und rundum leuchtet die Farbe nach.
 ///
 /// Alle Masse hängen an [groesse], damit die Kachel in der Seitenleiste
 /// (36), in Listen (32–36) und auf der Bibliotheksseite (40) dieselbe
@@ -94,62 +95,70 @@ class Farbsymbol extends StatelessWidget {
     final radius = groesse * 0.3;
     final ton = HSLColor.fromColor(farbe);
     final licht = ton
-        .withLightness((ton.lightness + 0.14).clamp(0.0, 1.0))
-        .withSaturation((ton.saturation * 0.9).clamp(0.0, 1.0))
+        .withLightness((ton.lightness + 0.22).clamp(0.0, 1.0))
+        .withSaturation((ton.saturation * 0.85).clamp(0.0, 1.0))
         .toColor();
     final tiefe = ton
-        .withLightness((ton.lightness - 0.13).clamp(0.0, 1.0))
+        .withLightness((ton.lightness - 0.12).clamp(0.0, 1.0))
         .toColor();
-    final fuellung = aktiv
+
+    // Die Scheibe: nie ganz deckend. Aktiv dicht genug, dass das weisse
+    // Symbol darauf steht; sonst nur ein Hauch der Farbe.
+    final deckung = aktiv ? (dunkel ? 0.58 : 0.72) : (dunkel ? 0.22 : 0.16);
+    final scheibe = aktiv
         ? LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [licht, farbe, tiefe],
-            stops: const [0, 0.55, 1],
+            colors: [
+              licht.withValues(alpha: deckung),
+              farbe.withValues(alpha: deckung),
+              tiefe.withValues(alpha: deckung),
+            ],
+            stops: const [0, 0.5, 1],
           )
         : LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: [
-              farbe.withValues(alpha: dunkel ? 0.36 : 0.26),
-              farbe.withValues(alpha: dunkel ? 0.16 : 0.10),
+              farbe.withValues(alpha: deckung),
+              farbe.withValues(alpha: deckung * 0.5),
             ],
           );
     // Der Rand: oben hell wie eine Lichtkante, nach unten hin verschwindend.
-    final rand = LinearGradient(
+    final kante = LinearGradient(
       begin: Alignment.topCenter,
       end: Alignment.bottomCenter,
       colors: [
-        Colors.white.withValues(alpha: aktiv ? 0.6 : (dunkel ? 0.2 : 0.7)),
-        Colors.white.withValues(alpha: aktiv ? 0.08 : 0),
+        Colors.white.withValues(alpha: aktiv ? 0.7 : (dunkel ? 0.28 : 0.6)),
+        Colors.white.withValues(alpha: aktiv ? 0.15 : (dunkel ? 0.05 : 0.1)),
       ],
     );
+
     return Container(
       width: groesse,
       height: groesse,
       padding: const EdgeInsets.all(1),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(radius),
-        gradient: rand,
+        gradient: kante,
         boxShadow: [
           // Das Auflegen: ein kurzer, dunkler Schatten direkt darunter.
           BoxShadow(
-            color: Colors.black.withValues(alpha: dunkel ? 0.4 : 0.12),
-            blurRadius: 3,
-            offset: const Offset(0, 1.5),
+            color: Colors.black.withValues(alpha: dunkel ? 0.45 : 0.14),
+            blurRadius: 4,
+            offset: const Offset(0, 2),
           ),
           // Das Leuchten in der eigenen Farbe – aktiv weit, sonst ein Hauch.
           if (aktiv)
             BoxShadow(
-              color: farbe.withValues(alpha: dunkel ? 0.6 : 0.42),
-              blurRadius: groesse * 0.5,
-              spreadRadius: -1,
-              offset: Offset(0, groesse * 0.12),
+              color: farbe.withValues(alpha: dunkel ? 0.65 : 0.45),
+              blurRadius: groesse * 0.55,
+              offset: Offset(0, groesse * 0.1),
             )
           else
             BoxShadow(
-              color: farbe.withValues(alpha: dunkel ? 0.2 : 0.14),
-              blurRadius: groesse * 0.25,
+              color: farbe.withValues(alpha: dunkel ? 0.18 : 0.12),
+              blurRadius: groesse * 0.3,
               offset: const Offset(0, 2),
             ),
         ],
@@ -157,27 +166,61 @@ class Farbsymbol extends StatelessWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(radius - 1),
-          gradient: fuellung,
+          gradient: scheibe,
         ),
         child: Stack(
           children: [
-            // Der Glanz: die obere Hälfte wie von oben beleuchtet.
+            // Die Tiefe: unten wird das Glas eine Spur dunkler, als
+            // stünde die Scheibe auf einer Kante.
             Positioned(
               left: 0,
               right: 0,
-              top: 0,
-              height: groesse * 0.5,
+              bottom: 0,
+              height: groesse * 0.4,
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.vertical(
-                    top: Radius.circular(radius - 1),
+                    bottom: Radius.circular(radius - 1),
+                  ),
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Colors.black.withValues(alpha: 0),
+                      Colors.black.withValues(
+                        alpha: aktiv ? 0.18 : (dunkel ? 0.22 : 0.1),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            // Der Glanz: eine gewölbte Spiegelung in der oberen Hälfte.
+            Positioned(
+              left: 1.5,
+              right: 1.5,
+              top: 1,
+              height: groesse * 0.5,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.only(
+                    topLeft: Radius.circular(radius - 2),
+                    topRight: Radius.circular(radius - 2),
+                    bottomLeft: Radius.elliptical(
+                      (groesse - 3) / 2,
+                      groesse * 0.18,
+                    ),
+                    bottomRight: Radius.elliptical(
+                      (groesse - 3) / 2,
+                      groesse * 0.18,
+                    ),
                   ),
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
                     colors: [
                       Colors.white.withValues(
-                        alpha: aktiv ? 0.3 : (dunkel ? 0.1 : 0.35),
+                        alpha: aktiv ? 0.45 : (dunkel ? 0.14 : 0.5),
                       ),
                       Colors.white.withValues(alpha: 0),
                     ],
@@ -186,17 +229,14 @@ class Farbsymbol extends StatelessWidget {
               ),
             ),
             Center(
-              child: Icon(
-                icon,
-                size: groesse * 0.55,
-                color: aktiv ? Colors.white : farbe,
-                shadows: [
-                  Shadow(
-                    color: Colors.black.withValues(alpha: aktiv ? 0.35 : 0.18),
-                    blurRadius: 2,
-                    offset: const Offset(0, 1),
-                  ),
-                ],
+              child: _Koerper(
+                icon: icon,
+                groesse: groesse * 0.55,
+                farben: aktiv
+                    ? [Colors.white, Colors.white, licht]
+                    : [licht, farbe, tiefe],
+                saum: aktiv ? 0.8 : 0.55,
+                schatten: aktiv ? 0.45 : 0.3,
               ),
             ),
           ],
@@ -204,6 +244,85 @@ class Farbsymbol extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Das Symbol als Körper: unter ihm sein Schatten und ein heller Saum (eine
+/// weisse Kopie, einen Hauch nach oben gerückt, die an den Oberkanten
+/// hervorschaut), darüber das Symbol selbst mit einem Verlauf von oben nach
+/// unten.
+///
+/// Schatten und Saum sind **kein** zweites [Icon], sondern das Zeichen der
+/// Symbolschrift als Text mit Schatten: `find.byIcon` in den Tests soll
+/// je Kachel genau ein Symbol finden.
+class _Koerper extends StatelessWidget {
+  const _Koerper({
+    required this.icon,
+    required this.groesse,
+    required this.farben,
+    required this.saum,
+    required this.schatten,
+  });
+
+  final IconData icon;
+  final double groesse;
+
+  /// Oben, Mitte, unten.
+  final List<Color> farben;
+  final double saum;
+  final double schatten;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    alignment: Alignment.center,
+    children: [
+      ExcludeSemantics(
+        child: SizedBox(
+          width: groesse,
+          height: groesse,
+          child: Center(
+            child: RichText(
+              overflow: TextOverflow.visible,
+              textDirection: TextDirection.ltr,
+              text: TextSpan(
+                text: String.fromCharCode(icon.codePoint),
+                style: TextStyle(
+                  inherit: false,
+                  color: Colors.transparent,
+                  fontSize: groesse,
+                  fontFamily: icon.fontFamily,
+                  package: icon.fontPackage,
+                  fontFamilyFallback: icon.fontFamilyFallback,
+                  height: 1.0,
+                  leadingDistribution: TextLeadingDistribution.even,
+                  shadows: [
+                    Shadow(
+                      color: Colors.black.withValues(alpha: schatten),
+                      blurRadius: 2.5,
+                      offset: const Offset(0, 1.5),
+                    ),
+                    Shadow(
+                      color: Colors.white.withValues(alpha: saum),
+                      offset: const Offset(0, -0.8),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+      ShaderMask(
+        blendMode: BlendMode.srcIn,
+        shaderCallback: (rechteck) => LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: farben,
+          stops: const [0, 0.45, 1],
+        ).createShader(rechteck),
+        child: Icon(icon, size: groesse, color: Colors.white),
+      ),
+    ],
+  );
 }
 
 /// Ein Ziel der Leiste unten (am Handy und am schmalen Rechnerfenster):
