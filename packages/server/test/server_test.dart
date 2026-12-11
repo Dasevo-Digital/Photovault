@@ -51,6 +51,22 @@ void main() {
 
   Future<Kontobereich> bereich() => bibliotheken.fuer(konto.id);
 
+  /// Wartet einen vollständigen Durchgang der Auswertung ab, der erst jetzt
+  /// beginnt, und danach jeden angemeldeten Folgelauf.
+  ///
+  /// Das Öffnen der Bibliothek stösst selbst einen Durchgang an. Läuft der
+  /// noch, während ein Test hochlädt, hat er die neue Aufnahme vielleicht
+  /// schon hinter sich; der Upload meldet dann nur einen Folgelauf an.
+  /// `jetzt()` allein gab unter Last diesen alten Durchgang zurück, und
+  /// die Schärfe fehlte noch (#496).
+  Future<void> ausgewertet() async {
+    final d = (await bereich()).auswertung;
+    if (d.laeuft) await d.jetzt();
+    do {
+      await d.jetzt();
+    } while (d.laeuft);
+  }
+
   Future<Response> frag(
     String methode,
     String pfad, {
@@ -396,7 +412,7 @@ void main() {
     'ausgewertet wird nach dem Hochladen – ohne Modelle die Schärfe',
     () async {
       final id = (await hochladen(jpeg(200), 'd.jpg')).headers['pv-aufnahme']!;
-      await (await bereich()).auswertung.jetzt();
+      await ausgewertet();
       final a = await jsonAus(await frag('GET', '/api/v1/aufnahmen/$id'));
       expect(
         a['sharpnessScore'],
@@ -405,13 +421,7 @@ void main() {
       );
       expect(a['facesScanned'], isFalse, reason: 'ohne Modell kein Vermerk');
 
-      var stand = await jsonAus(await frag('GET', '/api/v1/auswertung'));
-      // Ein Upload kann während eines bereits gestarteten Laufs einen
-      // Folgelauf anmelden. Auch diesen abwarten, bevor Leerlauf verlangt wird.
-      for (var i = 0; i < 20 && stand['laeuft'] == true; i++) {
-        await (await bereich()).auswertung.jetzt();
-        stand = await jsonAus(await frag('GET', '/api/v1/auswertung'));
-      }
+      final stand = await jsonAus(await frag('GET', '/api/v1/auswertung'));
       expect(stand['laeuft'], isFalse);
       final angestossen = await frag('POST', '/api/v1/auswertung');
       expect(angestossen.statusCode, 202);

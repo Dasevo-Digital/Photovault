@@ -17,6 +17,7 @@ import 'package:photo_vault/services/meldungsdienst.dart';
 import 'package:photo_vault/widgets/meldungsfenster.dart';
 
 import 'hilfen/dateidialog.dart';
+import 'hilfen/echte_arbeit.dart';
 
 /// Der Weg von der GPX-Datei bis zur Koordinate in der Datenbank.
 ///
@@ -112,21 +113,33 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  /// Waehlt die Datei und laesst den Ablauf durchlaufen.
+  /// Waehlt die Datei und wartet, bis der Ablauf durch ist.
   ///
   /// Ohne `pumpAndSettle`: Solange gelesen wird, dreht sich ein
   /// Fortschrittsring, und eine endlose Bewegung laesst sich nicht
-  /// aussitzen. `runAsync` gibt dazwischen den wirklichen Ereignisstrom
-  /// frei – echte Datei-Ein-/Ausgabe laeuft an der Testuhr vorbei.
+  /// aussitzen. Und ohne feste Runden: Sechs zu 50 ms reichten einzeln,
+  /// in der vollen Reihe unter Last nicht mehr (#496). Fertig ist der
+  /// Ablauf, wenn ein Ergebnis dasteht – die Spur mit ihren
+  /// Versatzknöpfen oder eine Meldung in der Fehlerfarbe.
   Future<void> waehlen(WidgetTester tester) async {
+    final fehlerfarbe = Theme.of(
+      tester.element(find.byType(GpxVerortungScreen)),
+    ).colorScheme.error;
+    bool ergebnisDa() =>
+        find.byIcon(Icons.add).evaluate().isNotEmpty ||
+        find
+            .byWidgetPredicate(
+              (w) => w is Text && w.style?.color == fehlerfarbe,
+            )
+            .evaluate()
+            .isNotEmpty;
     await tester.tap(find.text('GPX-Datei wählen …'));
     await tester.pump();
-    for (var runde = 0; runde < 6; runde++) {
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 50)),
-      );
-      await tester.pump(const Duration(milliseconds: 50));
-    }
+    expect(
+      await warteAufEchteArbeit(tester, ergebnisDa),
+      isTrue,
+      reason: 'die GPX-Datei wurde nicht zu Ende gelesen',
+    );
   }
 
   testWidgets('der Zeitversatz wird vorgeschlagen, nicht erfragt', (

@@ -167,8 +167,12 @@ void main() {
         );
     expect(await inhalt(await abruf('g', 'ansicht')), original);
 
-    // Der Nachlauf nach dem Start legt das Ansichtsbild daneben.
-    await bereich.auswertung.jetzt();
+    // Der Nachlauf nach dem Start legt das Ansichtsbild daneben – in einem
+    // Durchgang, der erst nach dem Eintrag beginnt; der vom Öffnen kann
+    // schon an der Aufnahme vorbei sein (#496).
+    final auswertung = bereich.auswertung;
+    if (auswertung.laeuft) await auswertung.jetzt();
+    await auswertung.jetzt();
     final a = (await b.db.assetById('g'))!;
     expect(a.previewRelativePath, 'previews/g-ansicht.jpg');
     expect(await b.db.aufgabeFertigAm(nachlaufAnsichtsbilder), isNotNull);

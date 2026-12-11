@@ -26,17 +26,21 @@ import 'package:flutter_test/flutter_test.dart';
 /// fehlschlagen würde.
 ///
 /// Gibt zurück, ob [fertig] innerhalb von [hoechstens] eingetreten ist.
+/// [takt] lässt die gestellte Uhr mit jedem Bild weiterlaufen – für
+/// Bildschirme, die Menüs und Bedienfelder animiert einblenden und ohne
+/// Zeit nie fertig würden (#496).
 Future<bool> warteAufEchteArbeit(
   WidgetTester tester,
   bool Function() fertig, {
   Duration schritt = const Duration(milliseconds: 10),
   Duration hoechstens = const Duration(seconds: 60),
+  Duration takt = Duration.zero,
 }) async {
   final uhr = Stopwatch()..start();
   while (!fertig()) {
     if (uhr.elapsed > hoechstens) return false;
     await tester.runAsync(() => Future<void>.delayed(schritt));
-    await tester.pump();
+    await tester.pump(takt);
   }
   return true;
 }

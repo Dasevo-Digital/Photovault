@@ -18,6 +18,8 @@ import 'package:kern/services/modell_halter.dart';
 import 'package:kern/services/storage_paths.dart';
 import 'package:photo_vault/theme/app_theme.dart';
 
+import 'hilfen/echte_arbeit.dart';
+
 /// **Die Maskenwerkzeuge nahmen keine Geste an.**
 ///
 /// Im Bericht standen vier Punkte nebeneinander - Pinsel/Rechteck,
@@ -125,17 +127,37 @@ void main() {
     }
   }
 
-  /// Taktet, bis [ziel] da ist – höchstens rund 15 s, mit echten Pausen
-  /// dazwischen. In der CI kam das Werkzeugmenü unter Last später als nach
-  /// festen Takten, und der Chip fehlte beim Tippen.
-  Future<void> taktebis(WidgetTester tester, Finder ziel) async {
-    for (var i = 0; i < 300 && ziel.evaluate().isEmpty; i++) {
-      await tester.pump(const Duration(milliseconds: 25));
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 25)),
-      );
-    }
+  /// Taktet mit echten Pausen, bis [fertig] zutrifft – statt einer festen
+  /// Zahl Runden, die unter Last nicht reicht: In der CI kam das
+  /// Werkzeugmenü später als nach festen Takten, und der Chip fehlte beim
+  /// Tippen; in der vollen Reihe fehlten Farbwahl, Einbettung und Maske
+  /// (#496). Die Uhr läuft dabei mit, weil Menü und Bedienfelder animiert
+  /// einblenden.
+  Future<void> taktebis(
+    WidgetTester tester,
+    bool Function() fertig, [
+    String worauf = 'die Bedingung',
+  ]) async {
+    final da = await warteAufEchteArbeit(
+      tester,
+      fertig,
+      schritt: const Duration(milliseconds: 25),
+      takt: const Duration(milliseconds: 25),
+    );
+    expect(da, isTrue, reason: 'nicht eingetreten: $worauf');
   }
+
+  /// Taktet, bis [ziel] im Bild ist.
+  Future<void> taktebisDa(WidgetTester tester, Finder ziel) =>
+      taktebis(tester, () => ziel.evaluate().isNotEmpty, '$ziel');
+
+  /// Taktet, bis kein Ladering mehr dreht: Vorschau, Einbettung und Maske
+  /// sind dann gerechnet.
+  Future<void> taktebisRuhe(WidgetTester tester) => taktebis(
+    tester,
+    () => find.byType(CircularProgressIndicator).evaluate().isEmpty,
+    'kein Ladering mehr',
+  );
 
   /// Hochformatige Flaeche, querformatiges Bild - so stand es auf dem
   /// Schreibtisch, und genau so faellt die Fehlrechnung am staerksten aus.
@@ -165,11 +187,8 @@ void main() {
           ),
         ),
       );
-      for (var i = 0; i < 20; i++) {
-        await tester.pump(const Duration(milliseconds: 25));
-        await Future<void>.delayed(const Duration(milliseconds: 5));
-      }
     });
+    await taktebisRuhe(tester);
     await takte(tester);
   }
 
@@ -198,7 +217,7 @@ void main() {
   Future<void> werkzeug(WidgetTester tester, String name) async {
     await tester.tap(find.byIcon(Icons.auto_fix_high_outlined));
     final chip = find.widgetWithText(ChoiceChip, name);
-    await taktebis(tester, chip);
+    await taktebisDa(tester, chip);
     await tester.tap(chip);
     await takte(tester, 10);
   }
@@ -266,19 +285,13 @@ void main() {
       // Der Farbwaehler dekodiert die Vorschau in einem eigenen
       // Isolat - das laeuft nur unter `runAsync` zu Ende.
       final ziel = tester.getCenter(derEditor());
-      await tester.runAsync(() async {
-        await tester.tapAt(ziel);
-        for (var i = 0; i < 20; i++) {
-          await tester.pump(const Duration(milliseconds: 25));
-          await Future<void>.delayed(const Duration(milliseconds: 10));
-        }
-      });
-      await takte(tester, 15);
-      expect(
-        fertigBedienbar(tester),
-        isTrue,
-        reason: 'der Tipp hat keine Farbauswahl erzeugt',
+      await tester.tapAt(ziel);
+      await taktebis(
+        tester,
+        () => fertigBedienbar(tester),
+        'der Tipp hat eine Farbauswahl erzeugt',
       );
+      expect(fertigBedienbar(tester), isTrue);
       await abbauen(tester);
     });
 
@@ -314,14 +327,12 @@ void main() {
       await tester.pump();
       expect(pipette(), findsOneWidget);
       final ziel = tester.getCenter(pipette());
-      await tester.runAsync(() async {
-        await tester.tapAt(ziel);
-        for (var i = 0; i < 20; i++) {
-          await tester.pump(const Duration(milliseconds: 25));
-          await Future<void>.delayed(const Duration(milliseconds: 10));
-        }
-      });
-      await takte(tester, 15);
+      await tester.tapAt(ziel);
+      await taktebis(
+        tester,
+        () => !automatik(tester) && pipette().evaluate().isEmpty,
+        'der Graupunkt ist übernommen',
+      );
       expect(automatik(tester), isFalse);
       // Das Foto ist bläulich, also muss der Regler unter 6500 K stehen.
       expect(find.text('6500'), findsNothing);
@@ -360,12 +371,7 @@ void main() {
     await tester.tap(fertig);
     await tester.tap(fertig);
     // Das Rasterisieren läuft in einem eigenen Isolat.
-    await tester.runAsync(() async {
-      for (var i = 0; i < 40; i++) {
-        await tester.pump(const Duration(milliseconds: 25));
-        await Future<void>.delayed(const Duration(milliseconds: 20));
-      }
-    });
+    await taktebisDa(tester, find.text('Maske 1'));
     await takte(tester, 10);
     expect(find.text('Maske 1'), findsOneWidget);
     await abbauen(tester);
@@ -387,18 +393,18 @@ void main() {
     );
     await zeige(tester, segmentation: halter);
     await tester.tap(find.byIcon(Icons.auto_fix_high_outlined));
-    await takte(tester, 10);
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Pinsel'));
-    await takte(tester, 5);
-    await tester.tap(find.widgetWithText(ChoiceChip, 'KI'));
+    final pinsel = find.widgetWithText(ChoiceChip, 'Pinsel');
+    await taktebisDa(tester, pinsel);
+    await tester.tap(pinsel);
+    final ki = find.widgetWithText(ChoiceChip, 'KI');
+    await taktebisDa(tester, ki);
+    await tester.tap(ki);
     await takte(tester, 5);
     dienst.tor.complete();
-    await tester.runAsync(() async {
-      for (var i = 0; i < 40; i++) {
-        await tester.pump(const Duration(milliseconds: 25));
-        await Future<void>.delayed(const Duration(milliseconds: 20));
-      }
-    });
+    // Erst mit fertiger Einbettung hält der Bildschirm die Leihe und gibt
+    // sie beim Schliessen zurück; vorher täte das erst das `finally` der
+    // Rechnung, irgendwann nach dem Schliessen.
+    await taktebisRuhe(tester);
     await abbauen(tester);
     expect(halter.nutzer, 0, reason: 'offene Leihen nach dem Schliessen');
   });
@@ -421,21 +427,26 @@ void main() {
       if (!original.existsSync()) original.writeAsBytesSync(inhalt);
     };
     await werkzeug(tester, 'Helligkeit');
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Pinsel'));
+    final pinsel = find.widgetWithText(ChoiceChip, 'Pinsel');
+    await taktebisDa(tester, pinsel);
+    await tester.tap(pinsel);
+    final helligkeit = find.widgetWithText(ChoiceChip, 'Helligkeit');
+    await taktebisDa(tester, helligkeit);
+    await tester.tap(helligkeit);
     await takte(tester, 5);
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Helligkeit'));
-    await takte(tester, 5);
-    await tester.runAsync(() async {
-      for (var i = 0; i < 10; i++) {
-        await tester.pump(const Duration(milliseconds: 25));
-        await Future<void>.delayed(const Duration(milliseconds: 20));
-      }
-      tor.complete();
-      for (var i = 0; i < 30; i++) {
-        await tester.pump(const Duration(milliseconds: 25));
-        await Future<void>.delayed(const Duration(milliseconds: 20));
-      }
-    });
+    tor.complete();
+    // Geholt ist das Foto, wenn die Helligkeitsfläche über dem Bild liegt:
+    // das zweite Bild im Editor.
+    await taktebis(
+      tester,
+      () =>
+          find
+              .descendant(of: derEditor(), matching: find.byType(Image))
+              .evaluate()
+              .length >=
+          2,
+      'die Helligkeitsfläche liegt über dem Bild',
+    );
     expect(geholt, 1);
     await abbauen(tester);
   });
