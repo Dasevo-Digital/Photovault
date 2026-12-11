@@ -27,6 +27,21 @@ def befehl(args):
                           env={**os.environ, 'LC_ALL': 'C'})
 
 
+def fehlergrund(stderr):
+    """Der Grund aus der Fernausgabe, als Anhang an „… fehlgeschlagen“.
+
+    Das Fernmodul (Linux wie Windows) schreibt ihn als ``PV_ERROR``-Zeile auf
+    stderr; fehlt sie, zählt die erste nicht leere Zeile, etwa von ssh oder
+    scp selbst. Bis 3.83.0 blieb er verschluckt: „linux: vorpruefen
+    fehlgeschlagen.“ hiess erst nach Handarbeit am Rechner „Die installierte
+    App muss zuerst geordnet beendet werden.“ (#589).
+    """
+    zeilen = [z.strip() for z in (stderr or '').splitlines() if z.strip()]
+    gruende = [z[len('PV_ERROR '):] for z in zeilen if z.startswith('PV_ERROR ')]
+    grund = (gruende[-1] if gruende else zeilen[0] if zeilen else '')[:300]
+    return ': ' + grund if grund else '.'
+
+
 def sha256(datei):
     h = hashlib.sha256()
     with Path(datei).open('rb') as f:
@@ -293,7 +308,7 @@ class FernInstallation(Installationsablauf):
                 datei.write_text(json.dumps(self.zustand, ensure_ascii=False), encoding='utf-8')
                 r = self.runner(['scp', '-q', str(datei), self.host + ':' + self.plan_datei])
                 if r.returncode != 0:
-                    raise Installationsfehler('Der Installationsplan konnte nicht übertragen werden.')
+                    raise Installationsfehler('Der Installationsplan konnte nicht übertragen werden' + fehlergrund(r.stderr))
             code = '& (Join-Path $env:USERPROFILE \'' + self.skript + "') -Phase '" + phase + "' -PlanDatei (Join-Path $env:USERPROFILE '" + self.plan_datei + "')"
             command = 'powershell -NoProfile -ExecutionPolicy Bypass -EncodedCommand ' + base64.b64encode(code.encode('utf-16le')).decode()
         else:
@@ -301,7 +316,7 @@ class FernInstallation(Installationsablauf):
             command = 'python3 ' + self.skript + ' --phase ' + phase + ' --plan ' + plan
         r = self.runner(['ssh', '-o', 'BatchMode=yes', self.host, command])
         if r.returncode != 0:
-            raise Installationsfehler(self.plattform + ': ' + phase + ' fehlgeschlagen.')
+            raise Installationsfehler(self.plattform + ': ' + phase + ' fehlgeschlagen' + fehlergrund(r.stderr))
         zeilen = [s[len('PV_RESULT '):] for s in r.stdout.splitlines() if s.startswith('PV_RESULT ')]
         if not zeilen:
             raise Installationsfehler('Der Installationsnachweis fehlt.')
@@ -311,7 +326,7 @@ class FernInstallation(Installationsablauf):
         quelle = Path(__file__).parent / 'installieren/windows.ps1' if self.plattform == 'windows' else Path(__file__)
         r = self.runner(['scp', '-q', str(quelle), self.host + ':' + self.skript])
         if r.returncode != 0:
-            raise Installationsfehler('Das Installationsmodul konnte nicht übertragen werden.')
+            raise Installationsfehler('Das Installationsmodul konnte nicht übertragen werden' + fehlergrund(r.stderr))
         try:
             self._phase('vorpruefen')
         except BaseException:
@@ -326,7 +341,7 @@ class FernInstallation(Installationsablauf):
             command = 'rm -- ' + self.skript
         r = self.runner(['ssh', '-o', 'BatchMode=yes', self.host, command])
         if r.returncode != 0:
-            raise Installationsfehler('Das temporaere Installationsmodul konnte nicht entfernt werden.')
+            raise Installationsfehler('Das temporaere Installationsmodul konnte nicht entfernt werden' + fehlergrund(r.stderr))
 
     def vorbereiten(self): self._phase('vorbereiten')
     def tauschen(self): self._phase('tauschen')

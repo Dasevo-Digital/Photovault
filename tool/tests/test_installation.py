@@ -13,11 +13,11 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from installation import FernInstallation, Installationsfehler, LinuxInstallation, MacInstallation
+from installation import FernInstallation, Installationsfehler, LinuxInstallation, MacInstallation, fehlergrund
 
 
-def antwort(args, code=0, text=''):
-    return subprocess.CompletedProcess(args, code, text, '')
+def antwort(args, code=0, text='', fehler=''):
+    return subprocess.CompletedProcess(args, code, text, fehler)
 
 
 def manifest(datei):
@@ -26,8 +26,8 @@ def manifest(datei):
 
 
 class Fernlaeufer:
-    def __init__(self, fehler=None):
-        self.fehler, self.phasen = set(fehler or []), []
+    def __init__(self, fehler=None, grund=''):
+        self.fehler, self.phasen, self.grund = set(fehler or []), [], grund
 
     def __call__(self, args):
         if args[0] == 'scp':
@@ -41,7 +41,7 @@ class Fernlaeufer:
         phase = phase[1]
         self.phasen.append(phase)
         if phase in self.fehler:
-            return antwort(args, 1)
+            return antwort(args, 1, fehler=self.grund)
         return antwort(args, text='PV_RESULT {}')
 
 
@@ -89,6 +89,29 @@ class Phasenvertrag(unittest.TestCase):
             with self.assertRaises(Installationsfehler):
                 FernInstallation(platform, 'testziel', '3.49.4', runner=runner).ausfuehren()
             self.assertNotIn('aufraeumen', runner.phasen)
+
+    def test_grund_der_fernvorpruefung_steht_in_der_meldung(self):
+        # #589: Bis 3.83.0 hiess es nur „vorpruefen fehlgeschlagen.“; warum,
+        # stand als PV_ERROR-Zeile auf stderr des Fernmoduls und verschwand.
+        grund = 'PV_ERROR Die installierte App muss zuerst geordnet beendet werden.\n'
+        for platform in ['linux', 'windows']:
+            with self.subTest(platform=platform):
+                runner = Fernlaeufer(['vorpruefen'], grund=grund)
+                with self.assertRaises(Installationsfehler) as f:
+                    FernInstallation(platform, 'testziel', '3.49.4', runner=runner).ausfuehren()
+                self.assertEqual(str(f.exception), platform + ': vorpruefen fehlgeschlagen: '
+                                 'Die installierte App muss zuerst geordnet beendet werden.')
+
+    def test_fehlergrund_nimmt_die_pv_error_zeile_sonst_die_erste(self):
+        self.assertEqual(fehlergrund(''), '.')
+        self.assertEqual(fehlergrund('\n  \n'), '.')
+        self.assertEqual(fehlergrund('ssh: connect to host testziel port 22: Connection refused\n'),
+                         ': ssh: connect to host testziel port 22: Connection refused')
+        # Die PV_ERROR-Zeile gewinnt, auch wenn vorher Warnungen stehen; die
+        # letzte zählt, falls das Modul mehrere schreibt.
+        self.assertEqual(fehlergrund('Warning: Permanently added testziel\nPV_ERROR erster\nPV_ERROR zweiter\n'),
+                         ': zweiter')
+        self.assertEqual(len(fehlergrund('PV_ERROR ' + 'x' * 1000)), len(': ') + 300)
 
     def test_erfolg_benoetigt_eine_nachpruefung(self):
         for platform in ['linux', 'windows']:
