@@ -89,11 +89,14 @@ class Farbsymbol extends StatelessWidget {
   /// Der gewählte Bereich oder ein Knopf, der immer leuchten soll.
   final bool aktiv;
 
-  /// Das Symbol misst gut die Hälfte der Kachel, aber immer eine gerade
-  /// Zahl ganzer Punkte (36 → 20, 32 → 18, 40 → 22): So sitzt es mittig
-  /// auf ganzen Punkten. Auf halben Punkten verschwimmt die Zeichnung,
-  /// vor allem ohne Retina-Schirm.
-  double get symbolgroesse => (groesse * 0.55 / 2).round() * 2.0;
+  /// Das Symbol steht in der Zeichengrösse der Symbolschrift, 24 Punkte:
+  /// Ihre Glyphen sind auf ein Raster von 24 Einheiten gezeichnet, und nur
+  /// in dieser Grösse fallen die Striche auf ganze Punkte. Verkleinert
+  /// (36 → 20, 40 → 22) lagen sie dazwischen und verschwammen, auch auf
+  /// dem Retina-Schirm. Kacheln unter 32 Punkten bekommen drei Viertel
+  /// ihrer Grösse, auf gerade Punkte gerundet.
+  double get symbolgroesse =>
+      groesse >= 32 ? 24 : (groesse * 0.75 / 2).round() * 2.0;
 
   @override
   Widget build(BuildContext context) {
@@ -106,6 +109,11 @@ class Farbsymbol extends StatelessWidget {
         .toColor();
     final tiefe = ton
         .withLightness((ton.lightness - 0.12).clamp(0.0, 1.0))
+        .toColor();
+    // Das Licht auf dem Symbol selbst: zurückhaltender als auf der Scheibe,
+    // damit der Strich oben seinen Kontrast behält.
+    final symbolLicht = ton
+        .withLightness((ton.lightness + 0.12).clamp(0.0, 1.0))
         .toColor();
 
     // Die Scheibe: nie ganz deckend. Aktiv dicht genug, dass das weisse
@@ -240,7 +248,7 @@ class Farbsymbol extends StatelessWidget {
                 groesse: symbolgroesse,
                 farben: aktiv
                     ? [Colors.white, Colors.white, licht]
-                    : [licht, farbe, tiefe],
+                    : [symbolLicht, farbe, tiefe],
                 schatten: aktiv ? 0.45 : 0.3,
               ),
             ),

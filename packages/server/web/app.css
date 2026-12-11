@@ -53,8 +53,12 @@ input { font: inherit; }
    Weichzeichner) hebt es ab. Kein weicher Schatten und kein Saum um
    Bruchteile eines Punkts versetzt: Beides legt sich als Halo um die
    Striche, und das Symbol wirkt unscharf – erst recht ohne Retina-Schirm.
-   Die Symbolmasse sind gerade Zahlen, damit die Kopie und das Symbol auf
-   ganzen Punkten mittig sitzen. Am gewählten Eintrag (a.aktiv) wird die Scheibe dicht
+   Das Symbol steht in seiner Zeichengrösse: Der Symbolsatz ist auf ein
+   Raster von 24 Einheiten gezeichnet (viewBox 0 0 24 24, Strichstärke 2),
+   und nur bei 24 px fallen seine Striche auf ganze Pixel. Verkleinert auf
+   18 bis 22 px lagen sie dazwischen und verschwammen, auch mit Retina. Die
+   Kopie ist blass (20 %), damit sie dem Strich oben keinen Kontrast nimmt.
+   Am gewählten Eintrag (a.aktiv) wird die Scheibe dicht
    und hell, das Symbol weiss, und rundum leuchtet die Farbe nach. Die
    Hauptbereiche bekommen als --farbe den Akzent. */
 :root { --kante: rgba(255,255,255,.6); --glanz: rgba(255,255,255,.5); --auflage: rgba(0,0,0,.14); --tiefe: rgba(0,0,0,.12); --kachel-ton: 16%; --kachel-ton-ende: 8%; --scheibe: 72%; --nachleuchten: 45%; }
@@ -63,12 +67,12 @@ input { font: inherit; }
 }
 .farbsymbol { position: relative; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; flex: none; width: 32px; height: 32px; border-radius: 10px; color: var(--farbe); background: linear-gradient(135deg, color-mix(in srgb, var(--farbe) var(--kachel-ton), transparent), color-mix(in srgb, var(--farbe) var(--kachel-ton-ende), transparent)); box-shadow: inset 0 1px 0 var(--kante), inset 0 -2px 3px var(--tiefe), 0 2px 4px var(--auflage), 0 2px 10px color-mix(in srgb, var(--farbe) 14%, transparent); }
 .farbsymbol::before { content: ''; position: absolute; inset: 1px 1.5px 50%; border-radius: 8px 8px 50% 50% / 8px 8px 7px 7px; background: linear-gradient(var(--glanz), transparent); }
-.farbsymbol .symbol { position: relative; width: 18px; height: 18px; stroke-width: 2; filter: drop-shadow(0 1px 0 rgba(0,0,0,.28)); }
-.farbsymbol .glanz { position: absolute; inset: 0; margin: auto; color: #fff; opacity: .4; filter: none; -webkit-mask-image: linear-gradient(#000 15%, transparent 75%); mask-image: linear-gradient(#000 15%, transparent 75%); }
+.farbsymbol .symbol { position: relative; width: 24px; height: 24px; stroke-width: 2; filter: drop-shadow(0 1px 0 rgba(0,0,0,.28)); }
+.farbsymbol .glanz { position: absolute; inset: 0; margin: auto; color: #fff; opacity: .2; filter: none; -webkit-mask-image: linear-gradient(#000 15%, transparent 75%); mask-image: linear-gradient(#000 15%, transparent 75%); }
 .aktiv .farbsymbol { color: #fff; background: linear-gradient(135deg, color-mix(in srgb, color-mix(in srgb, var(--farbe) 70%, #fff) var(--scheibe), transparent), color-mix(in srgb, var(--farbe) var(--scheibe), transparent) 50%, color-mix(in srgb, color-mix(in srgb, var(--farbe) 80%, #000) var(--scheibe), transparent)); box-shadow: inset 0 1px 0 rgba(255,255,255,.7), inset 0 -2px 3px rgba(0,0,0,.18), 0 2px 4px var(--auflage), 0 4px 18px color-mix(in srgb, var(--farbe) var(--nachleuchten), transparent); }
 .aktiv .farbsymbol::before { background: linear-gradient(rgba(255,255,255,.45), transparent); }
 .aktiv .farbsymbol .symbol { filter: drop-shadow(0 1px 0 rgba(0,0,0,.35)); }
-.aktiv .farbsymbol .glanz { opacity: .3; }
+.aktiv .farbsymbol .glanz { opacity: .15; }
 
 @media (min-width: 900px) {
   /* Ohne Pinnnadel belegt die Leiste nur die Symbolspalte; geöffnet legt
@@ -91,7 +95,6 @@ input { font: inherit; }
      auf einer Linie stehen. */
   .nav-haupt a, .nav-gruppe a { gap: 10px; padding: 3px 6px; }
   .nav-haupt .farbsymbol, .nav-gruppe .farbsymbol { width: 36px; height: 36px; border-radius: 11px; }
-  .nav-haupt .farbsymbol .symbol, .nav-gruppe .farbsymbol .symbol { width: 20px; height: 20px; }
   .nav-nadel .nav-symbol { display: inline-flex; justify-content: center; flex: none; width: 32px; color: var(--leise); }
   .nav-haupt a:hover, .nav-gruppe a:hover, .nav-nadel:hover { background: color-mix(in srgb, var(--text) 6%, transparent); }
   /* Ein Hauch der eigenen Farbe hinter der ganzen Zeile, damit an der
@@ -139,7 +142,6 @@ main#inhalt .bib-kopf h2 { margin: 0; font-size: 1.05em; font-weight: 650; }
 .bib-kacheln .bib-eintrag { display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 16px; background: var(--karte); border: 1px solid var(--rand); color: var(--text); text-decoration: none; font-weight: 600; transition: transform .12s, box-shadow .12s; }
 .bib-kacheln .bib-eintrag:hover { transform: translateY(-1px); box-shadow: 0 4px 14px rgba(0,0,0,.08); }
 .bib-kacheln .farbsymbol { width: 40px; height: 40px; border-radius: 12px; }
-.bib-kacheln .farbsymbol .symbol { width: 22px; height: 22px; }
 .bib-liste { background: var(--karte); border: 1px solid var(--rand); border-radius: 16px; overflow: hidden; }
 .bib-liste .bib-eintrag { display: flex; align-items: center; gap: 12px; padding: 10px 14px; color: var(--text); text-decoration: none; font-weight: 560; }
 .bib-liste .bib-eintrag + .bib-eintrag { border-top: 1px solid var(--rand); }
