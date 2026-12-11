@@ -75,6 +75,12 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="3.83.0" date="2026-12-11">
+      <description>
+        <p>The icons on the menu tiles are sharp again. The soft shadow and the light rim, offset by fractions of a pixel, had blurred the strokes in the desktop app, the mobile app and the web interface; the icons now cast a hard one-pixel shadow and sit on whole pixels.</p>
+        <p>Library format 105 and server format 16 are unchanged; apps and server of 3.81 to 3.83 work together.</p>
+      </description>
+    </release>
     <release version="3.82.0" date="2026-12-10">
       <description>
         <p>The menu tiles in the sidebar, in the bottom bar and in the command palette are now semi-transparent glass tiles with a slight curvature and a glow; the icons look embossed. The library page and the tab bar of the mobile app and the web interface use the same look.</p>
