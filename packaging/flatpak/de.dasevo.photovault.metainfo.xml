@@ -75,6 +75,12 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="3.84.0" date="2026-12-11">
+      <description>
+        <p>The icons on the menu tiles are now drawn at their native 24-pixel size instead of being scaled down to 18 to 22 pixels, so their strokes land on whole pixels in the desktop app, the mobile app and the web interface; the gloss on the icons is toned down to keep their contrast.</p>
+        <p>Library format 105 and server format 16 are unchanged; apps and server of 3.81 to 3.84 work together.</p>
+      </description>
+    </release>
     <release version="3.83.0" date="2026-12-11">
       <description>
         <p>The icons on the menu tiles are sharp again. The soft shadow and the light rim, offset by fractions of a pixel, had blurred the strokes in the desktop app, the mobile app and the web interface; the icons now cast a hard one-pixel shadow and sit on whole pixels.</p>
