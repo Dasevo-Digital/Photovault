@@ -45,6 +45,11 @@ if [ "$schon_geprueft" = 1 ]; then
 fi
 
 root=$(git rev-parse --show-toplevel)
+# Das Protokoll eines gescheiterten Schritts bleibt neben dem Repo liegen
+# (nie im Checkout, nie in /tmp, das macOS binnen Stunden leert).
+gitdir=$(git -C "$root" rev-parse --git-common-dir)
+case $gitdir in /*) ;; *) gitdir=$root/$gitdir ;; esac
+fehlerlog=$gitdir/pre-push-fehler.log
 # Each run logs to a file of its own: hooks of other repositories may run at
 # the same time and would otherwise write into the same log.
 log=$(mktemp "${TMPDIR:-/tmp}/photo_vault-pre-push.XXXXXX")
@@ -77,10 +82,33 @@ unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR \
   GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_PREFIX
 cd "$dir"
 
+# Die Blöcke gescheiterter Tests aus einem Protokoll von dart test, flutter
+# test oder unittest: ab der Zeile mit „[E]“ bzw. „FAIL:“/„ERROR:“ bis zur
+# nächsten Fortschrittszeile, höchstens 40 Zeilen je Block, dazu die
+# Zusammenfassung ab „Failing tests:“.
+fehlerauszug() {
+  awk '
+    /^[0-9][0-9]:[0-9][0-9] \+[0-9]+/ { block = 0 }
+    / \[E\]$/ || /^(FAIL|ERROR): / || /^Failing tests:/ { block = 1; n = 0 }
+    block && n < 40 { print; n++ }
+  ' "$1"
+}
+
+# Bei einem Fehlschlag den Fehlerblock zeigen und das ganze Protokoll
+# behalten. Die letzten 60 Zeilen reichten nicht: Die Server-Reihe schreibt
+# zu jedem Sicherungstest mehrere Zeilen, und der Grund eines gescheiterten
+# Tests war daraus längst verdrängt – dreimal in Folge (#496, #589, #592).
 step() {
   echo "pre-push: $*" >&2
   if ! "$@" >"$log" 2>&1; then
-    tail -n 60 "$log" >&2
+    auszug=$(fehlerauszug "$log")
+    if [ -n "$auszug" ]; then
+      printf '%s\n' "$auszug" >&2
+    else
+      tail -n 60 "$log" >&2
+    fi
+    cp "$log" "$fehlerlog"
+    echo "pre-push: vollständiges Protokoll: $fehlerlog" >&2
     echo "pre-push: failed: $* (push cancelled; skip with --no-verify)" >&2
     exit 1
   fi
