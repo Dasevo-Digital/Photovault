@@ -65,10 +65,10 @@ abstract final class Bibliothekssymbole {
 /// getöntes Glas auf dem Grund, oben eine Lichtkante und ein gewölbter
 /// Glanz, unten eine Spur Tiefe, darunter ein weicher Schatten. Das Symbol
 /// steht darauf wie ein Körper: ein Verlauf von Licht oben zur Farbe
-/// unten, ein heller Saum an der Oberkante und ein Schatten, den es auf
-/// die Scheibe wirft. Ohne [aktiv] bleibt das Glas zart getönt und das
-/// Symbol in der Farbe; [aktiv] macht die Scheibe dicht und hell, das
-/// Symbol weiss, und rundum leuchtet die Farbe nach.
+/// unten und ein harter Schatten, den es auf die Scheibe wirft. Ohne
+/// [aktiv] bleibt das Glas zart getönt und das Symbol in der Farbe;
+/// [aktiv] macht die Scheibe dicht und hell, das Symbol weiss, und rundum
+/// leuchtet die Farbe nach.
 ///
 /// Alle Masse hängen an [groesse], damit die Kachel in der Seitenleiste
 /// (36), in Listen (32–36) und auf der Bibliotheksseite (40) dieselbe
@@ -88,6 +88,12 @@ class Farbsymbol extends StatelessWidget {
 
   /// Der gewählte Bereich oder ein Knopf, der immer leuchten soll.
   final bool aktiv;
+
+  /// Das Symbol misst gut die Hälfte der Kachel, aber immer eine gerade
+  /// Zahl ganzer Punkte (36 → 20, 32 → 18, 40 → 22): So sitzt es mittig
+  /// auf ganzen Punkten. Auf halben Punkten verschwimmt die Zeichnung,
+  /// vor allem ohne Retina-Schirm.
+  double get symbolgroesse => (groesse * 0.55 / 2).round() * 2.0;
 
   @override
   Widget build(BuildContext context) {
@@ -231,11 +237,10 @@ class Farbsymbol extends StatelessWidget {
             Center(
               child: _Koerper(
                 icon: icon,
-                groesse: groesse * 0.55,
+                groesse: symbolgroesse,
                 farben: aktiv
                     ? [Colors.white, Colors.white, licht]
                     : [licht, farbe, tiefe],
-                saum: aktiv ? 0.8 : 0.55,
                 schatten: aktiv ? 0.45 : 0.3,
               ),
             ),
@@ -246,12 +251,15 @@ class Farbsymbol extends StatelessWidget {
   }
 }
 
-/// Das Symbol als Körper: unter ihm sein Schatten und ein heller Saum (eine
-/// weisse Kopie, einen Hauch nach oben gerückt, die an den Oberkanten
-/// hervorschaut), darüber das Symbol selbst mit einem Verlauf von oben nach
-/// unten.
+/// Das Symbol als Körper: unter ihm sein Schatten, darüber das Symbol selbst
+/// mit einem Verlauf von Licht oben zur Farbe unten.
 ///
-/// Schatten und Saum sind **kein** zweites [Icon], sondern das Zeichen der
+/// Der Schatten ist hart und um einen ganzen Punkt nach unten versetzt. Ein
+/// weicher Schatten dicht am Strich und ein heller Saum um Bruchteile eines
+/// Punkts verschoben legten sich als Halo um die Striche, und das Symbol
+/// wirkte unscharf – am Rechner ohne Retina-Schirm besonders.
+///
+/// Der Schatten ist **kein** zweites [Icon], sondern das Zeichen der
 /// Symbolschrift als Text mit Schatten: `find.byIcon` in den Tests soll
 /// je Kachel genau ein Symbol finden.
 class _Koerper extends StatelessWidget {
@@ -259,7 +267,6 @@ class _Koerper extends StatelessWidget {
     required this.icon,
     required this.groesse,
     required this.farben,
-    required this.saum,
     required this.schatten,
   });
 
@@ -268,7 +275,6 @@ class _Koerper extends StatelessWidget {
 
   /// Oben, Mitte, unten.
   final List<Color> farben;
-  final double saum;
   final double schatten;
 
   @override
@@ -297,12 +303,7 @@ class _Koerper extends StatelessWidget {
                   shadows: [
                     Shadow(
                       color: Colors.black.withValues(alpha: schatten),
-                      blurRadius: 2.5,
-                      offset: const Offset(0, 1.5),
-                    ),
-                    Shadow(
-                      color: Colors.white.withValues(alpha: saum),
-                      offset: const Offset(0, -0.8),
+                      offset: const Offset(0, 1),
                     ),
                   ],
                 ),
