@@ -25,20 +25,30 @@ class _HaengendePruefung extends Gastpruefung {
     : super(abschottung: Future.value(const Abschottung([], ohneNetz: false)));
   final offen = <Completer<({bool ok, Map<String, Object?> befund})>>[];
 
+  /// Nach [alleFertig] ist auch durch, wer erst dann zur Prüfung kommt: Die
+  /// Prüfung beginnt erst nach einem Plattenzugriff auf die ersten Bytes,
+  /// nicht schon mit der 202 – und unter Last kam der nach dem „alle
+  /// fertig“ des Prüfstands, worauf der Beitrag für immer hing (#496).
+  var _beendet = false;
+
+  static const _ende = (ok: false, befund: <String, Object?>{'grund': 'Ende'});
+
   @override
   Future<({bool ok, Map<String, Object?> befund})> pruefe(
     File ein,
     Directory ziel, {
     bool video = false,
   }) {
+    if (_beendet) return Future.value(_ende);
     final c = Completer<({bool ok, Map<String, Object?> befund})>();
     offen.add(c);
     return c.future;
   }
 
   void alleFertig() {
+    _beendet = true;
     for (final c in offen) {
-      if (!c.isCompleted) c.complete((ok: false, befund: {'grund': 'Ende'}));
+      if (!c.isCompleted) c.complete(_ende);
     }
   }
 }
@@ -149,6 +159,17 @@ void main() {
     return (await s.antwort).statusCode;
   }
 
+  /// Wartet mit echten Pausen, bis [fertig] zutrifft – höchstens 30 s.
+  Future<void> bis(bool Function() fertig, String worauf) async {
+    final uhr = Stopwatch()..start();
+    while (!fertig()) {
+      if (uhr.elapsed > const Duration(seconds: 30)) {
+        fail('nicht eingetreten: $worauf');
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+  }
+
   Future<bool> schonDa(Future<Response> antwort) async {
     var da = false;
     unawaited(antwort.then((_) => da = true));
@@ -216,7 +237,12 @@ void main() {
     expect(r.statusCode, 503);
     expect(jsonDecode(await r.readAsString()), containsPair('warten', 30));
     pruefung.alleFertig();
-    await Future<void>.delayed(const Duration(milliseconds: 50));
+    // Geprüft ist ein Beitrag erst, wenn seine Prüfung zurück ist – nicht
+    // nach einer festen Frist.
+    await bis(
+      () => konten.beitraege.inPruefung() == 0,
+      'keine Prüfung mehr offen',
+    );
     expect(await ganz(f, 'c'), 202);
   });
 
