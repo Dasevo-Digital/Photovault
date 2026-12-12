@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
 import 'package:uuid/uuid.dart';
 import '../db/database.dart' show Tagquelle;
+import '../berechne.dart';
 import 'backup_manifest.dart';
 import 'backup_modelle.dart';
 import 'pruefsumme.dart';
@@ -129,7 +130,9 @@ class BackupSchnappschussSpeicher {
     File ziel, {
     SecretKey? schluessel,
   }) async {
-    final text = const JsonEncoder.withIndent('  ').convert(manifest.alsJson());
+    // Bei 50 000 Fotos sind das zweistellige MB Text: abseits der
+    // Oberfläche (#596).
+    final text = await berechne(_manifestAlsText, manifest);
     // Über eine Zwischendatei: Ein Abbruch darf die Liste einer vorhandenen
     // Sicherung nicht beschädigen.
     final teil = File('${ziel.path}.pv-teil');
@@ -173,6 +176,12 @@ class BackupSchnappschussSpeicher {
       db.close();
     }
   }
+
+  /// [manifestAusDatei] in einem eigenen Isolat (#596): Es liest jede Zeile
+  /// der Aufnahmen samt Schlagwörtern und stand bis 3.84 sekundenlang auf
+  /// dem Faden der Oberfläche.
+  Future<BackupManifest> manifestAusDateiAbseits(File datei) =>
+      berechne(_manifestAusPfad, datei.path);
 
   BackupManifest manifestAusDatei(File datei) {
     final db = sqlite3.open(datei.path, mode: OpenMode.readOnly);
@@ -312,3 +321,9 @@ class BackupSchnappschussSpeicher {
     }
   }
 }
+
+String _manifestAlsText(BackupManifest manifest) =>
+    const JsonEncoder.withIndent('  ').convert(manifest.alsJson());
+
+BackupManifest _manifestAusPfad(String pfad) =>
+    BackupSchnappschussSpeicher().manifestAusDatei(File(pfad));

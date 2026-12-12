@@ -12979,6 +12979,12 @@ abstract class AppTexte {
   /// **'Es gibt noch keine verorteten Aufnahmen.'**
   String get einstVorladenKeineOrte;
 
+  /// No description provided for @einstVorladenBegrenzt.
+  ///
+  /// In de, this message translates to:
+  /// **'Die feinsten Stufen bleiben außen vor – es wären zu viele Kacheln für die gespendeten Kartenserver. Sie kommen beim Ansehen aus dem Netz.'**
+  String get einstVorladenBegrenzt;
+
   /// No description provided for @einstVorladenFrage.
   ///
   /// In de, this message translates to:

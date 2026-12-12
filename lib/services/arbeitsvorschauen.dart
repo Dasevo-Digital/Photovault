@@ -10,6 +10,7 @@ import 'package:path/path.dart' as p;
 
 import 'entwicklungsvarianten_dienst.dart';
 import 'native_image_converter.dart';
+import 'package:kern/services/pruefsumme.dart';
 
 typedef ArbeitsRenderer =
     Future<Uint8List?> Function(
@@ -135,8 +136,7 @@ class Arbeitsvorschauen {
       return;
     }
     final original = await paths.bereit(frisch.relativePath);
-    if ((await sha256.bind(original.openRead()).first).toString() !=
-        frisch.checksum) {
+    if ((await pruefsummeDerDatei(original.path)) != frisch.checksum) {
       throw const OfflineKonflikt(originalGeaendert: true);
     }
     final basis = await db.entwicklungsBasis(frisch.id);
@@ -178,11 +178,11 @@ class Arbeitsvorschauen {
             vorhandeneBytes + neuBytes + laenge > hoechstensBytes) {
           throw const FormatException('pv_arbeitsvorschau_umfang');
         }
-        final hash = (await sha256.bind(f.openRead()).first).toString();
+        final hash = await pruefsummeDerDatei(f.path);
         final dest = arbeitsPaths.absolute(pfad);
         await dest.parent.create(recursive: true);
         await f.copy(dest.path);
-        if ((await sha256.bind(dest.openRead()).first).toString() != hash) {
+        if ((await pruefsummeDerDatei(dest.path)) != hash) {
           throw const OfflineKonflikt();
         }
         dateien[pfad] = hash;
@@ -210,8 +210,7 @@ class Arbeitsvorschauen {
       await arbeitsDb.close();
       arbeitsDb = null;
       if (await db.entwicklungsBasis(frisch.id) != basis ||
-          (await sha256.bind(original.openRead()).first).toString() !=
-              frisch.checksum) {
+          (await pruefsummeDerDatei(original.path)) != frisch.checksum) {
         throw const OfflineKonflikt();
       }
       final j = {
@@ -279,8 +278,7 @@ class Arbeitsvorschauen {
       Directory(p.join(o.path, 'library')),
     );
     final basis = arbeitsPaths.absolute('originals/basis.jpg');
-    if ((await sha256.bind(basis.openRead()).first).toString() !=
-        s['vorschau']) {
+    if ((await pruefsummeDerDatei(basis.path)) != s['vorschau']) {
       throw const FormatException('pv_arbeitsvorschau_bild');
     }
     paths.offeneArbeitsvorschauen.add(id);
@@ -310,8 +308,7 @@ class Arbeitsvorschauen {
   Future<bool> _dateienGleich(Map<String, dynamic> s) async {
     for (final e in (s['dateien'] as Map).cast<String, String>().entries) {
       try {
-        if ((await sha256.bind((await paths.bereit(e.key)).openRead()).first)
-                .toString() !=
+        if ((await pruefsummeDerDatei((await paths.bereit(e.key)).path)) !=
             e.value) {
           return false;
         }
@@ -334,8 +331,7 @@ class Arbeitsvorschauen {
     }
     final original = await paths.bereit(a.relativePath);
     if (a.checksum != s['original'] ||
-        (await sha256.bind(original.openRead()).first).toString() !=
-            s['original']) {
+        (await pruefsummeDerDatei(original.path)) != s['original']) {
       throw const OfflineKonflikt(originalGeaendert: true);
     }
     final basis = s['basis'] as String;
@@ -369,8 +365,7 @@ class Arbeitsvorschauen {
           ),
       ], 4096);
       if (bytes == null) throw const FormatException('pv_arbeitsvorschau_bild');
-      if ((await sha256.bind(original.openRead()).first).toString() !=
-          s['original']) {
+      if ((await pruefsummeDerDatei(original.path)) != s['original']) {
         throw const OfflineKonflikt(originalGeaendert: true);
       }
       final dienst = EntwicklungsvariantenDienst(db, paths);

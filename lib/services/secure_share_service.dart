@@ -10,6 +10,7 @@ import 'package:kern/db/database.dart';
 import 'export_service.dart';
 import 'package:kern/services/import_service.dart';
 import 'vault_crypto.dart';
+import 'package:kern/services/pruefsumme.dart';
 
 /// Ein Paket wurde mit einer abgelaufenen Freigabefrist geöffnet.
 ///
@@ -132,7 +133,7 @@ class SecureShareService {
           'capturedAt': benannt.fileCreatedAt.toIso8601String(),
           // Die Fassung ohne Ort ist eine andere Datei als das Original.
           'checksum': source.ohneOrt
-              ? (await sha256.bind(source.datei.openRead()).first).toString()
+              ? (await pruefsummeDerDatei(source.datei.path))
               : asset.checksum,
         });
       }

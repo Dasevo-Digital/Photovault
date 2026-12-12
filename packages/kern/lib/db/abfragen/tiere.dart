@@ -114,7 +114,12 @@ extension TierAbfragen on AppDatabase {
   /// Dieselbe Auswahl wie bei den Gesichtern (siehe [assetsForFaceScan]):
   /// auswertbar, weder im Papierkorb noch gesperrt, ohne die Videohälfte
   /// eines Live Photos.
-  Future<List<Tiersuchkandidat>> aufnahmenFuerTiersuche() async {
+  ///
+  /// Mit [nur] bloss diese, soweit sie noch offen sind – für das seitenweise
+  /// Laden (#596, siehe [kennungenFuerTiersuche]).
+  Future<List<Tiersuchkandidat>> aufnahmenFuerTiersuche({
+    List<String>? nur,
+  }) async {
     final h = ergebnisherkunft;
     final zeilen =
         await (select(assets).join([
@@ -124,17 +129,13 @@ extension TierAbfragen on AppDatabase {
                 ),
               ])
               ..where(
-                _auswertbar(assets) &
-                    assets.isTrashed.equals(false) &
-                    assets.isLocked.equals(false) &
-                    _keineLivePhotoVideohaelfte(assets) &
-                    assets.id.isNotInQuery(
-                      selectOnly(h)
-                        ..addColumns([h.assetId])
-                        ..where(h.art.equals(tiereGesucht)),
-                    ),
+                _offenFuerTiersuche(h) &
+                    (nur == null ? const Constant(true) : assets.id.isIn(nur)),
               )
-              ..orderBy([OrderingTerm.desc(assets.fileCreatedAt)]))
+              ..orderBy([
+                OrderingTerm.desc(assets.fileCreatedAt),
+                OrderingTerm.desc(assets.id),
+              ]))
             .get();
     return [
       for (final z in zeilen)
@@ -147,6 +148,35 @@ extension TierAbfragen on AppDatabase {
         ),
     ];
   }
+
+  /// Nur die Kennungen der offenen Aufnahmen, jüngste zuerst (#596). Die
+  /// Tiersuche lädt danach Seite für Seite: Bis 3.84 kamen alle Kandidaten
+  /// samt ganzer Zeile und Bildeinbettung auf einmal – bei 50 000 Fotos
+  /// über 100 MB, bevor das erste Tier gesucht war.
+  Future<List<String>> kennungenFuerTiersuche() async {
+    final h = ergebnisherkunft;
+    final zeilen =
+        await (selectOnly(assets)
+              ..addColumns([assets.id])
+              ..where(_offenFuerTiersuche(h))
+              ..orderBy([
+                OrderingTerm.desc(assets.fileCreatedAt),
+                OrderingTerm.desc(assets.id),
+              ]))
+            .get();
+    return [for (final z in zeilen) z.read(assets.id)!];
+  }
+
+  Expression<bool> _offenFuerTiersuche($ErgebnisherkunftTable h) =>
+      _auswertbar(assets) &
+      assets.isTrashed.equals(false) &
+      assets.isLocked.equals(false) &
+      _keineLivePhotoVideohaelfte(assets) &
+      assets.id.isNotInQuery(
+        selectOnly(h)
+          ..addColumns([h.assetId])
+          ..where(h.art.equals(tiereGesucht)),
+      );
 
   /// Zählvariante von [aufnahmenFuerTiersuche].
   Future<int> offeneTiersuche() async {

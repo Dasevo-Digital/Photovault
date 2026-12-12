@@ -8433,6 +8433,10 @@ class AppTexteEn extends AppTexte {
   String get einstVorladenKeineOrte => 'There are no located photos yet.';
 
   @override
+  String get einstVorladenBegrenzt =>
+      'The finest zoom levels are left out – they would be too many tiles for the donated map servers. They load from the network when viewed.';
+
+  @override
   String einstVorladenFrage(int gebiete, int kacheln, int mb) {
     return '$gebiete areas, $kacheln tiles, about $mb MB. This takes a while and keeps running as long as settings stay open.';
   }

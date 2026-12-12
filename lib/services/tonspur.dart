@@ -21,7 +21,10 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 
+import 'package:kern/services/platform/desktop_image_tools.dart';
+
 import 'flugvideo.dart';
+import 'videobearbeiter.dart' show kodiergrenze;
 import 'platform/nativer_videoschreiber.dart';
 
 /// Einblenden am Anfang, Ausblenden am Ende.
@@ -107,7 +110,7 @@ Future<Videoergebnis> unterlegeMusik({
   if (werkzeug == null) {
     return (ausgang: Videoausgang.keinWerkzeug, meldung: null);
   }
-  final r = await Process.run(
+  final r = await DesktopImageTools.laufeBegrenzt(
     werkzeug,
     ffmpegTonargumente(
       video: video.path,
@@ -115,7 +118,9 @@ Future<Videoergebnis> unterlegeMusik({
       ziel: ziel.path,
       dauer: dauer,
     ),
+    grenze: kodiergrenze,
   );
+  if (r == null) return (ausgang: Videoausgang.fehler, meldung: null);
   if (r.exitCode != 0) {
     final zeilen = '${r.stderr}'.trim().split('\n');
     return (ausgang: Videoausgang.fehler, meldung: zeilen.last);

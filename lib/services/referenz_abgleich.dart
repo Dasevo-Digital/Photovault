@@ -1,10 +1,10 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:crypto/crypto.dart';
 import 'package:kern/db/database.dart';
 import 'package:kern/services/import_service.dart';
 import 'package:kern/services/original_referenzen.dart';
+import 'package:kern/services/pruefsumme.dart';
 import 'package:kern/services/referenz_katalog.dart';
 import 'package:kern/services/storage_paths.dart';
 import 'package:path/path.dart' as p;
@@ -16,14 +16,28 @@ import 'platform/speicherlaufwerk.dart';
 enum ReferenzAenderung { neu, geaendert, fehlt }
 
 class ReferenzPruefeintrag {
-  const ReferenzPruefeintrag(this.relativ, this.art, this.sha256);
+  const ReferenzPruefeintrag(
+    this.relativ,
+    this.art,
+    this.sha256, {
+    this.bytes,
+    this.geaendert,
+  });
   final String relativ;
   final ReferenzAenderung art;
   final String? sha256;
+
+  /// Grösse und Änderungszeit, als [sha256] gerechnet wurde (#596): Stimmen
+  /// sie beim Übernehmen noch, muss die Datei nicht ein weiteres Mal
+  /// gelesen werden. Pläne von vor 3.85 haben sie nicht.
+  final int? bytes;
+  final DateTime? geaendert;
   Map<String, Object?> json() => {
     'pfad': relativ,
     'art': art.name,
     'sha256': sha256,
+    'bytes': ?bytes,
+    'geaendert': ?geaendert?.toUtc().toIso8601String(),
   };
   factory ReferenzPruefeintrag.aus(Map j) {
     final pfad = j['pfad'] as String;
@@ -34,10 +48,14 @@ class ReferenzPruefeintrag {
     if (hash != null && !RegExp(r'^[a-f0-9]{64}$').hasMatch(hash)) {
       throw const FormatException('pv_referenz_abgleich_hash');
     }
+    final bytes = j['bytes'];
+    final geaendert = j['geaendert'];
     return ReferenzPruefeintrag(
       pfad,
       ReferenzAenderung.values.byName(j['art'] as String),
       hash,
+      bytes: bytes is int && bytes >= 0 ? bytes : null,
+      geaendert: geaendert is String ? DateTime.tryParse(geaendert) : null,
     );
   }
 }
@@ -249,21 +267,23 @@ class ReferenzAbgleich {
     }
   }
 
-  Future<String> _hash(File datei, bool Function()? abgebrochen) async =>
-      (await sha256
-              .bind(
-                datei
-                    .openRead()
-                    .map((teil) {
-                      if (_beendet || abgebrochen?.call() == true) {
-                        throw const ReferenzAbbruch();
-                      }
-                      return teil;
-                    })
-                    .timeout(const Duration(seconds: 30)),
-              )
-              .first)
-          .toString();
+  /// Die Prüfsumme in einem eigenen Isolat (#596) – bis 3.84 rechnete sie
+  /// auf dem Faden der Oberfläche. Die Grenze wächst mit der Grösse: Ein
+  /// Netzlaufwerk, das nicht mehr antwortet, hält den Abgleich nicht auf.
+  Future<String> _hash(File datei, bool Function()? abgebrochen) async {
+    if (_beendet || abgebrochen?.call() == true) {
+      throw const ReferenzAbbruch();
+    }
+    final groesse = await datei.length();
+    return pruefsummeDerDatei(
+      datei.path,
+    ).timeout(Duration(seconds: 30 + groesse ~/ (2 * 1024 * 1024)));
+  }
+
+  /// Gleiche Änderungszeit, auf die Millisekunde: Die gemerkte Zeit ging
+  /// über Text, das Dateisystem meldet sie mitunter feiner.
+  static bool _gleicheZeit(DateTime a, DateTime b) =>
+      a.millisecondsSinceEpoch == b.millisecondsSinceEpoch;
 
   Future<ReferenzPruefplan> pruefe(
     String ordner, {
@@ -328,8 +348,14 @@ class ReferenzAbgleich {
     bool ignorieren(String rel, bool ordner) =>
         muster.any((m) => m.hasMatch(rel) || ordner && m.hasMatch('$rel/'));
     final bekannt = <String, Set<String>>{};
+    // Grösse und Änderungszeit der katalogisierten Dateien (#596): Stimmen
+    // beide, ist die Datei dieselbe, und sie wird nicht gelesen. Bis 3.84
+    // las jede Prüfung den ganzen Ordner – bei einer Fotosammlung auf
+    // einem Netzlaufwerk jede Stunde Hunderte GB.
+    final stand = <String, List<OriginalReferenz>>{};
     for (final e in refs.dateien.values.where((e) => e.ordner == ordner)) {
       bekannt.putIfAbsent(e.relativ, () => {}).add(e.sha256);
+      stand.putIfAbsent(e.relativ, () => []).add(e);
     }
     final da = <String>{}, ergebnis = <ReferenzPruefeintrag>[];
     final stapel = <(Directory, int)>[(Directory(root), 0)];
@@ -358,6 +384,14 @@ class ReferenzAbgleich {
           }
           da.add(rel);
           final vorher = await e.stat();
+          if (stand[rel]?.any(
+                (r) =>
+                    r.bytes == vorher.size &&
+                    _gleicheZeit(r.geaendert, vorher.modified),
+              ) ==
+              true) {
+            continue;
+          }
           final hash = await _hash(e, abgebrochen);
           final nachher = await e.stat();
           if (vorher.size != nachher.size ||
@@ -373,6 +407,8 @@ class ReferenzAbgleich {
                   ? ReferenzAenderung.geaendert
                   : ReferenzAenderung.neu,
               hash,
+              bytes: nachher.size,
+              geaendert: nachher.modified,
             ),
           );
         }
@@ -398,6 +434,22 @@ class ReferenzAbgleich {
     plaene[ordner] = plan;
     await _speichern();
     return plan;
+  }
+
+  /// Ob [f] noch die Datei ist, die die Prüfung sah: nach Grösse und
+  /// Änderungszeit, sonst (ältere Pläne) nach der Prüfsumme. Die Aufnahme
+  /// in die Referenzen rechnet ohnehin noch einmal nach (#596).
+  Future<bool> _unveraendert(
+    File f,
+    ReferenzPruefeintrag e,
+    bool Function()? abgebrochen,
+  ) async {
+    final (bytes, zeit) = (e.bytes, e.geaendert);
+    if (bytes != null && zeit != null) {
+      final s = await f.stat();
+      return s.size == bytes && _gleicheZeit(s.modified, zeit);
+    }
+    return await _hash(f, abgebrochen) == e.sha256;
   }
 
   Future<int> uebernehmeNeue(
@@ -435,7 +487,7 @@ class ReferenzAbgleich {
       if (!p.isWithin(root, real) ||
           await FileSystemEntity.type(f.path, followLinks: false) !=
               FileSystemEntityType.file ||
-          await _hash(f, abgebrochen) != e.sha256) {
+          !await _unveraendert(f, e, abgebrochen)) {
         throw const FormatException('pv_referenz_geaendert');
       }
     }

@@ -151,17 +151,51 @@ class DesktopImageTools {
   static Future<ProcessResult?> _laufe(
     String werkzeug,
     List<String> argumente,
-  ) async {
-    final prozess = await Process.start(werkzeug, argumente);
-    final aus = prozess.stdout.transform(systemEncoding.decoder).join();
+  ) => laufeBegrenzt(werkzeug, argumente, grenze: wandlungsgrenze);
+
+  /// Wie lange ffprobe für eine Auskunft und ffmpeg für ein Standbild
+  /// höchstens brauchen dürfen (#596).
+  static Duration auskunftsgrenze = const Duration(seconds: 30);
+
+  /// Wie lange ffmpeg ein ganzes Video lesen darf – Ton für die
+  /// Spracherkennung, Bilder für die Live-Effekte, ein Schnitt ohne
+  /// Neukodierung (#596).
+  static Duration videogrenze = const Duration(minutes: 15);
+
+  /// [Process.run] mit einer [grenze] (#596): Läuft das Werkzeug länger,
+  /// wird es beendet, und es kommt `null` zurück. Bis 3.84 liefen ffmpeg
+  /// und ffprobe ohne – ein Video, an dem ffmpeg hing, hielt Import und
+  /// Auswertung für immer an. Mit [binaer] kommt stdout als Bytes.
+  static Future<ProcessResult?> laufeBegrenzt(
+    String werkzeug,
+    List<String> argumente, {
+    required Duration grenze,
+    String? arbeitsordner,
+    bool binaer = false,
+  }) async {
+    final prozess = await Process.start(
+      werkzeug,
+      argumente,
+      workingDirectory: arbeitsordner,
+    );
+    // stdin zu: ffmpeg wartet sonst womöglich auf eine Eingabe.
+    unawaited(prozess.stdin.close().then((_) {}, onError: (_) {}));
+    final Future<Object> aus = binaer
+        ? prozess.stdout
+              .fold<BytesBuilder>(
+                BytesBuilder(copy: false),
+                (b, teil) => b..add(teil),
+              )
+              .then((b) => b.takeBytes())
+        : prozess.stdout.transform(systemEncoding.decoder).join();
     final fehler = prozess.stderr.transform(systemEncoding.decoder).join();
     final int code;
     try {
-      code = await prozess.exitCode.timeout(wandlungsgrenze);
+      code = await prozess.exitCode.timeout(grenze);
     } on TimeoutException {
       prozess.kill(ProcessSignal.sigkill);
       protokoll(
-        '${p.basename(werkzeug)} nach ${wandlungsgrenze.inSeconds} s '
+        '${p.basename(werkzeug)} nach ${grenze.inSeconds} s '
         'abgebrochen: ${argumente.isEmpty ? '' : argumente.first}',
       );
       // Die Ströme enden mit dem Prozess; nicht auf sie warten.
@@ -863,7 +897,7 @@ class DesktopImageTools {
       // Eine Sekunde hinein statt bei 0: der allererste Frame ist bei
       // vielen Videos schwarz.
       Future<bool> greifeFrame(String position) async {
-        final r = await Process.run(werkzeug, [
+        final r = await laufeBegrenzt(werkzeug, grenze: auskunftsgrenze, [
           '-y',
           '-ss',
           position,
@@ -878,7 +912,7 @@ class DesktopImageTools {
           if (hoheQualitaet) ...['-q:v', '2'],
           ziel,
         ]);
-        return r.exitCode == 0 && await File(ziel).exists();
+        return r != null && r.exitCode == 0 && await File(ziel).exists();
       }
 
       if (anteil != null) {
@@ -917,25 +951,30 @@ class DesktopImageTools {
     final werkzeug = await aufruf('ffmpeg');
     if (werkzeug == null) return null;
     try {
-      final r = await Process.run(werkzeug, [
-        '-nostdin',
-        '-hide_banner',
-        '-loglevel',
-        'error',
-        '-i',
-        datei.path,
-        if (hoechstensSekunden > 0) ...['-t', '$hoechstensSekunden'],
-        // Nur der Ton, gemischt auf einen Kanal, umgerechnet auf 16 kHz.
-        '-vn',
-        '-ac',
-        '1',
-        '-ar',
-        '$whisperTonrate',
-        '-f',
-        's16le',
-        '-',
-      ], stdoutEncoding: null);
-      if (r.exitCode != 0) return null;
+      final r = await laufeBegrenzt(
+        werkzeug,
+        grenze: videogrenze,
+        binaer: true,
+        [
+          '-nostdin',
+          '-hide_banner',
+          '-loglevel',
+          'error',
+          '-i',
+          datei.path,
+          if (hoechstensSekunden > 0) ...['-t', '$hoechstensSekunden'],
+          // Nur der Ton, gemischt auf einen Kanal, umgerechnet auf 16 kHz.
+          '-vn',
+          '-ac',
+          '1',
+          '-ar',
+          '$whisperTonrate',
+          '-f',
+          's16le',
+          '-',
+        ],
+      );
+      if (r == null || r.exitCode != 0) return null;
       final bytes = r.stdout as List<int>;
       return bytes is Uint8List ? bytes : Uint8List.fromList(bytes);
     } catch (_) {
@@ -966,7 +1005,7 @@ class DesktopImageTools {
     Directory? temp;
     try {
       temp = await Directory.systemTemp.createTemp('pv_videobilder_');
-      final r = await Process.run(werkzeug, [
+      final r = await laufeBegrenzt(werkzeug, grenze: videogrenze, [
         '-nostdin',
         '-v',
         'error',
@@ -983,7 +1022,7 @@ class DesktopImageTools {
         '2',
         p.join(temp.path, 'b%04d.jpg'),
       ]);
-      if (r.exitCode != 0) return null;
+      if (r == null || r.exitCode != 0) return null;
       final dateien = temp.listSync().whereType<File>().where((d) {
         return d.path.endsWith('.jpg');
       }).toList()..sort((a, b) => a.path.compareTo(b.path));
@@ -1003,7 +1042,7 @@ class DesktopImageTools {
     final werkzeug = await aufruf('ffprobe');
     if (werkzeug == null) return null;
     try {
-      final r = await Process.run(werkzeug, [
+      final r = await laufeBegrenzt(werkzeug, grenze: auskunftsgrenze, [
         '-v',
         'error',
         '-show_entries',
@@ -1012,7 +1051,7 @@ class DesktopImageTools {
         'default=noprint_wrappers=1:nokey=1',
         datei.path,
       ]);
-      if (r.exitCode != 0) return null;
+      if (r == null || r.exitCode != 0) return null;
       final d = double.tryParse((r.stdout as String).trim());
       return (d != null && d > 0) ? d : null;
     } catch (_) {
@@ -1033,7 +1072,7 @@ class DesktopImageTools {
     if (werkzeug == null) return false;
     if (endSekunden <= startSekunden) return false;
     try {
-      final r = await Process.run(werkzeug, [
+      final r = await laufeBegrenzt(werkzeug, grenze: videogrenze, [
         '-y',
         '-ss',
         startSekunden.toStringAsFixed(3),
@@ -1045,7 +1084,7 @@ class DesktopImageTools {
         'copy',
         zielPfad,
       ]);
-      return r.exitCode == 0 && await File(zielPfad).exists();
+      return r != null && r.exitCode == 0 && await File(zielPfad).exists();
     } catch (_) {
       return false;
     }

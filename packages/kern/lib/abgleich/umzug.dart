@@ -1,11 +1,11 @@
 import 'dart:io';
 
-import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 
 import '../db/database.dart';
 import 'tus.dart';
 import 'verbindung.dart';
+import '../services/pruefsumme.dart';
 
 /// Wie weit der Umzug ist.
 class Umzugsstand {
@@ -88,7 +88,7 @@ class Umzug {
         fertige++;
         continue;
       }
-      final summe = (await sha256.bind(datei.openRead()).first).toString();
+      final summe = await pruefsummeDerDatei(datei.path);
       final kopf = await tus.lade(datei, 'api/v1/umzug/hochladen', {
         'pfad': rel,
         'sha256': summe,
@@ -112,7 +112,7 @@ class Umzug {
     try {
       final abzug = File(p.join(tmp.path, 'library.sqlite'));
       await db.customStatement('VACUUM INTO ?', [abzug.path]);
-      final summe = (await sha256.bind(abzug.openRead()).first).toString();
+      final summe = await pruefsummeDerDatei(abzug.path);
       final kopf = await tus.lade(abzug, 'api/v1/umzug/hochladen', {
         'pfad': 'library.sqlite',
         'art': 'datenbank',

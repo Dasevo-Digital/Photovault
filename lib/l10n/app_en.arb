@@ -3958,6 +3958,7 @@
   "einstVorladenTitel": "Preload map areas",
   "einstVorladenText": "Fetches the tiles for your own photo areas to disk – the map then needs no network there",
   "einstVorladenKeineOrte": "There are no located photos yet.",
+  "einstVorladenBegrenzt": "The finest zoom levels are left out – they would be too many tiles for the donated map servers. They load from the network when viewed.",
   "einstVorladenFrage": "{gebiete} areas, {kacheln} tiles, about {mb} MB. This takes a while and keeps running as long as settings stay open.",
   "@einstVorladenFrage": {
     "placeholders": {

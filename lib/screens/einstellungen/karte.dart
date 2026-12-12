@@ -285,10 +285,11 @@ Future<void> _karteScharfSetzen(Einstellungsstand stand, bool an) async {
 Future<void> _kartenVorladen(Einstellungsstand stand) async {
   final context = stand.kontext;
   final t = AppTexte.of(context);
-  final verortete = await stand.library.db.assetsWithLocation();
+  // Nur die Koordinaten (#596): assetsWithLocation las ganze Zeilen.
+  final verortete = await stand.library.db.orteKurz();
   if (!context.mounted) return;
   final gebiete = gebieteAus([
-    for (final a in verortete) (breite: a.latitude!, laenge: a.longitude!),
+    for (final a in verortete) (breite: a.breite, laenge: a.laenge),
   ]);
   if (gebiete.isEmpty) {
     melde.warnung(t.einstVorladenKeineOrte);
@@ -315,7 +316,12 @@ Future<void> _kartenVorladen(Einstellungsstand stand) async {
     _ => Kartenstil.dunkel,
   };
   if (!context.mounted) return;
-  final stufen = vorratStufen(stil, MediaQuery.devicePixelRatioOf(context));
+  final gewuenscht = vorratStufen(stil, MediaQuery.devicePixelRatioOf(context));
+  final stufen = (
+    von: gewuenscht.von,
+    bis: vorratBisBegrenzt(gebiete, von: gewuenscht.von, bis: gewuenscht.bis),
+  );
+  final begrenzt = stufen.bis < gewuenscht.bis;
   final kacheln = kachelListe(gebiete, von: stufen.von, bis: stufen.bis);
   final ja = await showDialog<bool>(
     context: context,
@@ -324,11 +330,14 @@ Future<void> _kartenVorladen(Einstellungsstand stand) async {
       // Zahl UND geschätzte Grösse: „29.039 Kacheln" sagt niemandem
       // etwas, „rund 850 MB" schon.
       content: Text(
-        t.einstVorladenFrage(
-          gebiete.length,
-          kacheln.length,
-          (kacheln.length * 30 / 1024).round(),
-        ),
+        [
+          t.einstVorladenFrage(
+            gebiete.length,
+            kacheln.length,
+            (kacheln.length * 30 / 1024).round(),
+          ),
+          if (begrenzt) t.einstVorladenBegrenzt,
+        ].join('\n\n'),
       ),
       actions: [
         TextButton(

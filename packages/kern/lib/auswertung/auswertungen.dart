@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -619,6 +620,13 @@ class Auswertungen {
     await db.uebernimmSichereVorschlaege([for (final f in offen) f.id]);
   }
 
+  /// Wie viele Aufnahmen die Tiersuche auf einmal lädt (#596).
+  static const tiersucheSeite = 200;
+
+  /// Wie lange die Tiersuche auf die Bildeinbettung eines Fotos wartet,
+  /// bevor sie es ohne Vorauswahl durchsucht (#596).
+  static const clipWartezeit = Duration(days: 3);
+
   /// Sucht auf den Fotos, die noch niemand nach Tieren durchsucht hat,
   /// nach Hunden, Katzen und Pferden (#542) und legt je Tier einen Fund
   /// an: Kasten, Ausschnitt, Einbettung. Benannt wird von Hand (siehe
@@ -634,9 +642,12 @@ class Auswertungen {
   /// **Benannte und beiseitegelegte Funde bleiben.** Wird ein Foto noch
   /// einmal durchsucht (neues Modell, zurückgeholte Sicherung), gehen nur
   /// die offenen Funde, und wo schon ein Fund steht, entsteht kein zweiter.
+  ///
+  /// **Seitenweise (#596):** zuerst nur die Kennungen, dann je
+  /// [tiersucheSeite] Aufnahmen mit Zeile und Einbettung.
   Stream<ImportProgress> backfillTiere() async* {
-    final kandidaten = await db.aufnahmenFuerTiersuche();
-    if (kandidaten.isEmpty) {
+    final kennungen = await db.kennungenFuerTiersuche();
+    if (kennungen.isEmpty) {
       yield ImportProgress(0, 0);
       return;
     }
@@ -665,29 +676,40 @@ class Auswertungen {
     try {
       var done = 0;
       var gefunden = 0;
-      yield ImportProgress(0, kandidaten.length);
-      for (final (:asset, :bildvektor) in kandidaten) {
+      yield ImportProgress(0, kennungen.length);
+      seiten:
+      for (var i = 0; i < kennungen.length; i += tiersucheSeite) {
         if (abgebrochen()) break;
-        try {
-          gefunden += await _tierkandidat(
-            asset,
-            bildvektor,
-            erkennung,
-            schranke: schranke,
-            clipDa: clipDa,
-          );
-        } catch (e) {
-          protokoll(
-            'Tiersuche fehlgeschlagen für ${asset.originalFileName}: $e',
+        final seite = kennungen.sublist(
+          i,
+          math.min(i + tiersucheSeite, kennungen.length),
+        );
+        final kandidaten = await db.aufnahmenFuerTiersuche(nur: seite);
+        // Inzwischen erledigt, gelöscht oder gesperrt: zählt als getan.
+        done += seite.length - kandidaten.length;
+        for (final (:asset, :bildvektor) in kandidaten) {
+          if (abgebrochen()) break seiten;
+          try {
+            gefunden += await _tierkandidat(
+              asset,
+              bildvektor,
+              erkennung,
+              schranke: schranke,
+              clipDa: clipDa,
+            );
+          } catch (e) {
+            protokoll(
+              'Tiersuche fehlgeschlagen für ${asset.originalFileName}: $e',
+            );
+          }
+          done++;
+          yield ImportProgress(
+            done,
+            kennungen.length,
+            currentFile: asset.originalFileName,
+            getan: gefunden,
           );
         }
-        done++;
-        yield ImportProgress(
-          done,
-          kandidaten.length,
-          currentFile: asset.originalFileName,
-          getan: gefunden,
-        );
       }
     } finally {
       tierHalter.zurueckgeben();
@@ -711,7 +733,14 @@ class Auswertungen {
         );
         return 0;
       }
-    } else if (clipDa && bildvektor == null) {
+    } else if (clipDa &&
+        bildvektor == null &&
+        DateTime.now().difference(asset.importedAt) < clipWartezeit) {
+      // Die Einbettung kommt wohl noch (am Server rechnet sie vielleicht
+      // gerade ein Rechner). Länger als [clipWartezeit] nicht (#596): Ein
+      // Foto, an dem CLIP scheitert, blieb sonst für immer offen und der
+      // Zähler der Tiersuche nie bei null. Dann sieht der Erkenner es eben
+      // ohne Vorauswahl.
       return 0;
     }
     final bild = await decodeAsset(asset);

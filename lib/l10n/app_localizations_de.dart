@@ -8477,6 +8477,10 @@ class AppTexteDe extends AppTexte {
       'Es gibt noch keine verorteten Aufnahmen.';
 
   @override
+  String get einstVorladenBegrenzt =>
+      'Die feinsten Stufen bleiben außen vor – es wären zu viele Kacheln für die gespendeten Kartenserver. Sie kommen beim Ansehen aus dem Netz.';
+
+  @override
   String einstVorladenFrage(int gebiete, int kacheln, int mb) {
     return '$gebiete Gebiete, $kacheln Kacheln, rund $mb MB. Das dauert eine Weile und läuft im Hintergrund weiter, solange die Einstellungen offen sind.';
   }

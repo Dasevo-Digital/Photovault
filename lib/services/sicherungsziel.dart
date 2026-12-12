@@ -44,7 +44,12 @@ abstract final class Sicherungsziel {
       ..[pfad] = token;
     final f = await _datei();
     await f.parent.create(recursive: true);
-    await f.writeAsString(jsonEncode(alle));
+    // Über eine Zwischendatei (#596): Bricht das Schreiben ab, bliebe sonst
+    // eine halbe Datei, [_merkmale] läse {} – und unter macOS ginge der
+    // Zugriff auf alle gemerkten Sicherungsziele verloren.
+    final teil = File('${f.path}.neu');
+    await teil.writeAsString(jsonEncode(alle), flush: true);
+    await teil.rename(f.path);
   }
 
   /// Öffnet den Zugriff auf [pfad] und gibt zurück, wohin geschrieben wird:

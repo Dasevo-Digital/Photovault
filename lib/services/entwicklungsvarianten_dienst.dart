@@ -9,6 +9,7 @@ import 'package:kern/db/database.dart';
 import 'package:kern/services/entwicklungsvariante.dart';
 import 'package:kern/services/storage_paths.dart';
 import 'package:uuid/uuid.dart';
+import 'package:kern/services/pruefsumme.dart';
 
 class EntwicklungsvariantenDienst {
   const EntwicklungsvariantenDienst(this.db, this.paths);
@@ -45,7 +46,7 @@ class EntwicklungsvariantenDienst {
       if (await f.length() > limit) {
         throw const FormatException('pv_variante_dateiumfang');
       }
-      final hash = (await sha256.bind(f.openRead()).first).toString();
+      final hash = await pruefsummeDerDatei(f.path);
       // Ein Tresorwechsel darf niemals die Datei einer anderen Aufnahme
       // verschlüsseln, auch wenn beide Masken oder Farbtabellen gleich sind.
       final eigentuemer = sha256
@@ -59,7 +60,7 @@ class EntwicklungsvariantenDienst {
         try {
           await ziel.parent.create(recursive: true);
           await f.copy(teil.path);
-          if ((await sha256.bind(teil.openRead()).first).toString() != hash) {
+          if ((await pruefsummeDerDatei(teil.path)) != hash) {
             throw const FormatException('pv_variante_datei_geaendert');
           }
           await teil.rename(ziel.path);
@@ -68,7 +69,7 @@ class EntwicklungsvariantenDienst {
           if (await teil.exists()) await teil.delete();
         }
       }
-      if ((await sha256.bind(ziel.openRead()).first).toString() != hash) {
+      if ((await pruefsummeDerDatei(ziel.path)) != hash) {
         throw const FormatException('pv_variante_datei_geaendert');
       }
       dateien[neu] = hash;
@@ -148,7 +149,7 @@ class EntwicklungsvariantenDienst {
     final stand = Entwicklungsstand.decode(variante.stateJson);
     for (final e in stand.dateien.entries) {
       final f = await paths.bereit(e.key);
-      if ((await sha256.bind(f.openRead()).first).toString() != e.value) {
+      if ((await pruefsummeDerDatei(f.path)) != e.value) {
         throw const FormatException('pv_variante_datei_geaendert');
       }
     }

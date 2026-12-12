@@ -3512,10 +3512,7 @@ class LibraryState extends ChangeNotifier {
   Future<List<({String von, String nach})>> verirrteBeipackzettel() async {
     final wurzel = Directory(p.join(paths.root.path, 'originals'));
     if (!wurzel.existsSync()) return const [];
-    final pfadJeKennung = {
-      for (final a in await db.allAssetsForIntegrityCheck())
-        a.id: a.relativePath,
-    };
+    final pfadJeKennung = await db.pfadeJeKennung();
     final gefunden = <({String von, String nach})>[];
     await for (final eintrag in wurzel.list(
       recursive: true,

@@ -4,7 +4,6 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:archive/archive_io.dart';
-import 'package:crypto/crypto.dart';
 import 'package:kern/services/beilagenangaben.dart';
 import 'package:kern/services/import_plan.dart';
 import 'package:kern/services/import_service.dart';
@@ -12,6 +11,7 @@ import 'package:path/path.dart' as p;
 
 import 'begrenzter_ausgabestrom.dart';
 import 'xmp_reader.dart';
+import 'package:kern/services/pruefsumme.dart';
 
 class UmzugAbgebrochen implements Exception {
   const UmzugAbgebrochen();
@@ -501,8 +501,8 @@ Future<void> _entpacke(List<String> pfade, String ziel, int dateigrenze) async {
         }
         if (datei.existsSync()) {
           if (datei.lengthSync() != teil.lengthSync() ||
-              await sha256.bind(datei.openRead()).first !=
-                  await sha256.bind(teil.openRead()).first) {
+              await pruefsummeDerDatei(datei.path) !=
+                  await pruefsummeDerDatei(teil.path)) {
             throw const FormatException('pv_umzug_zip_mehrdeutig');
           }
           teil.deleteSync();

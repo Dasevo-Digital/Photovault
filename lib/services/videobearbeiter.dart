@@ -13,6 +13,11 @@ import 'flugvideo.dart' show h264Schalter;
 
 final _filterListen = <String, Future<Set<String>>>{};
 
+/// Wie lange ein Neukodieren höchstens dauern darf (#596) – auch ein
+/// langes 4K-Video mit Beruhigung auf einem langsamen Rechner bleibt
+/// weit darunter.
+const kodiergrenze = Duration(hours: 3);
+
 /// Die Namen der Filter, die [ffmpeg] kennt – leer, wenn es sich nicht
 /// fragen lässt. Einmal je Programm gefragt.
 ///
@@ -24,8 +29,11 @@ final _filterListen = <String, Future<Set<String>>>{};
 Future<Set<String>> ffmpegFilter(String ffmpeg) =>
     _filterListen[ffmpeg] ??= () async {
       try {
-        final r = await Process.run(ffmpeg, const ['-hide_banner', '-filters']);
-        if (r.exitCode != 0) return <String>{};
+        final r = await DesktopImageTools.laufeBegrenzt(ffmpeg, const [
+          '-hide_banner',
+          '-filters',
+        ], grenze: DesktopImageTools.auskunftsgrenze);
+        if (r == null || r.exitCode != 0) return <String>{};
         return filterAusListe('${r.stdout}');
       } catch (_) {
         return <String>{};
@@ -94,20 +102,24 @@ Future<bool> bearbeiteVideoMitFfmpeg(
       vidstabErkennen: erkennen,
       tonMitTempo: filter.contains('atempo'),
     );
+    // Neu kodieren darf dauern, aber nicht ewig (#596): Ein hängendes
+    // ffmpeg hielt die Bearbeitung sonst für immer offen.
     if (beruhigung == Beruhigung.vidstab) {
-      final r = await Process.run(
+      final r = await DesktopImageTools.laufeBegrenzt(
         ffmpeg,
         schalter(erkennen: true),
-        workingDirectory: arbeit.path,
+        grenze: kodiergrenze,
+        arbeitsordner: arbeit.path,
       );
-      if (r.exitCode != 0) return false;
+      if (r == null || r.exitCode != 0) return false;
     }
-    final r = await Process.run(
+    final r = await DesktopImageTools.laufeBegrenzt(
       ffmpeg,
       schalter(),
-      workingDirectory: arbeit.path,
+      grenze: kodiergrenze,
+      arbeitsordner: arbeit.path,
     );
-    return r.exitCode == 0 && await File(zielPfad).exists();
+    return r != null && r.exitCode == 0 && await File(zielPfad).exists();
   } catch (_) {
     return false;
   } finally {
@@ -124,17 +136,22 @@ Future<(int, int)> _groesse(File datei) async {
   final ffprobe = await DesktopImageTools.aufruf('ffprobe');
   if (ffprobe == null) return vorgabe;
   try {
-    final r = await Process.run(ffprobe, [
-      '-v',
-      'error',
-      '-select_streams',
-      'v:0',
-      '-show_entries',
-      'stream=width,height',
-      '-of',
-      'csv=p=0',
-      datei.path,
-    ]);
+    final r = await DesktopImageTools.laufeBegrenzt(
+      ffprobe,
+      grenze: DesktopImageTools.auskunftsgrenze,
+      [
+        '-v',
+        'error',
+        '-select_streams',
+        'v:0',
+        '-show_entries',
+        'stream=width,height',
+        '-of',
+        'csv=p=0',
+        datei.path,
+      ],
+    );
+    if (r == null) return vorgabe;
     final teile = '${r.stdout}'.trim().split(',');
     if (r.exitCode != 0 || teile.length < 2) return vorgabe;
     final b = int.tryParse(teile[0]);

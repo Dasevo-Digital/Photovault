@@ -1238,14 +1238,17 @@ class BackupService {
     SecretKey encryptionKey, {
     int maxBytes = 0,
   }) async {
+    await raeumeVerwaisteSchnappschuesseAuf();
     final snapshotPath = p.join(
       Directory.systemTemp.path,
-      'photovault_db_snapshot_${_uuid.v4()}.sqlite',
+      '$schnappschussVorsatz${_uuid.v4()}.sqlite',
     );
     final snapshotFile = File(snapshotPath);
     try {
       await _db.customStatement('VACUUM INTO ?', [snapshotPath]);
-      entferneGesperrteAus(snapshotPath);
+      // DELETE und VACUUM einer ganzen Bibliothek: abseits der Oberfläche
+      // (#596).
+      await berechne(entferneGesperrteAus, snapshotPath);
       final zusatz = await VariantenSicherung.ausSchnappschuss(
         snapshotFile,
         _paths,
@@ -1258,7 +1261,9 @@ class BackupService {
       await VaultCrypto.encryptFile(snapshotFile, teil, encryptionKey);
       await teil.rename(target.path);
       return (
-        manifest: BackupSchnappschussSpeicher().manifestAusDatei(snapshotFile),
+        manifest: await BackupSchnappschussSpeicher().manifestAusDateiAbseits(
+          snapshotFile,
+        ),
         zusatz: zusatz,
       );
     } finally {
@@ -1276,6 +1281,34 @@ class BackupService {
         root.path,
         behalten: autoBackupGenerationsToKeep,
       );
+}
+
+/// Wie die Schnappschüsse der Datenbank im Ordner für Temporäres beginnen.
+const schnappschussVorsatz = 'photovault_db_snapshot_';
+
+/// Löscht Schnappschüsse, die ein abgebrochener Lauf liegen liess (#596) –
+/// sie sind die **unverschlüsselte** Datenbank. Nur ältere als [alter]: Ein
+/// gerade laufender Lauf (zweites Fenster) behält seinen.
+Future<void> raeumeVerwaisteSchnappschuesseAuf({
+  Directory? ordner,
+  Duration alter = const Duration(hours: 6),
+}) async {
+  final wo = ordner ?? Directory.systemTemp;
+  final grenze = DateTime.now().subtract(alter);
+  try {
+    await for (final e in wo.list(followLinks: false)) {
+      if (e is! File || !p.basename(e.path).startsWith(schnappschussVorsatz)) {
+        continue;
+      }
+      try {
+        if ((await e.lastModified()).isBefore(grenze)) await e.delete();
+      } on FileSystemException {
+        // Beim nächsten Mal.
+      }
+    }
+  } on FileSystemException {
+    // Ordner nicht lesbar: nichts zu tun.
+  }
 }
 
 /// Streicht alle gesperrten Aufnahmen aus einem Datenbank-Schnappschuss.
@@ -1301,16 +1334,16 @@ class BackupService {
 void entferneGesperrteAus(String schnappschussPfad) {
   final db = sqlite3.open(schnappschussPfad);
   try {
-    final gesperrte = db
-        .select('SELECT id FROM assets WHERE is_locked = 1')
-        .map((z) => z['id'] as String)
-        .toList();
-    if (gesperrte.isEmpty) return;
-    final platzhalter = List.filled(gesperrte.length, '?').join(',');
+    if (db.select('SELECT 1 FROM assets WHERE is_locked = 1 LIMIT 1').isEmpty) {
+      return;
+    }
+    // Eine Unterabfrage statt einer Liste von Platzhaltern (#596): SQLite
+    // nimmt höchstens 32 766 davon, und mit mehr gesperrten Fotos scheiterte
+    // jede verschlüsselte Sicherung.
     for (final tabelle in _tabellenMitAssetId(db)) {
       db.execute(
-        'DELETE FROM "$tabelle" WHERE asset_id IN ($platzhalter)',
-        gesperrte,
+        'DELETE FROM "$tabelle" WHERE asset_id IN '
+        '(SELECT id FROM assets WHERE is_locked = 1)',
       );
     }
     db.execute('DELETE FROM assets WHERE is_locked = 1');

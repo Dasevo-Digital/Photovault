@@ -96,23 +96,8 @@ extension BackupWiederherstellungsprobe on BackupService {
       } else {
         await VaultCrypto.decryptFile(meta, klar, schluessel);
       }
-      final manifest = jsonDecode(await klar.readAsString()) as Map;
-      final fotos = (manifest['assets'] as List).cast<Map>();
-      // Das Manifest muss vollständig lesbar sein, auch außerhalb der
-      // Stichprobe. Ungültige Einträge dürfen nicht still verschwinden.
-      final gesehen = <String>{};
-      for (final foto in fotos) {
-        final hash = foto['checksum'];
-        if (hash is! String ||
-            !RegExp(r'^[a-f0-9]{64}$').hasMatch(hash) ||
-            !gesehen.add(hash) ||
-            foto['originalFileName'] is! String ||
-            (foto['tags'] != null &&
-                (foto['tags'] is! List ||
-                    !(foto['tags'] as List).every((t) => t is String)))) {
-          throw const FormatException('pv_probe_manifest');
-        }
-      }
+      // Lesen und prüfen abseits der Oberfläche (#596).
+      final (fotos, alben) = await berechne(_probeManifest, klar.path);
       gesamt = fotos.length;
       final snapshot = File(p.join(wurzel, 'library.sqlite.enc'));
       if (await snapshot.exists()) {
@@ -125,19 +110,14 @@ extension BackupWiederherstellungsprobe on BackupService {
         }
         final dbDatei = File(p.join(temp.path, 'schnappschuss.sqlite'));
         await VaultCrypto.decryptFile(quelle, dbDatei, schluessel);
-        final db = sqlite3.open(dbDatei.path, mode: OpenMode.readOnly);
-        try {
-          if (db.select('PRAGMA integrity_check').single.values.single !=
-                  'ok' ||
-              db.select('PRAGMA foreign_key_check').isNotEmpty ||
-              (db.select('PRAGMA user_version').single.values.single as int) >
-                  _db.schemaVersion) {
-            throw const FormatException('pv_probe_datenbank');
-          }
-          datenbank = true;
-        } finally {
-          db.close();
+        // integrity_check liest jede Seite der Datei: abseits (#596).
+        if (!await berechne(_probeDatenbankHeil, (
+          dbDatei.path,
+          _db.schemaVersion,
+        ))) {
+          throw const FormatException('pv_probe_datenbank');
         }
+        datenbank = true;
       }
       final auswahl = <String>{};
       final start = position;
@@ -249,7 +229,6 @@ extension BackupWiederherstellungsprobe on BackupService {
         }
         erledigt++;
       }
-      final alben = (manifest['albums'] as List? ?? const []).cast<Map>();
       for (final album in alben) {
         final enthalten = (album['assetChecksums'] as List)
             .cast<String>()
@@ -368,4 +347,41 @@ extension BackupWiederherstellungsprobe on BackupService {
     for (final b in (await letzteProbe(wurzel))?.beschaedigt ?? const [])
       b.pruefsumme,
   };
+}
+
+final _hashForm = RegExp(r'^[a-f0-9]{64}$');
+
+/// Liest das Manifest unter [pfad]. Es muss vollständig lesbar sein, auch
+/// außerhalb der Stichprobe: Ungültige Einträge dürfen nicht still
+/// verschwinden.
+Future<(List<Map>, List<Map>)> _probeManifest(String pfad) async {
+  final manifest = jsonDecode(await File(pfad).readAsString()) as Map;
+  final fotos = (manifest['assets'] as List).cast<Map>();
+  final gesehen = <String>{};
+  for (final foto in fotos) {
+    final hash = foto['checksum'];
+    if (hash is! String ||
+        !_hashForm.hasMatch(hash) ||
+        !gesehen.add(hash) ||
+        foto['originalFileName'] is! String ||
+        (foto['tags'] != null &&
+            (foto['tags'] is! List ||
+                !(foto['tags'] as List).every((t) => t is String)))) {
+      throw const FormatException('pv_probe_manifest');
+    }
+  }
+  return (fotos, (manifest['albums'] as List? ?? const []).cast<Map>());
+}
+
+bool _probeDatenbankHeil((String, int) angaben) {
+  final (pfad, schema) = angaben;
+  final db = sqlite3.open(pfad, mode: OpenMode.readOnly);
+  try {
+    return db.select('PRAGMA integrity_check').single.values.single == 'ok' &&
+        db.select('PRAGMA foreign_key_check').isEmpty &&
+        (db.select('PRAGMA user_version').single.values.single as int) <=
+            schema;
+  } finally {
+    db.close();
+  }
 }

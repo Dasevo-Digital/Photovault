@@ -127,6 +127,35 @@ int _kachelY(double breite, int z) {
   return (y * (1 << z)).floor().clamp(0, (1 << z) - 1);
 }
 
+/// Höchstens so viele Kacheln lädt ein Vorrat (#596), rund 900 MB.
+///
+/// Die Kachelserver sind gespendet, und ihre Nutzungsregeln verbieten das
+/// Herunterladen in grossem Stil. Ohne Grenze ergaben die Fotos einer
+/// Rundreise durch ein Land auf Stufe 14 leicht eine Million Kacheln.
+const vorratHoechstensKacheln = 30000;
+
+/// Die feinste Stufe bis höchstens [bis], bei der [gebiete] zusammen nicht
+/// mehr als [hoechstens] Kacheln brauchen – gezählt, ohne die Liste zu
+/// bauen. Die Zahl ist eine obere Schranke (Überlappungen zählen doppelt),
+/// die Grenze hält also sicher. Nie unter [von].
+int vorratBisBegrenzt(
+  List<Gebiet> gebiete, {
+  required int von,
+  required int bis,
+  int hoechstens = vorratHoechstensKacheln,
+}) {
+  var summe = 0;
+  for (var z = von; z <= bis; z++) {
+    for (final g in gebiete) {
+      final x0 = _kachelX(g.west, z), x1 = _kachelX(g.ost, z);
+      final y0 = _kachelY(g.nord, z), y1 = _kachelY(g.sued, z);
+      summe += ((x1 - x0).abs() + 1) * ((y1 - y0).abs() + 1);
+    }
+    if (summe > hoechstens) return math.max(von, z - 1);
+  }
+  return bis;
+}
+
 /// Alle Kacheln, die für [gebiete] in den Stufen [von] bis [bis] gebraucht
 /// werden – ohne Doppelte.
 ///
@@ -216,7 +245,13 @@ Stream<Vorratsstand> ladeVorrat(
   int von = vorratKleinsteStufe,
   int bis = vorratGroessteStufe,
 }) async* {
-  final kacheln = kachelListe(gebiete, von: von, bis: bis);
+  // Auch hier begrenzt, nicht nur im Dialog: Wer ladeVorrat ruft, kann die
+  // Grenze nicht vergessen (#596).
+  final kacheln = kachelListe(
+    gebiete,
+    von: von,
+    bis: vorratBisBegrenzt(gebiete, von: von, bis: bis),
+  );
   final lager = speicher ?? kartenKachelspeicher();
   final client = netz ?? kachelNetzClient();
   var fertig = 0, geladen = 0, fehler = 0;

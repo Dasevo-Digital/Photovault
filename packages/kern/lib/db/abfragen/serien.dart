@@ -383,6 +383,18 @@ extension SerienAbfragen on AppDatabase {
   /// werden müssen.
   Future<List<AssetData>> allAssetsForIntegrityCheck() => select(assets).get();
 
+  /// Kennung → Pfad des Originals, für alle Aufnahmen (auch gelöschte und
+  /// gesperrte). Nur die zwei Spalten (#596): Mit ganzen Zeilen las „Ablage
+  /// nach Datum ordnen“ bei 50 000 Aufnahmen 56 Spalten je Zeile, um zwei
+  /// davon zu brauchen.
+  Future<Map<String, String>> pfadeJeKennung() async => {
+    for (final z in await customSelect(
+      'SELECT id, relative_path FROM assets',
+      readsFrom: {assets},
+    ).get())
+      z.read<String>('id'): z.read<String>('relative_path'),
+  };
+
   /// Löscht NUR den (dann fehlenden) Datei-Pfad einer abgeleiteten Datei,
   /// OHNE die zugehörigen Einstellungen zu verwerfen – anders als
   /// [resetDevelopSettings]/[resetVideoTrim], die bewusst auch die

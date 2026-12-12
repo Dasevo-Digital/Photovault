@@ -215,9 +215,14 @@ ThemeData _grundthema(Brightness helligkeit, AppSemantik semantik) {
   );
 }
 
-ThemeData buildLightTheme() => _grundthema(Brightness.light, AppSemantik._hell);
+/// Einmal gebaut (#596): `MaterialApp` baut bei jeder Meldung der
+/// Bibliothek neu, und ein neues `ThemeData` hiess jedes Mal ein neuer
+/// Vergleich und ein Neuaufbau aller Seiten, die das Thema lesen.
+ThemeData buildLightTheme() => _hellesThema;
+final _hellesThema = _grundthema(Brightness.light, AppSemantik._hell);
 
-ThemeData buildDarkTheme() => _grundthema(Brightness.dark, AppSemantik._dunkel);
+ThemeData buildDarkTheme() => _dunklesThema;
+final _dunklesThema = _grundthema(Brightness.dark, AppSemantik._dunkel);
 
 /// Ziffern, die untereinander stehen bleiben.
 ///

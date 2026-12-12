@@ -1,12 +1,12 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:path/path.dart' as p;
 
 import '../protokoll.dart';
 import 'model_catalog.dart';
+import '../services/pruefsumme.dart';
 
 /// Warum ein Modell-Download gescheitert ist.
 ///
@@ -247,8 +247,9 @@ class ModelDownloadService {
   /// den Speicher zu laden – die CLIP-ONNX-Dateien sind mehrere hundert MB
   /// groß).
   Future<String> _sha256OfFile(File file) async {
-    final digest = await sha256.bind(file.openRead()).first;
-    return digest.toString();
+    // In einem eigenen Isolat (#596): Die Modelle sind Hunderte MB, und
+    // die Prüfung lief auf dem Faden der Oberfläche.
+    return pruefsummeDerDatei(file.path);
   }
 
   /// Was bei der Prüfung einer einzelnen Modelldatei herauskam.

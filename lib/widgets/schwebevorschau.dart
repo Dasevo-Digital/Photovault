@@ -24,6 +24,10 @@ import '../services/schwebevorschau.dart';
 import 'package:kern/services/storage_paths.dart';
 import 'video_playback.dart';
 
+/// Wie gross ein Video höchstens sein darf, das die Schwebevorschau vom
+/// Server holt (#596) – ein Live Photo bleibt weit darunter.
+const schwebeHoechstensVomServer = 20 * 1024 * 1024;
+
 /// Was eine Kachel von der Vorschau wissen muss.
 ///
 /// Abstrakt, damit ein Test sie nachstellen kann, ohne dass ein echter
@@ -190,13 +194,24 @@ class _Videovorschau extends Schwebevorschau {
   }
 
   /// Wo das Video liegt – oder `null`, wenn es den Datensatz nicht mehr
-  /// gibt oder er gesperrt ist.
+  /// gibt, er gesperrt ist oder nur gross vom Server käme.
+  ///
+  /// **Verbunden nur kleine Videos (#596).** Bis 3.84 holte das Überfahren
+  /// einer Kachel das ganze Original vom Server – bei einem Film Hunderte
+  /// MB, ohne Abbruch, wenn die Maus weiterzog, und auf Kosten des
+  /// Zwischenspeichers, aus dem dafür anderes flog. Ein Live Photo ist ein
+  /// paar MB und kommt weiter; grössere Videos zeigen ihre Vorschau nur,
+  /// wenn das Original schon hier liegt.
   Future<File?> _datei(String videoId) async {
     final video = await db.assetById(videoId);
     // Die zweite Hälfte eines Live Photos kann für sich gesperrt sein;
     // [schwebeVideoId] sieht nur die erste.
     if (video == null || video.isLocked) return null;
-    final datei = (await paths.bereit(video.relativePath));
+    final hier = paths.absolute(video.relativePath);
+    if (await hier.exists()) return hier;
+    final groesse = video.fileSizeBytes;
+    if (groesse <= 0 || groesse > schwebeHoechstensVomServer) return null;
+    final datei = await paths.bereit(video.relativePath);
     return await datei.exists() ? datei : null;
   }
 

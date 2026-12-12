@@ -112,6 +112,44 @@ void main() {
     },
   );
 
+  test('gleiche Grösse und Änderungszeit: die Datei wird nicht gelesen '
+      '(#596)', () async {
+    final a = await foto('a.jpg');
+    await seed();
+    final zeit = (await a.stat()).modified;
+    // Gleich gross, anderer Inhalt, alte Zeit: Eine Prüfung, die liest,
+    // fände die Änderung – eine, die nach Grösse und Zeit geht, nicht.
+    final bytes = await a.readAsBytes();
+    bytes[bytes.length - 3] ^= 0xff;
+    await a.writeAsBytes(bytes);
+    await a.setLastModified(zeit);
+    expect((await dienst.pruefe(ordner)).eintraege, isEmpty);
+    // Neue Zeit: Jetzt wird gelesen, und die Änderung fällt auf.
+    await a.setLastModified(zeit.add(const Duration(minutes: 1)));
+    expect(
+      {
+        for (final e in (await dienst.pruefe(ordner)).eintraege)
+          e.relativ: e.art,
+      },
+      {'a.jpg': ReferenzAenderung.geaendert},
+    );
+  });
+
+  test('ein neuer Eintrag trägt Grösse und Zeit und übersteht den Plan auf '
+      'der Platte (#596)', () async {
+    final c = await foto('c.jpg', rot: 7);
+    final plan = await dienst.pruefe(ordner);
+    final e = plan.eintraege.single;
+    expect(e.bytes, await c.length());
+    expect(
+      e.geaendert?.millisecondsSinceEpoch,
+      (await c.stat()).modified.millisecondsSinceEpoch,
+    );
+    final wieder = ReferenzPruefplan.aus(plan.json());
+    expect(wieder.eintraege.single.bytes, e.bytes);
+    expect(await dienst.uebernehmeNeue(wieder), 1);
+  });
+
   test(
     'Zeitplan und Ausschlüsse überstehen einen Neustart und importieren nicht automatisch',
     () async {

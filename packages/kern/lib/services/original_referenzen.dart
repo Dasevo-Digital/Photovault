@@ -2,9 +2,9 @@ import 'dart:convert';
 import 'dart:collection';
 import 'dart:io';
 
-import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
+import 'pruefsumme.dart';
 
 /// Gerätebezogene Zuordnung ausdrücklich gewählter Originalordner. Diese
 /// Pfade gehören weder in den Katalogabgleich noch in einen Sicherungsexport.
@@ -122,7 +122,7 @@ class OriginalReferenzen {
     if (vorher.type != FileSystemEntityType.file) {
       throw const FormatException('pv_referenzen_datei');
     }
-    final hash = (await sha256.bind(f.openRead()).first).toString();
+    final hash = await pruefsummeDerDatei(f.path);
     final nachher = await f.stat();
     if (vorher.size != nachher.size || vorher.modified != nachher.modified) {
       throw const FormatException('pv_referenz_geaendert');
@@ -152,8 +152,7 @@ class OriginalReferenzen {
         !stat.modified.isAtSameMomentAs(e.geaendert)) {
       throw const FormatException('pv_referenz_geaendert');
     }
-    if (inhaltPruefen &&
-        (await sha256.bind(f.openRead()).first).toString() != e.sha256) {
+    if (inhaltPruefen && (await pruefsummeDerDatei(f.path)) != e.sha256) {
       throw const FormatException('pv_referenz_geaendert');
     }
     return f;
@@ -178,7 +177,7 @@ class OriginalReferenzen {
       if (abgebrochen?.call() == true) throw const ReferenzAbbruch();
       final f = await _inOrdner(basis, e.relativ);
       if (await f.length() != e.bytes ||
-          (await sha256.bind(f.openRead()).first).toString() != e.sha256) {
+          (await pruefsummeDerDatei(f.path)) != e.sha256) {
         throw const FormatException('pv_referenz_geaendert');
       }
       gepruefteZeiten[e.relativ] = (await f.stat()).modified;
@@ -213,7 +212,7 @@ class OriginalReferenzen {
     }
     final stat = await quelle.stat();
     if (stat.size != alt.bytes ||
-        (await sha256.bind(quelle.openRead()).first).toString() != alt.sha256) {
+        (await pruefsummeDerDatei(quelle.path)) != alt.sha256) {
       throw const FormatException('pv_referenz_geaendert');
     }
     final jetzt = await quelle.stat();
