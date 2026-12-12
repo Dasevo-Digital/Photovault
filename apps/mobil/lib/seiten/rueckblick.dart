@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:kern/db/database.dart';
 import 'package:kern/db/rasterzeile.dart';
 import 'package:kern/services/familientage.dart';
+import 'package:kern/services/feiertage.dart';
 import 'package:kern/services/rueckblickseite.dart';
 import 'package:zierbild/bibliothek_eintraege.dart';
 
@@ -173,6 +174,52 @@ class _RueckblickState extends State<Rueckblick>
                     ),
                   ),
             ],
+            if (e.feiertag case final f?)
+              () {
+                final fest = switch (f.feiertag) {
+                  Feiertag.silvester => t.rbSilvester,
+                  Feiertag.ostern => t.rbOstern,
+                  Feiertag.pfingsten => t.rbPfingsten,
+                  Feiertag.weihnachten => t.rbWeihnachten,
+                };
+                final dinge = [for (final j in f.jahre) ...j.dinge];
+                final titel = t.rbFeiertagKopf(
+                  fest,
+                  '${f.jahre.last.jahr}',
+                  '${f.jahre.first.jahr}',
+                );
+                final kennung = feiertagsKennung(f);
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _Kopf(t.rbFeiertag(fest)),
+                    _Eintrag(
+                      sitzung: widget.sitzung,
+                      titel: titel,
+                      dinge: dinge,
+                      aktion: gemerkt.contains(kennung)
+                          ? null
+                          : TextButton(
+                              onPressed: () async {
+                                await widget.sitzung.db.fuehreAus(
+                                  ErinnerungMerken(
+                                    erinnerungId: kennung,
+                                    titel: titel,
+                                    tag: feiertagstage(
+                                      f.feiertag,
+                                      f.diesesJahr,
+                                    ).von,
+                                    ids: [for (final a in dinge) a.id],
+                                  ),
+                                );
+                                _neu();
+                              },
+                              child: Text(t.rbMerken),
+                            ),
+                    ),
+                  ],
+                );
+              }(),
             _Kopf(t.rbLetzteTage),
             if (e.letzte.isEmpty)
               Padding(

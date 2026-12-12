@@ -17,6 +17,10 @@ const monatLang = new Intl.DateTimeFormat(GEBIET, { month: 'long' });
 const vorJahren = (n) => (n === 1 ? t('vor einem Jahr') : t('vor {n} Jahren', { n }));
 
 // Ein Streifen Miniaturen; ein Klick öffnet die Reihe im Betrachter.
+
+// Die Namen der Feste (#605) – übersetzt über texte.js.
+const feiertagsnamen = { silvester: 'Silvester', ostern: 'Ostern', pfingsten: 'Pfingsten', weihnachten: 'Weihnachten' };
+
 function rbStreifen(aufnahmen, titel) {
   const reihe = el('div', 'rb-streifen');
   aufnahmen.forEach((a, i) => {
@@ -112,8 +116,36 @@ async function zeigeRueckblick() {
     teile.push(rbAbschnitt(t('Gemerkt'), box));
   }
 
-  const letzte = el('div', 'rb-liste');
   const gemerkteIds = new Set(d.gemerkt.map((g) => g.id));
+
+  // Das nahe Fest über die Jahre (#605).
+  if (d.feiertag) {
+    const f = d.feiertag;
+    const fest = t(feiertagsnamen[f.art] || f.art);
+    const aufnahmen = f.jahre.flatMap((j) => j.aufnahmen);
+    const titel = t('{fest} {von}–{bis}', { fest, von: f.jahre[f.jahre.length - 1].jahr, bis: f.jahre[0].jahr });
+    const eintrag = el('div', 'rb-eintrag');
+    const kopf = el('div', 'rb-kopf');
+    kopf.append(el('span', null, titel));
+    if (!gemerkteIds.has(f.kennung)) {
+      const merken = el('button', 'rb-knopf', t('Merken'));
+      merken.type = 'button';
+      merken.addEventListener('click', async () => {
+        const [j, m, tg] = f.tag.split('-').map(Number);
+        try {
+          await befehl('erinnerungMerken', { erinnerungId: f.kennung, titel, tag: new Date(j, m - 1, tg).toISOString(), ids: aufnahmen.map((a) => a.id) });
+          await zeigeRueckblick();
+        } catch (x) { meldung(x.message); }
+      });
+      kopf.append(merken);
+    }
+    eintrag.append(kopf, rbStreifen(aufnahmen, titel));
+    const box = el('div', 'rb-liste');
+    box.append(eintrag);
+    teile.push(rbAbschnitt(t('{fest} über die Jahre', { fest }), box));
+  }
+
+  const letzte = el('div', 'rb-liste');
   for (const l of d.letzte) {
     const [j, m, tg] = l.tag.split('-').map(Number);
     const titel = `${datumLang.format(new Date(j - l.jahreHer, m - 1, tg))} · ${vorJahren(l.jahreHer)}`;

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:kern/db/database.dart';
 import 'package:kern/db/rasterzeile.dart';
 import 'package:kern/services/laendernamen.dart';
+import 'package:kern/services/feiertage.dart';
 import 'package:kern/services/rueckblickseite.dart';
 import 'package:shelf/shelf.dart';
 
@@ -80,6 +81,19 @@ class Rueckblickapi {
             'aufnahmen': _zeilen(l.dinge),
           },
       ],
+      // Das nahe Fest über die Jahre (#605); `null` ausserhalb der Festtage.
+      'feiertag': switch (e.feiertag) {
+        null => null,
+        final f => {
+          'art': f.feiertag.name,
+          'kennung': feiertagsKennung(f),
+          'tag': _tag(feiertagstage(f.feiertag, f.diesesJahr).von),
+          'jahre': [
+            for (final j in f.jahre)
+              {'jahr': j.jahr, 'aufnahmen': _zeilen(j.dinge)},
+          ],
+        },
+      },
       'reisen': [
         for (final r in e.reisen)
           {

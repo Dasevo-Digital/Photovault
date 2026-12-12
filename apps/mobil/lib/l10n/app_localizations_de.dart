@@ -2525,6 +2525,28 @@ class AppTexteDe extends AppTexte {
   String get rbMerken => 'Merken';
 
   @override
+  String get rbSilvester => 'Silvester';
+
+  @override
+  String get rbOstern => 'Ostern';
+
+  @override
+  String get rbPfingsten => 'Pfingsten';
+
+  @override
+  String get rbWeihnachten => 'Weihnachten';
+
+  @override
+  String rbFeiertag(String fest) {
+    return '$fest über die Jahre';
+  }
+
+  @override
+  String rbFeiertagKopf(String fest, String von, String bis) {
+    return '$fest $von–$bis';
+  }
+
+  @override
   String get rbLetzteTage => 'Die letzten zwei Wochen';
 
   @override

@@ -5,6 +5,7 @@ library;
 
 import '../db/database.dart';
 import 'familientage.dart';
+import 'feiertage.dart';
 import 'jahresrueckblick.dart';
 import 'lebenslauf.dart';
 import 'rueckblick.dart';
@@ -192,11 +193,89 @@ List<Erinnerung> erinnerungenDerLetztenTage(
   ];
 }
 
+/// Ein Fest in allen früheren Jahren (#605), das jüngste Jahr zuerst.
+typedef FeiertagUeberDieJahre = ({
+  Feiertag feiertag,
+
+  /// Das Jahr, in dem das Fest diesmal beginnt.
+  int diesesJahr,
+  List<({int jahr, List<AssetData> dinge})> jahre,
+});
+
+/// Wie viele Fotos je Jahr höchstens: Ein Fest mit achtzig Bildern soll
+/// die anderen Jahre nicht verdrängen.
+const feiertagFotosJeJahr = 6;
+
+/// Das Fest um [heute] in allen früheren Jahren mit Fotos – `null`, wenn
+/// keines nah ist oder nur ein Jahr Fotos hat (das wäre „letztes Jahr“,
+/// und das zeigen die Tage darunter schon).
+///
+/// Nur, was am Tag datiert ist: Ein Foto, das auf „1985“ geschätzt ist,
+/// steht am 1. Januar und wäre sonst jedes Mal Silvester.
+Future<FeiertagUeberDieJahre?> feiertagUeberDieJahre(
+  AppDatabase db, {
+  required DateTime heute,
+}) async {
+  final an = anstehenderFeiertag(heute);
+  if (an == null) return null;
+  final jahre = (await db.assetCountsByYear()).keys.where((j) => j < an.jahr);
+  final liste = <({int jahr, List<AssetData> dinge})>[];
+  for (final j in jahre.toList()..sort((a, b) => b.compareTo(a))) {
+    final t = feiertagstage(an.feiertag, j);
+    final alle = [
+      for (final a in await db.aufnahmenImZeitraum(
+        t.von,
+        t.bis,
+        erinnerung: true,
+      ))
+        if (!a.datumGeschaetzt &&
+            (a.datumGenauigkeit == null || a.datumGenauigkeit == 'tag'))
+          a,
+    ];
+    if (alle.isEmpty) continue;
+    liste.add((jahr: j, dinge: _auswahl(alle, feiertagFotosJeJahr)));
+  }
+  if (liste.length < 2) return null;
+  return (feiertag: an.feiertag, diesesJahr: an.jahr, jahre: liste);
+}
+
+/// Höchstens [n] aus [alle]: Lieblinge zuerst, der Rest gleichmässig über
+/// das Fest verteilt, in der Reihenfolge der Aufnahme.
+List<AssetData> _auswahl(List<AssetData> alle, int n) {
+  if (alle.length <= n) return alle;
+  final lieblinge = [
+    for (final a in alle)
+      if (a.isFavorite) a,
+  ];
+  final rest = [
+    for (final a in alle)
+      if (!a.isFavorite) a,
+  ];
+  final wahl = {...lieblinge.take(n)};
+  final frei = n - wahl.length;
+  if (frei > 0) {
+    final schritt = rest.length / frei;
+    for (var i = 0; i < frei; i++) {
+      wahl.add(rest[(i * schritt).floor()]);
+    }
+  }
+  return [
+    for (final a in alle)
+      if (wahl.contains(a)) a,
+  ];
+}
+
+/// Die Kennung, unter der ein Fest gemerkt wird – je Fest und Jahr eine.
+String feiertagsKennung(FeiertagUeberDieJahre f) =>
+    'feiertag-${f.feiertag.name}-${f.diesesJahr}';
+
 /// Alles für die Seite „Erinnerungen“: die gemerkten, die der letzten zwei
-/// Wochen und die Reisen mit den meisten Lieblingsfotos.
+/// Wochen, das nahe Fest über die Jahre und die Reisen mit den meisten
+/// Lieblingsfotos.
 typedef Erinnerungsstand = ({
   List<({GemerkteErinnerungenData e, List<AssetData> dinge})> gemerkt,
   List<Erinnerung> letzte,
+  FeiertagUeberDieJahre? feiertag,
   List<({ReisenData reise, int lieblinge})> reisen,
 });
 
@@ -216,6 +295,7 @@ Future<Erinnerungsstand> erinnerungsstand(
   return (
     gemerkt: gemerkt,
     letzte: erinnerungenDerLetztenTage(jeTag),
+    feiertag: await feiertagUeberDieJahre(db, heute: tag),
     reisen: await db.schoensteReisen(),
   );
 }

@@ -8742,5 +8742,13 @@
   "wanderartRuine": "Ruine",
   "wanderpunktHier": "hier aufgenommen",
   "wanderpunktEntfernt": "{abstand} entfernt",
-  "@wanderpunktEntfernt": {"placeholders": {"abstand": {"type": "String"}}}
+  "@wanderpunktEntfernt": {"placeholders": {"abstand": {"type": "String"}}},
+  "feiertagSilvester": "Silvester",
+  "feiertagOstern": "Ostern",
+  "feiertagPfingsten": "Pfingsten",
+  "feiertagWeihnachten": "Weihnachten",
+  "erinnerungenFeiertag": "{fest} über die Jahre",
+  "@erinnerungenFeiertag": {"placeholders": {"fest": {"type": "String"}}},
+  "erinnerungenFeiertagKopf": "{fest} {von}–{bis} · {jahre, plural, =1{1 Jahr} other{{jahre} Jahre}}",
+  "@erinnerungenFeiertagKopf": {"placeholders": {"fest": {"type": "String"}, "von": {"type": "String"}, "bis": {"type": "String"}, "jahre": {"type": "int"}}}
 }

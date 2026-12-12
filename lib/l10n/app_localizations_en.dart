@@ -13483,4 +13483,37 @@ class AppTexteEn extends AppTexte {
   String wanderpunktEntfernt(String abstand) {
     return '$abstand away';
   }
+
+  @override
+  String get feiertagSilvester => 'New Year\'s Eve';
+
+  @override
+  String get feiertagOstern => 'Easter';
+
+  @override
+  String get feiertagPfingsten => 'Pentecost';
+
+  @override
+  String get feiertagWeihnachten => 'Christmas';
+
+  @override
+  String erinnerungenFeiertag(String fest) {
+    return '$fest over the years';
+  }
+
+  @override
+  String erinnerungenFeiertagKopf(
+    String fest,
+    String von,
+    String bis,
+    int jahre,
+  ) {
+    String _temp0 = intl.Intl.pluralLogic(
+      jahre,
+      locale: localeName,
+      other: '$jahre years',
+      one: '1 year',
+    );
+    return '$fest $von–$bis · $_temp0';
+  }
 }

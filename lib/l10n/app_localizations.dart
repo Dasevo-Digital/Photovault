@@ -20397,6 +20397,47 @@ abstract class AppTexte {
   /// In de, this message translates to:
   /// **'{abstand} entfernt'**
   String wanderpunktEntfernt(String abstand);
+
+  /// No description provided for @feiertagSilvester.
+  ///
+  /// In de, this message translates to:
+  /// **'Silvester'**
+  String get feiertagSilvester;
+
+  /// No description provided for @feiertagOstern.
+  ///
+  /// In de, this message translates to:
+  /// **'Ostern'**
+  String get feiertagOstern;
+
+  /// No description provided for @feiertagPfingsten.
+  ///
+  /// In de, this message translates to:
+  /// **'Pfingsten'**
+  String get feiertagPfingsten;
+
+  /// No description provided for @feiertagWeihnachten.
+  ///
+  /// In de, this message translates to:
+  /// **'Weihnachten'**
+  String get feiertagWeihnachten;
+
+  /// No description provided for @erinnerungenFeiertag.
+  ///
+  /// In de, this message translates to:
+  /// **'{fest} über die Jahre'**
+  String erinnerungenFeiertag(String fest);
+
+  /// No description provided for @erinnerungenFeiertagKopf.
+  ///
+  /// In de, this message translates to:
+  /// **'{fest} {von}–{bis} · {jahre, plural, =1{1 Jahr} other{{jahre} Jahre}}'**
+  String erinnerungenFeiertagKopf(
+    String fest,
+    String von,
+    String bis,
+    int jahre,
+  );
 }
 
 class _AppTexteDelegate extends LocalizationsDelegate<AppTexte> {

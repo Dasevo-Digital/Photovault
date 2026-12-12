@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import 'package:kern/db/database.dart';
 import 'package:kern/db/rasterzeile.dart';
 import '../l10n/app_localizations.dart';
+import 'package:kern/services/feiertage.dart';
 import 'package:kern/services/rueckblickseite.dart';
 import '../state/library_state.dart';
 import '../theme/app_spacing.dart';
@@ -59,6 +60,22 @@ class _ErinnerungenScreenState extends State<ErinnerungenScreen>
         titel: titel,
         tag: DateTime(e.tag.year - e.jahreHer, e.tag.month, e.tag.day),
         ids: [for (final a in e.dinge) a.id],
+      ),
+    );
+    if (mounted) _neuLaden();
+  }
+
+  Future<void> _merkeFeiertag(
+    FeiertagUeberDieJahre f,
+    String titel,
+    List<AssetData> dinge,
+  ) async {
+    await widget.library.db.fuehreAus(
+      ErinnerungMerken(
+        erinnerungId: feiertagsKennung(f),
+        titel: titel,
+        tag: feiertagstage(f.feiertag, f.diesesJahr).von,
+        ids: [for (final a in dinge) a.id],
       ),
     );
     if (mounted) _neuLaden();
@@ -136,6 +153,37 @@ class _ErinnerungenScreenState extends State<ErinnerungenScreen>
                       onOeffnen: (i) => _oeffnen(g.dinge, i),
                       dateiname: 'erinnerung-${g.e.id}.mp4',
                     ),
+                const SizedBox(height: AppSpacing.lg),
+              ],
+              if (s.feiertag case final f?) ...[
+                Text(
+                  t.erinnerungenFeiertag(feiertagText(t, f.feiertag)),
+                  style: titel,
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Builder(
+                  builder: (context) {
+                    final dinge = [for (final j in f.jahre) ...j.dinge];
+                    final kopf = t.erinnerungenFeiertagKopf(
+                      feiertagText(t, f.feiertag),
+                      '${f.jahre.last.jahr}',
+                      '${f.jahre.first.jahr}',
+                      f.jahre.length,
+                    );
+                    final id = feiertagsKennung(f);
+                    return _Gruppe(
+                      ueberschrift: kopf,
+                      dinge: dinge,
+                      library: widget.library,
+                      gemerkt: gemerkteIds.contains(id),
+                      onMerken: gemerkteIds.contains(id)
+                          ? () => _vergessen(id)
+                          : () => _merkeFeiertag(f, kopf, dinge),
+                      onOeffnen: (i) => _oeffnen(dinge, i),
+                      dateiname: 'erinnerung-$id.mp4',
+                    );
+                  },
+                ),
                 const SizedBox(height: AppSpacing.lg),
               ],
               Text(t.erinnerungenLetzteTage, style: titel),
@@ -299,3 +347,11 @@ class _Gruppe extends StatelessWidget {
     );
   }
 }
+
+/// Der Name eines Festes in der Sprache der Oberfläche (#605).
+String feiertagText(AppTexte t, Feiertag f) => switch (f) {
+  Feiertag.silvester => t.feiertagSilvester,
+  Feiertag.ostern => t.feiertagOstern,
+  Feiertag.pfingsten => t.feiertagPfingsten,
+  Feiertag.weihnachten => t.feiertagWeihnachten,
+};

@@ -6409,5 +6409,11 @@
   "wanderartWegweiser": "Guidepost",
   "wanderartRuine": "Ruin",
   "wanderpunktHier": "taken here",
-  "wanderpunktEntfernt": "{abstand} away"
+  "wanderpunktEntfernt": "{abstand} away",
+  "feiertagSilvester": "New Year's Eve",
+  "feiertagOstern": "Easter",
+  "feiertagPfingsten": "Pentecost",
+  "feiertagWeihnachten": "Christmas",
+  "erinnerungenFeiertag": "{fest} over the years",
+  "erinnerungenFeiertagKopf": "{fest} {von}–{bis} · {jahre, plural, =1{1 year} other{{jahre} years}}"
 }

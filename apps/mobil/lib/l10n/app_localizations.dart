@@ -3931,6 +3931,42 @@ abstract class AppTexte {
   /// **'Merken'**
   String get rbMerken;
 
+  /// No description provided for @rbSilvester.
+  ///
+  /// In de, this message translates to:
+  /// **'Silvester'**
+  String get rbSilvester;
+
+  /// No description provided for @rbOstern.
+  ///
+  /// In de, this message translates to:
+  /// **'Ostern'**
+  String get rbOstern;
+
+  /// No description provided for @rbPfingsten.
+  ///
+  /// In de, this message translates to:
+  /// **'Pfingsten'**
+  String get rbPfingsten;
+
+  /// No description provided for @rbWeihnachten.
+  ///
+  /// In de, this message translates to:
+  /// **'Weihnachten'**
+  String get rbWeihnachten;
+
+  /// No description provided for @rbFeiertag.
+  ///
+  /// In de, this message translates to:
+  /// **'{fest} über die Jahre'**
+  String rbFeiertag(String fest);
+
+  /// No description provided for @rbFeiertagKopf.
+  ///
+  /// In de, this message translates to:
+  /// **'{fest} {von}–{bis}'**
+  String rbFeiertagKopf(String fest, String von, String bis);
+
   /// No description provided for @rbLetzteTage.
   ///
   /// In de, this message translates to:
