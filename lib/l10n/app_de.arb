@@ -8750,5 +8750,8 @@
   "erinnerungenFeiertag": "{fest} über die Jahre",
   "@erinnerungenFeiertag": {"placeholders": {"fest": {"type": "String"}}},
   "erinnerungenFeiertagKopf": "{fest} {von}–{bis} · {jahre, plural, =1{1 Jahr} other{{jahre} Jahre}}",
-  "@erinnerungenFeiertagKopf": {"placeholders": {"fest": {"type": "String"}, "von": {"type": "String"}, "bis": {"type": "String"}, "jahre": {"type": "int"}}}
+  "@erinnerungenFeiertagKopf": {"placeholders": {"fest": {"type": "String"}, "von": {"type": "String"}, "bis": {"type": "String"}, "jahre": {"type": "int"}}},
+  "infoTagVorschlaege": "Vorschläge aus ähnlichen Fotos",
+  "infoTagVorschlagHinweis": "{n, plural, =1{Steht an einem ähnlichen Foto} other{Steht an {n} ähnlichen Fotos}}",
+  "@infoTagVorschlagHinweis": {"placeholders": {"n": {"type": "int"}}}
 }

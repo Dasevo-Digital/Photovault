@@ -13600,4 +13600,18 @@ class AppTexteDe extends AppTexte {
     );
     return '$fest $von–$bis · $_temp0';
   }
+
+  @override
+  String get infoTagVorschlaege => 'Vorschläge aus ähnlichen Fotos';
+
+  @override
+  String infoTagVorschlagHinweis(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'Steht an $n ähnlichen Fotos',
+      one: 'Steht an einem ähnlichen Foto',
+    );
+    return '$_temp0';
+  }
 }

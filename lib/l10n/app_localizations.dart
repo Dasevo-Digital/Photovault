@@ -20438,6 +20438,18 @@ abstract class AppTexte {
     String bis,
     int jahre,
   );
+
+  /// No description provided for @infoTagVorschlaege.
+  ///
+  /// In de, this message translates to:
+  /// **'Vorschläge aus ähnlichen Fotos'**
+  String get infoTagVorschlaege;
+
+  /// No description provided for @infoTagVorschlagHinweis.
+  ///
+  /// In de, this message translates to:
+  /// **'{n, plural, =1{Steht an einem ähnlichen Foto} other{Steht an {n} ähnlichen Fotos}}'**
+  String infoTagVorschlagHinweis(int n);
 }
 
 class _AppTexteDelegate extends LocalizationsDelegate<AppTexte> {

@@ -436,6 +436,25 @@ extension AlbenAbfragen on AppDatabase {
   /// Abbruch einen Zeitgeber zurück und wirft in einer frisch angelegten
   /// Datenbank „Bad state: No element". Dieselbe Lehre wie bei
   /// [alleAufnahmen].
+  /// Von Hand (oder durch eigene Regeln) vergebene Schlagwörter je
+  /// Aufnahme – ohne Papierkorb und gesperrten Ordner. Der Stoff für die
+  /// Schlagwort-Vorschläge aus ähnlichen Fotos (#601); was die
+  /// Bilderkennung vergeben hat, schlägt sie selbst vor.
+  Future<Map<String, List<String>>> handSchlagwoerterJeAufnahme() async {
+    final zeilen = await customSelect(
+      'SELECT at.asset_id AS a, at.tag_id AS t FROM asset_tags at '
+      'JOIN assets ON assets.id = at.asset_id '
+      'WHERE at.quelle = ? AND assets.is_trashed = 0 AND assets.is_locked = 0',
+      variables: [const Variable<String>(Tagquelle.hand)],
+      readsFrom: {assetTags, assets},
+    ).get();
+    final je = <String, List<String>>{};
+    for (final z in zeilen) {
+      (je[z.read<String>('a')] ??= []).add(z.read<String>('t'));
+    }
+    return je;
+  }
+
   Future<List<TagData>> alleTags() =>
       (select(tags)..orderBy([(t) => OrderingTerm.asc(t.name)])).get();
 

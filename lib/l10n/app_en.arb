@@ -6415,5 +6415,7 @@
   "feiertagPfingsten": "Pentecost",
   "feiertagWeihnachten": "Christmas",
   "erinnerungenFeiertag": "{fest} over the years",
-  "erinnerungenFeiertagKopf": "{fest} {von}–{bis} · {jahre, plural, =1{1 year} other{{jahre} years}}"
+  "erinnerungenFeiertagKopf": "{fest} {von}–{bis} · {jahre, plural, =1{1 year} other{{jahre} years}}",
+  "infoTagVorschlaege": "Suggestions from similar photos",
+  "infoTagVorschlagHinweis": "{n, plural, =1{On 1 similar photo} other{On {n} similar photos}}"
 }

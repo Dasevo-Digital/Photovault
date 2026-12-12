@@ -25,6 +25,7 @@ import '../services/bearbeitung_zuruecknehmen.dart';
 import '../services/export_service.dart';
 import 'eigene_orte.dart';
 import 'wanderpunkt_zeile.dart';
+import 'package:kern/services/schlagwortnachbarn.dart';
 import 'package:kern/services/storage_paths.dart';
 import 'package:kern/services/textstellen.dart';
 import '../state/library_state.dart';
@@ -100,6 +101,9 @@ class _AssetInfoSheetState extends State<AssetInfoSheet> {
     ..addListener(_onDescriptionFocusChange);
   final TextEditingController _tagController = TextEditingController();
   List<TagData> _tags = [];
+
+  /// Eigene Schlagwörter ähnlicher Fotos (#601).
+  List<Schlagwortvorschlag> _tagVorschlaege = const [];
   List<_AssetFace> _peopleFaces = [];
 
   /// Benannte Tiere auf dem Foto (#542).
@@ -368,6 +372,14 @@ class _AssetInfoSheetState extends State<AssetInfoSheet> {
   Future<void> _loadTags() async {
     final tags = await widget.db.tagsForAsset(_asset.id);
     if (mounted) setState(() => _tags = tags);
+    if (_nurLesen) return;
+    // Danach und getrennt: Die Vorschläge brauchen die Bildvektoren, und
+    // die Schlagwörter sollen nicht auf sie warten (#601).
+    final id = _asset.id;
+    final vorschlaege = await schlagwortvorschlaegeFuer(widget.db, id);
+    if (mounted && _asset.id == id) {
+      setState(() => _tagVorschlaege = vorschlaege);
+    }
   }
 
   Future<void> _loadPeople() async {
@@ -1374,6 +1386,34 @@ class _AssetInfoSheetState extends State<AssetInfoSheet> {
                             ),
                           ],
                         ),
+                      if (!_nurLesen && _tagVorschlaege.isNotEmpty) ...[
+                        const SizedBox(height: AppSpacing.sm),
+                        Text(
+                          AppTexte.of(context).infoTagVorschlaege,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                        const SizedBox(height: 4),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [
+                            for (final v in _tagVorschlaege)
+                              ActionChip(
+                                avatar: const Icon(Icons.add, size: 16),
+                                label: Text(v.name),
+                                tooltip: AppTexte.of(
+                                  context,
+                                ).infoTagVorschlagHinweis(v.nachbarn),
+                                onPressed: () async {
+                                  await widget.db.fuehreAus(
+                                    SchlagwortAnheften([_asset.id], v.name),
+                                  );
+                                  await _loadTags();
+                                },
+                              ),
+                          ],
+                        ),
+                      ],
                       const SizedBox(height: 20),
                     ],
                   ),
