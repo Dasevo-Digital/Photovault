@@ -539,7 +539,10 @@ extension PersonenAbfragen on AppDatabase {
     // (siehe [abgelehnteGesichterFuer]).
     final abgelehnt = <String, Set<String>>{};
     for (final personId in {for (final e in ergebnisse) ?e.personId}) {
-      abgelehnt[personId] = await abgelehnteGesichterFuer(personId);
+      abgelehnt[personId] = {
+        ...await abgelehnteGesichterFuer(personId),
+        ...await unmoeglicheGesichterFuer(personId),
+      };
     }
     ergebnisse = [
       for (final e in ergebnisse)
@@ -728,12 +731,15 @@ extension PersonenAbfragen on AppDatabase {
                   assets.isLocked.equals(false),
             ))
             .get();
+    // Vorgemerkt, ehe das Geburtsdatum eingetragen war (#600).
+    final unmoeglich = await unmoeglicheGesichterFuer(personId);
     final liste = [
       for (final z in zeilen)
-        (
-          gesicht: z.readTable(faces),
-          aehnlichkeit: z.readTable(faces).vorschlagWert ?? 0,
-        ),
+        if (!unmoeglich.contains(z.readTable(faces).id))
+          (
+            gesicht: z.readTable(faces),
+            aehnlichkeit: z.readTable(faces).vorschlagWert ?? 0,
+          ),
     ]..sort((a, b) => b.aehnlichkeit.compareTo(a.aehnlichkeit));
     return liste;
   }
@@ -927,6 +933,87 @@ extension PersonenAbfragen on AppDatabase {
   /// [maximaleAbweichung] über die allgemeine und bleibt bei
   /// widersprüchlichen Entscheidungen ganz, wo sie ist – ein abgelehntes
   /// Gesicht darüber kam bei jedem „Weitere Fotos“ wieder.
+  /// Unbenannte Gesichter auf Fotos, die verlässlich **vor dem
+  /// Geburtsjahr** der Person entstanden sind (#600) – sie kann darauf
+  /// nicht sein, wie ähnlich das Gesicht auch aussieht (Eltern und
+  /// Geschwister in jungen Jahren).
+  ///
+  /// Verglichen wird mit dem 1. Januar des Geburtsjahres: Oft ist nur das
+  /// Jahr bekannt und als 1. Januar eingetragen (siehe
+  /// [People.geburtsdatum]). Verlässlich heisst: eine Datierung, deren
+  /// Spanne vor diesem Tag endet, oder ein nicht geratenes Aufnahmedatum.
+  /// **Nach dem Tod wird nichts ausgeschlossen:** Ein Scan trägt das Datum
+  /// des Scannens, und ein Foto der Grossmutter, 2020 eingescannt, ist
+  /// trotzdem eines von ihr.
+  Future<Set<String>> unmoeglicheGesichterFuer(String personId) async {
+    final person = await (select(
+      people,
+    )..where((t) => t.id.equals(personId))).getSingleOrNull();
+    final geburt = person?.geburtsdatum;
+    if (geburt == null) return const {};
+    final abfrage =
+        selectOnly(
+            faces,
+          ).join([innerJoin(assets, assets.id.equalsExp(faces.assetId))])
+          ..addColumns([faces.id])
+          ..where(
+            faces.personId.isNull() &
+                ((assets.datumBis.isNotNull() &
+                        assets.datumBis.isSmallerOrEqualValue(
+                          DateTime.utc(geburt.year),
+                        )) |
+                    (assets.datumBis.isNull() &
+                        assets.datumGeschaetzt.equals(false) &
+                        assets.fileCreatedAt.isSmallerThanValue(
+                          DateTime(geburt.year),
+                        ))),
+          );
+    return {for (final z in await abfrage.get()) z.read(faces.id)!};
+  }
+
+  /// Die Lebensspanne der benannten Personen auf jedem der Fotos
+  /// [assetIds] (#600): frühestens das späteste Geburtsjahr, spätestens
+  /// das früheste Sterbejahr – ein Foto mit Anna (* 1975) ist nicht aus
+  /// den Sechzigern. [namen] nennt die Personen, die eine Grenze setzen.
+  /// Fotos ohne solche Personen fehlen in der Antwort.
+  Future<
+    Map<String, ({int? fruehestens, int? spaetestens, List<String> namen})>
+  >
+  lebensspannenAufFotos(List<String> assetIds) async {
+    final je = <String, List<PersonData>>{};
+    for (var i = 0; i < assetIds.length; i += 500) {
+      final teil = assetIds.sublist(i, math.min(i + 500, assetIds.length));
+      final zeilen =
+          await (select(faces).join([
+                innerJoin(people, people.id.equalsExp(faces.personId)),
+              ])..where(
+                faces.assetId.isIn(teil) &
+                    (people.geburtsdatum.isNotNull() |
+                        people.sterbedatum.isNotNull()),
+              ))
+              .get();
+      for (final z in zeilen) {
+        final liste = je.putIfAbsent(z.readTable(faces).assetId, () => []);
+        final person = z.readTable(people);
+        if (!liste.any((q) => q.id == person.id)) liste.add(person);
+      }
+    }
+    return {
+      for (final MapEntry(key: id, value: leute) in je.entries)
+        id: (
+          fruehestens: leute
+              .map((q) => q.geburtsdatum?.year)
+              .whereType<int>()
+              .fold<int?>(null, (a, b) => a == null || b > a ? b : a),
+          spaetestens: leute
+              .map((q) => q.sterbedatum?.year)
+              .whereType<int>()
+              .fold<int?>(null, (a, b) => a == null || b < a ? b : a),
+          namen: [for (final q in leute) q.name]..sort(),
+        ),
+    };
+  }
+
   Future<Set<String>> abgelehnteGesichterFuer(String personId) async {
     final rows =
         await (select(faceMatchFeedback)

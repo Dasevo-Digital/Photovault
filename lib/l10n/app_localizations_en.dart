@@ -10302,6 +10302,11 @@ class AppTexteEn extends AppTexte {
   }
 
   @override
+  String datierungEingegrenzt(String namen) {
+    return 'limited by the life dates of $namen';
+  }
+
+  @override
   String get datierungUebernehmen => 'Apply';
 
   @override

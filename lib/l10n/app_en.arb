@@ -4908,6 +4908,7 @@
       }
     }
   },
+  "datierungEingegrenzt": "limited by the life dates of {namen}",
   "datierungUebernehmen": "Apply",
   "datierungIstUebernommen": "Applied",
   "datierungAlleUebernehmen": "{anzahl, plural, =1{Apply 1 estimate} other{Apply {anzahl} estimates}}",

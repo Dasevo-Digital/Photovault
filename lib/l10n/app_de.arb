@@ -6714,6 +6714,8 @@
       }
     }
   },
+  "datierungEingegrenzt": "nach den Lebensdaten von {namen}",
+  "@datierungEingegrenzt": {"placeholders": {"namen": {"type": "String"}}},
   "datierungUebernehmen": "Übernehmen",
   "datierungIstUebernommen": "Übernommen",
   "datierungAlleUebernehmen": "{anzahl, plural, =1{1 Schätzung übernehmen} other{{anzahl} Schätzungen übernehmen}}",

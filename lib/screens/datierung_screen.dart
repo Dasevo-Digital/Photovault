@@ -180,6 +180,13 @@ class _DatierungScreenState extends State<DatierungScreen> {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
+        if (d.eingegrenztDurch.isNotEmpty)
+          Text(
+            t.datierungEingegrenzt(d.eingegrenztDurch.join(', ')),
+            style: klein,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
         if (uebernommen)
           Text(t.datierungIstUebernommen, style: klein)
         else if (d.belastbar)

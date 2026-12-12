@@ -454,6 +454,7 @@ const EN = {
   'um {jahr}': 'around {jahr}',
   '{von} bis {bis}': '{von} to {bis}',
   'zu unsicher ({von} bis {bis})': 'too uncertain ({von} to {bis})',
+  'nach den Lebensdaten von {namen}': 'limited by the life dates of {namen}',
   'Übernommen': 'Applied',
   // Passkeys (#277)
   'Mit Passkey anmelden': 'Sign in with a passkey',

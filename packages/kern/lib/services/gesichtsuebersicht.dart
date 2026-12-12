@@ -191,7 +191,12 @@ vorschlagsstoffFuer(AppDatabase db, String personId) async {
     for (final f in await db.facesForPerson(personId))
       if (f.embedding != null) floatsFromEmbeddingBlob(f.embedding!),
   ];
-  final abgelehnt = await db.abgelehnteGesichterFuer(personId);
+  // Dazu die, auf denen sie nach ihren Lebensdaten nicht sein kann
+  // (#600): wie abgelehnt, nur ohne dass es jemand sagen musste.
+  final abgelehnt = {
+    ...await db.abgelehnteGesichterFuer(personId),
+    ...await db.unmoeglicheGesichterFuer(personId),
+  };
   final offen = {
     for (final f in await db.allUnassignedFaces())
       if (!abgelehnt.contains(f.id)) f.id: f,

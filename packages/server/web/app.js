@@ -3216,6 +3216,9 @@ function datierungszeile(f, i) {
       ? t('{von} bis {bis}', { von: f.von, bis: f.bis })
       : t('zu unsicher ({von} bis {bis})', { von: f.von, bis: f.bis })),
   );
+  if (f.eingegrenztDurch?.length) {
+    inhalt.append(el('div', 'neben', t('nach den Lebensdaten von {namen}', { namen: f.eingegrenztDurch.join(', ') })));
+  }
   zeile.append(img, inhalt);
   if (datierungUebernommen.has(a.id)) {
     zeile.append(el('span', 'leise datierung-ende', t('Übernommen')));

@@ -79,11 +79,16 @@ class Datierung {
   /// Wahrscheinlichkeit je Jahrzehnt, Summe 1.
   final Map<int, double> verteilung;
 
+  /// Die Personen, deren Lebensdaten die Spanne eingegrenzt haben (#600);
+  /// leer, wenn sie allein aus dem Bild stammt.
+  final List<String> eingegrenztDurch;
+
   const Datierung({
     required this.jahr,
     required this.von,
     required this.bis,
     required this.verteilung,
+    this.eingegrenztDurch = const [],
   });
 
   /// Ob das Foto alt aussieht: Die ganze Spanne liegt vor 2000. Danach
@@ -142,6 +147,40 @@ Datierung schaetzeDatierung(Float32List bild, Map<int, Float32List> saetze) {
     von: jahrzehnte[besteVon],
     bis: jahrzehnte[besteBis] + 9,
     verteilung: {for (var i = 0; i < p.length; i++) jahrzehnte[i]: p[i]},
+  );
+}
+
+/// Grenzt eine Schätzung auf die Lebenszeit der Personen auf dem Foto ein
+/// (#600): Wer 1975 geboren ist, steht auf keinem Foto aus den Sechzigern,
+/// und wer 1990 starb, auf keinem von 2005. Hier gilt auch der Tod – es
+/// geht um die Entstehung des Bildes, nicht um das Datum eines Scans.
+///
+/// Widerspricht die Schätzung den Lebensdaten ganz, gelten die
+/// Lebensdaten: Sie hat jemand gewusst, die Schätzung ist geraten.
+Datierung grenzeAufLebenszeit(
+  Datierung d, {
+  int? fruehestens,
+  int? spaetestens,
+  List<String> namen = const [],
+}) {
+  var von = d.von, bis = d.bis;
+  if (fruehestens != null && fruehestens > von) von = fruehestens;
+  if (spaetestens != null && spaetestens < bis) bis = spaetestens;
+  if (von > bis) {
+    // Fehlt die andere Grenze, behält die Spanne ihre Breite und rückt an
+    // die bekannte heran – so unsicher wie zuvor, aber möglich.
+    final breite = d.bis - d.von;
+    von = fruehestens ?? spaetestens! - breite;
+    bis = spaetestens ?? fruehestens! + breite;
+    if (von > bis) return d; // Lebensdaten in sich widersprüchlich
+  }
+  if (von == d.von && bis == d.bis) return d;
+  return Datierung(
+    jahr: d.jahr.clamp(von, bis),
+    von: von,
+    bis: bis,
+    verteilung: d.verteilung,
+    eingegrenztDurch: namen,
   );
 }
 
@@ -206,8 +245,20 @@ Future<List<Datierungsfund>> datierungsfunde(
   Map<int, Float32List> saetze,
 ) async {
   final liste = <Datierungsfund>[];
-  for (final k in await db.datierungskandidaten()) {
-    final d = schaetzeDatierung(k.vektor, saetze);
+  final kandidaten = await db.datierungskandidaten();
+  final leben = await db.lebensspannenAufFotos([
+    for (final k in kandidaten) k.asset.id,
+  ]);
+  for (final k in kandidaten) {
+    var d = schaetzeDatierung(k.vektor, saetze);
+    if (leben[k.asset.id] case final l?) {
+      d = grenzeAufLebenszeit(
+        d,
+        fruehestens: l.fruehestens,
+        spaetestens: l.spaetestens,
+        namen: l.namen,
+      );
+    }
     if (!d.siehtAltAus) continue;
     liste.add((
       asset: k.asset,

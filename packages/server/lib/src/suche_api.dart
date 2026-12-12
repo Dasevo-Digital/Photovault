@@ -100,6 +100,7 @@ class Suchapi {
             'von': f.datierung.von,
             'bis': f.datierung.bis,
             'belastbar': f.datierung.belastbar,
+            'eingegrenztDurch': f.datierung.eingegrenztDurch,
             'uebernommen': f.uebernommen,
           },
       ],

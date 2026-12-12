@@ -15787,6 +15787,12 @@ abstract class AppTexte {
   /// **'zu unsicher ({von} bis {bis})'**
   String datierungUnsicher(String von, String bis);
 
+  /// No description provided for @datierungEingegrenzt.
+  ///
+  /// In de, this message translates to:
+  /// **'nach den Lebensdaten von {namen}'**
+  String datierungEingegrenzt(String namen);
+
   /// No description provided for @datierungUebernehmen.
   ///
   /// In de, this message translates to:
