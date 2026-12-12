@@ -13713,4 +13713,32 @@ class AppTexteEn extends AppTexte {
 
   @override
   String get kalenderErstellen => 'Create';
+
+  @override
+  String get damalsTitel => 'Then and now';
+
+  @override
+  String damalsAnzahl(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n photos from here in other years',
+      one: 'One photo from here in another year',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get damalsHinweis =>
+      'Photos from the same place, at least five years apart – the most similar view first. Choose one to see both side by side.';
+
+  @override
+  String damalsFrueher(int jahr, int jahre) {
+    return '$jahr · $jahre years earlier';
+  }
+
+  @override
+  String damalsSpaeter(int jahr, int jahre) {
+    return '$jahr · $jahre years later';
+  }
 }

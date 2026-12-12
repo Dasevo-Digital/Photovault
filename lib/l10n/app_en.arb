@@ -6461,5 +6461,10 @@
   "kalenderErklaerung": "{anzahl, plural, =1{One photo for every month.} other{{anzahl} photos; each goes into the month it was taken in where possible.}}",
   "kalenderJahr": "Year",
   "kalenderDeckblatt": "Cover title (empty: no cover)",
-  "kalenderErstellen": "Create"
+  "kalenderErstellen": "Create",
+  "damalsTitel": "Then and now",
+  "damalsAnzahl": "{n, plural, =1{One photo from here in another year} other{{n} photos from here in other years}}",
+  "damalsHinweis": "Photos from the same place, at least five years apart – the most similar view first. Choose one to see both side by side.",
+  "damalsFrueher": "{jahr} · {jahre} years earlier",
+  "damalsSpaeter": "{jahr} · {jahre} years later"
 }

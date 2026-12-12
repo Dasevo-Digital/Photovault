@@ -13797,4 +13797,32 @@ class AppTexteDe extends AppTexte {
 
   @override
   String get kalenderErstellen => 'Erstellen';
+
+  @override
+  String get damalsTitel => 'Damals und heute';
+
+  @override
+  String damalsAnzahl(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n Fotos von hier aus anderen Jahren',
+      one: 'Ein Foto von hier aus einem anderen Jahr',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get damalsHinweis =>
+      'Fotos vom selben Ort, mindestens fünf Jahre auseinander – die mit dem ähnlichsten Blick zuerst. Wähle eins, um beide nebeneinander zu sehen.';
+
+  @override
+  String damalsFrueher(int jahr, int jahre) {
+    return '$jahr · $jahre Jahre früher';
+  }
+
+  @override
+  String damalsSpaeter(int jahr, int jahre) {
+    return '$jahr · $jahre Jahre später';
+  }
 }

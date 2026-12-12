@@ -20714,6 +20714,36 @@ abstract class AppTexte {
   /// In de, this message translates to:
   /// **'Erstellen'**
   String get kalenderErstellen;
+
+  /// No description provided for @damalsTitel.
+  ///
+  /// In de, this message translates to:
+  /// **'Damals und heute'**
+  String get damalsTitel;
+
+  /// No description provided for @damalsAnzahl.
+  ///
+  /// In de, this message translates to:
+  /// **'{n, plural, =1{Ein Foto von hier aus einem anderen Jahr} other{{n} Fotos von hier aus anderen Jahren}}'**
+  String damalsAnzahl(int n);
+
+  /// No description provided for @damalsHinweis.
+  ///
+  /// In de, this message translates to:
+  /// **'Fotos vom selben Ort, mindestens fünf Jahre auseinander – die mit dem ähnlichsten Blick zuerst. Wähle eins, um beide nebeneinander zu sehen.'**
+  String get damalsHinweis;
+
+  /// No description provided for @damalsFrueher.
+  ///
+  /// In de, this message translates to:
+  /// **'{jahr} · {jahre} Jahre früher'**
+  String damalsFrueher(int jahr, int jahre);
+
+  /// No description provided for @damalsSpaeter.
+  ///
+  /// In de, this message translates to:
+  /// **'{jahr} · {jahre} Jahre später'**
+  String damalsSpaeter(int jahr, int jahre);
 }
 
 class _AppTexteDelegate extends LocalizationsDelegate<AppTexte> {

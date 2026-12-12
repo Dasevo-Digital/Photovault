@@ -8808,5 +8808,13 @@
   "@kalenderErklaerung": {"placeholders": {"anzahl": {"type": "int"}}},
   "kalenderJahr": "Jahr",
   "kalenderDeckblatt": "Titel des Deckblatts (leer: ohne Deckblatt)",
-  "kalenderErstellen": "Erstellen"
+  "kalenderErstellen": "Erstellen",
+  "damalsTitel": "Damals und heute",
+  "damalsAnzahl": "{n, plural, =1{Ein Foto von hier aus einem anderen Jahr} other{{n} Fotos von hier aus anderen Jahren}}",
+  "@damalsAnzahl": {"placeholders": {"n": {"type": "int"}}},
+  "damalsHinweis": "Fotos vom selben Ort, mindestens fünf Jahre auseinander – die mit dem ähnlichsten Blick zuerst. Wähle eins, um beide nebeneinander zu sehen.",
+  "damalsFrueher": "{jahr} · {jahre} Jahre früher",
+  "@damalsFrueher": {"placeholders": {"jahr": {"type": "int"}, "jahre": {"type": "int"}}},
+  "damalsSpaeter": "{jahr} · {jahre} Jahre später",
+  "@damalsSpaeter": {"placeholders": {"jahr": {"type": "int"}, "jahre": {"type": "int"}}}
 }
