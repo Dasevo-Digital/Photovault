@@ -971,6 +971,25 @@ extension PersonenAbfragen on AppDatabase {
     return {for (final z in await abfrage.get()) z.read(faces.id)!};
   }
 
+  /// Die benannten Personen je Aufnahme unter [assetIds] (#602).
+  Future<Map<String, Set<String>>> personenJeAufnahme(
+    List<String> assetIds,
+  ) async {
+    final je = <String, Set<String>>{};
+    for (var i = 0; i < assetIds.length; i += 500) {
+      final teil = assetIds.sublist(i, math.min(i + 500, assetIds.length));
+      final q = selectOnly(faces)
+        ..addColumns([faces.assetId, faces.personId])
+        ..where(faces.assetId.isIn(teil) & faces.personId.isNotNull());
+      for (final z in await q.get()) {
+        final String aufnahme = z.read(faces.assetId)!;
+        final String person = z.read(faces.personId)!;
+        (je[aufnahme] ??= <String>{}).add(person);
+      }
+    }
+    return je;
+  }
+
   /// Fotos, auf denen [personId] zugeordnet ist, obwohl sie verlässlich vor
   /// ihrem Geburtsjahr entstanden sind (#600) – ein Widerspruch: Entweder
   /// stimmt das Datum nicht, die Zuordnung oder das Geburtsdatum. Dieselbe

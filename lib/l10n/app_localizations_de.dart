@@ -13662,4 +13662,44 @@ class AppTexteDe extends AppTexte {
 
   @override
   String get fremdesBildAehnlichKopf => 'Ähnliche Fotos';
+
+  @override
+  String get albumVorschlaegeOeffnen => 'Passende Fotos vorschlagen';
+
+  @override
+  String albumVorschlaegeTitel(String album) {
+    return 'Passt zu „$album“';
+  }
+
+  @override
+  String get albumVorschlaegeKeine =>
+      'Keine passenden Fotos gefunden. Vorschläge brauchen die Bildsuche und Fotos, die denen im Album ähnlich sehen.';
+
+  @override
+  String get albumVorschlaegeHinweis =>
+      'Fotos, die denen im Album ähnlich sehen – zuerst die aus demselben Zeitraum oder mit denselben Personen. Angehakte kommen ins Album.';
+
+  @override
+  String get albumVorschlagZeitraum => 'Aus dem Zeitraum des Albums';
+
+  @override
+  String get albumVorschlagPersonen => 'Mit Personen aus dem Album';
+
+  @override
+  String get albumVorschlaegeAlleWaehlen => 'Alle wählen';
+
+  @override
+  String get albumVorschlaegeKeinesWaehlen => 'Keines wählen';
+
+  @override
+  String albumVorschlaegeHinzufuegen(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n Fotos hinzufügen',
+      one: '1 Foto hinzufügen',
+      zero: 'Hinzufügen',
+    );
+    return '$_temp0';
+  }
 }

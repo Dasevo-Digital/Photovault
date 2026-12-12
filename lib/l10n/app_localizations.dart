@@ -20522,6 +20522,60 @@ abstract class AppTexte {
   /// In de, this message translates to:
   /// **'Ähnliche Fotos'**
   String get fremdesBildAehnlichKopf;
+
+  /// No description provided for @albumVorschlaegeOeffnen.
+  ///
+  /// In de, this message translates to:
+  /// **'Passende Fotos vorschlagen'**
+  String get albumVorschlaegeOeffnen;
+
+  /// No description provided for @albumVorschlaegeTitel.
+  ///
+  /// In de, this message translates to:
+  /// **'Passt zu „{album}“'**
+  String albumVorschlaegeTitel(String album);
+
+  /// No description provided for @albumVorschlaegeKeine.
+  ///
+  /// In de, this message translates to:
+  /// **'Keine passenden Fotos gefunden. Vorschläge brauchen die Bildsuche und Fotos, die denen im Album ähnlich sehen.'**
+  String get albumVorschlaegeKeine;
+
+  /// No description provided for @albumVorschlaegeHinweis.
+  ///
+  /// In de, this message translates to:
+  /// **'Fotos, die denen im Album ähnlich sehen – zuerst die aus demselben Zeitraum oder mit denselben Personen. Angehakte kommen ins Album.'**
+  String get albumVorschlaegeHinweis;
+
+  /// No description provided for @albumVorschlagZeitraum.
+  ///
+  /// In de, this message translates to:
+  /// **'Aus dem Zeitraum des Albums'**
+  String get albumVorschlagZeitraum;
+
+  /// No description provided for @albumVorschlagPersonen.
+  ///
+  /// In de, this message translates to:
+  /// **'Mit Personen aus dem Album'**
+  String get albumVorschlagPersonen;
+
+  /// No description provided for @albumVorschlaegeAlleWaehlen.
+  ///
+  /// In de, this message translates to:
+  /// **'Alle wählen'**
+  String get albumVorschlaegeAlleWaehlen;
+
+  /// No description provided for @albumVorschlaegeKeinesWaehlen.
+  ///
+  /// In de, this message translates to:
+  /// **'Keines wählen'**
+  String get albumVorschlaegeKeinesWaehlen;
+
+  /// No description provided for @albumVorschlaegeHinzufuegen.
+  ///
+  /// In de, this message translates to:
+  /// **'{n, plural, =0{Hinzufügen} =1{1 Foto hinzufügen} other{{n} Fotos hinzufügen}}'**
+  String albumVorschlaegeHinzufuegen(int n);
 }
 
 class _AppTexteDelegate extends LocalizationsDelegate<AppTexte> {

@@ -13578,4 +13578,44 @@ class AppTexteEn extends AppTexte {
 
   @override
   String get fremdesBildAehnlichKopf => 'Similar photos';
+
+  @override
+  String get albumVorschlaegeOeffnen => 'Suggest matching photos';
+
+  @override
+  String albumVorschlaegeTitel(String album) {
+    return 'Matches “$album”';
+  }
+
+  @override
+  String get albumVorschlaegeKeine =>
+      'No matching photos found. Suggestions need image search and photos that look like the ones in the album.';
+
+  @override
+  String get albumVorschlaegeHinweis =>
+      'Photos that look like the ones in the album – first those from the same period or with the same people. Ticked photos are added to the album.';
+
+  @override
+  String get albumVorschlagZeitraum => 'From the album\'s period';
+
+  @override
+  String get albumVorschlagPersonen => 'With people from the album';
+
+  @override
+  String get albumVorschlaegeAlleWaehlen => 'Select all';
+
+  @override
+  String get albumVorschlaegeKeinesWaehlen => 'Select none';
+
+  @override
+  String albumVorschlaegeHinzufuegen(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'Add $n photos',
+      one: 'Add 1 photo',
+      zero: 'Add',
+    );
+    return '$_temp0';
+  }
 }

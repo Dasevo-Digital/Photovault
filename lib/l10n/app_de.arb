@@ -8766,5 +8766,16 @@
   "fremdesBildOhneBildsuche": "Ohne Bildsuche lässt sich nur prüfen, ob genau diese Datei schon da ist.",
   "fremdesBildGleichKopf": "Dieselbe Datei",
   "fremdesBildFastGleichKopf": "Wohl dasselbe Bild",
-  "fremdesBildAehnlichKopf": "Ähnliche Fotos"
+  "fremdesBildAehnlichKopf": "Ähnliche Fotos",
+  "albumVorschlaegeOeffnen": "Passende Fotos vorschlagen",
+  "albumVorschlaegeTitel": "Passt zu „{album}“",
+  "@albumVorschlaegeTitel": {"placeholders": {"album": {"type": "String"}}},
+  "albumVorschlaegeKeine": "Keine passenden Fotos gefunden. Vorschläge brauchen die Bildsuche und Fotos, die denen im Album ähnlich sehen.",
+  "albumVorschlaegeHinweis": "Fotos, die denen im Album ähnlich sehen – zuerst die aus demselben Zeitraum oder mit denselben Personen. Angehakte kommen ins Album.",
+  "albumVorschlagZeitraum": "Aus dem Zeitraum des Albums",
+  "albumVorschlagPersonen": "Mit Personen aus dem Album",
+  "albumVorschlaegeAlleWaehlen": "Alle wählen",
+  "albumVorschlaegeKeinesWaehlen": "Keines wählen",
+  "albumVorschlaegeHinzufuegen": "{n, plural, =0{Hinzufügen} =1{1 Foto hinzufügen} other{{n} Fotos hinzufügen}}",
+  "@albumVorschlaegeHinzufuegen": {"placeholders": {"n": {"type": "int"}}}
 }

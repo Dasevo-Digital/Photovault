@@ -6429,5 +6429,14 @@
   "fremdesBildOhneBildsuche": "Without image search only an identical file can be found.",
   "fremdesBildGleichKopf": "The same file",
   "fremdesBildFastGleichKopf": "Probably the same picture",
-  "fremdesBildAehnlichKopf": "Similar photos"
+  "fremdesBildAehnlichKopf": "Similar photos",
+  "albumVorschlaegeOeffnen": "Suggest matching photos",
+  "albumVorschlaegeTitel": "Matches “{album}”",
+  "albumVorschlaegeKeine": "No matching photos found. Suggestions need image search and photos that look like the ones in the album.",
+  "albumVorschlaegeHinweis": "Photos that look like the ones in the album – first those from the same period or with the same people. Ticked photos are added to the album.",
+  "albumVorschlagZeitraum": "From the album's period",
+  "albumVorschlagPersonen": "With people from the album",
+  "albumVorschlaegeAlleWaehlen": "Select all",
+  "albumVorschlaegeKeinesWaehlen": "Select none",
+  "albumVorschlaegeHinzufuegen": "{n, plural, =0{Add} =1{Add 1 photo} other{Add {n} photos}}"
 }

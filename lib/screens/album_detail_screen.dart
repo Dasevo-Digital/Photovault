@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:teilen_ui/geteilte_alben.dart';
 
 import '../l10n/app_localizations.dart';
+import 'albumvorschlaege_screen.dart';
 
 import 'package:kern/db/database.dart';
 import 'package:kern/services/storage_paths.dart';
@@ -450,6 +451,23 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen>
                 tooltip: AppTexte.of(context).albumFotosHinzufuegen,
                 onPressed: () => _fotosHinzufuegen(assets),
               ),
+              // Was sonst noch dazu passt (#602) – nach Bild, Zeit und
+              // Personen. Braucht Bildvektoren, aber nicht das Modell: Im
+              // verbundenen Betrieb rechnet sie der Server.
+              if (assets.isNotEmpty)
+                IconButton(
+                  icon: const Icon(Icons.auto_awesome_outlined),
+                  tooltip: AppTexte.of(context).albumVorschlaegeOeffnen,
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => AlbumvorschlaegeScreen(
+                        library: widget.library,
+                        albumId: widget.albumId,
+                        albumName: album?.name ?? widget.albumName,
+                      ),
+                    ),
+                  ),
+                ),
               if (_selected.length == 1)
                 IconButton(
                   icon: const Icon(Icons.image_outlined),
