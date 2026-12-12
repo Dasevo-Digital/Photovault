@@ -11350,19 +11350,19 @@ abstract class AppTexte {
   /// No description provided for @gpxTitel.
   ///
   /// In de, this message translates to:
-  /// **'Aus GPX verorten'**
+  /// **'Aus GPX oder Zeitachse verorten'**
   String get gpxTitel;
 
   /// No description provided for @gpxDateiWaehlen.
   ///
   /// In de, this message translates to:
-  /// **'GPX-Datei wählen …'**
+  /// **'GPX-Datei oder Google-Zeitachse wählen …'**
   String get gpxDateiWaehlen;
 
   /// No description provided for @gpxErklaerung.
   ///
   /// In de, this message translates to:
-  /// **'Wähle eine Aufzeichnung. Photo Vault legt die Aufnahmezeiten deiner Fotos gegen die Spur und trägt die Koordinate nach – nur bei Aufnahmen, die noch keine haben.'**
+  /// **'Wähle eine Aufzeichnung: eine GPX-Datei oder die Zeitachse aus Google Maps (JSON aus Takeout oder vom Telefon exportiert). Photo Vault legt die Aufnahmezeiten deiner Fotos gegen die Spur und trägt die Koordinate nach – nur bei Aufnahmen, die noch keine haben.'**
   String get gpxErklaerung;
 
   /// No description provided for @gpxSpur.

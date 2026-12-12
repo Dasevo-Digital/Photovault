@@ -4646,9 +4646,9 @@
   "erdteilUnbekannt": "Ohne Erdteil",
   "werkzGpxTitel": "Aus einer GPX-Spur verorten",
   "werkzGpxText": "Eine Aufzeichnung trägt Zeitstempel. Damit bekommen auch Aufnahmen aus Kameras ohne GPS ihren Ort.",
-  "gpxTitel": "Aus GPX verorten",
-  "gpxDateiWaehlen": "GPX-Datei wählen …",
-  "gpxErklaerung": "Wähle eine Aufzeichnung. Photo Vault legt die Aufnahmezeiten deiner Fotos gegen die Spur und trägt die Koordinate nach – nur bei Aufnahmen, die noch keine haben.",
+  "gpxTitel": "Aus GPX oder Zeitachse verorten",
+  "gpxDateiWaehlen": "GPX-Datei oder Google-Zeitachse wählen …",
+  "gpxErklaerung": "Wähle eine Aufzeichnung: eine GPX-Datei oder die Zeitachse aus Google Maps (JSON aus Takeout oder vom Telefon exportiert). Photo Vault legt die Aufnahmezeiten deiner Fotos gegen die Spur und trägt die Koordinate nach – nur bei Aufnahmen, die noch keine haben.",
   "gpxSpur": "{punkte} Punkte · {von} bis {bis}",
   "@gpxSpur": {
     "placeholders": {

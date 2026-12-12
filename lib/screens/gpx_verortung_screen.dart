@@ -1,9 +1,11 @@
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import 'package:kern/db/database.dart';
 import '../l10n/app_localizations.dart';
+import '../services/google_zeitachse.dart';
 import '../services/gpx.dart';
 import '../state/library_state.dart';
 import '../theme/app_spacing.dart';
@@ -43,7 +45,8 @@ class _GpxVerortungScreenState extends State<GpxVerortungScreen> {
     final wahl = await FilePicker.pickFile(
       dialogTitle: t.gpxDateiWaehlen,
       type: FileType.custom,
-      allowedExtensions: const ['gpx'],
+      // Auch die Zeitachse aus Google Maps (#603) – als JSON exportiert.
+      allowedExtensions: const ['gpx', 'json'],
     );
     final pfad = wahl?.path;
     if (pfad == null || !mounted) return;
@@ -54,7 +57,12 @@ class _GpxVerortungScreenState extends State<GpxVerortungScreen> {
     });
     List<Spurpunkt> spur;
     try {
-      spur = liesGpx(await liesGpxDatei(pfad));
+      final inhalt = await liesGpxDatei(pfad);
+      // Grosse Zeitachsen (Records.json: hunderte MB) abseits der
+      // Oberfläche zerlegen.
+      spur = pfad.toLowerCase().endsWith('.json')
+          ? await compute(liesZeitachse, inhalt)
+          : liesGpx(inhalt);
     } on GpxFehler catch (f) {
       if (!mounted) return;
       setState(() {

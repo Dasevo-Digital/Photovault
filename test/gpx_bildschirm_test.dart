@@ -133,7 +133,7 @@ void main() {
             )
             .evaluate()
             .isNotEmpty;
-    await tester.tap(find.text('GPX-Datei wählen …'));
+    await tester.tap(find.text('GPX-Datei oder Google-Zeitachse wählen …'));
     await tester.pump();
     expect(
       await warteAufEchteArbeit(tester, ergebnisDa),
@@ -235,7 +235,7 @@ void main() {
     );
     expect(find.byType(CircularProgressIndicator), findsNothing);
     final knopf = find.ancestor(
-      of: find.text('GPX-Datei wählen …'),
+      of: find.text('GPX-Datei oder Google-Zeitachse wählen …'),
       matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
     );
     expect(tester.widget<ButtonStyleButton>(knopf.first).enabled, isTrue);

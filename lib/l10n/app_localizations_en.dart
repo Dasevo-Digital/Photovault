@@ -7336,14 +7336,14 @@ class AppTexteEn extends AppTexte {
       'A recording carries timestamps. That gives photos from cameras without GPS a location too.';
 
   @override
-  String get gpxTitel => 'Locate from GPX';
+  String get gpxTitel => 'Locate from GPX or Timeline';
 
   @override
-  String get gpxDateiWaehlen => 'Choose a GPX file …';
+  String get gpxDateiWaehlen => 'Choose a GPX file or Google Timeline …';
 
   @override
   String get gpxErklaerung =>
-      'Choose a recording. Photo Vault lays your photos\' capture times against the track and fills in the coordinates – only for photos that do not have one yet.';
+      'Choose a recording: a GPX file or your Google Maps Timeline (JSON from Takeout or exported on the phone). Photo Vault lays your photos\' capture times against the track and fills in the coordinates – only for photos that do not have one yet.';
 
   @override
   String gpxSpur(int punkte, String von, String bis) {

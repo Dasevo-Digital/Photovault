@@ -7379,14 +7379,14 @@ class AppTexteDe extends AppTexte {
       'Eine Aufzeichnung trägt Zeitstempel. Damit bekommen auch Aufnahmen aus Kameras ohne GPS ihren Ort.';
 
   @override
-  String get gpxTitel => 'Aus GPX verorten';
+  String get gpxTitel => 'Aus GPX oder Zeitachse verorten';
 
   @override
-  String get gpxDateiWaehlen => 'GPX-Datei wählen …';
+  String get gpxDateiWaehlen => 'GPX-Datei oder Google-Zeitachse wählen …';
 
   @override
   String get gpxErklaerung =>
-      'Wähle eine Aufzeichnung. Photo Vault legt die Aufnahmezeiten deiner Fotos gegen die Spur und trägt die Koordinate nach – nur bei Aufnahmen, die noch keine haben.';
+      'Wähle eine Aufzeichnung: eine GPX-Datei oder die Zeitachse aus Google Maps (JSON aus Takeout oder vom Telefon exportiert). Photo Vault legt die Aufnahmezeiten deiner Fotos gegen die Spur und trägt die Koordinate nach – nur bei Aufnahmen, die noch keine haben.';
 
   @override
   String gpxSpur(int punkte, String von, String bis) {

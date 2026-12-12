@@ -3242,9 +3242,9 @@
   "erdteilUnbekannt": "No continent",
   "werkzGpxTitel": "Locate photos from a GPX track",
   "werkzGpxText": "A recording carries timestamps. That gives photos from cameras without GPS a location too.",
-  "gpxTitel": "Locate from GPX",
-  "gpxDateiWaehlen": "Choose a GPX file …",
-  "gpxErklaerung": "Choose a recording. Photo Vault lays your photos' capture times against the track and fills in the coordinates – only for photos that do not have one yet.",
+  "gpxTitel": "Locate from GPX or Timeline",
+  "gpxDateiWaehlen": "Choose a GPX file or Google Timeline …",
+  "gpxErklaerung": "Choose a recording: a GPX file or your Google Maps Timeline (JSON from Takeout or exported on the phone). Photo Vault lays your photos' capture times against the track and fills in the coordinates – only for photos that do not have one yet.",
   "gpxSpur": "{punkte} points · {von} to {bis}",
   "@gpxSpur": {
     "placeholders": {
