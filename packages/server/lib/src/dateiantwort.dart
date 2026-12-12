@@ -80,9 +80,17 @@ Future<Response> dateiAntwort(Request anfrage, File datei) async {
   if (etagPasst(anfrage, etag)) {
     return Response.notModified(headers: kopf);
   }
-  final bereich = RegExp(
-    r'^bytes=(\d*)-(\d*)$',
-  ).firstMatch(anfrage.headers['range'] ?? '');
+  // `If-Range` (RFC 9110 13.1.5, #594): Setzt der Browser einen Abruf fort,
+  // gilt der Teil nur, wenn die Datei noch dieselbe ist. Sonst – oder mit
+  // einem Datum, denn `Last-Modified` geht hier nicht hinaus – ganz. Bis
+  // 3.84 setzte er nach einer neu erzeugten Fassung alte und neue Bytes zu
+  // einer kaputten Datei zusammen.
+  final ifRange = anfrage.headers['if-range'];
+  final bereich = ifRange != null && ifRange != etag
+      ? null
+      : RegExp(
+          r'^bytes=(\d*)-(\d*)$',
+        ).firstMatch(anfrage.headers['range'] ?? '');
   if (bereich == null || groesse == 0) {
     return Response.ok(
       datei.openRead(),

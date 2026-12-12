@@ -115,6 +115,12 @@ class Hochladen {
   /// Grösste Datei, die angenommen wird.
   final int hoechstens;
 
+  /// Grösste Bearbeitung vom Telefon, die über ihr Original gelegt wird
+  /// (#594). Ein JPEG mit 200 Megapixeln hat selten mehr als 100 MB; was
+  /// grösser ist, wird gewöhnlich aufgenommen, statt ganz in den Speicher
+  /// zu kommen.
+  static const hoechstensBearbeitung = 256 * 1024 * 1024;
+
   /// Nach jeder neu aufgenommenen Datei.
   final void Function()? nachImport;
 
@@ -734,10 +740,17 @@ class Hochladen {
     String vonSumme, {
     String? vonAufnahme,
   }) async {
-    final bytes = await datei.readAsBytes();
     // Das Telefon liefert die Bearbeitung als JPEG (photo_manager rendert
-    // sie so); speichereBearbeitung legt sie als .jpg ab.
-    if (bytes.length < 3 || bytes[0] != 0xFF || bytes[1] != 0xD8) return null;
+    // sie so); speichereBearbeitung legt sie als .jpg ab. Kopf und Grösse
+    // zuerst (#594): Bis 3.84 kam jede Datei mit `bearbeitungVon` ganz in
+    // den Speicher, bevor sich zeigte, dass sie gar kein JPEG ist – ein
+    // Upload darf bis zu [hoechstens] gross sein.
+    if (await datei.length() > hoechstensBearbeitung) return null;
+    final kopf = await datei
+        .openRead(0, 3)
+        .fold(<int>[], (alle, teil) => alle..addAll(teil));
+    if (kopf.length < 3 || kopf[0] != 0xFF || kopf[1] != 0xD8) return null;
+    final bytes = await datei.readAsBytes();
     final summe = sha256.convert(bytes).toString();
     final schon = await b.kennungFuer(summe);
     if (schon != null) {

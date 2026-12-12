@@ -437,6 +437,9 @@ void main() {
     expect(r.statusCode, 404);
     final leer = await frag('POST', '/api/v1/suche/text', inhalt: '{}');
     expect(leer.statusCode, 400);
+    // Kaputtes JSON ist ein Fehler der Anfrage, kein 500 (#594).
+    final kaputt = await frag('POST', '/api/v1/suche/text', inhalt: '{text');
+    expect(kaputt.statusCode, 400);
   });
 
   test('Datierung alter Fotos: ohne Modell eine klare Absage (#279)', () async {

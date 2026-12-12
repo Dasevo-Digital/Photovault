@@ -65,4 +65,37 @@ void main() {
       expect(r.headers['content-range'], 'bytes 0-99/100');
     });
   });
+
+  // #594: Ein fortgesetzter Abruf bekam nach einer neu erzeugten Datei
+  // ihren Rest an den Anfang der alten gehängt.
+  test(
+    'If-Range: nur mit dem Merkmal der Datei ein Teil, sonst ganz',
+    () async {
+      final datei = File('${ordner.path}/film.mp4')
+        ..writeAsBytesSync(List.generate(100, (i) => i));
+      Future<Response> mit(String ifRange) => dateiAntwort(
+        Request(
+          'GET',
+          Uri.parse('http://localhost/'),
+          headers: {'range': 'bytes=10-', 'if-range': ifRange},
+        ),
+        datei,
+      );
+      final etag = (await dateiAntwort(
+        Request('GET', Uri.parse('http://localhost/')),
+        datei,
+      )).headers['etag']!;
+
+      final passt = await mit(etag);
+      expect(passt.statusCode, 206);
+      expect(passt.headers['content-range'], 'bytes 10-99/100');
+
+      final anders = await mit('"anders"');
+      expect(anders.statusCode, 200);
+      expect(anders.headers['content-length'], '100');
+
+      final datum = await mit('Sat, 12 Dec 2026 10:00:00 GMT');
+      expect(datum.statusCode, 200, reason: 'kein Last-Modified, also ganz');
+    },
+  );
 }

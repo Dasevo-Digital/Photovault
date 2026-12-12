@@ -41,6 +41,7 @@ class Fernsehadressen {
   Fernsehadressen({
     this.gueltig = const Duration(hours: 4),
     this.hoechstens = 2000,
+    this.jeKonto = 200,
     DateTime Function()? uhr,
     Random? zufall,
   }) : _uhr = uhr ?? DateTime.now,
@@ -51,6 +52,11 @@ class Fernsehadressen {
 
   /// So viele stehen höchstens im Speicher; darüber fällt die älteste weg.
   final int hoechstens;
+
+  /// So viele hält ein Konto höchstens (#594); darüber fällt seine älteste
+  /// weg. Vorher galt nur [hoechstens] für alle zusammen: Ein Konto, das
+  /// viele Adressen ausstellte, verdrängte die laufenden Filme der anderen.
+  final int jeKonto;
 
   final DateTime Function() _uhr;
   final Random _zufall;
@@ -84,6 +90,13 @@ class Fernsehadressen {
           e.bis.difference(jetzt) > gueltig ~/ 2) {
         return (token: token, bis: e.bis);
       }
+    }
+    final eigene = [
+      for (final MapEntry(key: token, value: e) in _eintraege.entries)
+        if (e.konto == konto) token,
+    ];
+    for (var i = 0; i <= eigene.length - jeKonto; i++) {
+      _eintraege.remove(eigene[i]);
     }
     while (_eintraege.length >= hoechstens) {
       _eintraege.remove(_eintraege.keys.first);
@@ -160,7 +173,7 @@ class Fernsehapi {
     final konto = kontoVon(anfrage);
     final bereich = await bibliotheken.fuer(konto.id);
     final a = await bereich.bibliothek.db.assetById(id);
-    if (a == null || a.isLocked || a.type != 'VIDEO') {
+    if (a == null || a.isLocked || a.isTrashed || a.type != 'VIDEO') {
       return Response.notFound(null);
     }
     final (:token, :bis) = adressen.stelleAus(
@@ -182,7 +195,8 @@ class Fernsehapi {
     }
     final bereich = await bibliotheken.fuer(e.konto);
     final a = await bereich.bibliothek.db.assetById(e.aufnahme);
-    if (a == null || a.isLocked) return Response.notFound(null);
+    // Im Papierkorb ist es gelöscht (#594) – wie überall sonst.
+    if (a == null || a.isLocked || a.isTrashed) return Response.notFound(null);
     final antwort = await datei(anfrage, bereich, a, art);
     return antwort.change(
       headers: {

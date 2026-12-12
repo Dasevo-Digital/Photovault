@@ -22,6 +22,12 @@ import 'onnx_ffi.dart';
 
 /// Eine Bibliothek auf dem Server: dieselbe Ablage wie in der App
 /// (`library.sqlite` und darunter `library/`), nur ohne Oberfläche.
+/// Wie lange sich der Server merkt, dass ein Befehl eines Geräts
+/// ausgeführt ist (`pv_erledigt`). Nur ein Gerät, dessen Antwort verloren
+/// ging, schickt ihn noch einmal – beim nächsten Abgleich, nicht nach einem
+/// halben Jahr.
+const erledigtAufheben = Duration(days: 180);
+
 class Bibliothek {
   Bibliothek._(
     this.ordner,
@@ -141,6 +147,13 @@ class Bibliothek {
         'ALTER TABLE pv_erledigt ADD COLUMN antwort TEXT',
       );
     }
+    // Was älter ist als [erledigtAufheben], wiederholt kein Gerät mehr
+    // (#594). Bis 3.84 blieb jede Zeile samt Antwort für immer – die Tabelle
+    // wuchs mit jeder Bearbeitung und reiste in jedem Abzug und jeder
+    // Sicherung mit.
+    await db.customStatement('DELETE FROM pv_erledigt WHERE am < ?', [
+      DateTime.now().subtract(erledigtAufheben).millisecondsSinceEpoch,
+    ]);
     // Was eine neue Fassung zusätzlich als dieselbe Aufnahme erkennt, käme
     // sonst erst zusammen, wenn eine der Dateien neu hereinkommt (#365).
     // Ein zweiter Lauf ändert nichts. Nach dem Protokoll, damit die Geräte

@@ -411,6 +411,130 @@ void main() {
     expect(spaetStand.existsSync(), isTrue, reason: 'nicht nach eigener Zeit');
     expect(zuletzt.existsSync(), isTrue);
   });
+
+  test('JPEG (#594): einmal gewandelt und aufgehoben, Angaben beim Abruf, '
+      'neu nach einer Änderung der Quelle', () async {
+    await aufnahme('r', 'heic');
+    Future<Response> jpeg([String q = '']) => abruf('r', 'jpeg$q');
+
+    final erste = await jpeg('?kante=800');
+    expect(erste.statusCode, 200);
+    expect(erste.headers['content-disposition'], contains('r.jpg'));
+    await inhalt(erste);
+    expect(wandler.auftraege, [800]);
+    // Zurückgerollt: dieselbe Fassung, nicht neu gerechnet.
+    expect((await jpeg('?kante=800')).statusCode, 200);
+    expect(wandler.auftraege, [800]);
+    // Eine andere Kante ist eine eigene Fassung.
+    expect((await jpeg('?kante=1600')).statusCode, 200);
+    expect(wandler.auftraege, [800, 1600]);
+
+    // Eine von Hand geänderte Aufnahmezeit gilt sofort – ohne neu zu
+    // rechnen; Zeit und Kamera kommen erst beim Ausliefern dazu.
+    await (b.db.update(b.db.assets)..where((t) => t.id.equals('r'))).write(
+      AssetsCompanion(
+        fileCreatedAt: Value(DateTime(1999, 12, 31, 23, 59, 58)),
+        cameraModel: const Value('Kamera X'),
+      ),
+    );
+    final bild = img.decodeJpg(await inhalt(await jpeg('?kante=800')))!;
+    expect(
+      bild.exif.exifIfd['DateTimeOriginal']?.toString(),
+      '1999:12:31 23:59:58',
+    );
+    expect(bild.exif.imageIfd['Model']?.toString(), 'Kamera X');
+    expect(wandler.auftraege, [800, 1600]);
+
+    // Ändert sich die Quelle, wird neu gewandelt.
+    await b.pfade
+        .absolute('originals/r.heic')
+        .setLastModified(DateTime.now().add(const Duration(minutes: 1)));
+    expect((await jpeg('?kante=800')).statusCode, 200);
+    expect(wandler.auftraege, [800, 1600, 800]);
+  });
+
+  test('JPEG (#594): Aufräumen nimmt Fassungen gesperrter, gelöschter und '
+      'neu entwickelter Fotos mit', () async {
+    final ordnerJpeg = Directory(p.join(b.ordner.path, 'jpeg'));
+    await aufnahme('a', 'heic');
+    await aufnahme('e', 'heic');
+    await aufnahme('g', 'heic');
+    for (final id in ['a', 'e', 'g']) {
+      expect((await abruf(id, 'jpeg?kante=800')).statusCode, 200);
+    }
+    expect(ordnerJpeg.listSync(), hasLength(3));
+    File von(String id) => ordnerJpeg.listSync().whereType<File>().singleWhere(
+      (f) => p.basename(f.path).startsWith('$id-k'),
+    );
+    final bleibt = von('a'), entwickelt = von('e'), gesperrt = von('g');
+    await (b.db.update(b.db.assets)..where((t) => t.id.equals('e'))).write(
+      const AssetsCompanion(developedRelativePath: Value('developed/e.jpg')),
+    );
+    await (b.db.update(b.db.assets)..where((t) => t.id.equals('g'))).write(
+      const AssetsCompanion(isLocked: Value(true)),
+    );
+    final fremd = File(p.join(ordnerJpeg.path, 'weg-k800-q90-aaaaaaaaaaaa.jpg'))
+      ..writeAsBytesSync([1]);
+
+    expect(await raeumeFassungenAuf(b), 3);
+    expect(bleibt.existsSync(), isTrue);
+    expect(entwickelt.existsSync(), isFalse, reason: 'andere Quelle');
+    expect(gesperrt.existsSync(), isFalse, reason: 'gesperrt');
+    expect(fremd.existsSync(), isFalse, reason: 'gibt es nicht mehr');
+  });
+
+  test('höchstens [gleichzeitig] Wandlungen zugleich (#594)', () async {
+    final speicher = Directory('${ordner.path}/speicher');
+    final vollbilder = Vollbilder(gleichzeitig: 2);
+    final offen = <Completer<Uint8List?>>[];
+    var laeuft = 0, hoechstens = 0;
+    Future<Uint8List?> wandle() async {
+      laeuft++;
+      hoechstens = laeuft > hoechstens ? laeuft : hoechstens;
+      final c = Completer<Uint8List?>();
+      offen.add(c);
+      try {
+        return await c.future;
+      } finally {
+        laeuft--;
+      }
+    }
+
+    final fertig = [
+      for (var i = 0; i < 5; i++)
+        vollbilder.bereit(
+          speicher,
+          'b$i',
+          File('${ordner.path}/q$i.heic')..writeAsBytesSync([i]),
+          wandle,
+        ),
+    ];
+    // Gleiche Aufträge laufen zusammen.
+    final nochmal = vollbilder.bereit(
+      speicher,
+      'b0',
+      File('${ordner.path}/q0.heic'),
+      wandle,
+    );
+    for (var runde = 0; runde < 5; runde++) {
+      await pumpeBis(() => offen.length > runde);
+      expect(laeuft, lessThanOrEqualTo(2));
+      offen[runde].complete(Uint8List(4));
+    }
+    for (final f in [...fertig, nochmal]) {
+      expect(await f, isNotNull);
+    }
+    expect(hoechstens, 2);
+    expect(offen, hasLength(5), reason: 'b0 nur einmal gewandelt');
+  });
+}
+
+/// Wartet, bis [bedingung] gilt – höchstens ein paar Sekunden.
+Future<void> pumpeBis(bool Function() bedingung) async {
+  for (var i = 0; i < 500 && !bedingung(); i++) {
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+  }
+  expect(bedingung(), isTrue);
 }
 
 /// Wandelt jede Datei in ein JPEG mit 40 × 30 Punkten und merkt sich die

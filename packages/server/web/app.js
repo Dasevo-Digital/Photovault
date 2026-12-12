@@ -5686,7 +5686,21 @@ function meldung(text, bleibt) {
   clearTimeout(meldungAus);
   m.textContent = text || '';
   m.hidden = !text;
+  if (text) ansage(text);
   if (text && !bleibt) meldungAus = setTimeout(() => { m.hidden = true; }, 3500);
+}
+
+// Für Bildschirmleser (#594): Eine Live-Region, die erst zusammen mit ihrem
+// Text sichtbar wird, sagen NVDA und VoiceOver oft gar nicht an. #ansage
+// steht deshalb immer im Baum und ist nur unsichtbar; geleert und kurz
+// danach neu gefüllt, damit auch derselbe Text noch einmal angesagt wird.
+let ansageLauf = null;
+function ansage(text) {
+  const a = $('ansage');
+  if (!a || !text) return;
+  clearTimeout(ansageLauf);
+  a.textContent = '';
+  ansageLauf = setTimeout(() => { a.textContent = text; }, 60);
 }
 
 // Teilen geht nur, wo der Browser Dateien an andere Apps geben kann – auf

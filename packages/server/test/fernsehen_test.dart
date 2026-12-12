@@ -68,6 +68,34 @@ void main() {
       expect(f.loese(a.token), isNull);
     });
 
+    test('je Konto eine eigene Grenze (#594): ein Konto verdrängt nur '
+        'seine eigenen', () {
+      final f = Fernsehadressen(uhr: () => jetzt, hoechstens: 10, jeKonto: 2);
+      final fremd = f.stelleAus(
+        konto: 'andere',
+        geraet: 'g',
+        aufnahme: 'film',
+        art: 'wiedergabe',
+      );
+      final erste = f.stelleAus(
+        konto: 'k',
+        geraet: 'g',
+        aufnahme: 'v1',
+        art: 'wiedergabe',
+      );
+      for (var i = 2; i <= 6; i++) {
+        f.stelleAus(
+          konto: 'k',
+          geraet: 'g',
+          aufnahme: 'v$i',
+          art: 'wiedergabe',
+        );
+      }
+      expect(f.anzahl, 3);
+      expect(f.loese(erste.token), isNull);
+      expect(f.loese(fremd.token), isNotNull, reason: 'der Film läuft weiter');
+    });
+
     test('nur die Fassungen, die der Betrachter spielt', () {
       expect(
         () => neu().stelleAus(
@@ -286,6 +314,16 @@ void main() {
       );
       expect((await frag('GET', zuA)).statusCode, 404, reason: 'gesperrt');
       expect((await stelleAus(a)).statusCode, 404);
+
+      // Im Papierkorb ist es gelöscht (#594).
+      final d = await ladeHoch('dddd.jpg');
+      final zuD = await adresse(d);
+      expect((await frag('GET', zuD)).statusCode, 200);
+      await (db.update(db.assets)..where((t) => t.id.equals(d))).write(
+        const AssetsCompanion(isTrashed: Value(true)),
+      );
+      expect((await frag('GET', zuD)).statusCode, 404, reason: 'Papierkorb');
+      expect((await stelleAus(d)).statusCode, 404);
 
       final zuC = await adresse(c);
       jetzt = jetzt.add(const Duration(hours: 4));

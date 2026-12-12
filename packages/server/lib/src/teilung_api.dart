@@ -49,11 +49,12 @@ typedef Aufnahmedatei =
       AssetData aufnahme,
       String art, {
       bool ohneOrt,
+      bool gast,
     });
 
 /// Eine Zeile für ein anderes Konto ohne den Ort (#463): ohne Koordinaten,
 /// Stadt und Land, dafür `ohneOrt`, damit die Oberfläche weiss, dass die
-/// Dateien ohne Ort kommen (das Original als JPEG, siehe `dateiAus`).
+/// Dateien ohne Ort kommen (das Original ohne Ortsangaben, siehe `dateiAus`).
 ///
 /// Der Stand bekommt [standOhneOrt] (#537): Der Browser behält eine Datei
 /// unter ihrer Adresse ein Jahr; mit und ohne Ort sind es zwei Dateien.

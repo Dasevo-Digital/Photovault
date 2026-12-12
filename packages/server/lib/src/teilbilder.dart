@@ -32,11 +32,20 @@ import 'package:path/path.dart' as p;
 /// und vorbereitet ([Zeichenpixel]) und dann aus dem Speicher genommen,
 /// statt für jedes Bild sein PNG neu zu dekodieren.
 class Teilbilder {
-  Teilbilder({Teilbildrechner? rechner}) : _rechner = rechner ?? _imIsolat;
+  Teilbilder({Teilbildrechner? rechner, this.hoechstensJeAbsender = 8})
+    : _rechner = rechner ?? _imIsolat;
 
   final Teilbildrechner _rechner;
   final _laufend = <String, Future<File?>>{};
   Future<void> _reihe = Future.value();
+
+  /// So viele neu zu rechnende Bilder darf ein Absender (ein Link) höchstens
+  /// in der Reihe haben (#594). Die Reihe ist eine für alle Links aller
+  /// Konten; bis 3.84 konnte ein Besucher, der ein grosses Album
+  /// durchklickte, die Bilder aller anderen Links stauen. Wer schon wartet,
+  /// bekommt [TeilbilderVoll] – die Seite fragt später noch einmal.
+  final int hoechstensJeAbsender;
+  final _offenJe = <String, int>{};
 
   /// Vorbereitete Zeichen nach ihrer Kennung, das zuletzt gebrauchte
   /// zuletzt. Der Server speichert ein Zeichen höchstens so gross, wie es
@@ -54,15 +63,24 @@ class Teilbilder {
   /// vorbereitet im Speicher liegt. Lässt es sich nicht lesen oder trägt es
   /// kein Bild, gibt es keine Fassung (`null`) statt einer ohne Zeichen: Wer
   /// ein Wasserzeichen gesetzt hat, soll sich darauf verlassen können.
+  ///
+  /// [von]: wer fragt (die Kennung des Links), für [hoechstensJeAbsender];
+  /// ohne Angabe gilt keine Grenze.
   Future<File?> fassung(
     Directory speicher,
     String name,
     File quelle, {
     required int kante,
     Teilbildzeichen? zeichen,
+    String? von,
   }) async {
     final ziel = File(p.join(speicher.path, '$name.jpg'));
     if (await _frisch(ziel, quelle)) return ziel;
+    if (_laufend[ziel.path] case final laeuft?) return laeuft;
+    if (von != null && (_offenJe[von] ?? 0) >= hoechstensJeAbsender) {
+      throw const TeilbilderVoll();
+    }
+    if (von != null) _offenJe[von] = (_offenJe[von] ?? 0) + 1;
     return _laufend.putIfAbsent(ziel.path, () {
       final fertig = Completer<File?>();
       _reihe = _reihe.then((_) async {
@@ -94,11 +112,22 @@ class Teilbilder {
           fertig.complete(null);
         } finally {
           _laufend.remove(ziel.path);
+          if (von != null) {
+            final n = (_offenJe[von] ?? 1) - 1;
+            if (n <= 0) {
+              _offenJe.remove(von);
+            } else {
+              _offenJe[von] = n;
+            }
+          }
         }
       });
       return fertig.future;
     });
   }
+
+  /// Wie viele Bilder [von] gerade in der Reihe hat – für Tests.
+  int offenVon(String von) => _offenJe[von] ?? 0;
 
   static Future<bool> _frisch(File ziel, File quelle) async {
     try {
@@ -134,6 +163,12 @@ class Teilbilder {
 
   /// Wie viele Zeichen gerade vorbereitet im Speicher liegen – für Tests.
   int get vorbereitet => _vorbereitet.length;
+}
+
+/// Ein Absender hat schon [Teilbilder.hoechstensJeAbsender] Bilder in der
+/// Reihe (#594).
+class TeilbilderVoll implements Exception {
+  const TeilbilderVoll();
 }
 
 /// Ein Zeichen für [Teilbilder.fassung]: seine Kennung

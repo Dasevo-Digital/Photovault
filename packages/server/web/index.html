@@ -590,7 +590,10 @@
   <img id="kammer-gross-bild" alt="">
   <button id="kammer-gross-vor" type="button" aria-label="Nächste">›</button>
 </div>
-<div id="meldung" role="status" hidden></div>
+<!-- Sichtbar nur die Meldung; vorgelesen wird sie über #ansage (#594),
+     die immer im Baum steht. -->
+<div id="meldung" aria-hidden="true" hidden></div>
+<div id="ansage" class="nur-vorlesen" role="status" aria-live="polite"></div>
 
 <dialog id="album-dialog">
   <form method="dialog" id="form-album">

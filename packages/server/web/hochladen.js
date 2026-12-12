@@ -958,6 +958,9 @@ $('hlbeleg-nur').addEventListener('change', () => $('hlbeleg-liste').classList.t
 // --- Ablauf -------------------------------------------------------------------
 
 function hlZeige(text, anteil) {
+  // Beim Aufgehen einmal ansagen (#594): Das Feld kommt mit seinem Text in
+  // den Baum, und das sagen Bildschirmleser oft nicht an.
+  if ($('hochladen-stand').hidden) ansage(text);
   $('hochladen-stand').hidden = false;
   $('hochladen-text').textContent = text;
   if (anteil !== undefined) $('hochladen-balken').value = anteil;

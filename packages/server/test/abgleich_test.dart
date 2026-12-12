@@ -599,6 +599,36 @@ void main() {
     v.schliesse();
   });
 
+  test(
+    'erledigte Befehle bleiben ein halbes Jahr, nicht für immer (#594)',
+    () async {
+      final s = await serverDb();
+      final token = konten.meldeAn(erika.id, 'x', 'x').token;
+      final v = Serververbindung(Uri.parse('http://127.0.0.1:$port/'), token);
+      addTearDown(v.schliesse);
+      for (final kennung in ['alt', 'neu']) {
+        await v.schicke('api/v1/befehle', {
+          'befehle': [
+            {'kennung': kennung, ...PersonAnlegen(kennung, kennung).alsJson()},
+          ],
+        });
+      }
+      await s
+          .customStatement('UPDATE pv_erledigt SET am = ? WHERE kennung = ?', [
+            DateTime.now()
+                .subtract(erledigtAufheben + const Duration(days: 1))
+                .millisecondsSinceEpoch,
+            'alt',
+          ]);
+      await bibliotheken.schliesseAlle();
+      final wieder = await serverDb();
+      final zeilen = await wieder
+          .customSelect('SELECT kennung FROM pv_erledigt')
+          .get();
+      expect([for (final z in zeilen) z.read<String>('kennung')], ['neu']);
+    },
+  );
+
   test('Dateien nach Pfad – nur aus der Bibliothek', () async {
     final b = (await bibliotheken.fuer(erika.id)).bibliothek;
     final f = b.pfade.absolute('thumbnails/x.jpg');
@@ -762,6 +792,17 @@ void main() {
       // Das Original liegt als eigene Aufnahme dahinter.
       expect(await db.select(db.assets).get(), hasLength(2));
       expect(nachher.stackId, isNotNull);
+
+      // Kein JPEG: Es wird gewöhnlich aufgenommen, statt erst ganz in den
+      // Speicher zu kommen (#594).
+      final png = File('${ordner.path}/anders.png')
+        ..writeAsBytesSync(img.encodePng(img.Image(width: 8, height: 8)));
+      final eigen = await tus.lade(png, 'api/v1/hochladen', {
+        'filename': 'anders.png',
+        'bearbeitungVon': nachher.checksum,
+      });
+      expect(eigen['pv-ausgang'], 'imported');
+      expect(eigen['pv-aufnahme'], isNot(id));
     },
   );
 

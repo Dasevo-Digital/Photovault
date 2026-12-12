@@ -40,7 +40,12 @@ class Suchapi {
 
   /// `{text}` → `{vektor, text}`; 404, wenn kein Textmodell da ist.
   Future<Response> text(Request anfrage) async {
-    final k = jsonDecode(await anfrage.readAsString());
+    final Object? k;
+    try {
+      k = jsonDecode(await anfrage.readAsString());
+    } on FormatException {
+      return _json({'fehler': 'kein JSON'}, status: 400);
+    }
     final text = k is Map ? '${k['text'] ?? ''}'.trim() : '';
     if (text.isEmpty || text.length > 500) {
       return _json({'fehler': 'text fehlt'}, status: 400);

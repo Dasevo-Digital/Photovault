@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -28,9 +29,16 @@ class Vollbilder {
   Vollbilder({
     this.grenze = 2 * 1024 * 1024 * 1024,
     this.frist = const Duration(minutes: 5),
-  });
+    this.gleichzeitig = 1,
+  }) : assert(gleichzeitig >= 1);
 
   final int grenze;
+
+  /// Wie viele Wandlungen höchstens zugleich laufen. Die Vollbilder
+  /// nehmen eine; die JPEG-Fassungen zum Herunterladen und für die
+  /// schärferen Kacheln am Handy zwei (#594) – dort warten viele kleine
+  /// Bilder, und eine grosse RAW-Wandlung soll sie nicht alle aufhalten.
+  final int gleichzeitig;
 
   /// Wie lange eine Wandlung die Reihe aufhalten darf (#263). Hing ein
   /// Werkzeug an einer kaputten Datei, wartete jede weitere Vollansicht
@@ -41,7 +49,28 @@ class Vollbilder {
   final Duration frist;
 
   final _laufend = <String, Future<File?>>{};
-  Future<void> _reihe = Future.value();
+  var _belegt = 0;
+  final _wartend = Queue<Completer<void>>();
+
+  /// Ein Platz unter den [gleichzeitig] Wandlungen; der Reihe nach.
+  Future<void> _platz() {
+    if (_belegt < gleichzeitig) {
+      _belegt++;
+      return Future.value();
+    }
+    final c = Completer<void>();
+    _wartend.add(c);
+    return c.future;
+  }
+
+  /// Gibt den Platz an die nächste wartende Wandlung weiter.
+  void _frei() {
+    if (_wartend.isNotEmpty) {
+      _wartend.removeFirst().complete();
+    } else {
+      _belegt--;
+    }
+  }
 
   /// Was sich nicht wandeln liess: Fassung und Stand der Quelle damals.
   /// Ohne das rechnete jeder Aufruf dieselbe vergebliche Wandlung neu
@@ -70,18 +99,16 @@ class Vollbilder {
     if (await _aktuell(datei, quelle)) return datei;
     final damals = _gescheitert[datei.path];
     if (damals != null && damals == await quelle.lastModified()) return null;
-    return _laufend.putIfAbsent(datei.path, () {
-      final fertig = Completer<File?>();
-      _reihe = _reihe.then((_) async {
-        try {
-          fertig.complete(await _erzeuge(speicher, datei, quelle, wandle));
-        } catch (_) {
-          fertig.complete(null);
-        } finally {
-          _laufend.remove(datei.path);
-        }
-      });
-      return fertig.future;
+    return _laufend.putIfAbsent(datei.path, () async {
+      await _platz();
+      try {
+        return await _erzeuge(speicher, datei, quelle, wandle);
+      } catch (_) {
+        return null;
+      } finally {
+        _frei();
+        _laufend.remove(datei.path);
+      }
     });
   }
 

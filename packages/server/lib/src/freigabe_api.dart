@@ -596,13 +596,24 @@ class Freigabeapi {
         if (a.type == 'VIDEO') return Response.notFound(null);
         final q = ausDer(displayRelativePath(a));
         if (q == null || !await q.exists()) return Response.notFound(null);
-        final d = await _teilbilder.fassung(
-          speicher,
-          teilbildName(a.id, 'a', kennung),
-          q,
-          kante: ansichtKante,
-          zeichen: zeichen,
-        );
+        // Je Link höchstens ein paar neu zu rechnende Ansichten in der
+        // gemeinsamen Reihe (#594) – die Miniaturen sind klein und schnell.
+        final File? d;
+        try {
+          d = await _teilbilder.fassung(
+            speicher,
+            teilbildName(a.id, 'a', kennung),
+            q,
+            kante: ansichtKante,
+            zeichen: zeichen,
+            von: link,
+          );
+        } on TeilbilderVoll {
+          return Response(
+            503,
+            headers: {'retry-after': '5', 'cache-control': 'no-store'},
+          );
+        }
         return d == null ? Response.notFound(null) : dateiAntwort(r, d);
       case 'video':
         if (a.type != 'VIDEO') return Response.notFound(null);
@@ -635,6 +646,7 @@ class Freigabeapi {
             a,
             'original',
             ohneOrt: true,
+            gast: true,
           );
         }
         final q = ausDer(a.relativePath);

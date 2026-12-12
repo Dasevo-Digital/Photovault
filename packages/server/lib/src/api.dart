@@ -58,6 +58,7 @@ import 'beschreibung_api.dart';
 import 'bibliothek.dart';
 import 'bibliotheken.dart';
 import 'hochladen.dart' show Auszug, Hochladen;
+import 'jpeg_fassung.dart';
 import 'dateiantwort.dart';
 import 'fassung.dart';
 import 'fernsehadressen.dart';
@@ -948,6 +949,9 @@ class _Api {
 
   /// JPEGs ohne Ort für andere Konten, einmal erzeugt (#537).
   final ohneOrtFassungen = OhneOrtFassungen();
+
+  /// Die gewandelten JPEGs von `jpeg`, einmal erzeugt (#594).
+  final jpegFassungen = JpegFassungen.neu();
   final DarktableEntwickler darktable;
 
   /// Ob der Server Kartenkacheln holt (#180, siehe [Kartenkacheln]).
@@ -1602,27 +1606,44 @@ class _Api {
       >();
   static const _duplikateGueltig = Duration(minutes: 10);
 
+  /// Die Suche, die gerade je Bibliothek läuft (#594). Höchstens eine: Bis
+  /// 3.84 startete jede gleichzeitige Anfrage – ein Doppelklick, ein
+  /// zweiter Tab, Handy und Browser – ihre eigene, je rund 18 Sekunden und
+  /// 200 MB bei 100.000 Fotos. Wer wartet, findet danach meist das fertige
+  /// Ergebnis vor.
+  final _duplikatlauf = Expando<Future<void>>();
+
   Future<Duplikatergebnis> _duplikate(AppDatabase db, double schwelle) async {
-    final ausnahmen = await db.duplikatAusnahmeSchluessel();
-    final alt = _duplikatsuche[db];
-    if (alt != null &&
-        alt.stand == db.embeddingsGeneration &&
-        alt.schwelle == schwelle &&
-        DateTime.now().difference(alt.zeit) < _duplikateGueltig &&
-        alt.ausnahmen.length == ausnahmen.length &&
-        alt.ausnahmen.containsAll(ausnahmen)) {
-      return alt.ergebnis;
+    for (var l = _duplikatlauf[db]; l != null; l = _duplikatlauf[db]) {
+      await l;
     }
-    final stand = db.embeddingsGeneration;
-    final ergebnis = await sucheDuplikate(db, schwelle);
-    _duplikatsuche[db] = (
-      stand: stand,
-      schwelle: schwelle,
-      ausnahmen: ausnahmen,
-      zeit: DateTime.now(),
-      ergebnis: ergebnis,
-    );
-    return ergebnis;
+    final fertig = Completer<void>();
+    _duplikatlauf[db] = fertig.future;
+    try {
+      final ausnahmen = await db.duplikatAusnahmeSchluessel();
+      final alt = _duplikatsuche[db];
+      if (alt != null &&
+          alt.stand == db.embeddingsGeneration &&
+          alt.schwelle == schwelle &&
+          DateTime.now().difference(alt.zeit) < _duplikateGueltig &&
+          alt.ausnahmen.length == ausnahmen.length &&
+          alt.ausnahmen.containsAll(ausnahmen)) {
+        return alt.ergebnis;
+      }
+      final stand = db.embeddingsGeneration;
+      final ergebnis = await sucheDuplikate(db, schwelle);
+      _duplikatsuche[db] = (
+        stand: stand,
+        schwelle: schwelle,
+        ausnahmen: ausnahmen,
+        zeit: DateTime.now(),
+        ergebnis: ergebnis,
+      );
+      return ergebnis;
+    } finally {
+      _duplikatlauf[db] = null;
+      fertig.complete();
+    }
   }
 
   /// Liest das Aufnahmedatum aus einer Datei der Bibliothek, für die
@@ -2817,28 +2838,52 @@ class _Api {
   /// **Eine eigene Art, kein Schalter an `original`.** Ein Server von vor
   /// dieser Fassung kennt die Art nicht und sagt 404. Einen Schalter
   /// überginge er und gäbe das Original samt Ort hinaus.
+  ///
+  /// **Auch für `original` ohne Ort (#594):** für ein Konto ohne
+  /// Ortsfreigabe und am Link aus einer Privatzone, dann [alsAnhang] mit
+  /// dem Namen des Originals. Bis 3.84 wurde dort jedes Foto bei jedem
+  /// Abruf neu als JPEG gerechnet (Qualität 90, Grösse und Qualität aus
+  /// der Adresse des Gastes) – ohne Anmeldung beliebig oft auslösbar. Jetzt
+  /// geht ein JPEG wie hier Bit für Bit ohne Ort, alles andere fest in
+  /// voller Grösse und aufgehoben ([JpegFassungen]).
   Future<Response> _originalOhneOrt(
     Request anfrage,
     Bibliothek b,
-    AssetData a,
-  ) async {
+    AssetData a, {
+    bool alsAnhang = false,
+  }) async {
     if (a.type != 'IMAGE') return Response.notFound(null);
     final datei = b.pfade.absolute(a.relativePath);
     if (!p.isWithin(b.pfade.root.path, datei.path) || !await datei.exists()) {
       return Response.notFound(null);
     }
+    Future<Response> anhang(Response antwort) async {
+      if (!alsAnhang || antwort.statusCode != 200) return antwort;
+      final name = a.originalFileName;
+      final einfach = name.replaceAll(RegExp(r'[^A-Za-z0-9._ -]'), '_');
+      return antwort.change(
+        headers: {
+          'content-disposition':
+              'attachment; filename="$einfach"; '
+              "filename*=UTF-8''${Uri.encodeComponent(name)}",
+        },
+      );
+    }
+
     final art = await _bildkopf(datei);
-    if (art == _Bildkopf.ohneAngaben) return dateiAntwort(anfrage, datei);
+    if (art == _Bildkopf.ohneAngaben) {
+      return anhang(await dateiAntwort(anfrage, datei));
+    }
     if (art == _Bildkopf.jpeg) {
       final fertig = await ohneOrtFassungen.bereit(
         OhneOrtFassungen.ordnerIn(b.ordner),
         a.id,
         datei,
       );
-      if (fertig != null) return dateiAntwort(anfrage, fertig);
+      if (fertig != null) return anhang(await dateiAntwort(anfrage, fertig));
       // Kein lesbares JPEG: gewandelt wie alles andere.
     }
-    return _alsJpeg(anfrage, b, a);
+    return _alsJpeg(anfrage, b, a, festeAngaben: alsAnhang);
   }
 
   /// Was am Anfang von [datei] steht – so weit es für „ohne Ort“ zählt.
@@ -2870,15 +2915,20 @@ class _Api {
   /// ihn die Liste trägt ([bildstand], ohne Ort mit `-o`, siehe
   /// `zeileOhneOrt`), darf der Browser die Datei ein Jahr lang behalten
   /// ([mitStand]).
+  ///
+  /// **[gast] (#594):** Die Anfrage kommt über einen öffentlichen Link. Eine
+  /// Videofassung zählt dann zu den Wandlungen für Gäste (siehe
+  /// [Videofassungen.hoechstensFuerGaeste]).
   Future<Response> dateiAus(
     Request anfrage,
     Kontobereich bereich,
     AssetData a,
     String art, {
     bool ohneOrt = false,
+    bool gast = false,
   }) async => mitStand(
     anfrage,
-    await _dateiAus(anfrage, bereich, a, art, ohneOrt: ohneOrt),
+    await _dateiAus(anfrage, bereich, a, art, ohneOrt: ohneOrt, gast: gast),
     '${bildstand(Rasterzeile.aus(a))}${ohneOrt ? standOhneOrt : ''}',
   );
 
@@ -2888,15 +2938,24 @@ class _Api {
     AssetData a,
     String art, {
     bool ohneOrt = false,
+    bool gast = false,
   }) async {
     final b = bereich.bibliothek;
     if (art == 'abspielbar') return _abspielbar(anfrage, b, a);
     if (art == 'jpeg') return _alsJpeg(anfrage, b, a);
     if (ohneOrt && (art == 'original' || art == 'wiedergabe')) {
       if (a.type == 'VIDEO') {
-        return _videoOhneOrt(anfrage, b, a, herunterladen: art == 'original');
+        return _videoOhneOrt(
+          anfrage,
+          b,
+          a,
+          herunterladen: art == 'original',
+          gast: gast,
+        );
       }
-      if (art == 'original') return _alsJpeg(anfrage, b, a);
+      if (art == 'original') {
+        return _originalOhneOrt(anfrage, b, a, alsAnhang: true);
+      }
     }
     if (art == 'voll') return _voll(anfrage, b, a, ohneOrt: ohneOrt);
     final relativ = switch (art) {
@@ -2974,6 +3033,7 @@ class _Api {
     Bibliothek b,
     AssetData a, {
     required bool herunterladen,
+    bool gast = false,
   }) async {
     final quelle = b.pfade.absolute(a.trimmedRelativePath ?? a.relativePath);
     if (!p.isWithin(b.pfade.root.path, quelle.path) || !await quelle.exists()) {
@@ -2981,7 +3041,12 @@ class _Api {
     }
     final speicher = Directory(p.join(b.ordner.path, 'abspielbar'));
     final name = a.trimmedRelativePath != null ? '${a.id}-gekuerzt' : a.id;
-    final fertig = await videofassungen.bereit(speicher, name, quelle);
+    final fertig = await videofassungen.bereit(
+      speicher,
+      name,
+      quelle,
+      gast: gast,
+    );
     if (fertig == null) {
       if (!herunterladen) return Response.notFound(null);
       return videofassungen.gescheitert.contains(
@@ -3225,9 +3290,20 @@ class _Api {
   /// volle Grösse), `qualitaet` liegt zwischen 1 und 100 (Vorgabe 90).
   /// Aufnahmezeitpunkt und Kamera kommen mit, der Ort nicht (siehe
   /// [mitAufnahmeangaben]).
-  Future<Response> _alsJpeg(Request anfrage, Bibliothek b, AssetData a) async {
+  ///
+  /// Einmal gewandelt und aufgehoben ([JpegFassungen], #594). Mit
+  /// [festeAngaben] gelten `kante` und `qualitaet` der Adresse nicht – für
+  /// Gäste, die sonst beliebig viele Fassungen bestellen könnten.
+  Future<Response> _alsJpeg(
+    Request anfrage,
+    Bibliothek b,
+    AssetData a, {
+    bool festeAngaben = false,
+  }) async {
     if (a.type != 'IMAGE') return Response.notFound(null);
-    final q = anfrage.url.queryParameters;
+    final q = festeAngaben
+        ? const <String, String>{}
+        : anfrage.url.queryParameters;
     final kante = int.tryParse(q['kante'] ?? '0');
     final qualitaet = int.tryParse(q['qualitaet'] ?? '90');
     if (kante == null ||
@@ -3238,20 +3314,28 @@ class _Api {
         qualitaet > 100) {
       return _json({'fehler': 'kante oder qualitaet'}, status: 400);
     }
-    final datei = b.pfade.absolute(
-      a.restoredRelativePath ?? a.developedRelativePath ?? a.relativePath,
-    );
+    final datei = b.pfade.absolute(JpegFassungen.quelle(a));
     if (!p.isWithin(b.pfade.root.path, datei.path) || !await datei.exists()) {
       return Response.notFound(null);
     }
-    final bytes = await _wandle(
-      b,
-      a,
+    final abgelegt = await jpegFassungen.bereit(
+      JpegFassungen.ordnerIn(b.ordner),
+      JpegFassungen.schluessel(a.id, kante, qualitaet),
       datei,
-      maxDimension: kante == 0 ? null : kante,
-      quality: qualitaet / 100,
+      () => _wandle(
+        b,
+        a,
+        datei,
+        maxDimension: kante == 0 ? null : kante,
+        quality: qualitaet / 100,
+      ),
     );
-    if (bytes == null) {
+    final Uint8List bytes;
+    try {
+      if (abgelegt == null) throw const FileSystemException();
+      bytes = await abgelegt.readAsBytes();
+    } on FileSystemException {
+      // Gescheitert – oder die Grenze hat sie gerade verdrängt.
       return _json({'fehler': 'nicht umwandelbar'}, status: 422);
     }
     final fertig = mitAufnahmeangaben(bytes, a);

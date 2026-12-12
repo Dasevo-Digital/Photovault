@@ -424,6 +424,44 @@ void main() {
     expect((await langsam)!.readAsBytesSync(), [1, 2, 3]);
   });
 
+  test('je Link nur ein paar neue Bilder in der Reihe (#594)', () async {
+    final frei = Completer<void>();
+    var gerechnet = 0;
+    final teilbilder = Teilbilder(
+      hoechstensJeAbsender: 2,
+      rechner: (pfad, kante, zeichen) async {
+        await frei.future;
+        gerechnet++;
+        return [1, 2, 3];
+      },
+    );
+    final speicher = Directory(p.join(ordner.path, 'geteilt_reihe'))
+      ..createSync();
+    final quelle = File(p.join(ordner.path, 'quelle.jpg'))
+      ..writeAsBytesSync([0]);
+    Future<File?> bild(String name, String? von) =>
+        teilbilder.fassung(speicher, name, quelle, kante: 64, von: von);
+
+    final eins = bild('eins', 'link1');
+    final zwei = bild('zwei', 'link1');
+    for (var i = 0; i < 200 && teilbilder.offenVon('link1') < 2; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    expect(teilbilder.offenVon('link1'), 2);
+    await expectLater(bild('drei', 'link1'), throwsA(isA<TeilbilderVoll>()));
+    // Wer dasselbe Bild schon in der Reihe hat, wartet darauf mit.
+    final nochmalEins = bild('eins', 'link1');
+    // Ein anderer Link kommt weiter dran.
+    final fremd = bild('fremd', 'link2');
+    frei.complete();
+    for (final f in [eins, zwei, nochmalEins, fremd]) {
+      expect(await f, isNotNull);
+    }
+    expect(gerechnet, 3);
+    expect(teilbilder.offenVon('link1'), 0);
+    expect(await bild('drei', 'link1'), isNotNull, reason: 'wieder frei');
+  });
+
   test('ein Zeichen wird je Kennung einmal gelesen und vorbereitet', () async {
     final (a, _) = await ladeHoch('a.jpg');
     final (b, _) = await ladeHoch('b.jpg', blau: 230);

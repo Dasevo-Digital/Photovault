@@ -5,6 +5,7 @@ import 'package:kern/services/asset_display_path.dart';
 import 'package:path/path.dart' as p;
 
 import 'bibliothek.dart';
+import 'jpeg_fassung.dart';
 import 'ohne_ort_fassung.dart';
 import 'teilbilder.dart';
 import 'videofassung.dart';
@@ -65,8 +66,8 @@ Future<void> begrenzeZwischenspeicher(
 
 /// Räumt die gewandelten Fassungen von [b] auf (#261): Vollbilder
 /// (`vollbild/`), Videofassungen (`abspielbar/`) und die Bilder ohne Ort
-/// für andere Konten (`ohneort/`, #537). Gibt zurück, wie viele Dateien
-/// gingen.
+/// für andere Konten (`ohneort/`, #537), dazu die JPEGs zum Herunterladen
+/// (`jpeg/`, #594). Gibt zurück, wie viele Dateien gingen.
 ///
 /// **Warum.** Bis 3.52 blieb eine Fassung liegen, bis die Grenze sie
 /// verdrängte – auch die einer Aufnahme, die es nicht mehr gibt oder die
@@ -101,8 +102,11 @@ Future<int> raeumeFassungenAuf(
   // Ohne Ort (#537): Sie gehen auch, sobald sich ihre Quelle ändert oder
   // nicht mehr gezeigt wird – der Stand steckt im Namen.
   final ohneOrt = OhneOrtFassungen.ordnerIn(b.ordner);
+  // JPEG (#594): Sie gehen auch, sobald sich die Quelle ändert – der Pfad
+  // der Quelle steckt im Namen.
+  final jpeg = JpegFassungen.ordnerIn(b.ordner);
   final dateien = [
-    for (final d in [vollbild, abspielbar, geteilt, ohneOrt])
+    for (final d in [vollbild, abspielbar, geteilt, ohneOrt, jpeg])
       if (await d.exists())
         ...(await d.list(followLinks: false).toList()).whereType<File>().where(
           (f) => beimOeffnen || !f.path.endsWith('.teil'),
@@ -120,6 +124,9 @@ Future<int> raeumeFassungenAuf(
     }
     if (p.dirname(f.path) == ohneOrt.path) {
       return OhneOrtFassungen.ausName(name)?.id;
+    }
+    if (p.dirname(f.path) == jpeg.path) {
+      return JpegFassungen.ausName(name)?.id;
     }
     if (p.dirname(f.path) == vollbild.path) {
       return RegExp(r'^(.+)-[0-9a-f]{12}\.jpg$').firstMatch(name)?.group(1);
@@ -142,6 +149,8 @@ Future<int> raeumeFassungenAuf(
       if (p.dirname(f.path) == ohneOrt.path) ?kennung(f),
   };
   final ohneOrtAktuell = <String>{};
+  // Je Aufnahme der Prüfteil der Quelle, aus der `jpeg` heute wandelt.
+  final jpegQuelle = <String, String>{};
   // Die Bilder für Gäste gehen nach der Aufnahme, nicht nach dem Namen:
   // Neben `<id>-a.jpg` und `<id>-m.jpg` liegen die Fassungen der Links mit
   // Wasserzeichen (`<id>-a-<kennung>.jpg`, #497). Welche Kennungen noch ein
@@ -161,6 +170,9 @@ Future<int> raeumeFassungenAuf(
       } else {
         final quelle = b.pfade.absolute(vollbildQuelle(a)).path;
         behalten.add(Vollbilder.ziel(vollbild, a.id, quelle).path);
+        jpegQuelle[a.id] = JpegFassungen.quellteil(
+          b.pfade.absolute(JpegFassungen.quelle(a)).path,
+        );
       }
       if (!mitOhneOrt.contains(a.id)) continue;
       for (final relativ in OhneOrtFassungen.quellen(a)) {
@@ -178,6 +190,10 @@ Future<int> raeumeFassungenAuf(
   var weg = 0;
   for (final f in dateien) {
     if (behalten.contains(f.path) || ohneOrtAktuell.contains(f.path)) continue;
+    if (p.dirname(f.path) == jpeg.path) {
+      final teile = JpegFassungen.ausName(p.basename(f.path));
+      if (teile != null && jpegQuelle[teile.id] == teile.quellteil) continue;
+    }
     if (p.dirname(f.path) == geteilt.path && lebendig.contains(kennung(f))) {
       final mit = teilbildAusName(p.basename(f.path))?.kennung;
       if (mit == null || zeichen == null || zeichen.contains(mit)) continue;

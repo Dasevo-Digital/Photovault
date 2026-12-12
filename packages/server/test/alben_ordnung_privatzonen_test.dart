@@ -352,6 +352,13 @@ void main() {
     final ohne = await bytesAus(amLink);
     expect(img.decodeJpg(ohne), isNotNull);
     expect(mitGps(ohne), isFalse);
+    // Die aufgehobene Fassung ohne Ort, Bit für Bit gleich bei jedem Abruf;
+    // Grösse und Qualität bestimmt der Gast nicht (#594).
+    final mitWunsch = await frag(
+      'GET',
+      '/api/v1/teilen/$link/$zuhause/original?kante=8&qualitaet=1',
+    );
+    expect(await bytesAus(mitWunsch), ohne);
     expect(
       await bytesAus(
         await frag('GET', '/api/v1/teilen/$link/$urlaub/original'),

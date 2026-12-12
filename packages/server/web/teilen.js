@@ -232,6 +232,16 @@ function oeffne(i) {
   } else {
     video.hidden = true;
     bild.hidden = false;
+    // Hat dieser Link schon viele Bilder in der Reihe des Servers, sagt er
+    // 503 (#594) – nach einer Weile noch einmal, solange es offen ist.
+    const meinLauf = lauf;
+    let versuche = 0;
+    bild.onerror = () => {
+      if (meinLauf !== lauf || ++versuche > 10) return;
+      setTimeout(() => {
+        if (meinLauf === lauf) bild.src = `${datei(a.id, 'ansicht')}?versuch=${versuche}`;
+      }, 3000);
+    };
     bild.src = datei(a.id, 'ansicht');
   }
   $('t-laden').hidden = !d.herunterladen;
