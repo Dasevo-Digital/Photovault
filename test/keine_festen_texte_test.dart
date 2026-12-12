@@ -48,6 +48,10 @@ void main() {
     // search_screen.dart (und in der Handy-App in seiten/suche.dart) und
     // geht dort durch die Texte der App.
     'packages/kern/lib/services/suchsatz.dart',
+    // Ebenso der Leser der Ordnernamen beim Import (#599): Er vergleicht
+    // die Namen fremder Ordner mit deutschen und englischen Monaten
+    // („Juli 1998 Gardasee“). Angezeigt wird nur, was er herausliest.
+    'packages/kern/lib/services/ordnernamen.dart',
     // Die Ländernamen sind der deutsche Teil eines zweisprachigen
     // Verzeichnisses, keine Beschriftung: Sie stehen dort neben ihrem
     // englischen Gegenstück, und welcher von beiden erscheint, entscheidet

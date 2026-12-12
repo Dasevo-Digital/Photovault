@@ -116,7 +116,9 @@ Ordnervorschlag ordnervorschlagAus(String ordner, {String? wurzel}) {
   }
 
   AufnahmeDatierung? datierung;
-  final hinweis = _kuerze('Ordner „${teile.first}“');
+  // Der Ordnername selbst, in keiner Sprache: Die Quelle („aus dem
+  // Dateinamen“) übersetzt die Anzeige.
+  final hinweis = _kuerze(teile.first);
   try {
     if (jahr != null &&
         monat != null &&
