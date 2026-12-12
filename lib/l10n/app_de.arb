@@ -8753,5 +8753,8 @@
   "@erinnerungenFeiertagKopf": {"placeholders": {"fest": {"type": "String"}, "von": {"type": "String"}, "bis": {"type": "String"}, "jahre": {"type": "int"}}},
   "infoTagVorschlaege": "Vorschläge aus ähnlichen Fotos",
   "infoTagVorschlagHinweis": "{n, plural, =1{Steht an einem ähnlichen Foto} other{Steht an {n} ähnlichen Fotos}}",
-  "@infoTagVorschlagHinweis": {"placeholders": {"n": {"type": "int"}}}
+  "@infoTagVorschlagHinweis": {"placeholders": {"n": {"type": "int"}}},
+  "personVorDerGeburt": "{n, plural, =1{1 Foto ist} other{{n} Fotos sind}} vor dem Geburtsjahr {jahr} datiert – Datum, Zuordnung oder Geburtsdatum prüfen.",
+  "@personVorDerGeburt": {"placeholders": {"n": {"type": "int"}, "jahr": {"type": "String"}}},
+  "personVorDerGeburtZeigen": "Zeigen"
 }

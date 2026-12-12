@@ -971,6 +971,43 @@ extension PersonenAbfragen on AppDatabase {
     return {for (final z in await abfrage.get()) z.read(faces.id)!};
   }
 
+  /// Fotos, auf denen [personId] zugeordnet ist, obwohl sie verlässlich vor
+  /// ihrem Geburtsjahr entstanden sind (#600) – ein Widerspruch: Entweder
+  /// stimmt das Datum nicht, die Zuordnung oder das Geburtsdatum. Dieselbe
+  /// Grenze wie bei [unmoeglicheGesichterFuer].
+  Future<List<AssetData>> vorDerGeburtZugeordnet(String personId) async {
+    final person = await (select(
+      people,
+    )..where((t) => t.id.equals(personId))).getSingleOrNull();
+    final geburt = person?.geburtsdatum;
+    if (geburt == null) return const [];
+    final zeilen =
+        await (select(
+                assets,
+              ).join([innerJoin(faces, faces.assetId.equalsExp(assets.id))])
+              ..where(
+                faces.personId.equals(personId) &
+                    assets.isTrashed.equals(false) &
+                    assets.isLocked.equals(false) &
+                    ((assets.datumBis.isNotNull() &
+                            assets.datumBis.isSmallerOrEqualValue(
+                              DateTime.utc(geburt.year),
+                            )) |
+                        (assets.datumBis.isNull() &
+                            assets.datumGeschaetzt.equals(false) &
+                            assets.fileCreatedAt.isSmallerThanValue(
+                              DateTime(geburt.year),
+                            ))),
+              )
+              ..orderBy([OrderingTerm.asc(assets.fileCreatedAt)]))
+            .get();
+    final gesehen = <String>{};
+    return [
+      for (final z in zeilen)
+        if (gesehen.add(z.readTable(assets).id)) z.readTable(assets),
+    ];
+  }
+
   /// Die Lebensspanne der benannten Personen auf jedem der Fotos
   /// [assetIds] (#600): frühestens das späteste Geburtsjahr, spätestens
   /// das früheste Sterbejahr – ein Foto mit Anna (* 1975) ist nicht aus

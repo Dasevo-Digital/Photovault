@@ -20450,6 +20450,18 @@ abstract class AppTexte {
   /// In de, this message translates to:
   /// **'{n, plural, =1{Steht an einem ähnlichen Foto} other{Steht an {n} ähnlichen Fotos}}'**
   String infoTagVorschlagHinweis(int n);
+
+  /// No description provided for @personVorDerGeburt.
+  ///
+  /// In de, this message translates to:
+  /// **'{n, plural, =1{1 Foto ist} other{{n} Fotos sind}} vor dem Geburtsjahr {jahr} datiert – Datum, Zuordnung oder Geburtsdatum prüfen.'**
+  String personVorDerGeburt(int n, String jahr);
+
+  /// No description provided for @personVorDerGeburtZeigen.
+  ///
+  /// In de, this message translates to:
+  /// **'Zeigen'**
+  String get personVorDerGeburtZeigen;
 }
 
 class _AppTexteDelegate extends LocalizationsDelegate<AppTexte> {

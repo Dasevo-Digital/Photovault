@@ -140,6 +140,14 @@ void main() {
       expect(vorgemerkt.map((v) => v.gesicht.id), ['g_nachher']);
     });
 
+    test('zugeordnet vor der Geburt: ein Widerspruch', () async {
+      await (db.update(db.faces)
+            ..where((t) => t.id.isIn(['g_vorher', 'g_nachher', 'g_geraten'])))
+          .write(const FacesCompanion(personId: Value('anna')));
+      final w = await db.vorDerGeburtZugeordnet('anna');
+      expect(w.map((a) => a.id), ['vorher']);
+    });
+
     test('ohne Geburtsdatum bleibt alles offen', () async {
       await db.createPerson(PeopleCompanion.insert(id: 'ben', name: 'Ben'));
       expect(await db.unmoeglicheGesichterFuer('ben'), isEmpty);

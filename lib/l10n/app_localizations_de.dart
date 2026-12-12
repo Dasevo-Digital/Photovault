@@ -13614,4 +13614,18 @@ class AppTexteDe extends AppTexte {
     );
     return '$_temp0';
   }
+
+  @override
+  String personVorDerGeburt(int n, String jahr) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n Fotos sind',
+      one: '1 Foto ist',
+    );
+    return '$_temp0 vor dem Geburtsjahr $jahr datiert – Datum, Zuordnung oder Geburtsdatum prüfen.';
+  }
+
+  @override
+  String get personVorDerGeburtZeigen => 'Zeigen';
 }

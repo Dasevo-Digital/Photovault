@@ -304,6 +304,11 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
             ),
           ),
           _ErkennungsStand(library: library, person: person),
+          _Lebensdatenwiderspruch(
+            library: library,
+            person: person,
+            oeffnen: _oeffneAuswahl,
+          ),
           Expanded(
             child: StreamBuilder<List<AssetData>>(
               stream: _fotostrom.hole(
@@ -349,6 +354,24 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  /// Öffnet [fotos] im Betrachter – dort lassen sich Datum und Gesichter
+  /// berichtigen.
+  void _oeffneAuswahl(List<AssetData> fotos) {
+    Navigator.of(context, rootNavigator: true).push(
+      MaterialPageRoute(
+        builder: (_) => AssetViewerScreen(
+          assets: fotos,
+          initialIndex: 0,
+          paths: library.paths,
+          db: library.db,
+          library: library,
+          onToggleFavorite: (a) =>
+              library.db.fuehreAus(FavoritSetzen([a.id], !a.isFavorite)),
+        ),
       ),
     );
   }
@@ -441,6 +464,64 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
 /// einem Programm unangebracht, das KI-Schritte sonst durchgehend auslösen
 /// UND bestätigen lässt. Deshalb steht hier nicht nur die Zahl, sondern
 /// auch, woraus sie stammt – und ein Weg zurück.
+/// Fotos dieser Person, die vor ihrem Geburtsjahr datiert sind (#600):
+/// Datum, Zuordnung oder Geburtsdatum stimmt nicht. Nur ein Hinweis mit
+/// dem Weg zu den Fotos – was falsch ist, weiss die App nicht.
+class _Lebensdatenwiderspruch extends StatefulWidget {
+  const _Lebensdatenwiderspruch({
+    required this.library,
+    required this.person,
+    required this.oeffnen,
+  });
+
+  final LibraryState library;
+  final PersonData person;
+  final void Function(List<AssetData> fotos) oeffnen;
+
+  @override
+  State<_Lebensdatenwiderspruch> createState() =>
+      _LebensdatenwiderspruchState();
+}
+
+class _LebensdatenwiderspruchState extends State<_Lebensdatenwiderspruch> {
+  List<AssetData> _fotos = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    widget.library.db.vorDerGeburtZugeordnet(widget.person.id).then((f) {
+      if (mounted) setState(() => _fotos = f);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final geburt = widget.person.geburtsdatum;
+    if (_fotos.isEmpty || geburt == null) return const SizedBox.shrink();
+    final t = AppTexte.of(context);
+    final farbe = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+      child: Row(
+        children: [
+          Icon(Icons.warning_amber_outlined, size: 18, color: farbe.error),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Text(
+              t.personVorDerGeburt(_fotos.length, '${geburt.year}'),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+          TextButton(
+            onPressed: () => widget.oeffnen(_fotos),
+            child: Text(t.personVorDerGeburtZeigen),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _ErkennungsStand extends StatefulWidget {
   final LibraryState library;
   final PersonData person;
