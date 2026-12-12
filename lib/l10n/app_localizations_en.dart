@@ -11467,6 +11467,35 @@ class AppTexteEn extends AppTexte {
   }
 
   @override
+  String get importOrdnerTitel => 'From the folder names';
+
+  @override
+  String importOrdnerZeile(String ordner, int anzahl) {
+    String _temp0 = intl.Intl.pluralLogic(
+      anzahl,
+      locale: localeName,
+      other: '$anzahl photos',
+      one: '1 photo',
+    );
+    return '$ordner · $_temp0';
+  }
+
+  @override
+  String importOrdnerAlbum(String name) {
+    return 'Album “$name”';
+  }
+
+  @override
+  String importOrdnerSchlagwort(String name) {
+    return 'Tag “$name”';
+  }
+
+  @override
+  String importOrdnerDatum(String spanne) {
+    return '$spanne for photos without a date';
+  }
+
+  @override
   String get importPlanTitel => 'Review import';
 
   @override

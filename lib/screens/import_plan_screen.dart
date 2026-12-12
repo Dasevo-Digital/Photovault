@@ -3,9 +3,11 @@ import 'package:kern/services/beilagenangaben.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:kern/services/import_plan.dart';
+import 'package:kern/services/ordnernamen.dart';
 import 'package:path/path.dart' as p;
 
 import '../l10n/app_localizations.dart';
+import '../services/datierungstext.dart';
 import '../services/groessentext.dart';
 import '../state/library_state.dart';
 import 'automation_rules_screen.dart';
@@ -33,6 +35,12 @@ class _ImportPlanScreenState extends State<ImportPlanScreen> {
   ImportPlan? _plan;
   final _auswahl = <String>{};
   final _mitAngaben = <String>{};
+
+  /// Was aus den Ordnernamen übernommen wird (#599), je Ordner. Nichts ist
+  /// vorab gewählt: Ein Album, das niemand wollte, wäre lästiger als eines,
+  /// das man von Hand anhakt.
+  final _ordnerAlbum = <String>{}, _ordnerTag = <String>{};
+  final _ordnerDatum = <String>{};
   var _erledigt = 0;
   var _lauf = 0;
   var _bestaetigt = false;
@@ -126,9 +134,11 @@ class _ImportPlanScreenState extends State<ImportPlanScreen> {
           spaetereRegeln: plan.spaetereRegeln,
           dateiregeln: plan.dateiregeln,
           umzug: true,
+          ordnervorschlaege: plan.ordnervorschlaege,
         );
       }
       final kammer = _kammerMoeglich && _kammer;
+      if (!kammer) plan = _mitOrdnern(plan);
       _kammerZuletzt = _kammer;
       if (mounted) {
         Navigator.pop(
@@ -141,6 +151,75 @@ class _ImportPlanScreenState extends State<ImportPlanScreen> {
     } finally {
       if (mounted) setState(() => _bestaetigt = false);
     }
+  }
+
+  /// Trägt die angehakten Ordnervorschläge in die Einträge ein.
+  ImportPlan _mitOrdnern(ImportPlan plan) {
+    final je = {for (final v in plan.ordnervorschlaege) v.ordner: v};
+    if (je.isEmpty) return plan;
+    return ImportPlan(
+      eintraege: [
+        for (final e in plan.eintraege)
+          if (je[p.dirname(e.pfad)] case final v?)
+            e.mitOrdner(
+              album: _ordnerAlbum.contains(v.ordner) ? v.titel : null,
+              schlagwort: _ordnerTag.contains(v.ordner) ? v.titel : null,
+              datierung: _ordnerDatum.contains(v.ordner) ? v.datierung : null,
+            )
+          else
+            e,
+      ],
+      regelstand: plan.regelstand,
+      am: plan.am,
+      spaetereRegeln: plan.spaetereRegeln,
+      dateiregeln: plan.dateiregeln,
+      umzug: plan.umzug,
+      kammer: plan.kammer,
+      ausgelassen: plan.ausgelassen,
+      ordnervorschlaege: plan.ordnervorschlaege,
+    );
+  }
+
+  Widget _ordnervorschlag(AppTexte t, ImportPlan plan, Ordnervorschlag v) {
+    final anzahl = plan.eintraege
+        .where(
+          (e) =>
+              e.art == ImportPlanArt.neu &&
+              _auswahl.contains(e.pfad) &&
+              p.dirname(e.pfad) == v.ordner,
+        )
+        .length;
+    Widget wahl(Set<String> menge, String text) => FilterChip(
+      label: Text(text),
+      selected: menge.contains(v.ordner),
+      onSelected: _bestaetigt
+          ? null
+          : (an) => setState(
+              () => an ? menge.add(v.ordner) : menge.remove(v.ordner),
+            ),
+    );
+    return ListTile(
+      dense: true,
+      contentPadding: EdgeInsets.zero,
+      title: Text(t.importOrdnerZeile(p.basename(v.ordner), anzahl)),
+      subtitle: Wrap(
+        spacing: 8,
+        runSpacing: 4,
+        children: [
+          if (v.titel case final titel?) ...[
+            wahl(_ordnerAlbum, t.importOrdnerAlbum(titel)),
+            wahl(_ordnerTag, t.importOrdnerSchlagwort(titel)),
+          ],
+          if (v.datierung case final d?)
+            wahl(
+              _ordnerDatum,
+              t.importOrdnerDatum(
+                datierungstext(d, Localizations.localeOf(context).toString()),
+              ),
+            ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -212,6 +291,28 @@ class _ImportPlanScreenState extends State<ImportPlanScreen> {
                   ),
                   if (plan.spaetereRegeln > 0)
                     Text(t.importPlanSpaeter(plan.spaetereRegeln)),
+                  // In die Fotokammer gehen Fotos ohne Alben und Schlagwörter
+                  // des Plans (#336) – die Vorschläge griffen dort nicht.
+                  if (plan.ordnervorschlaege.isNotEmpty &&
+                      !(_kammerMoeglich && _kammer)) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      t.importOrdnerTitel,
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                    // Höchstens ein paar Zeilen hoch: Bei Hunderten Ordnern
+                    // bliebe sonst für die Dateien kein Platz.
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxHeight: 220),
+                      child: ListView(
+                        shrinkWrap: true,
+                        children: [
+                          for (final v in plan.ordnervorschlaege)
+                            _ordnervorschlag(t, plan, v),
+                        ],
+                      ),
+                    ),
+                  ],
                 ],
                 if (_serverAlt) Text(t.importPlanServerAlt),
                 if (_kammerMoeglich && plan != null)

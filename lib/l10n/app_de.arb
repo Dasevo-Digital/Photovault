@@ -7509,6 +7509,15 @@
       }
     }
   },
+  "importOrdnerTitel": "Aus den Ordnernamen",
+  "importOrdnerZeile": "{ordner} · {anzahl, plural, =1{1 Foto} other{{anzahl} Fotos}}",
+  "@importOrdnerZeile": {"placeholders": {"ordner": {"type": "String"}, "anzahl": {"type": "int"}}},
+  "importOrdnerAlbum": "Album „{name}“",
+  "@importOrdnerAlbum": {"placeholders": {"name": {"type": "String"}}},
+  "importOrdnerSchlagwort": "Schlagwort „{name}“",
+  "@importOrdnerSchlagwort": {"placeholders": {"name": {"type": "String"}}},
+  "importOrdnerDatum": "{spanne} für Fotos ohne Datum",
+  "@importOrdnerDatum": {"placeholders": {"spanne": {"type": "String"}}},
   "importPlanTitel": "Import prüfen",
   "importPlanRegeln": "Regeln bearbeiten",
   "importPlanHinweis": "Prüfe die Auswahl vor dem Import. Der angezeigte Platzbedarf umfasst die Originale; Vorschauen und Datenbank benötigen zusätzlichen Platz. Regelaktionen sind eine Momentaufnahme.",

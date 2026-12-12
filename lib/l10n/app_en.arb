@@ -5502,6 +5502,11 @@
       }
     }
   },
+  "importOrdnerTitel": "From the folder names",
+  "importOrdnerZeile": "{ordner} · {anzahl, plural, =1{1 photo} other{{anzahl} photos}}",
+  "importOrdnerAlbum": "Album “{name}”",
+  "importOrdnerSchlagwort": "Tag “{name}”",
+  "importOrdnerDatum": "{spanne} for photos without a date",
   "importPlanTitel": "Review import",
   "importPlanRegeln": "Edit rules",
   "importPlanHinweis": "Review the selection before importing. The displayed size covers originals; previews and the database need additional space. Rule actions reflect the current settings.",

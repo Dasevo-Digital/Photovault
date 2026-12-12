@@ -17442,6 +17442,36 @@ abstract class AppTexte {
   /// **'{wann}: Stichprobe übersprungen – kein Original passt in das Prüfbudget von 128 MB. Die vollständige Dateiprüfung kann unabhängig davon gestartet werden.'**
   String backupProbeZuGross(String wann);
 
+  /// No description provided for @importOrdnerTitel.
+  ///
+  /// In de, this message translates to:
+  /// **'Aus den Ordnernamen'**
+  String get importOrdnerTitel;
+
+  /// No description provided for @importOrdnerZeile.
+  ///
+  /// In de, this message translates to:
+  /// **'{ordner} · {anzahl, plural, =1{1 Foto} other{{anzahl} Fotos}}'**
+  String importOrdnerZeile(String ordner, int anzahl);
+
+  /// No description provided for @importOrdnerAlbum.
+  ///
+  /// In de, this message translates to:
+  /// **'Album „{name}“'**
+  String importOrdnerAlbum(String name);
+
+  /// No description provided for @importOrdnerSchlagwort.
+  ///
+  /// In de, this message translates to:
+  /// **'Schlagwort „{name}“'**
+  String importOrdnerSchlagwort(String name);
+
+  /// No description provided for @importOrdnerDatum.
+  ///
+  /// In de, this message translates to:
+  /// **'{spanne} für Fotos ohne Datum'**
+  String importOrdnerDatum(String spanne);
+
   /// No description provided for @importPlanTitel.
   ///
   /// In de, this message translates to:

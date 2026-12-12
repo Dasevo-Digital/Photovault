@@ -7,6 +7,8 @@ import 'package:path/path.dart' as p;
 import '../db/database.dart';
 import 'import_service.dart';
 import 'beilagenangaben.dart';
+import 'ordnernamen.dart';
+import 'package:uuid/uuid.dart';
 import 'regelpruefung.dart';
 
 /// [beilage]: eine `.xmp`-Beilage neben einem Foto derselben Auswahl. Sie
@@ -30,6 +32,9 @@ class ImportPlanEintrag {
     this.beilage,
     this.beilageZu,
     this.vorgabe,
+    this.ordnerAlbum,
+    this.ordnerSchlagwort,
+    this.ordnerDatierung,
   });
   final String pfad;
   final ImportPlanArt art;
@@ -54,7 +59,33 @@ class ImportPlanEintrag {
   /// nach dem Hochladen im Browser (#528). Ihre Alben, Schlagwörter und der
   /// Favorit stehen schon in [alben], [tags] und [favorit].
   final String? vorgabe;
-  ImportPlanEintrag mitBeilage(Beilagenangaben? wert) => ImportPlanEintrag(
+
+  /// Aus dem Ordnernamen angenommen (#599, siehe [Ordnervorschlag]): ein
+  /// Album, das es noch nicht geben muss, ein Schlagwort und eine
+  /// Zeitspanne. Die Zeitspanne gilt nur für Fotos ohne verlässliches
+  /// Datum – eine EXIF-Zeit wiegt mehr als ein Ordnername.
+  final String? ordnerAlbum, ordnerSchlagwort;
+  final AufnahmeDatierung? ordnerDatierung;
+
+  ImportPlanEintrag mitBeilage(Beilagenangaben? wert) =>
+      _kopie(beilage: () => wert);
+
+  ImportPlanEintrag mitOrdner({
+    String? album,
+    String? schlagwort,
+    AufnahmeDatierung? datierung,
+  }) => _kopie(
+    ordnerAlbum: () => album,
+    ordnerSchlagwort: () => schlagwort,
+    ordnerDatierung: () => datierung,
+  );
+
+  ImportPlanEintrag _kopie({
+    Beilagenangaben? Function()? beilage,
+    String? Function()? ordnerAlbum,
+    String? Function()? ordnerSchlagwort,
+    AufnahmeDatierung? Function()? ordnerDatierung,
+  }) => ImportPlanEintrag(
     pfad: pfad,
     art: art,
     angaben: angaben,
@@ -65,9 +96,16 @@ class ImportPlanEintrag {
     regeln: regeln,
     favorit: favorit,
     regelnOhneZiel: regelnOhneZiel,
-    beilage: wert,
+    beilage: beilage == null ? this.beilage : beilage(),
     beilageZu: beilageZu,
     vorgabe: vorgabe,
+    ordnerAlbum: ordnerAlbum == null ? this.ordnerAlbum : ordnerAlbum(),
+    ordnerSchlagwort: ordnerSchlagwort == null
+        ? this.ordnerSchlagwort
+        : ordnerSchlagwort(),
+    ordnerDatierung: ordnerDatierung == null
+        ? this.ordnerDatierung
+        : ordnerDatierung(),
   );
 }
 
@@ -81,8 +119,13 @@ class ImportPlan {
     this.umzug = false,
     this.kammer = false,
     this.ausgelassen = const [],
+    this.ordnervorschlaege = const [],
   });
   final List<ImportPlanEintrag> eintraege;
+
+  /// Was die Ordner der neuen Fotos über sie sagen (#599) – je Ordner
+  /// einer, nur wo der Name etwas hergibt.
+  final List<Ordnervorschlag> ordnervorschlaege;
   final List<ImportPlanEintrag> ausgelassen;
   final String regelstand;
   final DateTime am;
@@ -103,6 +146,7 @@ class ImportPlan {
     umzug: umzug,
     kammer: an,
     ausgelassen: ausgelassen,
+    ordnervorschlaege: ordnervorschlaege,
   );
 
   int get originalBytes => eintraege
@@ -141,6 +185,7 @@ class ImportPlan {
                   )
                   .toList()
             : const [],
+        ordnervorschlaege: ordnervorschlaege,
       );
 }
 
@@ -238,6 +283,31 @@ class ImportPlanDienst {
       await db.fuehreAus(SchlagwortAnheftenPerKennung(id, tag));
     }
     if (eintrag.favorit) await db.fuehreAus(FavoritSetzen([id], true));
+    if (eintrag.ordnerAlbum case final name?) {
+      await db.fuehreAus(AlbumFuellen(await _albumNamens(name), [id]));
+    }
+    if (eintrag.ordnerSchlagwort case final name?) {
+      await db.fuehreAus(SchlagwortAnheften([id], name));
+    }
+    if (eintrag.ordnerDatierung case final d?
+        when eintrag.angaben?.datumGeschaetzt ?? false) {
+      await db.fuehreAus(DatierungSetzen([id], d));
+    }
+  }
+
+  /// Die Kennung des Albums [name]: ein vorhandenes gleichen Namens, sonst
+  /// ein neues – einmal je Lauf, nicht je Foto.
+  final _neueAlben = <String, String>{};
+  Future<String> _albumNamens(String name) async {
+    if (_neueAlben[name] case final id?) return id;
+    final vorhanden = (await db.select(db.albums).get()).where(
+      (a) => a.name == name,
+    );
+    final id = vorhanden.isEmpty ? const Uuid().v4() : vorhanden.first.id;
+    if (vorhanden.isEmpty) {
+      await db.fuehreAus(AlbumAnlegen(id, name, DateTime.now()));
+    }
+    return _neueAlben[name] = id;
   }
 
   /// [pruefsummen]: je Pfad die schon bekannte SHA-256 (siehe
@@ -382,8 +452,16 @@ class ImportPlanDienst {
     if (stand != await aktuellerRegelstand()) {
       throw const FormatException('pv_import_regeln_geaendert');
     }
+    final ordner = <String>{
+      for (final e in ergebnis)
+        if (e.art == ImportPlanArt.neu) p.dirname(e.pfad),
+    };
     return ImportPlan(
       eintraege: ergebnis,
+      ordnervorschlaege: [
+        for (final o in ordner.toList()..sort())
+          if (ordnervorschlagAus(o) case final v when !v.leer) v,
+      ],
       regelstand: stand,
       am: DateTime.now(),
       spaetereRegeln: regeln.where((r) => r.triggerType == 'aiTag').length,
