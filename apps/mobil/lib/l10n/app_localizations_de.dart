@@ -3279,6 +3279,24 @@ class AppTexteDe extends AppTexte {
   }
 
   @override
+  String get albumOfflineMobilTitel => 'Nicht im WLAN';
+
+  @override
+  String albumOfflineMobilText(String groesse) {
+    return 'Für dieses Album fehlen auf dem Gerät noch etwa $groesse. Jetzt über das Mobilfunknetz laden oder warten, bis das Gerät im WLAN ist?';
+  }
+
+  @override
+  String get albumOfflineMobilJetzt => 'Jetzt laden';
+
+  @override
+  String get albumOfflineMobilSpaeter => 'Im WLAN laden';
+
+  @override
+  String get albumOfflineImWlan =>
+      'Das Album wird geladen, sobald das Gerät im WLAN ist.';
+
+  @override
   String get albumOfflineEntfernt =>
       'Das Album wird nicht mehr dauerhaft auf diesem Gerät behalten.';
 

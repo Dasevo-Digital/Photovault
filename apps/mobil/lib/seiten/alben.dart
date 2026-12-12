@@ -9,6 +9,7 @@ import 'package:kern/services/reihenfolge.dart';
 import 'package:kern/services/suchlauf.dart';
 import 'package:kern/services/search_filters.dart' show SearchTextMode;
 
+import '../einmal_geladen.dart';
 import '../bilder.dart';
 import '../einfuegbares_menue.dart';
 import '../l10n/app_localizations.dart';
@@ -429,8 +430,9 @@ class _AlbumKachel extends StatelessWidget {
         Expanded(
           child: ClipRRect(
             borderRadius: BorderRadius.circular(12),
-            child: FutureBuilder<AssetData?>(
-              future: sitzung.db.albumTitelbild(album),
+            child: EinmalGeladen<AssetData?>(
+              schluessel: album,
+              lade: () => sitzung.db.albumTitelbild(album),
               builder: (context, snap) => Miniatur(
                 paths: sitzung.paths,
                 relativ: snap.data?.thumbnailRelativePath,
@@ -538,9 +540,50 @@ class _AlbumSeiteState extends State<AlbumSeite> {
     final t = AppTexte.of(context);
     final bote = ScaffoldMessenger.of(context);
     final neu = !sitzung.istAlbumOffline(album.id);
+    // Nicht im WLAN (#595): erst fragen und sagen, wie viel es wird. Bis
+    // 3.84 begann das Laden sofort, auch über Mobilfunk.
+    var auchMobil = false;
+    if (neu && !await sitzung.imWlan()) {
+      final fehlt = await sitzung.offlineAlben?.fehlt(
+        sitzung.db,
+        sitzung.paths,
+        album.id,
+      );
+      if (!mounted) return;
+      final jetzt = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(t.albumOfflineMobilTitel),
+          content: Text(t.albumOfflineMobilText(groesseText(fehlt ?? 0))),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(t.albumOfflineMobilSpaeter),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(t.albumOfflineMobilJetzt),
+            ),
+          ],
+        ),
+      );
+      if (jetzt == null || !mounted) return;
+      if (!jetzt) {
+        // Nur vormerken – die Pflege lädt es im WLAN.
+        await sitzung.merkeAlbumOffline(album.id);
+        if (mounted) setState(() {});
+        bote.showSnackBar(SnackBar(content: Text(t.albumOfflineImWlan)));
+        return;
+      }
+      auchMobil = true;
+    }
     setState(() => _offlineLaedt = true);
     try {
-      final n = await sitzung.setzeAlbumOffline(album.id, neu);
+      final n = await sitzung.setzeAlbumOffline(
+        album.id,
+        neu,
+        auchMobil: auchMobil,
+      );
       bote.showSnackBar(
         SnackBar(
           content: Text(neu ? t.albumOfflineFertig(n) : t.albumOfflineEntfernt),
@@ -818,8 +861,11 @@ class _OfflineStand extends StatelessWidget {
       if (alben == null || !alben.enthaelt(albumId)) {
         return const SizedBox.shrink();
       }
-      return FutureBuilder<int>(
-        future: alben.belegt(sitzung.db, sitzung.paths, albumId),
+      // Neu gemessen nur, wenn sich die Offline-Alben ändern (#595) – nicht
+      // bei jeder Meldung der Sitzung; das prüfte jede Datei des Albums.
+      return EinmalGeladen<int>(
+        schluessel: (albumId, sitzung.offlineStand),
+        lade: () => alben.belegt(sitzung.db, sitzung.paths, albumId),
         builder: (context, snap) => ListTile(
           dense: true,
           leading: const Icon(Icons.offline_pin),

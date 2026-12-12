@@ -4987,6 +4987,36 @@ abstract class AppTexte {
   /// **'{n, plural, =1{1 Aufnahme ist offline verfügbar.} other{{n} Aufnahmen sind offline verfügbar.}}'**
   String albumOfflineFertig(int n);
 
+  /// No description provided for @albumOfflineMobilTitel.
+  ///
+  /// In de, this message translates to:
+  /// **'Nicht im WLAN'**
+  String get albumOfflineMobilTitel;
+
+  /// No description provided for @albumOfflineMobilText.
+  ///
+  /// In de, this message translates to:
+  /// **'Für dieses Album fehlen auf dem Gerät noch etwa {groesse}. Jetzt über das Mobilfunknetz laden oder warten, bis das Gerät im WLAN ist?'**
+  String albumOfflineMobilText(String groesse);
+
+  /// No description provided for @albumOfflineMobilJetzt.
+  ///
+  /// In de, this message translates to:
+  /// **'Jetzt laden'**
+  String get albumOfflineMobilJetzt;
+
+  /// No description provided for @albumOfflineMobilSpaeter.
+  ///
+  /// In de, this message translates to:
+  /// **'Im WLAN laden'**
+  String get albumOfflineMobilSpaeter;
+
+  /// No description provided for @albumOfflineImWlan.
+  ///
+  /// In de, this message translates to:
+  /// **'Das Album wird geladen, sobald das Gerät im WLAN ist.'**
+  String get albumOfflineImWlan;
+
   /// No description provided for @albumOfflineEntfernt.
   ///
   /// In de, this message translates to:

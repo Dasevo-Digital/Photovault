@@ -20,7 +20,12 @@ Future<void> main() async {
   // Ein Foto in Bildschirmgrösse belegt dekodiert rund 20 MB. Mit den üblichen
   // 100 MB verdrängten die Miniaturen des Rasters die vorgeladenen Nachbarn
   // im Betrachter (#331).
-  PaintingBinding.instance.imageCache.maximumSizeBytes = 256 * 1024 * 1024;
+  PaintingBinding.instance.imageCache
+    ..maximumSizeBytes = 256 * 1024 * 1024
+    // Die Zahl begrenzt sonst früher als die Bytes (#595): 1000 Bilder sind
+    // bei Miniaturen zu je rund 0,6 MB nur ein gutes Drittel davon, und
+    // beim Zurückblättern lud das Raster seine Kacheln neu.
+    ..maximumSize = 3000;
   // Meldungen aus dem Kern über debugPrint, wie in der Desktop-App.
   protokollZiel = debugPrint;
   // Die Sicherung der Kamerarolle im Hintergrund (sicherung/hintergrund.dart).
@@ -48,48 +53,89 @@ class _Speicherdruck with WidgetsBindingObserver {
 }
 
 /// Photo Vault auf dem Telefon (Issue #86, Stufe 3).
-class PhotoVaultMobil extends StatelessWidget {
+///
+/// **Nur Zustand und Sprache bauen die App neu (#595).** Bis 3.84 baute
+/// jede Meldung der [Sitzung] das ganze `MaterialApp` neu – ein Favorit,
+/// der Stand der Sicherung, nachgeladene Miniaturen, der Serverspeicher.
+/// Ein neuer Navigator baut dabei jede offene Seite neu, die Zeitleiste
+/// samt Liste aller Kennungen und den Betrachter. Was eine Seite von der
+/// Sitzung zeigt, hört sie selbst ab (`ListenableBuilder`).
+class PhotoVaultMobil extends StatefulWidget {
   const PhotoVaultMobil({super.key, required this.sitzung});
 
   final Sitzung sitzung;
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: sitzung,
-    builder: (context, _) => MaterialApp(
-      title: 'Photo Vault',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorSchemeSeed: const Color(0xFF3B6EA8),
-        useMaterial3: true,
+  State<PhotoVaultMobil> createState() => _PhotoVaultMobilState();
+}
+
+/// Einmal angelegt statt bei jedem Neubau: `colorSchemeSeed` rechnet das
+/// ganze Farbschema aus.
+final _hell = ThemeData(
+  colorSchemeSeed: const Color(0xFF3B6EA8),
+  useMaterial3: true,
+);
+final _dunkel = ThemeData(
+  colorSchemeSeed: const Color(0xFF3B6EA8),
+  brightness: Brightness.dark,
+  useMaterial3: true,
+);
+
+class _PhotoVaultMobilState extends State<PhotoVaultMobil> {
+  late Sitzungszustand _zustand;
+  String? _sprache;
+
+  Sitzung get sitzung => widget.sitzung;
+
+  @override
+  void initState() {
+    super.initState();
+    _zustand = sitzung.zustand;
+    _sprache = sitzung.sprache;
+    sitzung.addListener(_gemeldet);
+  }
+
+  @override
+  void dispose() {
+    sitzung.removeListener(_gemeldet);
+    super.dispose();
+  }
+
+  void _gemeldet() {
+    if (sitzung.zustand == _zustand && sitzung.sprache == _sprache) return;
+    setState(() {
+      _zustand = sitzung.zustand;
+      _sprache = sitzung.sprache;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    title: 'Photo Vault',
+    debugShowCheckedModeBanner: false,
+    theme: _hell,
+    darkTheme: _dunkel,
+    localizationsDelegates: const [
+      SyncTexte.delegate,
+      ...AppTexte.localizationsDelegates,
+      GelaendeTexte.delegate,
+    ],
+    supportedLocales: AppTexte.supportedLocales,
+    builder: (context, kind) => switch (sitzung.appSperre) {
+      final sperre? => AppSperrschicht(sperre: sperre, child: kind!),
+      null => kind!,
+    },
+    locale: switch (_sprache) {
+      final s? => Locale(s),
+      null => null,
+    },
+    home: switch (_zustand) {
+      Sitzungszustand.laedt => const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
       ),
-      darkTheme: ThemeData(
-        colorSchemeSeed: const Color(0xFF3B6EA8),
-        brightness: Brightness.dark,
-        useMaterial3: true,
-      ),
-      localizationsDelegates: const [
-        SyncTexte.delegate,
-        ...AppTexte.localizationsDelegates,
-        GelaendeTexte.delegate,
-      ],
-      supportedLocales: AppTexte.supportedLocales,
-      builder: (context, kind) => switch (sitzung.appSperre) {
-        final sperre? => AppSperrschicht(sperre: sperre, child: kind!),
-        null => kind!,
-      },
-      locale: switch (sitzung.sprache) {
-        final s? => Locale(s),
-        null => null,
-      },
-      home: switch (sitzung.zustand) {
-        Sitzungszustand.laedt => const Scaffold(
-          body: Center(child: CircularProgressIndicator()),
-        ),
-        Sitzungszustand.abgemeldet => Anmelden(sitzung: sitzung),
-        Sitzungszustand.bereit => Start(sitzung: sitzung),
-        Sitzungszustand.fehler => Startfehler(sitzung: sitzung),
-      },
-    ),
+      Sitzungszustand.abgemeldet => Anmelden(sitzung: sitzung),
+      Sitzungszustand.bereit => Start(sitzung: sitzung),
+      Sitzungszustand.fehler => Startfehler(sitzung: sitzung),
+    },
   );
 }

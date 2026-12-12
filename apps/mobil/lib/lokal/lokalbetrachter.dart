@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:photo_manager/photo_manager.dart';
 import 'package:photo_manager_image_provider/photo_manager_image_provider.dart';
 import 'package:video_player/video_player.dart';
 
@@ -7,6 +8,7 @@ import '../l10n/app_localizations.dart';
 import '../seiten/sicherung.dart';
 import '../sicherung/photo_manager_rolle.dart';
 import '../app_sperre.dart';
+import '../bilder.dart';
 import '../sitzung.dart';
 import 'ungesichert.dart';
 
@@ -107,16 +109,88 @@ class _LokalbetrachterState extends State<Lokalbetrachter> {
             return const ColoredBox(color: Colors.black26);
           }
           if (x.video) return _LokalesVideo(x, widget.sitzung.appSperre);
-          return InteractiveViewer(
-            maxScale: 6,
-            child: Center(
-              child: AssetEntityImage(e, isOriginal: true, fit: BoxFit.contain),
-            ),
-          );
+          return _LokalesFoto(e);
         },
       ),
     );
   }
+}
+
+/// Ein Foto vom Telefon (#595): in Bildschirmgrösse, das Original erst beim
+/// Zoomen und dann höchstens [zoomKante] gross.
+///
+/// Bis 3.84 kam bei jedem Blättern das Original – aus iCloud geladen, falls
+/// es nur dort lag, ganz in den Speicher gelesen und ungekürzt dekodiert.
+class _LokalesFoto extends StatefulWidget {
+  const _LokalesFoto(this.entity);
+
+  final AssetEntity entity;
+
+  @override
+  State<_LokalesFoto> createState() => _LokalesFotoState();
+}
+
+class _LokalesFotoState extends State<_LokalesFoto> {
+  final _ansicht = TransformationController();
+  var _gezoomt = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _ansicht.addListener(_beobachte);
+  }
+
+  void _beobachte() {
+    if (_gezoomt || _ansicht.value.getMaxScaleOnAxis() <= 1.05) return;
+    setState(() => _gezoomt = true);
+  }
+
+  @override
+  void dispose() {
+    _ansicht
+      ..removeListener(_beobachte)
+      ..dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, c) {
+      final dichte = MediaQuery.devicePixelRatioOf(context);
+      final lang = c.biggest.longestSide.isFinite
+          ? c.biggest.longestSide
+          : MediaQuery.sizeOf(context).longestSide;
+      final kante = (lang * dichte).round().clamp(256, betrachterKante);
+      return InteractiveViewer(
+        transformationController: _ansicht,
+        maxScale: 6,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Image(
+              image: AssetEntityImageProvider(
+                widget.entity,
+                isOriginal: false,
+                thumbnailSize: ThumbnailSize.square(kante),
+              ),
+              fit: BoxFit.contain,
+              gaplessPlayback: true,
+            ),
+            if (_gezoomt)
+              Image(
+                image: begrenzt(
+                  AssetEntityImageProvider(widget.entity),
+                  zoomKante,
+                ),
+                fit: BoxFit.contain,
+                gaplessPlayback: true,
+                errorBuilder: (_, _, _) => const SizedBox.shrink(),
+              ),
+          ],
+        ),
+      );
+    },
+  );
 }
 
 /// Ein Video vom Telefon: aus der Datei, Tipp startet und hält an.

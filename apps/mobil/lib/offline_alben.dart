@@ -109,11 +109,18 @@ class OfflineAlben {
   /// Abgebrochen wird nur ohne Verbindung oder nach der Abmeldung – dann
   /// scheiterte ohnehin jede weitere Datei. Was fehlt, versucht der
   /// nächste Pflegegang erneut.
+  ///
+  /// [weiter] fragt zwischen den Dateien, ob es weitergehen darf (#595) –
+  /// etwa, ob das Telefon noch im WLAN ist. Bis 3.84 wurde nur zu Beginn
+  /// gefragt, und nach dem Wechsel ins Mobilfunknetz liefen alle
+  /// Originale und Videos darüber. Gefragt wird höchstens alle paar
+  /// Sekunden; was fehlt, holt der nächste Pflegegang.
   Future<int> holeAlbum(
     AppDatabase db,
     StoragePaths paths,
     String albumId, {
     int gleichzeitig = 3,
+    Future<bool> Function()? weiter,
   }) async {
     final aufnahmen = await _aufnahmenDesAlbums(db, albumId);
     // Eine Liste, kein Set: `elementAt` ginge bei jedem Schritt von vorn
@@ -122,9 +129,26 @@ class OfflineAlben {
       for (final a in aufnahmen) ..._medienpfade(a),
     }.toList();
     var index = 0;
+    var halt = false;
+    DateTime? gefragt;
+    Future<bool>? frage;
+
+    Future<bool> darfWeiter() async {
+      if (weiter == null) return true;
+      if (halt) return false;
+      final jetzt = DateTime.now();
+      if (gefragt == null ||
+          jetzt.difference(gefragt!) > const Duration(seconds: 3)) {
+        gefragt = jetzt;
+        frage = weiter();
+      }
+      if (!await frage!) halt = true;
+      return !halt;
+    }
 
     Future<void> arbeiter() async {
       while (index < pfade.length) {
+        if (!await darfWeiter() || index >= pfade.length) return;
         final relativ = pfade[index++];
         try {
           await paths.bereit(relativ);
@@ -140,6 +164,19 @@ class OfflineAlben {
     return aufnahmen.length;
   }
 
+  /// Wie viel von [albumId] noch fehlt, ungefähr (#595): die Grösse der
+  /// Originale, die noch nicht hier liegen. Für die Frage vor dem Laden
+  /// über Mobilfunk.
+  Future<int> fehlt(AppDatabase db, StoragePaths paths, String albumId) async {
+    var summe = 0;
+    for (final a in await _aufnahmenDesAlbums(db, albumId)) {
+      if (!await paths.absolute(a.relativePath).exists()) {
+        summe += a.fileSizeBytes;
+      }
+    }
+    return summe;
+  }
+
   /// Wie viel Platz [albumId] auf diesem Telefon belegt – was schon da
   /// ist, nicht was noch fehlt (#220).
   Future<int> belegt(AppDatabase db, StoragePaths paths, String albumId) async {
@@ -153,9 +190,14 @@ class OfflineAlben {
 
   /// Holt alle angehefteten Alben nach. Neue Aufnahmen in einem Album werden
   /// dadurch beim nächsten Pflegegang ebenfalls offline verfügbar.
-  Future<void> aktualisiere(AppDatabase db, StoragePaths paths) async {
+  Future<void> aktualisiere(
+    AppDatabase db,
+    StoragePaths paths, {
+    Future<bool> Function()? weiter,
+  }) async {
     for (final id in _albumIds) {
-      await holeAlbum(db, paths, id);
+      if (weiter != null && !await weiter()) return;
+      await holeAlbum(db, paths, id, weiter: weiter);
     }
   }
 

@@ -214,6 +214,14 @@ class Sicherungsstand {
       ..execute('DELETE FROM fehler WHERE lokal = ?', [lokal]);
   }
 
+  /// Trägt für einen gesicherten Eintrag nur den neuen Änderungsstand ein
+  /// (#595, siehe `Rolleneintrag.bearbeitetAmTelefon`). Abgelehntes bleibt,
+  /// wie es ist.
+  void nurStandNachtragen(String lokal, DateTime geaendert) => _db.execute(
+    "UPDATE erledigt SET geaendert = ? WHERE lokal = ? AND ausgang != 'abgelehnt'",
+    [_ms(geaendert), lokal],
+  );
+
   int get anzahlErledigt =>
       _db.select('SELECT count(*) AS n FROM erledigt').first['n'] as int;
 

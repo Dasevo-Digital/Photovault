@@ -141,4 +141,47 @@ void main() {
       expect((await OfflineAlben.oeffne(merkdatei)).enthaelt('urlaub'), isTrue);
     },
   );
+
+  test(
+    'hält an, sobald weiter nein sagt, und schätzt, was fehlt (#595)',
+    () async {
+      for (var i = 0; i < 6; i++) {
+        await db.insertAsset(
+          AssetsCompanion.insert(
+            id: 'f$i',
+            originalFileName: 'f$i.jpg',
+            relativePath: 'originals/f$i.jpg',
+            checksum: 'pruef-f$i',
+            type: 'IMAGE',
+            fileCreatedAt: DateTime(2025),
+            importedAt: DateTime(2026),
+            fileSizeBytes: const Value(1000),
+          ),
+        );
+      }
+      await db.fuehreAus(AlbumAnlegen('reise', 'Reise', DateTime(2026)));
+      await db.fuehreAus(
+        AlbumFuellen('reise', [for (var i = 0; i < 6; i++) 'f$i']),
+      );
+      final geholt = <String>[];
+      paths.beschaffe = (relativ) async {
+        geholt.add(relativ);
+        final f = paths.absolute(relativ);
+        await f.create(recursive: true);
+        await f.writeAsString(relativ);
+      };
+      final offline = await OfflineAlben.oeffne(merkdatei);
+      await offline.setze('reise', true);
+      expect(await offline.fehlt(db, paths, 'reise'), 6000);
+
+      // Das WLAN ist von Anfang an weg: keine einzige Datei.
+      await offline.holeAlbum(db, paths, 'reise', weiter: () async => false);
+      expect(geholt, isEmpty);
+
+      // Mit WLAN alles; danach fehlt nichts mehr.
+      await offline.holeAlbum(db, paths, 'reise', weiter: () async => true);
+      expect(geholt, hasLength(6));
+      expect(await offline.fehlt(db, paths, 'reise'), 0);
+    },
+  );
 }

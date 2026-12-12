@@ -21,6 +21,16 @@ abstract final class Gemeinsam {
   /// Widget neu.
   static Future<void> setzeAppSperre(bool an) => _rufe('appSperre', an);
 
+  /// Nimmt [ordner] samt Inhalt aus den Backups des iPhones (#595): aus
+  /// iCloud und aus Backups am Rechner. Darin liegen die Kopie der
+  /// Bibliothek, das Token der Verbindung und die Schlüssel des Geräts –
+  /// das Token im Klartext. Ein unverschlüsseltes Backup am Rechner ist
+  /// lesbar, und ein daraus wiederhergestelltes Telefon spräche mit
+  /// derselben Gerätekennung wie das alte. Die Kopie lässt sich jederzeit
+  /// neu vom Server holen. Unter Android regeln das die Backup-Regeln im
+  /// Manifest.
+  static Future<void> ohneBackup(String ordner) => _rufe('ohneBackup', ordner);
+
   static Future<void> _rufe(String methode, [Object? werte]) async {
     // defaultTargetPlatform statt Platform.isIOS: Es ist dasselbe, lässt
     // sich in Tests aber umstellen.

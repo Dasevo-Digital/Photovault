@@ -3,6 +3,7 @@ import 'package:kern/db/rasterzeile.dart';
 import 'package:kern/services/laendernamen.dart';
 import 'package:kern/services/ortsuebersicht.dart';
 
+import '../einmal_geladen.dart';
 import '../bilder.dart';
 import '../l10n/app_localizations.dart';
 import '../sitzung.dart';
@@ -165,12 +166,10 @@ class OrtSeite extends StatelessWidget {
       appBar: AppBar(
         title: Text(s == null ? landName : '${s.stadt}, $landName'),
       ),
-      body: FutureBuilder<List<Rasterzeile>>(
-        future: aufnahmenAmOrt(
-          sitzung.db,
-          land: land.land.land,
-          stadt: s?.stadt,
-        ),
+      body: EinmalGeladen<List<Rasterzeile>>(
+        schluessel: (land.land.land, s?.stadt),
+        lade: () =>
+            aufnahmenAmOrt(sitzung.db, land: land.land.land, stadt: s?.stadt),
         builder: (context, snap) {
           final zeilen = snap.data;
           if (zeilen == null) {

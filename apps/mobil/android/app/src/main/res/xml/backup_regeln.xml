@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 und älter (#595): die Kopie der Bibliothek samt Token und
+     Geräteschlüsseln nicht ins Backup. Siehe datenuebertragung.xml. -->
+<full-backup-content>
+    <exclude domain="file" path="bibliothek/" />
+</full-backup-content>

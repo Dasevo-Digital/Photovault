@@ -103,6 +103,22 @@ import workmanager_apple
         case "sperrt":
           Abdeckung.schliesseBlaetter()
           antwort(nil)
+        case "ohneBackup":
+          // #595: Kopie, Token und Geräteschlüssel nicht in iCloud- und
+          // Rechner-Backups. Gilt für den Ordner samt Inhalt.
+          guard let pfad = aufruf.arguments as? String else {
+            antwort(FlutterError(code: "werte", message: nil, details: nil))
+            return
+          }
+          var url = URL(fileURLWithPath: pfad, isDirectory: true)
+          var werte = URLResourceValues()
+          werte.isExcludedFromBackup = true
+          do {
+            try url.setResourceValues(werte)
+            antwort(nil)
+          } catch {
+            antwort(FlutterError(code: "backup", message: "\(error)", details: nil))
+          }
         case "sofortbericht":
           antwort(Sofortsteuerung.bericht)
         case "sofortGeschafft":

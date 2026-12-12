@@ -9,6 +9,7 @@ import 'package:kern/services/familientage.dart';
 import 'package:kern/services/rueckblickseite.dart';
 import 'package:zierbild/bibliothek_eintraege.dart';
 
+import '../einmal_geladen.dart';
 import '../bilder.dart';
 import '../l10n/app_localizations.dart';
 import '../sitzung.dart';
@@ -756,8 +757,9 @@ class _Monat extends StatelessWidget {
   final int monat;
 
   @override
-  Widget build(BuildContext context) => FutureBuilder<List<AssetData>>(
-    future: sitzung.db.aufnahmenImMonat(jahr, monat),
+  Widget build(BuildContext context) => EinmalGeladen<List<AssetData>>(
+    schluessel: (jahr, monat),
+    lade: () => sitzung.db.aufnahmenImMonat(jahr, monat),
     builder: (context, s) {
       final a = s.data;
       if (a == null) return const Center(child: CircularProgressIndicator());

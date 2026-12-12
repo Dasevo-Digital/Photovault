@@ -156,6 +156,7 @@ class PhotoManagerRolle implements Kamerarolle {
     bearbeitetesVideo: a.type == AssetType.video && Platform.isIOS
         ? () => a.darwin.hasAdjustments
         : null,
+    bearbeitetAmTelefon: Platform.isIOS ? () => a.darwin.hasAdjustments : null,
     serie: z?.serie,
     serientitel: z?.titel ?? false,
     serienauswahl: z?.auswahl ?? false,

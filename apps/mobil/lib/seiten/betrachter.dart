@@ -789,7 +789,7 @@ class _BildSeite extends StatefulWidget {
   final Future<Bildquelle?> Function(String id) quelle;
   final Bildquelle? fertig;
 
-  /// Ob das Foto gerade vergrössert ist – dann wird es ungekürzt dekodiert,
+  /// Ob das Foto gerade vergrössert ist – dann wird es bis [zoomKante] dekodiert,
   /// sonst auf höchstens [betrachterKante] Punkte.
   final bool gezoomt;
 
@@ -854,6 +854,13 @@ class _BildSeiteState extends State<_BildSeite> {
         if (c.value.isCompleted && identical(_live, c)) _liveAus();
       });
       await c.play();
+      // Während play() losgelassen oder die Seite verlassen (#595): Sonst
+      // lief das Video bis zum Ende weiter, oder der Spieler wurde nie
+      // freigegeben – setState warf, und das catch schluckte es.
+      if (!mounted || lauf != _lauf) {
+        await c.dispose();
+        return;
+      }
       setState(() => _live = c);
     } catch (_) {
       // Ohne Bewegungsteil bleibt das Foto stehen.
@@ -907,7 +914,7 @@ class _BildSeiteState extends State<_BildSeite> {
         final q = snap.data;
         if (q == null) return Center(child: miniatur);
         _pruefeGroesse(q);
-        // Darüber die volle Auflösung, beim Zoomen ungekürzt dekodiert.
+        // Darüber die volle Auflösung, beim Zoomen bis [zoomKante].
         // Bis sie da ist – und ohne Netz – bleibt die Ansicht darunter
         // stehen; ein Stapel statt eines Wechsels, damit dabei nichts
         // aufblitzt.
@@ -925,7 +932,9 @@ class _BildSeiteState extends State<_BildSeite> {
             ),
             if (oben != null)
               Image(
-                image: widget.gezoomt ? oben : _bemessen(oben),
+                image: widget.gezoomt
+                    ? begrenzt(oben, zoomKante)
+                    : _bemessen(oben),
                 fit: BoxFit.contain,
                 gaplessPlayback: true,
                 errorBuilder: (_, _, _) => const SizedBox.shrink(),

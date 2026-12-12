@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:kern/db/database.dart';
 import 'package:kern/db/rasterzeile.dart';
 
+import '../einmal_geladen.dart';
 import '../bilder.dart';
 import '../l10n/app_localizations.dart';
 import '../sitzung.dart';
@@ -137,8 +138,9 @@ class PersonSeite extends StatelessWidget {
         ),
       ],
     ),
-    body: FutureBuilder<List<AssetData>>(
-      future: sitzung.db.assetsFuerPersonen([person.id]),
+    body: EinmalGeladen<List<AssetData>>(
+      schluessel: person.id,
+      lade: () => sitzung.db.assetsFuerPersonen([person.id]),
       builder: (context, snap) {
         final a = snap.data;
         if (a == null) return const Center(child: CircularProgressIndicator());

@@ -92,7 +92,9 @@ class _Rolle implements Kamerarolle {
     ),
   );
 
-  void bearbeite(String id) {
+  /// Neuer Änderungsstand. [amTelefon]: was die Rolle zu einer Bearbeitung
+  /// sagt (`hasAdjustments` unter iOS); `null`, wenn sie es nicht weiss.
+  void bearbeite(String id, {bool? amTelefon}) {
     final i = eintraege_.indexWhere((x) => x.id == id);
     final alt = eintraege_[i];
     eintraege_[i] = Rolleneintrag(
@@ -101,6 +103,7 @@ class _Rolle implements Kamerarolle {
       aufgenommen: alt.aufgenommen,
       video: alt.video,
       dateien: alt.dateien,
+      bearbeitetAmTelefon: amTelefon == null ? null : () async => amTelefon,
     );
   }
 
@@ -266,6 +269,31 @@ void main() {
     expect(nachher.vorhanden, 1);
     expect(nachher.hochgeladen, 0);
     expect(vom['pv-ausgang'], 'imported');
+  });
+
+  test('nur der Änderungsstand neu, ohne Bearbeitung: nichts bereitstellen '
+      '(#595)', () async {
+    rolle.foto('ios', server.jpeg('IMG_0251.JPG', 251));
+    await lauf().laufe();
+    final angefragt = <String>[];
+    rolle.beimBereitstellen = angefragt.add;
+
+    // Favorit oder Analyse der Fotos-App: neuer Stand, keine Bearbeitung.
+    rolle.bearbeite('ios', amTelefon: false);
+    final r = await lauf().laufe();
+    expect(angefragt, isEmpty);
+    expect(r.hochgeladen + r.vorhanden, 0);
+    expect(r.offen, 0);
+    final neu = (await rolle.eintraege(
+      videos: true,
+    )).firstWhere((x) => x.id == 'ios').geaendert;
+    expect(stand.bekannt().erledigt['ios'], neu.millisecondsSinceEpoch);
+
+    // Wirklich bearbeitet: wie bisher neu ansehen.
+    rolle.bearbeite('ios', amTelefon: true);
+    final b = await lauf().laufe();
+    expect(angefragt, ['ios']);
+    expect(b.vorhanden, 1);
   });
 
   test(

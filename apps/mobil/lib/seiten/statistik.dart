@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:kern/db/database.dart';
 import 'package:kern/services/library_stats.dart';
 
+import '../einmal_geladen.dart';
 import '../l10n/app_localizations.dart';
 import '../sitzung.dart';
 import 'angaben.dart' show groesseText;
@@ -16,8 +17,9 @@ class Statistik extends StatelessWidget {
   final Sitzung sitzung;
 
   @override
-  Widget build(BuildContext context) => FutureBuilder<LibraryStats>(
-    future: sitzung.db.loadLibraryStats(),
+  Widget build(BuildContext context) => EinmalGeladen<LibraryStats>(
+    schluessel: sitzung.db,
+    lade: sitzung.db.loadLibraryStats,
     builder: (context, snap) {
       final s = snap.data;
       if (s == null) return const Center(child: CircularProgressIndicator());

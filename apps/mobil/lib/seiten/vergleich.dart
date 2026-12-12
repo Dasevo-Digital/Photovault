@@ -3,6 +3,7 @@ import 'package:kern/db/database.dart';
 import 'package:kern/db/rasterzeile.dart';
 import 'package:kern/services/asset_display_path.dart';
 
+import '../einmal_geladen.dart';
 import '../bilder.dart';
 import '../l10n/app_localizations.dart';
 import '../sitzung.dart';
@@ -153,8 +154,9 @@ class _Bild extends StatelessWidget {
     final miniatur = t == null
         ? const SizedBox.shrink()
         : Image(image: BibliotheksBild(sitzung.paths, t), fit: BoxFit.contain);
-    return FutureBuilder<AssetData?>(
-      future: sitzung.db.assetById(zeile.id),
+    return EinmalGeladen<AssetData?>(
+      schluessel: zeile.id,
+      lade: () => sitzung.db.assetById(zeile.id),
       builder: (context, snap) {
         final a = snap.data;
         if (a == null) return miniatur;

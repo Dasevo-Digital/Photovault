@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -60,14 +61,30 @@ class BibliotheksBild extends ImageProvider<BibliotheksBild> {
 /// Ein Foto als JPEG mit höchstens [kante] Punkten an der langen Seite,
 /// gewandelt vom Server (`api/v1/aufnahmen/<id>/jpeg`) – für grosse
 /// Kacheln, deren Foto keine Fassung hat, die das Telefon selbst liest
-/// (siehe [schaerfereKachel]). Es bleibt nur im Bildspeicher: Das Original
-/// dafür zu laden hiesse Megabytes je Kachel.
+/// (siehe [schaerfereKachel]). Das Original dafür zu laden hiesse
+/// Megabytes je Kachel.
+///
+/// **Seit #595 auch auf der Platte**, im [Kachelvorrat] – bis 3.84 nur im
+/// Bildspeicher, und der fasst einige hundert Bilder: Wer durch die
+/// Zeitleiste zurückblätterte, holte dieselben Kacheln wieder und wieder
+/// vom Server. [stand] gehört zum Schlüssel, damit eine Bearbeitung am
+/// Rechner die alte Kachel ablöst.
 class ServerJpeg extends ImageProvider<ServerJpeg> {
-  const ServerJpeg(this.verbindung, this.id, this.kante);
+  const ServerJpeg(
+    this.verbindung,
+    this.id,
+    this.kante, {
+    this.stand = '',
+    this.vorrat,
+  });
 
   final Serververbindung verbindung;
   final String id;
   final int kante;
+
+  /// Welche Fassung des Fotos gemeint ist (siehe [kachelstand]).
+  final String stand;
+  final Kachelvorrat? vorrat;
 
   /// Die Anfrage an den Server.
   String get pfad =>
@@ -87,6 +104,15 @@ class ServerJpeg extends ImageProvider<ServerJpeg> {
       );
 
   Future<ui.Codec> _lade(ServerJpeg key, ImageDecoderCallback decode) async {
+    final name = '$id-k$kante-$stand';
+    final da = await vorrat?.lies(name);
+    if (da != null) {
+      try {
+        return await decode(await ui.ImmutableBuffer.fromUint8List(da));
+      } catch (_) {
+        // Kaputt auf der Platte: neu holen.
+      }
+    }
     try {
       final r = await verbindung.anfrage(
         'GET',
@@ -96,7 +122,11 @@ class ServerJpeg extends ImageProvider<ServerJpeg> {
       if (r.statusCode != 200) {
         throw Serverfehler.aus(r.statusCode, r.body, r.headers);
       }
-      return await decode(await ui.ImmutableBuffer.fromUint8List(r.bodyBytes));
+      final codec = await decode(
+        await ui.ImmutableBuffer.fromUint8List(r.bodyBytes),
+      );
+      unawaited(vorrat?.schreibe(name, r.bodyBytes));
+      return codec;
     } catch (_) {
       // Offline oder abgelehnt: Die Miniatur bleibt, der nächste Halt
       // versucht es noch einmal.
@@ -110,10 +140,110 @@ class ServerJpeg extends ImageProvider<ServerJpeg> {
       other is ServerJpeg &&
       other.id == id &&
       other.kante == kante &&
+      other.stand == stand &&
       identical(other.verbindung, verbindung);
 
   @override
-  int get hashCode => Object.hash(id, kante, identityHashCode(verbindung));
+  int get hashCode =>
+      Object.hash(id, kante, stand, identityHashCode(verbindung));
+}
+
+/// Die Fassung, die eine Kachel zeigt, kurz als Text: ändert sich, wenn
+/// das Foto am Rechner bearbeitet, entwickelt oder restauriert wird (dann
+/// zeigt es eine andere Datei). FNV-1a, damit derselbe Pfad bei jedem
+/// Start denselben Namen ergibt.
+String kachelstand(Rasterzeile z) {
+  var h = 0x811c9dc5;
+  for (final c in (z.fassung ?? z.relativePath).codeUnits) {
+    h = ((h ^ c) * 0x01000193) & 0xffffffff;
+  }
+  return h.toRadixString(16).padLeft(8, '0');
+}
+
+/// Die Kacheln vom Server auf der Platte (#595), höchstens [grenze] Bytes;
+/// was am längsten nicht gebraucht wurde, geht zuerst. Der Ordner liegt in
+/// der Kopie der Bibliothek: Er geht beim Abmelden mit und nicht ins
+/// Backup.
+class Kachelvorrat {
+  Kachelvorrat(this.ordner, {this.grenze = 300 * 1024 * 1024});
+
+  /// Der Vorrat für [paths], einer je Bibliothek.
+  factory Kachelvorrat.fuer(StoragePaths paths) => _je[paths] ??= Kachelvorrat(
+    Directory('${paths.root.path}${Platform.pathSeparator}kacheln'),
+  );
+  static final _je = Expando<Kachelvorrat>();
+
+  final Directory ordner;
+  final int grenze;
+  var _seitAufraeumen = 0;
+  Future<void>? _raeumt;
+
+  File _datei(String name) => File(
+    '${ordner.path}${Platform.pathSeparator}'
+    '${name.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_')}.jpg',
+  );
+
+  Future<Uint8List?> lies(String name) async {
+    final f = _datei(name);
+    try {
+      final bytes = await f.readAsBytes();
+      // Als gebraucht vermerken – das Aufräumen geht nach dieser Zeit.
+      unawaited(
+        f.setLastModified(DateTime.now()).then((_) {}, onError: (_) {}),
+      );
+      return bytes;
+    } on FileSystemException {
+      return null;
+    }
+  }
+
+  Future<void> schreibe(String name, Uint8List bytes) async {
+    try {
+      await ordner.create(recursive: true);
+      final f = _datei(name);
+      final teil = File('${f.path}.neu');
+      await teil.writeAsBytes(bytes, flush: true);
+      await teil.rename(f.path);
+    } on FileSystemException {
+      return;
+    }
+    // Nicht nach jeder Kachel den ganzen Ordner lesen.
+    if (++_seitAufraeumen >= 50) {
+      _seitAufraeumen = 0;
+      await aufraeumen();
+    }
+  }
+
+  /// Hält den Vorrat unter [grenze]: bis auf vier Fünftel, wie der
+  /// Zwischenspeicher der Bibliothek.
+  Future<void> aufraeumen() =>
+      _raeumt ??= _aufraeumen().whenComplete(() => _raeumt = null);
+
+  Future<void> _aufraeumen() async {
+    final dateien = <(File, int, DateTime)>[];
+    var summe = 0;
+    try {
+      await for (final e in ordner.list(followLinks: false)) {
+        if (e is! File) continue;
+        final s = await e.stat();
+        dateien.add((e, s.size, s.modified));
+        summe += s.size;
+      }
+    } on FileSystemException {
+      return;
+    }
+    if (summe <= grenze) return;
+    dateien.sort((a, b) => a.$3.compareTo(b.$3));
+    for (final (f, groesse, _) in dateien) {
+      if (summe <= grenze * 4 ~/ 5) break;
+      try {
+        await f.delete();
+        summe -= groesse;
+      } on FileSystemException {
+        // Beim nächsten Mal.
+      }
+    }
+  }
 }
 
 /// Die lange Kante der Miniaturen, die der Server anlegt.
@@ -166,6 +296,8 @@ ImageProvider? schaerfereKachel(
     server,
     z.id,
     ((kante + 399) ~/ 400 * 400).clamp(800, 1600),
+    stand: kachelstand(z),
+    vorrat: Kachelvorrat.fuer(paths),
   );
 }
 
@@ -191,7 +323,7 @@ class Bildquelle {
   /// Was er zeigt – schon auf die Grösse dekodiert, die er braucht.
   final ImageProvider ansicht;
 
-  /// Was er beim Vergrössern zeigt, ungekürzt.
+  /// Was er beim Vergrössern zeigt – höchstens [zoomKante] dekodiert.
   final ImageProvider zoom;
 
   /// Die volle Auflösung, falls [ansicht] für den Bildschirm zu klein sein
@@ -202,6 +334,22 @@ class Bildquelle {
 /// Höchstens so viele Punkte dekodiert der Betrachter, solange niemand
 /// zoomt – mehr zeigt kein Bildschirm.
 const betrachterKante = 3000;
+
+/// Höchstens so viele Punkte an der langen Seite dekodiert er beim Zoomen
+/// (#595). Bis 3.84 ungekürzt: 48 Megapixel belegten rund 195 MB, ein
+/// 200-Megapixel-JPEG rund 800 MB – unter Android ein Absturz, und der
+/// Bildspeicher (256 MB) war jedes Mal ganz verdrängt. 6144 Punkte sind
+/// bei sechsfacher Vergrösserung noch so scharf wie der Bildschirm.
+const zoomKante = 6144;
+
+/// [bild] höchstens [kante] Punkte an der langen Seite, nie vergrössert.
+ImageProvider begrenzt(ImageProvider bild, int kante) => ResizeImage(
+  bild,
+  width: kante,
+  height: kante,
+  policy: ResizeImagePolicy.fit,
+  allowUpscaling: false,
+);
 
 /// Ob ein Bild von [breite] × [hoehe] Pixeln auf einem [schirm] (in Pixeln)
 /// scharf ist, also nicht vergrössert werden muss. Ein Querformat auf dem

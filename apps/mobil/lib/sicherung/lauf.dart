@@ -147,7 +147,11 @@ class Sicherungslauf {
       final bekannt = stand.bekannt();
       for (final x in eintraege) {
         final ms = x.geaendert.millisecondsSinceEpoch;
-        if (bekannt.erledigt[x.id] == ms) {
+        final damals = bekannt.erledigt[x.id];
+        if (damals == ms) {
+          sicher++;
+        } else if (damals != null && await _nurAngabenGeaendert(x)) {
+          stand.nurStandNachtragen(x.id, x.geaendert);
           sicher++;
         } else if (bekannt.abgelehnt[x.id] == ms) {
           fehlgeschlagen++;
@@ -323,6 +327,19 @@ class Sicherungslauf {
   /// of file“, und jeder Fehlschlag zählte zur Pause nach dreien.
   void _halteSperre() {
     if (!stand.sperre(wer)) throw const _SperreVerloren();
+  }
+
+  /// Ob sich an einem schon gesicherten Eintrag nur Angaben geändert haben
+  /// (#595): Er trägt keine Bearbeitung. Weiss die Rolle es nicht oder geht
+  /// die Frage schief, wird er wie bisher neu angesehen.
+  static Future<bool> _nurAngabenGeaendert(Rolleneintrag x) async {
+    final bearbeitet = x.bearbeitetAmTelefon;
+    if (bearbeitet == null) return false;
+    try {
+      return !await bearbeitet();
+    } on Object {
+      return false;
+    }
   }
 
   /// Die Dateien eines Eintrags samt Prüfsummen; `null` (und ein

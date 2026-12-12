@@ -28,6 +28,7 @@ import 'package:kern/services/suchlauf.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import 'bilder.dart' show Kachelvorrat;
 import 'gemeinsam.dart';
 import 'kachelnetz.dart';
 import 'offline_alben.dart';
@@ -164,6 +165,7 @@ class Sitzung extends ChangeNotifier {
   Future<void> starte() async {
     unawaited(raeumeJpegKopienAuf());
     final ordner = await _ordner();
+    if (await ordner.exists()) unawaited(Gemeinsam.ohneBackup(ordner.path));
     final v = await Verbindungsdatei.lies(ordner);
     if (v == null ||
         !await File(p.join(ordner.path, 'library.sqlite')).exists()) {
@@ -201,6 +203,7 @@ class Sitzung extends ChangeNotifier {
       await ordner.delete(recursive: true);
     }
     await ordner.create(recursive: true);
+    await Gemeinsam.ohneBackup(ordner.path);
     final s = Serververbindung(server, token);
     abzug.value = (erhalten: 0, gesamt: null, versuch: 1, von: 1);
     try {
@@ -618,7 +621,7 @@ class Sitzung extends ChangeNotifier {
     final lauf = () async {
       try {
         if (await darfOfflineNachladen()) {
-          await offlineAlben?.aktualisiere(db, paths);
+          await offlineAlben?.aktualisiere(db, paths, weiter: imWlan);
         }
       } catch (_) {
         // Ohne Server bleibt der bisherige Offline-Stand erhalten. Der
@@ -635,30 +638,76 @@ class Sitzung extends ChangeNotifier {
   bool istAlbumOffline(String albumId) =>
       offlineAlben?.enthaelt(albumId) ?? false;
 
+  /// Zählt jede Änderung der Offline-Alben hoch – damit die Albumseite den
+  /// belegten Platz nur dann neu misst (#595).
+  int get offlineStand => _offlineStand;
+  var _offlineStand = 0;
+
   /// Ändert die gerätebezogene Offline-Auswahl. Beim Anheften bleibt die
   /// Absicht auch bei einem Verbindungsabbruch gespeichert; der nächste
   /// Pflegegang setzt das unvollständige Herunterladen fort.
-  Future<int> setzeAlbumOffline(String albumId, bool offline) async {
+  ///
+  /// Geladen wird nur im WLAN, ausser mit [auchMobil] (#595): Die Seite
+  /// fragt vorher und nennt die Grösse. Verlässt das Telefon das WLAN,
+  /// hält das Laden an; der nächste Pflegegang im WLAN macht weiter.
+  Future<int> setzeAlbumOffline(
+    String albumId,
+    bool offline, {
+    bool auchMobil = false,
+  }) async {
     final alben = offlineAlben;
     if (alben == null) throw StateError('pv_offline_alben_nicht_bereit');
     await alben.setze(albumId, offline);
+    _offlineStand++;
     notifyListeners();
     if (!offline) {
       await pflegeZwischenspeicher();
       return 0;
     }
-    final anzahl = await alben.holeAlbum(db, paths, albumId);
+    final anzahl = await alben.holeAlbum(
+      db,
+      paths,
+      albumId,
+      weiter: auchMobil ? null : imWlan,
+    );
     // Die Anzeige des belegten Platzes (AlbumSeite) rechnet neu.
+    _offlineStand++;
     notifyListeners();
     await pflegeZwischenspeicher();
     return anzahl;
   }
 
+  /// Merkt [albumId] als offline vor, ohne jetzt zu laden (#595): Der
+  /// nächste Pflegegang im WLAN holt es.
+  Future<void> merkeAlbumOffline(String albumId) async {
+    final alben = offlineAlben;
+    if (alben == null) throw StateError('pv_offline_alben_nicht_bereit');
+    await alben.setze(albumId, true);
+    _offlineStand++;
+    notifyListeners();
+  }
+
   /// Leert nur den entbehrlichen Cache; ausdrücklich angeheftete Alben
   /// bleiben auch bei diesem manuellen Schritt offline verfügbar.
-  Future<int> leereZwischenspeicher() async => zwischenspeicher.leere(
-    behalten: await offlineAlben?.geschuetztePfade(db) ?? <String>{},
-  );
+  Future<int> leereZwischenspeicher() async {
+    // Die Kacheln vom Server (#595) gehören dazu.
+    var frei = 0;
+    final kacheln = Kachelvorrat.fuer(paths).ordner;
+    try {
+      await for (final e in kacheln.list(followLinks: false)) {
+        if (e is File) {
+          frei += await e.length();
+          await e.delete();
+        }
+      }
+    } on FileSystemException {
+      // Nichts da oder gerade in Gebrauch.
+    }
+    return frei +
+        await zwischenspeicher.leere(
+          behalten: await offlineAlben?.geschuetztePfade(db) ?? <String>{},
+        );
+  }
 
   /// Setzt die Grenze (0 = ohne) und räumt gleich auf.
   Future<void> setzeZwischenspeicherGrenze(int mb) async {

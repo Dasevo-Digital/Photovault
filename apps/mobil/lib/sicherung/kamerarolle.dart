@@ -36,6 +36,7 @@ class Rolleneintrag {
     this.lokal,
     this.quelle,
     this.bearbeitetesVideo,
+    this.bearbeitetAmTelefon,
     this.serie,
     this.serientitel = false,
     this.serienauswahl = false,
@@ -64,6 +65,16 @@ class Rolleneintrag {
   /// Ob dieses Video auf dem Telefon bearbeitet wurde. Gesichert wird nur
   /// sein Original; löschte man es vom Telefon, wäre die Bearbeitung fort.
   final Future<bool> Function()? bearbeitetesVideo;
+
+  /// Ob der Eintrag gerade eine Bearbeitung trägt (unter iOS
+  /// `hasAdjustments`); `null`, wenn die Rolle es nicht weiss (#595).
+  ///
+  /// iOS ändert den Änderungsstand ([geaendert]) auch, wenn man ein Foto zum
+  /// Favoriten macht, es ausblendet oder die Fotos-App es analysiert. Ohne
+  /// Bearbeitung ist dann nichts Neues zu sichern: Der Lauf trägt nur den
+  /// neuen Stand nach, statt das Original wieder bereitzustellen (unter
+  /// Umständen aus iCloud), zu hashen und beim Server nachzufragen.
+  final Future<bool> Function()? bearbeitetAmTelefon;
 
   /// Der Eintrag der Plattform dahinter (`AssetEntity`) – für Miniaturen
   /// in der Zeitleiste; `null` in einer Rolle aus Dateien.

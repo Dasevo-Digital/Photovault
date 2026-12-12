@@ -102,6 +102,7 @@ Future<Laufbericht?> sichereImHintergrund({
   final stand = Sicherungsstand.oeffne(ordner);
   final verbindung = Serververbindung(v.server, v.token);
   Timer? netzwaechter;
+  StreamSubscription<Object?>? wechsel;
   try {
     final e = stand.einstellungen;
     if (!e.an || !await netzPasst(e)) return null;
@@ -124,9 +125,15 @@ Future<Laufbericht?> sichereImHintergrund({
     // Eine Aufgabe unter iOS kennt nur „irgendein Netz“: Das WLAN kann
     // unterwegs wegfallen, und dann ginge es über Mobilfunk weiter.
     var netzWeg = false;
-    netzwaechter = Timer.periodic(const Duration(seconds: 15), (_) async {
+    Future<void> pruefeNetz() async {
       if (!await netzPasst(e)) netzWeg = true;
-    });
+    }
+
+    netzwaechter = Timer.periodic(
+      const Duration(seconds: 15),
+      (_) => pruefeNetz(),
+    );
+    wechsel = beobachteNetz(netzwechselVomTelefon, pruefeNetz);
     bool halt() => netzWeg || abbrechen();
     // Übergibt die App gerade (siehe [uebergib]), hält ihr Lauf die
     // Sperre noch, bis sein letztes Stück angekommen ist. Ein beendeter
@@ -141,10 +148,33 @@ Future<Laufbericht?> sichereImHintergrund({
     }
   } finally {
     netzwaechter?.cancel();
+    kuendigeNetz(wechsel);
     verbindung.schliesse();
     stand.schliesse();
   }
 }
+
+/// Meldet jeden Wechsel des Netzes (#595). Die Wächter der Läufe fragten
+/// nur alle 15 Sekunden; riss das WLAN ab, ging bis dahin noch ein Stück
+/// von bis zu 32 MB über Mobilfunk – der Upload versucht es nach zwei
+/// Sekunden erneut.
+Stream<Object?> netzwechselVomTelefon() => Connectivity().onConnectivityChanged;
+
+/// Hört auf [netzwechsel] und ruft bei jedem Wechsel [pruefe]. Fehlt das
+/// Plugin (in Tests, in der Hintergrund-Engine), bleibt es beim
+/// regelmässigen Nachsehen.
+///
+/// In einer eigenen Fehlerzone: Der Kanal des Plugins meldet sich erst
+/// nach dem Abonnieren an und beim Kündigen ab, beides asynchron – ein
+/// fehlendes Plugin fiele sonst als unbehandelter Fehler aus dem Lauf.
+StreamSubscription<Object?>? beobachteNetz(
+  Stream<Object?> Function() netzwechsel,
+  Future<void> Function() pruefe,
+) => runZonedGuarded(
+  () =>
+      netzwechsel().listen((_) => unawaited(pruefe()), onError: (Object _) {}),
+  (_, _) {},
+);
 
 /// Ob gerade gesichert werden darf: mit „nur im WLAN“ nicht über das
 /// Mobilfunknetz (ein Hotspot zählt als WLAN – das weiss das Telefon
@@ -241,4 +271,13 @@ Locale _sprache() {
   return AppTexte.supportedLocales.any((s) => s.languageCode == l.languageCode)
       ? Locale(l.languageCode)
       : const Locale('de');
+}
+
+/// Beendet, was [beobachteNetz] begann. Auch das Abmelden beim Plugin kann
+/// scheitern, wenn es fehlt – das ist dann kein Fehler des Laufs. Das
+/// Plugin meldet sich asynchron ab, und der Fehler käme nicht über das
+/// Future von `cancel` zurück; daher wieder eine eigene Fehlerzone.
+void kuendigeNetz(StreamSubscription<Object?>? abo) {
+  if (abo == null) return;
+  runZonedGuarded(() => unawaited(abo.cancel()), (_, _) {});
 }

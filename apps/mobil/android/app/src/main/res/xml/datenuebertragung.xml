@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ab Android 12 (#595): Unter files/bibliothek liegen die Kopie der
+     Bibliothek, das Token der Verbindung und die Schlüssel dieses Geräts.
+     Sie gehören weder ins Cloud-Backup noch beim Umzug auf ein neues Gerät
+     mit: Das neue Telefon spräche sonst mit der Gerätekennung des alten.
+     Die Kopie holt die App nach der Anmeldung neu vom Server. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="file" path="bibliothek/" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="file" path="bibliothek/" />
+    </device-transfer>
+</data-extraction-rules>

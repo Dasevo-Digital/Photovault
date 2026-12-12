@@ -3268,6 +3268,24 @@ class AppTexteEn extends AppTexte {
   }
 
   @override
+  String get albumOfflineMobilTitel => 'Not on Wi-Fi';
+
+  @override
+  String albumOfflineMobilText(String groesse) {
+    return 'About $groesse of this album is still missing on this device. Download it now over mobile data, or wait until the device is on Wi-Fi?';
+  }
+
+  @override
+  String get albumOfflineMobilJetzt => 'Download now';
+
+  @override
+  String get albumOfflineMobilSpaeter => 'Download on Wi-Fi';
+
+  @override
+  String get albumOfflineImWlan =>
+      'The album will be downloaded once the device is on Wi-Fi.';
+
+  @override
   String get albumOfflineEntfernt =>
       'The album is no longer kept permanently on this device.';
 

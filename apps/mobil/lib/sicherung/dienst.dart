@@ -59,6 +59,11 @@ class Sicherungsdienst extends ChangeNotifier {
   @visibleForTesting
   static Duration netzpruefung = const Duration(seconds: 15);
 
+  /// Woher ein laufender Lauf sofort erfährt, dass das Netz wechselt
+  /// (#595, siehe [netzwechselVomTelefon]).
+  @visibleForTesting
+  static Stream<Object?> Function() netzwechsel = netzwechselVomTelefon;
+
   Sicherungseinstellungen get einstellungen => _stand.einstellungen;
 
   Zugriff zugriff = Zugriff.unbekannt;
@@ -82,15 +87,44 @@ class Sicherungsdienst extends ChangeNotifier {
   /// stand neben „Jetzt sichern“ die ganze Mediathek als „nur auf dem
   /// Telefon“, und der Knopf lud sie nie hoch und sagte trotzdem „Alles
   /// ist gesichert.“ (#437).
-  Future<void> zaehleUngesicherte() async {
+  ///
+  /// **Nie zwei auf einmal (#595).** Ein Lauf, das Ändern der Einstellungen
+  /// und das Ziehen in der Zeitleiste stossen sie an. Liefen zwei volle
+  /// Auflistungen nebeneinander, konnte die ältere zuletzt schreiben, und
+  /// schon Gesichertes stand wieder als „nur auf dem Telefon“ da. Kommt
+  /// eine Anfrage während einer Zählung, folgt genau eine weitere – sie
+  /// sieht dann den neuesten Stand.
+  Future<void> zaehleUngesicherte() {
+    if (_zaehlung case final laeuft?) {
+      _nochmalZaehlen = true;
+      return laeuft;
+    }
+    return _zaehlung = _zaehleBisRuhig().whenComplete(() => _zaehlung = null);
+  }
+
+  Future<void>? _zaehlung;
+  var _nochmalZaehlen = false;
+
+  Future<void> _zaehleBisRuhig() async {
+    do {
+      _nochmalZaehlen = false;
+      await _zaehleEinmal();
+    } while (_nochmalZaehlen && !_beendet);
+  }
+
+  Future<void> _zaehleEinmal() async {
     final e = einstellungen;
     if (!e.an || (zugriff != Zugriff.erlaubt && zugriff != Zugriff.teilweise)) {
       ungesichert = const [];
     } else {
       try {
         final alle = await _rolle(e.alben).eintraege(videos: e.videos);
+        // Nach dem Abmelden ist der Stand geschlossen (#595): bekannt()
+        // würfe dann einen StateError, den niemand fängt.
+        if (_beendet) return;
         ungesichert = nochNichtGesichert(alle, _stand.bekannt().erledigt);
         await _stapleSerien(alle);
+        if (_beendet) return;
         await _uebernimm(alle);
       } on MissingPluginException {
         return; // in Tests ohne Telefon
@@ -522,9 +556,12 @@ class Sicherungsdienst extends ChangeNotifier {
     // WorkManager hält an, wenn das Netz nicht mehr passt, die offene App
     // nicht: Sie lud nach dem Verlassen des WLANs über Mobilfunk weiter.
     var netzWeg = false;
-    final netzwaechter = Timer.periodic(netzpruefung, (_) async {
+    Future<void> pruefeNetz() async {
       if (!await _netzPasst(netz)) netzWeg = true;
-    });
+    }
+
+    final netzwaechter = Timer.periodic(netzpruefung, (_) => pruefeNetz());
+    final wechsel = beobachteNetz(netzwechsel, pruefeNetz);
     try {
       final beginn = DateTime.now();
       final bericht =
@@ -562,6 +599,7 @@ class Sicherungsdienst extends ChangeNotifier {
       fehler = f;
     } finally {
       netzwaechter.cancel();
+      kuendigeNetz(wechsel);
       _laeuft = false;
       fortschritt = null;
       if (_beendet) {
