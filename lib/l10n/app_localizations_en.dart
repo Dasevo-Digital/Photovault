@@ -13544,4 +13544,38 @@ class AppTexteEn extends AppTexte {
 
   @override
   String get personVorDerGeburtZeigen => 'Show';
+
+  @override
+  String get fremdesBildSuchen =>
+      'Search with a picture: do we have it already?';
+
+  @override
+  String get fremdesBildTitel => 'Do we have it already?';
+
+  @override
+  String get fremdesBildUnlesbar => 'The picture cannot be read.';
+
+  @override
+  String get fremdesBildGleich =>
+      'Yes – this exact file is already in the library.';
+
+  @override
+  String get fremdesBildFastGleich =>
+      'Probably – the same picture is in the library in another size or version.';
+
+  @override
+  String get fremdesBildNicht => 'No, this picture is not in the library.';
+
+  @override
+  String get fremdesBildOhneBildsuche =>
+      'Without image search only an identical file can be found.';
+
+  @override
+  String get fremdesBildGleichKopf => 'The same file';
+
+  @override
+  String get fremdesBildFastGleichKopf => 'Probably the same picture';
+
+  @override
+  String get fremdesBildAehnlichKopf => 'Similar photos';
 }

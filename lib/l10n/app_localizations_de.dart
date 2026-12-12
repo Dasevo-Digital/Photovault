@@ -13628,4 +13628,38 @@ class AppTexteDe extends AppTexte {
 
   @override
   String get personVorDerGeburtZeigen => 'Zeigen';
+
+  @override
+  String get fremdesBildSuchen => 'Mit einem Bild suchen: Haben wir das schon?';
+
+  @override
+  String get fremdesBildTitel => 'Haben wir das schon?';
+
+  @override
+  String get fremdesBildUnlesbar => 'Das Bild lässt sich nicht lesen.';
+
+  @override
+  String get fremdesBildGleich =>
+      'Ja – genau diese Datei liegt schon in der Bibliothek.';
+
+  @override
+  String get fremdesBildFastGleich =>
+      'Wohl ja – dasselbe Bild liegt in anderer Größe oder Fassung in der Bibliothek.';
+
+  @override
+  String get fremdesBildNicht =>
+      'Nein, dieses Bild ist nicht in der Bibliothek.';
+
+  @override
+  String get fremdesBildOhneBildsuche =>
+      'Ohne Bildsuche lässt sich nur prüfen, ob genau diese Datei schon da ist.';
+
+  @override
+  String get fremdesBildGleichKopf => 'Dieselbe Datei';
+
+  @override
+  String get fremdesBildFastGleichKopf => 'Wohl dasselbe Bild';
+
+  @override
+  String get fremdesBildAehnlichKopf => 'Ähnliche Fotos';
 }

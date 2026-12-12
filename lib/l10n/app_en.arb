@@ -6419,5 +6419,15 @@
   "infoTagVorschlaege": "Suggestions from similar photos",
   "infoTagVorschlagHinweis": "{n, plural, =1{On 1 similar photo} other{On {n} similar photos}}",
   "personVorDerGeburt": "{n, plural, =1{1 photo is} other{{n} photos are}} dated before the year of birth {jahr} – check the date, the assignment or the date of birth.",
-  "personVorDerGeburtZeigen": "Show"
+  "personVorDerGeburtZeigen": "Show",
+  "fremdesBildSuchen": "Search with a picture: do we have it already?",
+  "fremdesBildTitel": "Do we have it already?",
+  "fremdesBildUnlesbar": "The picture cannot be read.",
+  "fremdesBildGleich": "Yes – this exact file is already in the library.",
+  "fremdesBildFastGleich": "Probably – the same picture is in the library in another size or version.",
+  "fremdesBildNicht": "No, this picture is not in the library.",
+  "fremdesBildOhneBildsuche": "Without image search only an identical file can be found.",
+  "fremdesBildGleichKopf": "The same file",
+  "fremdesBildFastGleichKopf": "Probably the same picture",
+  "fremdesBildAehnlichKopf": "Similar photos"
 }

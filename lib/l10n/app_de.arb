@@ -8756,5 +8756,15 @@
   "@infoTagVorschlagHinweis": {"placeholders": {"n": {"type": "int"}}},
   "personVorDerGeburt": "{n, plural, =1{1 Foto ist} other{{n} Fotos sind}} vor dem Geburtsjahr {jahr} datiert – Datum, Zuordnung oder Geburtsdatum prüfen.",
   "@personVorDerGeburt": {"placeholders": {"n": {"type": "int"}, "jahr": {"type": "String"}}},
-  "personVorDerGeburtZeigen": "Zeigen"
+  "personVorDerGeburtZeigen": "Zeigen",
+  "fremdesBildSuchen": "Mit einem Bild suchen: Haben wir das schon?",
+  "fremdesBildTitel": "Haben wir das schon?",
+  "fremdesBildUnlesbar": "Das Bild lässt sich nicht lesen.",
+  "fremdesBildGleich": "Ja – genau diese Datei liegt schon in der Bibliothek.",
+  "fremdesBildFastGleich": "Wohl ja – dasselbe Bild liegt in anderer Größe oder Fassung in der Bibliothek.",
+  "fremdesBildNicht": "Nein, dieses Bild ist nicht in der Bibliothek.",
+  "fremdesBildOhneBildsuche": "Ohne Bildsuche lässt sich nur prüfen, ob genau diese Datei schon da ist.",
+  "fremdesBildGleichKopf": "Dieselbe Datei",
+  "fremdesBildFastGleichKopf": "Wohl dasselbe Bild",
+  "fremdesBildAehnlichKopf": "Ähnliche Fotos"
 }

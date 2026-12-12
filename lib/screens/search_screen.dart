@@ -4,12 +4,14 @@ import 'dart:typed_data';
 
 import 'package:drift/drift.dart' show TableUpdate, TableUpdateQuery;
 import 'package:flutter/material.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:uuid/uuid.dart';
 
 import 'package:kern/db/database.dart';
 import 'package:kern/services/storage_paths.dart';
 import 'package:kern/db/rasterzeile.dart';
 import '../l10n/app_localizations.dart';
+import 'fremdes_bild_screen.dart';
 import '../widgets/namens_dialog.dart' show MitTextsteuerung;
 import 'package:kern/services/clip_service.dart';
 import 'package:kern/services/bildsuche.dart';
@@ -296,6 +298,19 @@ class _SearchScreenState extends State<SearchScreen>
     if (name == null || name.isEmpty) return;
     await widget.library.db.fuehreAus(
       SucheMerken(const Uuid().v4(), name, _filters),
+    );
+  }
+
+  /// „Haben wir das schon?“ (#610): ein Bild von ausserhalb wählen und
+  /// nach ihm suchen.
+  Future<void> _mitBildSuchen() async {
+    final wahl = await FilePicker.pickFiles(type: FileType.image);
+    final pfad = wahl.isEmpty ? null : wahl.first.path;
+    if (pfad == null || !mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => FremdesBildScreen(library: widget.library, pfad: pfad),
+      ),
     );
   }
 
@@ -631,6 +646,11 @@ class _SearchScreenState extends State<SearchScreen>
               suffixIcon: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  IconButton(
+                    icon: const Icon(Icons.image_search_outlined),
+                    tooltip: AppTexte.of(context).fremdesBildSuchen,
+                    onPressed: _mitBildSuchen,
+                  ),
                   IconButton(
                     isSelected: _indexNutzen,
                     icon: const Icon(Icons.account_tree_outlined),

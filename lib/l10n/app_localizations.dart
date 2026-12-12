@@ -20462,6 +20462,66 @@ abstract class AppTexte {
   /// In de, this message translates to:
   /// **'Zeigen'**
   String get personVorDerGeburtZeigen;
+
+  /// No description provided for @fremdesBildSuchen.
+  ///
+  /// In de, this message translates to:
+  /// **'Mit einem Bild suchen: Haben wir das schon?'**
+  String get fremdesBildSuchen;
+
+  /// No description provided for @fremdesBildTitel.
+  ///
+  /// In de, this message translates to:
+  /// **'Haben wir das schon?'**
+  String get fremdesBildTitel;
+
+  /// No description provided for @fremdesBildUnlesbar.
+  ///
+  /// In de, this message translates to:
+  /// **'Das Bild lässt sich nicht lesen.'**
+  String get fremdesBildUnlesbar;
+
+  /// No description provided for @fremdesBildGleich.
+  ///
+  /// In de, this message translates to:
+  /// **'Ja – genau diese Datei liegt schon in der Bibliothek.'**
+  String get fremdesBildGleich;
+
+  /// No description provided for @fremdesBildFastGleich.
+  ///
+  /// In de, this message translates to:
+  /// **'Wohl ja – dasselbe Bild liegt in anderer Größe oder Fassung in der Bibliothek.'**
+  String get fremdesBildFastGleich;
+
+  /// No description provided for @fremdesBildNicht.
+  ///
+  /// In de, this message translates to:
+  /// **'Nein, dieses Bild ist nicht in der Bibliothek.'**
+  String get fremdesBildNicht;
+
+  /// No description provided for @fremdesBildOhneBildsuche.
+  ///
+  /// In de, this message translates to:
+  /// **'Ohne Bildsuche lässt sich nur prüfen, ob genau diese Datei schon da ist.'**
+  String get fremdesBildOhneBildsuche;
+
+  /// No description provided for @fremdesBildGleichKopf.
+  ///
+  /// In de, this message translates to:
+  /// **'Dieselbe Datei'**
+  String get fremdesBildGleichKopf;
+
+  /// No description provided for @fremdesBildFastGleichKopf.
+  ///
+  /// In de, this message translates to:
+  /// **'Wohl dasselbe Bild'**
+  String get fremdesBildFastGleichKopf;
+
+  /// No description provided for @fremdesBildAehnlichKopf.
+  ///
+  /// In de, this message translates to:
+  /// **'Ähnliche Fotos'**
+  String get fremdesBildAehnlichKopf;
 }
 
 class _AppTexteDelegate extends LocalizationsDelegate<AppTexte> {
