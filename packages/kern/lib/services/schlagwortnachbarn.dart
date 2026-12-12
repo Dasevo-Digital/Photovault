@@ -93,11 +93,14 @@ Future<List<Schlagwortvorschlag>> schlagwortvorschlaegeFuer(
   AppDatabase db,
   String fotoId,
 ) async {
-  final alle = await db.einbettungenImSpeicher();
-  final vektor = alle[fotoId] ?? await db.embeddingForAsset(fotoId);
+  // Erst das Billige: Ohne eigenen Vektor oder ohne eigene Schlagwörter
+  // gibt es nichts zu vergleichen, und der Vorrat aller Vektoren bleibt
+  // ungeladen.
+  final vektor = await db.embeddingForAsset(fotoId);
   if (vektor == null) return const [];
   final tagsJeFoto = await db.handSchlagwoerterJeAufnahme();
   if (tagsJeFoto.isEmpty) return const [];
+  final alle = await db.einbettungenImSpeicher();
   final namen = {for (final t in await db.alleTags()) t.id: t.name};
   final schonDa = {for (final t in await db.tagsForAsset(fotoId)) t.id};
   return schlagwortvorschlaege(
