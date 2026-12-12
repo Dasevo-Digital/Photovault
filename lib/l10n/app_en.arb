@@ -6438,5 +6438,15 @@
   "albumVorschlagPersonen": "With people from the album",
   "albumVorschlaegeAlleWaehlen": "Select all",
   "albumVorschlaegeKeinesWaehlen": "Select none",
-  "albumVorschlaegeHinzufuegen": "{n, plural, =0{Add} =1{Add 1 photo} other{Add {n} photos}}"
+  "albumVorschlaegeHinzufuegen": "{n, plural, =0{Add} =1{Add 1 photo} other{Add {n} photos}}",
+  "gesichterwahlTitel": "Which faces should be hidden?",
+  "gesichterwahlAlle": "All faces",
+  "gesichterwahlGezielt": "Only some",
+  "gesichterwahlKennzeichen": "Licence plates are always hidden.",
+  "gesichterwahlUnbenannte": "Faces without a name (such as strangers in the background)",
+  "gesichterwahlKinderUnter": "Children under",
+  "gesichterwahlJahre": "{n} years",
+  "gesichterwahlKinderHinweis": "Based on the person's date of birth and the date taken; without a date of birth the face stays visible.",
+  "gesichterwahlPersonen": "These people:",
+  "gesichterwahlWeiter": "Continue"
 }

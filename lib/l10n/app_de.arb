@@ -8777,5 +8777,16 @@
   "albumVorschlaegeAlleWaehlen": "Alle wählen",
   "albumVorschlaegeKeinesWaehlen": "Keines wählen",
   "albumVorschlaegeHinzufuegen": "{n, plural, =0{Hinzufügen} =1{1 Foto hinzufügen} other{{n} Fotos hinzufügen}}",
-  "@albumVorschlaegeHinzufuegen": {"placeholders": {"n": {"type": "int"}}}
+  "@albumVorschlaegeHinzufuegen": {"placeholders": {"n": {"type": "int"}}},
+  "gesichterwahlTitel": "Welche Gesichter verdecken?",
+  "gesichterwahlAlle": "Alle Gesichter",
+  "gesichterwahlGezielt": "Nur bestimmte",
+  "gesichterwahlKennzeichen": "Kennzeichen werden immer verdeckt.",
+  "gesichterwahlUnbenannte": "Gesichter ohne Namen (etwa Fremde im Hintergrund)",
+  "gesichterwahlKinderUnter": "Kinder unter",
+  "gesichterwahlJahre": "{n} Jahren",
+  "@gesichterwahlJahre": {"placeholders": {"n": {"type": "int"}}},
+  "gesichterwahlKinderHinweis": "Nach dem Geburtsdatum der Person und dem Aufnahmedatum; ohne Geburtsdatum bleibt das Gesicht sichtbar.",
+  "gesichterwahlPersonen": "Diese Personen:",
+  "gesichterwahlWeiter": "Weiter"
 }

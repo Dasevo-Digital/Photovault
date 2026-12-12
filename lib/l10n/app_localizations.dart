@@ -20576,6 +20576,66 @@ abstract class AppTexte {
   /// In de, this message translates to:
   /// **'{n, plural, =0{Hinzufügen} =1{1 Foto hinzufügen} other{{n} Fotos hinzufügen}}'**
   String albumVorschlaegeHinzufuegen(int n);
+
+  /// No description provided for @gesichterwahlTitel.
+  ///
+  /// In de, this message translates to:
+  /// **'Welche Gesichter verdecken?'**
+  String get gesichterwahlTitel;
+
+  /// No description provided for @gesichterwahlAlle.
+  ///
+  /// In de, this message translates to:
+  /// **'Alle Gesichter'**
+  String get gesichterwahlAlle;
+
+  /// No description provided for @gesichterwahlGezielt.
+  ///
+  /// In de, this message translates to:
+  /// **'Nur bestimmte'**
+  String get gesichterwahlGezielt;
+
+  /// No description provided for @gesichterwahlKennzeichen.
+  ///
+  /// In de, this message translates to:
+  /// **'Kennzeichen werden immer verdeckt.'**
+  String get gesichterwahlKennzeichen;
+
+  /// No description provided for @gesichterwahlUnbenannte.
+  ///
+  /// In de, this message translates to:
+  /// **'Gesichter ohne Namen (etwa Fremde im Hintergrund)'**
+  String get gesichterwahlUnbenannte;
+
+  /// No description provided for @gesichterwahlKinderUnter.
+  ///
+  /// In de, this message translates to:
+  /// **'Kinder unter'**
+  String get gesichterwahlKinderUnter;
+
+  /// No description provided for @gesichterwahlJahre.
+  ///
+  /// In de, this message translates to:
+  /// **'{n} Jahren'**
+  String gesichterwahlJahre(int n);
+
+  /// No description provided for @gesichterwahlKinderHinweis.
+  ///
+  /// In de, this message translates to:
+  /// **'Nach dem Geburtsdatum der Person und dem Aufnahmedatum; ohne Geburtsdatum bleibt das Gesicht sichtbar.'**
+  String get gesichterwahlKinderHinweis;
+
+  /// No description provided for @gesichterwahlPersonen.
+  ///
+  /// In de, this message translates to:
+  /// **'Diese Personen:'**
+  String get gesichterwahlPersonen;
+
+  /// No description provided for @gesichterwahlWeiter.
+  ///
+  /// In de, this message translates to:
+  /// **'Weiter'**
+  String get gesichterwahlWeiter;
 }
 
 class _AppTexteDelegate extends LocalizationsDelegate<AppTexte> {

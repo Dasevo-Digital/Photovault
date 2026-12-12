@@ -23,6 +23,8 @@ import 'farbverwaltung.dart';
 import 'package:farbverwaltung/farbverwaltung.dart' show FarbprofilFehler;
 import 'package:kern/services/jpeg_icc.dart';
 import 'package:kern/services/wasserzeichen.dart';
+import 'package:kern/services/gesichterwahl.dart';
+export 'package:kern/services/gesichterwahl.dart' show Gesichterwahl;
 
 /// Größe und Format, in denen exportiert wird.
 ///
@@ -93,6 +95,10 @@ class Exportvorgabe {
   final bool metadatenEntfernen;
   final bool gesichterVerdecken;
 
+  /// Welche Gesichter [gesichterVerdecken] meint (#604); Vorgabe: alle.
+  /// Kennzeichen werden immer verdeckt.
+  final Gesichterwahl gesichterwahl;
+
   /// Ob der Ort mit hinausgeht – in der Datei **und** in der XMP-Beilage,
   /// immer in beiden oder in keiner (BEA-128).
   ///
@@ -139,6 +145,7 @@ class Exportvorgabe {
     this.xmpDaneben = true,
     this.metadatenEntfernen = false,
     this.gesichterVerdecken = false,
+    this.gesichterwahl = const Gesichterwahl.alle(),
     bool? ortMitgeben,
     Wasserzeichen? wasserzeichen,
   }) : ortMitgeben =
@@ -153,13 +160,16 @@ class Exportvorgabe {
     raw16: g == Exportgroesse.raw16,
   );
 
-  factory Exportvorgabe.datenschutz() => const Exportvorgabe(
+  factory Exportvorgabe.datenschutz({
+    Gesichterwahl gesichter = const Gesichterwahl.alle(),
+  }) => Exportvorgabe(
     nachJpeg: true,
     maxKante: 2048,
     qualitaet: 0.9,
     xmpDaneben: false,
     metadatenEntfernen: true,
     gesichterVerdecken: true,
+    gesichterwahl: gesichter,
     ortMitgeben: false,
   );
 
@@ -385,9 +395,26 @@ class ExportService {
       if (gerendert != null && v.gesichterVerdecken && _library != null) {
         final faces = await _library.db.facesForAsset(asset.id);
         final plateBoxes = kennzeichenBoxen(asset.ocrBoxen);
+        final wahl = v.gesichterwahl;
+        // Die Geburtstage nur, wenn nach dem Alter gefragt ist.
+        final geburt = <String, DateTime?>{};
+        if (wahl.kinderUnter != null) {
+          final db = _library.db;
+          final ids = {for (final f in faces) ?f.personId}.toList();
+          for (final person in await (db.select(
+            db.people,
+          )..where((t) => t.id.isIn(ids))).get()) {
+            geburt[person.id] = person.geburtsdatum;
+          }
+        }
         final boxes = <(double, double, double, double)>[
           for (final face in faces)
-            (face.boxX, face.boxY, face.boxW, face.boxH),
+            if (wahl.verdeckt(
+              personId: face.personId,
+              geburt: geburt[face.personId],
+              aufnahme: asset.anzeigeDatum,
+            ))
+              (face.boxX, face.boxY, face.boxW, face.boxH),
           ...plateBoxes,
         ];
         if (boxes.isNotEmpty) {

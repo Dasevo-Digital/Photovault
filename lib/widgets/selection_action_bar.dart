@@ -15,6 +15,7 @@ import 'package:kern/services/zusammenfuegen/zusammenfuegen.dart' show Fuegeart;
 import 'package:teilen_ui/geteilte_alben.dart';
 import 'package:kern/services/exif_camera.dart' show fruehesteAufnahme;
 import '../l10n/app_localizations.dart';
+import 'gesichterwahl_dialog.dart';
 import 'namens_dialog.dart' show MitTextsteuerung;
 import '../screens/photo_compare_screen.dart';
 import '../screens/export_presets_screen.dart';
@@ -1669,7 +1670,26 @@ Future<void> runBatchExport(
     }
     return;
   }
-  final vorgabe = (wahl as _WahlVorgabe).vorgabe;
+  var vorgabe = (wahl as _WahlVorgabe).vorgabe;
+  // Beim Datenschutzexport: welche Gesichter (#604). Die Personen auf den
+  // gewählten Fotos stehen zur Wahl.
+  if (vorgabe.gesichterVerdecken) {
+    final ids = {
+      for (final a in assets)
+        for (final f in await library.db.facesForAsset(a.id)) ?f.personId,
+    }.toList();
+    final personen =
+        ids.isEmpty
+              ? const <PersonData>[]
+              : (await (library.db.select(
+                  library.db.people,
+                )..where((t) => t.id.isIn(ids))).get())
+          ..sort((a, b) => a.name.compareTo(b.name));
+    if (!context.mounted) return;
+    final gesichter = await frageGesichterwahl(context, personen);
+    if (gesichter == null || !context.mounted) return;
+    vorgabe = Exportvorgabe.datenschutz(gesichter: gesichter);
+  }
 
   final destination = await FilePicker.getDirectoryPath(
     dialogTitle: AppTexte.of(context).auswZielordner(assets.length),

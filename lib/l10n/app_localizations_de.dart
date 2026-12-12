@@ -13702,4 +13702,38 @@ class AppTexteDe extends AppTexte {
     );
     return '$_temp0';
   }
+
+  @override
+  String get gesichterwahlTitel => 'Welche Gesichter verdecken?';
+
+  @override
+  String get gesichterwahlAlle => 'Alle Gesichter';
+
+  @override
+  String get gesichterwahlGezielt => 'Nur bestimmte';
+
+  @override
+  String get gesichterwahlKennzeichen => 'Kennzeichen werden immer verdeckt.';
+
+  @override
+  String get gesichterwahlUnbenannte =>
+      'Gesichter ohne Namen (etwa Fremde im Hintergrund)';
+
+  @override
+  String get gesichterwahlKinderUnter => 'Kinder unter';
+
+  @override
+  String gesichterwahlJahre(int n) {
+    return '$n Jahren';
+  }
+
+  @override
+  String get gesichterwahlKinderHinweis =>
+      'Nach dem Geburtsdatum der Person und dem Aufnahmedatum; ohne Geburtsdatum bleibt das Gesicht sichtbar.';
+
+  @override
+  String get gesichterwahlPersonen => 'Diese Personen:';
+
+  @override
+  String get gesichterwahlWeiter => 'Weiter';
 }

@@ -13618,4 +13618,38 @@ class AppTexteEn extends AppTexte {
     );
     return '$_temp0';
   }
+
+  @override
+  String get gesichterwahlTitel => 'Which faces should be hidden?';
+
+  @override
+  String get gesichterwahlAlle => 'All faces';
+
+  @override
+  String get gesichterwahlGezielt => 'Only some';
+
+  @override
+  String get gesichterwahlKennzeichen => 'Licence plates are always hidden.';
+
+  @override
+  String get gesichterwahlUnbenannte =>
+      'Faces without a name (such as strangers in the background)';
+
+  @override
+  String get gesichterwahlKinderUnter => 'Children under';
+
+  @override
+  String gesichterwahlJahre(int n) {
+    return '$n years';
+  }
+
+  @override
+  String get gesichterwahlKinderHinweis =>
+      'Based on the person\'s date of birth and the date taken; without a date of birth the face stays visible.';
+
+  @override
+  String get gesichterwahlPersonen => 'These people:';
+
+  @override
+  String get gesichterwahlWeiter => 'Continue';
 }
