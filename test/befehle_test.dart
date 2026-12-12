@@ -270,6 +270,7 @@ void main() {
       ], const Urheberangaben(urheber: 'Anna', rechte: '© 2024 Anna')),
       UrheberangabenSetzen(['a1'], const Urheberangaben(rechte: 'CC BY 4.0')),
       const BildbeschreibungSetzen('a1', 'Ein Hafen', deutsch: true),
+      const SprachnotizSetzen('a1', 'Das war Omas Garten', sprache: 'de'),
       const JahrSchaetzen('a1', 1987),
       AufnahmedatenSetzen([
         (
@@ -401,6 +402,7 @@ void main() {
       BewertungSetzen() => 'bewertungSetzen',
       FarbmarkeSetzen() => 'farbmarkeSetzen',
       BeschreibungSetzen() => 'beschreibungSetzen',
+      SprachnotizSetzen() => 'sprachnotizSetzen',
       KiBeschreibungUebernehmen() => 'kiBeschreibungUebernehmen',
       MarkierungenSetzen() => 'markierungenSetzen',
       SchlagwortAnheften() => 'schlagwortAnheften',

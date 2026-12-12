@@ -6473,5 +6473,13 @@
   "lebenslaufVorschlaegeHinweis": "Recognised from the picture, the age and who is in the photos. Nothing is added without you.",
   "lebenslaufVorschlag": "{ereignis} on {datum}?",
   "lebenslaufVorschlagEintragen": "Add",
-  "lebenslaufVorschlagVerwerfen": "No"
+  "lebenslaufVorschlagVerwerfen": "No",
+  "sprachnotizAnhaengen": "Attach voice note …",
+  "sprachnotizWaehlen": "Choose a recording (such as a voice memo from your phone)",
+  "sprachnotizLaeuft": "Transcribing …",
+  "sprachnotizEntfernen": "Remove spoken text",
+  "sprachnotizModellFehlt": "Voice notes need the speech recognition model. You can download it under Settings → AI models.",
+  "sprachnotizNichtsGehoert": "No speech could be heard in the recording.",
+  "sprachnotizFertig": "Voice note attached – it is now searchable.",
+  "sprachnotizFehler": "Voice note failed: {fehler}"
 }

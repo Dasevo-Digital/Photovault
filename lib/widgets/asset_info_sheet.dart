@@ -25,6 +25,7 @@ import '../services/bearbeitung_zuruecknehmen.dart';
 import '../services/export_service.dart';
 import 'eigene_orte.dart';
 import 'damals_zeile.dart';
+import 'sprachnotiz_knopf.dart';
 import 'wanderpunkt_zeile.dart';
 import 'package:kern/services/schlagwortnachbarn.dart';
 import 'package:kern/services/storage_paths.dart';
@@ -935,6 +936,12 @@ class _AssetInfoSheetState extends State<AssetInfoSheet> {
                           stellen: 0,
                           gesprochen: true,
                         ),
+                      ],
+                      // Bei Fotos lässt sich eine Erinnerung einsprechen
+                      // (#609); bei Videos ist es ihr eigener Ton.
+                      if (asset.type != 'VIDEO' && !_nurLesen) ...[
+                        const SizedBox(height: 4),
+                        SprachnotizKnopf(asset: asset),
                       ],
                       const SizedBox(height: 16),
                       Row(

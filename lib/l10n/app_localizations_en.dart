@@ -13765,4 +13765,33 @@ class AppTexteEn extends AppTexte {
 
   @override
   String get lebenslaufVorschlagVerwerfen => 'No';
+
+  @override
+  String get sprachnotizAnhaengen => 'Attach voice note …';
+
+  @override
+  String get sprachnotizWaehlen =>
+      'Choose a recording (such as a voice memo from your phone)';
+
+  @override
+  String get sprachnotizLaeuft => 'Transcribing …';
+
+  @override
+  String get sprachnotizEntfernen => 'Remove spoken text';
+
+  @override
+  String get sprachnotizModellFehlt =>
+      'Voice notes need the speech recognition model. You can download it under Settings → AI models.';
+
+  @override
+  String get sprachnotizNichtsGehoert =>
+      'No speech could be heard in the recording.';
+
+  @override
+  String get sprachnotizFertig => 'Voice note attached – it is now searchable.';
+
+  @override
+  String sprachnotizFehler(String fehler) {
+    return 'Voice note failed: $fehler';
+  }
 }

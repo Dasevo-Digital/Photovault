@@ -13849,4 +13849,34 @@ class AppTexteDe extends AppTexte {
 
   @override
   String get lebenslaufVorschlagVerwerfen => 'Nein';
+
+  @override
+  String get sprachnotizAnhaengen => 'Sprachnotiz anhängen …';
+
+  @override
+  String get sprachnotizWaehlen =>
+      'Aufnahme wählen (etwa ein Diktat vom Telefon)';
+
+  @override
+  String get sprachnotizLaeuft => 'Wird abgeschrieben …';
+
+  @override
+  String get sprachnotizEntfernen => 'Gesprochenes entfernen';
+
+  @override
+  String get sprachnotizModellFehlt =>
+      'Für Sprachnotizen fehlt das Modell zur Spracherkennung. Es lässt sich unter Einstellungen → KI-Modelle laden.';
+
+  @override
+  String get sprachnotizNichtsGehoert =>
+      'In der Aufnahme war keine Sprache zu hören.';
+
+  @override
+  String get sprachnotizFertig =>
+      'Sprachnotiz angehängt – sie ist jetzt durchsuchbar.';
+
+  @override
+  String sprachnotizFehler(String fehler) {
+    return 'Sprachnotiz fehlgeschlagen: $fehler';
+  }
 }

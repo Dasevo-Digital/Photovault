@@ -20786,6 +20786,54 @@ abstract class AppTexte {
   /// In de, this message translates to:
   /// **'Nein'**
   String get lebenslaufVorschlagVerwerfen;
+
+  /// No description provided for @sprachnotizAnhaengen.
+  ///
+  /// In de, this message translates to:
+  /// **'Sprachnotiz anhängen …'**
+  String get sprachnotizAnhaengen;
+
+  /// No description provided for @sprachnotizWaehlen.
+  ///
+  /// In de, this message translates to:
+  /// **'Aufnahme wählen (etwa ein Diktat vom Telefon)'**
+  String get sprachnotizWaehlen;
+
+  /// No description provided for @sprachnotizLaeuft.
+  ///
+  /// In de, this message translates to:
+  /// **'Wird abgeschrieben …'**
+  String get sprachnotizLaeuft;
+
+  /// No description provided for @sprachnotizEntfernen.
+  ///
+  /// In de, this message translates to:
+  /// **'Gesprochenes entfernen'**
+  String get sprachnotizEntfernen;
+
+  /// No description provided for @sprachnotizModellFehlt.
+  ///
+  /// In de, this message translates to:
+  /// **'Für Sprachnotizen fehlt das Modell zur Spracherkennung. Es lässt sich unter Einstellungen → KI-Modelle laden.'**
+  String get sprachnotizModellFehlt;
+
+  /// No description provided for @sprachnotizNichtsGehoert.
+  ///
+  /// In de, this message translates to:
+  /// **'In der Aufnahme war keine Sprache zu hören.'**
+  String get sprachnotizNichtsGehoert;
+
+  /// No description provided for @sprachnotizFertig.
+  ///
+  /// In de, this message translates to:
+  /// **'Sprachnotiz angehängt – sie ist jetzt durchsuchbar.'**
+  String get sprachnotizFertig;
+
+  /// No description provided for @sprachnotizFehler.
+  ///
+  /// In de, this message translates to:
+  /// **'Sprachnotiz fehlgeschlagen: {fehler}'**
+  String sprachnotizFehler(String fehler);
 }
 
 class _AppTexteDelegate extends LocalizationsDelegate<AppTexte> {

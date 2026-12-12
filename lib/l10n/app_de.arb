@@ -8824,5 +8824,14 @@
   "lebenslaufVorschlag": "{ereignis} am {datum}?",
   "@lebenslaufVorschlag": {"placeholders": {"ereignis": {"type": "String"}, "datum": {"type": "String"}}},
   "lebenslaufVorschlagEintragen": "Eintragen",
-  "lebenslaufVorschlagVerwerfen": "Nein"
+  "lebenslaufVorschlagVerwerfen": "Nein",
+  "sprachnotizAnhaengen": "Sprachnotiz anhängen …",
+  "sprachnotizWaehlen": "Aufnahme wählen (etwa ein Diktat vom Telefon)",
+  "sprachnotizLaeuft": "Wird abgeschrieben …",
+  "sprachnotizEntfernen": "Gesprochenes entfernen",
+  "sprachnotizModellFehlt": "Für Sprachnotizen fehlt das Modell zur Spracherkennung. Es lässt sich unter Einstellungen → KI-Modelle laden.",
+  "sprachnotizNichtsGehoert": "In der Aufnahme war keine Sprache zu hören.",
+  "sprachnotizFertig": "Sprachnotiz angehängt – sie ist jetzt durchsuchbar.",
+  "sprachnotizFehler": "Sprachnotiz fehlgeschlagen: {fehler}",
+  "@sprachnotizFehler": {"placeholders": {"fehler": {"type": "String"}}}
 }

@@ -352,6 +352,37 @@ final class BildbeschreibungSetzen extends Befehl<void> {
       db.setAiCaptionVonHand(id, text, deutsch: deutsch);
 }
 
+/// Was zu einem Foto eingesprochen wurde (#609), als Text – durchsuchbar
+/// und im Infoblatt unter „Gesprochen“. Es steht in derselben Spalte wie
+/// der Ton eines Videos; Fotos haben sonst keinen. `null` nimmt es zurück.
+final class SprachnotizSetzen extends Befehl<void> {
+  const SprachnotizSetzen(this.id, this.text, {this.sprache});
+
+  static SprachnotizSetzen aus(Map<String, Object?> w) => SprachnotizSetzen(
+    w['id']! as String,
+    w['text'] as String?,
+    sprache: w['sprache'] as String?,
+  );
+
+  final String id;
+  final String? text;
+  final String? sprache;
+
+  @override
+  String get art => 'sprachnotizSetzen';
+
+  @override
+  Map<String, Object?> get werte => {
+    'id': id,
+    'text': text,
+    'sprache': sprache,
+  };
+
+  @override
+  Future<void> anwenden(AppDatabase db) =>
+      db.setTranskript(id, text: text, sprache: sprache);
+}
+
 /// Ein geschätztes Aufnahmejahr übernehmen.
 final class JahrSchaetzen extends Befehl<void> {
   const JahrSchaetzen(this.id, this.jahr);
