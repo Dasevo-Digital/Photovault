@@ -1218,4 +1218,29 @@ extension PersonenAbfragen on AppDatabase {
       await (delete(people)..where((t) => t.id.equals(removePersonId))).go();
     });
   }
+
+  /// Die Fotos der Person vom Tag [tag] (#608) – für den Lebenslauf, der
+  /// zu einem Ereignis die Bilder zeigt. Nur sicher datierte; ein
+  /// geschätztes Datum träfe den Tag nur zufällig.
+  Future<List<AssetData>> fotosDerPersonAmTag(
+    String personId,
+    DateTime tag, {
+    int hoechstens = 8,
+  }) {
+    final von = DateTime(tag.year, tag.month, tag.day);
+    final bis = DateTime(tag.year, tag.month, tag.day + 1);
+    return (select(assets)
+          ..where(
+            (t) =>
+                _fotosVonPersonen([personId]) &
+                t.isTrashed.equals(false) &
+                t.isLocked.equals(false) &
+                t.datumGeschaetzt.equals(false) &
+                t.fileCreatedAt.isBiggerOrEqualValue(von) &
+                t.fileCreatedAt.isSmallerThanValue(bis),
+          )
+          ..orderBy([(t) => OrderingTerm.asc(t.fileCreatedAt)])
+          ..limit(hoechstens))
+        .get();
+  }
 }

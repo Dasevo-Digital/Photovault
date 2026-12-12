@@ -20744,6 +20744,48 @@ abstract class AppTexte {
   /// In de, this message translates to:
   /// **'{jahr} · {jahre} Jahre später'**
   String damalsSpaeter(int jahr, int jahre);
+
+  /// No description provided for @lebenslaufTaufe.
+  ///
+  /// In de, this message translates to:
+  /// **'Taufe'**
+  String get lebenslaufTaufe;
+
+  /// No description provided for @lebenslaufEinschulung.
+  ///
+  /// In de, this message translates to:
+  /// **'Einschulung'**
+  String get lebenslaufEinschulung;
+
+  /// No description provided for @lebenslaufVorschlaege.
+  ///
+  /// In de, this message translates to:
+  /// **'Vorschläge aus den Fotos'**
+  String get lebenslaufVorschlaege;
+
+  /// No description provided for @lebenslaufVorschlaegeHinweis.
+  ///
+  /// In de, this message translates to:
+  /// **'Erkannt am Bildinhalt, am Alter und daran, wer auf den Fotos ist. Nichts wird ohne dich eingetragen.'**
+  String get lebenslaufVorschlaegeHinweis;
+
+  /// No description provided for @lebenslaufVorschlag.
+  ///
+  /// In de, this message translates to:
+  /// **'{ereignis} am {datum}?'**
+  String lebenslaufVorschlag(String ereignis, String datum);
+
+  /// No description provided for @lebenslaufVorschlagEintragen.
+  ///
+  /// In de, this message translates to:
+  /// **'Eintragen'**
+  String get lebenslaufVorschlagEintragen;
+
+  /// No description provided for @lebenslaufVorschlagVerwerfen.
+  ///
+  /// In de, this message translates to:
+  /// **'Nein'**
+  String get lebenslaufVorschlagVerwerfen;
 }
 
 class _AppTexteDelegate extends LocalizationsDelegate<AppTexte> {

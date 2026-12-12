@@ -13825,4 +13825,28 @@ class AppTexteDe extends AppTexte {
   String damalsSpaeter(int jahr, int jahre) {
     return '$jahr · $jahre Jahre später';
   }
+
+  @override
+  String get lebenslaufTaufe => 'Taufe';
+
+  @override
+  String get lebenslaufEinschulung => 'Einschulung';
+
+  @override
+  String get lebenslaufVorschlaege => 'Vorschläge aus den Fotos';
+
+  @override
+  String get lebenslaufVorschlaegeHinweis =>
+      'Erkannt am Bildinhalt, am Alter und daran, wer auf den Fotos ist. Nichts wird ohne dich eingetragen.';
+
+  @override
+  String lebenslaufVorschlag(String ereignis, String datum) {
+    return '$ereignis am $datum?';
+  }
+
+  @override
+  String get lebenslaufVorschlagEintragen => 'Eintragen';
+
+  @override
+  String get lebenslaufVorschlagVerwerfen => 'Nein';
 }

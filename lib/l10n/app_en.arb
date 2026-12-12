@@ -6466,5 +6466,12 @@
   "damalsAnzahl": "{n, plural, =1{One photo from here in another year} other{{n} photos from here in other years}}",
   "damalsHinweis": "Photos from the same place, at least five years apart – the most similar view first. Choose one to see both side by side.",
   "damalsFrueher": "{jahr} · {jahre} years earlier",
-  "damalsSpaeter": "{jahr} · {jahre} years later"
+  "damalsSpaeter": "{jahr} · {jahre} years later",
+  "lebenslaufTaufe": "Baptism",
+  "lebenslaufEinschulung": "First day of school",
+  "lebenslaufVorschlaege": "Suggestions from the photos",
+  "lebenslaufVorschlaegeHinweis": "Recognised from the picture, the age and who is in the photos. Nothing is added without you.",
+  "lebenslaufVorschlag": "{ereignis} on {datum}?",
+  "lebenslaufVorschlagEintragen": "Add",
+  "lebenslaufVorschlagVerwerfen": "No"
 }

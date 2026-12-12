@@ -9,6 +9,7 @@ import '../state/library_state.dart';
 import '../theme/app_spacing.dart';
 import '../widgets/mini_location_map.dart';
 import '../widgets/einfuegbares_menue.dart';
+import '../widgets/lebenslauf_fotos.dart';
 
 /// Der Lebenslauf einer Person: Geburt, Tod und alles dazwischen.
 ///
@@ -110,70 +111,113 @@ class LebenslaufScreen extends StatelessWidget {
                 ),
             ],
           );
+          // Erst wenn die Ereignisse geladen sind: Die Vorschläge lassen
+          // aus, was schon eingetragen ist (#608).
+          final vorschlaege = schnappschuss.hasData
+              ? Lebenslaufvorschlaege(
+                  library: library,
+                  person: person,
+                  vorhanden: [
+                    for (final e in roh) ?e.datum,
+                    ?person.geburtsdatum,
+                  ],
+                )
+              : const SizedBox.shrink();
           if (zeilen.isEmpty) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(AppSpacing.xxl),
-                child: SizedBox(
-                  width: 420,
-                  child: Text(t.lebenslaufLeer, textAlign: TextAlign.center),
-                ),
-              ),
-            );
-          }
-          return ListView.separated(
-            itemCount: zeilen.length,
-            separatorBuilder: (_, _) => const Divider(height: 1),
-            itemBuilder: (context, index) {
-              final z = zeilen[index];
-              final teile = [
-                if (z.ort != null && z.ort!.isNotEmpty) z.ort!,
-                if (z.notiz != null && z.notiz!.isNotEmpty) z.notiz!,
-              ];
-              return ListTile(
-                leading: Icon(symbol(z)),
-                title: Text(beschriftung(t, z)),
-                subtitle: teile.isEmpty ? null : Text(teile.join(' · ')),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      z.datum == null
-                          ? t.lebenslaufOhneDatum
-                          : '${z.datum!.day}.${z.datum!.month}.${z.datum!.year}',
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        fontSize: 12,
-                      ),
-                    ),
-                    // Der Ortsknopf nur, wo ein Ort steht – ohne
-                    // Ortsnamen gibt es nichts zu verorten.
-                    if (z.ereignisId != null &&
-                        z.ort != null &&
-                        z.ort!.isNotEmpty)
-                      _Ortsknopf(
-                        library: library,
-                        ereignis: nachId[z.ereignisId!]!,
-                      ),
-                    // Geburt und Tod haben hier keinen Löschknopf: Sie
-                    // stehen an der Person, nicht in dieser Liste.
-                    if (z.ereignisId != null)
-                      IconButton(
-                        tooltip: t.allgLoeschen,
-                        icon: const Icon(Icons.close, size: 18),
-                        onPressed: () => library.db.fuehreAus(
-                          EreignisLoeschen(z.ereignisId!),
+            return Column(
+              children: [
+                vorschlaege,
+                Expanded(
+                  child: Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(AppSpacing.xxl),
+                      child: SizedBox(
+                        width: 420,
+                        child: Text(
+                          t.lebenslaufLeer,
+                          textAlign: TextAlign.center,
                         ),
                       ),
-                  ],
+                    ),
+                  ),
                 ),
-              );
-            },
+              ],
+            );
+          }
+          return Column(
+            children: [
+              vorschlaege,
+              Expanded(child: _liste(context, t, zeilen, nachId)),
+            ],
           );
         },
       ),
     );
   }
+
+  Widget _liste(
+    BuildContext context,
+    AppTexte t,
+    List<Lebenszeile> zeilen,
+    Map<String, LebensereignisseData> nachId,
+  ) => ListView.separated(
+    itemCount: zeilen.length,
+    separatorBuilder: (_, _) => const Divider(height: 1),
+    itemBuilder: (context, index) {
+      final z = zeilen[index];
+      final teile = [
+        if (z.ort != null && z.ort!.isNotEmpty) z.ort!,
+        if (z.notiz != null && z.notiz!.isNotEmpty) z.notiz!,
+      ];
+      final datum = z.datum;
+      return ListTile(
+        leading: Icon(symbol(z)),
+        title: Text(beschriftung(t, z)),
+        subtitle: teile.isEmpty && datum == null
+            ? null
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (teile.isNotEmpty) Text(teile.join(' · ')),
+                  // Die Fotos der Person von diesem Tag (#608).
+                  if (datum != null)
+                    Tagesfotos(
+                      library: library,
+                      personId: person.id,
+                      tag: datum,
+                    ),
+                ],
+              ),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              z.datum == null
+                  ? t.lebenslaufOhneDatum
+                  : '${z.datum!.day}.${z.datum!.month}.${z.datum!.year}',
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                fontSize: 12,
+              ),
+            ),
+            // Der Ortsknopf nur, wo ein Ort steht – ohne
+            // Ortsnamen gibt es nichts zu verorten.
+            if (z.ereignisId != null && z.ort != null && z.ort!.isNotEmpty)
+              _Ortsknopf(library: library, ereignis: nachId[z.ereignisId!]!),
+            // Geburt und Tod haben hier keinen Löschknopf: Sie
+            // stehen an der Person, nicht in dieser Liste.
+            if (z.ereignisId != null)
+              IconButton(
+                tooltip: t.allgLoeschen,
+                icon: const Icon(Icons.close, size: 18),
+                onPressed: () =>
+                    library.db.fuehreAus(EreignisLoeschen(z.ereignisId!)),
+              ),
+          ],
+        ),
+      );
+    },
+  );
 }
 
 class _EreignisDialog extends StatefulWidget {

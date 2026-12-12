@@ -13741,4 +13741,28 @@ class AppTexteEn extends AppTexte {
   String damalsSpaeter(int jahr, int jahre) {
     return '$jahr · $jahre years later';
   }
+
+  @override
+  String get lebenslaufTaufe => 'Baptism';
+
+  @override
+  String get lebenslaufEinschulung => 'First day of school';
+
+  @override
+  String get lebenslaufVorschlaege => 'Suggestions from the photos';
+
+  @override
+  String get lebenslaufVorschlaegeHinweis =>
+      'Recognised from the picture, the age and who is in the photos. Nothing is added without you.';
+
+  @override
+  String lebenslaufVorschlag(String ereignis, String datum) {
+    return '$ereignis on $datum?';
+  }
+
+  @override
+  String get lebenslaufVorschlagEintragen => 'Add';
+
+  @override
+  String get lebenslaufVorschlagVerwerfen => 'No';
 }

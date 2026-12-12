@@ -8816,5 +8816,13 @@
   "damalsFrueher": "{jahr} · {jahre} Jahre früher",
   "@damalsFrueher": {"placeholders": {"jahr": {"type": "int"}, "jahre": {"type": "int"}}},
   "damalsSpaeter": "{jahr} · {jahre} Jahre später",
-  "@damalsSpaeter": {"placeholders": {"jahr": {"type": "int"}, "jahre": {"type": "int"}}}
+  "@damalsSpaeter": {"placeholders": {"jahr": {"type": "int"}, "jahre": {"type": "int"}}},
+  "lebenslaufTaufe": "Taufe",
+  "lebenslaufEinschulung": "Einschulung",
+  "lebenslaufVorschlaege": "Vorschläge aus den Fotos",
+  "lebenslaufVorschlaegeHinweis": "Erkannt am Bildinhalt, am Alter und daran, wer auf den Fotos ist. Nichts wird ohne dich eingetragen.",
+  "lebenslaufVorschlag": "{ereignis} am {datum}?",
+  "@lebenslaufVorschlag": {"placeholders": {"ereignis": {"type": "String"}, "datum": {"type": "String"}}},
+  "lebenslaufVorschlagEintragen": "Eintragen",
+  "lebenslaufVorschlagVerwerfen": "Nein"
 }
