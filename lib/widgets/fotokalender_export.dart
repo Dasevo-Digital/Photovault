@@ -15,6 +15,7 @@ import '../services/native_image_converter.dart';
 import '../services/platform/speicherort.dart';
 import '../state/library_state.dart';
 import '../theme/app_spacing.dart';
+import 'einfuegbares_menue.dart';
 import 'fotobuch_export.dart' show Fotobuchwandler, mitPdfEndung;
 
 /// Was im Dialog gewählt wurde.
@@ -279,6 +280,7 @@ class _KalenderDialogState extends State<_KalenderDialog> {
             const SizedBox(height: AppSpacing.md),
             TextField(
               controller: _titel,
+              contextMenuBuilder: einfuegbaresMenue,
               decoration: InputDecoration(labelText: t.kalenderDeckblatt),
             ),
           ],
