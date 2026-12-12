@@ -162,6 +162,7 @@ class Teilungsapi {
       'beitragen': t.beitragen,
       'mitOrt': t.mitOrt,
       'angelegt': t.angelegt.toUtc().toIso8601String(),
+      if (t.freiAb case final ab?) 'freiAb': ab.toUtc().toIso8601String(),
     };
   }
 
@@ -179,8 +180,11 @@ class Teilungsapi {
     });
   }
 
-  /// `{beitragen, mitOrt?}` → teilt [album] mit [empfaenger] oder ändert
-  /// sein Recht. Fehlt `mitOrt`, bleibt es, wie es war (neu: ohne Ort).
+  /// `{beitragen, mitOrt?, freiAb?}` → teilt [album] mit [empfaenger]
+  /// oder ändert sein Recht. Fehlt `mitOrt`, bleibt es, wie es war (neu:
+  /// ohne Ort). `freiAb` (ISO-8601 oder `null`) macht eine Zeitkapsel
+  /// daraus (#612) oder wieder eine gewöhnliche Teilung; fehlt es, bleibt
+  /// es, wie es war.
   Future<Response> teile(Request r, String album, String empfaenger) async {
     final ich = kontoVon(r).id;
     if (await _eigenesAlbum(r, album) == null) {
@@ -197,6 +201,17 @@ class Teilungsapi {
     }
     final beitragen = k is Map && k['beitragen'] == true;
     final mitOrt = k is Map ? k['mitOrt'] : null;
+    Object? freiAb = freiAbUnveraendert;
+    if (k is Map && k.containsKey('freiAb')) {
+      final wert = k['freiAb'];
+      if (wert == null) {
+        freiAb = null;
+      } else if (wert is String && DateTime.tryParse(wert) != null) {
+        freiAb = DateTime.parse(wert).toUtc();
+      } else {
+        return _json({'fehler': 'freiAb ist kein Datum'}, status: 400);
+      }
+    }
     try {
       final t = _dienst.teile(
         besitzer: ich,
@@ -204,6 +219,7 @@ class Teilungsapi {
         empfaenger: empfaenger,
         beitragen: beitragen,
         mitOrt: mitOrt is bool ? mitOrt : null,
+        freiAb: freiAb,
       );
       return _json(_empfaengerJson(t));
     } on StateError catch (e) {
@@ -453,6 +469,9 @@ class Teilungsapi {
   Future<_Geteilt?> _geteilt(Request r, String id) async {
     final t = _dienst.eine(id, kontoVon(r).id);
     if (t == null || t.empfaenger != kontoVon(r).id) return null;
+    // Eine Zeitkapsel bleibt zu bis zu ihrem Tag (#612): kein Bild, kein
+    // Kommentar, kein Beitrag – als gäbe es das Album noch nicht.
+    if (t.verschlossen(DateTime.now())) return null;
     final bereich = await bibliotheken.fuer(t.besitzer);
     final album = (await bereich.bibliothek.db.alleAlben())
         .where((a) => a.id == t.album)
@@ -465,8 +484,10 @@ class Teilungsapi {
   }
 
   /// Was mit dem Konto geteilt ist: `{alben: [{id, name, besitzer,
-  /// beitragen, mitOrt, anzahl, titelbild?, titelstand?}]}` – `id` ist die
-  /// Kennung der Teilung, nicht die des Albums.
+  /// beitragen, mitOrt, anzahl, titelbild?, titelstand?, zeitkapsel?,
+  /// freiAb?}]}` – `id` ist die Kennung der Teilung, nicht die des Albums.
+  /// Eine noch verschlossene Zeitkapsel (#612) trägt `zeitkapsel: true`
+  /// und `freiAb`, aber weder Titelbild noch Anzahl.
   ///
   /// Je Besitzer einmal Alben, Anzahlen und Titelbilder: Vorher rechnete
   /// jedes geteilte Album sie für alle Alben seines Besitzers neu.
@@ -504,6 +525,21 @@ class Teilungsapi {
       for (final t in eigene) {
         final album = alben[t.album];
         if (album == null) continue;
+        // Eine verschlossene Zeitkapsel (#612): dass es sie gibt, von wem
+        // und wann sie aufgeht – sonst nichts, kein Titelbild, keine Zahl.
+        if (t.verschlossen(DateTime.now())) {
+          eintraege[t.id] = {
+            'id': t.id,
+            'name': album.name,
+            'besitzer': konten.konto(t.besitzer)?.name ?? '',
+            'beitragen': false,
+            'mitOrt': t.mitOrt,
+            'anzahl': 0,
+            'zeitkapsel': true,
+            'freiAb': t.freiAb!.toUtc().toIso8601String(),
+          };
+          continue;
+        }
         final bild = bilder[titel[album.id]];
         eintraege[t.id] = {
           'id': t.id,

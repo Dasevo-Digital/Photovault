@@ -13,6 +13,7 @@ class Albumteilung {
     required this.beitragen,
     required this.angelegt,
     this.mitOrt = false,
+    this.freiAb,
   });
 
   final String id;
@@ -31,7 +32,19 @@ class Albumteilung {
   /// sind, und den Ort in den Zeilen. Sonst Bilder und Zeilen ohne Ort
   /// (siehe `jpegOhneOrt`); Vorgabe, auch für ältere Teilungen.
   final bool mitOrt;
+
+  /// Eine Zeitkapsel (#612): Erst ab diesem Zeitpunkt sieht der Empfänger
+  /// das Album – zum 18. Geburtstag, zur Hochzeit. Bis dahin weiss er nur,
+  /// dass es da ist und wann es aufgeht. `null`: sofort.
+  final DateTime? freiAb;
+
+  /// Ob die Kapsel zur Zeit [jetzt] noch zu ist.
+  bool verschlossen(DateTime jetzt) =>
+      freiAb != null && jetzt.isBefore(freiAb!);
 }
+
+/// Für [Albumteilungen.teile]: den Öffnungstag lassen, wie er ist.
+const freiAbUnveraendert = Object();
 
 /// Ein Kommentar in einem geteilten Album (#297) – zum Album selbst
 /// ([aufnahme] leer) oder zu einer Aufnahme darin.
@@ -132,17 +145,24 @@ class Albumteilungen {
     beitragen: z['beitragen'] == 1,
     angelegt: DateTime.fromMillisecondsSinceEpoch(z['angelegt']! as int),
     mitOrt: z['mit_ort'] == 1,
+    freiAb: switch (z['frei_ab']) {
+      final int ms => DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true),
+      _ => null,
+    },
   );
 
   /// Teilt [album] von [besitzer] mit [empfaenger] – oder ändert, ob er
   /// beitragen darf, wenn es schon geteilt ist. [mitOrt]: ob er den Ort
-  /// bekommt; `null` lässt es, wie es ist (neu: ohne Ort).
+  /// bekommt; `null` lässt es, wie es ist (neu: ohne Ort). [freiAb]: ab
+  /// wann der Empfänger es sieht (#612) – ein [DateTime], `null` für
+  /// sofort, oder [freiAbUnveraendert].
   Albumteilung teile({
     required String besitzer,
     required String album,
     required String empfaenger,
     required bool beitragen,
     bool? mitOrt,
+    Object? freiAb = freiAbUnveraendert,
   }) {
     if (besitzer == empfaenger) {
       throw ArgumentError('mit sich selbst teilen');
@@ -152,12 +172,16 @@ class Albumteilungen {
     if (schon == null && da.length >= hoechstensEmpfaenger) {
       throw StateError('zu viele Empfänger');
     }
+    final ab = freiAb is DateTime
+        ? freiAb.toUtc().millisecondsSinceEpoch
+        : null;
     _sdb.db.execute(
       'INSERT INTO albumteilungen (id, besitzer, album, empfaenger, '
-      'beitragen, angelegt, mit_ort) VALUES (?, ?, ?, ?, ?, ?, ?) '
+      'beitragen, angelegt, mit_ort, frei_ab) VALUES (?, ?, ?, ?, ?, ?, ?, ?) '
       'ON CONFLICT (besitzer, album, empfaenger) '
       'DO UPDATE SET beitragen = excluded.beitragen'
-      '${mitOrt == null ? '' : ', mit_ort = excluded.mit_ort'}',
+      '${mitOrt == null ? '' : ', mit_ort = excluded.mit_ort'}'
+      '${identical(freiAb, freiAbUnveraendert) ? '' : ', frei_ab = excluded.frei_ab'}',
       [
         _kennung(),
         besitzer,
@@ -166,6 +190,7 @@ class Albumteilungen {
         beitragen ? 1 : 0,
         _uhr().millisecondsSinceEpoch,
         (mitOrt ?? false) ? 1 : 0,
+        ab,
       ],
     );
     return vonAlbum(

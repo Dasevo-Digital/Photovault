@@ -427,13 +427,22 @@ void main() {
     );
     expect(
       funktion('teileMit'),
-      contains("{ methode: 'PUT', json: { beitragen, mitOrt } }"),
+      contains('const json = { beitragen, mitOrt };'),
     );
+    expect(funktion('teileMit'), contains("{ methode: 'PUT', json }"));
     expect(
       app,
       contains(
         "teileMit(konto, \$('konten-recht').value === '1', "
-        "\$('konten-ort').value === '1')",
+        "\$('konten-ort').value === '1', \$('konten-frei-ab').value)",
+      ),
+    );
+    // Zeitkapsel (#612): ein Datum je Teilung, leer heisst sofort.
+    expect(teilungen, contains('kapselWahl(z.freiAb'));
+    expect(
+      funktion('teileMit'),
+      contains(
+        'json.freiAb = tag ? new Date(`\${tag}T00:00:00`).toISOString() : null',
       ),
     );
     final partner = funktion('zeigePartner');

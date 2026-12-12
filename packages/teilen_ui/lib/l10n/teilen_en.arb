@@ -163,5 +163,13 @@
   "beschriftungAktualisieren": "Refresh",
   "beschriftungPersonAutomatisch": "Matching or new person",
   "erinnerungsfilterZeitbezug": "The saved date ranges need an explicit time reference. Saving confirms them using this device’s time zone. Automatic memories remain blocked until then.",
-  "beschriftungWeiterePersonen": "More people with the same name"
+  "beschriftungWeiterePersonen": "More people with the same name",
+  "zeitkapselTitel": "Time capsule",
+  "zeitkapselOeffnetAm": "This time capsule opens on {datum}.",
+  "zeitkapselVon": "Time capsule from {name} · from {datum}",
+  "zeitkapselBis": "Time capsule: visible from {datum}",
+  "zeitkapselSofort": "Visible now",
+  "zeitkapselTagWaehlen": "Only from a date …",
+  "zeitkapselWann": "Visible from when?",
+  "zeitkapselHinweis": "Time capsule: until the chosen day the account only sees that the album exists and when it opens – for an 18th birthday, say."
 }

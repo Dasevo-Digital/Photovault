@@ -559,4 +559,35 @@ class TeilenTexteEn extends TeilenTexte {
 
   @override
   String get beschriftungWeiterePersonen => 'More people with the same name';
+
+  @override
+  String get zeitkapselTitel => 'Time capsule';
+
+  @override
+  String zeitkapselOeffnetAm(String datum) {
+    return 'This time capsule opens on $datum.';
+  }
+
+  @override
+  String zeitkapselVon(String name, String datum) {
+    return 'Time capsule from $name · from $datum';
+  }
+
+  @override
+  String zeitkapselBis(String datum) {
+    return 'Time capsule: visible from $datum';
+  }
+
+  @override
+  String get zeitkapselSofort => 'Visible now';
+
+  @override
+  String get zeitkapselTagWaehlen => 'Only from a date …';
+
+  @override
+  String get zeitkapselWann => 'Visible from when?';
+
+  @override
+  String get zeitkapselHinweis =>
+      'Time capsule: until the chosen day the account only sees that the album exists and when it opens – for an 18th birthday, say.';
 }

@@ -374,5 +374,16 @@
   "beschriftungAktualisieren": "Aktualisieren",
   "beschriftungPersonAutomatisch": "Passende oder neue Person",
   "erinnerungsfilterZeitbezug": "Die gespeicherten Zeiträume brauchen einen eindeutigen Zeitbezug. Speichern bestätigt sie nach der Zeitzone dieses Geräts. Bis dahin bleiben automatische Rückblicke gesperrt.",
-  "beschriftungWeiterePersonen": "Weitere gleichnamige Personen"
+  "beschriftungWeiterePersonen": "Weitere gleichnamige Personen",
+  "zeitkapselTitel": "Zeitkapsel",
+  "zeitkapselOeffnetAm": "Diese Zeitkapsel öffnet sich am {datum}.",
+  "@zeitkapselOeffnetAm": {"placeholders": {"datum": {"type": "String"}}},
+  "zeitkapselVon": "Zeitkapsel von {name} · ab {datum}",
+  "@zeitkapselVon": {"placeholders": {"name": {"type": "String"}, "datum": {"type": "String"}}},
+  "zeitkapselBis": "Zeitkapsel: sichtbar ab {datum}",
+  "@zeitkapselBis": {"placeholders": {"datum": {"type": "String"}}},
+  "zeitkapselSofort": "Sofort sichtbar",
+  "zeitkapselTagWaehlen": "Erst ab einem Tag …",
+  "zeitkapselWann": "Ab wann sichtbar?",
+  "zeitkapselHinweis": "Zeitkapsel: Bis zum gewählten Tag sieht das Konto nur, dass es das Album gibt und wann es aufgeht – etwa zum 18. Geburtstag."
 }

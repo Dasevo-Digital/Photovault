@@ -157,6 +157,85 @@ void main() {
     return (strand, berg, privat);
   }
 
+  test('Zeitkapsel: bis zu ihrem Tag nur, dass es sie gibt (#612)', () async {
+    final (strand, _, _) = await urlaub();
+    final morgen = DateTime.now().toUtc().add(const Duration(days: 1));
+    final r = await frag(
+      'PUT',
+      '/api/v1/alben/urlaub/teilungen/${max.id}',
+      token: erikaToken,
+      kopf: {'content-type': 'application/json'},
+      inhalt: jsonEncode({
+        'beitragen': true,
+        'freiAb': morgen.toIso8601String(),
+      }),
+    );
+    expect(r.statusCode, 200);
+    expect((await jsonAus(r))['freiAb'], isNotNull);
+
+    final liste = await mitMir(maxToken);
+    expect(liste, hasLength(1));
+    final kapsel = liste.single;
+    expect(kapsel['zeitkapsel'], isTrue);
+    expect(kapsel['name'], 'Urlaub');
+    expect(kapsel.containsKey('titelbild'), isFalse);
+    expect(kapsel['anzahl'], 0);
+    final id = kapsel['id']! as String;
+    // Weder das Album noch ein Bild darin.
+    expect(
+      (await frag('GET', '/api/v1/geteilt/$id', token: maxToken)).statusCode,
+      404,
+    );
+    expect(
+      (await frag(
+        'GET',
+        '/api/v1/geteilt/$id/aufnahmen/$strand/miniatur',
+        token: maxToken,
+      )).statusCode,
+      404,
+    );
+
+    // Ohne freiAb bleibt der Tag; mit null geht die Kapsel auf.
+    await teile(max.id, beitragen: true);
+    expect((await mitMir(maxToken)).single['zeitkapsel'], isTrue);
+    await frag(
+      'PUT',
+      '/api/v1/alben/urlaub/teilungen/${max.id}',
+      token: erikaToken,
+      kopf: {'content-type': 'application/json'},
+      inhalt: jsonEncode({'beitragen': true, 'freiAb': null}),
+    );
+    final offen = (await mitMir(maxToken)).single;
+    expect(offen.containsKey('zeitkapsel'), isFalse);
+    expect(offen['anzahl'], 2);
+    expect(
+      (await frag('GET', '/api/v1/geteilt/$id', token: maxToken)).statusCode,
+      200,
+    );
+
+    // Ein Tag, der schon war, sperrt nichts.
+    await frag(
+      'PUT',
+      '/api/v1/alben/urlaub/teilungen/${max.id}',
+      token: erikaToken,
+      kopf: {'content-type': 'application/json'},
+      inhalt: jsonEncode({
+        'beitragen': true,
+        'freiAb': DateTime.utc(2020).toIso8601String(),
+      }),
+    );
+    expect((await mitMir(maxToken)).single.containsKey('zeitkapsel'), isFalse);
+
+    final kaputt = await frag(
+      'PUT',
+      '/api/v1/alben/urlaub/teilungen/${max.id}',
+      token: erikaToken,
+      kopf: {'content-type': 'application/json'},
+      inhalt: jsonEncode({'beitragen': true, 'freiAb': 'morgen'}),
+    );
+    expect(kaputt.statusCode, 400);
+  });
+
   test('wählen, mit wem: alle anderen Konten, nicht das eigene', () async {
     final k = await jsonAus(
       await frag('GET', '/api/v1/konten/andere', token: maxToken),
@@ -1225,6 +1304,36 @@ void main() {
       expect(dienst.vonAlbum('a', 'x').single.mitOrt, isFalse);
       expect(dienst.vonAlbum('a', 'x').single.beitragen, isTrue);
       expect(dienst.partnerfreigabe('a', 'b')!.mitOrt, isFalse);
+      expect(
+        bank.db.select('PRAGMA user_version').single.columnAt(0),
+        Serverdatenbank.schema,
+      );
+    } finally {
+      bank.schliesse();
+      await ordner.delete(recursive: true);
+    }
+  });
+
+  test('Serverdatenbank 17: bestehende Teilungen bleiben offen', () async {
+    final ordner = await Directory.systemTemp.createTemp('pv_teilung_kapsel_');
+    final datei = File('${ordner.path}/server.sqlite');
+    var bank = Serverdatenbank.oeffne(datei);
+    try {
+      bank.db.execute(
+        "INSERT INTO konten (id, name, angelegt) VALUES ('a', 'eins', 1), "
+        "('b', 'zwei', 1)",
+      );
+      bank.db.execute('ALTER TABLE albumteilungen DROP COLUMN frei_ab');
+      bank.db.execute(
+        'INSERT INTO albumteilungen (id, besitzer, album, empfaenger, '
+        "beitragen, angelegt) VALUES ('t', 'a', 'x', 'b', 0, 1)",
+      );
+      bank.db.execute('PRAGMA user_version = 16');
+      bank.schliesse();
+      bank = Serverdatenbank.oeffne(datei);
+      final t = Albumteilungen(bank).vonAlbum('a', 'x').single;
+      expect(t.freiAb, isNull);
+      expect(t.verschlossen(DateTime.now()), isFalse);
       expect(
         bank.db.select('PRAGMA user_version').single.columnAt(0),
         Serverdatenbank.schema,

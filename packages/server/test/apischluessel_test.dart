@@ -747,7 +747,7 @@ void main() {
       neu.db.select('PRAGMA user_version').single.columnAt(0),
       Serverdatenbank.schema,
     );
-    expect(Serverdatenbank.schema, 16);
+    expect(Serverdatenbank.schema, greaterThanOrEqualTo(16));
     expect(
       neu.db.select('PRAGMA table_info(apischluessel)').map((z) => z['name']),
       containsAll(['konto', 'pruefwert', 'rechte', 'alben', 'ablauf']),

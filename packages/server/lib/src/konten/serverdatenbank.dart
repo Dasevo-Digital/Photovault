@@ -44,7 +44,7 @@ class Serverdatenbank {
     db.execute('ROLLBACK');
   }
 
-  static const schema = 16;
+  static const schema = 17;
 
   void _bereite() {
     db.execute('PRAGMA journal_mode = WAL');
@@ -472,6 +472,26 @@ class Serverdatenbank {
         PRAGMA user_version = 16;
         COMMIT;
       ''');
+    }
+    if (stand < 17) {
+      // Zeitkapseln (#612): Eine Albumteilung kann erst ab einem Tag
+      // aufgehen. NULL heisst sofort – so bleibt alles Geteilte, wie es
+      // war. Nur, was fehlt – wie Schritt 12.
+      final spalten = db
+          .select('PRAGMA table_info(albumteilungen)')
+          .map((r) => r['name'])
+          .toSet();
+      db.execute('BEGIN');
+      try {
+        if (spalten.isNotEmpty && !spalten.contains('frei_ab')) {
+          db.execute('ALTER TABLE albumteilungen ADD COLUMN frei_ab INTEGER');
+        }
+        db.execute('PRAGMA user_version = 17');
+        db.execute('COMMIT');
+      } on Object {
+        db.execute('ROLLBACK');
+        rethrow;
+      }
     }
   }
 

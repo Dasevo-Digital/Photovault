@@ -997,6 +997,54 @@ abstract class TeilenTexte {
   /// In de, this message translates to:
   /// **'Weitere gleichnamige Personen'**
   String get beschriftungWeiterePersonen;
+
+  /// No description provided for @zeitkapselTitel.
+  ///
+  /// In de, this message translates to:
+  /// **'Zeitkapsel'**
+  String get zeitkapselTitel;
+
+  /// No description provided for @zeitkapselOeffnetAm.
+  ///
+  /// In de, this message translates to:
+  /// **'Diese Zeitkapsel öffnet sich am {datum}.'**
+  String zeitkapselOeffnetAm(String datum);
+
+  /// No description provided for @zeitkapselVon.
+  ///
+  /// In de, this message translates to:
+  /// **'Zeitkapsel von {name} · ab {datum}'**
+  String zeitkapselVon(String name, String datum);
+
+  /// No description provided for @zeitkapselBis.
+  ///
+  /// In de, this message translates to:
+  /// **'Zeitkapsel: sichtbar ab {datum}'**
+  String zeitkapselBis(String datum);
+
+  /// No description provided for @zeitkapselSofort.
+  ///
+  /// In de, this message translates to:
+  /// **'Sofort sichtbar'**
+  String get zeitkapselSofort;
+
+  /// No description provided for @zeitkapselTagWaehlen.
+  ///
+  /// In de, this message translates to:
+  /// **'Erst ab einem Tag …'**
+  String get zeitkapselTagWaehlen;
+
+  /// No description provided for @zeitkapselWann.
+  ///
+  /// In de, this message translates to:
+  /// **'Ab wann sichtbar?'**
+  String get zeitkapselWann;
+
+  /// No description provided for @zeitkapselHinweis.
+  ///
+  /// In de, this message translates to:
+  /// **'Zeitkapsel: Bis zum gewählten Tag sieht das Konto nur, dass es das Album gibt und wann es aufgeht – etwa zum 18. Geburtstag.'**
+  String get zeitkapselHinweis;
 }
 
 class _TeilenTexteDelegate extends LocalizationsDelegate<TeilenTexte> {

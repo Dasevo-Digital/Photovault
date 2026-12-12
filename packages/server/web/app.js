@@ -73,6 +73,7 @@ const datum = new Intl.DateTimeFormat(GEBIET, { dateStyle: 'full' });
 const datumZeit = new Intl.DateTimeFormat(GEBIET, { dateStyle: 'medium', timeStyle: 'short' });
 const monatJahr = new Intl.DateTimeFormat(GEBIET, { month: 'long', year: 'numeric' });
 const tagKopf = new Intl.DateTimeFormat(GEBIET, { weekday: 'long', day: 'numeric', month: 'long' });
+const kapselTag = new Intl.DateTimeFormat(GEBIET, { dateStyle: 'medium' });
 
 // Kalenderbereiche sind keine Uhrzeiten; ihre Felder werden in UTC formatiert.
 function kalendermonatVon(a) {
@@ -1358,6 +1359,16 @@ async function zeigeAlben() {
       }));
     }
     for (const a of g.alben) {
+      // Eine Zeitkapsel (#612): bis zu ihrem Tag nur, dass es sie gibt.
+      if (a.zeitkapsel) {
+        const kapsel = karte(null, a.name, t('Öffnet am {datum}', { datum: kapselTag.format(new Date(a.freiAb)) }), '#/alben', {
+          zusatz: t('von {name}', { name: a.besitzer }),
+          kennzeichen: t('Zeitkapsel'),
+        });
+        kapsel.addEventListener('click', (e) => { e.preventDefault(); meldung(t('Diese Zeitkapsel öffnet sich am {datum}.', { datum: kapselTag.format(new Date(a.freiAb)) })); });
+        $('karten').append(kapsel);
+        continue;
+      }
       const basis = `/api/v1/geteilt/${encodeURIComponent(a.id)}/aufnahmen`;
       const bild = a.titelbild ? `${basis}/${encodeURIComponent(a.titelbild)}/miniatur${a.titelstand ? `?v=${encodeURIComponent(a.titelstand)}` : ''}` : null;
       $('karten').append(karte(bild, a.name, anzahlText(a.anzahl), `#/geteilt/${encodeURIComponent(a.id)}`, {
@@ -1896,13 +1907,16 @@ async function zeigeTeilungen() {
     const ort = ortWahl(z.mitOrt, t('Ort für {name}', { name: z.name }));
     recht.addEventListener('change', () => teileMit(z.konto, recht.value === '1', ort.value === '1'));
     ort.addEventListener('change', () => teileMit(z.konto, recht.value === '1', ort.value === '1'));
+    // Zeitkapsel (#612): leer heisst sofort sichtbar.
+    const kapsel = kapselWahl(z.freiAb, t('Zeitkapsel für {name}: sichtbar ab', { name: z.name }));
+    kapsel.addEventListener('change', () => teileMit(z.konto, recht.value === '1', ort.value === '1', kapsel.value));
     const weg = el('button', 'knopf', t('Entfernen'));
     weg.type = 'button';
     weg.addEventListener('click', async () => {
       try { await api(`${pfad}/${encodeURIComponent(z.konto)}`, { methode: 'DELETE' }); } catch (x) { $('konten-meldung').textContent = x.message; return; }
       await zeigeTeilungen();
     });
-    zeile.append(el('span', 'name', z.name), recht, ort, weg);
+    zeile.append(el('span', 'name', z.name), recht, ort, kapsel, weg);
     zeilen.append(zeile);
   }
   if (!teilungen.teilungen.length) zeilen.append(el('li', 'leise', t('Mit niemandem geteilt.')));
@@ -1925,9 +1939,28 @@ function ortWahl(mitOrt, beschriftung) {
   return ort;
 }
 
-async function teileMit(konto, beitragen, mitOrt) {
+// Der Tag, ab dem eine Zeitkapsel aufgeht (#612), als Datumsfeld.
+function kapselWahl(freiAb, beschriftung) {
+  const feld = el('input');
+  feld.type = 'date';
+  const morgen = new Date(Date.now() + 86400000);
+  feld.min = `${morgen.getFullYear()}-${String(morgen.getMonth() + 1).padStart(2, '0')}-${String(morgen.getDate()).padStart(2, '0')}`;
+  if (freiAb) {
+    const d = new Date(freiAb);
+    feld.value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+  feld.title = t('Zeitkapsel: Bis zu diesem Tag sieht das Konto nur, dass es das Album gibt. Leer: sofort sichtbar.');
+  if (beschriftung) feld.setAttribute('aria-label', beschriftung);
+  return feld;
+}
+
+// `tag` als „JJJJ-MM-TT“ (Mitternacht hier) oder leer für sofort; fehlt
+// es, bleibt die Zeitkapsel, wie sie ist.
+async function teileMit(konto, beitragen, mitOrt, tag) {
+  const json = { beitragen, mitOrt };
+  if (tag !== undefined) json.freiAb = tag ? new Date(`${tag}T00:00:00`).toISOString() : null;
   try {
-    await api(`/api/v1/alben/${encodeURIComponent(kontenAlbum)}/teilungen/${encodeURIComponent(konto)}`, { methode: 'PUT', json: { beitragen, mitOrt } });
+    await api(`/api/v1/alben/${encodeURIComponent(kontenAlbum)}/teilungen/${encodeURIComponent(konto)}`, { methode: 'PUT', json });
   } catch (x) { $('konten-meldung').textContent = x.message; return; }
   await zeigeTeilungen();
   // Die Karte in der Albenliste trägt das Kennzeichen erst nach dem Neuladen.
@@ -1935,7 +1968,7 @@ async function teileMit(konto, beitragen, mitOrt) {
 
 $('konten-hinzu').addEventListener('click', () => {
   const konto = $('konten-wahl').value;
-  if (konto) teileMit(konto, $('konten-recht').value === '1', $('konten-ort').value === '1');
+  if (konto) teileMit(konto, $('konten-recht').value === '1', $('konten-ort').value === '1', $('konten-frei-ab').value);
 });
 
 // --- Partnerfreigabe (#293) -----------------------------------------------------

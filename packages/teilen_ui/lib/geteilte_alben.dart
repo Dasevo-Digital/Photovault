@@ -192,6 +192,7 @@ class GeteiltesAlbum {
     this.partner,
     this.inZeitleiste = false,
     this.eingeschraenkt = false,
+    this.freiAb,
   });
 
   /// Die ganze Bibliothek eines anderen Kontos (#293) – im Raster und im
@@ -217,6 +218,9 @@ class GeteiltesAlbum {
     anzahl: (j['anzahl'] as num?)?.toInt() ?? 0,
     titelbild: j['titelbild'] as String?,
     titelstand: j['titelstand'] as String?,
+    freiAb: j['zeitkapsel'] == true
+        ? DateTime.tryParse('${j['freiAb']}')?.toLocal()
+        : null,
   );
 
   /// Die Kennung der Teilung, nicht die des Albums.
@@ -235,6 +239,10 @@ class GeteiltesAlbum {
   /// (#299), und ob der Besitzer nur einen Teil zeigt.
   final bool inZeitleiste;
   final bool eingeschraenkt;
+
+  /// Eine noch verschlossene Zeitkapsel (#612): Sie geht an diesem Tag
+  /// auf; bis dahin ist nichts darin zu sehen. `null`: offen.
+  final DateTime? freiAb;
 
   String get _basis => partner == null
       ? 'api/v1/geteilt/${_k(id)}'
@@ -443,9 +451,19 @@ class _GeteilteKachel extends StatelessWidget {
     final t = teilenTexte(context);
     final farben = Theme.of(context).colorScheme;
     final titel = album.titelbild;
+    final kapsel = album.freiAb;
+    final tag = kapsel == null
+        ? null
+        : MaterialLocalizations.of(context).formatMediumDate(kapsel);
     return InkWell(
       borderRadius: BorderRadius.circular(12),
       onTap: () async {
+        if (tag != null) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(t.zeitkapselOeffnetAm(tag))));
+          return;
+        }
         await Navigator.of(context).push(
           MaterialPageRoute<void>(
             builder: (_) => album.partner == null
@@ -462,7 +480,16 @@ class _GeteilteKachel extends StatelessWidget {
             child: ClipRRect(
               borderRadius: BorderRadius.circular(12),
               child: SizedBox.expand(
-                child: titel == null
+                child: tag != null
+                    ? ColoredBox(
+                        color: farben.surfaceContainerHighest,
+                        child: Icon(
+                          Icons.hourglass_top_outlined,
+                          size: 40,
+                          color: farben.onSurfaceVariant,
+                        ),
+                      )
+                    : titel == null
                     ? ColoredBox(color: farben.surfaceContainerHighest)
                     : _FernMiniatur(
                         album.bild(
@@ -485,7 +512,9 @@ class _GeteilteKachel extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
           ),
           Text(
-            album.partner == null
+            tag != null
+                ? t.zeitkapselVon(album.besitzer, tag)
+                : album.partner == null
                 ? t.geteiltVon(album.besitzer)
                 : album.eingeschraenkt
                 ? t.partnerEingeschraenkt
@@ -1143,7 +1172,9 @@ Future<void> mitKontenTeilen(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                blatt,
+                // Flexibel, damit das Blatt scrollt, wenn das Fenster
+                // niedrig ist – statt unten überzulaufen.
+                Flexible(child: blatt),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(0, 0, 12, 12),
                   child: TextButton(
@@ -1168,7 +1199,13 @@ Future<void> mitKontenTeilen(
 }
 
 class _Empfaenger {
-  const _Empfaenger(this.konto, this.name, this.beitragen, this.mitOrt);
+  const _Empfaenger(
+    this.konto,
+    this.name,
+    this.beitragen,
+    this.mitOrt, [
+    this.freiAb,
+  ]);
 
   final String konto;
   final String name;
@@ -1176,7 +1213,13 @@ class _Empfaenger {
 
   /// Ob das Konto den Ort bekommt (#463): die Originale unverändert.
   final bool mitOrt;
+
+  /// Eine Zeitkapsel (#612): erst ab diesem Tag sichtbar.
+  final DateTime? freiAb;
 }
+
+/// Für [_KontenBlattState._teile]: den Öffnungstag lassen, wie er ist.
+const _unveraendert = Object();
 
 /// „Ohne Ort“ oder „Mit Ort“ für ein anderes Konto (#463) – wie im
 /// Browser (web/app.js, ortWahl). Mit Ort lädt es die Originale unverändert,
@@ -1218,6 +1261,7 @@ class _KontenBlattState extends State<_KontenBlatt> {
   String? _neu;
   var _neuBeitragen = false;
   var _neuMitOrt = false;
+  DateTime? _neuFreiAb;
   String? _fehler;
 
   String get _pfad => 'api/v1/alben/${_k(widget.albumId)}/teilungen';
@@ -1243,6 +1287,7 @@ class _KontenBlattState extends State<_KontenBlatt> {
               '$name',
               x['beitragen'] == true,
               x['mitOrt'] == true,
+              DateTime.tryParse('${x['freiAb']}')?.toLocal(),
             ),
       ];
       final schon = {for (final g in geteilt) g.konto};
@@ -1278,18 +1323,42 @@ class _KontenBlattState extends State<_KontenBlatt> {
     await _lade();
   }
 
-  Future<void> _teile(String konto, bool beitragen, bool mitOrt) =>
-      _aendere(() async {
-        final r = await widget.verbindung.anfrage(
-          'PUT',
-          '$_pfad/${_k(konto)}',
-          kopf: {'content-type': 'application/json'},
-          inhalt: utf8.encode(
-            jsonEncode({'beitragen': beitragen, 'mitOrt': mitOrt}),
-          ),
-        );
-        if (r.statusCode != 200) throw Serverfehler(r.statusCode, r.body);
-      });
+  Future<void> _teile(
+    String konto,
+    bool beitragen,
+    bool mitOrt, {
+    Object? freiAb = _unveraendert,
+  }) => _aendere(() async {
+    final r = await widget.verbindung.anfrage(
+      'PUT',
+      '$_pfad/${_k(konto)}',
+      kopf: {'content-type': 'application/json'},
+      inhalt: utf8.encode(
+        jsonEncode({
+          'beitragen': beitragen,
+          'mitOrt': mitOrt,
+          if (!identical(freiAb, _unveraendert))
+            'freiAb': (freiAb as DateTime?)?.toUtc().toIso8601String(),
+        }),
+      ),
+    );
+    if (r.statusCode != 200) throw Serverfehler(r.statusCode, r.body);
+  });
+
+  /// Fragt den Tag, an dem eine Zeitkapsel aufgeht (#612); `null` heisst
+  /// abgebrochen.
+  Future<Object?> _frageTag(DateTime? bisher) async {
+    final heute = DateTime.now();
+    final t = teilenTexte(context);
+    final wahl = await showDatePicker(
+      context: context,
+      helpText: t.zeitkapselWann,
+      initialDate: bisher ?? DateTime(heute.year + 1, heute.month, heute.day),
+      firstDate: DateTime(heute.year, heute.month, heute.day + 1),
+      lastDate: DateTime(heute.year + 100),
+    );
+    return wahl;
+  }
 
   Future<void> _entferne(String konto) => _aendere(() async {
     final r = await widget.verbindung.anfrage('DELETE', '$_pfad/${_k(konto)}');
@@ -1311,7 +1380,7 @@ class _KontenBlattState extends State<_KontenBlatt> {
           onChanged: (w) => w == null ? null : neu(w),
         );
     return SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -1345,10 +1414,58 @@ class _KontenBlattState extends State<_KontenBlatt> {
                             g.mitOrt,
                             (w) => _teile(g.konto, g.beitragen, w),
                           ),
+                          if (g.freiAb case final ab?)
+                            Text(
+                              t.zeitkapselBis(
+                                MaterialLocalizations.of(
+                                  context,
+                                ).formatMediumDate(ab),
+                              ),
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
                         ],
                       ),
                     ),
                     recht(g.beitragen, (w) => _teile(g.konto, w, g.mitOrt)),
+                    PopupMenuButton<String>(
+                      tooltip: t.zeitkapselTitel,
+                      icon: Icon(
+                        g.freiAb == null
+                            ? Icons.hourglass_empty_outlined
+                            : Icons.hourglass_top_outlined,
+                      ),
+                      onSelected: (w) async {
+                        if (w == 'sofort') {
+                          await _teile(
+                            g.konto,
+                            g.beitragen,
+                            g.mitOrt,
+                            freiAb: null,
+                          );
+                          return;
+                        }
+                        final tag = await _frageTag(g.freiAb);
+                        if (tag is DateTime) {
+                          await _teile(
+                            g.konto,
+                            g.beitragen,
+                            g.mitOrt,
+                            freiAb: tag,
+                          );
+                        }
+                      },
+                      itemBuilder: (_) => [
+                        PopupMenuItem(
+                          value: 'tag',
+                          child: Text(t.zeitkapselTagWaehlen),
+                        ),
+                        if (g.freiAb != null)
+                          PopupMenuItem(
+                            value: 'sofort',
+                            child: Text(t.zeitkapselSofort),
+                          ),
+                      ],
+                    ),
                     IconButton(
                       tooltip: t.entfernen,
                       icon: const Icon(Icons.close),
@@ -1391,9 +1508,49 @@ class _KontenBlattState extends State<_KontenBlatt> {
                     FilledButton(
                       onPressed: _neu == null
                           ? null
-                          : () => _teile(_neu!, _neuBeitragen, _neuMitOrt),
+                          : () => _teile(
+                              _neu!,
+                              _neuBeitragen,
+                              _neuMitOrt,
+                              freiAb: _neuFreiAb ?? _unveraendert,
+                            ),
                       child: Text(t.kontenTeilenKnopf),
                     ),
+                  ],
+                ),
+                // Eine Zeitkapsel (#612): erst ab einem Tag sichtbar.
+                // Umbrechend: Schmal passt es nicht in eine Zeile.
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text(
+                        _neuFreiAb == null
+                            ? t.zeitkapselSofort
+                            : t.zeitkapselBis(
+                                MaterialLocalizations.of(
+                                  context,
+                                ).formatMediumDate(_neuFreiAb!),
+                              ),
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ),
+                    TextButton.icon(
+                      icon: const Icon(Icons.hourglass_top_outlined, size: 18),
+                      label: Text(t.zeitkapselTagWaehlen),
+                      onPressed: () async {
+                        final tag = await _frageTag(_neuFreiAb);
+                        if (tag is DateTime) setState(() => _neuFreiAb = tag);
+                      },
+                    ),
+                    if (_neuFreiAb != null)
+                      IconButton(
+                        tooltip: t.zeitkapselSofort,
+                        icon: const Icon(Icons.close, size: 18),
+                        onPressed: () => setState(() => _neuFreiAb = null),
+                      ),
                   ],
                 ),
               ] else if (geteilt.isEmpty)
@@ -1415,6 +1572,11 @@ class _KontenBlattState extends State<_KontenBlatt> {
             const SizedBox(height: 4),
             Text(
               t.kontenOrtHinweis,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              t.zeitkapselHinweis,
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ],
