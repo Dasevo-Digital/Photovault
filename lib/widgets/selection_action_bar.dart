@@ -15,6 +15,7 @@ import 'package:kern/services/zusammenfuegen/zusammenfuegen.dart' show Fuegeart;
 import 'package:teilen_ui/geteilte_alben.dart';
 import 'package:kern/services/exif_camera.dart' show fruehesteAufnahme;
 import '../l10n/app_localizations.dart';
+import 'fotokalender_export.dart';
 import 'gesichterwahl_dialog.dart';
 import 'namens_dialog.dart' show MitTextsteuerung;
 import '../screens/photo_compare_screen.dart';
@@ -1282,6 +1283,10 @@ class _WahlFotobuch extends _Exportwahl {
   const _WahlFotobuch();
 }
 
+class _WahlFotokalender extends _Exportwahl {
+  const _WahlFotokalender();
+}
+
 /// Fragt die Ausgabe ab: die vier festen Grössen und, sofern angelegt, die
 /// eigenen Voreinstellungen. `null` bedeutet Abbruch.
 Future<_Exportwahl?> _frageExportgroesse(
@@ -1324,6 +1329,15 @@ Future<_Exportwahl?> _frageExportgroesse(
               leading: const Icon(Icons.menu_book_outlined),
               title: Text(t.fotobuchTitel),
               subtitle: Text(t.fotobuchText),
+            ),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context, const _WahlFotokalender()),
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.calendar_month_outlined),
+              title: Text(t.kalenderTitel),
+              subtitle: Text(t.kalenderText),
             ),
           ),
           SimpleDialogOption(
@@ -1627,6 +1641,10 @@ Future<void> runBatchExport(
       assets,
       dateiname: AppTexte.of(context).fotobuchDateiname,
     );
+    return;
+  }
+  if (wahl is _WahlFotokalender) {
+    await fotokalenderExportieren(context, library, assets);
     return;
   }
   if (wahl is _WahlKontaktblatt) {

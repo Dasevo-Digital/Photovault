@@ -83,7 +83,13 @@ List<Familientag> familientage({
   ({int jahre, int inTagen})? jahrestag(DateTime datum) {
     for (var jahr = tag.year; jahr <= tag.year + 1; jahr++) {
       final am = _jahrestagIm(datum, jahr);
-      final abstand = am.difference(tag).inDays;
+      // In Kalendertagen, nicht in Stunden: Über die Umstellung auf die
+      // Sommerzeit fehlt sonst eine Stunde und damit ein ganzer Tag.
+      final abstand = DateTime.utc(
+        am.year,
+        am.month,
+        am.day,
+      ).difference(DateTime.utc(tag.year, tag.month, tag.day)).inDays;
       if (abstand < 0) continue;
       if (abstand > vorausblick) return null;
       final jahre = jahr - datum.year;

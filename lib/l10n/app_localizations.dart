@@ -20636,6 +20636,84 @@ abstract class AppTexte {
   /// In de, this message translates to:
   /// **'Weiter'**
   String get gesichterwahlWeiter;
+
+  /// No description provided for @kalenderTitel.
+  ///
+  /// In de, this message translates to:
+  /// **'Fotokalender (PDF)'**
+  String get kalenderTitel;
+
+  /// No description provided for @kalenderText.
+  ///
+  /// In de, this message translates to:
+  /// **'Zwölf Monate mit je einem Foto, im Kalendarium Geburtstage, Hochzeits- und Gedenktage'**
+  String get kalenderText;
+
+  /// No description provided for @kalenderDateiname.
+  ///
+  /// In de, this message translates to:
+  /// **'Fotokalender {jahr}'**
+  String kalenderDateiname(int jahr);
+
+  /// No description provided for @kalenderWirdErstellt.
+  ///
+  /// In de, this message translates to:
+  /// **'Fotokalender wird erstellt …'**
+  String get kalenderWirdErstellt;
+
+  /// No description provided for @kalenderFertig.
+  ///
+  /// In de, this message translates to:
+  /// **'Fotokalender gespeichert: {datei}'**
+  String kalenderFertig(String datei);
+
+  /// No description provided for @kalenderGeburtstag.
+  ///
+  /// In de, this message translates to:
+  /// **'{name} ({jahre})'**
+  String kalenderGeburtstag(String name, int jahre);
+
+  /// No description provided for @kalenderGeburtstagVerstorben.
+  ///
+  /// In de, this message translates to:
+  /// **'{name} † ({jahre})'**
+  String kalenderGeburtstagVerstorben(String name, int jahre);
+
+  /// No description provided for @kalenderTodestag.
+  ///
+  /// In de, this message translates to:
+  /// **'† {name} – {jahre} J.'**
+  String kalenderTodestag(String name, int jahre);
+
+  /// No description provided for @kalenderHochzeitstag.
+  ///
+  /// In de, this message translates to:
+  /// **'∞ {name} ({jahre})'**
+  String kalenderHochzeitstag(String name, int jahre);
+
+  /// No description provided for @kalenderErklaerung.
+  ///
+  /// In de, this message translates to:
+  /// **'{anzahl, plural, =1{Ein Foto für alle Monate.} other{{anzahl} Fotos; jedes kommt möglichst in den Monat, in dem es aufgenommen ist.}}'**
+  String kalenderErklaerung(int anzahl);
+
+  /// No description provided for @kalenderJahr.
+  ///
+  /// In de, this message translates to:
+  /// **'Jahr'**
+  String get kalenderJahr;
+
+  /// No description provided for @kalenderDeckblatt.
+  ///
+  /// In de, this message translates to:
+  /// **'Titel des Deckblatts (leer: ohne Deckblatt)'**
+  String get kalenderDeckblatt;
+
+  /// No description provided for @kalenderErstellen.
+  ///
+  /// In de, this message translates to:
+  /// **'Erstellen'**
+  String get kalenderErstellen;
 }
 
 class _AppTexteDelegate extends LocalizationsDelegate<AppTexte> {

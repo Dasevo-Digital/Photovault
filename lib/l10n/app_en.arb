@@ -6448,5 +6448,18 @@
   "gesichterwahlJahre": "{n} years",
   "gesichterwahlKinderHinweis": "Based on the person's date of birth and the date taken; without a date of birth the face stays visible.",
   "gesichterwahlPersonen": "These people:",
-  "gesichterwahlWeiter": "Continue"
+  "gesichterwahlWeiter": "Continue",
+  "kalenderTitel": "Photo calendar (PDF)",
+  "kalenderText": "Twelve months with one photo each, with birthdays, wedding anniversaries and memorial days",
+  "kalenderDateiname": "Photo calendar {jahr}",
+  "kalenderWirdErstellt": "Creating photo calendar …",
+  "kalenderFertig": "Photo calendar saved: {datei}",
+  "kalenderGeburtstag": "{name} ({jahre})",
+  "kalenderGeburtstagVerstorben": "{name} † ({jahre})",
+  "kalenderTodestag": "† {name} – {jahre} y",
+  "kalenderHochzeitstag": "∞ {name} ({jahre})",
+  "kalenderErklaerung": "{anzahl, plural, =1{One photo for every month.} other{{anzahl} photos; each goes into the month it was taken in where possible.}}",
+  "kalenderJahr": "Year",
+  "kalenderDeckblatt": "Cover title (empty: no cover)",
+  "kalenderErstellen": "Create"
 }

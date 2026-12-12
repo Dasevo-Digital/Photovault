@@ -13652,4 +13652,65 @@ class AppTexteEn extends AppTexte {
 
   @override
   String get gesichterwahlWeiter => 'Continue';
+
+  @override
+  String get kalenderTitel => 'Photo calendar (PDF)';
+
+  @override
+  String get kalenderText =>
+      'Twelve months with one photo each, with birthdays, wedding anniversaries and memorial days';
+
+  @override
+  String kalenderDateiname(int jahr) {
+    return 'Photo calendar $jahr';
+  }
+
+  @override
+  String get kalenderWirdErstellt => 'Creating photo calendar …';
+
+  @override
+  String kalenderFertig(String datei) {
+    return 'Photo calendar saved: $datei';
+  }
+
+  @override
+  String kalenderGeburtstag(String name, int jahre) {
+    return '$name ($jahre)';
+  }
+
+  @override
+  String kalenderGeburtstagVerstorben(String name, int jahre) {
+    return '$name † ($jahre)';
+  }
+
+  @override
+  String kalenderTodestag(String name, int jahre) {
+    return '† $name – $jahre y';
+  }
+
+  @override
+  String kalenderHochzeitstag(String name, int jahre) {
+    return '∞ $name ($jahre)';
+  }
+
+  @override
+  String kalenderErklaerung(int anzahl) {
+    String _temp0 = intl.Intl.pluralLogic(
+      anzahl,
+      locale: localeName,
+      other:
+          '$anzahl photos; each goes into the month it was taken in where possible.',
+      one: 'One photo for every month.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get kalenderJahr => 'Year';
+
+  @override
+  String get kalenderDeckblatt => 'Cover title (empty: no cover)';
+
+  @override
+  String get kalenderErstellen => 'Create';
 }
