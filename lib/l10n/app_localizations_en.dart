@@ -13448,4 +13448,39 @@ class AppTexteEn extends AppTexte {
 
   @override
   String get kuerzelZweitfenster => 'Open or close the second window or screen';
+
+  @override
+  String get wanderartGipfel => 'Peak';
+
+  @override
+  String get wanderartSattel => 'Saddle';
+
+  @override
+  String get wanderartAussicht => 'Viewpoint';
+
+  @override
+  String get wanderartHuette => 'Hut';
+
+  @override
+  String get wanderartSchutzhuette => 'Shelter';
+
+  @override
+  String get wanderartQuelle => 'Spring';
+
+  @override
+  String get wanderartWasserfall => 'Waterfall';
+
+  @override
+  String get wanderartWegweiser => 'Guidepost';
+
+  @override
+  String get wanderartRuine => 'Ruin';
+
+  @override
+  String get wanderpunktHier => 'taken here';
+
+  @override
+  String wanderpunktEntfernt(String abstand) {
+    return '$abstand away';
+  }
 }

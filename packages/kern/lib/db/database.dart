@@ -35,6 +35,7 @@ import '../services/reisen.dart' show Reiseart, reiseartVorgabe;
 import '../services/listenspalten.dart';
 import '../services/ortsvorschlag.dart' show Ortsloser, Ortsnachbar;
 import '../services/eigene_orte.dart';
+import '../services/reverse_geocoder.dart' show ReverseGeocoder;
 import '../services/reihenfolge.dart' show Albumsortierung;
 import 'rasterzeile.dart';
 import '../services/rasterstufen.dart'
@@ -95,6 +96,7 @@ part 'abfragen/bearbeitung.dart';
 part 'abfragen/alben_und_tags.dart';
 part 'abfragen/albenordnung.dart';
 part 'abfragen/eigene_orte.dart';
+part 'abfragen/wanderpunkte.dart';
 part 'abfragen/vorgaben.dart';
 part 'abfragen/ki_vokabular.dart';
 part 'abfragen/suchen.dart';

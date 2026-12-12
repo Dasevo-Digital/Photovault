@@ -24,6 +24,7 @@ import 'package:kern/services/asset_format.dart';
 import '../services/bearbeitung_zuruecknehmen.dart';
 import '../services/export_service.dart';
 import 'eigene_orte.dart';
+import 'wanderpunkt_zeile.dart';
 import 'package:kern/services/storage_paths.dart';
 import 'package:kern/services/textstellen.dart';
 import '../state/library_state.dart';
@@ -1245,6 +1246,8 @@ class _AssetInfoSheetState extends State<AssetInfoSheet> {
                         ),
                       if (hasLocation)
                         EigeneOrteZeile(db: widget.db, asset: asset),
+                      if (hasLocation)
+                        WanderpunktZeile(db: widget.db, asset: asset),
                       if (asset.isStackCover && asset.stackSize != null) ...[
                         _IconDetailRow(
                           icon: Icons.filter_none_outlined,

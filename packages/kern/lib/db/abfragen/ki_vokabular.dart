@@ -376,6 +376,9 @@ extension VokabularAbfragen on AppDatabase {
     ).get();
     // Die eigenen Orte (#542): „Zuhause“ findet, was im Kreis liegt.
     final eigeneOrte = await alleEigenenOrte();
+    // Gipfel, Hütten, Aussichtspunkte (#606): „Brocken“ findet die Fotos
+    // in seinem Umkreis.
+    final wanderpunkte = await benannteWanderpunkte();
 
     Set<String>? treffer;
     for (final wort in woerter) {
@@ -436,6 +439,9 @@ extension VokabularAbfragen on AppDatabase {
       );
       for (final o in eigeneOrte) {
         if (passt(o.name)) ids.addAll(await aufnahmenImEigenenOrt(o));
+      }
+      for (final w in wanderpunkte) {
+        if (passt(w.name)) ids.addAll(await aufnahmenAmWanderpunkt(w));
       }
 
       treffer = treffer == null ? ids : treffer.intersection(ids);

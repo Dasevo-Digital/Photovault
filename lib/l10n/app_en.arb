@@ -6398,5 +6398,16 @@
   "zweitTitel": "Photo Vault – Culling",
   "viewerZweitfensterOeffnen": "Show on second screen (Z)",
   "viewerZweitfensterSchliessen": "Close second screen (Z)",
-  "kuerzelZweitfenster": "Open or close the second window or screen"
+  "kuerzelZweitfenster": "Open or close the second window or screen",
+  "wanderartGipfel": "Peak",
+  "wanderartSattel": "Saddle",
+  "wanderartAussicht": "Viewpoint",
+  "wanderartHuette": "Hut",
+  "wanderartSchutzhuette": "Shelter",
+  "wanderartQuelle": "Spring",
+  "wanderartWasserfall": "Waterfall",
+  "wanderartWegweiser": "Guidepost",
+  "wanderartRuine": "Ruin",
+  "wanderpunktHier": "taken here",
+  "wanderpunktEntfernt": "{abstand} away"
 }

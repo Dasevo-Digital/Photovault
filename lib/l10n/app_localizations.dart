@@ -20331,6 +20331,72 @@ abstract class AppTexte {
   /// In de, this message translates to:
   /// **'Zweites Fenster bzw. zweiten Bildschirm öffnen oder schliessen'**
   String get kuerzelZweitfenster;
+
+  /// No description provided for @wanderartGipfel.
+  ///
+  /// In de, this message translates to:
+  /// **'Gipfel'**
+  String get wanderartGipfel;
+
+  /// No description provided for @wanderartSattel.
+  ///
+  /// In de, this message translates to:
+  /// **'Sattel'**
+  String get wanderartSattel;
+
+  /// No description provided for @wanderartAussicht.
+  ///
+  /// In de, this message translates to:
+  /// **'Aussichtspunkt'**
+  String get wanderartAussicht;
+
+  /// No description provided for @wanderartHuette.
+  ///
+  /// In de, this message translates to:
+  /// **'Hütte'**
+  String get wanderartHuette;
+
+  /// No description provided for @wanderartSchutzhuette.
+  ///
+  /// In de, this message translates to:
+  /// **'Schutzhütte'**
+  String get wanderartSchutzhuette;
+
+  /// No description provided for @wanderartQuelle.
+  ///
+  /// In de, this message translates to:
+  /// **'Quelle'**
+  String get wanderartQuelle;
+
+  /// No description provided for @wanderartWasserfall.
+  ///
+  /// In de, this message translates to:
+  /// **'Wasserfall'**
+  String get wanderartWasserfall;
+
+  /// No description provided for @wanderartWegweiser.
+  ///
+  /// In de, this message translates to:
+  /// **'Wegweiser'**
+  String get wanderartWegweiser;
+
+  /// No description provided for @wanderartRuine.
+  ///
+  /// In de, this message translates to:
+  /// **'Ruine'**
+  String get wanderartRuine;
+
+  /// No description provided for @wanderpunktHier.
+  ///
+  /// In de, this message translates to:
+  /// **'hier aufgenommen'**
+  String get wanderpunktHier;
+
+  /// No description provided for @wanderpunktEntfernt.
+  ///
+  /// In de, this message translates to:
+  /// **'{abstand} entfernt'**
+  String wanderpunktEntfernt(String abstand);
 }
 
 class _AppTexteDelegate extends LocalizationsDelegate<AppTexte> {

@@ -8730,5 +8730,17 @@
   "zweitTitel": "Photo Vault – Sichtung",
   "viewerZweitfensterOeffnen": "Auf zweitem Bildschirm zeigen (Z)",
   "viewerZweitfensterSchliessen": "Zweiten Bildschirm schliessen (Z)",
-  "kuerzelZweitfenster": "Zweites Fenster bzw. zweiten Bildschirm öffnen oder schliessen"
+  "kuerzelZweitfenster": "Zweites Fenster bzw. zweiten Bildschirm öffnen oder schliessen",
+  "wanderartGipfel": "Gipfel",
+  "wanderartSattel": "Sattel",
+  "wanderartAussicht": "Aussichtspunkt",
+  "wanderartHuette": "Hütte",
+  "wanderartSchutzhuette": "Schutzhütte",
+  "wanderartQuelle": "Quelle",
+  "wanderartWasserfall": "Wasserfall",
+  "wanderartWegweiser": "Wegweiser",
+  "wanderartRuine": "Ruine",
+  "wanderpunktHier": "hier aufgenommen",
+  "wanderpunktEntfernt": "{abstand} entfernt",
+  "@wanderpunktEntfernt": {"placeholders": {"abstand": {"type": "String"}}}
 }
