@@ -9,3 +9,7 @@
 
 /* Asked when the app first reaches a server on the local network (#506) */
 "NSLocalNetworkUsageDescription" = "Photo Vault connects to your server on the local network to back up and show your photos.";
+
+/* Record route (#611): only while a recording you started is running */
+"NSLocationWhenInUseUsageDescription" = "Photo Vault records your route so that photos from a camera without GPS can be located later.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "Photo Vault records your route so that photos from a camera without GPS can be located later.";

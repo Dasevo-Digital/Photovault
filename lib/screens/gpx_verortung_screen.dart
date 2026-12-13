@@ -72,7 +72,73 @@ class _GpxVerortungScreenState extends State<GpxVerortungScreen> {
       });
       return;
     }
+    await _uebernimm(spur);
+  }
 
+  /// Eine Spur, die schon in der Bibliothek liegt – vor allem die Strecke,
+  /// die das Handy für eine Kamera ohne GPS aufgezeichnet hat (#611).
+  Future<void> _ausBibliothek() async {
+    final t = AppTexte.of(context);
+    final sprache = Localizations.localeOf(context).toString();
+    final db = widget.library.db;
+    final spuren = [
+      for (final s in await db.alleSpuren())
+        if (s.von != null) s,
+    ]..sort((a, b) => b.von!.compareTo(a.von!));
+    if (!mounted) return;
+    if (spuren.isEmpty) {
+      setState(() {
+        _spur = null;
+        _fehler = t.gpxKeineSpuren;
+      });
+      return;
+    }
+    final datum = DateFormat.yMMMd(sprache).add_Hm();
+    final km = NumberFormat.decimalPatternDigits(
+      locale: sprache,
+      decimalDigits: 1,
+    );
+    final wahl = await showDialog<SpurenData>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text(t.gpxAusBibliothek),
+        children: [
+          for (final s in spuren)
+            ListTile(
+              leading: Icon(
+                s.quelle == 'handy'
+                    ? Icons.smartphone_outlined
+                    : Icons.route_outlined,
+              ),
+              title: Text(s.name),
+              subtitle: Text(
+                '${datum.format(s.von!.toLocal())} · '
+                '${km.format(s.laengeKm)} km',
+              ),
+              onTap: () => Navigator.pop(context, s),
+            ),
+        ],
+      ),
+    );
+    if (wahl == null || !mounted) return;
+    setState(() {
+      _arbeitet = true;
+      _fehler = null;
+    });
+    final spur = spurAusPunkten(await db.punkteDerSpur(wahl.id));
+    if (!mounted) return;
+    if (spur.isEmpty) {
+      setState(() {
+        _arbeitet = false;
+        _spur = null;
+        _fehler = t.gpxFehlerOhneZeit;
+      });
+      return;
+    }
+    await _uebernimm(spur);
+  }
+
+  Future<void> _uebernimm(List<Spurpunkt> spur) async {
     // Nur Aufnahmen im Umfeld der Spur: Ein Tag Luft an beiden Enden
     // deckt jeden Zeitversatz ab, den es geben kann (±14 Stunden), ohne
     // die ganze Bibliothek durchzurechnen.
@@ -158,10 +224,23 @@ class _GpxVerortungScreenState extends State<GpxVerortungScreen> {
         children: [
           Text(t.gpxErklaerung),
           const SizedBox(height: AppSpacing.lg),
-          FilledButton.tonalIcon(
-            onPressed: _arbeitet ? null : _waehlen,
-            icon: const Icon(Icons.route_outlined),
-            label: Text(t.gpxDateiWaehlen),
+          Wrap(
+            spacing: AppSpacing.md,
+            runSpacing: AppSpacing.sm,
+            children: [
+              FilledButton.tonalIcon(
+                onPressed: _arbeitet ? null : _waehlen,
+                icon: const Icon(Icons.route_outlined),
+                label: Text(t.gpxDateiWaehlen),
+              ),
+              // Die Strecken vom Handy (#611) und früher eingelesene
+              // GPX-Spuren – ohne die Datei noch einmal zu suchen.
+              OutlinedButton.icon(
+                onPressed: _arbeitet ? null : _ausBibliothek,
+                icon: const Icon(Icons.smartphone_outlined),
+                label: Text(t.gpxAusBibliothek),
+              ),
+            ],
           ),
           if (_fehler != null) ...[
             const SizedBox(height: AppSpacing.lg),

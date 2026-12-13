@@ -9,3 +9,7 @@
 
 /* Abfrage „Lokales Netzwerk“ beim ersten Zugriff auf einen Server im Heimnetz (#506) */
 "NSLocalNetworkUsageDescription" = "Photo Vault verbindet sich mit deinem Server im Heimnetz, um Fotos zu sichern und anzuzeigen.";
+
+/* Strecke aufzeichnen (#611): nur während einer Aufzeichnung, die man selbst startet */
+"NSLocationWhenInUseUsageDescription" = "Photo Vault zeichnet deine Strecke auf, damit die Fotos einer Kamera ohne GPS später ihren Ort bekommen.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "Photo Vault zeichnet deine Strecke auf, damit die Fotos einer Kamera ohne GPS später ihren Ort bekommen.";

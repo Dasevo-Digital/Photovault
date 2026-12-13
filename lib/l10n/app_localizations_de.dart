@@ -7386,7 +7386,7 @@ class AppTexteDe extends AppTexte {
 
   @override
   String get gpxErklaerung =>
-      'Wähle eine Aufzeichnung: eine GPX-Datei oder die Zeitachse aus Google Maps (JSON aus Takeout oder vom Telefon exportiert). Photo Vault legt die Aufnahmezeiten deiner Fotos gegen die Spur und trägt die Koordinate nach – nur bei Aufnahmen, die noch keine haben.';
+      'Wähle eine Aufzeichnung: eine GPX-Datei, die Zeitachse aus Google Maps (JSON aus Takeout oder vom Telefon exportiert) oder eine Strecke, die die Handy-App aufgezeichnet hat. Photo Vault legt die Aufnahmezeiten deiner Fotos gegen die Spur und trägt die Koordinate nach – nur bei Aufnahmen, die noch keine haben.';
 
   @override
   String gpxSpur(int punkte, String von, String bis) {
@@ -13879,4 +13879,11 @@ class AppTexteDe extends AppTexte {
   String sprachnotizFehler(String fehler) {
     return 'Sprachnotiz fehlgeschlagen: $fehler';
   }
+
+  @override
+  String get gpxAusBibliothek => 'Aufgezeichnete Spur wählen …';
+
+  @override
+  String get gpxKeineSpuren =>
+      'In der Bibliothek liegt noch keine Spur mit Zeitstempeln. Zeichne in der Handy-App unter „Strecke aufzeichnen“ eine auf, oder lies eine GPX-Datei ein.';
 }

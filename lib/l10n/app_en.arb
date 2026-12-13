@@ -3244,7 +3244,7 @@
   "werkzGpxText": "A recording carries timestamps. That gives photos from cameras without GPS a location too.",
   "gpxTitel": "Locate from GPX or Timeline",
   "gpxDateiWaehlen": "Choose a GPX file or Google Timeline …",
-  "gpxErklaerung": "Choose a recording: a GPX file or your Google Maps Timeline (JSON from Takeout or exported on the phone). Photo Vault lays your photos' capture times against the track and fills in the coordinates – only for photos that do not have one yet.",
+  "gpxErklaerung": "Choose a recording: a GPX file, your Google Maps Timeline (JSON from Takeout or exported on the phone) or a route recorded in the phone app. Photo Vault lays your photos' capture times against the track and fills in the coordinates – only for photos that do not have one yet.",
   "gpxSpur": "{punkte} points · {von} to {bis}",
   "@gpxSpur": {
     "placeholders": {
@@ -6481,5 +6481,7 @@
   "sprachnotizModellFehlt": "Voice notes need the speech recognition model. You can download it under Settings → AI models.",
   "sprachnotizNichtsGehoert": "No speech could be heard in the recording.",
   "sprachnotizFertig": "Voice note attached – it is now searchable.",
-  "sprachnotizFehler": "Voice note failed: {fehler}"
+  "sprachnotizFehler": "Voice note failed: {fehler}",
+  "gpxAusBibliothek": "Choose a recorded track …",
+  "gpxKeineSpuren": "There is no track with timestamps in the library yet. Record one in the phone app under “Record route”, or read a GPX file."
 }

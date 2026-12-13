@@ -11362,7 +11362,7 @@ abstract class AppTexte {
   /// No description provided for @gpxErklaerung.
   ///
   /// In de, this message translates to:
-  /// **'Wähle eine Aufzeichnung: eine GPX-Datei oder die Zeitachse aus Google Maps (JSON aus Takeout oder vom Telefon exportiert). Photo Vault legt die Aufnahmezeiten deiner Fotos gegen die Spur und trägt die Koordinate nach – nur bei Aufnahmen, die noch keine haben.'**
+  /// **'Wähle eine Aufzeichnung: eine GPX-Datei, die Zeitachse aus Google Maps (JSON aus Takeout oder vom Telefon exportiert) oder eine Strecke, die die Handy-App aufgezeichnet hat. Photo Vault legt die Aufnahmezeiten deiner Fotos gegen die Spur und trägt die Koordinate nach – nur bei Aufnahmen, die noch keine haben.'**
   String get gpxErklaerung;
 
   /// No description provided for @gpxSpur.
@@ -20834,6 +20834,18 @@ abstract class AppTexte {
   /// In de, this message translates to:
   /// **'Sprachnotiz fehlgeschlagen: {fehler}'**
   String sprachnotizFehler(String fehler);
+
+  /// No description provided for @gpxAusBibliothek.
+  ///
+  /// In de, this message translates to:
+  /// **'Aufgezeichnete Spur wählen …'**
+  String get gpxAusBibliothek;
+
+  /// No description provided for @gpxKeineSpuren.
+  ///
+  /// In de, this message translates to:
+  /// **'In der Bibliothek liegt noch keine Spur mit Zeitstempeln. Zeichne in der Handy-App unter „Strecke aufzeichnen“ eine auf, oder lies eine GPX-Datei ein.'**
+  String get gpxKeineSpuren;
 }
 
 class _AppTexteDelegate extends LocalizationsDelegate<AppTexte> {

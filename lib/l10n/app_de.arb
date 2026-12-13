@@ -4648,7 +4648,7 @@
   "werkzGpxText": "Eine Aufzeichnung trägt Zeitstempel. Damit bekommen auch Aufnahmen aus Kameras ohne GPS ihren Ort.",
   "gpxTitel": "Aus GPX oder Zeitachse verorten",
   "gpxDateiWaehlen": "GPX-Datei oder Google-Zeitachse wählen …",
-  "gpxErklaerung": "Wähle eine Aufzeichnung: eine GPX-Datei oder die Zeitachse aus Google Maps (JSON aus Takeout oder vom Telefon exportiert). Photo Vault legt die Aufnahmezeiten deiner Fotos gegen die Spur und trägt die Koordinate nach – nur bei Aufnahmen, die noch keine haben.",
+  "gpxErklaerung": "Wähle eine Aufzeichnung: eine GPX-Datei, die Zeitachse aus Google Maps (JSON aus Takeout oder vom Telefon exportiert) oder eine Strecke, die die Handy-App aufgezeichnet hat. Photo Vault legt die Aufnahmezeiten deiner Fotos gegen die Spur und trägt die Koordinate nach – nur bei Aufnahmen, die noch keine haben.",
   "gpxSpur": "{punkte} Punkte · {von} bis {bis}",
   "@gpxSpur": {
     "placeholders": {
@@ -8833,5 +8833,7 @@
   "sprachnotizNichtsGehoert": "In der Aufnahme war keine Sprache zu hören.",
   "sprachnotizFertig": "Sprachnotiz angehängt – sie ist jetzt durchsuchbar.",
   "sprachnotizFehler": "Sprachnotiz fehlgeschlagen: {fehler}",
-  "@sprachnotizFehler": {"placeholders": {"fehler": {"type": "String"}}}
+  "@sprachnotizFehler": {"placeholders": {"fehler": {"type": "String"}}},
+  "gpxAusBibliothek": "Aufgezeichnete Spur wählen …",
+  "gpxKeineSpuren": "In der Bibliothek liegt noch keine Spur mit Zeitstempeln. Zeichne in der Handy-App unter „Strecke aufzeichnen“ eine auf, oder lies eine GPX-Datei ein."
 }

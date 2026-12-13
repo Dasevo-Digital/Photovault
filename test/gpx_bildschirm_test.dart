@@ -189,6 +189,56 @@ void main() {
     );
   });
 
+  testWidgets('die Strecke vom Handy aus der Bibliothek (#611)', (
+    tester,
+  ) async {
+    // Dieselbe Stunde, diesmal als Spur, die das Handy an den Server
+    // geschickt hat – keine Datei.
+    await db.fuehreAus(
+      SpurAnlegen(
+        id: 'handy1',
+        name: 'Strecke vom 3. Juni',
+        quelle: 'handy',
+        laengeKm: 6.7,
+        angelegtAm: DateTime.utc(2024, 6, 3, 12),
+        punkte: [
+          for (var m = 0; m <= 60; m += 5)
+            (
+              breite: 52.0 + m / 1000,
+              laenge: 13.0,
+              hoehe: null,
+              zeit: DateTime.utc(2024, 6, 3, 9).add(Duration(minutes: m)),
+            ),
+        ],
+      ),
+    );
+    await zeige(tester);
+    await tester.tap(find.text('Aufgezeichnete Spur wählen …'));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.smartphone_outlined), findsWidgets);
+    await tester.tap(find.text('Strecke vom 3. Juni'));
+    await tester.pump();
+    expect(
+      await warteAufEchteArbeit(
+        tester,
+        () => find.byIcon(Icons.add).evaluate().isNotEmpty,
+      ),
+      isTrue,
+    );
+    expect(find.textContaining('13 Punkte · '), findsOneWidget);
+    expect(find.text('−2:00'), findsOneWidget);
+    expect(find.text('5 Aufnahmen bekommen einen Ort.'), findsOneWidget);
+  });
+
+  testWidgets('ohne gespeicherte Spur sagt es, woher eine kommt', (
+    tester,
+  ) async {
+    await zeige(tester);
+    await tester.tap(find.text('Aufgezeichnete Spur wählen …'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Strecke aufzeichnen'), findsOneWidget);
+  });
+
   testWidgets('ein anderer Versatz trifft weniger', (tester) async {
     await zeige(tester);
     await waehlen(tester);

@@ -39,6 +39,10 @@
 	     im Hintergrund (BGProcessingTask, siehe sicherung/hintergrund.dart). -->
 	<key>NSFaceIDUsageDescription</key>
 	<string>Photo Vault uses Face ID to unlock the app when the app lock is on.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Photo Vault zeichnet deine Strecke auf, damit die Fotos einer Kamera ohne GPS später ihren Ort bekommen.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>Photo Vault zeichnet deine Strecke auf, damit die Fotos einer Kamera ohne GPS später ihren Ort bekommen.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Photo Vault sichert die Fotos und Videos dieses Geräts auf deinem Server.</string>
 	<!-- „Aufs Gerät“ aus der Auswahl legt Aufnahmen in die Mediathek. -->
@@ -48,6 +52,7 @@
 	<array>
 		<string>fetch</string>
 		<string>processing</string>
+		<string>location</string>
 	</array>
 	<key>BGTaskSchedulerPermittedIdentifiers</key>
 	<array>

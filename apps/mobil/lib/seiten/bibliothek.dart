@@ -20,6 +20,7 @@ import 'reisen.dart';
 import 'rueckblick.dart';
 import 'stammbaum.dart';
 import 'statistik.dart';
+import 'strecke.dart';
 
 typedef _Eintrag = ({
   IconData icon,
@@ -134,6 +135,17 @@ class Bibliothek extends StatelessWidget {
             ),
           ),
         ),
+      // Für die Fotos einer Kamera ohne GPS (#611).
+      (
+        icon: Bibliothekssymbole.strecke,
+        text: t.streckeTitel,
+        farbe: Bibliotheksfarben.strecke,
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => StreckeSeite(sitzung: sitzung),
+          ),
+        ),
+      ),
       (
         icon: Bibliothekssymbole.duplikate,
         text: t.bibDuplikate,

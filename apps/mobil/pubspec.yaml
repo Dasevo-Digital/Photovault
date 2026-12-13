@@ -52,6 +52,8 @@ dependencies:
   connectivity_plus: ^7.3.1
   wakelock_plus: ^1.8.1
   local_auth: ^3.0.2
+  # Strecke für eine Kamera ohne GPS aufzeichnen (#611).
+  geolocator: ^14.0.1
 
 dev_dependencies:
   flutter_test:

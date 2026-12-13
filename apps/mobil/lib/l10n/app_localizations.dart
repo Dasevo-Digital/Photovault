@@ -5628,6 +5628,144 @@ abstract class AppTexte {
   /// In de, this message translates to:
   /// **'Das ist der letzte Verwalter dieses Servers. Lege zuerst ein anderes Verwalterkonto an.'**
   String get kontoLoeschenLetzterVerwalter;
+
+  /// No description provided for @streckeTitel.
+  ///
+  /// In de, this message translates to:
+  /// **'Strecke aufzeichnen'**
+  String get streckeTitel;
+
+  /// No description provided for @streckeErklaerung.
+  ///
+  /// In de, this message translates to:
+  /// **'Für Fotos aus einer Kamera ohne GPS: Das Handy zeichnet deinen Weg auf, auch wenn es in der Tasche steckt. Gespeichert geht die Strecke als Spur an den Server. Am Rechner ordnet „Aus GPX oder Zeitachse verorten“ → „Aufgezeichnete Spur wählen“ die Kamerafotos danach über ihre Aufnahmezeit der Strecke zu.'**
+  String get streckeErklaerung;
+
+  /// No description provided for @streckeStarten.
+  ///
+  /// In de, this message translates to:
+  /// **'Aufzeichnung starten'**
+  String get streckeStarten;
+
+  /// No description provided for @streckeFortsetzen.
+  ///
+  /// In de, this message translates to:
+  /// **'Fortsetzen'**
+  String get streckeFortsetzen;
+
+  /// No description provided for @streckeAnhalten.
+  ///
+  /// In de, this message translates to:
+  /// **'Anhalten'**
+  String get streckeAnhalten;
+
+  /// No description provided for @streckeSpeichern.
+  ///
+  /// In de, this message translates to:
+  /// **'Beenden und speichern'**
+  String get streckeSpeichern;
+
+  /// No description provided for @streckeVerwerfen.
+  ///
+  /// In de, this message translates to:
+  /// **'Verwerfen'**
+  String get streckeVerwerfen;
+
+  /// No description provided for @streckeVerwerfenFrage.
+  ///
+  /// In de, this message translates to:
+  /// **'Aufzeichnung verwerfen?'**
+  String get streckeVerwerfenFrage;
+
+  /// No description provided for @streckeVerwerfenText.
+  ///
+  /// In de, this message translates to:
+  /// **'Die aufgezeichneten Punkte gehen verloren.'**
+  String get streckeVerwerfenText;
+
+  /// No description provided for @streckeLaeuft.
+  ///
+  /// In de, this message translates to:
+  /// **'Aufzeichnung läuft'**
+  String get streckeLaeuft;
+
+  /// No description provided for @streckeAngehalten.
+  ///
+  /// In de, this message translates to:
+  /// **'Angehalten – die Punkte bleiben erhalten'**
+  String get streckeAngehalten;
+
+  /// No description provided for @streckeStand.
+  ///
+  /// In de, this message translates to:
+  /// **'{km} km · {punkte} Punkte · {dauer}'**
+  String streckeStand(String km, int punkte, String dauer);
+
+  /// No description provided for @streckeFehler.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Ortung ist ausgefallen: {fehler}'**
+  String streckeFehler(String fehler);
+
+  /// No description provided for @streckeZuKurz.
+  ///
+  /// In de, this message translates to:
+  /// **'Zu kurz zum Speichern – unter zwei Punkten gibt es keine Strecke.'**
+  String get streckeZuKurz;
+
+  /// No description provided for @streckeGespeichert.
+  ///
+  /// In de, this message translates to:
+  /// **'Strecke gespeichert ({km} km). Sie geht mit dem nächsten Abgleich an den Server.'**
+  String streckeGespeichert(String km);
+
+  /// No description provided for @streckeName.
+  ///
+  /// In de, this message translates to:
+  /// **'Strecke vom {beginn}'**
+  String streckeName(String beginn);
+
+  /// No description provided for @streckeKeineErlaubnis.
+  ///
+  /// In de, this message translates to:
+  /// **'Ohne Zugriff auf den Standort kann die App keine Strecke aufzeichnen.'**
+  String get streckeKeineErlaubnis;
+
+  /// No description provided for @streckeErlaubnisAbgelehnt.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Zugriff auf den Standort ist abgelehnt. Erlaube ihn in den Einstellungen des Geräts.'**
+  String get streckeErlaubnisAbgelehnt;
+
+  /// No description provided for @streckeOrtungAus.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Ortungsdienste des Geräts sind aus.'**
+  String get streckeOrtungAus;
+
+  /// No description provided for @streckeEinstellungen.
+  ///
+  /// In de, this message translates to:
+  /// **'Einstellungen'**
+  String get streckeEinstellungen;
+
+  /// No description provided for @streckeMitteilungTitel.
+  ///
+  /// In de, this message translates to:
+  /// **'Strecke wird aufgezeichnet'**
+  String get streckeMitteilungTitel;
+
+  /// No description provided for @streckeMitteilungText.
+  ///
+  /// In de, this message translates to:
+  /// **'Für die Fotos deiner Kamera'**
+  String get streckeMitteilungText;
+
+  /// No description provided for @streckeAkku.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Aufzeichnung braucht Akku. Beende sie, wenn du nicht mehr fotografierst.'**
+  String get streckeAkku;
 }
 
 class _AppTexteDelegate extends LocalizationsDelegate<AppTexte> {

@@ -7343,7 +7343,7 @@ class AppTexteEn extends AppTexte {
 
   @override
   String get gpxErklaerung =>
-      'Choose a recording: a GPX file or your Google Maps Timeline (JSON from Takeout or exported on the phone). Photo Vault lays your photos\' capture times against the track and fills in the coordinates – only for photos that do not have one yet.';
+      'Choose a recording: a GPX file, your Google Maps Timeline (JSON from Takeout or exported on the phone) or a route recorded in the phone app. Photo Vault lays your photos\' capture times against the track and fills in the coordinates – only for photos that do not have one yet.';
 
   @override
   String gpxSpur(int punkte, String von, String bis) {
@@ -13794,4 +13794,11 @@ class AppTexteEn extends AppTexte {
   String sprachnotizFehler(String fehler) {
     return 'Voice note failed: $fehler';
   }
+
+  @override
+  String get gpxAusBibliothek => 'Choose a recorded track …';
+
+  @override
+  String get gpxKeineSpuren =>
+      'There is no track with timestamps in the library yet. Record one in the phone app under “Record route”, or read a GPX file.';
 }

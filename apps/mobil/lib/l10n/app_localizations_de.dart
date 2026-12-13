@@ -3746,4 +3746,87 @@ class AppTexteDe extends AppTexte {
   @override
   String get kontoLoeschenLetzterVerwalter =>
       'Das ist der letzte Verwalter dieses Servers. Lege zuerst ein anderes Verwalterkonto an.';
+
+  @override
+  String get streckeTitel => 'Strecke aufzeichnen';
+
+  @override
+  String get streckeErklaerung =>
+      'Für Fotos aus einer Kamera ohne GPS: Das Handy zeichnet deinen Weg auf, auch wenn es in der Tasche steckt. Gespeichert geht die Strecke als Spur an den Server. Am Rechner ordnet „Aus GPX oder Zeitachse verorten“ → „Aufgezeichnete Spur wählen“ die Kamerafotos danach über ihre Aufnahmezeit der Strecke zu.';
+
+  @override
+  String get streckeStarten => 'Aufzeichnung starten';
+
+  @override
+  String get streckeFortsetzen => 'Fortsetzen';
+
+  @override
+  String get streckeAnhalten => 'Anhalten';
+
+  @override
+  String get streckeSpeichern => 'Beenden und speichern';
+
+  @override
+  String get streckeVerwerfen => 'Verwerfen';
+
+  @override
+  String get streckeVerwerfenFrage => 'Aufzeichnung verwerfen?';
+
+  @override
+  String get streckeVerwerfenText =>
+      'Die aufgezeichneten Punkte gehen verloren.';
+
+  @override
+  String get streckeLaeuft => 'Aufzeichnung läuft';
+
+  @override
+  String get streckeAngehalten => 'Angehalten – die Punkte bleiben erhalten';
+
+  @override
+  String streckeStand(String km, int punkte, String dauer) {
+    return '$km km · $punkte Punkte · $dauer';
+  }
+
+  @override
+  String streckeFehler(String fehler) {
+    return 'Die Ortung ist ausgefallen: $fehler';
+  }
+
+  @override
+  String get streckeZuKurz =>
+      'Zu kurz zum Speichern – unter zwei Punkten gibt es keine Strecke.';
+
+  @override
+  String streckeGespeichert(String km) {
+    return 'Strecke gespeichert ($km km). Sie geht mit dem nächsten Abgleich an den Server.';
+  }
+
+  @override
+  String streckeName(String beginn) {
+    return 'Strecke vom $beginn';
+  }
+
+  @override
+  String get streckeKeineErlaubnis =>
+      'Ohne Zugriff auf den Standort kann die App keine Strecke aufzeichnen.';
+
+  @override
+  String get streckeErlaubnisAbgelehnt =>
+      'Der Zugriff auf den Standort ist abgelehnt. Erlaube ihn in den Einstellungen des Geräts.';
+
+  @override
+  String get streckeOrtungAus => 'Die Ortungsdienste des Geräts sind aus.';
+
+  @override
+  String get streckeEinstellungen => 'Einstellungen';
+
+  @override
+  String get streckeMitteilungTitel => 'Strecke wird aufgezeichnet';
+
+  @override
+  String get streckeMitteilungText => 'Für die Fotos deiner Kamera';
+
+  @override
+  String get streckeAkku =>
+      'Die Aufzeichnung braucht Akku. Beende sie, wenn du nicht mehr fotografierst.';
 }

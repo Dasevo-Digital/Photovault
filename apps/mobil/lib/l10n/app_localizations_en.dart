@@ -3733,4 +3733,87 @@ class AppTexteEn extends AppTexte {
   @override
   String get kontoLoeschenLetzterVerwalter =>
       'This is the last administrator of this server. Create another administrator account first.';
+
+  @override
+  String get streckeTitel => 'Record route';
+
+  @override
+  String get streckeErklaerung =>
+      'For photos from a camera without GPS: the phone records your route, even in your pocket. Once saved, the route goes to the server as a track. On the computer, “Locate from GPX or timeline” → “Choose a recorded track” then places the camera photos along the route by their capture time.';
+
+  @override
+  String get streckeStarten => 'Start recording';
+
+  @override
+  String get streckeFortsetzen => 'Resume';
+
+  @override
+  String get streckeAnhalten => 'Pause';
+
+  @override
+  String get streckeSpeichern => 'Finish and save';
+
+  @override
+  String get streckeVerwerfen => 'Discard';
+
+  @override
+  String get streckeVerwerfenFrage => 'Discard recording?';
+
+  @override
+  String get streckeVerwerfenText => 'The recorded points will be lost.';
+
+  @override
+  String get streckeLaeuft => 'Recording';
+
+  @override
+  String get streckeAngehalten => 'Paused – the points are kept';
+
+  @override
+  String streckeStand(String km, int punkte, String dauer) {
+    return '$km km · $punkte points · $dauer';
+  }
+
+  @override
+  String streckeFehler(String fehler) {
+    return 'Location stopped working: $fehler';
+  }
+
+  @override
+  String get streckeZuKurz =>
+      'Too short to save – a route needs at least two points.';
+
+  @override
+  String streckeGespeichert(String km) {
+    return 'Route saved ($km km). It goes to the server with the next sync.';
+  }
+
+  @override
+  String streckeName(String beginn) {
+    return 'Route from $beginn';
+  }
+
+  @override
+  String get streckeKeineErlaubnis =>
+      'Without access to your location the app cannot record a route.';
+
+  @override
+  String get streckeErlaubnisAbgelehnt =>
+      'Location access is denied. Allow it in the device settings.';
+
+  @override
+  String get streckeOrtungAus =>
+      'Location services are turned off on this device.';
+
+  @override
+  String get streckeEinstellungen => 'Settings';
+
+  @override
+  String get streckeMitteilungTitel => 'Recording route';
+
+  @override
+  String get streckeMitteilungText => 'For your camera photos';
+
+  @override
+  String get streckeAkku =>
+      'Recording uses battery. Finish it when you stop taking photos.';
 }
