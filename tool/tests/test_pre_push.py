@@ -1,3 +1,4 @@
+import os
 import subprocess
 import tempfile
 import unittest
@@ -45,6 +46,12 @@ DART_TEST = (
 class Fehlerauszug(unittest.TestCase):
     """#592: Der Hook zeigte bei einem Fehlschlag nur die letzten 60 Zeilen,
     und die Ausgaben der Sicherungstests verdrängten den Fehlerblock."""
+
+    def setUp(self):
+        # Der Hook ist ein Bash-Skript für Mac und Linux. Unter Windows fände
+        # der Aufruf von „bash“ die WSL-Hülle in System32 und liefe gar nicht.
+        if os.name == 'nt':
+            self.skipTest('Der Hook läuft nur auf Mac und Linux.')
 
     def test_hook_ist_gueltige_shell(self):
         subprocess.run(['bash', '-n', str(HOOK)], check=True)
