@@ -75,6 +75,12 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="3.86.0" date="2026-12-14">
+      <description>
+        <p>The automatic backup now shows which step it is on. Searching with an outside image reads HEIC, RAW, AVIF and JPEG XL; large Google Maps Timeline files load in the background with far less memory; suggestions in the info panel and the life story load only the data they need; scanned photos no longer count as photos from the day of an event.</p>
+        <p>On the server, a time capsule only accepts a day that has not yet come, and converted JPEG versions are cleaned up less often. Library format 105 and server format 17 are unchanged.</p>
+      </description>
+    </release>
     <release version="3.85.0" date="2026-12-13">
       <description>
         <p>New: folder names suggest albums, keywords and dates on import; life dates of people narrow face suggestions and photo dating; keyword and album suggestions from similar photos; locating photos from a Google Maps Timeline; choosing which faces to blur in a privacy export; holidays across the years in the review; nearby peaks and huts in the info panel; a photo calendar as PDF; photos and suggestions in a person's life story; voice notes transcribed onto a photo; searching with an outside image; and "then and now" photos from the same place.</p>
