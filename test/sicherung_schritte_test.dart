@@ -76,7 +76,11 @@ void main() {
     final gespeichert = verlauf
         .where((v) => v.schritt == Sicherungsschritt.speichern)
         .toList();
-    expect(gespeichert.map((v) => v.currentFile), ['strand.jpg', 'berg.jpg']);
+    // Die Reihenfolge folgt der Datenbank und ist nicht festgelegt.
+    expect(
+      gespeichert.map((v) => v.currentFile),
+      unorderedEquals(['strand.jpg', 'berg.jpg']),
+    );
     expect(gespeichert.map((v) => v.dateiBytes), [4, 4]);
     // Das Ergebnis bleibt die letzte Meldung – darauf bauen Koordinator,
     // Server und Fortschrittsfenster.
