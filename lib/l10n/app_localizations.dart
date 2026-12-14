@@ -17872,6 +17872,48 @@ abstract class AppTexte {
   /// **'{gesichert} von {gesamt} gesichert, {offen} ausstehend'**
   String backupLaufMenge(String gesichert, String gesamt, String offen);
 
+  /// No description provided for @backupLaufTitel.
+  ///
+  /// In de, this message translates to:
+  /// **'Läuft gerade'**
+  String get backupLaufTitel;
+
+  /// No description provided for @backupSchrittDatenbank.
+  ///
+  /// In de, this message translates to:
+  /// **'Sichert die Datenbank und die Variantendateien …'**
+  String get backupSchrittDatenbank;
+
+  /// No description provided for @backupSchrittAbgleichen.
+  ///
+  /// In de, this message translates to:
+  /// **'Prüft, was schon im Zielordner liegt …'**
+  String get backupSchrittAbgleichen;
+
+  /// No description provided for @backupSchrittHolen.
+  ///
+  /// In de, this message translates to:
+  /// **'Holt {datei} vom Server ({groesse}) …'**
+  String backupSchrittHolen(String datei, String groesse);
+
+  /// No description provided for @backupSchrittSpeichern.
+  ///
+  /// In de, this message translates to:
+  /// **'Verschlüsselt und speichert {datei} ({groesse}) …'**
+  String backupSchrittSpeichern(String datei, String groesse);
+
+  /// No description provided for @backupSchrittDateiliste.
+  ///
+  /// In de, this message translates to:
+  /// **'Schreibt den Stand und die verschlüsselte Dateiliste …'**
+  String get backupSchrittDateiliste;
+
+  /// No description provided for @backupSchrittProbe.
+  ///
+  /// In de, this message translates to:
+  /// **'Prüft an einer Stichprobe, ob sich die Sicherung wiederherstellen lässt …'**
+  String get backupSchrittProbe;
+
   /// No description provided for @einstSpeicherortInBibliothek.
   ///
   /// In de, this message translates to:

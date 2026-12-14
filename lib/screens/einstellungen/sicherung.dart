@@ -3,6 +3,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 
@@ -398,6 +399,14 @@ class AutomatischeSicherungGruppe extends StatelessWidget {
                         : datumZeitText(context, lastRun),
                   ),
                 ),
+                // Was der Lauf gerade tut, auch der nach Zeitplan (#615).
+                BackupLaufAnzeige(
+                  lauf: stand.library.laufendeSicherung,
+                  // Danach stimmen „Letzter Lauf“ und der Stand nicht mehr.
+                  beendet: () {
+                    if (stand.aktiv) stand.reloadBackupSettings();
+                  },
+                ),
                 // Wie viel gesichert ist und wie viel aussteht (#303).
                 if (destination != null)
                   BackupStandAnzeige(
@@ -437,13 +446,18 @@ class AutomatischeSicherungGruppe extends StatelessWidget {
                   padding: const EdgeInsets.all(AppSpacing.md),
                   child: SizedBox(
                     width: double.infinity,
-                    child: FilledButton.icon(
-                      onPressed: destination == null
-                          ? null
-                          : () => _runAutoBackupNow(stand),
-                      icon: const Icon(Icons.sync),
-                      label: Text(
-                        AppTexte.of(context).einstJetztSynchronisieren,
+                    // Gesperrt, solange ein Lauf geht: Ein zweiter scheiterte
+                    // ohnehin an „läuft bereits“.
+                    child: ValueListenableBuilder<BackupProgress?>(
+                      valueListenable: stand.library.laufendeSicherung,
+                      builder: (context, lauf, _) => FilledButton.icon(
+                        onPressed: destination == null || lauf != null
+                            ? null
+                            : () => _runAutoBackupNow(stand),
+                        icon: const Icon(Icons.sync),
+                        label: Text(
+                          AppTexte.of(context).einstJetztSynchronisieren,
+                        ),
                       ),
                     ),
                   ),
@@ -513,6 +527,7 @@ String backupZeile(AppTexte t, BackupProgress p) {
       groessentext(p.grenzeOffenBytes ?? 0),
     );
   }
+  if (p.schritt case final schritt?) return _schrittZeilen(t, p, schritt);
   final zeile =
       '${p.done} / ${p.total}'
       '${p.currentFile != null ? ' — ${p.currentFile}' : ''}';
@@ -520,6 +535,132 @@ String backupZeile(AppTexte t, BackupProgress p) {
   if (gesichert == null || gesamt == null) return zeile;
   // Wie viel schon im Ziel liegt und wie viel aussteht (#303).
   return '$zeile\n${t.backupLaufMenge(groessentext(gesichert), groessentext(gesamt), groessentext(gesamt - gesichert))}';
+}
+
+/// Was das automatische Backup gerade tut, darunter Zählerstand und
+/// Menge (#615).
+String _schrittZeilen(AppTexte t, BackupProgress p, Sicherungsschritt schritt) {
+  final datei = p.currentFile ?? '';
+  final groesse = groessentext(p.dateiBytes ?? 0);
+  final was = switch (schritt) {
+    Sicherungsschritt.datenbank => t.backupSchrittDatenbank,
+    Sicherungsschritt.abgleichen => t.backupSchrittAbgleichen,
+    Sicherungsschritt.holen => t.backupSchrittHolen(datei, groesse),
+    Sicherungsschritt.speichern => t.backupSchrittSpeichern(datei, groesse),
+    Sicherungsschritt.dateiliste => t.backupSchrittDateiliste,
+    Sicherungsschritt.probe => t.backupSchrittProbe,
+  };
+  if (p.total == 0) return was;
+  // Beim Abgleich die Datei, die gerade geprüft wurde; beim Holen und
+  // Speichern steht sie schon in der ersten Zeile.
+  final zaehler =
+      '${p.done} / ${p.total}'
+      '${schritt == Sicherungsschritt.abgleichen && p.currentFile != null ? ' — ${p.currentFile}' : ''}';
+  final gesichert = p.gesichertBytes, gesamt = p.gesamtBytes;
+  return [
+    was,
+    zaehler,
+    if (gesichert != null && gesamt != null)
+      t.backupLaufMenge(
+        groessentext(gesichert),
+        groessentext(gesamt),
+        groessentext(gesamt - gesichert),
+      ),
+  ].join('\n');
+}
+
+/// Der laufende automatische Backup-Lauf, wie [backupZeile] ihn beschreibt,
+/// mit Balken (#615). Unsichtbar, solange keiner läuft. Vorher lief der
+/// Lauf nach Zeitplan ganz ohne Anzeige: Man sah nur, wie viel aussteht.
+class BackupLaufAnzeige extends StatefulWidget {
+  const BackupLaufAnzeige({
+    super.key,
+    required this.lauf,
+    required this.beendet,
+  });
+
+  final ValueListenable<BackupProgress?> lauf;
+
+  /// Wenn ein Lauf zu Ende ging.
+  final VoidCallback beendet;
+
+  @override
+  State<BackupLaufAnzeige> createState() => _BackupLaufAnzeigeState();
+}
+
+class _BackupLaufAnzeigeState extends State<BackupLaufAnzeige> {
+  late BackupProgress? _lauf = widget.lauf.value;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.lauf.addListener(_neu);
+  }
+
+  @override
+  void didUpdateWidget(BackupLaufAnzeige alt) {
+    super.didUpdateWidget(alt);
+    if (!identical(alt.lauf, widget.lauf)) {
+      alt.lauf.removeListener(_neu);
+      widget.lauf.addListener(_neu);
+      _lauf = widget.lauf.value;
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.lauf.removeListener(_neu);
+    super.dispose();
+  }
+
+  void _neu() {
+    final neu = widget.lauf.value;
+    final ende = _lauf != null && neu == null;
+    setState(() => _lauf = neu);
+    if (ende) widget.beendet();
+  }
+
+  /// Nach Bytes wie der Stand darunter; während Datenbank, Dateiliste und
+  /// Probe ohne Mass, denn die zählen keine Dateien.
+  static double? _anteil(BackupProgress p) => switch (p.schritt) {
+    Sicherungsschritt.datenbank ||
+    Sicherungsschritt.dateiliste ||
+    Sicherungsschritt.probe ||
+    null => null,
+    _ when (p.gesamtBytes ?? 0) > 0 => (p.gesichertBytes ?? 0) / p.gesamtBytes!,
+    _ when p.total > 0 => p.done / p.total,
+    _ => null,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final p = _lauf;
+    if (p == null) return const SizedBox.shrink();
+    final t = AppTexte.of(context);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Divider(height: 1),
+        ListTile(
+          leading: const SizedBox.square(
+            dimension: 24,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+          title: Text(t.backupLaufTitel),
+          subtitle: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(backupZeile(t, p)),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: LinearProgressIndicator(value: _anteil(p)),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 String _backupPruefZeile(AppTexte t, BackupPrueffortschritt p) {
@@ -849,7 +990,10 @@ Future<void> _runAutoBackupNow(Einstellungsstand stand) async {
   final verlauf = stand.library
       .runAutoBackupNow(destination)
       .map(
-        (p) => p.total == 0 && p.wiederherstellungsprobe == null
+        (p) =>
+            p.total == 0 &&
+                p.wiederherstellungsprobe == null &&
+                (p.schritt == null || p.schritt == Sicherungsschritt.abgleichen)
             ? keineNeuen
             : backupZeile(t, p),
       )

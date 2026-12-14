@@ -11889,6 +11889,35 @@ class AppTexteDe extends AppTexte {
   }
 
   @override
+  String get backupLaufTitel => 'Läuft gerade';
+
+  @override
+  String get backupSchrittDatenbank =>
+      'Sichert die Datenbank und die Variantendateien …';
+
+  @override
+  String get backupSchrittAbgleichen =>
+      'Prüft, was schon im Zielordner liegt …';
+
+  @override
+  String backupSchrittHolen(String datei, String groesse) {
+    return 'Holt $datei vom Server ($groesse) …';
+  }
+
+  @override
+  String backupSchrittSpeichern(String datei, String groesse) {
+    return 'Verschlüsselt und speichert $datei ($groesse) …';
+  }
+
+  @override
+  String get backupSchrittDateiliste =>
+      'Schreibt den Stand und die verschlüsselte Dateiliste …';
+
+  @override
+  String get backupSchrittProbe =>
+      'Prüft an einer Stichprobe, ob sich die Sicherung wiederherstellen lässt …';
+
+  @override
   String get einstSpeicherortInBibliothek =>
       'Dieser Ordner liegt in der Bibliothek selbst. Wähle einen Ordner ausserhalb.';
 

@@ -16,6 +16,7 @@ class BackupKoordinator {
     required this.istVerbunden,
     required this.meldeWarnung,
     required this.meldeProbe,
+    this.meldeLauf,
     Future<String> Function(String)? oeffneZiel,
     DateTime Function()? jetzt,
   }) : oeffneZiel = oeffneZiel ?? Sicherungsziel.oeffne,
@@ -26,6 +27,11 @@ class BackupKoordinator {
   bool get verbunden => istVerbunden();
   final void Function(Backupwarnung?) meldeWarnung;
   final void Function(BackupProbeErgebnis) meldeProbe;
+
+  /// Jede Meldung des laufenden automatischen Backups, am Ende `null`
+  /// (#615) – auch für den Lauf nach Zeitplan, der sonst ganz ohne Anzeige
+  /// lief.
+  final void Function(BackupProgress?)? meldeLauf;
   final Future<String> Function(String) oeffneZiel;
   final DateTime Function() _jetzt;
   void sperre() => _backupKey = null;
@@ -163,6 +169,7 @@ class BackupKoordinator {
           maxBytesPerRun: await _backupGrenzeBytes(),
           markieren: !verbunden,
         )) {
+          meldeLauf?.call(f);
           if (f.wiederherstellungsprobe case final probe?) {
             meldeProbe(probe);
             // Übersprungen heisst: nichts geprüft, nichts gescheitert. Die
@@ -196,6 +203,7 @@ class BackupKoordinator {
       meldeWarnung(null);
     } finally {
       _autoBackupRunning = false;
+      meldeLauf?.call(null);
     }
   }
 
@@ -214,6 +222,7 @@ class BackupKoordinator {
       await _wennFaellig();
     } finally {
       _autoBackupRunning = false;
+      meldeLauf?.call(null);
     }
   }
 
@@ -255,6 +264,7 @@ class BackupKoordinator {
         // Verbunden: siehe [runManualBackup].
         markieren: !verbunden,
       )) {
+        meldeLauf?.call(f);
         ausfaelle = f.fehlgeschlagen ?? ausfaelle;
         zusatzAusfaelle = f.zusatzdateienOffen ?? zusatzAusfaelle;
         if (f.wiederherstellungsprobe case final probe?) {

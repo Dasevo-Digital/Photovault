@@ -67,6 +67,16 @@ class BackupProgress {
   final BackupProbeErgebnis? wiederherstellungsprobe;
   final RestoreErgebnis? wiederherstellung;
 
+  /// Was das automatische Backup gerade tut (#615) – sonst null. Die
+  /// Zähler allein sagten nur, wie viel aussteht: Während Datenbank,
+  /// Dateiliste oder Probe liefen, stand die Anzeige still, und bei einem
+  /// grossen Video sah man die vorige Datei.
+  final Sicherungsschritt? schritt;
+
+  /// Grösse der Datei in [currentFile], solange sie geholt oder
+  /// geschrieben wird.
+  final int? dateiBytes;
+
   BackupProgress(
     this.done,
     this.total, {
@@ -82,7 +92,31 @@ class BackupProgress {
     this.ausschnitteNeu = false,
     this.wiederherstellungsprobe,
     this.wiederherstellung,
+    this.schritt,
+    this.dateiBytes,
   });
+}
+
+/// Die Schritte des automatischen Backups, in ihrer Reihenfolge (#615).
+enum Sicherungsschritt {
+  /// Schnappschuss der Datenbank und die Variantendateien verschlüsselt
+  /// ablegen.
+  datenbank,
+
+  /// Je Original nachsehen, ob es heil im Ziel liegt.
+  abgleichen,
+
+  /// Ein Original für die Sicherung vom Server holen (verbundener Rechner).
+  holen,
+
+  /// Ein Original verschlüsseln und ins Ziel schreiben.
+  speichern,
+
+  /// Stand und verschlüsselte Dateiliste schreiben.
+  dateiliste,
+
+  /// Die Wiederherstellungsprobe: eine Stichprobe entschlüsseln und prüfen.
+  probe,
 }
 
 /// Wie viel des automatischen Backups im Ziel liegt und wie viel noch

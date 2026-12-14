@@ -1027,6 +1027,7 @@ class LibraryState extends ChangeNotifier {
   Future<void> _raeumeFehlgeschlagenenStartAuf() async {
     _autoBackupTimer?.cancel();
     backupwarnung.value = null;
+    laufendeSicherung.value = null;
     _trashPurgeTimer?.cancel();
     _ordnerTimer?.cancel();
     _referenzAbgleich?.beende();
@@ -5304,6 +5305,11 @@ class LibraryState extends ChangeNotifier {
       istVerbunden: () => verbunden,
       meldeWarnung: (warnung) => backupwarnung.value = warnung,
       meldeProbe: (probe) => wiederherstellungsprobe.value = probe,
+      // Ein Lauf, der das Schliessen überdauert, meldet sich noch – dann
+      // ins Leere statt an einen entsorgten Notifier.
+      meldeLauf: (lauf) {
+        if (!_laufanzeigeEntsorgt) laufendeSicherung.value = lauf;
+      },
     );
   }
 
@@ -5385,6 +5391,11 @@ class LibraryState extends ChangeNotifier {
   /// (#207) – für die Meldung in der Oberfläche; `null`, solange es läuft
   /// oder nicht fällig ist.
   final backupwarnung = ValueNotifier<Backupwarnung?>(null);
+
+  /// Was das automatische Backup gerade tut – auch der Lauf nach Zeitplan
+  /// (#615); `null`, solange keins läuft.
+  final laufendeSicherung = ValueNotifier<BackupProgress?>(null);
+  var _laufanzeigeEntsorgt = false;
 
   /// Einmal je Start: Wie viele Fotos warten, und ob es Zeit für eine
   /// Erinnerung ist (#350).
@@ -5510,6 +5521,8 @@ class LibraryState extends ChangeNotifier {
   void dispose() {
     _autoBackupTimer?.cancel();
     backupwarnung.dispose();
+    _laufanzeigeEntsorgt = true;
+    laufendeSicherung.dispose();
     wiederherstellungsprobe.dispose();
     _trashPurgeTimer?.cancel();
     _ordnerTimer?.cancel();

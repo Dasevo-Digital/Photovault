@@ -7793,6 +7793,33 @@
       }
     }
   },
+  "backupLaufTitel": "Läuft gerade",
+  "backupSchrittDatenbank": "Sichert die Datenbank und die Variantendateien …",
+  "backupSchrittAbgleichen": "Prüft, was schon im Zielordner liegt …",
+  "backupSchrittHolen": "Holt {datei} vom Server ({groesse}) …",
+  "@backupSchrittHolen": {
+    "placeholders": {
+      "datei": {
+        "type": "String"
+      },
+      "groesse": {
+        "type": "String"
+      }
+    }
+  },
+  "backupSchrittSpeichern": "Verschlüsselt und speichert {datei} ({groesse}) …",
+  "@backupSchrittSpeichern": {
+    "placeholders": {
+      "datei": {
+        "type": "String"
+      },
+      "groesse": {
+        "type": "String"
+      }
+    }
+  },
+  "backupSchrittDateiliste": "Schreibt den Stand und die verschlüsselte Dateiliste …",
+  "backupSchrittProbe": "Prüft an einer Stichprobe, ob sich die Sicherung wiederherstellen lässt …",
   "einstSpeicherortInBibliothek": "Dieser Ordner liegt in der Bibliothek selbst. Wähle einen Ordner ausserhalb.",
   "einstSpeicherortBelegt": "In diesem Ordner liegt schon eine Bibliothek. Wähle einen leeren Ordner.",
   "viewerImPapierkorb": "In den Papierkorb gelegt.",

@@ -1000,6 +1000,9 @@ class BackupService {
     final originalsOut = Directory(p.join(backupRoot.path, 'originals'));
     await originalsOut.create(recursive: true);
 
+    // Je Schritt eine Meldung (#615): Der Schnappschuss einer grossen
+    // Bibliothek dauert, und ohne sie stand die Anzeige so lange still.
+    yield BackupProgress(0, 0, schritt: Sicherungsschritt.datenbank);
     final snapshot = await _writeEncryptedDatabaseSnapshot(
       backupRoot,
       encryptionKey,
@@ -1041,6 +1044,7 @@ class BackupService {
       pending.length,
       gesichertBytes: 0,
       gesamtBytes: gesamtBytes,
+      schritt: Sicherungsschritt.abgleichen,
     );
 
     try {
@@ -1063,6 +1067,17 @@ class BackupService {
           // Wie in [performBackup]: erst fragen, dann (verbunden) holen –
           // und was eigens dafür kam, danach wieder weg.
           if (!schonDa) geholt = await _wirdGeholt(asset);
+          if (geholt != null) {
+            yield BackupProgress(
+              done,
+              pending.length,
+              currentFile: asset.originalFileName,
+              dateiBytes: asset.fileSizeBytes,
+              gesichertBytes: gesichertBytes,
+              gesamtBytes: gesamtBytes,
+              schritt: Sicherungsschritt.holen,
+            );
+          }
           final source = schonDa
               ? null
               : await _paths.bereit(asset.relativePath);
@@ -1083,6 +1098,15 @@ class BackupService {
             );
           }
           if (source != null) {
+            yield BackupProgress(
+              done,
+              pending.length,
+              currentFile: asset.originalFileName,
+              dateiBytes: asset.fileSizeBytes,
+              gesichertBytes: gesichertBytes,
+              gesamtBytes: gesamtBytes,
+              schritt: Sicherungsschritt.speichern,
+            );
             await target.parent.create(recursive: true);
             await _ueberZwischendatei(
               zwischenlager: staging,
@@ -1125,6 +1149,7 @@ class BackupService {
           currentFile: asset.originalFileName,
           gesichertBytes: gesichertBytes,
           gesamtBytes: gesamtBytes,
+          schritt: Sicherungsschritt.abgleichen,
         );
       }
     } finally {
@@ -1144,6 +1169,13 @@ class BackupService {
       }
     }
 
+    yield BackupProgress(
+      done,
+      pending.length,
+      gesichertBytes: gesichertBytes,
+      gesamtBytes: gesamtBytes,
+      schritt: Sicherungsschritt.dateiliste,
+    );
     final offen = abgebrochenWegenLimit
         ? await _fehlenImZiel(
             pending.skip(done),
@@ -1182,6 +1214,13 @@ class BackupService {
     );
 
     if (!abgebrochenWegenLimit && fehlgeschlagen == 0 && zusatz.offen == 0) {
+      yield BackupProgress(
+        done,
+        pending.length,
+        gesichertBytes: gesichertBytes,
+        gesamtBytes: gesamtBytes,
+        schritt: Sicherungsschritt.probe,
+      );
       final probe = await pruefeWiederherstellung(
         backupRoot.path,
         schluessel: encryptionKey,
