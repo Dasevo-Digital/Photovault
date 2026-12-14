@@ -3829,4 +3829,12 @@ class AppTexteDe extends AppTexte {
   @override
   String get streckeAkku =>
       'Die Aufzeichnung braucht Akku. Beende sie, wenn du nicht mehr fotografierst.';
+
+  @override
+  String get streckeNichtGespeichert =>
+      'Die Strecke ließ sich nicht speichern. Sie bleibt angehalten hier liegen – versuch es noch einmal.';
+
+  @override
+  String get streckeDateiUnvollstaendig =>
+      'Die Strecke ließ sich nicht vollständig auf dem Handy ablegen (Speicher voll?). Wird die App jetzt beendet, fehlt ein Teil davon – speichere sie bald.';
 }

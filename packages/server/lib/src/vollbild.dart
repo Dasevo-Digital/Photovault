@@ -77,6 +77,9 @@ class Vollbilder {
   /// (#265); ändert sich die Quelle, wird es wieder versucht.
   final _gescheitert = <String, DateTime>{};
 
+  /// Bytes je Ordner, die seit dem letzten Aufräumen dazukamen.
+  final _seitBegrenzung = <String, int>{};
+
   /// Wo die Fassung von [id] aus [quelle] liegt (oder liegen wird). Der
   /// Pfad der Quelle steckt im Namen: Wird ein Foto später restauriert,
   /// gilt die alte Fassung nicht mehr.
@@ -141,7 +144,18 @@ class Vollbilder {
     final teil = File('${datei.path}.teil');
     await teil.writeAsBytes(bytes, flush: true);
     await teil.rename(datei.path);
-    await begrenzeZwischenspeicher(speicher, grenze, behalten: datei);
+    // Nicht nach jeder Fassung den ganzen Ordner auflisten (#618): Bei
+    // tausenden Kacheln kostete jede neue tausende `stat`, während die
+    // Reihe der Wandlungen wartete. Aufgeräumt wird beim ersten Mal und
+    // sobald seither ein Fünfzigstel der Grenze dazukam – wie bei den
+    // Fassungen ohne Ort.
+    final seit = (_seitBegrenzung[speicher.path] ?? 0) + bytes.length;
+    if (seit >= grenze ~/ 50 || !_seitBegrenzung.containsKey(speicher.path)) {
+      _seitBegrenzung[speicher.path] = 0;
+      await begrenzeZwischenspeicher(speicher, grenze, behalten: datei);
+    } else {
+      _seitBegrenzung[speicher.path] = seit;
+    }
     return datei;
   }
 }

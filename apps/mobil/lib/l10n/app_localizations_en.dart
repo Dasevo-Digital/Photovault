@@ -3816,4 +3816,12 @@ class AppTexteEn extends AppTexte {
   @override
   String get streckeAkku =>
       'Recording uses battery. Finish it when you stop taking photos.';
+
+  @override
+  String get streckeNichtGespeichert =>
+      'The route could not be saved. It stays here, paused – please try again.';
+
+  @override
+  String get streckeDateiUnvollstaendig =>
+      'The route could not be stored completely on the phone (storage full?). If the app is closed now, part of it will be missing – save it soon.';
 }

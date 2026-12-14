@@ -3304,16 +3304,19 @@ class _Api {
     final q = festeAngaben
         ? const <String, String>{}
         : anfrage.url.queryParameters;
-    final kante = int.tryParse(q['kante'] ?? '0');
-    final qualitaet = int.tryParse(q['qualitaet'] ?? '90');
-    if (kante == null ||
-        kante < 0 ||
-        kante > 65536 ||
-        qualitaet == null ||
-        qualitaet < 1 ||
-        qualitaet > 100) {
+    final gewuenscht = int.tryParse(q['kante'] ?? '0');
+    final gewuenschteQualitaet = int.tryParse(q['qualitaet'] ?? '90');
+    if (gewuenscht == null ||
+        gewuenscht < 0 ||
+        gewuenscht > 65536 ||
+        gewuenschteQualitaet == null ||
+        gewuenschteQualitaet < 1 ||
+        gewuenschteQualitaet > 100) {
       return _json({'fehler': 'kante oder qualitaet'}, status: 400);
     }
+    // Auf feste Stufen: Jede andere Zahl wäre eine eigene Wandlung (#618).
+    final kante = JpegFassungen.kantenstufe(gewuenscht);
+    final qualitaet = JpegFassungen.qualitaetsstufe(gewuenschteQualitaet);
     final datei = b.pfade.absolute(JpegFassungen.quelle(a));
     if (!p.isWithin(b.pfade.root.path, datei.path) || !await datei.exists()) {
       return Response.notFound(null);

@@ -34,6 +34,7 @@ import 'kachelnetz.dart';
 import 'offline_alben.dart';
 import 'partnerfotos.dart';
 import 'seiten/als_jpeg.dart' show raeumeJpegKopienAuf;
+import 'seiten/strecke.dart' show verwirfStrecke;
 import 'sicherung/dienst.dart';
 import 'sicherung/gedaechtnis.dart';
 import 'sicherung/photo_manager_rolle.dart';
@@ -1002,6 +1003,14 @@ class Sitzung extends ChangeNotifier {
   /// Sicherung schon erledigt hat und wie sie eingestellt ist, bleibt für
   /// die nächste Anmeldung bei demselben Konto (#431).
   Future<void> abmelden() async {
+    // Zuerst die Strecke (#619): Das Handy hört sofort auf zu orten, und
+    // die Aufzeichnung schreibt nicht mehr in die Kopie, die gleich
+    // gelöscht wird.
+    try {
+      await verwirfStrecke();
+    } on Object catch (f) {
+      debugPrint('Strecke beim Abmelden: $f');
+    }
     final a = abgleich;
     if (a != null) {
       try {

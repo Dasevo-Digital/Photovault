@@ -20547,6 +20547,12 @@ abstract class AppTexte {
   /// **'Ohne Bildsuche lässt sich nur prüfen, ob genau diese Datei schon da ist.'**
   String get fremdesBildOhneBildsuche;
 
+  /// No description provided for @fremdesBildNurPruefsumme.
+  ///
+  /// In de, this message translates to:
+  /// **'Das Bild ließ sich nicht lesen. Geprüft wurde nur, ob genau diese Datei schon da ist.'**
+  String get fremdesBildNurPruefsumme;
+
   /// No description provided for @fremdesBildGleichKopf.
   ///
   /// In de, this message translates to:
@@ -20870,6 +20876,12 @@ abstract class AppTexte {
   /// In de, this message translates to:
   /// **'Sprachnotiz angehängt – sie ist jetzt durchsuchbar.'**
   String get sprachnotizFertig;
+
+  /// No description provided for @sprachnotizGekuerzt.
+  ///
+  /// In de, this message translates to:
+  /// **'Sprachnotiz angehängt. Abgeschrieben sind nur die ersten {minuten} Minuten der Aufnahme.'**
+  String sprachnotizGekuerzt(int minuten);
 
   /// No description provided for @sprachnotizFehler.
   ///

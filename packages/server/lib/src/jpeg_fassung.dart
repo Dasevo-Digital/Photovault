@@ -40,6 +40,39 @@ abstract final class JpegFassungen {
   static String quelle(AssetData a) =>
       a.restoredRelativePath ?? a.developedRelativePath ?? a.relativePath;
 
+  /// Die Kantenlängen, die abgelegt werden (#618). Sonst wäre jede
+  /// beliebige Zahl eine eigene Wandlung und ein eigener Eintrag im
+  /// Zwischenspeicher. Alle Apps fragen nur diese: die Handy-Kacheln 800,
+  /// 1200 und 1600, die Downloads 1024, 2048 und 4096 (oder 0 für die
+  /// volle Grösse).
+  static const kantenstufen = [
+    256,
+    512,
+    800,
+    1024,
+    1200,
+    1600,
+    2048,
+    2560,
+    3200,
+    4096,
+    6144,
+    8192,
+  ];
+
+  /// [kante] auf die grösste Stufe aus [kantenstufen], die nicht darüber
+  /// liegt – die Kante ist ein Höchstmass („lange Kante höchstens …“).
+  /// 0 (volle Auflösung) und was unter der kleinsten Stufe liegt, bleiben,
+  /// wie sie sind.
+  static int kantenstufe(int kante) {
+    if (kante < kantenstufen.first) return kante;
+    return kantenstufen.lastWhere((k) => k <= kante);
+  }
+
+  /// Die Qualität auf das nächste Vielfache von 5 aufgerundet (#618).
+  static int qualitaetsstufe(int qualitaet) =>
+      ((qualitaet + 4) ~/ 5 * 5).clamp(5, 100);
+
   /// Der Teil des Namens vor dem Stand der Quelle (siehe [Vollbilder.ziel]).
   static String schluessel(String id, int kante, int qualitaet) =>
       '$id-k$kante-q$qualitaet';

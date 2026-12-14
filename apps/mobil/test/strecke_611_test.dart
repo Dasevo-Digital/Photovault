@@ -52,8 +52,13 @@ void main() {
   });
   tearDown(() => ordner.deleteSync(recursive: true));
 
-  Streckenaufzeichnung neu(Standortquelle q) =>
-      Streckenaufzeichnung(datei: () async => datei, quelle: q);
+  // Die Uhr steht beim Start der Punkte: Ältere als der Start nähme die
+  // Aufzeichnung nicht (#619).
+  Streckenaufzeichnung neu(Standortquelle q) => Streckenaufzeichnung(
+    datei: () async => datei,
+    quelle: q,
+    jetzt: () => _t0,
+  );
 
   test('ungenaue, rückwärts laufende und stehende Punkte fallen weg', () async {
     final a = neu(_Quelle());
@@ -99,14 +104,18 @@ void main() {
   });
 
   test('beenden gibt die Spur als Befehl und leert die Datei', () async {
+    final db = testkopie();
+    addTearDown(db.close);
     final a = neu(_Quelle());
     await a.nimm(_p(0, 0, hoehe: 500));
     await a.nimm(_p(400, 200, hoehe: 520));
     await a.nimm(_p(800, 400, hoehe: 540));
+    // Und der Server legt sie wie jede andere Spur an.
     final spur = await a.beende(
       id: 's1',
       name: 'Strecke vom 4. Juli',
       jetzt: DateTime.utc(2026, 7, 4, 18),
+      speichere: db.fuehreAus,
     );
     expect(spur, isNotNull);
     expect(spur!.id, 's1');
@@ -118,10 +127,6 @@ void main() {
     expect(datei.existsSync(), isFalse);
     expect(a.punkte, isEmpty);
 
-    // Und der Server legt sie wie jede andere Spur an.
-    final db = testkopie();
-    addTearDown(db.close);
-    await db.fuehreAus(spur);
     final s = (await db.alleSpuren()).single;
     expect(s.von!.isAtSameMomentAs(_t0), isTrue);
     expect(s.punktzahl, 3);
@@ -130,7 +135,17 @@ void main() {
   test('unter zwei Punkten gibt es keine Spur', () async {
     final a = neu(_Quelle());
     await a.nimm(_p(0, 0));
-    expect(await a.beende(id: 'x', name: 'x', jetzt: _t0), isNull);
+    var gespeichert = false;
+    expect(
+      await a.beende(
+        id: 'x',
+        name: 'x',
+        jetzt: _t0,
+        speichere: (_) async => gespeichert = true,
+      ),
+      isNull,
+    );
+    expect(gespeichert, isFalse);
     expect(datei.existsSync(), isFalse);
   });
 
@@ -181,8 +196,12 @@ void main() {
     // Datei und Datenbank arbeiten echt; dazwischen muss die Testuhr
     // die Fortsetzungen weiterreichen.
     // Jeder Schritt der Datei (anlegen, schreiben, löschen) braucht eine
-    // Runde.
-    for (var i = 0; i < 60 && befehle.isEmpty; i++) {
+    // Runde. Die Datei geht erst nach dem Befehl (#619): bis zur Meldung.
+    for (
+      var i = 0;
+      i < 60 && find.textContaining('Strecke gespeichert').evaluate().isEmpty;
+      i++
+    ) {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 5)),
       );

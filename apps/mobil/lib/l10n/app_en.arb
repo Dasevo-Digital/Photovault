@@ -1225,5 +1225,7 @@
   "streckeEinstellungen": "Settings",
   "streckeMitteilungTitel": "Recording route",
   "streckeMitteilungText": "For your camera photos",
-  "streckeAkku": "Recording uses battery. Finish it when you stop taking photos."
+  "streckeAkku": "Recording uses battery. Finish it when you stop taking photos.",
+  "streckeNichtGespeichert": "The route could not be saved. It stays here, paused – please try again.",
+  "streckeDateiUnvollstaendig": "The route could not be stored completely on the phone (storage full?). If the app is closed now, part of it will be missing – save it soon."
 }

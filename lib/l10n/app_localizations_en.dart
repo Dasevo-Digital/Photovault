@@ -13600,6 +13600,10 @@ class AppTexteEn extends AppTexte {
       'Without image search only an identical file can be found.';
 
   @override
+  String get fremdesBildNurPruefsumme =>
+      'The image could not be read. Only an identical file could be checked.';
+
+  @override
   String get fremdesBildGleichKopf => 'The same file';
 
   @override
@@ -13818,6 +13822,11 @@ class AppTexteEn extends AppTexte {
 
   @override
   String get sprachnotizFertig => 'Voice note attached – it is now searchable.';
+
+  @override
+  String sprachnotizGekuerzt(int minuten) {
+    return 'Voice note attached. Only the first $minuten minutes of the recording were transcribed.';
+  }
 
   @override
   String sprachnotizFehler(String fehler) {

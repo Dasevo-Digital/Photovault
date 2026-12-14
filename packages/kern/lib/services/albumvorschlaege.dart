@@ -20,6 +20,7 @@ library;
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import '../berechne.dart';
 import '../db/database.dart';
 
 /// Wie viele Fotos des Albums höchstens verglichen werden – gleichmässig
@@ -120,10 +121,16 @@ albumvorschlaegeFuer(AppDatabase db, String albumId) async {
   final drin = {for (final a in imAlbum) a.id};
   final albumVektoren = [for (final a in imAlbum) ?vektoren[a.id]];
   if (albumVektoren.isEmpty) return const [];
-  final aehnlich = naechsteImAlbum(albumVektoren, {
-    for (final e in vektoren.entries)
-      if (!drin.contains(e.key)) e.key: e.value,
-  });
+  // 60 Albumfotos gegen die ganze Bibliothek sind bei 50 000 Fotos über
+  // eine Milliarde Multiplikationen – im eigenen Isolat, sonst steht die
+  // App sekundenlang (#617).
+  final aehnlich = await berechne(_naechsteImAlbum, (
+    album: albumVektoren,
+    kandidaten: {
+      for (final e in vektoren.entries)
+        if (!drin.contains(e.key)) e.key: e.value,
+    },
+  ));
   if (aehnlich.isEmpty) return const [];
 
   // Nur für die, die nach dem Bild in Frage kommen, die Zeilen und
@@ -163,6 +170,10 @@ albumvorschlaegeFuer(AppDatabase db, String albumId) async {
   );
   return [for (final v in gewaehlt) (asset: zeilen[v.id]!, vorschlag: v)];
 }
+
+Map<String, double> _naechsteImAlbum(
+  ({List<Float32List> album, Map<String, Float32List> kandidaten}) e,
+) => naechsteImAlbum(e.album, e.kandidaten);
 
 /// Das Skalarprodukt – bei normierten Vektoren (so liefert sie CLIP) die
 /// Kosinusähnlichkeit.

@@ -13684,6 +13684,10 @@ class AppTexteDe extends AppTexte {
       'Ohne Bildsuche lässt sich nur prüfen, ob genau diese Datei schon da ist.';
 
   @override
+  String get fremdesBildNurPruefsumme =>
+      'Das Bild ließ sich nicht lesen. Geprüft wurde nur, ob genau diese Datei schon da ist.';
+
+  @override
   String get fremdesBildGleichKopf => 'Dieselbe Datei';
 
   @override
@@ -13903,6 +13907,11 @@ class AppTexteDe extends AppTexte {
   @override
   String get sprachnotizFertig =>
       'Sprachnotiz angehängt – sie ist jetzt durchsuchbar.';
+
+  @override
+  String sprachnotizGekuerzt(int minuten) {
+    return 'Sprachnotiz angehängt. Abgeschrieben sind nur die ersten $minuten Minuten der Aufnahme.';
+  }
 
   @override
   String sprachnotizFehler(String fehler) {

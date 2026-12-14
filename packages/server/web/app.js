@@ -1883,6 +1883,9 @@ async function oeffneKontenDialog(album, name) {
   kontenAlbum = album;
   $('konten-titel').textContent = t('„{name}“ mit Konten teilen', { name });
   $('konten-meldung').textContent = '';
+  // Jedes Album fängt mit den Vorgaben an: Ansehen, ohne Ort, sofort
+  // sichtbar – nichts vom zuletzt geöffneten Album (#618).
+  setzeNeueTeilungZurueck();
   $('konten-dialog').showModal();
   await zeigeTeilungen();
 }
@@ -1909,7 +1912,22 @@ async function zeigeTeilungen() {
     ort.addEventListener('change', () => teileMit(z.konto, recht.value === '1', ort.value === '1'));
     // Zeitkapsel (#612): leer heisst sofort sichtbar.
     const kapsel = kapselWahl(z.freiAb, t('Zeitkapsel für {name}: sichtbar ab', { name: z.name }));
-    kapsel.addEventListener('change', () => teileMit(z.konto, recht.value === '1', ort.value === '1', kapsel.value));
+    // Gespeichert wird erst beim Verlassen des Felds oder mit der
+    // Eingabetaste: `change` kommt beim Tippen schon nach der ersten
+    // Ziffer des Jahrs (0002-…), und das öffnete die Kapsel sofort (#618).
+    let kapselStand = kapsel.value;
+    const kapselSpeichern = () => {
+      if (kapsel.value === kapselStand) return;
+      if (!kapselGueltig(kapsel)) return;
+      kapselStand = kapsel.value;
+      teileMit(z.konto, recht.value === '1', ort.value === '1', kapsel.value);
+    };
+    kapsel.addEventListener('blur', kapselSpeichern);
+    kapsel.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      kapselSpeichern();
+    });
     const weg = el('button', 'knopf', t('Entfernen'));
     weg.type = 'button';
     weg.addEventListener('click', async () => {
@@ -1939,12 +1957,33 @@ function ortWahl(mitOrt, beschriftung) {
   return ort;
 }
 
+// Morgen als „JJJJ-MM-TT“ – der früheste Tag einer Zeitkapsel.
+function morgenAlsTag() {
+  const morgen = new Date(Date.now() + 86400000);
+  return `${morgen.getFullYear()}-${String(morgen.getMonth() + 1).padStart(2, '0')}-${String(morgen.getDate()).padStart(2, '0')}`;
+}
+
+// Ob das Datumsfeld einer Zeitkapsel gespeichert werden darf: leer
+// (sofort sichtbar) oder ein ganzer Tag ab morgen. Sonst eine Meldung.
+function kapselGueltig(feld) {
+  if (feld.value === '' || (feld.validity.valid && feld.value >= feld.min)) return true;
+  $('konten-meldung').textContent = t('Die Zeitkapsel braucht einen Tag ab morgen.');
+  return false;
+}
+
+// Die Zeile für eine neue Teilung auf die Vorgaben.
+function setzeNeueTeilungZurueck() {
+  $('konten-recht').value = '';
+  $('konten-ort').value = '';
+  $('konten-frei-ab').value = '';
+  $('konten-frei-ab').min = morgenAlsTag();
+}
+
 // Der Tag, ab dem eine Zeitkapsel aufgeht (#612), als Datumsfeld.
 function kapselWahl(freiAb, beschriftung) {
   const feld = el('input');
   feld.type = 'date';
-  const morgen = new Date(Date.now() + 86400000);
-  feld.min = `${morgen.getFullYear()}-${String(morgen.getMonth() + 1).padStart(2, '0')}-${String(morgen.getDate()).padStart(2, '0')}`;
+  feld.min = morgenAlsTag();
   if (freiAb) {
     const d = new Date(freiAb);
     feld.value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -1961,14 +2000,19 @@ async function teileMit(konto, beitragen, mitOrt, tag) {
   if (tag !== undefined) json.freiAb = tag ? new Date(`${tag}T00:00:00`).toISOString() : null;
   try {
     await api(`/api/v1/alben/${encodeURIComponent(kontenAlbum)}/teilungen/${encodeURIComponent(konto)}`, { methode: 'PUT', json });
-  } catch (x) { $('konten-meldung').textContent = x.message; return; }
+  } catch (x) { $('konten-meldung').textContent = x.message; await zeigeTeilungen(); return false; }
+  $('konten-meldung').textContent = '';
   await zeigeTeilungen();
   // Die Karte in der Albenliste trägt das Kennzeichen erst nach dem Neuladen.
+  return true;
 }
 
-$('konten-hinzu').addEventListener('click', () => {
+$('konten-hinzu').addEventListener('click', async () => {
   const konto = $('konten-wahl').value;
-  if (konto) teileMit(konto, $('konten-recht').value === '1', $('konten-ort').value === '1', $('konten-frei-ab').value);
+  if (!konto || !kapselGueltig($('konten-frei-ab'))) return;
+  if (await teileMit(konto, $('konten-recht').value === '1', $('konten-ort').value === '1', $('konten-frei-ab').value)) {
+    setzeNeueTeilungZurueck();
+  }
 });
 
 // --- Partnerfreigabe (#293) -----------------------------------------------------

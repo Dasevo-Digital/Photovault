@@ -1,7 +1,7 @@
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:image/image.dart' as img;
 import 'package:kern/db/database.dart';
 import 'package:kern/db/rasterzeile.dart';
 import 'package:kern/services/bild_lesen.dart';
@@ -10,6 +10,7 @@ import 'package:kern/services/pruefsumme.dart';
 import 'package:kern/berechne.dart';
 
 import '../l10n/app_localizations.dart';
+import '../services/native_image_converter.dart';
 import '../state/library_state.dart';
 import '../theme/app_spacing.dart';
 import '../widgets/asset_thumbnail_tile.dart';
@@ -18,6 +19,8 @@ import 'asset_viewer_screen.dart';
 /// Mit einem fremden Bild suchen: „Haben wir das schon?“ (#610). Die
 /// Rechnung steht im Kern (fremdes_bild.dart); hier wird das Bild gelesen,
 /// durch den Bildteil von CLIP geschickt und das Ergebnis gezeigt.
+typedef _Ergebnis = ({FremdesBildFund fund, bool ohneBildsuche, bool unlesbar});
+
 class FremdesBildScreen extends StatefulWidget {
   const FremdesBildScreen({
     super.key,
@@ -33,10 +36,9 @@ class FremdesBildScreen extends StatefulWidget {
 }
 
 class _FremdesBildScreenState extends State<FremdesBildScreen> {
-  late final Future<({FremdesBildFund fund, bool ohneBildsuche})> _suche =
-      _suchen();
+  late final Future<_Ergebnis> _suche = _suchen();
 
-  Future<({FremdesBildFund fund, bool ohneBildsuche})> _suchen() async {
+  Future<_Ergebnis> _suchen() async {
     final db = widget.library.db;
     final pruefsumme = await pruefsummeDerDatei(widget.pfad);
     final halter = widget.library.clipBildHalter;
@@ -44,11 +46,19 @@ class _FremdesBildScreenState extends State<FremdesBildScreen> {
       return (
         fund: await sucheFremdesBild(db, pruefsumme: pruefsumme),
         ohneBildsuche: true,
+        unlesbar: false,
       );
     }
-    final bytes = await File(widget.pfad).readAsBytes();
-    final bild = await berechne(decodeImageBytes, Uint8List.fromList(bytes));
-    if (bild == null) throw const FormatException('pv_bild');
+    final bild = await _bildFuerSuche();
+    if (bild == null) {
+      // HEIC, RAW & Co., die weder das Bildwerkzeug noch das Paket image
+      // lesen: Der genaue Vergleich über die Prüfsumme gilt trotzdem.
+      return (
+        fund: await sucheFremdesBild(db, pruefsumme: pruefsumme),
+        ohneBildsuche: false,
+        unlesbar: true,
+      );
+    }
     final vektor = await halter.mit((c) => c.embedImage(bild));
     return (
       fund: await sucheFremdesBild(
@@ -58,7 +68,26 @@ class _FremdesBildScreenState extends State<FremdesBildScreen> {
         vektoren: await widget.library.cachedEmbeddings(),
       ),
       ohneBildsuche: false,
+      unlesbar: false,
     );
+  }
+
+  /// Das Bild klein genug für CLIP (224 px): erst über das Bildwerkzeug,
+  /// das auch HEIC, RAW, AVIF und JXL liest und gleich verkleinert, sonst
+  /// über das Paket image (#617).
+  Future<img.Image?> _bildFuerSuche() async {
+    final datei = File(widget.pfad);
+    final jpeg = await NativeImageConverter.convertToJpegBytes(
+      datei,
+      maxDimension: 1024,
+      objektivkorrektur: false,
+    );
+    if (jpeg != null) {
+      if (await berechne(decodeImageBytes, jpeg) case final bild?) {
+        return bild;
+      }
+    }
+    return berechne(decodeImageBytes, await datei.readAsBytes());
   }
 
   void _oeffnen(List<AssetData> liste, int i) {
@@ -145,6 +174,10 @@ class _FremdesBildScreenState extends State<FremdesBildScreen> {
                         if (d.ohneBildsuche) ...[
                           const SizedBox(height: AppSpacing.sm),
                           Text(t.fremdesBildOhneBildsuche),
+                        ],
+                        if (d.unlesbar) ...[
+                          const SizedBox(height: AppSpacing.sm),
+                          Text(t.fremdesBildNurPruefsumme),
                         ],
                       ],
                     ),

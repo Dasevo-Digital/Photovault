@@ -5766,6 +5766,18 @@ abstract class AppTexte {
   /// In de, this message translates to:
   /// **'Die Aufzeichnung braucht Akku. Beende sie, wenn du nicht mehr fotografierst.'**
   String get streckeAkku;
+
+  /// No description provided for @streckeNichtGespeichert.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Strecke ließ sich nicht speichern. Sie bleibt angehalten hier liegen – versuch es noch einmal.'**
+  String get streckeNichtGespeichert;
+
+  /// No description provided for @streckeDateiUnvollstaendig.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Strecke ließ sich nicht vollständig auf dem Handy ablegen (Speicher voll?). Wird die App jetzt beendet, fehlt ein Teil davon – speichere sie bald.'**
+  String get streckeDateiUnvollstaendig;
 }
 
 class _AppTexteDelegate extends LocalizationsDelegate<AppTexte> {

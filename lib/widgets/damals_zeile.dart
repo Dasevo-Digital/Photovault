@@ -48,12 +48,10 @@ class _DamalsZeileState extends State<DamalsZeile> {
   }
 
   Future<void> _lade() async {
-    final funde = await damalsUndHeute(
-      widget.db,
-      widget.asset,
-      mitAehnlichkeit: false,
-    );
-    if (mounted) setState(() => _anzahl = funde.length);
+    final id = widget.asset.id;
+    final anzahl = await damalsAnzahl(widget.db, widget.asset);
+    // Beim schnellen Blättern kommt eine ältere Zählung womöglich zuletzt.
+    if (mounted && widget.asset.id == id) setState(() => _anzahl = anzahl);
   }
 
   Future<void> _zeigen() async {
@@ -115,7 +113,7 @@ class _DamalsZeileState extends State<DamalsZeile> {
   }
 }
 
-class _DamalsAuswahl extends StatelessWidget {
+class _DamalsAuswahl extends StatefulWidget {
   const _DamalsAuswahl({
     required this.db,
     required this.paths,
@@ -127,8 +125,21 @@ class _DamalsAuswahl extends StatelessWidget {
   final AssetData asset;
 
   @override
+  State<_DamalsAuswahl> createState() => _DamalsAuswahlState();
+}
+
+class _DamalsAuswahlState extends State<_DamalsAuswahl> {
+  /// Einmal je Dialog – nicht bei jedem Neuaufbau neu gesucht (#617).
+  late final Future<List<DamalsFund>> _funde = damalsUndHeute(
+    widget.db,
+    widget.asset,
+  );
+
+  @override
   Widget build(BuildContext context) {
     final t = AppTexte.of(context);
+    final asset = widget.asset;
+    final paths = widget.paths;
     final jahr = asset.anzeigeDatum.year;
     return AlertDialog(
       title: Text(t.damalsTitel),
@@ -136,7 +147,7 @@ class _DamalsAuswahl extends StatelessWidget {
         width: 560,
         height: 420,
         child: FutureBuilder(
-          future: damalsUndHeute(db, asset),
+          future: _funde,
           builder: (context, s) {
             final funde = s.data;
             if (funde == null) {

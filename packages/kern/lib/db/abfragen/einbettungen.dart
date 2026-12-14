@@ -4,6 +4,27 @@ part of '../database.dart';
 /// [EinbettungsAbfragen.setzeGeschaetztesJahr].
 DateTime jahresmitte(int jahr) => DateTime(jahr, 7, 1, 12);
 
+/// Ob ein Scanner das Foto geschrieben hat, erkannt am Gerät: „scan“ oder
+/// „perfection“ im Modell, oder Epson (siehe
+/// [EinbettungsAbfragen.datierungskandidaten]). Seine Aufnahmezeit ist
+/// dann der Tag des Scannens, nicht der Aufnahme.
+bool vomScanner(String? hersteller, String? modell) {
+  final m = modell?.toLowerCase() ?? '';
+  return m.contains('scan') ||
+      m.contains('perfection') ||
+      (hersteller?.toLowerCase().contains('epson') ?? false);
+}
+
+/// [vomScanner] als Bedingung einer Abfrage – ohne Gerät falsch, nicht
+/// NULL, damit auch `.not()` darauf greift.
+Expression<bool> vomScannerAusdruck($AssetsTable t) {
+  final modell = coalesce([t.cameraModel.lower(), const Constant('')]);
+  final hersteller = coalesce([t.cameraMake.lower(), const Constant('')]);
+  return modell.like('%scan%') |
+      modell.like('%perfection%') |
+      hersteller.like('%epson%');
+}
+
 /// CLIP-Bildeinbettungen für die Suche.
 extension EinbettungsAbfragen on AppDatabase {
   // -----------------------------------------------------------------------
@@ -78,9 +99,7 @@ extension EinbettungsAbfragen on AppDatabase {
                         assets.isStackCover.equals(true) |
                         assets.stackId.like('$kopienstapelPraefix%').not()) &
                     (assets.datumGeschaetzt.equals(true) |
-                        assets.cameraModel.lower().like('%scan%') |
-                        assets.cameraModel.lower().like('%perfection%') |
-                        assets.cameraMake.lower().like('%epson%')),
+                        vomScannerAusdruck(assets)),
               )
               ..orderBy([OrderingTerm.asc(assets.fileCreatedAt)]))
             .get();
@@ -363,6 +382,21 @@ extension EinbettungsAbfragen on AppDatabase {
               z.rawData.read<Uint8List>('videoeinbettungen.vector'),
             ),
           );
+    }
+    return out;
+  }
+
+  /// Die Bildvektoren genau dieser Aufnahmen, eine Abfrage je Stück –
+  /// statt [embeddingForAsset] in einer Schleife (#617).
+  Future<Map<String, Float32List>> einbettungenFuer(List<String> ids) async {
+    final out = <String, Float32List>{};
+    for (final stueck in inStuecken(ids)) {
+      final zeilen = await (select(
+        imageEmbeddings,
+      )..where((t) => t.assetId.isIn(stueck))).get();
+      for (final z in zeilen) {
+        out[z.assetId] = floatsFromEmbeddingBlob(z.vector);
+      }
     }
     return out;
   }

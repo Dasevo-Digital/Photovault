@@ -7,7 +7,6 @@
 library;
 
 import 'dart:math' as math;
-import 'dart:typed_data';
 
 import 'package:drift/drift.dart';
 
@@ -38,12 +37,21 @@ typedef DamalsFund = ({
   double? aehnlichkeit,
 });
 
+/// Wie viele Fotos es vom Ort von [a] aus anderen Jahren gibt – fürs
+/// Infoblatt, das bei jedem Foto aufgeht. Liest nur Kennung, Ort und
+/// Datum, keine ganzen Zeilen (#617).
+Future<int> damalsAnzahl(
+  AppDatabase db,
+  AssetData a, {
+  double umkreisM = damalsUmkreisM,
+  int mindestJahre = damalsMindestJahre,
+}) async => (await _imUmkreis(db, a, umkreisM, mindestJahre)).length;
+
 /// Die Fotos vom Ort von [a], mindestens [mindestJahre] früher oder
 /// später aufgenommen. Die ähnlichsten zuerst, ohne Vektoren die nächsten.
 /// Papierkorb und Gesperrtes bleiben draussen.
 ///
-/// Ohne [mitAehnlichkeit] werden keine Vektoren gelesen – fürs Zählen im
-/// Infoblatt, das bei jedem Foto aufgeht.
+/// Ohne [mitAehnlichkeit] werden keine Vektoren gelesen.
 Future<List<DamalsFund>> damalsUndHeute(
   AppDatabase db,
   AssetData a, {
@@ -51,44 +59,26 @@ Future<List<DamalsFund>> damalsUndHeute(
   int mindestJahre = damalsMindestJahre,
   bool mitAehnlichkeit = true,
 }) async {
-  final b = a.latitude, l = a.longitude;
-  if (b == null || l == null) return const [];
-  final dB = umkreisM / 111195 * 1.001;
-  final cos = math.cos(b * math.pi / 180).abs();
-  final dL = cos < 1e-6 ? 360.0 : dB / cos;
-  final kandidaten =
-      await (db.select(db.assets)..where(
-            (t) =>
-                t.id.equals(a.id).not() &
-                t.type.equals('VIDEO').not() &
-                t.isTrashed.equals(false) &
-                t.isLocked.equals(false) &
-                t.latitude.isBetweenValues(b - dB, b + dB) &
-                t.longitude.isBetweenValues(l - dL, l + dL),
-          ))
-          .get();
-  final jahr = a.anzeigeDatum.year;
-  final funde = <({AssetData asset, double meter, int jahre})>[];
-  for (final k in kandidaten) {
-    final jahre = (k.anzeigeDatum.year - jahr).abs();
-    if (jahre < mindestJahre) continue;
-    final m =
-        ReverseGeocoder.haversineKm(b, l, k.latitude!, k.longitude!) * 1000;
-    if (m <= umkreisM) funde.add((asset: k, meter: m, jahre: jahre));
-  }
+  final funde = await _imUmkreis(db, a, umkreisM, mindestJahre);
   if (funde.isEmpty) return const [];
   funde.sort((x, y) => x.meter.compareTo(y.meter));
-  final auswahl = funde.take(damalsHoechstens).toList();
+  final gewaehlt = funde.take(damalsHoechstens).toList();
+  final zeilen = {
+    for (final z in await db.assetsByIds([for (final f in gewaehlt) f.id]))
+      z.id: z,
+  };
+  final auswahl = [
+    for (final f in gewaehlt)
+      if (zeilen[f.id] case final asset?)
+        (asset: asset, meter: f.meter, jahre: f.jahre),
+  ];
 
   final eigener = mitAehnlichkeit ? await db.embeddingForAsset(a.id) : null;
   final aehnlich = <String, double>{};
   if (eigener != null) {
-    final vektoren = <String, Float32List>{};
-    for (final f in auswahl) {
-      if (await db.embeddingForAsset(f.asset.id) case final v?) {
-        vektoren[f.asset.id] = v;
-      }
-    }
+    final vektoren = await db.einbettungenFuer([
+      for (final f in auswahl) f.asset.id,
+    ]);
     for (final e in ClipService.rankBySimilarity(
       eigener,
       vektoren,
@@ -113,4 +103,48 @@ Future<List<DamalsFund>> damalsUndHeute(
     return x.meter.compareTo(y.meter);
   });
   return ergebnis;
+}
+
+/// Kennung, Abstand und Jahresabstand der Fotos im Umkreis – nur die
+/// Spalten, die dafür nötig sind.
+Future<List<({String id, double meter, int jahre})>> _imUmkreis(
+  AppDatabase db,
+  AssetData a,
+  double umkreisM,
+  int mindestJahre,
+) async {
+  final b = a.latitude, l = a.longitude;
+  if (b == null || l == null) return [];
+  final dB = umkreisM / 111195 * 1.001;
+  final cos = math.cos(b * math.pi / 180).abs();
+  final dL = cos < 1e-6 ? 360.0 : dB / cos;
+  final t = db.assets;
+  final abfrage = db.selectOnly(t)
+    ..addColumns([t.id, t.latitude, t.longitude, t.datumVon, t.fileCreatedAt])
+    ..where(
+      t.id.equals(a.id).not() &
+          t.type.equals('VIDEO').not() &
+          t.isTrashed.equals(false) &
+          t.isLocked.equals(false) &
+          t.latitude.isBetweenValues(b - dB, b + dB) &
+          t.longitude.isBetweenValues(l - dL, l + dL),
+    );
+  final jahr = a.anzeigeDatum.year;
+  final funde = <({String id, double meter, int jahre})>[];
+  for (final z in await abfrage.get()) {
+    final von = z.read(t.datumVon);
+    final datum = von == null ? z.read(t.fileCreatedAt)! : kalenderAnker(von);
+    final jahre = (datum.year - jahr).abs();
+    if (jahre < mindestJahre) continue;
+    final m =
+        ReverseGeocoder.haversineKm(
+          b,
+          l,
+          z.read(t.latitude)!,
+          z.read(t.longitude)!,
+        ) *
+        1000;
+    if (m <= umkreisM) funde.add((id: z.read(t.id)!, meter: m, jahre: jahre));
+  }
+  return funde;
 }

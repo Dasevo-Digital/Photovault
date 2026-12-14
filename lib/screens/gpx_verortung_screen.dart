@@ -1,8 +1,10 @@
+import 'dart:typed_data';
+
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import 'package:kern/berechne.dart';
 import 'package:kern/db/database.dart';
 import '../l10n/app_localizations.dart';
 import '../services/google_zeitachse.dart';
@@ -27,7 +29,7 @@ class GpxVerortungScreen extends StatefulWidget {
 }
 
 class _GpxVerortungScreenState extends State<GpxVerortungScreen> {
-  List<Spurpunkt>? _spur;
+  Zeitspur? _spur;
 
   /// Aufnahmen ohne Koordinate – die einzigen, um die es hier geht.
   List<({String id, DateTime zeit})> _kandidaten = const [];
@@ -55,24 +57,34 @@ class _GpxVerortungScreenState extends State<GpxVerortungScreen> {
       _arbeitet = true;
       _fehler = null;
     });
-    List<Spurpunkt> spur;
+    final alle = await widget.library.db.aufnahmenOhneKoordinate();
+    final Verortungsvorschlag vorschlag;
     try {
-      final inhalt = await liesGpxDatei(pfad);
-      // Grosse Zeitachsen (Records.json: hunderte MB) abseits der
-      // Oberfläche zerlegen.
-      spur = pfad.toLowerCase().endsWith('.json')
-          ? await compute(liesZeitachse, inhalt)
-          : liesGpx(inhalt);
-    } on GpxFehler catch (f) {
+      // Lesen, Zerlegen und die Suche nach dem Versatz abseits der
+      // Oberfläche – und das Isolat bekommt den Pfad, nicht den Inhalt:
+      // Eine Records.json hat hunderte MB, schon das Dekodieren des Texts
+      // fror die App ein, und der Text wurde dann noch ins Isolat kopiert
+      // (#617).
+      vorschlag = await berechne(_vorschlagAusDatei, (
+        pfad: pfad,
+        fotozeiten: _zeitenVon(alle),
+      ));
+    } on Object catch (f) {
+      // Auch was nicht als GpxFehler ankommt – etwa ein Isolat, dem der
+      // Speicher ausging: sonst blieben Kreisel und Knopf stehen.
       if (!mounted) return;
       setState(() {
         _arbeitet = false;
         _spur = null;
-        _fehler = gpxFehlertext(t, f);
+        _fehler = gpxFehlertext(
+          t,
+          f is GpxFehler ? f : const GpxFehler(GpxAbbruch.unlesbar),
+        );
       });
       return;
     }
-    await _uebernimm(spur);
+    if (!mounted) return;
+    _uebernimm(vorschlag, alle);
   }
 
   /// Eine Spur, die schon in der Bibliothek liegt – vor allem die Strecke,
@@ -125,7 +137,7 @@ class _GpxVerortungScreenState extends State<GpxVerortungScreen> {
       _arbeitet = true;
       _fehler = null;
     });
-    final spur = spurAusPunkten(await db.punkteDerSpur(wahl.id));
+    final spur = Zeitspur.aus(spurAusPunkten(await db.punkteDerSpur(wahl.id)));
     if (!mounted) return;
     if (spur.isEmpty) {
       setState(() {
@@ -135,25 +147,27 @@ class _GpxVerortungScreenState extends State<GpxVerortungScreen> {
       });
       return;
     }
-    await _uebernimm(spur);
+    final alle = await db.aufnahmenOhneKoordinate();
+    // Die Suche nach dem Versatz auch hier abseits der Oberfläche (#617).
+    final vorschlag = await berechne(_vorschlagAusSpur, (
+      spur: spur,
+      fotozeiten: _zeitenVon(alle),
+    ));
+    if (!mounted) return;
+    _uebernimm(vorschlag, alle);
   }
 
-  Future<void> _uebernimm(List<Spurpunkt> spur) async {
-    // Nur Aufnahmen im Umfeld der Spur: Ein Tag Luft an beiden Enden
-    // deckt jeden Zeitversatz ab, den es geben kann (±14 Stunden), ohne
-    // die ganze Bibliothek durchzurechnen.
-    final alle = await widget.library.db.aufnahmenOhneKoordinate();
-    final von = spur.first.zeit.subtract(const Duration(days: 1));
-    final bis = spur.last.zeit.add(const Duration(days: 1));
-    final kandidaten = [
-      for (final a in alle)
-        if (!a.zeit.toUtc().isBefore(von) && !a.zeit.toUtc().isAfter(bis)) a,
-    ];
-    if (!mounted) return;
+  /// Übernimmt, was [schlageVerortungVor] im Isolat gefunden hat. Die
+  /// Kandidaten kommen als Stellen in [alle] zurück – hinüber gingen nur
+  /// die Zeiten, keine Datenbankzeilen.
+  void _uebernimm(
+    Verortungsvorschlag vorschlag,
+    List<({String id, DateTime zeit})> alle,
+  ) {
     setState(() {
-      _spur = spur;
-      _kandidaten = kandidaten;
-      _versatz = besterVersatz(spur, [for (final a in kandidaten) a.zeit]);
+      _spur = vorschlag.spur;
+      _kandidaten = [for (final i in vorschlag.kandidaten) alle[i]];
+      _versatz = vorschlag.versatz;
       _arbeitet = false;
     });
   }
@@ -315,6 +329,25 @@ class _GpxVerortungScreenState extends State<GpxVerortungScreen> {
     );
   }
 }
+
+/// Die Aufnahmezeiten als Zahlen (Mikrosekunden seit 1970) – so, wie sie
+/// ins Isolat gehen.
+Int64List _zeitenVon(List<({String id, DateTime zeit})> aufnahmen) =>
+    Int64List.fromList([
+      for (final a in aufnahmen) a.zeit.microsecondsSinceEpoch,
+    ]);
+
+/// Für [berechne]: die Datei lesen und gleich den Versatz suchen – in
+/// einem Isolat, damit die Spur nicht noch einmal hinüber muss.
+Future<Verortungsvorschlag> _vorschlagAusDatei(
+  ({String pfad, Int64List fotozeiten}) auftrag,
+) async =>
+    schlageVerortungVor(await liesSpurdatei(auftrag.pfad), auftrag.fotozeiten);
+
+/// Für [berechne]: der Versatz zu einer Spur aus der Bibliothek.
+Verortungsvorschlag _vorschlagAusSpur(
+  ({Zeitspur spur, Int64List fotozeiten}) auftrag,
+) => schlageVerortungVor(auftrag.spur, auftrag.fotozeiten);
 
 /// „+2:00" statt „7200000000" – und mit Vorzeichen, weil es hier auf die
 /// Richtung ankommt.

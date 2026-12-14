@@ -16,19 +16,75 @@ import '../strecke/streckenaufzeichnung.dart';
 
 /// Die eine Aufzeichnung der App. Sie gehört nicht der Seite: Wer die
 /// Seite verlässt, um nebenher Fotos anzusehen, soll die Strecke nicht
-/// beenden.
+/// beenden. Wohl aber dem Konto – siehe [verwirfStrecke].
 Streckenaufzeichnung? _laufende;
+
+/// Für Tests: die eine Aufzeichnung der App setzen.
+@visibleForTesting
+set laufendeStrecke(Streckenaufzeichnung? a) => _laufende = a;
+
+/// Für Tests: die eine Aufzeichnung der App, sofern es sie gibt.
+@visibleForTesting
+Streckenaufzeichnung? get laufendeStrecke => _laufende;
 
 Streckenaufzeichnung _aufzeichnung(AppTexte t) =>
     _laufende ??= Streckenaufzeichnung(
-      datei: () async => File(
-        p.join((await getApplicationSupportDirectory()).path, 'strecke.jsonl'),
-      ),
+      datei: () => _datei ??= _streckendatei(),
       quelle: Geraetestandort(
         mitteilungTitel: t.streckeMitteilungTitel,
         mitteilungText: t.streckeMitteilungText,
       ),
     );
+
+Future<File>? _datei;
+
+/// Die Strecke liegt in der Kopie der Bibliothek (#619): Ein Ortsverlauf
+/// gehört nicht ins Backup des Geräts, und den Ordner nimmt die App
+/// schon heraus (#595, `Gemeinsam.ohneBackup`, unter Android die
+/// Backup-Regeln). Beim Abmelden geht sie mit ihm.
+///
+/// Bis zur Handy-App 1.3.0 lag sie daneben; eine liegende von dort zieht
+/// beim ersten Mal um.
+Future<File> _streckendatei() async {
+  final datei = File(
+    p.join((await Sitzung.vorgabeOrdner()).path, 'strecke.jsonl'),
+  );
+  try {
+    final alt = await _fruehereDatei();
+    if (await alt.exists()) {
+      if (await datei.exists()) {
+        await alt.delete();
+      } else {
+        await datei.parent.create(recursive: true);
+        await alt.rename(datei.path);
+      }
+    }
+  } on Object catch (f) {
+    debugPrint('Strecke nicht umgezogen: $f');
+  }
+  return datei;
+}
+
+Future<File> _fruehereDatei() async => File(
+  p.join((await getApplicationSupportDirectory()).path, 'strecke.jsonl'),
+);
+
+/// Beim Abmelden (#619), bevor die Kopie gelöscht wird: Eine laufende
+/// Aufzeichnung hält an – sonst ortete das Handy weiter, unter Android
+/// samt Mitteilung –, und eine liegende ist weg. Das nächste Konto sähe
+/// sie sonst und könnte sie als seine speichern.
+Future<void> verwirfStrecke() async {
+  final a = _laufende;
+  _laufende = null;
+  await a?.verwirf();
+  // Auch eine, die noch am alten Ort liegt (siehe [_streckendatei]).
+  try {
+    final alt = await _fruehereDatei();
+    if (await alt.exists()) await alt.delete();
+  } on Object {
+    // Ohne Telefon (Tests): nichts zu räumen.
+  }
+}
 
 /// Strecke für die Kamera aufzeichnen (#611).
 class StreckeSeite extends StatefulWidget {
@@ -105,20 +161,26 @@ class _StreckeSeiteState extends State<StreckeSeite> {
     final sprache = Localizations.localeOf(context).toString();
     final km = _kmText(sprache, _a.laengeKm);
     final beginn = _a.punkte.firstOrNull?.zeit.toLocal() ?? DateTime.now();
+    final db = widget.sitzung.db;
     setState(() => _arbeitet = true);
-    final spur = await _a.beende(
-      id: const Uuid().v4(),
-      name: t.streckeName(datumZeitMittel(sprache).format(beginn)),
-      jetzt: DateTime.now(),
-    );
-    if (spur != null) {
-      // Als Befehl: Er geht mit dem nächsten Abgleich an den Server, auch
-      // wenn gerade kein Netz ist.
-      await widget.sitzung.db.fuehreAus(spur);
+    try {
+      final spur = await _a.beende(
+        id: const Uuid().v4(),
+        name: t.streckeName(datumZeitMittel(sprache).format(beginn)),
+        jetzt: DateTime.now(),
+        // Als Befehl: Er geht mit dem nächsten Abgleich an den Server,
+        // auch wenn gerade kein Netz ist. Erst danach ist die Datei weg.
+        speichere: db.fuehreAus,
+      );
+      if (!mounted) return;
+      _melde(spur == null ? t.streckeZuKurz : t.streckeGespeichert(km));
+    } on Object catch (f) {
+      debugPrint('Strecke nicht gespeichert: $f');
+      if (!mounted) return;
+      _melde(t.streckeNichtGespeichert);
+    } finally {
+      if (mounted) setState(() => _arbeitet = false);
     }
-    if (!mounted) return;
-    setState(() => _arbeitet = false);
-    _melde(spur == null ? t.streckeZuKurz : t.streckeGespeichert(km));
   }
 
   Future<void> _verwerfen() async {
@@ -209,6 +271,13 @@ class _StreckeSeiteState extends State<StreckeSeite> {
                   const SizedBox(height: 8),
                   Text(
                     t.streckeFehler('${_a.fehler}'),
+                    style: TextStyle(color: farben.error),
+                  ),
+                ],
+                if (_a.dateiUnvollstaendig) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    t.streckeDateiUnvollstaendig,
                     style: TextStyle(color: farben.error),
                   ),
                 ],

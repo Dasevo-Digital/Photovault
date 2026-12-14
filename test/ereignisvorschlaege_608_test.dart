@@ -125,5 +125,49 @@ void main() {
     }
     final fotos = await db.fotosDerPersonAmTag('anna', DateTime(2010, 8, 14));
     expect([for (final a in fotos) a.id], ['a', 'b']);
+
+    // Ein Scan trägt den Tag des Scannens, nicht der Aufnahme (#617).
+    await db
+        .into(db.assets)
+        .insert(
+          AssetsCompanion.insert(
+            id: 'scan',
+            originalFileName: 'scan.jpg',
+            relativePath: 'originals/scan.jpg',
+            checksum: 'scan',
+            type: 'IMAGE',
+            fileCreatedAt: DateTime(2010, 8, 14, 13),
+            importedAt: DateTime(2026),
+            cameraMake: const Value('EPSON'),
+            cameraModel: const Value('Perfection V600'),
+          ),
+        );
+    await db
+        .into(db.faces)
+        .insert(
+          FacesCompanion.insert(
+            id: 'fscan',
+            assetId: 'scan',
+            personId: const Value('anna'),
+            boxX: 0.1,
+            boxY: 0.1,
+            boxW: 0.1,
+            boxH: 0.1,
+          ),
+        );
+    final ohneScan = await db.fotosDerPersonAmTag(
+      'anna',
+      DateTime(2010, 8, 14),
+    );
+    expect([for (final a in ohneScan) a.id], ['a', 'b']);
+  });
+
+  test('am Gerät erkannte Scanner (#617)', () {
+    expect(vomScanner('Canon', 'CanoScan 9000F'), isTrue);
+    expect(vomScanner('FUJITSU', 'ScanSnap iX1600'), isTrue);
+    expect(vomScanner('EPSON', 'Perfection V850'), isTrue);
+    expect(vomScanner('SEIKO EPSON CORP.', 'GT-X980'), isTrue);
+    expect(vomScanner('Apple', 'iPhone 15 Pro'), isFalse);
+    expect(vomScanner(null, null), isFalse);
   });
 }

@@ -59,6 +59,8 @@ void main() {
 
       final funde = await damalsUndHeute(db, heute);
       expect([for (final f in funde) f.asset.id], ['gleich', 'anders']);
+      // Das Zählen fürs Infoblatt kommt mit Kennung, Ort und Datum aus.
+      expect(await damalsAnzahl(db, heute), 2);
       expect(funde.first.jahre, 20);
       expect(funde.first.meter, closeTo(60, 3));
 
@@ -68,6 +70,22 @@ void main() {
       expect(gezaehlt.first.aehnlichkeit, isNull);
     },
   );
+
+  test('es zählt das angezeigte Datum, nicht die Dateizeit (#617)', () async {
+    final heute = await foto('heute', 2025);
+    // Die Datei ist von 2025, das Foto aber auf 2000 datiert.
+    await foto('datiert', 2025, breite: 48.13737);
+    await (db.update(db.assets)..where((t) => t.id.equals('datiert'))).write(
+      AssetsCompanion(
+        datumVon: Value(DateTime.utc(2000, 7, 1)),
+        datumBis: Value(DateTime.utc(2000, 7, 2)),
+      ),
+    );
+    expect(await damalsAnzahl(db, heute), 1);
+    final funde = await damalsUndHeute(db, heute);
+    expect([for (final f in funde) f.asset.id], ['datiert']);
+    expect(funde.single.jahre, 25);
+  });
 
   test('ohne Koordinate gibt es nichts', () async {
     await db

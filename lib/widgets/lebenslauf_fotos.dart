@@ -60,7 +60,7 @@ class _Bildreihe extends StatelessWidget {
 }
 
 /// Die Fotos der Person vom Tag eines Ereignisses (#608).
-class Tagesfotos extends StatelessWidget {
+class Tagesfotos extends StatefulWidget {
   const Tagesfotos({
     super.key,
     required this.library,
@@ -73,14 +73,34 @@ class Tagesfotos extends StatelessWidget {
   final DateTime tag;
 
   @override
+  State<Tagesfotos> createState() => _TagesfotosState();
+}
+
+class _TagesfotosState extends State<Tagesfotos> {
+  /// Einmal je Person und Tag – nicht bei jedem Neuaufbau neu gefragt,
+  /// sonst springen die Zeilen beim Ändern eines Ereignisses (#617).
+  late Future<List<AssetData>> _fotos = _lade();
+
+  Future<List<AssetData>> _lade() =>
+      widget.library.db.fotosDerPersonAmTag(widget.personId, widget.tag);
+
+  @override
+  void didUpdateWidget(Tagesfotos alt) {
+    super.didUpdateWidget(alt);
+    if (alt.personId != widget.personId || alt.tag != widget.tag) {
+      _fotos = _lade();
+    }
+  }
+
+  @override
   Widget build(BuildContext context) => FutureBuilder(
-    future: library.db.fotosDerPersonAmTag(personId, tag),
+    future: _fotos,
     builder: (context, s) {
       final fotos = s.data ?? const <AssetData>[];
       if (fotos.isEmpty) return const SizedBox.shrink();
       return Padding(
         padding: const EdgeInsets.only(top: AppSpacing.sm),
-        child: _Bildreihe(library: library, fotos: fotos),
+        child: _Bildreihe(library: widget.library, fotos: fotos),
       );
     },
   );
@@ -103,11 +123,23 @@ Future<List<Ereignisvorschlag>> lebenslaufvorschlaege(
     ),
   );
   if (texte == null) return const [];
-  final fotos = [
+  // Gescannte Fotos tragen den Tag des Scannens – Omas Hochzeitsbilder
+  // ergäben sonst eine Hochzeit im Jahr des Scannens (#617).
+  final kandidaten = [
     for (final a in await library.db.assetsFuerPersonen([person.id]))
-      if (!a.datumGeschaetzt && a.type != 'VIDEO')
-        if (await library.db.embeddingForAsset(a.id) case final v?)
-          (id: a.id, datum: a.fileCreatedAt, vektor: v),
+      if (!a.datumGeschaetzt &&
+          a.type != 'VIDEO' &&
+          !vomScanner(a.cameraMake, a.cameraModel))
+        a,
+  ];
+  // Die Vektoren in einer Abfrage je Stück, nicht je Foto (#617).
+  final vektoren = await library.db.einbettungenFuer([
+    for (final a in kandidaten) a.id,
+  ]);
+  final fotos = [
+    for (final a in kandidaten)
+      if (vektoren[a.id] case final v?)
+        (id: a.id, datum: a.fileCreatedAt, vektor: v),
   ];
   return ereignisvorschlaege(
     fotos: fotos,

@@ -123,6 +123,18 @@ void main() {
         'g_vorher',
         'g_spanne',
       });
+      // Je Block nur seine Gesichter (#618).
+      expect(
+        await db.unmoeglicheGesichterFuer(
+          'anna',
+          nurGesichter: ['g_vorher', 'g_nachher'],
+        ),
+        {'g_vorher'},
+      );
+      expect(
+        await db.unmoeglicheGesichterFuer('anna', nurGesichter: []),
+        isEmpty,
+      );
       final stoff = await vorschlagsstoffFuer(db, 'anna');
       expect(stoff.kandidaten.keys.toSet(), {
         'g_geraten',

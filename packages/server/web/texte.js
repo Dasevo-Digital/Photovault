@@ -148,6 +148,7 @@ const EN = {
   'Diese Zeitkapsel öffnet sich am {datum}.': 'This time capsule opens on {datum}.',
   'Zeitkapsel für {name}: sichtbar ab': 'Time capsule for {name}: visible from',
   'Zeitkapsel: sichtbar ab': 'Time capsule: visible from',
+  'Die Zeitkapsel braucht einen Tag ab morgen.': 'A time capsule needs a day from tomorrow on.',
   'Zeitkapsel: Bis zu diesem Tag sieht das Konto nur, dass es das Album gibt. Leer: sofort sichtbar.': 'Time capsule: until this day the account only sees that the album exists. Empty: visible now.',
   'Mit einem Datum wird das Album zur Zeitkapsel: Bis zu diesem Tag sieht das Konto nur, dass es das Album gibt und wann es aufgeht – etwa zum 18. Geburtstag.': 'With a date the album becomes a time capsule: until that day the account only sees that the album exists and when it opens – for an 18th birthday, say.',
   'Mit Ort: Originale unverändert, samt Aufnahmeort. Ohne Ort: Fotos ohne Ortsangaben, Aufnahmezeit und Kamera bleiben.': 'With location: originals unchanged, including where they were taken. Without location: photos without location details; capture time and camera remain.',

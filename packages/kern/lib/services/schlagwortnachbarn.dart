@@ -100,15 +100,45 @@ Future<List<Schlagwortvorschlag>> schlagwortvorschlaegeFuer(
   if (vektor == null) return const [];
   final tagsJeFoto = await db.handSchlagwoerterJeAufnahme();
   if (tagsJeFoto.isEmpty) return const [];
-  final alle = await db.einbettungenImSpeicher();
+  final vektoren = await _vektorenMitHandSchlagwort(db, tagsJeFoto.keys);
   final namen = {for (final t in await db.alleTags()) t.id: t.name};
   final schonDa = {for (final t in await db.tagsForAsset(fotoId)) t.id};
   return schlagwortvorschlaege(
     fotoId: fotoId,
     vektor: vektor,
-    vektoren: {for (final id in tagsJeFoto.keys) id: ?alle[id]},
+    vektoren: vektoren,
     tagsJeFoto: tagsJeFoto,
     namen: namen,
     schonDa: schonDa,
   );
+}
+
+/// Die Vektoren der Fotos mit Hand-Schlagwort, je Datenbank gemerkt, bis
+/// sich der Stand der Einbettungen ändert (#617). Vorher lud jedes Foto im
+/// Infoblatt den ganzen Vorrat (bei 50 000 Fotos rund 100 MB), und
+/// während eines Imports, der den Stand laufend hochzählt, jedes Mal neu.
+final _handVektoren =
+    Expando<
+      ({int stand, Map<String, Float32List> vektoren, Set<String> geprueft})
+    >();
+
+Future<Map<String, Float32List>> _vektorenMitHandSchlagwort(
+  AppDatabase db,
+  Iterable<String> ids,
+) async {
+  final stand = db.embeddingsGeneration;
+  var vorrat = _handVektoren[db];
+  if (vorrat == null || vorrat.stand != stand) {
+    vorrat = (stand: stand, vektoren: {}, geprueft: {});
+    _handVektoren[db] = vorrat;
+  }
+  final fehlt = [
+    for (final id in ids)
+      if (!vorrat.geprueft.contains(id)) id,
+  ];
+  if (fehlt.isNotEmpty) {
+    vorrat.vektoren.addAll(await db.einbettungenFuer(fehlt));
+    vorrat.geprueft.addAll(fehlt);
+  }
+  return {for (final id in ids) id: ?vorrat.vektoren[id]};
 }

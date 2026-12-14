@@ -6434,6 +6434,7 @@
   "fremdesBildFastGleich": "Probably – the same picture is in the library in another size or version.",
   "fremdesBildNicht": "No, this picture is not in the library.",
   "fremdesBildOhneBildsuche": "Without image search only an identical file can be found.",
+  "fremdesBildNurPruefsumme": "The image could not be read. Only an identical file could be checked.",
   "fremdesBildGleichKopf": "The same file",
   "fremdesBildFastGleichKopf": "Probably the same picture",
   "fremdesBildAehnlichKopf": "Similar photos",
@@ -6488,6 +6489,7 @@
   "sprachnotizModellFehlt": "Voice notes need the speech recognition model. You can download it under Settings → AI models.",
   "sprachnotizNichtsGehoert": "No speech could be heard in the recording.",
   "sprachnotizFertig": "Voice note attached – it is now searchable.",
+  "sprachnotizGekuerzt": "Voice note attached. Only the first {minuten} minutes of the recording were transcribed.",
   "sprachnotizFehler": "Voice note failed: {fehler}",
   "gpxAusBibliothek": "Choose a recorded track …",
   "gpxKeineSpuren": "There is no track with timestamps in the library yet. Record one in the phone app under “Record route”, or read a GPX file."

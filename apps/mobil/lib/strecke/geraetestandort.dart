@@ -43,6 +43,8 @@ class Geraetestandort implements Standortquelle {
   Stream<Standort> folge() {
     // Alle zehn Meter ein Punkt: genug für ein Foto, das am Wegrand
     // entstand, und wenig genug für einen Akku, der den Tag halten soll.
+    // Wer steht, bekommt so gar keinen Punkt; bei einer Rast wiederholt
+    // die Aufzeichnung den letzten selbst (`streckeStillstand`, #619).
     const abstand = 10;
     final einstellungen = switch (defaultTargetPlatform) {
       TargetPlatform.iOS => AppleSettings(

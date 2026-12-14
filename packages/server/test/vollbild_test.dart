@@ -10,6 +10,7 @@ import 'package:kern/services/bildwerkzeuge.dart';
 import 'package:path/path.dart' as p;
 import 'package:photo_vault_server/photo_vault_server.dart';
 import 'package:photo_vault_server/src/fassungen_aufraeumen.dart';
+import 'package:photo_vault_server/src/jpeg_fassung.dart';
 import 'package:photo_vault_server/src/videofassung.dart';
 import 'package:photo_vault_server/src/vollbild.dart';
 import 'package:shelf/shelf.dart';
@@ -352,6 +353,45 @@ void main() {
       expect(ohneStand.existsSync(), isFalse, reason: 'vor Stand 2 (#395)');
     },
   );
+
+  test('aufgeräumt wird nicht nach jeder Fassung (#618)', () async {
+    final speicher = Directory('${ordner.path}/gedrosselt');
+    // Ein Fünfzigstel von 10 000 sind 200 Bytes: Erst die dritte Fassung
+    // nach dem ersten Aufräumen räumt wieder auf.
+    final vollbilder = Vollbilder(grenze: 10000);
+    Future<void> lege(String n) async {
+      final q = File('${ordner.path}/$n.heic')..writeAsBytesSync([1]);
+      await vollbilder.bereit(speicher, n, q, () async => Uint8List(80));
+    }
+
+    await lege('a');
+    // Eine fremde Datei über der Grenze: Nur ein Aufräumen nimmt sie weg.
+    final gross = File(p.join(speicher.path, 'alt.jpg'))
+      ..writeAsBytesSync(Uint8List(20000))
+      ..setLastModifiedSync(DateTime(2020));
+    await lege('b');
+    expect(gross.existsSync(), isTrue, reason: '80 Bytes seit dem Aufräumen');
+    await lege('c');
+    await lege('d');
+    expect(gross.existsSync(), isFalse, reason: '240 Bytes: aufgeräumt');
+  });
+
+  test('JPEG-Fassungen: Kante und Qualität auf Stufen (#618)', () {
+    expect(JpegFassungen.kantenstufe(0), 0);
+    expect(JpegFassungen.kantenstufe(16), 16);
+    expect(JpegFassungen.kantenstufe(800), 800);
+    expect(JpegFassungen.kantenstufe(1599), 1200);
+    expect(JpegFassungen.kantenstufe(4096), 4096);
+    expect(JpegFassungen.kantenstufe(65536), 8192);
+    for (final k in [800, 1200, 1600, 1024, 2048, 4096]) {
+      expect(JpegFassungen.kantenstufe(k), k, reason: 'was die Apps fragen');
+    }
+    expect(JpegFassungen.qualitaetsstufe(85), 85);
+    expect(JpegFassungen.qualitaetsstufe(90), 90);
+    expect(JpegFassungen.qualitaetsstufe(1), 5);
+    expect(JpegFassungen.qualitaetsstufe(87), 90);
+    expect(JpegFassungen.qualitaetsstufe(100), 100);
+  });
 
   test('der Zwischenspeicher bleibt unter seiner Grenze', () async {
     final speicher = Directory('${ordner.path}/speicher');

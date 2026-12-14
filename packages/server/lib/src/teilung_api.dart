@@ -207,7 +207,16 @@ class Teilungsapi {
       if (wert == null) {
         freiAb = null;
       } else if (wert is String && DateTime.tryParse(wert) != null) {
-        freiAb = DateTime.parse(wert).toUtc();
+        final tag = DateTime.parse(wert).toUtc();
+        // Ein Tag, der schon war, öffnete die Kapsel sofort – etwa nach
+        // einem Tippfehler im Jahr oder einer halb getippten Eingabe
+        // (#618). Sofort sichtbar heisst ausdrücklich `null`.
+        if (!tag.isAfter(DateTime.now().toUtc())) {
+          return _json({
+            'fehler': 'freiAb liegt nicht in der Zukunft',
+          }, status: 400);
+        }
+        freiAb = tag;
       } else {
         return _json({'fehler': 'freiAb ist kein Datum'}, status: 400);
       }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:photo_manager/photo_manager.dart';
@@ -218,10 +220,11 @@ class _LokalesVideoState extends State<_LokalesVideo> {
   }
 
   Future<void> _starte() async {
+    VideoPlayerController? s;
     try {
       final datei = await widget.aufnahme.entity!.file;
       if (datei == null) throw StateError('keine Datei');
-      final s = VideoPlayerController.file(datei);
+      s = VideoPlayerController.file(datei);
       await s.initialize();
       if (!mounted) {
         await s.dispose();
@@ -229,7 +232,18 @@ class _LokalesVideoState extends State<_LokalesVideo> {
       }
       setState(() => _spieler = s);
     } catch (_) {
+      // Auch ein Spieler, der nicht anlief, hält einen Spieler der
+      // Plattform samt Decoder (#619).
+      if (s != null && !identical(s, _spieler)) unawaited(_gibFrei(s));
       if (mounted) setState(() => _fehler = true);
+    }
+  }
+
+  static Future<void> _gibFrei(VideoPlayerController s) async {
+    try {
+      await s.dispose();
+    } on Object {
+      // Schon frei oder nie angelegt.
     }
   }
 

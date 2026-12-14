@@ -541,7 +541,13 @@ extension PersonenAbfragen on AppDatabase {
     for (final personId in {for (final e in ergebnisse) ?e.personId}) {
       abgelehnt[personId] = {
         ...await abgelehnteGesichterFuer(personId),
-        ...await unmoeglicheGesichterFuer(personId),
+        ...await unmoeglicheGesichterFuer(
+          personId,
+          nurGesichter: [
+            for (final e in ergebnisse)
+              if (e.personId == personId) e.faceId,
+          ],
+        ),
       };
     }
     ergebnisse = [
@@ -945,30 +951,49 @@ extension PersonenAbfragen on AppDatabase {
   /// **Nach dem Tod wird nichts ausgeschlossen:** Ein Scan trägt das Datum
   /// des Scannens, und ein Foto der Grossmutter, 2020 eingescannt, ist
   /// trotzdem eines von ihr.
-  Future<Set<String>> unmoeglicheGesichterFuer(String personId) async {
+  ///
+  /// [nurGesichter] beschränkt die Frage auf diese Gesichter – die
+  /// Wiedererkennung fragt je Block nach seinen 200, nicht jedes Mal nach
+  /// allen unbenannten der Bibliothek (#618).
+  Future<Set<String>> unmoeglicheGesichterFuer(
+    String personId, {
+    List<String>? nurGesichter,
+  }) async {
     final person = await (select(
       people,
     )..where((t) => t.id.equals(personId))).getSingleOrNull();
     final geburt = person?.geburtsdatum;
     if (geburt == null) return const {};
-    final abfrage =
-        selectOnly(
-            faces,
-          ).join([innerJoin(assets, assets.id.equalsExp(faces.assetId))])
-          ..addColumns([faces.id])
-          ..where(
-            faces.personId.isNull() &
-                ((assets.datumBis.isNotNull() &
-                        assets.datumBis.isSmallerOrEqualValue(
-                          DateTime.utc(geburt.year),
-                        )) |
-                    (assets.datumBis.isNull() &
-                        assets.datumGeschaetzt.equals(false) &
-                        assets.fileCreatedAt.isSmallerThanValue(
-                          DateTime(geburt.year),
-                        ))),
-          );
-    return {for (final z in await abfrage.get()) z.read(faces.id)!};
+    if (nurGesichter != null && nurGesichter.isEmpty) return const {};
+    final vorGeburt =
+        faces.personId.isNull() &
+        ((assets.datumBis.isNotNull() &
+                assets.datumBis.isSmallerOrEqualValue(
+                  DateTime.utc(geburt.year),
+                )) |
+            (assets.datumBis.isNull() &
+                assets.datumGeschaetzt.equals(false) &
+                assets.fileCreatedAt.isSmallerThanValue(
+                  DateTime(geburt.year),
+                )));
+    final unmoeglich = <String>{};
+    final stuecke = nurGesichter == null
+        ? const <List<String>?>[null]
+        : <List<String>?>[...inStuecken(nurGesichter)];
+    for (final stueck in stuecke) {
+      final abfrage =
+          selectOnly(
+              faces,
+            ).join([innerJoin(assets, assets.id.equalsExp(faces.assetId))])
+            ..addColumns([faces.id])
+            ..where(
+              stueck == null ? vorGeburt : vorGeburt & faces.id.isIn(stueck),
+            );
+      for (final z in await abfrage.get()) {
+        unmoeglich.add(z.read(faces.id)!);
+      }
+    }
+    return unmoeglich;
   }
 
   /// Die benannten Personen je Aufnahme unter [assetIds] (#602).
@@ -1036,22 +1061,48 @@ extension PersonenAbfragen on AppDatabase {
     Map<String, ({int? fruehestens, int? spaetestens, List<String> namen})>
   >
   lebensspannenAufFotos(List<String> assetIds) async {
-    final je = <String, List<PersonData>>{};
+    // Nur die nötigen Spalten – nicht die ganzen Gesichtszeilen samt
+    // Einbettung (#617).
+    final je =
+        <
+          String,
+          List<
+            ({
+              String id,
+              String name,
+              DateTime? geburtsdatum,
+              DateTime? sterbedatum,
+            })
+          >
+        >{};
     for (var i = 0; i < assetIds.length; i += 500) {
       final teil = assetIds.sublist(i, math.min(i + 500, assetIds.length));
-      final zeilen =
-          await (select(faces).join([
-                innerJoin(people, people.id.equalsExp(faces.personId)),
-              ])..where(
-                faces.assetId.isIn(teil) &
-                    (people.geburtsdatum.isNotNull() |
-                        people.sterbedatum.isNotNull()),
-              ))
-              .get();
-      for (final z in zeilen) {
-        final liste = je.putIfAbsent(z.readTable(faces).assetId, () => []);
-        final person = z.readTable(people);
-        if (!liste.any((q) => q.id == person.id)) liste.add(person);
+      final abfrage =
+          selectOnly(
+              faces,
+            ).join([innerJoin(people, people.id.equalsExp(faces.personId))])
+            ..addColumns([
+              faces.assetId,
+              people.id,
+              people.name,
+              people.geburtsdatum,
+              people.sterbedatum,
+            ])
+            ..where(
+              faces.assetId.isIn(teil) &
+                  (people.geburtsdatum.isNotNull() |
+                      people.sterbedatum.isNotNull()),
+            );
+      for (final z in await abfrage.get()) {
+        final liste = je.putIfAbsent(z.read(faces.assetId)!, () => []);
+        final id = z.read(people.id)!;
+        if (liste.any((q) => q.id == id)) continue;
+        liste.add((
+          id: id,
+          name: z.read(people.name)!,
+          geburtsdatum: z.read(people.geburtsdatum),
+          sterbedatum: z.read(people.sterbedatum),
+        ));
       }
     }
     return {
@@ -1236,6 +1287,8 @@ extension PersonenAbfragen on AppDatabase {
                 t.isTrashed.equals(false) &
                 t.isLocked.equals(false) &
                 t.datumGeschaetzt.equals(false) &
+                // Gescannt trägt es den Tag des Scannens (#617).
+                vomScannerAusdruck(t).not() &
                 t.fileCreatedAt.isBiggerOrEqualValue(von) &
                 t.fileCreatedAt.isSmallerThanValue(bis),
           )

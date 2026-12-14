@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:drift/drift.dart' show Value;
@@ -187,6 +188,51 @@ void main() {
       ),
       findsOneWidget,
     );
+  });
+
+  testWidgets('eine Google-Zeitachse geht denselben Weg, im Isolat (#617)', (
+    tester,
+  ) async {
+    // Dieselbe Stunde als Records.json aus Takeout. Gelesen, zerlegt und
+    // nach dem Versatz durchsucht wird abseits der Oberfläche – der
+    // Bildschirm schickt nur den Pfad und die Aufnahmezeiten hinüber.
+    final zeitachse = File(p.join(tempRoot.path, 'Records.json'))
+      ..writeAsStringSync(
+        jsonEncode({
+          'locations': [
+            for (var m = 0; m <= 60; m += 5)
+              {
+                'latitudeE7': ((52.0 + m / 1000) * 1e7).round(),
+                'longitudeE7': 130000000,
+                'accuracy': 10,
+                'activity': [
+                  {
+                    'activity': [
+                      {'type': 'ON_FOOT', 'confidence': 90},
+                    ],
+                    'timestamp': '2024-06-03T09:00:00Z',
+                  },
+                ],
+                'timestamp': DateTime.utc(
+                  2024,
+                  6,
+                  3,
+                  9,
+                ).add(Duration(minutes: m)).toIso8601String(),
+              },
+          ],
+        }),
+      );
+    FilePickerPlatform.instance = NachgestellterDateidialog(zeitachse);
+    await zeige(tester);
+    await waehlen(tester);
+    expect(find.textContaining('13 Punkte · '), findsOneWidget);
+    expect(find.text('−2:00'), findsOneWidget);
+    expect(find.text('5 Aufnahmen bekommen einen Ort.'), findsOneWidget);
+
+    await tester.tap(find.text('Verorten'));
+    await tester.pumpAndSettle();
+    expect(melde.verlauf.first.text, '5 Aufnahmen verortet.');
   });
 
   testWidgets('die Strecke vom Handy aus der Bibliothek (#611)', (

@@ -1692,9 +1692,13 @@ Future<void> runBatchExport(
   // Beim Datenschutzexport: welche Gesichter (#604). Die Personen auf den
   // gewählten Fotos stehen zur Wahl.
   if (vorgabe.gesichterVerdecken) {
+    // Eine Abfrage je 500 Fotos, nur Foto und Person – nicht je Foto
+    // die ganzen Gesichtszeilen samt Einbettung (#617).
     final ids = {
-      for (final a in assets)
-        for (final f in await library.db.facesForAsset(a.id)) ?f.personId,
+      for (final ps in (await library.db.personenJeAufnahme([
+        for (final a in assets) a.id,
+      ])).values)
+        ...ps,
     }.toList();
     final personen =
         ids.isEmpty

@@ -12,7 +12,9 @@
 /// Ansichtssache.
 library;
 
+import 'dart:collection';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:kern/db/database.dart' show SpurpunkteData;
 import 'package:kern/services/spurkennzahlen.dart';
@@ -159,58 +161,143 @@ const Duration gpxHoechsteLuecke = Duration(minutes: 30);
 /// Fünf Minuten: Das Foto vom Start, bevor die Uhr des Empfängers lief.
 const Duration gpxRandtoleranz = Duration(minutes: 5);
 
+/// Eine Spur fürs Verorten, Spalte für Spalte: Zeit, Breite, Länge.
+///
+/// **Warum nicht einfach eine Liste von [Spurpunkt] (#617):** Eine
+/// Records.json aus Google Takeout hat Millionen Punkte. Als Record mit
+/// [DateTime] kostet jeder mehrere Objekte und um die hundert Bytes, hier
+/// sind es 24 Bytes in drei Zahlenreihen. Typisierte Listen kommen ausserdem
+/// ohne Umbau aus einem Isolat zurück, und die Suche nach dem Zeitversatz –
+/// 57 Versätze, je Foto eine Binärsuche – rechnet auf ganzen Zahlen statt
+/// auf Zeitobjekten.
+///
+/// Nach aussen bleibt sie eine unveränderliche Liste von [Spurpunkt]: Wer
+/// `spur.first.zeit` liest, merkt keinen Unterschied. Nur die Höhe führt
+/// sie nicht – fürs Verorten zählt sie nicht.
+class Zeitspur extends ListBase<Spurpunkt> {
+  /// Drei gleich lange Spalten, nach [zeiten] aufsteigend geordnet.
+  Zeitspur(this.zeiten, this.breiten, this.laengen)
+    : assert(
+        breiten.length == zeiten.length && laengen.length == zeiten.length,
+      );
+
+  /// Die Punkte von [spur] – die schon **nach der Zeit geordnet** sein
+  /// muss, wie [liesGpx], [spurAusPunkten] und die Zeitachse sie liefern.
+  ///
+  /// Neu geordnet wird hier absichtlich nicht: Bei gleichen Zeiten könnte
+  /// das die Reihenfolge ändern und damit den Ort, der zu genau dieser Zeit
+  /// gilt. Eine [Zeitspur] kommt unverändert zurück.
+  factory Zeitspur.aus(List<Spurpunkt> spur) {
+    if (spur is Zeitspur) return spur;
+    final n = spur.length;
+    final zeiten = Int64List(n);
+    final breiten = Float64List(n);
+    final laengen = Float64List(n);
+    for (var i = 0; i < n; i++) {
+      final p = spur[i];
+      zeiten[i] = p.zeit.microsecondsSinceEpoch;
+      breiten[i] = p.breite;
+      laengen[i] = p.laenge;
+    }
+    return Zeitspur(zeiten, breiten, laengen);
+  }
+
+  /// Mikrosekunden seit 1970 (UTC), aufsteigend.
+  final Int64List zeiten;
+  final Float64List breiten;
+  final Float64List laengen;
+
+  @override
+  int get length => zeiten.length;
+
+  @override
+  set length(int neu) => throw UnsupportedError('pv_zeitspur_unveraenderlich');
+
+  @override
+  Spurpunkt operator [](int i) => (
+    zeit: DateTime.fromMicrosecondsSinceEpoch(zeiten[i], isUtc: true),
+    breite: breiten[i],
+    laenge: laengen[i],
+    hoehe: null,
+  );
+
+  @override
+  void operator []=(int i, Spurpunkt wert) =>
+      throw UnsupportedError('pv_zeitspur_unveraenderlich');
+
+  /// [ortZurZeit] in Mikrosekunden – der Kern, ohne ein einziges
+  /// Zeitobjekt. [z], [hoechsteLuecke] und [randtoleranz] in Mikrosekunden.
+  ///
+  /// Rechnet Schritt für Schritt wie zuvor auf [DateTime] und [Duration]:
+  /// derselbe Vergleich in Mikrosekunden, derselbe Anteil aus ganzen
+  /// Millisekunden. Dieselbe Zeit ergibt denselben Ort.
+  ({double breite, double laenge})? _ort(
+    int z,
+    int hoechsteLuecke,
+    int randtoleranz,
+  ) {
+    final n = zeiten.length;
+    if (n == 0) return null;
+    final letzter = n - 1;
+
+    if (z < zeiten[0]) {
+      return zeiten[0] - z <= randtoleranz
+          ? (breite: breiten[0], laenge: laengen[0])
+          : null;
+    }
+    if (z > zeiten[letzter]) {
+      return z - zeiten[letzter] <= randtoleranz
+          ? (breite: breiten[letzter], laenge: laengen[letzter])
+          : null;
+    }
+
+    // Binäre Suche nach dem letzten Punkt, der nicht nach [z] liegt.
+    var links = 0;
+    var rechts = letzter;
+    while (links < rechts) {
+      final mitte = (links + rechts + 1) ~/ 2;
+      if (zeiten[mitte] > z) {
+        rechts = mitte - 1;
+      } else {
+        links = mitte;
+      }
+    }
+    final vor = zeiten[links];
+    if (vor == z || links == letzter) {
+      return (breite: breiten[links], laenge: laengen[links]);
+    }
+    final luecke = zeiten[links + 1] - vor;
+    if (luecke > hoechsteLuecke) return null;
+    // Ganze Millisekunden, wie `Duration.inMilliseconds`.
+    final lueckeMs = luecke ~/ 1000;
+    if (lueckeMs == 0) return (breite: breiten[links], laenge: laengen[links]);
+    final anteil = ((z - vor) ~/ 1000) / lueckeMs;
+    final b = breiten[links], l = laengen[links];
+    return (
+      breite: b + (breiten[links + 1] - b) * anteil,
+      laenge: l + (laengen[links + 1] - l) * anteil,
+    );
+  }
+}
+
 /// Wo jemand zur Zeit [zeit] war – `null`, wenn die Spur es nicht hergibt.
 ///
 /// Zwischen zwei Punkten wird linear gerechnet. Das ist eine Annahme,
 /// aber die einzige, die eine Aufzeichnung überhaupt zulässt – und über
 /// eine halbe Stunde hinaus wird sie nicht gemacht.
+///
+/// Für viele Abfragen eine [Zeitspur] übergeben: Eine gewöhnliche Liste
+/// wird bei jedem Aufruf erst in Spalten umgeschrieben.
 ({double breite, double laenge})? ortZurZeit(
   List<Spurpunkt> spur,
   DateTime zeit, {
   Duration hoechsteLuecke = gpxHoechsteLuecke,
   Duration randtoleranz = gpxRandtoleranz,
-}) {
-  if (spur.isEmpty) return null;
-  final z = zeit.toUtc();
-
-  if (z.isBefore(spur.first.zeit)) {
-    return spur.first.zeit.difference(z) <= randtoleranz
-        ? (breite: spur.first.breite, laenge: spur.first.laenge)
-        : null;
-  }
-  if (z.isAfter(spur.last.zeit)) {
-    return z.difference(spur.last.zeit) <= randtoleranz
-        ? (breite: spur.last.breite, laenge: spur.last.laenge)
-        : null;
-  }
-
-  // Binäre Suche nach dem letzten Punkt, der nicht nach [z] liegt.
-  var links = 0;
-  var rechts = spur.length - 1;
-  while (links < rechts) {
-    final mitte = (links + rechts + 1) ~/ 2;
-    if (spur[mitte].zeit.isAfter(z)) {
-      rechts = mitte - 1;
-    } else {
-      links = mitte;
-    }
-  }
-  final vor = spur[links];
-  if (vor.zeit == z || links == spur.length - 1) {
-    return (breite: vor.breite, laenge: vor.laenge);
-  }
-  final nach = spur[links + 1];
-  final luecke = nach.zeit.difference(vor.zeit);
-  if (luecke > hoechsteLuecke) return null;
-  if (luecke.inMilliseconds == 0) {
-    return (breite: vor.breite, laenge: vor.laenge);
-  }
-  final anteil = z.difference(vor.zeit).inMilliseconds / luecke.inMilliseconds;
-  return (
-    breite: vor.breite + (nach.breite - vor.breite) * anteil,
-    laenge: vor.laenge + (nach.laenge - vor.laenge) * anteil,
-  );
-}
+}) => Zeitspur.aus(spur)._ort(
+  zeit.microsecondsSinceEpoch,
+  hoechsteLuecke.inMicroseconds,
+  randtoleranz.inMicroseconds,
+);
 
 /// Die Schritte, in denen nach dem Zeitversatz gesucht wird.
 ///
@@ -239,22 +326,29 @@ Duration besterVersatz(
   List<Duration>? kandidaten,
   Duration hoechsteLuecke = gpxHoechsteLuecke,
   Duration randtoleranz = gpxRandtoleranz,
-}) {
-  final liste = zeiten.toList();
+}) => _besterVersatz(
+  Zeitspur.aus(spur),
+  [for (final z in zeiten) z.microsecondsSinceEpoch],
+  kandidaten ?? gpxVersatzkandidaten(),
+  hoechsteLuecke.inMicroseconds,
+  randtoleranz.inMicroseconds,
+);
+
+/// [besterVersatz] auf Mikrosekunden.
+Duration _besterVersatz(
+  Zeitspur spur,
+  List<int> fotozeiten,
+  List<Duration> kandidaten,
+  int hoechsteLuecke,
+  int randtoleranz,
+) {
   var bester = Duration.zero;
   var meiste = -1;
-  for (final versatz in kandidaten ?? gpxVersatzkandidaten()) {
+  for (final versatz in kandidaten) {
+    final v = versatz.inMicroseconds;
     var treffer = 0;
-    for (final z in liste) {
-      if (ortZurZeit(
-            spur,
-            z.add(versatz),
-            hoechsteLuecke: hoechsteLuecke,
-            randtoleranz: randtoleranz,
-          ) !=
-          null) {
-        treffer++;
-      }
+    for (final z in fotozeiten) {
+      if (spur._ort(z + v, hoechsteLuecke, randtoleranz) != null) treffer++;
     }
     if (treffer > meiste ||
         (treffer == meiste && versatz.abs() < bester.abs())) {
@@ -263,6 +357,50 @@ Duration besterVersatz(
     }
   }
   return bester;
+}
+
+/// Wie weit vor dem Anfang und nach dem Ende einer Spur Aufnahmen in
+/// Frage kommen.
+///
+/// Ein Tag Luft an beiden Enden deckt jeden Zeitversatz ab, den es geben
+/// kann (±14 Stunden), ohne die ganze Bibliothek durchzurechnen.
+const Duration gpxUmfeld = Duration(days: 1);
+
+/// Was das Verorten zu einer Spur vorschlägt: die Spur selbst, welche
+/// Aufnahmen in ihrem Umfeld liegen – als Stellen in der Liste, die
+/// hineinging – und der Versatz, der die meisten davon trifft.
+typedef Verortungsvorschlag = ({
+  Zeitspur spur,
+  Int32List kandidaten,
+  Duration versatz,
+});
+
+/// Nimmt aus [fotozeiten] (Mikrosekunden seit 1970) die Aufnahmen im
+/// [gpxUmfeld] der [spur] und sucht für sie den [besterVersatz].
+///
+/// Gedacht für ein Isolat (#617): Hinein gehen nur Zahlen und keine
+/// Datenbankzeilen, heraus kommen nur Zahlen. 57 Versätze gegen jedes Foto
+/// ohne Ort im Zeitraum, je mit einer Binärsuche über die Punkte – bei
+/// einer Zeitachse über Jahre ist das zu viel für die Oberfläche.
+Verortungsvorschlag schlageVerortungVor(Zeitspur spur, Int64List fotozeiten) {
+  if (spur.isEmpty) {
+    return (spur: spur, kandidaten: Int32List(0), versatz: Duration.zero);
+  }
+  final umfeld = gpxUmfeld.inMicroseconds;
+  final von = spur.zeiten.first - umfeld;
+  final bis = spur.zeiten.last + umfeld;
+  final stellen = Int32List.fromList([
+    for (var i = 0; i < fotozeiten.length; i++)
+      if (fotozeiten[i] >= von && fotozeiten[i] <= bis) i,
+  ]);
+  final versatz = _besterVersatz(
+    spur,
+    [for (final i in stellen) fotozeiten[i]],
+    gpxVersatzkandidaten(),
+    gpxHoechsteLuecke.inMicroseconds,
+    gpxRandtoleranz.inMicroseconds,
+  );
+  return (spur: spur, kandidaten: stellen, versatz: versatz);
 }
 
 /// Die Punkte einer gespeicherten Spur, wie das Verorten sie braucht:
@@ -293,14 +431,15 @@ List<Verortung> verorteAusSpur(
   Duration versatz = Duration.zero,
   Duration hoechsteLuecke = gpxHoechsteLuecke,
   Duration randtoleranz = gpxRandtoleranz,
-}) => [
-  for (final a in aufnahmen)
-    if (ortZurZeit(
-          spur,
-          a.zeit.add(versatz),
-          hoechsteLuecke: hoechsteLuecke,
-          randtoleranz: randtoleranz,
-        )
-        case final ort?)
-      (assetId: a.id, breite: ort.breite, laenge: ort.laenge),
-];
+}) {
+  final spalten = Zeitspur.aus(spur);
+  final v = versatz.inMicroseconds;
+  final luecke = hoechsteLuecke.inMicroseconds;
+  final rand = randtoleranz.inMicroseconds;
+  return [
+    for (final a in aufnahmen)
+      if (spalten._ort(a.zeit.microsecondsSinceEpoch + v, luecke, rand)
+          case final ort?)
+        (assetId: a.id, breite: ort.breite, laenge: ort.laenge),
+  ];
+}

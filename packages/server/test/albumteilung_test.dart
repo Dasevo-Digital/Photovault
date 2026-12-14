@@ -213,8 +213,20 @@ void main() {
       200,
     );
 
-    // Ein Tag, der schon war, sperrt nichts.
+    // Ein Tag, der schon war, wird abgelehnt, statt die Kapsel zu öffnen
+    // (#618): Sofort sichtbar heisst `null`. Erst schliessen, dann prüfen,
+    // dass sie zu bleibt.
     await frag(
+      'PUT',
+      '/api/v1/alben/urlaub/teilungen/${max.id}',
+      token: erikaToken,
+      kopf: {'content-type': 'application/json'},
+      inhalt: jsonEncode({
+        'beitragen': true,
+        'freiAb': DateTime.now().toUtc().add(const Duration(days: 3)).toIso8601String(),
+      }),
+    );
+    final vergangen = await frag(
       'PUT',
       '/api/v1/alben/urlaub/teilungen/${max.id}',
       token: erikaToken,
@@ -224,7 +236,8 @@ void main() {
         'freiAb': DateTime.utc(2020).toIso8601String(),
       }),
     );
-    expect((await mitMir(maxToken)).single.containsKey('zeitkapsel'), isFalse);
+    expect(vergangen.statusCode, 400);
+    expect((await mitMir(maxToken)).single.containsKey('zeitkapsel'), isTrue);
 
     final kaputt = await frag(
       'PUT',
