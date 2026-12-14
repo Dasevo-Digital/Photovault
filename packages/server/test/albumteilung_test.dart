@@ -223,7 +223,10 @@ void main() {
       kopf: {'content-type': 'application/json'},
       inhalt: jsonEncode({
         'beitragen': true,
-        'freiAb': DateTime.now().toUtc().add(const Duration(days: 3)).toIso8601String(),
+        'freiAb': DateTime.now()
+            .toUtc()
+            .add(const Duration(days: 3))
+            .toIso8601String(),
       }),
     );
     final vergangen = await frag(
