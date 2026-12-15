@@ -49,8 +49,12 @@ String datumZeitTextIn(String sprache, DateTime zeitpunkt) =>
 /// Sie melden nur die Bestandteile (siehe [ModellDownloadFehler]); alles
 /// andere geht unverändert durch, damit ein unerwarteter Fehler nicht
 /// stillschweigend zu einer leeren Meldung wird.
-String fehlertext(BuildContext context, Object fehler) {
-  final t = AppTexte.of(context);
+String fehlertext(BuildContext context, Object fehler) =>
+    fehlertextMit(AppTexte.of(context), fehler);
+
+/// [fehlertext] für Stellen ohne Kontext – etwa nach einem Lauf, der die
+/// Seite überdauert hat.
+String fehlertextMit(AppTexte t, Object fehler) {
   if (istServersperre(fehler)) return t.nurOhneServer;
   return switch (fehler) {
     BackupBrauchtPassphrase() => t.backupPassphraseNoetig,

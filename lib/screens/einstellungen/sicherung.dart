@@ -971,6 +971,15 @@ Future<void> _removeBackupEncryption(Einstellungsstand stand) async {
   }
 }
 
+/// „Jetzt synchronisieren“: das automatische Backup sofort, ohne Fenster
+/// (#622).
+///
+/// Vorher stand ein Fenster ohne Schliessen über der App, bis der Lauf
+/// endete – bei einem Cloud-Ordner als Ziel leicht eine Stunde. Was der
+/// Lauf tut, steht ohnehin unter „Läuft gerade“ ([BackupLaufAnzeige],
+/// #615), und wie der Lauf nach Zeitplan geht er weiter, wenn man die
+/// Einstellungen verlässt. Das Ergebnis kommt als Meldung; „Letzter Lauf“
+/// und den Stand lädt die Anzeige an seinem Ende neu.
 Future<void> _runAutoBackupNow(Einstellungsstand stand) async {
   final context = stand.kontext;
   final ok = await _schluesselBereit(stand);
@@ -978,39 +987,38 @@ Future<void> _runAutoBackupNow(Einstellungsstand stand) async {
   final config = await stand.library.db.backupSettingsRow();
   final destination = config?.autoBackupDestination;
   if (destination == null || !context.mounted) return;
-  // Vorher auflösen: Der Mapper unten läuft bei jedem Fortschritts-Ereignis,
-  // also lange nach dem Aufbau des Dialogs. Einen BuildContext so lange
-  // festzuhalten ist genau das, wovor `use_build_context_synchronously`
-  // warnt – der Text selbst ändert sich in dieser Zeit ohnehin nicht.
-  final keineNeuen = AppTexte.of(context).einstBackupKeineNeuen;
+  // Vorher auflösen: Der Lauf überdauert leicht die Seite, und einen
+  // BuildContext so lange festzuhalten ist genau das, wovor
+  // `use_build_context_synchronously` warnt.
   final t = AppTexte.of(context);
-  // Vor dem Dialog: Dessen Builder läuft bei jedem Neuaufbau der App
-  // erneut. Ein dort erzeugter Strom startete das Backup neu, das dann an
-  // der noch laufenden ersten Fassung scheiterte (#423).
-  final verlauf = stand.library
-      .runAutoBackupNow(destination)
-      .map(
-        (p) =>
-            p.total == 0 &&
-                p.wiederherstellungsprobe == null &&
-                (p.schritt == null || p.schritt == Sicherungsschritt.abgleichen)
-            ? keineNeuen
-            : backupZeile(t, p),
-      )
-      // Lesbar statt „PathAccessException … errno = 1“ (#211).
-      .handleError(
-        (Object _) => throw t.backupZielGesperrt,
-        test: (e) => e is BackupZielGesperrt,
-      );
-  await showDialog<void>(
-    context: context,
-    barrierDismissible: false,
-    builder: (context) => ProgressDialog(
-      title: AppTexte.of(context).einstBackupLaeuft,
-      stream: verlauf,
-    ),
-  );
-  if (context.mounted) stand.reloadBackupSettings();
+  BackupProgress? letzte;
+  try {
+    await for (final p in stand.library.runAutoBackupNow(destination)) {
+      letzte = p;
+    }
+  } on BackupZielGesperrt {
+    // Lesbar statt „PathAccessException … errno = 1“ (#211).
+    melde.fehler(t.einstBackupFehlgeschlagen(t.backupZielGesperrt));
+    return;
+  } catch (e) {
+    melde.fehler(t.einstBackupFehlgeschlagen(fehlertextMit(t, e)));
+    return;
+  }
+  final p = letzte;
+  final zeile =
+      p == null ||
+          p.total == 0 &&
+              p.wiederherstellungsprobe == null &&
+              (p.schritt == null || p.schritt == Sicherungsschritt.abgleichen)
+      ? t.einstBackupKeineNeuen
+      : backupZeile(t, p);
+  // Einzelne Dateien, die nicht gingen, kommen beim nächsten Lauf wieder
+  // dran; gelungen ist der Lauf trotzdem.
+  if (p?.fehlgeschlagen != null) {
+    melde.warnung(t.einstBackupErgebnis(zeile));
+  } else {
+    melde.erfolg(t.einstBackupErgebnis(zeile));
+  }
 }
 
 Future<void> _pruefeWiederherstellung(Einstellungsstand stand) async {

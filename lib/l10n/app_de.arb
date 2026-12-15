@@ -735,7 +735,22 @@
   "einstBackupOrdnerWaehlen": "Backup-Ordner wählen (enthält \"PhotoVault-Backup\" bzw. \"originals\")",
   "einstBackupEntschluesselnTitel": "Backup-Verschlüsselung entfernen?",
   "einstBackupEntschluesselnText": "Neue Backups werden danach nicht mehr verschlüsselt. Bereits bestehende verschlüsselte Backups am Zielort bleiben unverändert und weiterhin nur mit der bisherigen Passphrase entschlüsselbar.",
-  "einstBackupLaeuft": "Automatisches Backup läuft …",
+  "einstBackupErgebnis": "Automatisches Backup: {text}",
+  "@einstBackupErgebnis": {
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "einstBackupFehlgeschlagen": "Automatisches Backup fehlgeschlagen: {fehler}",
+  "@einstBackupFehlgeschlagen": {
+    "placeholders": {
+      "fehler": {
+        "type": "String"
+      }
+    }
+  },
   "einstBackupKeineNeuen": "Keine neuen Dateien – Datenbank-Schnappschuss wird aktualisiert.",
   "einstBackupZielHinweis": "Wähle als Ziel z.B. deinen lokalen Dropbox- oder Google-Drive-Ordner – die Desktop-App des jeweiligen Anbieters lädt die Dateien dann automatisch in die Cloud hoch.",
   "einstBackupAutoHinweis": "Läuft nur, während die App geöffnet ist (kein Hintergrunddienst) – prüft beim Start und danach alle 30 Minuten, ob das Intervall abgelaufen ist. Sichert immer verschlüsselt, zusätzlich zu den Originaldateien auch einen Schnappschuss der gesamten Datenbank (Gesichter, Orte, Tags, Alben, Favoriten, …), damit sich bei Datenverlust der komplette Zustand wiederherstellen lässt. Löscht am Zielort nie etwas – lokale Löschungen werden bewusst nicht nachvollzogen.",

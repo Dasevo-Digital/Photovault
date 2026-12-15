@@ -1310,7 +1310,14 @@ class AppTexteDe extends AppTexte {
       'Neue Backups werden danach nicht mehr verschlüsselt. Bereits bestehende verschlüsselte Backups am Zielort bleiben unverändert und weiterhin nur mit der bisherigen Passphrase entschlüsselbar.';
 
   @override
-  String get einstBackupLaeuft => 'Automatisches Backup läuft …';
+  String einstBackupErgebnis(String text) {
+    return 'Automatisches Backup: $text';
+  }
+
+  @override
+  String einstBackupFehlgeschlagen(String fehler) {
+    return 'Automatisches Backup fehlgeschlagen: $fehler';
+  }
 
   @override
   String get einstBackupKeineNeuen =>

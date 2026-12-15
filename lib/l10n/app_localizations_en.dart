@@ -1297,7 +1297,14 @@ class AppTexteEn extends AppTexte {
       'New backups will no longer be encrypted. Encrypted backups already at the destination stay as they are and remain decryptable only with the previous passphrase.';
 
   @override
-  String get einstBackupLaeuft => 'Automatic backup running …';
+  String einstBackupErgebnis(String text) {
+    return 'Automatic backup: $text';
+  }
+
+  @override
+  String einstBackupFehlgeschlagen(String fehler) {
+    return 'Automatic backup failed: $fehler';
+  }
 
   @override
   String get einstBackupKeineNeuen =>

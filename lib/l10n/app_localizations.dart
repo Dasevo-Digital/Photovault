@@ -2112,11 +2112,17 @@ abstract class AppTexte {
   /// **'Neue Backups werden danach nicht mehr verschlüsselt. Bereits bestehende verschlüsselte Backups am Zielort bleiben unverändert und weiterhin nur mit der bisherigen Passphrase entschlüsselbar.'**
   String get einstBackupEntschluesselnText;
 
-  /// No description provided for @einstBackupLaeuft.
+  /// No description provided for @einstBackupErgebnis.
   ///
   /// In de, this message translates to:
-  /// **'Automatisches Backup läuft …'**
-  String get einstBackupLaeuft;
+  /// **'Automatisches Backup: {text}'**
+  String einstBackupErgebnis(String text);
+
+  /// No description provided for @einstBackupFehlgeschlagen.
+  ///
+  /// In de, this message translates to:
+  /// **'Automatisches Backup fehlgeschlagen: {fehler}'**
+  String einstBackupFehlgeschlagen(String fehler);
 
   /// No description provided for @einstBackupKeineNeuen.
   ///

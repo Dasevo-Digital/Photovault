@@ -39,6 +39,7 @@ import 'package:photo_vault/screens/home_shell.dart';
 import 'package:photo_vault/screens/restore_queue_screen.dart';
 import 'package:photo_vault/screens/second_library_compare_screen.dart';
 import 'package:photo_vault/screens/settings_screen.dart';
+import 'package:photo_vault/services/backup_koordinator.dart';
 import 'package:photo_vault/services/groessentext.dart';
 import 'package:photo_vault/services/meldungsdienst.dart';
 import 'package:photo_vault/state/library_state.dart';
@@ -635,6 +636,72 @@ Future<Lauf> laufAbwarten(
   return lauf;
 }
 
+/// Ergebnismeldungen, die [autoLaufAbwarten] schon einem Lauf zugeordnet
+/// hat (Nummer und Anzahl: Gleiche Meldungen werden zusammengefasst).
+final _zugeordneteErgebnisse = <String>{};
+
+/// Wartet auf den Lauf von „Jetzt synchronisieren“. Er zeigt kein Fenster
+/// mehr (#622): Seine Zeilen stehen unter „Läuft gerade“
+/// ([BackupLaufAnzeige]), das Ergebnis kommt als Meldung. Liefert dasselbe
+/// wie [laufAbwarten] für das frühere Fenster; [Lauf.ende] ist die Meldung
+/// ohne „Automatisches Backup: “ bzw. „Automatisches Backup
+/// fehlgeschlagen: “, [Lauf.fehler] eine Fehlermeldung.
+Future<Lauf> autoLaufAbwarten(
+  WidgetTester tester, {
+  Duration timeout = const Duration(minutes: 5),
+}) async {
+  final gut = de.einstBackupErgebnis('');
+  final schlecht = de.einstBackupFehlgeschlagen('');
+  final anzeige = find.byType(BackupLaufAnzeige);
+  final gesehen = <String>[];
+  var balken = false;
+  final ende = DateTime.now().add(timeout);
+  while (true) {
+    for (final e
+        in find
+            .descendant(of: anzeige, matching: find.byType(Text))
+            .evaluate()) {
+      if ((e.widget as Text).data case final d?
+          when d != de.backupLaufTitel && !gesehen.contains(d)) {
+        gesehen.add(d);
+      }
+    }
+    if (find
+        .descendant(of: anzeige, matching: find.byType(LinearProgressIndicator))
+        .evaluate()
+        .isNotEmpty) {
+      balken = true;
+    }
+    // Der Verlauf steht neueste zuerst; die älteste noch nicht zugeordnete
+    // Ergebnismeldung gehört zu diesem Lauf.
+    final m = melde.verlauf.reversed
+        .where(
+          (m) =>
+              (m.text.startsWith(gut) || m.text.startsWith(schlecht)) &&
+              !_zugeordneteErgebnisse.contains('${m.nummer}:${m.anzahl}'),
+        )
+        .firstOrNull;
+    if (m != null) {
+      _zugeordneteErgebnisse.add('${m.nummer}:${m.anzahl}');
+      final fehler = m.art == Meldungsart.fehler;
+      final lauf = Lauf(
+        gesehen,
+        m.text.substring((fehler ? schlecht : gut).length),
+        erfolg: !fehler,
+        fehler: fehler,
+        balken: balken,
+        abbrechen: false,
+      );
+      print('Lauf „Jetzt synchronisieren“: $lauf');
+      return lauf;
+    }
+    if (DateTime.now().isAfter(ende)) {
+      throw TimeoutException('„Jetzt synchronisieren“ endet nicht: $gesehen');
+    }
+    await tester.pump(const Duration(milliseconds: 16));
+  }
+}
+
 Future<void> schliesseLauf(
   WidgetTester tester,
   String titel, [
@@ -942,9 +1009,8 @@ void main() {
     // Ein erster vollständiger Lauf über die Oberfläche.
     var auto = await autoGruppe(tester);
     await tippeIn(tester, auto, de.einstJetztSynchronisieren);
-    final erster = await laufAbwarten(tester, de.einstBackupLaeuft);
+    final erster = await autoLaufAbwarten(tester);
     expect(erster.erfolg, isTrue, reason: '$erster');
-    await schliesseLauf(tester, de.einstBackupLaeuft);
 
     // Fällig machen und neu starten.
     await tester.runAsync(
@@ -1122,7 +1188,7 @@ void main() {
       timeout: const Duration(seconds: 120),
     );
     expect(gemeldet(de.backupErledigt, Meldungsart.erfolg), isTrue);
-    expect(find.text(de.einstBackupLaeuft), findsNothing);
+    expect(find.byType(AlertDialog), findsNothing);
     final nachher = (await tester.runAsync(
       () => bibliothek.db.backupSettingsRow(),
     ))!.lastAutoBackupAt!;
@@ -1134,9 +1200,8 @@ void main() {
     auto = await autoGruppe(tester);
     await tippeIn(tester, auto, de.einstJetztSynchronisieren);
     await passphraseEingeben(tester, _p1);
-    final lauf = await laufAbwarten(tester, de.einstBackupLaeuft);
+    final lauf = await autoLaufAbwarten(tester);
     expect(lauf.erfolg, isTrue, reason: '$lauf');
-    await schliesseLauf(tester, de.einstBackupLaeuft);
     final letzter = (await tester.runAsync(
       () => bibliothek.db.backupSettingsRow(),
     ))!.lastAutoBackupAt!;
@@ -1897,7 +1962,7 @@ void main() {
       // SIC-025
       var auto = await autoGruppe(tester);
       await tippeIn(tester, auto, de.einstJetztSynchronisieren);
-      final erster = await laufAbwarten(tester, de.einstBackupLaeuft);
+      final erster = await autoLaufAbwarten(tester);
       expect(erster.erfolg, isTrue, reason: '$erster');
       final menge = satzMuster(
         '\u0001 / 20\u0001\n'
@@ -1916,7 +1981,6 @@ void main() {
         ),
         isTrue,
       );
-      await schliesseLauf(tester, de.einstBackupLaeuft);
 
       // SIC-052, SIC-054
       auto = await autoGruppe(tester);
@@ -1933,7 +1997,7 @@ void main() {
 
       // SIC-036
       await tippeIn(tester, auto, de.einstJetztSynchronisieren);
-      final nochmal = await laufAbwarten(tester, de.einstBackupLaeuft);
+      final nochmal = await autoLaufAbwarten(tester);
       expect(nochmal.erfolg, isTrue, reason: '$nochmal');
       expect(
         nochmal.ende == de.einstBackupKeineNeuen ||
@@ -1945,7 +2009,6 @@ void main() {
         'SIC-036: „Keine neuen Dateien“ gesehen: '
         '${nochmal.gesehen.contains(de.einstBackupKeineNeuen)}',
       );
-      await schliesseLauf(tester, de.einstBackupLaeuft);
 
       // SIC-038: insgesamt neun Läufe, je mit einer kleinen Änderung.
       for (var lauf = 3; lauf <= 9; lauf++) {
@@ -1963,9 +2026,8 @@ void main() {
         });
         auto = await autoGruppe(tester);
         await tippeIn(tester, auto, de.einstJetztSynchronisieren);
-        final l = await laufAbwarten(tester, de.einstBackupLaeuft);
+        final l = await autoLaufAbwarten(tester);
         expect(l.erfolg, isTrue, reason: 'Lauf $lauf: $l');
-        await schliesseLauf(tester, de.einstBackupLaeuft);
       }
       final autoWurzel = Directory(p.join(zAuto.path, 'PhotoVault-AutoBackup'));
       final generationen = Directory(p.join(autoWurzel.path, 'generations'))
@@ -2086,12 +2148,10 @@ void main() {
     await einstellungenNeu(tester);
     final autoNurGross = await autoGruppe(tester);
     await tippeIn(tester, autoNurGross, de.einstJetztSynchronisieren);
-    final nurGross = await laufAbwarten(
+    final nurGross = await autoLaufAbwarten(
       tester,
-      de.einstBackupLaeuft,
       timeout: const Duration(minutes: 10),
     );
-    await schliesseLauf(tester, de.einstBackupLaeuft);
     final letzterNurGross = (await tester.runAsync(
       () => bibliothek.db.backupSettingsRow(),
     ))?.lastAutoBackupAt;
@@ -2148,14 +2208,12 @@ void main() {
           500,
     );
     await tippeIn(tester, auto, de.einstJetztSynchronisieren);
-    final begrenzt = await laufAbwarten(
+    final begrenzt = await autoLaufAbwarten(
       tester,
-      de.einstBackupLaeuft,
       timeout: const Duration(minutes: 10),
     );
     expect(begrenzt.erfolg, isTrue, reason: '$begrenzt');
     expect(begrenzt.ende, de.backupGrenzeErreicht(3, groessentext(kleinBytes)));
-    await schliesseLauf(tester, de.einstBackupLaeuft);
     final datenAuto = Directory(
       p.join(zAuto.path, 'PhotoVault-AutoBackup', 'data'),
     );
@@ -2247,9 +2305,8 @@ void main() {
 
     // SIC-033: Der zweite Lauf holt den Rest nach.
     await tippeIn(tester, auto, de.einstJetztSynchronisieren);
-    final rest = await laufAbwarten(
+    final rest = await autoLaufAbwarten(
       tester,
-      de.einstBackupLaeuft,
       timeout: const Duration(minutes: 10),
     );
     expect(rest.erfolg, isTrue, reason: '$rest');
@@ -2257,7 +2314,6 @@ void main() {
       rest.ende,
       contains('von 5 Originalen probeweise wiederhergestellt'),
     );
-    await schliesseLauf(tester, de.einstBackupLaeuft);
     expect(datenAuto.listSync(), hasLength(5));
     await fertig(tester);
   });
@@ -2283,8 +2339,7 @@ void main() {
       });
       final auto = await autoGruppe(tester);
       await tippeIn(tester, auto, de.einstJetztSynchronisieren);
-      final lauf = await laufAbwarten(tester, de.einstBackupLaeuft);
-      await schliesseLauf(tester, de.einstBackupLaeuft);
+      final lauf = await autoLaufAbwarten(tester);
       final letzter = (await tester.runAsync(
         () => bibliothek.db.backupSettingsRow(),
       ))!.lastAutoBackupAt;
@@ -2373,10 +2428,9 @@ void main() {
     auto = await autoGruppe(tester);
     await tippeIn(tester, auto, de.einstJetztSynchronisieren);
     await passphraseEingeben(tester, _p1);
-    final nachNeustart = await laufAbwarten(tester, de.einstBackupLaeuft);
+    final nachNeustart = await autoLaufAbwarten(tester);
     expect(nachNeustart.erfolg, isTrue, reason: '$nachNeustart');
     expect(nachNeustart.ende, isNot(contains('Operation not permitted')));
-    await schliesseLauf(tester, de.einstBackupLaeuft);
     expect(kanal.gerufen, contains('resolveBookmark'));
     expect(
       Directory(p.join(z.path, 'PhotoVault-AutoBackup', 'data')).listSync(),
@@ -2421,10 +2475,9 @@ void main() {
     await einstellungenNeu(tester);
     auto = await autoGruppe(tester);
     await tippeIn(tester, auto, de.einstJetztSynchronisieren);
-    final zu = await laufAbwarten(tester, de.einstBackupLaeuft);
+    final zu = await autoLaufAbwarten(tester);
     expect(zu.fehler, isTrue);
-    expect(zu.ende, de.fortschrittFehlgeschlagen(de.backupZielGesperrt));
-    await schliesseLauf(tester, de.einstBackupLaeuft);
+    expect(zu.ende, de.backupZielGesperrt);
 
     // SIC-081
     await tester.runAsync(
@@ -2462,7 +2515,9 @@ void main() {
   // Zwei Läufe gleichzeitig
   // =========================================================================
   // Behoben in #415: ProgressDialog übersetzt Fehler ohne eigenes
-  // fehlerText über die gemeinsame Übersetzung fehlertext.
+  // fehlerText über die gemeinsame Übersetzung fehlertext. Seit #615 ist
+  // der Knopf während eines Laufs gesperrt, seit #622 gibt es kein Fenster
+  // mehr; geprüft wird die Sperre und der Schutz im Koordinator.
   testWidgets('SIC-041 Zwei Läufe gleichzeitig', (tester) async {
     await starteApp(tester);
     await importiereDirekt(tester, [
@@ -2480,21 +2535,33 @@ void main() {
     final auto = await autoGruppe(tester);
     // Der Zeitgeber stösst einen Lauf an …
     final hintergrund = bibliothek.runAutoBackupIfDue();
-    await tester.pump(const Duration(milliseconds: 200));
-    // … und währenddessen „Jetzt synchronisieren“.
-    await tippeIn(tester, auto, de.einstJetztSynchronisieren);
-    final lauf = await laufAbwarten(tester, de.einstBackupLaeuft);
-    await schliesseLauf(tester, de.einstBackupLaeuft);
+    final bis = DateTime.now().add(const Duration(seconds: 30));
+    while (bibliothek.laufendeSicherung.value == null &&
+        DateTime.now().isBefore(bis)) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await tester.pump();
+    // … und solange er läuft, ist „Jetzt synchronisieren“ gesperrt (#615).
+    expect(bibliothek.laufendeSicherung.value, isNotNull);
+    expect(knopf(tester, auto, de.einstJetztSynchronisieren).enabled, isFalse);
+    // Am Knopf vorbei scheitert ein zweiter Lauf, ohne etwas zu schreiben.
+    Object? zweiter;
+    await tester.runAsync(() async {
+      try {
+        await bibliothek.runAutoBackupNow(z.path).drain<void>();
+      } catch (e) {
+        zweiter = e;
+      }
+    });
     await tester.runAsync(() => hintergrund);
     final generationen =
         Directory(p.join(z.path, 'PhotoVault-AutoBackup', 'generations'))
             .listSync()
             .whereType<Directory>()
             .where((d) => !p.basename(d.path).startsWith('.'));
-    expect(lauf.fehler, isTrue, reason: '$lauf');
+    print('SIC-041: $zweiter');
+    expect(zweiter, isA<BackupLaeuftBereits>());
     expect(generationen, hasLength(1));
-    print('SIC-041: ${lauf.ende}');
-    expect(lauf.ende, de.fortschrittFehlgeschlagen(de.backupLaeuftBereits));
     await fertig(tester);
   });
 
@@ -2630,9 +2697,8 @@ void main() {
       await einstellungenNeu(tester);
       final auto = await autoGruppe(tester);
       await tippeIn(tester, auto, de.einstJetztSynchronisieren);
-      final lauf = await laufAbwarten(tester, de.einstBackupLaeuft);
+      final lauf = await autoLaufAbwarten(tester);
       expect(lauf.erfolg, isTrue, reason: '$lauf');
-      await schliesseLauf(tester, de.einstBackupLaeuft);
       expect(
         Directory(
           p.join(zAuto.path, 'PhotoVault-AutoBackup', 'data'),
