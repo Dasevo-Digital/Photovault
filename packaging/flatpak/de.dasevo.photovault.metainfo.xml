@@ -75,6 +75,12 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="3.86.1" date="2026-12-15">
+      <description>
+        <p>"Synchronise now" in the automatic backup settings no longer opens a window that blocks the app until the run ends. The run shows its progress in the settings as before, keeps going when you leave them, and reports its result as a notification.</p>
+        <p>The server and the mobile app are unchanged. Library format 105 and server format 17 are unchanged.</p>
+      </description>
+    </release>
     <release version="3.86.0" date="2026-12-14">
       <description>
         <p>The automatic backup now shows which step it is on. Searching with an outside image reads HEIC, RAW, AVIF and JPEG XL; large Google Maps Timeline files load in the background with far less memory; suggestions in the info panel and the life story load only the data they need; scanned photos no longer count as photos from the day of an event.</p>
