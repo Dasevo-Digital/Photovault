@@ -11,11 +11,11 @@ import 'package:kern/abgleich/kachelumleitung.dart' show serverKachelpfad;
 import 'package:kern/db/database.dart';
 import 'package:kern/services/wanderobjekte.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../bilder.dart';
 import '../l10n/app_localizations.dart';
 import '../sitzung.dart';
+import 'erstelltes_video.dart';
 import 'karte.dart' show Hinweisband;
 
 /// Die Landschaft unter einer Spur und der Flug darüber – derselbe
@@ -34,6 +34,7 @@ Future<void> oeffneLandschaft(
   final auflage = await db.gelaendeKarteWert();
   final stimmung = await db.gelaendeStimmungWert();
   if (!context.mounted) return;
+  final navigator = Navigator.of(context);
   final uhrzeit = DateFormat.Hm(
     Localizations.localeOf(context).toLanguageTag(),
   );
@@ -78,16 +79,14 @@ Future<void> oeffneLandschaft(
     videoWeiter: AppTexte.of(context).gelaendeVideoErstellen,
     videoZiel: (_, dateiname) async =>
         File('${(await getTemporaryDirectory()).path}/$dateiname'),
-    // Fertig heisst am Handy: weitergeben – in die Fotos sichern, in
-    // eine Nachricht, wohin auch immer. Danach liegt die Datei nur noch
-    // im Zwischenspeicher, den iOS selbst aufräumt.
-    beiVideoFertig: (ziel) async {
-      await SharePlus.instance.share(
-        ShareParams(files: [XFile(ziel.path, mimeType: 'video/mp4')]),
-      );
-    },
+    // Fertig heisst am Handy: erst ansehen, von dort weitergeben – in die
+    // Fotos sichern, in eine Nachricht (#623). Bis 1.3.1 ging gleich das
+    // Teilen-Blatt auf, und ansehen liess sich der Flug nur in der
+    // Fotos-App.
+    beiVideoFertig: (ziel) =>
+        zeigeErstelltesVideo(navigator, datei: ziel, titel: titel),
   );
-  await Navigator.of(context).push(
+  await navigator.push(
     MaterialPageRoute<void>(
       builder: (_) => Stack(
         fit: StackFit.expand,

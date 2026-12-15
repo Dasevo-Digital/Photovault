@@ -2453,6 +2453,10 @@ class AppTexteDe extends AppTexte {
   String get gelaendeVideoErstellen => 'Video erstellen';
 
   @override
+  String get erstelltesVideoNichtAbspielbar =>
+      'Das Video lässt sich hier nicht abspielen. Teilen geht trotzdem.';
+
+  @override
   String get gelaendeNurUeberServer =>
       'Auf diesem Gerät kommen Karten nur über den Server. Höhendaten, Luftbild und manche Kartenarten liefert er nicht – davon ist nur zu sehen, was schon auf dem Gerät liegt.';
 

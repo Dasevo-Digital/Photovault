@@ -9,7 +9,6 @@ import 'package:kern/db/database.dart';
 import 'package:kern/db/rasterzeile.dart';
 import 'package:kern/services/asset_display_path.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:zierbild/zierschrift.dart';
 
@@ -18,6 +17,7 @@ import '../bilder.dart';
 import '../einfuegbares_menue.dart';
 import '../l10n/app_localizations.dart';
 import '../sitzung.dart';
+import 'erstelltes_video.dart';
 import 'landschaft.dart' show HandyVideoschreiber;
 
 /// Wie lange ein Foto steht – wie am Rechner (asset_viewer_screen.dart)
@@ -192,8 +192,8 @@ class _DiashowState extends State<Diashow> {
   /// Browser: Titelkarte, dann die Fotos mit Zoom und Überblendung, Full HD,
   /// höchstens 40 Fotos. Gemalt wird mit denselben Formeln
   /// ([video.Diashowbilder], im Paket `gelaende`), geschrieben über
-  /// AVFoundation wie beim Flugvideo. Fertig heisst: weitergeben – in die
-  /// Fotos sichern, in eine Nachricht.
+  /// AVFoundation wie beim Flugvideo. Fertig heisst: ansehen und von dort
+  /// weitergeben – in die Fotos sichern, in eine Nachricht (#623).
   Future<void> _alsVideo() async {
     final t = AppTexte.of(context);
     if (_laeuft) _pause();
@@ -280,8 +280,10 @@ class _DiashowState extends State<Diashow> {
     if (!mounted) return;
     switch (ergebnis.ausgang) {
       case Videoausgang.fertig:
-        await SharePlus.instance.share(
-          ShareParams(files: [XFile(ziel!.path, mimeType: 'video/mp4')]),
+        await zeigeErstelltesVideo(
+          navigator,
+          datei: ziel!,
+          titel: angaben.titel,
         );
       case Videoausgang.abgebrochen:
         break;

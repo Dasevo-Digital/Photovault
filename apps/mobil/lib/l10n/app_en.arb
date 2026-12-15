@@ -879,6 +879,7 @@
   "@spurProfilBeschreibung": {"placeholders": {"km": {"type": "String"}, "tief": {"type": "int"}, "hoch": {"type": "int"}, "auf": {"type": "int"}}},
   "gelaendeOeffnen": "Show terrain",
   "gelaendeVideoErstellen": "Create video",
+  "erstelltesVideoNichtAbspielbar": "The video can't be played here. You can still share it.",
   "gelaendeNurUeberServer": "On this device, maps only come through your server. It doesn't provide elevation data, aerial imagery or some map types – of those, only what's already stored on the device is shown.",
   "bibRueckblick": "Memories",
   "bibKalender": "Calendar",

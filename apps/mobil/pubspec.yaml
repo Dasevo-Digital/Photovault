@@ -63,6 +63,8 @@ dev_dependencies:
   image: ^4.2.0
   integration_test:
     sdk: flutter
+  # Ein Videospieler ohne AVFoundation im Test (erstelltes_video_test).
+  video_player_platform_interface: ^6.9.0
 
 flutter:
   uses-material-design: true

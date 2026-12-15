@@ -3835,6 +3835,12 @@ abstract class AppTexte {
   /// **'Video erstellen'**
   String get gelaendeVideoErstellen;
 
+  /// No description provided for @erstelltesVideoNichtAbspielbar.
+  ///
+  /// In de, this message translates to:
+  /// **'Das Video lässt sich hier nicht abspielen. Teilen geht trotzdem.'**
+  String get erstelltesVideoNichtAbspielbar;
+
   /// No description provided for @gelaendeNurUeberServer.
   ///
   /// In de, this message translates to:

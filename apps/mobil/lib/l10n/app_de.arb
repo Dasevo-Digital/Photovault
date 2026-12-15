@@ -1288,6 +1288,7 @@
   "@spurProfilBeschreibung": {"placeholders": {"km": {"type": "String"}, "tief": {"type": "int"}, "hoch": {"type": "int"}, "auf": {"type": "int"}}},
   "gelaendeOeffnen": "Gelände ansehen",
   "gelaendeVideoErstellen": "Video erstellen",
+  "erstelltesVideoNichtAbspielbar": "Das Video lässt sich hier nicht abspielen. Teilen geht trotzdem.",
   "gelaendeNurUeberServer": "Auf diesem Gerät kommen Karten nur über den Server. Höhendaten, Luftbild und manche Kartenarten liefert er nicht – davon ist nur zu sehen, was schon auf dem Gerät liegt.",
   "bibRueckblick": "Rückblick",
   "bibKalender": "Kalender",
