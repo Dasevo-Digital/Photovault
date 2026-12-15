@@ -13931,4 +13931,45 @@ class AppTexteDe extends AppTexte {
   @override
   String get gpxKeineSpuren =>
       'In der Bibliothek liegt noch keine Spur mit Zeitstempeln. Zeichne in der Handy-App unter „Strecke aufzeichnen“ eine auf, oder lies eine GPX-Datei ein.';
+
+  @override
+  String get unpassendOeffnen => 'Gesichter prüfen – unpassende zuerst';
+
+  @override
+  String unpassendTitel(String name) {
+    return 'Gesichter von $name prüfen';
+  }
+
+  @override
+  String unpassendHinweis(String name) {
+    return 'Vorn stehen die Gesichter, die am wenigsten zu den übrigen von $name passen; die Zahl ist ihre Ähnlichkeit. Wähle aus, was nicht $name ist, und löse es. Ein Doppelklick zeigt das Foto, der Stern eine automatische Zuordnung.';
+  }
+
+  @override
+  String unpassendLoesen(int anzahl, String name) {
+    String _temp0 = intl.Intl.pluralLogic(
+      anzahl,
+      locale: localeName,
+      other: '$anzahl Gesichter von $name lösen',
+      one: 'Ein Gesicht von $name lösen',
+      zero: 'Nichts ausgewählt',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String unpassendGeloest(int anzahl) {
+    String _temp0 = intl.Intl.pluralLogic(
+      anzahl,
+      locale: localeName,
+      other: '$anzahl Gesichter sind wieder unbenannt.',
+      one: 'Ein Gesicht ist wieder unbenannt.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String unpassendKeine(String name) {
+    return '$name hat noch keine Gesichter mit Erkennungsdaten.';
+  }
 }

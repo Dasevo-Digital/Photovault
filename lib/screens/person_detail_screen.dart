@@ -19,6 +19,7 @@ import 'face_review_screen.dart';
 import 'person_suggestions_screen.dart';
 import 'lebenslauf_screen.dart';
 import 'stammbaum_screen.dart';
+import 'unpassende_gesichter_screen.dart';
 import '../services/meldungsdienst.dart';
 import '../widgets/profilbild.dart';
 import '../widgets/stromhalter.dart';
@@ -244,6 +245,18 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
               MaterialPageRoute(
                 builder: (_) =>
                     StammbaumScreen(library: library, startPersonId: person.id),
+              ),
+            ),
+          ),
+          // Der falsch bestätigte Fremde unter hunderten Gesichtern (#627):
+          // Im Foto-Raster unten findet man ihn nicht, dort steht er vorn.
+          IconButton(
+            tooltip: AppTexte.of(context).unpassendOeffnen,
+            icon: const Icon(Icons.manage_search),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) =>
+                    UnpassendeGesichterScreen(library: library, person: person),
               ),
             ),
           ),

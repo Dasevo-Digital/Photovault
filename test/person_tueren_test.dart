@@ -8,6 +8,7 @@ import 'package:kern/db/database.dart';
 import 'package:photo_vault/l10n/app_localizations.dart';
 import 'package:photo_vault/screens/lebenslauf_screen.dart';
 import 'package:photo_vault/screens/person_detail_screen.dart';
+import 'package:photo_vault/screens/unpassende_gesichter_screen.dart';
 import 'package:photo_vault/services/backup_service.dart';
 import 'package:kern/services/storage_paths.dart';
 import 'package:photo_vault/state/library_state.dart';
@@ -82,6 +83,17 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.byType(LebenslaufScreen), findsOneWidget);
+    await raeumeAb(tester);
+  });
+
+  testWidgets('und einer zu den unpassenden Gesichtern (#627)', (tester) async {
+    // Der falsch bestätigte Fremde unter hunderten Gesichtern: Im
+    // Foto-Raster der Person findet man ihn nicht.
+    await zeige(tester);
+    await tester.tap(find.byTooltip('Gesichter prüfen – unpassende zuerst'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byType(UnpassendeGesichterScreen), findsOneWidget);
     await raeumeAb(tester);
   });
 

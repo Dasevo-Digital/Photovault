@@ -8880,5 +8880,16 @@
   "sprachnotizFehler": "Sprachnotiz fehlgeschlagen: {fehler}",
   "@sprachnotizFehler": {"placeholders": {"fehler": {"type": "String"}}},
   "gpxAusBibliothek": "Aufgezeichnete Spur wählen …",
-  "gpxKeineSpuren": "In der Bibliothek liegt noch keine Spur mit Zeitstempeln. Zeichne in der Handy-App unter „Strecke aufzeichnen“ eine auf, oder lies eine GPX-Datei ein."
+  "gpxKeineSpuren": "In der Bibliothek liegt noch keine Spur mit Zeitstempeln. Zeichne in der Handy-App unter „Strecke aufzeichnen“ eine auf, oder lies eine GPX-Datei ein.",
+  "unpassendOeffnen": "Gesichter prüfen – unpassende zuerst",
+  "unpassendTitel": "Gesichter von {name} prüfen",
+  "@unpassendTitel": {"placeholders": {"name": {"type": "String"}}},
+  "unpassendHinweis": "Vorn stehen die Gesichter, die am wenigsten zu den übrigen von {name} passen; die Zahl ist ihre Ähnlichkeit. Wähle aus, was nicht {name} ist, und löse es. Ein Doppelklick zeigt das Foto, der Stern eine automatische Zuordnung.",
+  "@unpassendHinweis": {"placeholders": {"name": {"type": "String"}}},
+  "unpassendLoesen": "{anzahl, plural, =0{Nichts ausgewählt} =1{Ein Gesicht von {name} lösen} other{{anzahl} Gesichter von {name} lösen}}",
+  "@unpassendLoesen": {"placeholders": {"anzahl": {"type": "int"}, "name": {"type": "String"}}},
+  "unpassendGeloest": "{anzahl, plural, =1{Ein Gesicht ist wieder unbenannt.} other{{anzahl} Gesichter sind wieder unbenannt.}}",
+  "@unpassendGeloest": {"placeholders": {"anzahl": {"type": "int"}}},
+  "unpassendKeine": "{name} hat noch keine Gesichter mit Erkennungsdaten.",
+  "@unpassendKeine": {"placeholders": {"name": {"type": "String"}}}
 }

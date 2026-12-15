@@ -6493,5 +6493,11 @@
   "sprachnotizGekuerzt": "Voice note attached. Only the first {minuten} minutes of the recording were transcribed.",
   "sprachnotizFehler": "Voice note failed: {fehler}",
   "gpxAusBibliothek": "Choose a recorded track …",
-  "gpxKeineSpuren": "There is no track with timestamps in the library yet. Record one in the phone app under “Record route”, or read a GPX file."
+  "gpxKeineSpuren": "There is no track with timestamps in the library yet. Record one in the phone app under “Record route”, or read a GPX file.",
+  "unpassendOeffnen": "Check faces – worst fits first",
+  "unpassendTitel": "Check faces of {name}",
+  "unpassendHinweis": "The faces that fit the rest of {name}'s faces least come first; the number is their similarity. Select what is not {name} and detach it. Double-click shows the photo, the star marks an automatic assignment.",
+  "unpassendLoesen": "{anzahl, plural, =0{Nothing selected} =1{Detach one face from {name}} other{Detach {anzahl} faces from {name}}}",
+  "unpassendGeloest": "{anzahl, plural, =1{One face is unnamed again.} other{{anzahl} faces are unnamed again.}}",
+  "unpassendKeine": "{name} has no faces with recognition data yet."
 }

@@ -20906,6 +20906,42 @@ abstract class AppTexte {
   /// In de, this message translates to:
   /// **'In der Bibliothek liegt noch keine Spur mit Zeitstempeln. Zeichne in der Handy-App unter „Strecke aufzeichnen“ eine auf, oder lies eine GPX-Datei ein.'**
   String get gpxKeineSpuren;
+
+  /// No description provided for @unpassendOeffnen.
+  ///
+  /// In de, this message translates to:
+  /// **'Gesichter prüfen – unpassende zuerst'**
+  String get unpassendOeffnen;
+
+  /// No description provided for @unpassendTitel.
+  ///
+  /// In de, this message translates to:
+  /// **'Gesichter von {name} prüfen'**
+  String unpassendTitel(String name);
+
+  /// No description provided for @unpassendHinweis.
+  ///
+  /// In de, this message translates to:
+  /// **'Vorn stehen die Gesichter, die am wenigsten zu den übrigen von {name} passen; die Zahl ist ihre Ähnlichkeit. Wähle aus, was nicht {name} ist, und löse es. Ein Doppelklick zeigt das Foto, der Stern eine automatische Zuordnung.'**
+  String unpassendHinweis(String name);
+
+  /// No description provided for @unpassendLoesen.
+  ///
+  /// In de, this message translates to:
+  /// **'{anzahl, plural, =0{Nichts ausgewählt} =1{Ein Gesicht von {name} lösen} other{{anzahl} Gesichter von {name} lösen}}'**
+  String unpassendLoesen(int anzahl, String name);
+
+  /// No description provided for @unpassendGeloest.
+  ///
+  /// In de, this message translates to:
+  /// **'{anzahl, plural, =1{Ein Gesicht ist wieder unbenannt.} other{{anzahl} Gesichter sind wieder unbenannt.}}'**
+  String unpassendGeloest(int anzahl);
+
+  /// No description provided for @unpassendKeine.
+  ///
+  /// In de, this message translates to:
+  /// **'{name} hat noch keine Gesichter mit Erkennungsdaten.'**
+  String unpassendKeine(String name);
 }
 
 class _AppTexteDelegate extends LocalizationsDelegate<AppTexte> {

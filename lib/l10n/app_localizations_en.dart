@@ -13846,4 +13846,45 @@ class AppTexteEn extends AppTexte {
   @override
   String get gpxKeineSpuren =>
       'There is no track with timestamps in the library yet. Record one in the phone app under “Record route”, or read a GPX file.';
+
+  @override
+  String get unpassendOeffnen => 'Check faces – worst fits first';
+
+  @override
+  String unpassendTitel(String name) {
+    return 'Check faces of $name';
+  }
+
+  @override
+  String unpassendHinweis(String name) {
+    return 'The faces that fit the rest of $name\'s faces least come first; the number is their similarity. Select what is not $name and detach it. Double-click shows the photo, the star marks an automatic assignment.';
+  }
+
+  @override
+  String unpassendLoesen(int anzahl, String name) {
+    String _temp0 = intl.Intl.pluralLogic(
+      anzahl,
+      locale: localeName,
+      other: 'Detach $anzahl faces from $name',
+      one: 'Detach one face from $name',
+      zero: 'Nothing selected',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String unpassendGeloest(int anzahl) {
+    String _temp0 = intl.Intl.pluralLogic(
+      anzahl,
+      locale: localeName,
+      other: '$anzahl faces are unnamed again.',
+      one: 'One face is unnamed again.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String unpassendKeine(String name) {
+    return '$name has no faces with recognition data yet.';
+  }
 }
