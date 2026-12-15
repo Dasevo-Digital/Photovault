@@ -130,6 +130,23 @@ void main() {
     expect(find.text('Ignorieren'), findsOneWidget);
   });
 
+  testWidgets('ein gehaltener Rechtsklick behält das Gesicht (#625)', (
+    tester,
+  ) async {
+    // Nach 100 ms meldet sich auch die freie Fläche darunter – sie
+    // überschrieb das Gesicht, und das Menü kam ohne „Ignorieren".
+    await zeige(tester);
+    final maus = await tester.createGesture(
+      kind: PointerDeviceKind.mouse,
+      buttons: kSecondaryMouseButton,
+    );
+    await maus.down(tester.getCenter(find.text('Unbenannt')));
+    await tester.pump(const Duration(milliseconds: 300));
+    await maus.up();
+    await tester.pumpAndSettle();
+    expect(find.text('Ignorieren'), findsOneWidget);
+  });
+
   testWidgets('Rechtsklick daneben öffnet ebenfalls ein Menü', (tester) async {
     await zeige(tester);
     await rechtsklick(tester, const Offset(700, 500));

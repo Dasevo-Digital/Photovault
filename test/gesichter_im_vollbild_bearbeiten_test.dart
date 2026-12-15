@@ -16,6 +16,7 @@ import 'package:photo_vault/screens/face_review_screen.dart';
 import 'package:photo_vault/services/backup_service.dart';
 import 'package:photo_vault/state/library_state.dart';
 import 'package:photo_vault/theme/app_theme.dart';
+import 'package:photo_vault/widgets/automatisch_zugeordnet_marke.dart';
 import 'package:photo_vault/widgets/gesichtsrahmen.dart';
 import 'package:provider/provider.dart';
 
@@ -94,6 +95,7 @@ void main() {
     String? personId,
     double x = 0.1,
     bool ignoriert = false,
+    bool automatisch = false,
   }) => db.insertFace(
     FacesCompanion.insert(
       id: id,
@@ -104,6 +106,7 @@ void main() {
       boxW: 0.2,
       boxH: 0.25,
       isIgnored: Value(ignoriert),
+      automatischZugeordnet: Value(automatisch),
     ),
   );
 
@@ -220,6 +223,46 @@ void main() {
     await maus.up();
     await tester.pumpAndSettle();
     expect(find.text(de.gesichtErkennungLoeschen), findsOneWidget);
+  });
+
+  testWidgets(
+    'die Marke einer automatischen Zuordnung öffnet das Gesichtsmenü',
+    (tester) async {
+      // Ein Rechtsklick auf das Zeichen oben rechts im Rahmen öffnete das
+      // Menü des Fotos – ausgerechnet bei den automatisch zugeordneten
+      // Gesichtern, die man lösen will (#625).
+      await gesicht('g1', personId: 'p1', automatisch: true);
+      await zeige(tester);
+      final marke = find.descendant(
+        of: rahmen('g1'),
+        matching: find.byType(AutomatischZugeordnetMarke),
+      );
+      expect(marke, findsOneWidget);
+      await rechtsklick(tester, tester.getCenter(marke));
+      expect(find.text(de.gesichtZuordnungLoesen), findsOneWidget);
+    },
+  );
+
+  testWidgets('ein Rechtsklick, bei dem die Maus wackelt, trifft das Gesicht', (
+    tester,
+  ) async {
+    // Bewegt sich der Zeiger in den ersten 100 ms um mehr als zwei Punkte,
+    // nahm der Zoom des Fotos den Klick an sich, und es kam gar kein Menü
+    // (#625) – mit dem Trackpad geschieht das leicht.
+    await gesicht('g1', personId: 'p1');
+    await zeige(tester);
+    final maus = await tester.createGesture(
+      kind: PointerDeviceKind.mouse,
+      buttons: kSecondaryMouseButton,
+    );
+    await maus.down(tester.getCenter(rahmen('g1')));
+    await tester.pump(const Duration(milliseconds: 20));
+    await maus.moveBy(const Offset(4, 3));
+    await tester.pump(const Duration(milliseconds: 20));
+    await maus.moveBy(const Offset(4, 3));
+    await maus.up();
+    await warte(tester);
+    expect(find.text(de.gesichtZuordnungLoesen), findsOneWidget);
   });
 
   testWidgets('das Menü wartet nicht auf eine beschäftigte Datenbank', (

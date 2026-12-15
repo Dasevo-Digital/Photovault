@@ -20,6 +20,7 @@ import '../widgets/bibliotheksbild.dart';
 import '../widgets/automatisch_zugeordnet_marke.dart';
 import '../widgets/gesichtsmenue.dart';
 import '../widgets/gesichtsrahmen.dart';
+import '../widgets/tippfaenger.dart';
 import '../widgets/person_picker_dialog.dart';
 import '../widgets/pin_dialogs.dart';
 import '../services/meldungsdienst.dart';
@@ -288,11 +289,19 @@ class _FaceReviewScreenState extends State<FaceReviewScreen> {
   /// Für welches Gesicht das Menü offen ist – `null` für die freie Fläche.
   FaceData? _menueGesicht;
 
+  /// Der Rahmen, auf den zuletzt rechts geklickt wurde.
+  final _rahmenklick = Rahmenklick<FaceData>();
+
   void _kontextmenue(Offset position, FaceData? face) {
     final flaeche =
         _menueFlaeche.currentContext?.findRenderObject() as RenderBox?;
     if (flaeche == null) return;
-    setState(() => _menueGesicht = face);
+    // Ein Rechtsklick auf einen Rahmen kommt ein zweites Mal an, über den
+    // Erkenner der freien Fläche – und löschte sonst das Gesicht aus dem
+    // eben geöffneten Menü (#625). Siehe [Rahmenklick].
+    final gesicht = face ?? _rahmenklick.fuer(position);
+    if (face != null) _rahmenklick.merke(face, position);
+    setState(() => _menueGesicht = gesicht);
     _menue.open(position: flaeche.globalToLocal(position));
   }
 

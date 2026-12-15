@@ -32,6 +32,7 @@ import '../widgets/asset_info_sheet.dart';
 import '../widgets/automatisch_zugeordnet_marke.dart';
 import '../widgets/gesichtsmenue.dart';
 import '../widgets/gesichtsrahmen.dart';
+import '../widgets/tippfaenger.dart';
 import '../widgets/hochskalieren_dialog.dart';
 import '../widgets/live_effekt_start.dart';
 import '../services/hochskalieren_ablegen.dart' show Hochskalierablage;
@@ -697,9 +698,8 @@ class _AssetViewerScreenState extends State<AssetViewerScreen>
   /// das alte Menü sofort und öffnet das neue an der neuen Stelle.
   final MenuController _menue = MenuController();
 
-  /// Der Rahmen, auf den zuletzt rechts geklickt wurde: welches Gesicht,
-  /// wo und wann.
-  ({FaceData gesicht, Offset stelle, DateTime zeit})? _rahmenklick;
+  /// Der Rahmen, auf den zuletzt rechts geklickt wurde.
+  final _rahmenklick = Rahmenklick<FaceData>();
 
   /// Das Gesicht, für das das Menü gerade gilt – `null` für einen Klick
   /// daneben.
@@ -723,7 +723,7 @@ class _AssetViewerScreenState extends State<AssetViewerScreen>
   /// Ein Rechtsklick auf einen Gesichtsrahmen (#495): dasselbe Menü, mit
   /// den Einträgen für dieses Gesicht obenauf.
   void _gesichtRechtsklick(FaceData gesicht, Offset stelle) {
-    _rahmenklick = (gesicht: gesicht, stelle: stelle, zeit: DateTime.now());
+    _rahmenklick.merke(gesicht, stelle);
     _showContextMenu(stelle);
   }
 
@@ -735,17 +735,10 @@ class _AssetViewerScreenState extends State<AssetViewerScreen>
     final bildbereich =
         _bildbereichKey.currentContext?.findRenderObject() as RenderBox?;
     if (bildbereich == null) return;
-    // Hält man die Taste auf einem Rahmen einen Augenblick, melden sich
-    // beide Erkenner im selben Moment, der des Rahmens zuerst. An derselben
-    // Stelle und gleich danach gilt sein Gesicht deshalb weiter; jeder
-    // andere Klick ist einer daneben.
-    final klick = _rahmenklick;
-    final gesicht =
-        klick != null &&
-            klick.stelle == globalPosition &&
-            DateTime.now().difference(klick.zeit) < const Duration(seconds: 1)
-        ? klick.gesicht
-        : null;
+    // Ein Rechtsklick auf einen Rahmen kommt hier ein zweites Mal an,
+    // über den Erkenner der Fläche. An derselben Stelle und gleich danach
+    // gilt deshalb weiter das Gesicht des Rahmens (siehe [Rahmenklick]).
+    final gesicht = _rahmenklick.fuer(globalPosition);
     final asset = _currentAsset;
     setState(() {
       _menueGesicht = gesicht;

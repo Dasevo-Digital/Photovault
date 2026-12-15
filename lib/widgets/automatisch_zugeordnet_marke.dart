@@ -44,11 +44,19 @@ class AutomatischZugeordnetMarke extends StatelessWidget {
   const AutomatischZugeordnetMarke({
     super.key,
     this.beiBestaetigen,
+    this.beiMenue,
     this.groesse = 18,
   });
 
   /// `null`: nur anzeigen, nicht bestätigen.
   final VoidCallback? beiBestaetigen;
+
+  /// Der Rechtsklick auf das Zeichen – im Rahmen dessen Menü (#625).
+  /// Das Zeichen liegt neben dem Rahmen im Stapel, nicht darin, und
+  /// fängt den Klick deshalb allein: Ohne diese Weitergabe öffnete ein
+  /// Rechtsklick darauf das Menü des Fotos, ausgerechnet bei den
+  /// automatisch zugeordneten Gesichtern, die man lösen will.
+  final void Function(Offset stelle)? beiMenue;
 
   final double groesse;
 
@@ -65,7 +73,7 @@ class AutomatischZugeordnetMarke extends StatelessWidget {
           : t.gesichtAutomatischBestaetigen,
       child: Tippfaenger(
         beiTipp: beiBestaetigen,
-        beiMenue: null,
+        beiMenue: beiMenue,
         child: MouseRegion(
           cursor: beiBestaetigen == null
               ? MouseCursor.defer

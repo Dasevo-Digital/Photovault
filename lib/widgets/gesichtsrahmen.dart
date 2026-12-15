@@ -172,6 +172,7 @@ class Gesichtsrahmen extends StatelessWidget {
                   right: 2 / m,
                   child: AutomatischZugeordnetMarke(
                     beiBestaetigen: beiBestaetigen,
+                    beiMenue: beiMenue,
                     groesse: (20 / m).clamp(
                       0.0,
                       (breite < hoehe ? breite : hoehe) / 3,

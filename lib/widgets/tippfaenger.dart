@@ -1,4 +1,4 @@
-import 'package:flutter/gestures.dart' show kPrimaryButton;
+import 'package:flutter/gestures.dart' show kPrimaryButton, kSecondaryButton;
 import 'package:flutter/material.dart';
 
 /// Nimmt den Tipp entgegen, ohne sich um ihn zu streiten.
@@ -43,32 +43,55 @@ class TippfaengerState extends State<Tippfaenger> {
   Offset? _start;
 
   @override
-  Widget build(BuildContext context) {
-    Widget inhalt = Listener(
-      // Nur die linke Taste. Ohne diese Prüfung löste ein Rechtsklick
-      // beides aus: das Menü und das Benennen – zwei Fenster übereinander
-      // für einen Klick.
-      onPointerDown: (e) =>
-          _start = e.buttons == kPrimaryButton ? e.position : null,
-      onPointerUp: (e) {
-        final start = _start;
-        _start = null;
-        if (start == null || widget.beiTipp == null) return;
-        if ((e.position - start).distance > Tippfaenger.wackeln) return;
-        widget.beiTipp!();
-      },
-      onPointerCancel: (_) => _start = null,
-      child: widget.child,
-    );
-    // Der Rechtsklick bleibt beim Gestenerkenner: Um ihn streitet sich
-    // niemand, und so bleibt das Menü dort, wo es in der
-    // Gesichts-Bearbeitung schon war.
-    if (widget.beiMenue != null) {
-      inhalt = GestureDetector(
-        onSecondaryTapDown: (d) => widget.beiMenue!(d.globalPosition),
-        child: inhalt,
-      );
+  Widget build(BuildContext context) => Listener(
+    onPointerDown: (e) {
+      // Nur die linke Taste ist ein Tipp. Ohne diese Prüfung löste ein
+      // Rechtsklick beides aus: das Menü und das Benennen – zwei Fenster
+      // übereinander für einen Klick.
+      _start = e.buttons == kPrimaryButton ? e.position : null;
+      // Der Rechtsklick ebenfalls am Listener, nicht am Gestenerkenner
+      // (#625): Auch um ihn streitet sich der Erkenner des `PhotoView` –
+      // er nimmt jede Taste und gewinnt, sobald sich der Zeiger in den
+      // ersten 100 ms um mehr als zwei Punkte bewegt. Dann kam gar kein
+      // Menü, und mit dem Trackpad geschieht das leicht. Die Fläche
+      // darunter meldet denselben Klick danach womöglich noch einmal;
+      // siehe [Rahmenklick].
+      if (e.buttons == kSecondaryButton) widget.beiMenue?.call(e.position);
+    },
+    onPointerUp: (e) {
+      final start = _start;
+      _start = null;
+      if (start == null || widget.beiTipp == null) return;
+      if ((e.position - start).distance > Tippfaenger.wackeln) return;
+      widget.beiTipp!();
+    },
+    onPointerCancel: (_) => _start = null,
+    child: widget.child,
+  );
+}
+
+/// Der letzte Rechtsklick auf einen Rahmen: welcher, wo und wann.
+///
+/// Ein Rahmen liegt über einer Fläche, die selbst ein Menü hat. Ein
+/// Rechtsklick auf den Rahmen erreicht beide – den Rahmen sofort (siehe
+/// [Tippfaenger]), die Fläche über ihren Gestenerkenner kurz darauf. Die
+/// Fläche fragt deshalb hier nach, ob ihr Klick in Wahrheit einem Rahmen
+/// galt; sonst überschriebe sie dessen Menü mit ihrem eigenen.
+class Rahmenklick<T> {
+  ({T wert, Offset stelle, DateTime zeit})? _letzter;
+
+  /// Merkt sich einen Rechtsklick auf den Rahmen von [wert].
+  void merke(T wert, Offset stelle) =>
+      _letzter = (wert: wert, stelle: stelle, zeit: DateTime.now());
+
+  /// Der Rahmen, dem ein Klick an [stelle] galt – nur an genau derselben
+  /// Stelle und gleich danach. Jeder andere Klick ist einer daneben.
+  T? fuer(Offset stelle) {
+    final klick = _letzter;
+    if (klick == null || klick.stelle != stelle) return null;
+    if (DateTime.now().difference(klick.zeit) >= const Duration(seconds: 1)) {
+      return null;
     }
-    return inhalt;
+    return klick.wert;
   }
 }
