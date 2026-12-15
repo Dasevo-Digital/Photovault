@@ -4110,11 +4110,15 @@ void main() {
       await tester.pump();
     }
     await tester.tap(find.text(t.entwSpeichern));
-    for (var i = 0; i < 10; i++) {
+    // Bis das entwickelte Bild in der Datenbank steht, höchstens 20 s:
+    // Unter Last (voller Lauf vor dem Push) brauchte das Rendern mehr als
+    // die zwei Sekunden, die hier fest gewartet wurden.
+    for (var i = 0; i < 100; i++) {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 200)),
       );
       await tester.pump();
+      if ((await db.assetById('e1'))?.developedRelativePath != null) break;
     }
     final a = (await db.assetById('e1'))!;
     expect(a.developedRelativePath, startsWith('developed/e1-'));
@@ -4176,7 +4180,13 @@ void main() {
     await tester.drag(find.byType(Slider).first, const Offset(200, 0));
     await warte(3);
     await tester.tap(find.text(t.entwSpeichern));
-    await warte(10);
+    // Bis gespeichert ist, höchstens 20 s (siehe den Test davor).
+    for (var i = 0; i < 100; i++) {
+      await warte(1);
+      final gespeichert = (await db.assetById('z1'))?.developedRelativePath;
+      final belichtung = (await db.developSettingsForAsset('z1'))?.exposure;
+      if (gespeichert != null && (belichtung ?? 0) > 0) break;
+    }
 
     final e = (await db.developSettingsForAsset('z1'))!;
     expect(e.exposure, greaterThan(0));
