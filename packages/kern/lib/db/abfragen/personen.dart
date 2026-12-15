@@ -174,13 +174,62 @@ extension PersonenAbfragen on AppDatabase {
   /// Für die falsch zugeordnete Erkennung: Sie zu löschen wäre zu viel
   /// (die Stelle IST ein Gesicht), sie beiseitezulegen auch (man will sie
   /// ja richtig benennen).
-  Future<void> loeseZuordnung(String faceId) =>
-      (update(faces)..where((t) => t.id.equals(faceId))).write(
-        const FacesCompanion(
-          personId: Value(null),
-          automatischZugeordnet: Value(false),
-        ),
-      );
+  ///
+  /// Merkt sich dabei, dass das Gesicht nicht diese Person ist (#626) –
+  /// siehe [_merkeNichtDiesePerson]. Ohne das ordnete der nächste Lauf mit
+  /// „alle“ es derselben Person gleich wieder zu, „Weitere Fotos“ legte es
+  /// ihr erneut vor, und die Personenauswahl schlug sie vor.
+  Future<void> loeseZuordnung(String faceId) => transaction(() async {
+    final gesicht = await (select(
+      faces,
+    )..where((t) => t.id.equals(faceId))).getSingleOrNull();
+    final person = gesicht?.personId;
+    if (gesicht != null && person != null) {
+      await _merkeNichtDiesePerson(person, gesicht);
+    }
+    await (update(faces)..where((t) => t.id.equals(faceId))).write(
+      const FacesCompanion(
+        personId: Value(null),
+        automatischZugeordnet: Value(false),
+      ),
+    );
+  });
+
+  /// Hält fest, dass [gesicht] nicht [personId] ist – als Ablehnung wie
+  /// in den Vorschlagslisten, mit der Ähnlichkeit zum Kern der Person.
+  ///
+  /// Nur, wenn diese Ähnlichkeit die Schwelle der Person erreicht, das
+  /// Gesicht also wieder vorgeschlagen würde. Genau diese Fälle braucht die
+  /// gelernte Schwelle ([leiteSchwelleAb]); eine Ablehnung weit darunter
+  /// sagt über sie nichts, rückte sie aber womöglich nach unten – und
+  /// ohne Kern (keine bestätigten Gesichter ausser diesem) gibt es nichts
+  /// zu vergleichen. Verglichen wird gegen dieselben Einbettungen wie in
+  /// der Wiedererkennung: nur die bestätigten.
+  Future<void> _merkeNichtDiesePerson(String personId, FaceData gesicht) async {
+    final eigene = gesicht.embedding;
+    if (eigene == null) return;
+    final person = await (select(
+      people,
+    )..where((t) => t.id.equals(personId))).getSingleOrNull();
+    if (person == null) return;
+    final bekannt = [
+      for (final f in await facesForPerson(personId))
+        if (f.id != gesicht.id &&
+            !f.automatischZugeordnet &&
+            f.embedding != null)
+          floatsFromEmbeddingBlob(f.embedding!),
+    ];
+    if (bekannt.isEmpty) return;
+    final allgemein = await faceSimilarityThresholdWert();
+    final wert = cosineSimilarity(
+      floatsFromEmbeddingBlob(eigene),
+      meanNormalizedEmbedding(bekannt),
+    );
+    if (wert < (person.similarityThreshold ?? allgemein)) return;
+    await merkeGesichtsEntscheidungen(personId, [
+      (faceId: gesicht.id, accepted: false, similarity: wert),
+    ], allgemeineSchwelle: allgemein);
+  }
 
   /// Legt alle noch unbenannten Gesichter auf einen Schlag beiseite und
   /// liefert, wie viele es waren.
@@ -283,6 +332,12 @@ extension PersonenAbfragen on AppDatabase {
   /// Gesperrte und gelöschte Aufnahmen bleiben draussen – aus demselben
   /// Grund wie bei [facesForPerson]: Sonst schlüge die App einen Namen vor,
   /// der aus einem Foto stammt, das der Benutzer gerade weggeschlossen hat.
+  ///
+  /// **Ohne die ungeprüften automatischen Zuordnungen** (#626): Sie sind
+  /// eine Vermutung der Wiedererkennung, kein Wissen über die Person. Zählten
+  /// sie mit, verstärkte sich jeder Fehlgriff selbst – ein fremdes Gesicht
+  /// unter einer Person zog beim nächsten Lauf seine Doppelgänger nach, und die
+  /// nächsten deren. Erst bestätigt zählt ein Gesicht.
   Future<List<({String personId, Uint8List vektor})>>
   einbettungenZugeordneterGesichter() async {
     final abfrage =
@@ -291,6 +346,7 @@ extension PersonenAbfragen on AppDatabase {
         ).join([innerJoin(assets, assets.id.equalsExp(faces.assetId))])..where(
           faces.personId.isNotNull() &
               faces.embedding.isNotNull() &
+              faces.automatischZugeordnet.equals(false) &
               assets.isTrashed.equals(false) &
               assets.isLocked.equals(false),
         );
@@ -765,6 +821,23 @@ extension PersonenAbfragen on AppDatabase {
         ),
       );
 
+  /// Nimmt die gespeicherten Vorschläge weg, die unter der Schwelle ihrer
+  /// Person liegen – der persönlichen, sonst [allgemein] (#626).
+  ///
+  /// Die Marke [Faces.vorschlagGeprueftAm] bleibt wie bei
+  /// [verwirfVorschlaege] stehen. Wer die Schwelle wieder senkt, holt die
+  /// Gesichter mit einem Lauf über „alle“ zurück.
+  Future<int> verwirfVorschlaegeUnterSchwelle(double allgemein) => customUpdate(
+    'UPDATE faces SET vorschlag_person_id = NULL, vorschlag_wert = NULL '
+    'WHERE person_id IS NULL AND vorschlag_person_id IS NOT NULL '
+    'AND coalesce(vorschlag_wert, 0) < coalesce('
+    '  (SELECT p.similarity_threshold FROM people p '
+    '   WHERE p.id = faces.vorschlag_person_id), ?)',
+    variables: [Variable.withReal(allgemein)],
+    updates: {faces},
+    updateKind: UpdateKind.update,
+  );
+
   /// Ob es die Person [personId] (noch) gibt.
   Future<bool> personGibtEs(String personId) async =>
       await (selectOnly(people)
@@ -1118,6 +1191,23 @@ extension PersonenAbfragen on AppDatabase {
               .fold<int?>(null, (a, b) => a == null || b < a ? b : a),
           namen: [for (final q in leute) q.name]..sort(),
         ),
+    };
+  }
+
+  /// Die Personen, für die [faceId] zuletzt abgelehnt wurde – damit die
+  /// Personenauswahl sie diesem Gesicht nicht wieder vorschlägt (#626).
+  Future<Set<String>> abgelehntePersonenFuerGesicht(String faceId) async {
+    final rows =
+        await (select(faceMatchFeedback)
+              ..where((t) => t.faceId.equals(faceId))
+              ..orderBy([(t) => OrderingTerm.asc(t.createdAt)]))
+            .get();
+    final zuletzt = <String, bool>{
+      for (final r in rows) r.personId: r.accepted,
+    };
+    return {
+      for (final MapEntry(key: id, value: angenommen) in zuletzt.entries)
+        if (!angenommen) id,
     };
   }
 

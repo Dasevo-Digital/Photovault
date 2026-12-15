@@ -473,6 +473,7 @@ class _AssetInfoSheetState extends State<AssetInfoSheet> {
     final people = await widget.db.select(widget.db.people).get();
     final vorschlag = await bibliothek.personenvorschlag(
       unassigned.first.embedding,
+      gesichtId: unassigned.first.id,
     );
     if (!mounted) return;
     final choice = await showPersonPickerDialog(

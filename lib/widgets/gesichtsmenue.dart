@@ -215,6 +215,7 @@ Future<bool> gesichtBenennen(
   final vorschlag = await library?.personenvorschlag(
     gesicht.embedding,
     ausser: gesicht.personId,
+    gesichtId: gesicht.id,
   );
   if (!context.mounted) return false;
   final t = AppTexte.of(context);

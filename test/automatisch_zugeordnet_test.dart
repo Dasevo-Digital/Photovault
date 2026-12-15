@@ -1,10 +1,12 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kern/db/database.dart';
+import 'package:kern/services/embedding_codec.dart';
 import 'package:kern/services/storage_paths.dart';
 import 'package:path/path.dart' as p;
 import 'package:photo_vault/l10n/app_localizations.dart';
@@ -115,6 +117,66 @@ void main() {
       expect(await db.watchAutomatischZugeordnete('p1').first, {
         'a1': ['f1'],
       });
+    });
+  });
+
+  group('die Personenauswahl (#626)', () {
+    Future<void> mitEinbettung(
+      String id,
+      List<double> werte, {
+      String asset = 'a1',
+      bool automatisch = false,
+    }) => db
+        .into(db.faces)
+        .insert(
+          FacesCompanion.insert(
+            id: id,
+            assetId: asset,
+            personId: const Value('p1'),
+            boxX: 0.2,
+            boxY: 0.2,
+            boxW: 0.5,
+            boxH: 0.5,
+            embedding: Value(
+              blobFromEmbeddingFloats(Float32List.fromList(werte)),
+            ),
+            automatischZugeordnet: Value(automatisch),
+          ),
+        );
+
+    Uint8List v(List<double> werte) =>
+        blobFromEmbeddingFloats(Float32List.fromList(werte));
+
+    test(
+      'schlägt eine gelöste Person diesem Gesicht nicht wieder vor',
+      () async {
+        await mitEinbettung('k', [1, 0, 0]);
+        await mitEinbettung(
+          'f',
+          [0.9, 0.43, 0],
+          asset: 'a2',
+          automatisch: true,
+        );
+        await db.fuehreAus(const ZuordnungLoesen('f'));
+
+        final einbettung = (await lies('f')).embedding;
+        expect((await bibliothek.personenvorschlag(einbettung))?.id, 'p1');
+        expect(
+          await bibliothek.personenvorschlag(einbettung, gesichtId: 'f'),
+          isNull,
+        );
+      },
+    );
+
+    test('erst bestätigt zählt ein Gesicht als Vorbild', () async {
+      await mitEinbettung('k', [1, 0, 0]);
+      await mitEinbettung('auto', [0, 1, 0], asset: 'a2', automatisch: true);
+      expect(await bibliothek.personenvorschlag(v([0.1, 0.99, 0])), isNull);
+
+      // Bestätigen ändert den Vorrat – auch ohne dass sich die Zahl der
+      // zugeordneten Gesichter ändert.
+      await db.fuehreAus(const GesichterZuordnen(['auto'], 'p1'));
+      expect((await bibliothek.personenvorschlag(v([0.1, 0.99, 0])))?.id, 'p1');
     });
   });
 

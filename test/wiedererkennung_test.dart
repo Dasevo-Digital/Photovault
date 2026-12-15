@@ -58,6 +58,7 @@ void main() {
     String? vorschlag,
     double? wert,
     DateTime? geprueft,
+    bool automatisch = false,
   }) => db
       .into(db.faces)
       .insert(
@@ -74,6 +75,7 @@ void main() {
           vorschlagPersonId: Value(vorschlag),
           vorschlagWert: Value(wert),
           vorschlagGeprueftAm: Value(geprueft),
+          automatischZugeordnet: Value(automatisch),
         ),
       );
 
@@ -423,6 +425,171 @@ void main() {
         expect((await g(id)).personId, anna, reason: id);
       }
     });
+  });
+
+  group('ein Fehlgriff verstärkt sich nicht (#626)', () {
+    // Gemeldet: Eine unbekannte Person wurde ständig als dieselbe bekannte
+    // Person erkannt, und gelöst kam sie wieder.
+    Future<Auswertungen> lauf() async => Auswertungen(
+      db: db,
+      paths: await StoragePaths.forTesting(
+        Directory.systemTemp.createTempSync('pv_fehlgriff_'),
+      ),
+      modelle: Modelle(),
+      gesichtsschwelle: () => 0.5,
+    );
+
+    Future<FaceData> g(String id) =>
+        (db.select(db.faces)..where((t) => t.id.equals(id))).getSingle();
+
+    test('eine ungeprüfte automatische Zuordnung ist kein Vorbild', () async {
+      await foto('a');
+      final emil = await person('Emil');
+      await gesicht(
+        'echt',
+        assetId: 'a',
+        personId: emil,
+        einbettung: [1, 0, 0],
+      );
+      // Der Fehlgriff: jemand ganz anderes, ohne Rückfrage unter Emil.
+      await gesicht(
+        'fremd',
+        assetId: 'a',
+        personId: emil,
+        einbettung: [0, 1, 0],
+        automatisch: true,
+      );
+      // Sein Doppelgänger kommt neu dazu. Mit dem Fehlgriff im Kern läge
+      // er bei 0,77 – weit über der Schwelle.
+      await gesicht('doppel', assetId: 'a', einbettung: [0.1, 0.99, 0]);
+
+      expect(
+        [
+          for (final e in await db.einbettungenZugeordneterGesichter())
+            e.personId,
+        ],
+        [emil],
+      );
+      await (await lauf()).backfillWiedererkennung().drain<void>();
+      expect((await g('doppel')).vorschlagPersonId, isNull);
+    });
+
+    test('gelöst bleibt gelöst, auch nach einem Lauf mit „alle“', () async {
+      await foto('a');
+      final emil = await person('Emil');
+      await gesicht('k1', assetId: 'a', personId: emil, einbettung: [1, 0, 0]);
+      await gesicht(
+        'k2',
+        assetId: 'a',
+        personId: emil,
+        einbettung: [0.95, 0.31, 0],
+      );
+      await gesicht(
+        'falsch',
+        assetId: 'a',
+        personId: emil,
+        einbettung: [0.9, 0.43, 0],
+        automatisch: true,
+        geprueft: DateTime(2026, 5, 2),
+      );
+      await db.setVorschlaegeAutomatischAb(0.8);
+
+      await db.fuehreAus(const ZuordnungLoesen('falsch'));
+      expect(await db.abgelehnteGesichterFuer(emil), {'falsch'});
+      expect(await db.abgelehntePersonenFuerGesicht('falsch'), {emil});
+
+      await (await lauf()).backfillWiedererkennung(alle: true).drain<void>();
+      final f = await g('falsch');
+      expect(f.personId, isNull, reason: 'nicht wieder übernommen');
+      expect(f.vorschlagPersonId, isNull, reason: 'nicht wieder vorgeschlagen');
+    });
+
+    test(
+      'ohne mitgegebene Schwelle gilt die der Bibliothek (Server)',
+      () async {
+        // Der Server baut seine Auswertungen ohne Schwelle und rechnete
+        // deshalb mit 0,363, obwohl der Regler auf 0,55 stand.
+        await foto('a');
+        final emil = await person('Emil');
+        await gesicht(
+          'k1',
+          assetId: 'a',
+          personId: emil,
+          einbettung: [1, 0, 0],
+        );
+        await gesicht('aehnlich', assetId: 'a', einbettung: [0.8, 0.6, 0]);
+        await db.setFaceSimilarityThreshold(0.9);
+
+        final amServer = Auswertungen(
+          db: db,
+          paths: await StoragePaths.forTesting(
+            Directory.systemTemp.createTempSync('pv_server_schwelle_'),
+          ),
+          modelle: Modelle(),
+        );
+        await amServer.backfillWiedererkennung().drain<void>();
+        expect(amServer.gesichtsschwelle(), 0.9);
+        expect(
+          (await g('aehnlich')).vorschlagPersonId,
+          isNull,
+          reason: '0,8 liegt unter den eingestellten 0,9',
+        );
+      },
+    );
+
+    test('Vorschläge unter der heutigen Schwelle räumt der Lauf weg', () async {
+      await foto('a');
+      final emil = await person('Emil');
+      await gesicht('k1', assetId: 'a', personId: emil, einbettung: [1, 0, 0]);
+      final frueher = DateTime(2026, 5, 2);
+      await gesicht(
+        'alt',
+        assetId: 'a',
+        einbettung: [0.4, 0.92, 0],
+        vorschlag: emil,
+        wert: 0.4,
+        geprueft: frueher,
+      );
+      await gesicht(
+        'gut',
+        assetId: 'a',
+        einbettung: [0.6, 0.8, 0],
+        vorschlag: emil,
+        wert: 0.6,
+        geprueft: frueher,
+      );
+
+      await (await lauf()).backfillWiedererkennung().drain<void>();
+      expect((await g('alt')).vorschlagPersonId, isNull);
+      expect((await g('alt')).vorschlagGeprueftAm, isNotNull);
+      expect((await g('gut')).vorschlagPersonId, emil);
+    });
+
+    test(
+      'weit unter der Schwelle wird nichts als Ablehnung verbucht',
+      () async {
+        // Eine solche Ablehnung sagte nichts über die Schwelle der Person,
+        // könnte sie aber nach unten ziehen (siehe leiteSchwelleAb).
+        await foto('a');
+        final emil = await person('Emil');
+        await gesicht(
+          'k1',
+          assetId: 'a',
+          personId: emil,
+          einbettung: [1, 0, 0],
+        );
+        await gesicht(
+          'irrtum',
+          assetId: 'a',
+          personId: emil,
+          einbettung: [0, 0, 1],
+        );
+
+        await db.fuehreAus(const ZuordnungLoesen('irrtum'));
+        expect((await g('irrtum')).personId, isNull);
+        expect(await db.gesichtsRueckmeldungen(emil), isEmpty);
+      },
+    );
   });
 
   group('die Rechnung selbst', () {

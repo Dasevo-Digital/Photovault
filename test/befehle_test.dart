@@ -1401,6 +1401,7 @@ const _einordnung = <String, _Art>{
   'setVorschlaegeAutomatischAb': _Art.befehl,
   'uebernimmSichereVorschlaege': _Art.ergebnis,
   'uebernimmEinigeGruppen': _Art.ergebnis,
+  'verwirfVorschlaegeUnterSchwelle': _Art.ergebnis,
   'setAutoAnalyzeAfterImport': _Art.befehl,
   'setzeArchiviert': _Art.befehl,
   'setzeFormateStapeln': _Art.befehl,

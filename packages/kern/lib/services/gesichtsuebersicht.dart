@@ -78,15 +78,15 @@ Future<GesichterOhneNamen> gesichterOhneNamen(
           () => clusterFaces(FaceClusterInput(vektoren, schwelle)),
         );
 
-  // Der Mittelpunkt jeder benannten Person, in einer Abfrage für alle.
+  // Der Mittelpunkt jeder benannten Person, in einer Abfrage für alle –
+  // aus denselben Gesichtern wie am Rechner: nur bestätigte (#626), ohne
+  // gesperrte und gelöschte Fotos.
   final personen = {for (final p in await db.select(db.people).get()) p.id: p};
   final jePerson = <String, List<Float32List>>{};
-  for (final f in await (db.select(
-    db.faces,
-  )..where((t) => t.personId.isNotNull() & t.embedding.isNotNull())).get()) {
+  for (final e in await db.einbettungenZugeordneterGesichter()) {
     jePerson
-        .putIfAbsent(f.personId!, () => [])
-        .add(floatsFromEmbeddingBlob(f.embedding!));
+        .putIfAbsent(e.personId, () => [])
+        .add(floatsFromEmbeddingBlob(e.vektor));
   }
   final kerne = {
     for (final e in jePerson.entries)
@@ -187,9 +187,12 @@ Future<
   })
 >
 vorschlagsstoffFuer(AppDatabase db, String personId) async {
+  // Nur die bestätigten: Eine ungeprüfte automatische Zuordnung als
+  // Vorbild legte ihre Doppelgänger gleich vorausgewählt mit vor (#626).
   final bekannt = [
     for (final f in await db.facesForPerson(personId))
-      if (f.embedding != null) floatsFromEmbeddingBlob(f.embedding!),
+      if (f.embedding != null && !f.automatischZugeordnet)
+        floatsFromEmbeddingBlob(f.embedding!),
   ];
   // Dazu die, auf denen sie nach ihren Lebensdaten nicht sein kann
   // (#600): wie abgelehnt, nur ohne dass es jemand sagen musste.

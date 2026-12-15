@@ -791,7 +791,8 @@ class LibraryState extends ChangeNotifier {
   /// verschiebt, ohne ein einziges Gesicht anzufassen.
   ///
   /// Gezählt wird genau, was [einbettungenZugeordneterGesichter] liefert:
-  /// ohne gesperrte und gelöschte Fotos. Vorher zählte der Abdruck sie mit,
+  /// ohne ungeprüfte automatische Zuordnungen (#626 – wer eine bestätigt,
+  /// ändert damit den Abdruck), ohne gesperrte und gelöschte Fotos. Vorher zählte der Abdruck sie mit,
   /// das Sperren änderte ihn also nicht, und der Vorrat schlug weiter einen
   /// Namen aus Fotos vor, die eben weggeschlossen worden waren (#403).
   static const _abdruckSql =
@@ -802,7 +803,8 @@ class LibraryState extends ChangeNotifier {
       '  AS ps '
       'FROM faces f JOIN people p ON p.id = f.person_id '
       'JOIN assets s ON s.id = f.asset_id '
-      'WHERE f.embedding IS NOT NULL AND s.is_trashed = 0 AND s.is_locked = 0';
+      'WHERE f.embedding IS NOT NULL AND f.automatisch_zugeordnet = 0 '
+      '  AND s.is_trashed = 0 AND s.is_locked = 0';
 
   Future<String> _zuordnungsabdruck() async {
     final z = await db.customSelect(_abdruckSql).getSingle();
@@ -841,19 +843,32 @@ class LibraryState extends ChangeNotifier {
     return gebildet;
   }
 
+  /// Wer [einbettung] sein könnte – für die Vorauswahl beim Benennen.
+  ///
+  /// [ausser] ist die Person, die das Gesicht schon hat. Mit [gesichtId]
+  /// fallen auch die Personen heraus, für die dieses Gesicht abgelehnt
+  /// oder von denen es gelöst wurde (#626): Wer ein Gesicht gerade von
+  /// einer Person gelöst hat, soll beim Benennen nicht wieder sie
+  /// vorausgewählt finden.
   Future<PersonData?> personenvorschlag(
     Uint8List? einbettung, {
     String? ausser,
+    String? gesichtId,
   }) async {
     if (einbettung == null) return null;
     final alleKerne = await _personenkerne();
-    // [ausser] faellt erst hier heraus: Der Vorrat gilt fuer alle
-    // Aufrufer, und eine Person auszulassen ist die Sache dieses einen.
-    final kerne = ausser == null
+    // Erst hier, nicht im Vorrat: Der gilt fuer alle Aufrufer, und eine
+    // Person auszulassen ist die Sache dieses einen.
+    final ohne = {
+      ?ausser,
+      if (gesichtId != null)
+        ...await db.abgelehntePersonenFuerGesicht(gesichtId),
+    };
+    final kerne = ohne.isEmpty
         ? alleKerne
         : [
             for (final k in alleKerne)
-              if (k.personId != ausser) k,
+              if (!ohne.contains(k.personId)) k,
           ];
     final treffer = besterTreffer(
       floatsFromEmbeddingBlob(einbettung),

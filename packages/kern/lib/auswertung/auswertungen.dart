@@ -105,7 +105,7 @@ class Auswertungen {
     required this.modelle,
     Bildwerkzeuge? bildwerkzeuge,
     AiTaggingService? aiTaggingService,
-    double Function()? gesichtsschwelle,
+    this._gesichtsschwelle,
     bool Function()? abgebrochen,
     this.pipelineAktuell,
     Rechner? rechner,
@@ -113,7 +113,6 @@ class Auswertungen {
   }) : rechner = rechner ?? Rechner.hier(),
        bildwerkzeuge = bildwerkzeuge ?? Bildwerkzeuge.standard,
        aiTaggingService = aiTaggingService ?? AiTaggingService(),
-       gesichtsschwelle = gesichtsschwelle ?? (() => standardGesichtsschwelle),
        abgebrochen = abgebrochen ?? (() => false);
 
   /// Die allgemeine Schwelle, solange niemand eine andere einstellt.
@@ -125,8 +124,27 @@ class Auswertungen {
   final Bildwerkzeuge bildwerkzeuge;
   final AiTaggingService aiTaggingService;
 
-  /// Die allgemeine Schwelle der Gesichtserkennung, wie sie gerade gilt.
-  final double Function() gesichtsschwelle;
+  /// Die allgemeine Schwelle der Gesichtserkennung, wie sie gerade gilt:
+  /// die mitgegebene, sonst die der Bibliothek, wie sie der letzte Lauf
+  /// gelesen hat (siehe [_schwelleLesen]).
+  double gesichtsschwelle() =>
+      _gesichtsschwelle?.call() ?? _gelesen ?? standardGesichtsschwelle;
+
+  final double Function()? _gesichtsschwelle;
+  double? _gelesen;
+
+  /// Liest die eingestellte Schwelle aus der Bibliothek, wenn keine
+  /// mitgegeben wurde (#626).
+  ///
+  /// Der Server gibt keine mit, und dort galt deshalb immer 0,363 – gleich,
+  /// was eingestellt war. An der echten Bibliothek stand der Regler auf
+  /// 0,55, und der Server schlug für ein Kleinkind 122 Gesichter vor, die
+  /// tiefsten bei 0,385.
+  Future<void> _schwelleLesen() async {
+    if (_gesichtsschwelle == null) {
+      _gelesen = await db.faceSimilarityThresholdWert();
+    }
+  }
 
   /// Ob ein laufender Durchgang aufhören soll.
   final bool Function() abgebrochen;
@@ -528,6 +546,11 @@ class Auswertungen {
     bool alle = false,
     bool beiseite = false,
   }) async* {
+    await _schwelleLesen();
+    // Was ein früherer Lauf mit einer tieferen Schwelle vorgeschlagen hat,
+    // gilt nicht mehr, sobald sie höher steht – es stünde sonst weiter in
+    // der Warteschlange, als hätte die Erkennung es eben gefunden.
+    await db.verwirfVorschlaegeUnterSchwelle(gesichtsschwelle());
     final gesichter = await db.gesichterFuerWiedererkennung(
       alle: alle,
       beiseite: beiseite,

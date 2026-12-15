@@ -1,9 +1,12 @@
 import 'dart:async';
 import 'dart:isolate';
-import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'face_engine_service.dart';
+
+// Liegt bei den Ähnlichkeiten, damit auch die Datenbank den Kern einer
+// Person bilden kann, ohne die Gesichtserkennung mitzuladen (#626).
+export 'embedding_similarity.dart' show meanNormalizedEmbedding;
 
 /// Eingabe für [clusterFaces] – als eigene Klasse statt loser Parameter,
 /// damit sich der Aufruf sauber an `compute()` übergeben lässt (top-level
@@ -113,34 +116,6 @@ List<List<String>> clusterFaces(FaceClusterInput input) {
       .map((g) => g.map((i) => ids[i]).toList())
       .toList()
     ..sort((a, b) => b.length.compareTo(a.length));
-}
-
-/// Mittelwert mehrerer bereits L2-normalisierter Embeddings, danach ERNEUT
-/// auf Einheitslänge normiert – der Mittelwert normierter Vektoren ist
-/// selbst nicht normiert, ohne diesen Schritt wären Kosinus-Vergleiche
-/// gegen den Centroid verfälscht. Für den "ähnlich zu bestehender Person"-
-/// Vorschlag beim Gesichts-Clustering (Centroid einer Person bzw. eines
-/// neuen Clusters).
-Float32List meanNormalizedEmbedding(Iterable<Float32List> vectors) {
-  final list = vectors.toList(growable: false);
-  final dim = list.first.length;
-  final sum = Float32List(dim);
-  for (final v in list) {
-    for (var i = 0; i < dim; i++) {
-      sum[i] += v[i];
-    }
-  }
-  var normSq = 0.0;
-  for (var i = 0; i < dim; i++) {
-    sum[i] /= list.length;
-    normSq += sum[i] * sum[i];
-  }
-  final norm = math.sqrt(normSq);
-  if (norm == 0) return sum;
-  for (var i = 0; i < dim; i++) {
-    sum[i] /= norm;
-  }
-  return sum;
 }
 
 // ---------------------------------------------------------------------------

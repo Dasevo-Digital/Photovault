@@ -384,6 +384,34 @@ Float32List _randomDirection(int dim, int seed) {
   return v;
 }
 
+/// Mittelwert mehrerer bereits L2-normalisierter Embeddings, danach ERNEUT
+/// auf Einheitslänge normiert – der Mittelwert normierter Vektoren ist
+/// selbst nicht normiert, ohne diesen Schritt wären Kosinus-Vergleiche
+/// gegen den Centroid verfälscht. Für den "ähnlich zu bestehender Person"-
+/// Vorschlag beim Gesichts-Clustering (Centroid einer Person bzw. eines
+/// neuen Clusters).
+Float32List meanNormalizedEmbedding(Iterable<Float32List> vectors) {
+  final list = vectors.toList(growable: false);
+  final dim = list.first.length;
+  final sum = Float32List(dim);
+  for (final v in list) {
+    for (var i = 0; i < dim; i++) {
+      sum[i] += v[i];
+    }
+  }
+  var normSq = 0.0;
+  for (var i = 0; i < dim; i++) {
+    sum[i] /= list.length;
+    normSq += sum[i] * sum[i];
+  }
+  final norm = math.sqrt(normSq);
+  if (norm == 0) return sum;
+  for (var i = 0; i < dim; i++) {
+    sum[i] /= norm;
+  }
+  return sum;
+}
+
 /// Öffentlich, weil auch SecondLibraryScanService dieselbe Kosinus-
 /// Ähnlichkeit für einzelne Paare braucht (nicht nur die Gruppenbildung
 /// hier) – z.B. um einer gefundenen externen Übereinstimmung einen

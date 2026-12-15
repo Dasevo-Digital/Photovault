@@ -24,7 +24,8 @@ import 'package:crypto/crypto.dart' show sha256;
 import '../services/ki_vokabular_vorgabe.dart' show defaultAiTagVocabulary;
 import '../services/aktivitaeten.dart' show istBekannteArt;
 import '../services/embedding_codec.dart';
-import '../services/embedding_similarity.dart' show duplikatPaarSchluessel;
+import '../services/embedding_similarity.dart'
+    show cosineSimilarity, duplikatPaarSchluessel, meanNormalizedEmbedding;
 import '../services/exif_camera.dart';
 import '../services/face_threshold.dart';
 import '../services/gelaendeebenen.dart';
