@@ -274,22 +274,26 @@ extension NachtragsAbfragen on AppDatabase {
   }
 
   /// Uebernimmt einen Ortsvorschlag fuer eine ganze Gruppe – **in einer
-  /// Anweisung je Koordinate**.
+  /// Anweisung je Koordinate**, samt Ortsnamen in derselben (#628).
   ///
-  /// Die ausgeschriebenen Ortsnamen bleiben leer; die traegt der
-  /// vorhandene Nachtrag [assetsForLocationNameBackfill] nach, der genau
-  /// nach Zeilen mit Koordinate und ohne Land sucht.
+  /// Fehlen die Namen (kein GeoNames-Auszug beim Absender, oder ein
+  /// aelterer Absender), bleiben sie leer; die traegt der vorhandene
+  /// Nachtrag [assetsForLocationNameBackfill] nach, der genau nach Zeilen
+  /// mit Koordinate und ohne Land sucht.
   Future<void> uebernimmOrtsvorschlag(
     List<String> assetIds,
     double breite,
-    double laenge,
-  ) => (update(assets)..where((t) => t.id.isIn(assetIds))).write(
+    double laenge, {
+    String? land,
+    String? region,
+    String? stadt,
+  }) => (update(assets)..where((t) => t.id.isIn(assetIds))).write(
     AssetsCompanion(
       latitude: Value(breite),
       longitude: Value(laenge),
-      locationCountry: const Value(null),
-      locationState: const Value(null),
-      locationCity: const Value(null),
+      locationCountry: Value(stadt == null ? null : land),
+      locationState: Value(stadt == null ? null : region),
+      locationCity: Value(stadt),
       ortGeerbt: const Value(true),
     ),
   );

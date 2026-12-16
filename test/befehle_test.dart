@@ -296,6 +296,14 @@ void main() {
       const DokumentvorschlaegeVerwerfen(['a3']),
       const OrtsvorschlagVerwerfen('54.1|10.9'),
       const OrtsvorschlagUebernehmen(['a3'], 54.1, 10.9),
+      const OrtsvorschlagUebernehmen(
+        ['a3'],
+        54.1,
+        10.9,
+        land: 'Germany',
+        region: 'Schleswig-Holstein',
+        stadt: 'Kiel',
+      ),
       const OrteAusSpurSetzen([
         (
           assetId: 'a1',

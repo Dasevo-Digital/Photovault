@@ -297,19 +297,39 @@ final class OrtsvorschlagVerwerfen extends Befehl<void> {
 }
 
 /// Einen Ortsvorschlag für Aufnahmen ohne Ort übernehmen.
+///
+/// Mit den ausgeschriebenen Ortsnamen, soweit der Absender sie kennt
+/// (#628): Er hat den GeoNames-Auszug, der Befehl trägt sie nur mit –
+/// wie bei [OrteAusSpurSetzen]. Vorher schrieb die Oberfläche die Namen
+/// hinterher selbst in die Datenbank, und das darf eine mit dem Server
+/// verbundene Kopie nicht: „Übernehmen“ brach dort ab. Ein älterer
+/// Server, der die Namen nicht liest, setzt nur den Ort, wie bisher.
 final class OrtsvorschlagUebernehmen extends Befehl<void> {
-  const OrtsvorschlagUebernehmen(this.ids, this.breite, this.laenge);
+  const OrtsvorschlagUebernehmen(
+    this.ids,
+    this.breite,
+    this.laenge, {
+    this.land,
+    this.region,
+    this.stadt,
+  });
 
   static OrtsvorschlagUebernehmen aus(Map<String, Object?> w) =>
       OrtsvorschlagUebernehmen(
         _kennungen(w['ids']),
         (w['breite']! as num).toDouble(),
         (w['laenge']! as num).toDouble(),
+        land: w['land'] as String?,
+        region: w['region'] as String?,
+        stadt: w['stadt'] as String?,
       );
 
   final List<String> ids;
   final double breite;
   final double laenge;
+  final String? land;
+  final String? region;
+  final String? stadt;
 
   @override
   String get art => 'ortsvorschlagUebernehmen';
@@ -319,11 +339,20 @@ final class OrtsvorschlagUebernehmen extends Befehl<void> {
     'ids': ids,
     'breite': breite,
     'laenge': laenge,
+    'land': ?land,
+    'region': ?region,
+    'stadt': ?stadt,
   };
 
   @override
-  Future<void> anwenden(AppDatabase db) =>
-      db.uebernimmOrtsvorschlag(ids, breite, laenge);
+  Future<void> anwenden(AppDatabase db) => db.uebernimmOrtsvorschlag(
+    ids,
+    breite,
+    laenge,
+    land: land,
+    region: region,
+    stadt: stadt,
+  );
 }
 
 /// Orte aus einer GPX-Spur auf Aufnahmen übertragen, samt Namen.

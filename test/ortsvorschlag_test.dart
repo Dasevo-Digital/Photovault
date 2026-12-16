@@ -1,9 +1,11 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
+import 'package:kern/abgleich/protokoll.dart';
 import 'package:kern/db/database.dart';
 import 'package:kern/services/ortsvorschlag.dart';
 import 'package:kern/services/reverse_geocoder.dart';
@@ -325,6 +327,63 @@ void main() {
       }
       // Und danach ist nichts mehr vorzuschlagen.
       expect(await library.ortsvorschlagsbuendel(), isEmpty);
+    });
+
+    test('verbunden gehen die Ortsnamen im Befehl mit (#628)', () async {
+      // In einer mit dem Server verbundenen Kopie scheitert jeder
+      // Schreibvorgang an den Befehlen vorbei. Die Namen kamen bisher in
+      // einem zweiten Schritt ohne Befehl – „Übernehmen“ brach dort ab,
+      // mit dem Hinweis, es ändere Dateien.
+      await anlegen('a', DateTime(2013, 7, 4, 12));
+      await anlegen('b', DateTime(2013, 7, 4, 12, 10));
+      await anlegen('n1', DateTime(2013, 7, 4, 11, 40), ort: hannover);
+      await anlegen('n2', DateTime(2013, 7, 4, 12, 40), ort: nebenan);
+      final buendel = (await library.ortsvorschlagsbuendel()).single;
+
+      final prot = Protokoll(db);
+      await prot.richteEin(mitschreiben: 0);
+      await prot.richteSchutzEin();
+      final befehle = <Befehl<Object?>>[];
+      // Wie der Abgleich: Der Befehl geht an den Server, und nur auf
+      // diesem Weg darf die Kopie sich ändern.
+      db.umleitung = <T>(Befehl<T> b) async {
+        befehle.add(b);
+        return prot.frei(() => b.anwenden(db));
+      };
+
+      await library.uebernimmOrtsbuendel(buendel);
+
+      // Ein Befehl, und er trägt die Namen auch über die Leitung.
+      final befehl = befehle.single as OrtsvorschlagUebernehmen;
+      final angekommen =
+          Befehl.ausJson(
+                (jsonDecode(jsonEncode(befehl.alsJson())) as Map)
+                    .cast<String, Object?>(),
+              )
+              as OrtsvorschlagUebernehmen;
+      expect(angekommen.stadt, 'Hannover');
+      expect(angekommen.region, 'Lower Saxony');
+      expect(angekommen.land, 'Germany');
+      for (final id in ['a', 'b']) {
+        final asset = (await db.assetById(id))!;
+        expect(asset.locationCity, 'Hannover', reason: id);
+        expect(asset.ortGeerbt, isTrue, reason: id);
+      }
+    });
+
+    test('ohne Namen im Befehl bleiben sie leer für den Nachtrag', () async {
+      // So schickt ein älterer Rechner den Befehl. Der Server setzt dann
+      // nur den Ort; die Namen trägt der Nachtrag nach, der genau Zeilen
+      // mit Koordinate und ohne Land sucht.
+      await anlegen('a', DateTime(2013, 7, 4, 12));
+      await db.fuehreAus(
+        OrtsvorschlagUebernehmen(['a'], hannover.$1, hannover.$2),
+      );
+      final asset = (await db.assetById('a'))!;
+      expect(asset.latitude, closeTo(hannover.$1, 1e-9));
+      expect(asset.ortGeerbt, isTrue);
+      expect(asset.locationCountry, isNull);
+      expect(asset.locationCity, isNull);
     });
 
     test('ein neu gesetzter Ort nimmt die Marke zurück', () async {

@@ -684,24 +684,25 @@ class LibraryState extends ChangeNotifier {
   /// Übernimmt ein Bündel: Die Aufnahmen bekommen den Ort ihrer Nachbarn,
   /// gekennzeichnet als geerbt ([Assets.ortGeerbt]).
   ///
-  /// Die ausgeschriebenen Ortsnamen kommen gleich hinterher – dieselbe
+  /// Die ausgeschriebenen Ortsnamen gehen im selben Befehl mit – dieselbe
   /// Umkehr-Geokodierung, die auch beim Import läuft. Ohne sie stünde die
   /// Aufnahme mit einer Koordinate und ohne Ortsnamen da, und die
-  /// Ortsgruppen der Übersicht sähen sie nicht.
+  /// Ortsgruppen der Übersicht sähen sie nicht. Im Befehl und nicht
+  /// hinterher selbst geschrieben (#628): Eine mit dem Server verbundene
+  /// Kopie darf nicht an ihm vorbei schreiben.
   Future<void> uebernimmOrtsbuendel(Ortsbuendel buendel) async {
     final ids = [for (final v in buendel.vorschlaege) v.assetId];
-    await db.fuehreAus(
-      OrtsvorschlagUebernehmen(ids, buendel.breite, buendel.laenge),
-    );
     final treffer = geocoder?.lookup(buendel.breite, buendel.laenge);
-    if (treffer != null) {
-      await db.setLocationNamesBulk(
+    await db.fuehreAus(
+      OrtsvorschlagUebernehmen(
         ids,
-        country: treffer.country,
-        state: treffer.state,
-        city: treffer.city,
-      );
-    }
+        buendel.breite,
+        buendel.laenge,
+        land: treffer?.country,
+        region: treffer?.state,
+        stadt: treffer?.city,
+      ),
+    );
     notifyListeners();
   }
 
