@@ -211,6 +211,13 @@ class Bibliothek {
       if (vorher != null) await vorher;
       if (wirdGeschlossen) return;
       try {
+        // Erst, wenn der auslösende Befehl abgeschlossen ist: Im Stapel
+        // eines Geräts steckt er beim Melden noch in dessen Transaktion.
+        // Gelesen wird ausserhalb über den Lesepool, und der sieht nur
+        // Abgeschlossenes – der Lauf las den Schalter noch als aus und
+        // endete still. Eine leere Transaktion wartet auf die
+        // Schreibverbindung.
+        await db.transaction(() async {});
         await stapleMessengerKopien(db, pfade);
       } on Object catch (e) {
         if (!wirdGeschlossen) stderr.writeln('Messenger-Kopien: $e');
