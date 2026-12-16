@@ -1,6 +1,6 @@
 # Datenschutzerklärung
 
-Stand: 16. Dezember 2026 · Photo Vault 3.87.1
+Stand: 16. Dezember 2026 · Photo Vault 3.87.2
 
 ## Kurz
 
