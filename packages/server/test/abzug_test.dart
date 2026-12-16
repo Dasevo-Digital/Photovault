@@ -36,7 +36,10 @@ void main() {
     abgleich = Abgleichsapi(
       bibliotheken,
       abzugsordner: ablage,
-      ohneLeser: const Duration(milliseconds: 300),
+      // Nicht knapper: Unter Last (voller Testlauf im Hook) verging
+      // zwischen zwei Anfragen mehr als eine kurze Frist, und die erste
+      // Kopie war frei, bevor der Test sie zählte.
+      ohneLeser: const Duration(seconds: 2),
     );
     api = const Pipeline()
         .addMiddleware(anmeldungNoetig(konten, Absender()))
@@ -61,6 +64,16 @@ void main() {
 
   int kopien() => ablage.listSync().length;
 
+  /// Wartet, bis keine Kopie mehr liegt – statt einer festen Pause, die
+  /// unter Last zu kurz sein kann.
+  Future<void> bisFrei() async {
+    final ende = DateTime.now().add(const Duration(seconds: 15));
+    while (kopien() > 0) {
+      if (DateTime.now().isAfter(ende)) fail('Kopie nicht freigegeben');
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+  }
+
   test('gleichzeitig auf demselben Stand: eine Kopie für alle', () async {
     final antworten = await Future.wait([for (var i = 0; i < 8; i++) frag()]);
     expect(antworten.map((r) => r.statusCode), everyElement(200));
@@ -71,8 +84,7 @@ void main() {
     expect(inhalte.map((b) => b.length).toSet(), {
       int.parse(antworten.first.headers['content-length']!),
     });
-    await Future<void>.delayed(const Duration(milliseconds: 50));
-    expect(kopien(), 0);
+    await bisFrei();
   });
 
   test('mehr als zwei verschiedene zugleich: 503', () async {
@@ -92,8 +104,7 @@ void main() {
     expect(kopien(), 2);
     await erste.read().drain<void>();
     await zweite.read().drain<void>();
-    await Future<void>.delayed(const Duration(milliseconds: 50));
-    expect(kopien(), 0);
+    await bisFrei();
     expect((await frag()).statusCode, 200);
   });
 
@@ -101,8 +112,7 @@ void main() {
     final r = await frag();
     expect(r.statusCode, 200);
     expect(kopien(), 1);
-    await Future<void>.delayed(const Duration(milliseconds: 500));
-    expect(kopien(), 0);
+    await bisFrei();
   });
 
   // #485: Die Frist endete, sobald jemand der Antwort zuhörte – auch wenn
@@ -128,8 +138,7 @@ void main() {
     );
     expect((await frag()).statusCode, 503);
 
-    await Future<void>.delayed(const Duration(milliseconds: 500));
-    expect(kopien(), 0);
+    await bisFrei();
     final weiter = await frag();
     expect(weiter.statusCode, 200);
     await weiter.read().drain<void>();
