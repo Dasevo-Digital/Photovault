@@ -386,6 +386,25 @@ void main() {
       expect(asset.locationCity, isNull);
     });
 
+    test('das Werkzeug „Ortsnamen auflösen“ trägt nach (#629)', () async {
+      // Seit #629 liegt der Nachtrag im Kern, damit der Server dasselbe tut.
+      await anlegen('a', DateTime(2013, 7, 4, 12), ort: hannover);
+      await anlegen(
+        'weg',
+        DateTime(2013, 7, 4, 12),
+        ort: hannover,
+        papierkorb: true,
+      );
+      final schritte = await library.backfillLocationNames().toList();
+      expect(schritte.last.done, 1);
+      expect(schritte.last.total, 1);
+      final a = (await db.assetById('a'))!;
+      expect(a.locationCity, 'Hannover');
+      expect(a.locationState, 'Lower Saxony');
+      expect(a.locationCountry, 'Germany');
+      expect((await db.assetById('weg'))!.locationCountry, isNull);
+    });
+
     test('ein neu gesetzter Ort nimmt die Marke zurück', () async {
       await anlegen('a', DateTime(2013, 7, 4, 12));
       await anlegen('n', DateTime(2013, 7, 4, 12, 10), ort: hannover);

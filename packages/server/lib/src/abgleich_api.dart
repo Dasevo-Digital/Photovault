@@ -110,13 +110,24 @@ class Abgleichsapi {
   Future<Bibliothek> _bib(Request r) async =>
       (await bibliotheken.fuer(kontoVon(r).id)).bibliothek;
 
-  /// Wer die Übersetzung der Bildbeschreibungen einschaltet, will die
-  /// deutschen Sätze bald sehen, nicht erst nach dem nächsten Upload (#520).
-  static bool _schaltetUebersetzungEin(Befehl<Object?> befehl) =>
-      befehl is BeschreibungenUebersetzenSetzen && befehl.an;
+  /// Ob nach [befehl] eine Auswertung fällig ist, statt erst nach dem
+  /// nächsten Upload:
+  ///
+  /// * Wer die Übersetzung der Bildbeschreibungen einschaltet, will die
+  ///   deutschen Sätze bald sehen (#520).
+  /// * Ein Ort ohne ausgeschriebene Namen – von einem Gerät ohne
+  ///   Ortsverzeichnis oder einem älteren Rechner – bekommt sie im Lauf
+  ///   nachgetragen (#629).
+  static bool brauchtAuswertung(Befehl<Object?> befehl) => switch (befehl) {
+    BeschreibungenUebersetzenSetzen(:final an) => an,
+    OrtSetzen(:final breite, :final stadt) => breite != null && stadt == null,
+    OrtsvorschlagUebernehmen(:final stadt) => stadt == null,
+    OrteAusSpurSetzen(:final eintraege) => eintraege.any((e) => e.ort == null),
+    _ => false,
+  };
 
   Future<void> _nachEinstellung(Request r, Befehl<Object?> befehl) async {
-    if (_schaltetUebersetzungEin(befehl)) await _stosseAuswertungAn(r);
+    if (brauchtAuswertung(befehl)) await _stosseAuswertungAn(r);
   }
 
   Future<void> _stosseAuswertungAn(Request r) async =>
@@ -408,7 +419,7 @@ class Abgleichsapi {
       return _json({'fehler': 'befehle fehlt'}, status: 400);
     }
     final ergebnisse = <Map<String, Object?>>[];
-    var eingeschaltet = false;
+    var auswerten = false;
     for (final e in stapel) {
       final eintrag = e is Map ? e.cast<String, Object?>() : null;
       if (utf8.encode(jsonEncode(e)).length > Abgleichsgrenzen.befehlBytes) {
@@ -458,7 +469,7 @@ class Abgleichsapi {
               };
             }
             final r = await b.db.fuehreAus(befehl);
-            eingeschaltet |= _schaltetUebersetzungEin(befehl);
+            auswerten |= brauchtAuswertung(befehl);
             return <String, Object?>{
               'kennung': kennung,
               'ok': true,
@@ -481,7 +492,7 @@ class Abgleichsapi {
       });
       ergebnisse.add(ergebnis);
     }
-    if (eingeschaltet) await _stosseAuswertungAn(anfrage);
+    if (auswerten) await _stosseAuswertungAn(anfrage);
     return _json({
       'ergebnisse': ergebnisse,
       'stand': await b.protokoll.stand(),

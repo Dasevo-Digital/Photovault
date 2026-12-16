@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:kern/auswertung/auswertungen.dart';
 import 'package:kern/auswertung/nachbearbeitung.dart';
+import 'package:kern/auswertung/ortsnamen.dart';
 import 'package:kern/db/database.dart';
 import 'package:kern/services/bildnachlauf.dart';
 import 'package:kern/services/gesichtsausschnitte.dart';
@@ -136,6 +137,7 @@ class Auswertungsdienst {
   Future<void> _laufe() async {
     // Kann in der Reihe gewartet haben, während der Server beendet wurde.
     if (_beendet) return;
+    await _ortsnamen();
     await _nachlaeufe();
     if (!await bibliothek.db.autoAnalyzeAfterImportEnabled()) return;
     bibliothek.auswertungAbbrechen = false;
@@ -176,6 +178,32 @@ class Auswertungsdienst {
       await _gibFrei();
     }
     protokoll('Auswertung fertig nach ${uhr.elapsed.inSeconds} s');
+  }
+
+  /// Ortsnamen für Aufnahmen mit Koordinate, aber ohne Land (#629) – bei
+  /// jedem Lauf, nicht einmal: Koordinaten kommen auch ohne Namen an
+  /// (Geräte ohne Ortsverzeichnis, ältere Rechner, die Fotokammer), und
+  /// eine verbundene Kopie darf sie nicht selbst nachtragen. Vorher füllte
+  /// der Server Namen nur beim Import, und solche Aufnahmen blieben für
+  /// immer ohne. Unabhängig vom Schalter für die Auswertung: Das ist ein
+  /// Nachschlagen im Speicher, keine Auswertung.
+  Future<void> _ortsnamen() async {
+    final db = bibliothek.db;
+    try {
+      final vorher = await db.countLocationNameBackfill();
+      if (vorher == 0) return;
+      final n = bibliothek.nachbearbeitung;
+      await n.ortsverzeichnisBereit();
+      final geo = n.ortsverzeichnis();
+      if (geo == null || _beendet) return;
+      await for (final _ in trageOrtsnamenNach(db, geo)) {
+        if (_beendet) return;
+      }
+      final aufgeloest = vorher - await db.countLocationNameBackfill();
+      if (aufgeloest > 0) protokoll('Ortsnamen: $aufgeloest Aufnahmen');
+    } catch (e) {
+      protokoll('Ortsnamen nicht nachgetragen: $e');
+    }
   }
 
   /// Einmal je Bibliothek: was ein früherer Fehler an den Bilddateien

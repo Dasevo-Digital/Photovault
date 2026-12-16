@@ -104,6 +104,7 @@ import 'package:kern/auswertung/auswertungen.dart';
 import 'package:kern/auswertung/kopienstapeln.dart' as kopien;
 import 'package:kern/auswertung/modelle.dart';
 import 'package:kern/auswertung/nachbearbeitung.dart';
+import 'package:kern/auswertung/ortsnamen.dart';
 import 'package:kern/auswertung/rechenhilfe.dart'
     show Rechenfaehigkeit, Rechnen;
 // [ImportProgress] steht seit der Warteschlange in hintergrundlauf.dart –
@@ -3152,7 +3153,8 @@ class LibraryState extends ChangeNotifier {
   /// Stadt, die lokale/offline Umkehr-Geokodierung aus (siehe Werkzeuge →
   /// Ort) – z.B. für Fotos, die vor dem Herunterladen des GeoNames-
   /// Datensatzes importiert wurden. Braucht keinen Dateizugriff: Breiten-
-  /// und Längengrad liegen bereits in der Datenbank.
+  /// und Längengrad liegen bereits in der Datenbank. Verbunden erledigt das
+  /// der Server bei jeder Auswertung (#629).
   Stream<ImportProgress> backfillLocationNames() async* {
     await geoBereit;
     final engine = geocoder;
@@ -3160,51 +3162,7 @@ class LibraryState extends ChangeNotifier {
       yield ImportProgress(0, 0);
       return;
     }
-    final assets = await db.assetsForLocationNameBackfill();
-    var done = 0;
-    yield ImportProgress(0, assets.length);
-
-    // Blockweise schreiben statt je Foto einzeln.
-    //
-    // Diese Stufe ist die einzige der Nachträge, bei der die eigentliche
-    // Arbeit im Hauptspeicher stattfindet – kein Dateizugriff, kein Modell,
-    // nur ein Nachschlagen im Ortsraster. Damit wird das Schreiben zum
-    // Kostentreiber: Für 5000 Fotos gemessen 2131 ms einzeln gegen 139 ms in
-    // Blöcken, bei 359 ms für die Auflösungen selbst.
-    //
-    // Blöcke statt einer einzigen grossen Transaktion, damit der
-    // Fortschrittsbalken weiterläuft und ein Abbruch nicht alles verwirft.
-    const blockGroesse = 200;
-    var block = <({String id, GeoLookupResult treffer})>[];
-
-    Future<void> blockSchreiben() async {
-      if (block.isEmpty) return;
-      final zuSchreiben = block;
-      block = [];
-      await db.transaction(() async {
-        for (final e in zuSchreiben) {
-          await db.setLocationNames(
-            e.id,
-            country: e.treffer.country,
-            state: e.treffer.state,
-            city: e.treffer.city,
-          );
-        }
-      });
-    }
-
-    for (final asset in assets) {
-      final result = engine.lookup(asset.latitude!, asset.longitude!);
-      if (result != null) block.add((id: asset.id, treffer: result));
-      if (block.length >= blockGroesse) await blockSchreiben();
-      done++;
-      yield ImportProgress(
-        done,
-        assets.length,
-        currentFile: asset.originalFileName,
-      );
-    }
-    await blockSchreiben();
+    yield* trageOrtsnamenNach(db, engine);
   }
 
   /// Liest Kamera-/Objektiv-Angaben nachträglich aus Fotos ein, die vor
