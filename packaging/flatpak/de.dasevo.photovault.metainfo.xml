@@ -75,6 +75,12 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="3.87.1" date="2026-12-16">
+      <description>
+        <p>Taking over places from neighbouring photos now also works in a library connected to a server: the place names are sent to the server together with the coordinates.</p>
+        <p>The mobile app is unchanged. Library format 105 and server format 17 are unchanged.</p>
+      </description>
+    </release>
     <release version="3.87.0" date="2026-12-15">
       <description>
         <p>New: the page of a person can list all of that person's faces with the worst fits first, so a wrongly confirmed face is easy to find and detach.</p>
