@@ -36,6 +36,10 @@ String aufnahmeAusSuchschluessel(String schluessel) {
 /// Die [anzahl] Aufnahmen aus [erlaubt], die am besten zu [vektor] passen,
 /// die beste zuerst.
 ///
+/// [erlaubt] `null` heisst: jede Aufnahme unter den [kandidaten] ausser
+/// denen in [ausser] – für die Suche ohne Filter (#645), die sonst alle
+/// sichtbaren Kennungen als Menge brauchte.
+///
 /// Reihenfolge ist entscheidend: ERST auf [erlaubt] beschränken, DANN
 /// ranken. Andersherum (Audit-Fund) entschied das bibliotheksweite
 /// Top-200 darüber, was ein Filter überhaupt noch zu sehen bekam: Wer
@@ -45,30 +49,31 @@ String aufnahmeAusSuchschluessel(String schluessel) {
 List<String> rangfolgeDerBildsuche(
   Float32List vektor,
   Map<String, Float32List> kandidaten,
-  Set<String> erlaubt, {
+  Set<String>? erlaubt, {
+  Set<String> ausser = const {},
   int anzahl = 200,
   ExakterVektorindex? index,
 }) {
   if (index != null && !index.passtZu(kandidaten)) index = null;
-  final zugelassen = index == null
-      ? <String, Float32List>{
-          for (final e in kandidaten.entries)
-            if (erlaubt.contains(aufnahmeAusSuchschluessel(e.key)))
-              e.key: e.value,
-        }
-      : const <String, Float32List>{};
+  bool zugelassen(String key) {
+    final aufnahme = aufnahmeAusSuchschluessel(key);
+    return (erlaubt == null || erlaubt.contains(aufnahme)) &&
+        !ausser.contains(aufnahme);
+  }
+
   // Etwas mehr als [anzahl]: Ein Video kann mit mehreren Standbildern in
   // der Rangfolge auftauchen, und die fallen gleich wieder zusammen.
-  final rang = index != null && index.passtZu(kandidaten)
+  final rang = index != null
       ? index.suche(
           vektor,
-          erlaubt: (key) => erlaubt.contains(aufnahmeAusSuchschluessel(key)),
+          erlaubt: zugelassen,
           topK: anzahl * (1 + videoStandbilderHoechstens),
         )
       : ClipService.rankBySimilarity(
           vektor,
-          zugelassen,
+          kandidaten,
           topK: anzahl * (1 + videoStandbilderHoechstens),
+          erlaubt: erlaubt == null && ausser.isEmpty ? null : zugelassen,
         );
   // Je Aufnahme zählt ihr bestes Standbild; die Rangfolge kommt
   // absteigend, das erste Auftreten ist also das beste.

@@ -222,6 +222,36 @@ class NeuereBibliothek implements Exception {
   String toString() => '$kennung: schema $bibliothek > $programm';
 }
 
+/// Ein Vorrat von Einbettungen im Speicher, siehe
+/// [AppDatabase.einbettungenImSpeicher].
+class _Einbettungsvorrat<T> {
+  Map<String, T>? karte;
+
+  /// [AppDatabase.embeddingsGeneration] und die Zahl der Zugänge, als
+  /// [karte] entstand.
+  int? stand;
+  int? zugaenge;
+
+  /// Die Aufnahmen, deren Einbettungen seither dazukamen – nur, solange es
+  /// eine Karte gibt oder sie gerade entsteht; sonst lädt das nächste Mal
+  /// ohnehin alles.
+  final zugang = <String>{};
+
+  /// Solange die Karte geladen oder ergänzt wird.
+  Future<void>? arbeit;
+
+  void merke(String id) {
+    if (karte != null || arbeit != null) zugang.add(id);
+  }
+
+  void leeren() {
+    karte = null;
+    stand = null;
+    zugaenge = null;
+    zugang.clear();
+  }
+}
+
 /// [alle] in Portionen für `isIn`: SQLite nimmt je Anweisung höchstens 32766
 /// Werte. Darüber scheiterte zum Beispiel die erste Sicherung einer grossen
 /// Bibliothek, nachdem alle Dateien kopiert waren.
@@ -336,6 +366,12 @@ class AppDatabase extends _$AppDatabase {
   /// Siehe [EinbettungsAbfragen.nimmNeueEinbettungen].
   final _neueEinbettungen = <String>{};
 
+  /// Wie oft [_embeddingsGeneration] nur stieg, weil Einbettungen einer
+  /// Aufnahme dazukamen oder ersetzt wurden ([EinbettungsAbfragen.saveEmbedding],
+  /// [EinbettungsAbfragen.setzeVideoeinbettungen]). Daran sieht der Vorrat,
+  /// ob er sich ergänzen lässt (#645, siehe [einbettungenImSpeicher]).
+  int _einbettungsZugaenge = 0;
+
   /// Für Änderungen, die an den Abfragen vorbei geschrieben werden: Der
   /// Abgleich übernimmt die Zeilen des Servers als fertige Zeilen
   /// (`Protokoll.wendeAn`), auch neue Einbettungen und Aufnahmen, die ein
@@ -350,11 +386,13 @@ class AppDatabase extends _$AppDatabase {
   /// bleiben. Jede Nutzung schiebt die Freigabe hinaus.
   static const einbettungsvorratRuhe = Duration(minutes: 3);
 
-  Map<String, Float32List>? _vorratBild;
-  int? _vorratBildStand;
-  Map<String, List<Float32List>>? _vorratVideo;
-  int? _vorratVideoStand;
+  final _vorratBild = _Einbettungsvorrat<Float32List>();
+  final _vorratVideo = _Einbettungsvorrat<List<Float32List>>();
   Timer? _vorratUhr;
+
+  /// Zählt [einbettungsvorratLeeren] – ein Laden, das davor begann, legt
+  /// sein Ergebnis danach nicht mehr ab.
+  int _vorratEpoche = 0;
 
   /// [allEmbeddings], aber einmal geladen und danach aus dem Speicher –
   /// für die Inhaltssuche, „Ähnliche Fotos“ und die Duplikatsuche.
@@ -369,39 +407,92 @@ class AppDatabase extends _$AppDatabase {
   /// Einbettung, Papierkorb, Sperren, endgültiges Löschen und die Zeilen
   /// aus dem Abgleich ([einbettungenVeraendert]). Ein Stern dagegen nicht.
   ///
-  /// Die Karte gehört allen Aufrufern zusammen – nicht verändern.
-  Future<Map<String, Float32List>> einbettungenImSpeicher() async {
-    _planeVorratsfreigabe();
-    final stand = _embeddingsGeneration;
-    final vorrat = _vorratBild;
-    if (vorrat != null && _vorratBildStand == stand) return vorrat;
-    final neu = await allEmbeddings();
-    _vorratBild = neu;
-    _vorratBildStand = stand;
-    return neu;
-  }
+  /// **Neue Einbettungen ergänzen ihn (#645).** Bis 3.87 lud er nach jeder
+  /// einzelnen neuen Einbettung alles neu; während einer Auswertung (Import
+  /// vom Handy, Rechenhilfe) lud also jede Suche alle Vektoren. Kamen seit
+  /// dem Laden nur Einbettungen hinzu, holt er jetzt nur diese nach. Alles
+  /// andere – Papierkorb, Sperren, Löschen, der Abgleich – baut ihn neu
+  /// auf: Was dort herausfällt, weiss nur die Datenbank.
+  ///
+  /// Die Karte gehört allen Aufrufern zusammen – nicht verändern. Eine
+  /// Ergänzung legt eine neue Karte an.
+  Future<Map<String, Float32List>> einbettungenImSpeicher() => _ausVorrat(
+    _vorratBild,
+    allEmbeddings,
+    (basis, ids) async =>
+        Map.of(basis)..addAll(await _sichtbareEinbettungenFuer(ids)),
+  );
 
   /// [alleVideoeinbettungen] mit demselben Vorrat und derselben
   /// Gültigkeitsprüfung wie [einbettungenImSpeicher].
-  Future<Map<String, List<Float32List>>> videoeinbettungenImSpeicher() async {
+  Future<Map<String, List<Float32List>>> videoeinbettungenImSpeicher() =>
+      _ausVorrat(_vorratVideo, alleVideoeinbettungen, (basis, ids) async {
+        final neu = await _sichtbareVideoeinbettungenFuer(ids);
+        // Ein neuer Lauf über ein Video ersetzt seine Standbilder ganz.
+        return Map.of(basis)
+          ..removeWhere((id, _) => ids.contains(id))
+          ..addAll(neu);
+      });
+
+  /// Der Vorrat [v] – unverändert, ergänzt um die Einbettungen, die seit
+  /// dem Laden dazukamen ([ergaenze]), oder neu geladen ([alle]).
+  Future<Map<String, T>> _ausVorrat<T>(
+    _Einbettungsvorrat<T> v,
+    Future<Map<String, T>> Function() alle,
+    Future<Map<String, T>> Function(Map<String, T> basis, Set<String> ids)
+    ergaenze,
+  ) async {
     _planeVorratsfreigabe();
+    // Einer nach dem anderen: Eine Ergänzung baut auf dem Stand davor auf,
+    // und was während des Ladens dazukommt, gehört zum nächsten Mal.
+    while (v.arbeit != null) {
+      await v.arbeit;
+    }
     final stand = _embeddingsGeneration;
-    final vorrat = _vorratVideo;
-    if (vorrat != null && _vorratVideoStand == stand) return vorrat;
-    final neu = await alleVideoeinbettungen();
-    _vorratVideo = neu;
-    _vorratVideoStand = stand;
-    return neu;
+    final zugaenge = _einbettungsZugaenge;
+    final basis = v.karte;
+    if (basis != null && v.stand == stand) return basis;
+    final nurZugang =
+        basis != null && stand - v.stand! == zugaenge - v.zugaenge!;
+    final ids = Set.of(v.zugang);
+    v.zugang.clear();
+    // Nur Zugänge des anderen Vorrats (Videos statt Bilder oder umgekehrt):
+    // Die Karte bleibt dieselbe.
+    if (nurZugang && ids.isEmpty) {
+      v
+        ..stand = stand
+        ..zugaenge = zugaenge;
+      return basis;
+    }
+    final epoche = _vorratEpoche;
+    final fertig = Completer<void>();
+    v.arbeit = fertig.future;
+    try {
+      final neu = nurZugang ? await ergaenze(basis, ids) : await alle();
+      if (epoche == _vorratEpoche) {
+        v
+          ..karte = neu
+          ..stand = stand
+          ..zugaenge = zugaenge;
+      }
+      return neu;
+    } catch (_) {
+      // Die gemerkten Zugänge sind fort – beim nächsten Mal ganz neu.
+      v.karte = null;
+      rethrow;
+    } finally {
+      v.arbeit = null;
+      fertig.complete();
+    }
   }
 
   /// Gibt den Vorrat sofort frei und hält seine Uhr an.
   void einbettungsvorratLeeren() {
     _vorratUhr?.cancel();
     _vorratUhr = null;
-    _vorratBild = null;
-    _vorratBildStand = null;
-    _vorratVideo = null;
-    _vorratVideoStand = null;
+    _vorratEpoche++;
+    _vorratBild.leeren();
+    _vorratVideo.leeren();
   }
 
   void _planeVorratsfreigabe() {

@@ -1,9 +1,13 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:kern/abgleich/protokoll.dart';
 import 'package:kern/db/database.dart';
+import 'package:kern/services/bildsuche.dart';
 import 'package:kern/services/embedding_codec.dart';
+import 'package:kern/services/search_filters.dart';
 import 'package:kern/services/suchlauf.dart';
 import 'package:test/test.dart';
 
@@ -95,5 +99,189 @@ void main() {
       Zeilenstand('assets', ['a2'], {...roh, 'is_trashed': 1}),
     ]);
     expect((await db.einbettungenImSpeicher()).keys, ['a1']);
+  });
+
+  group('Ergänzen statt neu laden (#645)', () {
+    // An den Abfragen vorbei geändert: Ein neues Laden fände diesen
+    // Vektor, eine Ergänzung nicht – so sieht der Test, welches lief.
+    Future<void> heimlich(String id, List<double> v) => db.customStatement(
+      'UPDATE image_embeddings SET vector = ? WHERE asset_id = ?',
+      [blobFromEmbeddingFloats(Float32List.fromList(v)), id],
+    );
+
+    test('eine neue Einbettung kommt dazu, ohne alles neu zu laden', () async {
+      final erst = await db.einbettungenImSpeicher();
+      await heimlich('a1', [9, 9]);
+      await db.saveEmbedding('a2', Float32List.fromList([0, 1]));
+      final dann = await db.einbettungenImSpeicher();
+      expect(dann.keys, unorderedEquals(['a1', 'a2']));
+      expect(dann['a1'], [1, 0], reason: 'nicht neu geladen');
+      expect(dann['a2'], [0, 1]);
+      // Die alte Karte gehört anderen Aufrufern: Sie bleibt, wie sie war.
+      expect(erst.keys, ['a1']);
+      expect(identical(await db.einbettungenImSpeicher(), dann), isTrue);
+    });
+
+    test('Papierkorb und Abgleich bauen ihn neu auf', () async {
+      await db.saveEmbedding('a2', Float32List.fromList([0, 1]));
+      await db.einbettungenImSpeicher();
+      await heimlich('a1', [9, 9]);
+      await db.moveToTrash(['a2']);
+      final dann = await db.einbettungenImSpeicher();
+      expect(dann.keys, ['a1']);
+      expect(dann['a1'], [9, 9]);
+      await heimlich('a1', [7, 7]);
+      db.einbettungenVeraendert();
+      expect((await db.einbettungenImSpeicher())['a1'], [7, 7]);
+    });
+
+    test('zwei Suchen zugleich sehen beide den Zugang', () async {
+      await db.einbettungenImSpeicher();
+      await db.saveEmbedding('a2', Float32List.fromList([0, 1]));
+      final beide = await Future.wait([
+        db.einbettungenImSpeicher(),
+        db.einbettungenImSpeicher(),
+      ]);
+      for (final k in beide) {
+        expect(k.keys, unorderedEquals(['a1', 'a2']));
+      }
+      await db.saveEmbedding('a1', Float32List.fromList([1, 1]));
+      expect((await db.einbettungenImSpeicher())['a1'], [1, 1]);
+    });
+
+    test('ein neuer Lauf über ein Video ersetzt seine Standbilder', () async {
+      Future<void> standbilder(String id, List<List<double>> bilder) =>
+          db.setzeVideoeinbettungen(id, [
+            for (var i = 0; i < bilder.length; i++)
+              (
+                stelle: i / bilder.length,
+                vector: blobFromEmbeddingFloats(
+                  Float32List.fromList(bilder[i]),
+                ),
+              ),
+          ]);
+      await standbilder('a1', [
+        [1, 0],
+        [0, 1],
+      ]);
+      final bilder = await db.einbettungenImSpeicher();
+      expect((await db.videoeinbettungenImSpeicher())['a1'], hasLength(2));
+      await standbilder('a2', [
+        [1, 1],
+      ]);
+      await standbilder('a1', [
+        [0.5, 0.5],
+      ]);
+      final videos = await db.videoeinbettungenImSpeicher();
+      expect(videos['a1'], [
+        [0.5, 0.5],
+      ]);
+      expect(videos['a2'], [
+        [1, 1],
+      ]);
+      // Der Bildvorrat bleibt, wie er war.
+      expect(identical(await db.einbettungenImSpeicher(), bilder), isTrue);
+    });
+  });
+
+  test('die Inhaltssuche ohne Filter findet dasselbe wie mit allen '
+      'sichtbaren Kennungen (#645)', () async {
+    final zufall = math.Random(645);
+    Float32List vektor() =>
+        Float32List.fromList([for (var i = 0; i < 4; i++) zufall.nextDouble()]);
+    Future<void> aufnahme(
+      String id, {
+      String typ = 'IMAGE',
+      String? partner,
+      String? stapel,
+      bool titelbild = false,
+      bool papierkorb = false,
+      bool gesperrt = false,
+      bool archiv = false,
+    }) async {
+      await db
+          .into(db.assets)
+          .insert(
+            AssetsCompanion.insert(
+              id: id,
+              originalFileName: '$id.jpg',
+              relativePath: 'originals/$id.jpg',
+              checksum: 'p$id',
+              type: typ,
+              fileCreatedAt: DateTime(2025),
+              importedAt: DateTime(2026),
+              linkedAssetId: Value(partner),
+              stackId: Value(stapel),
+              isStackCover: Value(titelbild),
+              isTrashed: Value(papierkorb),
+              isLocked: Value(gesperrt),
+              isArchived: Value(archiv),
+            ),
+          );
+      await db.saveEmbedding(id, vektor());
+    }
+
+    await db.saveEmbedding('a1', vektor());
+    await db.saveEmbedding('a2', vektor());
+    await aufnahme('weg', papierkorb: true);
+    await aufnahme('zu', gesperrt: true);
+    await aufnahme('archiv', archiv: true);
+    await aufnahme('live', partner: 'live-film');
+    await aufnahme('live-film', typ: 'VIDEO', partner: 'live');
+    await aufnahme('oben', stapel: 's', titelbild: true);
+    await aufnahme('unten', stapel: 's');
+    await aufnahme('film', typ: 'VIDEO');
+    await db.setzeVideoeinbettungen('film', [
+      for (var i = 0; i < 3; i++)
+        (stelle: i / 3, vector: blobFromEmbeddingFloats(vektor())),
+    ]);
+    await db.setzeVideoeinbettungen('live-film', [
+      (stelle: 0, vector: blobFromEmbeddingFloats(vektor())),
+    ]);
+
+    for (var i = 0; i < 20; i++) {
+      final suche = vektor();
+      final bisher = rangfolgeDerBildsuche(
+        suche,
+        suchkandidatenAus(
+          await db.allEmbeddings(),
+          await db.alleVideoeinbettungen(),
+        ),
+        (await db.searchAssetIds(const SearchFilters())).toSet(),
+      );
+      expect(bisher, isNot(contains('unten')));
+      expect(
+        await suchlaufKennungen(
+          db,
+          text: 'x',
+          art: Suchart.inhalt,
+          vektor: suche,
+        ),
+        bisher,
+      );
+      // Mit Filter wie bisher über die erlaubten Kennungen.
+      const nurVideos = Suchfilter(art: MediaTypeFilter.video);
+      expect(
+        await suchlaufKennungen(
+          db,
+          text: 'x',
+          art: Suchart.inhalt,
+          filter: nurVideos,
+          vektor: suche,
+        ),
+        rangfolgeDerBildsuche(
+          suche,
+          suchkandidatenAus(
+            await db.allEmbeddings(),
+            await db.alleVideoeinbettungen(),
+          ),
+          (await db.searchAssetIds(nurVideos.alsFilter)).toSet(),
+        ),
+      );
+    }
+    expect(
+      await db.ausserhalbDerSuche(),
+      unorderedEquals(['weg', 'zu', 'live-film', 'unten']),
+    );
   });
 }

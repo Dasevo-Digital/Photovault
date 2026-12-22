@@ -279,10 +279,15 @@ class ClipService {
   /// Gesamtzeit verdreifacht. Ab etwa der zehnfachen Bibliothek kippt das:
   /// Dann kostet diese Schleife mehr als ein Bild, und dann gehört sie
   /// wieder hinaus.
+  ///
+  /// Mit [erlaubt] zählen nur die Kandidaten, deren Schlüssel es bejaht –
+  /// ohne dafür eine eingeschränkte Kopie von [candidates] anzulegen
+  /// (#645: bei 200.000 Fotos je Suche eine Karte dieser Grösse).
   static List<MapEntry<String, double>> rankBySimilarity(
     Float32List query,
     Map<String, Float32List> candidates, {
     int topK = 200,
+    bool Function(String key)? erlaubt,
   }) {
     if (topK <= 0 || candidates.isEmpty) return const [];
     final heap = <({String key, double score, int order})>[];
@@ -322,6 +327,7 @@ class ClipService {
 
     var order = 0;
     for (final e in candidates.entries) {
+      if (erlaubt != null && !erlaubt(e.key)) continue;
       var dot = 0.0;
       final v = e.value;
       final len = math.min(query.length, v.length);

@@ -39,7 +39,9 @@ extension EinbettungsAbfragen on AppDatabase {
       ),
     );
     _embeddingsGeneration++;
+    _einbettungsZugaenge++;
     _neueEinbettungen.add(assetId);
+    _vorratBild.merke(assetId);
   }
 
   /// Welche Aufnahmen seit dem letzten Aufruf eine Bildeinbettung bekommen
@@ -341,6 +343,8 @@ extension EinbettungsAbfragen on AppDatabase {
       );
     });
     _embeddingsGeneration++;
+    _einbettungsZugaenge++;
+    _vorratVideo.merke(assetId);
   }
 
   /// Merkt „nachgesehen" fuer Videos, bei denen nichts zu holen war –
@@ -399,6 +403,81 @@ extension EinbettungsAbfragen on AppDatabase {
       }
     }
     return out;
+  }
+
+  /// Wie [allEmbeddings], aber nur für [ids] – die Ergänzung des Vorrats
+  /// (#645). Dieselbe Bedingung: nicht im Papierkorb, nicht gesperrt.
+  Future<Map<String, Float32List>> _sichtbareEinbettungenFuer(
+    Set<String> ids,
+  ) async {
+    final out = <String, Float32List>{};
+    for (final stueck in inStuecken(ids)) {
+      final query =
+          selectOnly(imageEmbeddings).join([
+              innerJoin(assets, assets.id.equalsExp(imageEmbeddings.assetId)),
+            ])
+            ..addColumns([imageEmbeddings.assetId, imageEmbeddings.vector])
+            ..where(
+              imageEmbeddings.assetId.isIn(stueck) &
+                  assets.isTrashed.equals(false) &
+                  assets.isLocked.equals(false),
+            );
+      for (final z in await query.get()) {
+        out[z.read(imageEmbeddings.assetId)!] = floatsFromEmbeddingBlob(
+          z.read(imageEmbeddings.vector)!,
+        );
+      }
+    }
+    return out;
+  }
+
+  /// Wie [alleVideoeinbettungen], aber nur für [ids] (#645).
+  Future<Map<String, List<Float32List>>> _sichtbareVideoeinbettungenFuer(
+    Set<String> ids,
+  ) async {
+    final out = <String, List<Float32List>>{};
+    for (final stueck in inStuecken(ids)) {
+      final query =
+          selectOnly(videoeinbettungen).join([
+              innerJoin(assets, assets.id.equalsExp(videoeinbettungen.assetId)),
+            ])
+            ..addColumns([videoeinbettungen.assetId, videoeinbettungen.vector])
+            ..where(
+              videoeinbettungen.assetId.isIn(stueck) &
+                  assets.isTrashed.equals(false) &
+                  assets.isLocked.equals(false),
+            );
+      for (final z in await query.get()) {
+        out
+            .putIfAbsent(z.read(videoeinbettungen.assetId)!, () => [])
+            .add(floatsFromEmbeddingBlob(z.read(videoeinbettungen.vector)!));
+      }
+    }
+    return out;
+  }
+
+  /// Die Aufnahmen mit Einbettung, die die Suche auch ohne jeden Filter
+  /// nicht liefert ([searchAssetIds]): im Papierkorb, gesperrt, der Film
+  /// eines Live Photos, ein Stapelmitglied unter seinem Titelbild.
+  ///
+  /// Für die Inhaltssuche ohne Filter (#645): Sie prüfte jeden Kandidaten
+  /// gegen alle sichtbaren Kennungen – bei 200.000 Fotos eine Menge von
+  /// 200.000 Texten je Suche. Diese hier ist klein.
+  Future<Set<String>> ausserhalbDerSuche() async {
+    final mitBild = selectOnly(imageEmbeddings)
+      ..addColumns([imageEmbeddings.assetId]);
+    final mitVideo = selectOnly(videoeinbettungen, distinct: true)
+      ..addColumns([videoeinbettungen.assetId]);
+    final query = selectOnly(assets)
+      ..addColumns([assets.id])
+      ..where(
+        (assets.isTrashed.equals(false) &
+                    assets.isLocked.equals(false) &
+                    _isPrimaryGridEntry(assets))
+                .not() &
+            (assets.id.isInQuery(mitBild) | assets.id.isInQuery(mitVideo)),
+      );
+    return {for (final z in await query.get()) z.read(assets.id)!};
   }
 
   Future<Map<String, Float32List>> allEmbeddings() async {

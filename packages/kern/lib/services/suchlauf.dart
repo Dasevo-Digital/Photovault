@@ -213,15 +213,44 @@ Future<List<String>> suchlaufKennungen(
         : db.searchAssetIdsNachDatum(f, restrictToIds: ids);
   }
   if (vektor == null) return const [];
-  final erlaubt = (await db.searchAssetIds(f)).toSet();
-  return rangfolgeDerBildsuche(
-    vektor,
-    suchkandidatenAus(
-      await db.einbettungenImSpeicher(),
-      await db.videoeinbettungenImSpeicher(),
-    ),
-    erlaubt,
+  final kandidaten = _suchkandidaten(
+    await db.einbettungenImSpeicher(),
+    await db.videoeinbettungenImSpeicher(),
   );
+  // Ohne Filter (#645) nicht alle sichtbaren Kennungen als Menge, sondern
+  // nur die wenigen mit Einbettung, die die Suche ohnehin auslässt – das
+  // Ergebnis ist dasselbe.
+  if (f.isEmpty) {
+    return rangfolgeDerBildsuche(
+      vektor,
+      kandidaten,
+      null,
+      ausser: await db.ausserhalbDerSuche(),
+    );
+  }
+  final erlaubt = (await db.searchAssetIds(f)).toSet();
+  return rangfolgeDerBildsuche(vektor, kandidaten, erlaubt);
+}
+
+/// Die Kandidaten zu den beiden Vorräten, je Paar einmal gebaut (#645):
+/// [suchkandidatenAus] legt mit Videos eine neue Karte aller Bilder an,
+/// bei 200.000 Fotos je Suche. Die Vorräte ändern sich nicht, solange sie
+/// gelten – derselbe Vorrat heisst also dieselben Kandidaten. Am Bildvorrat
+/// gehängt: Gibt die Datenbank ihn frei, geht diese Karte mit.
+final _kandidatenZu =
+    Expando<
+      (Map<String, List<Float32List>> videos, Map<String, Float32List> alle)
+    >();
+
+Map<String, Float32List> _suchkandidaten(
+  Map<String, Float32List> bilder,
+  Map<String, List<Float32List>> videos,
+) {
+  final schon = _kandidatenZu[bilder];
+  if (schon != null && identical(schon.$1, videos)) return schon.$2;
+  final alle = suchkandidatenAus(bilder, videos);
+  _kandidatenZu[bilder] = (videos, alle);
+  return alle;
 }
 
 /// Was sich in den Filtern wählen lässt: die benannten Personen, die
