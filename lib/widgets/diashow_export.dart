@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -13,6 +14,13 @@ import '../services/meldungsdienst.dart';
 import '../services/tonspur.dart';
 import '../state/library_state.dart';
 import '../theme/zierbaum_farben.dart' show zierschrift;
+
+/// Nur die Fotos aus [aufnahmen], ohne Gesperrtes – siehe
+/// [diashowExportieren].
+List<AssetData> _nurFotos(Iterable<AssetData> aufnahmen) => [
+  for (final a in aufnahmen)
+    if (a.type != 'VIDEO' && !a.isLocked) a,
+];
 
 /// Macht aus [aufnahmen] eine Diashow als MP4 – mit Rückfrage nach dem
 /// Ziel und einem Fenster, das den Fortschritt zeigt und abbrechen lässt.
@@ -29,14 +37,128 @@ Future<void> diashowExportieren(
   required String dateiname,
 }) async {
   final t = AppTexte.of(context);
-  final alleFotos = [
-    for (final a in aufnahmen)
-      if (a.type != 'VIDEO' && !a.isLocked) a,
-  ];
+  final alleFotos = _nurFotos(aufnahmen);
   final fotos = alleFotos.take(diashowHoechstensBilder).toList();
-  // Gesagt, nicht still gekürzt – wie beim Fotobuch (BEA-109).
-  final gekuerzt = alleFotos.length > fotos.length;
-  if (fotos.isEmpty) {
+  await _videoExportieren(
+    context,
+    anzahl: fotos.length,
+    // Gesagt, nicht still gekürzt – wie beim Fotobuch (BEA-109).
+    gekuerzt: alleFotos.length > fotos.length,
+    dateiname: dateiname,
+    fenstertitel: t.diashowWirdErstellt,
+    bilder: () async => Diashowbilder(
+      dateien: [for (final a in fotos) await _datei(library, a)],
+      titel: titel,
+      untertitel: untertitel,
+      schrift: zierschrift,
+    ),
+  );
+}
+
+/// Ein Kapitel des Jahresfilms: seine Karte (der Monat) und seine Fotos.
+typedef Jahresfilmkapitel = ({String titel, List<AssetData> fotos});
+
+/// Alles, was der Jahresfilm (#685) braucht – zusammengestellt auf der
+/// Seite des Jahresrückblicks, geschrieben von [jahresfilmExportieren].
+typedef Jahresfilmauftrag = ({
+  /// Die Titelkarte: die Jahreszahl …
+  String titel,
+
+  /// … und eine Zeile darunter.
+  String? untertitel,
+
+  /// Je Monat mit Fotos ein Kapitel, Januar zuerst.
+  List<Jahresfilmkapitel> kapitel,
+
+  /// Die Schlusskarte mit den Zahlen der Seite.
+  Diashowkarte schluss,
+
+  /// Der vorgeschlagene Dateiname, etwa `jahresfilm-2026.mp4`.
+  String dateiname,
+});
+
+/// Die Bilder des Jahresfilms aus [auftrag] – [dateien] hat je Kapitel die
+/// Dateien seiner Fotos, in derselben Folge. Ein Kapitel ohne Datei fällt
+/// samt Karte weg ([Diashowbilder.jahresfilm]).
+Diashowbilder jahresfilmbilder(
+  Jahresfilmauftrag auftrag,
+  List<List<File>> dateien, {
+  String? schrift,
+}) => Diashowbilder.jahresfilm(
+  kapitel: [
+    for (var i = 0; i < auftrag.kapitel.length; i++)
+      (titel: auftrag.kapitel[i].titel, untertitel: null, dateien: dateien[i]),
+  ],
+  titel: auftrag.titel,
+  untertitel: auftrag.untertitel,
+  schluss: auftrag.schluss,
+  schrift: schrift,
+);
+
+/// Schreibt den Jahresfilm (#685) als MP4: Titelkarte mit dem Jahr, je
+/// Monat eine Karte und seine Fotos, am Ende die Zahlen. Rückfragen,
+/// Musik, Fortschritt und Abbrechen wie bei [diashowExportieren]; die
+/// Musik läuft so lang wie der Film ([Diashowbilder.dauer]).
+Future<void> jahresfilmExportieren(
+  BuildContext context,
+  LibraryState library,
+  Jahresfilmauftrag auftrag,
+) async {
+  final t = AppTexte.of(context);
+  final kapitel = [
+    for (final k in auftrag.kapitel)
+      if (_nurFotos(k.fotos) case final fotos when fotos.isNotEmpty)
+        (titel: k.titel, fotos: fotos),
+  ];
+  final alle = kapitel.fold(0, (n, k) => n + k.fotos.length);
+  final anzahl = math.min(alle, diashowHoechstensBilder);
+  await _videoExportieren(
+    context,
+    anzahl: anzahl,
+    gekuerzt: alle > anzahl,
+    dateiname: auftrag.dateiname,
+    fenstertitel: t.jahresfilmWirdErstellt,
+    bilder: () async {
+      // Nur bereitstellen, was in den Film kommt – am verbundenen Rechner
+      // heisst bereitstellen herunterladen.
+      var frei = anzahl;
+      final dateien = <List<File>>[];
+      for (final k in kapitel) {
+        final dabei = k.fotos.take(frei).toList();
+        frei -= dabei.length;
+        dateien.add([for (final a in dabei) await _datei(library, a)]);
+      }
+      return jahresfilmbilder(
+        (
+          titel: auftrag.titel,
+          untertitel: auftrag.untertitel,
+          kapitel: kapitel,
+          schluss: auftrag.schluss,
+          dateiname: auftrag.dateiname,
+        ),
+        dateien,
+        schrift: zierschrift,
+      );
+    },
+  );
+}
+
+Future<File> _datei(LibraryState library, AssetData a) =>
+    library.paths.bereit(displayRelativePath(a, mitAnsichtsbild: false));
+
+/// Der gemeinsame Weg von Diashow und Jahresfilm in die Datei: Musik
+/// erfragen, Ziel wählen, im Fenster mit Fortschritt [bilder] schreiben,
+/// danach melden. [anzahl] Fotos kommen ins Video.
+Future<void> _videoExportieren(
+  BuildContext context, {
+  required int anzahl,
+  required bool gekuerzt,
+  required String dateiname,
+  required String fenstertitel,
+  required Future<Diashowbilder> Function() bilder,
+}) async {
+  final t = AppTexte.of(context);
+  if (anzahl == 0) {
     melde.hinweis(t.diashowKeineFotos);
     return;
   }
@@ -61,7 +183,7 @@ Future<void> diashowExportieren(
     context: context,
     barrierDismissible: false,
     builder: (kontext) => AlertDialog(
-      title: Text(t.diashowWirdErstellt),
+      title: Text(fenstertitel),
       content: ValueListenableBuilder<double>(
         valueListenable: stand,
         builder: (_, anteil, _) => Column(
@@ -70,7 +192,7 @@ Future<void> diashowExportieren(
           children: [
             LinearProgressIndicator(value: anteil),
             const SizedBox(height: 8),
-            Text(t.diashowUmfang(fotos.length)),
+            Text(t.diashowUmfang(anzahl)),
             if (gekuerzt) ...[
               const SizedBox(height: 4),
               Text(t.diashowGekuerzt(diashowHoechstensBilder)),
@@ -95,30 +217,35 @@ Future<void> diashowExportieren(
           '${(await Directory.systemTemp.createTemp('pv_diashow_')).path}'
           '/stumm.mp4',
         );
-  var ergebnis = await schreibeDiashow(
-    ziel: stumm,
-    dateien: [
-      for (final a in fotos)
-        await library.paths.bereit(
-          displayRelativePath(a, mitAnsichtsbild: false),
-        ),
-    ],
-    titel: titel,
-    untertitel: untertitel,
-    schrift: zierschrift,
-    fortschritt: (a) => stand.value = a * (musik.datei == null ? 1 : 0.9),
-    abbruch: () => abbrechen,
-  );
-  if (musik.datei case final ton?) {
-    if (ergebnis.ausgang == Videoausgang.fertig && !abbrechen) {
-      ergebnis = await unterlegeMusik(
-        video: stumm,
-        musik: ton,
-        ziel: ziel,
-        dauer: diashowDauer(fotos.length),
-      );
-      stand.value = 1;
+  Videoergebnis ergebnis;
+  try {
+    final b = await bilder();
+    // Die Musik läuft so lang wie das Video – beim Jahresfilm mit seinen
+    // Karten länger als Titel plus Fotos.
+    final dauer = b.dauer;
+    ergebnis = await schreibeDiashowbilder(
+      ziel: stumm,
+      bilder: b,
+      fortschritt: (a) => stand.value = a * (musik.datei == null ? 1 : 0.9),
+      abbruch: () => abbrechen,
+    );
+    if (musik.datei case final ton?) {
+      if (ergebnis.ausgang == Videoausgang.fertig && !abbrechen) {
+        ergebnis = await unterlegeMusik(
+          video: stumm,
+          musik: ton,
+          ziel: ziel,
+          dauer: dauer,
+        );
+        stand.value = 1;
+      }
     }
+  } on Object catch (e) {
+    // Etwa ein Foto, das sich nicht holen liess: Das Fenster muss trotzdem
+    // zugehen, sonst stünde es ohne Ausweg da.
+    ergebnis = (ausgang: Videoausgang.fehler, meldung: '$e');
+  }
+  if (musik.datei != null) {
     try {
       await stumm.parent.delete(recursive: true);
     } on FileSystemException {

@@ -15505,6 +15505,126 @@ abstract class AppTexte {
   /// **'{fotos} Fotos an {tage} Tagen'**
   String jahresrueckblickUmfang(int fotos, int tage);
 
+  /// No description provided for @jahresendeFotos.
+  ///
+  /// In de, this message translates to:
+  /// **'{anzahl, plural, =1{1 Foto} other{{anzahl} Fotos}}'**
+  String jahresendeFotos(int anzahl);
+
+  /// No description provided for @jahresendeVideos.
+  ///
+  /// In de, this message translates to:
+  /// **'{anzahl, plural, =1{1 Video} other{{anzahl} Videos}}'**
+  String jahresendeVideos(int anzahl);
+
+  /// No description provided for @jahresendeTage.
+  ///
+  /// In de, this message translates to:
+  /// **'{anzahl, plural, =1{1 Tag} other{{anzahl} Tage}}'**
+  String jahresendeTage(int anzahl);
+
+  /// No description provided for @jahresendeLaender.
+  ///
+  /// In de, this message translates to:
+  /// **'{anzahl, plural, =1{1 Land} other{{anzahl} Länder}}'**
+  String jahresendeLaender(int anzahl);
+
+  /// No description provided for @jahresrueckblickHoehepunkte.
+  ///
+  /// In de, this message translates to:
+  /// **'Höhepunkte'**
+  String get jahresrueckblickHoehepunkte;
+
+  /// No description provided for @hoehepunktStaerksterTag.
+  ///
+  /// In de, this message translates to:
+  /// **'Tag mit den meisten Aufnahmen'**
+  String get hoehepunktStaerksterTag;
+
+  /// No description provided for @hoehepunktTagZeigen.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Aufnahmen dieses Tages zeigen'**
+  String get hoehepunktTagZeigen;
+
+  /// No description provided for @hoehepunktZumErstenMal.
+  ///
+  /// In de, this message translates to:
+  /// **'Zum ersten Mal in …'**
+  String get hoehepunktZumErstenMal;
+
+  /// No description provided for @hoehepunktErstmalsOrte.
+  ///
+  /// In de, this message translates to:
+  /// **'Neue Orte: {orte}'**
+  String hoehepunktErstmalsOrte(String orte);
+
+  /// No description provided for @hoehepunktWeitere.
+  ///
+  /// In de, this message translates to:
+  /// **'{namen} und {anzahl} weitere'**
+  String hoehepunktWeitere(String namen, int anzahl);
+
+  /// No description provided for @hoehepunktVorjahr.
+  ///
+  /// In de, this message translates to:
+  /// **'Im Vergleich zu {jahr}'**
+  String hoehepunktVorjahr(int jahr);
+
+  /// No description provided for @hoehepunktVorjahrZahlen.
+  ///
+  /// In de, this message translates to:
+  /// **'{jahr}: {zahlen}'**
+  String hoehepunktVorjahrZahlen(int jahr, String zahlen);
+
+  /// No description provided for @hoehepunktPerson.
+  ///
+  /// In de, this message translates to:
+  /// **'Am häufigsten im Bild'**
+  String get hoehepunktPerson;
+
+  /// No description provided for @hoehepunktReise.
+  ///
+  /// In de, this message translates to:
+  /// **'Längste Reise'**
+  String get hoehepunktReise;
+
+  /// No description provided for @jahresfilm.
+  ///
+  /// In de, this message translates to:
+  /// **'Jahresfilm'**
+  String get jahresfilm;
+
+  /// No description provided for @jahresfilmTooltip.
+  ///
+  /// In de, this message translates to:
+  /// **'Jahresfilm mit einem Kapitel je Monat als Video speichern'**
+  String get jahresfilmTooltip;
+
+  /// No description provided for @jahresfilmUntertitel.
+  ///
+  /// In de, this message translates to:
+  /// **'Ein Jahr in Bildern'**
+  String get jahresfilmUntertitel;
+
+  /// No description provided for @jahresfilmWirdErstellt.
+  ///
+  /// In de, this message translates to:
+  /// **'Jahresfilm wird erstellt …'**
+  String get jahresfilmWirdErstellt;
+
+  /// No description provided for @jahrescollage.
+  ///
+  /// In de, this message translates to:
+  /// **'12 Monate'**
+  String get jahrescollage;
+
+  /// No description provided for @jahrescollageTooltip.
+  ///
+  /// In de, this message translates to:
+  /// **'Collage mit dem besten Foto jedes Monats'**
+  String get jahrescollageTooltip;
+
   /// No description provided for @modellDdcolorTitel.
   ///
   /// In de, this message translates to:

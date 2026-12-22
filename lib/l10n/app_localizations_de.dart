@@ -10127,6 +10127,123 @@ class AppTexteDe extends AppTexte {
   }
 
   @override
+  String jahresendeFotos(int anzahl) {
+    final intl.NumberFormat anzahlNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String anzahlString = anzahlNumberFormat.format(anzahl);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      anzahl,
+      locale: localeName,
+      other: '$anzahlString Fotos',
+      one: '1 Foto',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String jahresendeVideos(int anzahl) {
+    final intl.NumberFormat anzahlNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String anzahlString = anzahlNumberFormat.format(anzahl);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      anzahl,
+      locale: localeName,
+      other: '$anzahlString Videos',
+      one: '1 Video',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String jahresendeTage(int anzahl) {
+    final intl.NumberFormat anzahlNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String anzahlString = anzahlNumberFormat.format(anzahl);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      anzahl,
+      locale: localeName,
+      other: '$anzahlString Tage',
+      one: '1 Tag',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String jahresendeLaender(int anzahl) {
+    final intl.NumberFormat anzahlNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String anzahlString = anzahlNumberFormat.format(anzahl);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      anzahl,
+      locale: localeName,
+      other: '$anzahlString Länder',
+      one: '1 Land',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get jahresrueckblickHoehepunkte => 'Höhepunkte';
+
+  @override
+  String get hoehepunktStaerksterTag => 'Tag mit den meisten Aufnahmen';
+
+  @override
+  String get hoehepunktTagZeigen => 'Die Aufnahmen dieses Tages zeigen';
+
+  @override
+  String get hoehepunktZumErstenMal => 'Zum ersten Mal in …';
+
+  @override
+  String hoehepunktErstmalsOrte(String orte) {
+    return 'Neue Orte: $orte';
+  }
+
+  @override
+  String hoehepunktWeitere(String namen, int anzahl) {
+    return '$namen und $anzahl weitere';
+  }
+
+  @override
+  String hoehepunktVorjahr(int jahr) {
+    return 'Im Vergleich zu $jahr';
+  }
+
+  @override
+  String hoehepunktVorjahrZahlen(int jahr, String zahlen) {
+    return '$jahr: $zahlen';
+  }
+
+  @override
+  String get hoehepunktPerson => 'Am häufigsten im Bild';
+
+  @override
+  String get hoehepunktReise => 'Längste Reise';
+
+  @override
+  String get jahresfilm => 'Jahresfilm';
+
+  @override
+  String get jahresfilmTooltip =>
+      'Jahresfilm mit einem Kapitel je Monat als Video speichern';
+
+  @override
+  String get jahresfilmUntertitel => 'Ein Jahr in Bildern';
+
+  @override
+  String get jahresfilmWirdErstellt => 'Jahresfilm wird erstellt …';
+
+  @override
+  String get jahrescollage => '12 Monate';
+
+  @override
+  String get jahrescollageTooltip => 'Collage mit dem besten Foto jedes Monats';
+
+  @override
   String get modellDdcolorTitel => 'Kolorieren (DDColor)';
 
   @override

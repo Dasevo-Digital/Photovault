@@ -4139,7 +4139,7 @@ class LibraryState extends ChangeNotifier {
   /// versteht jeder.
   Future<void> zuordnungenLoesen(List<String> gesichtIds) async {
     if (gesichtIds.isEmpty) return;
-    if (db.umleitung == null || await _serverKennt('zuordnungenLoesen')) {
+    if (db.umleitung == null || await serverKennt('zuordnungenLoesen')) {
       await db.fuehreAus(ZuordnungenLoesen(gesichtIds));
       return;
     }
@@ -4149,8 +4149,9 @@ class LibraryState extends ChangeNotifier {
   }
 
   /// Ob der verbundene Server [funktion] in seinem Zustand meldet –
-  /// `false`, wenn er es nicht tut oder nicht zu fragen ist.
-  Future<bool> _serverKennt(String funktion) async {
+  /// `false`, wenn er es nicht tut oder nicht zu fragen ist. Auch für die
+  /// Oberfläche, etwa `jahresrueckblick` für die Jahrescollage (#687).
+  Future<bool> serverKennt(String funktion) async {
     final a = abgleich;
     if (a == null) return false;
     try {

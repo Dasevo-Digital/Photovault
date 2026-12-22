@@ -1,3 +1,4 @@
+import 'package:teilen_ui/collage.dart' show Collagewahl;
 import 'package:teilen_ui/erinnerungen_beobachten.dart';
 import 'package:teilen_ui/erinnerungsfilter.dart';
 import 'package:teilen_ui/geteilte_alben.dart' show teilenTexte;
@@ -7,29 +8,48 @@ import 'package:intl/intl.dart';
 import 'package:kern/db/database.dart';
 import 'package:kern/db/rasterzeile.dart';
 import '../l10n/app_localizations.dart';
+import 'package:kern/services/collage.dart';
 import 'package:kern/services/jahresrueckblick.dart';
+import 'package:kern/services/laendernamen.dart';
 import 'package:kern/services/rueckblickseite.dart';
+import 'package:kern/services/search_filters.dart';
 import '../state/library_state.dart';
 import '../theme/app_spacing.dart';
 import '../widgets/asset_thumbnail_tile.dart';
 import '../widgets/diashow_export.dart';
 import '../widgets/fotobuch_export.dart';
 import '../widgets/profilbild.dart';
+import '../widgets/selection_action_bar.dart' show oeffneCollageseite;
 import 'asset_viewer_screen.dart';
 import 'person_detail_screen.dart';
 import 'reise_detail_screen.dart';
+import 'search_screen.dart';
 
 typedef _Inhalt = Jahresinhalt;
+
+/// Die Zahlen eines Jahres in einer Zeile – „1.234 Fotos · 187 Tage ·
+/// 5 Länder“, dieselben wie oben auf der Seite. So steht es auf der Karte
+/// zum Jahresende (#684) und auf der Schlusskarte des Jahresfilms (#685).
+String jahreskennzahlen(AppTexte t, Jahreszahlen z) => [
+  t.jahresendeFotos(z.fotos),
+  if (z.videos > 0) t.jahresendeVideos(z.videos),
+  t.jahresendeTage(z.tage),
+  if (z.laender.isNotEmpty) t.jahresendeLaender(z.laender.length),
+].join(' · ');
 
 /// **Ein Jahr in Zahlen und Bildern** – siehe [jahresauswahl].
 class JahresrueckblickScreen extends StatefulWidget {
   final LibraryState library;
   final int jahr;
 
+  /// Schreibt den Jahresfilm; ohne: [jahresfilmExportieren]. Für Tests.
+  final Future<void> Function(Jahresfilmauftrag auftrag)? jahresfilm;
+
   const JahresrueckblickScreen({
     super.key,
     required this.library,
     required this.jahr,
+    this.jahresfilm,
   });
 
   @override
@@ -51,6 +71,14 @@ class _JahresrueckblickScreenState extends State<JahresrueckblickScreen>
   });
 
   Future<_Inhalt> _laden(int jahr) => jahresinhalt(widget.library.db, jahr);
+
+  /// Ob es die Jahrescollage hier gibt (#687): ohne Server immer –
+  /// gezeichnet wird dann am Rechner –, verbunden nur, wenn der Server
+  /// die Fähigkeit `jahresrueckblick` meldet. Ein älterer kennt die
+  /// Vorlage „12 Monate“ nicht und zeichnete still ein gewöhnliches Raster.
+  late final Future<bool> _collageMoeglich = widget.library.verbunden
+      ? widget.library.serverKennt('jahresrueckblick')
+      : Future.value(true);
 
   @override
   Widget build(BuildContext context) {
@@ -106,39 +134,24 @@ class _JahresrueckblickScreenState extends State<JahresrueckblickScreen>
               _kennzahlen(context, t, z),
               const SizedBox(height: AppSpacing.lg),
               _monate(context, z),
+              _aktionen(context, t, inhalt),
+              ..._hoehepunkte(context, t, inhalt),
               if (inhalt.auswahl.isNotEmpty) ...[
                 const SizedBox(height: AppSpacing.lg),
                 _ueberschrift(
                   context,
                   t.jahresrueckblickAuswahl,
-                  aktion: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      IconButton(
-                        tooltip: t.diashowAlsVideo,
-                        icon: const Icon(Icons.movie_creation_outlined),
-                        onPressed: () => diashowExportieren(
-                          context,
-                          widget.library,
-                          inhalt.auswahl,
-                          titel: t.jahresrueckblickTitel(_jahr),
-                          untertitel: t.jahresrueckblickUmfang(z.fotos, z.tage),
-                          dateiname: 'jahresrueckblick-$_jahr.mp4',
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: t.fotobuchAlsPdf,
-                        icon: const Icon(Icons.menu_book_outlined),
-                        onPressed: () => fotobuchExportieren(
-                          context,
-                          widget.library,
-                          inhalt.auswahl,
-                          titel: t.jahresrueckblickTitel(_jahr),
-                          untertitel: t.jahresrueckblickUmfang(z.fotos, z.tage),
-                          dateiname: 'jahresrueckblick-$_jahr.pdf',
-                        ),
-                      ),
-                    ],
+                  aktion: IconButton(
+                    tooltip: t.fotobuchAlsPdf,
+                    icon: const Icon(Icons.menu_book_outlined),
+                    onPressed: () => fotobuchExportieren(
+                      context,
+                      widget.library,
+                      inhalt.auswahl,
+                      titel: t.jahresrueckblickTitel(_jahr),
+                      untertitel: t.jahresrueckblickUmfang(z.fotos, z.tage),
+                      dateiname: 'jahresrueckblick-$_jahr.pdf',
+                    ),
                   ),
                 ),
                 _auswahl(context, inhalt.auswahl),
@@ -172,6 +185,328 @@ class _JahresrueckblickScreenState extends State<JahresrueckblickScreen>
         },
       ),
     );
+  }
+
+  /// Was sich aus dem Jahr machen lässt: der Jahresfilm (#685) und die
+  /// Collage „12 Monate“ (#687). Das Fotobuch steht wie bisher bei den
+  /// besten Fotos, aus denen es entsteht.
+  Widget _aktionen(BuildContext context, AppTexte t, _Inhalt inhalt) {
+    final film = inhalt.film.isNotEmpty;
+    final collage = inhalt.monatsbeste.length >= collageMindestens;
+    if (!film && !collage) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.lg),
+      child: Wrap(
+        spacing: AppSpacing.sm,
+        runSpacing: AppSpacing.sm,
+        children: [
+          if (film)
+            Tooltip(
+              message: t.jahresfilmTooltip,
+              child: FilledButton.tonalIcon(
+                key: const ValueKey('jahresfilm'),
+                onPressed: () => _jahresfilm(context, t, inhalt),
+                icon: const Icon(Icons.movie_creation_outlined),
+                label: Text(t.jahresfilm),
+              ),
+            ),
+          if (collage)
+            FutureBuilder<bool>(
+              future: _collageMoeglich,
+              builder: (context, moeglich) => moeglich.data ?? false
+                  ? Tooltip(
+                      message: t.jahrescollageTooltip,
+                      child: FilledButton.tonalIcon(
+                        key: const ValueKey('jahrescollage'),
+                        onPressed: () => _jahrescollage(context, inhalt),
+                        icon: const Icon(Icons.calendar_view_month_outlined),
+                        label: Text(t.jahrescollage),
+                      ),
+                    )
+                  : const SizedBox.shrink(),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// Der Jahresfilm (#685): Titelkarte mit dem Jahr, je Monat eine Karte
+  /// mit seinem Namen und seinen Fotos, zum Schluss die Zahlen der Seite.
+  Future<void> _jahresfilm(BuildContext context, AppTexte t, _Inhalt inhalt) {
+    final sprache = Localizations.localeOf(context).toString();
+    final jahr = _jahr;
+    final Jahresfilmauftrag auftrag = (
+      titel: '$jahr',
+      untertitel: t.jahresfilmUntertitel,
+      kapitel: [
+        for (final k in inhalt.film)
+          (
+            titel: DateFormat.MMMM(sprache).format(DateTime(jahr, k.monat)),
+            fotos: k.fotos,
+          ),
+      ],
+      schluss: (titel: '$jahr', untertitel: jahreskennzahlen(t, inhalt.zahlen)),
+      dateiname: 'jahresfilm-$jahr.mp4',
+    );
+    return (widget.jahresfilm ??
+        (a) => jahresfilmExportieren(context, widget.library, a))(auftrag);
+  }
+
+  /// Die Collage „12 Monate“ (#687): je Monat das beste Foto in
+  /// Monatsfolge, gelegt auf den 31.12. des Jahres.
+  Future<void> _jahrescollage(BuildContext context, _Inhalt inhalt) async {
+    final bote = ScaffoldMessenger.of(context);
+    final gespeichert = teilenTexte(context).collageGespeichert;
+    final fotos = [for (final b in inhalt.monatsbeste) b.foto];
+    if (await oeffneCollageseite(
+      context,
+      widget.library,
+      fotos,
+      anfang: Collagewahl(
+        ids: [for (final a in fotos) a.id],
+        vorlage: jahrescollageVorlageId,
+        format: jahrescollageFormat,
+        jahr: _jahr,
+      ),
+    )) {
+      bote.showSnackBar(SnackBar(content: Text(gespeichert)));
+    }
+  }
+
+  /// Was in diesem Jahr besonders war (#686) – nur die Karten, die belegt
+  /// sind. Ohne eine einzige bleibt auch die Überschrift weg.
+  List<Widget> _hoehepunkte(BuildContext context, AppTexte t, _Inhalt inhalt) {
+    final h = inhalt.hoehepunkte;
+    final sprache = Localizations.localeOf(context).toString();
+    final zahl = NumberFormat.decimalPattern(sprache);
+    final karten = <Widget>[
+      if (h.staerksterTag case final tag?)
+        _hoehepunkt(
+          context,
+          schluessel: 'tag',
+          symbol: Icons.local_fire_department_outlined,
+          titel: t.hoehepunktStaerksterTag,
+          hinweis: t.hoehepunktTagZeigen,
+          gross: DateFormat.yMMMMEEEEd(sprache).format(tag.tag),
+          klein: t.jahresrueckblickAufnahmen(tag.fotos + tag.videos),
+          beiTippen: () => Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => SearchScreen(
+                library: widget.library,
+                startFilter: SearchFilters(
+                  startDate: tag.tag,
+                  endDate: tag.tag,
+                ),
+                titel: DateFormat.yMMMMd(sprache).format(tag.tag),
+              ),
+            ),
+          ),
+        ),
+      if (_erstbesuche(t, h.zumErstenMal, sprache) case (final g, final k))
+        _hoehepunkt(
+          context,
+          schluessel: 'erstmals',
+          symbol: Icons.explore_outlined,
+          titel: t.hoehepunktZumErstenMal,
+          gross: g,
+          klein: k,
+        ),
+      if (h.vorjahr case final v?) _vorjahr(context, t, zahl, inhalt.zahlen, v),
+      if (h.person case (:final person, :final anzahl)?)
+        _hoehepunkt(
+          context,
+          schluessel: 'person',
+          symbol: Icons.person_outline,
+          titel: t.hoehepunktPerson,
+          bild: Profilbild(
+            datei: person.coverFaceCropPath == null
+                ? null
+                : widget.library.paths.absolute(person.coverFaceCropPath!),
+            radius: 24,
+          ),
+          gross: person.name.isEmpty ? '—' : person.name,
+          klein: t.jahresrueckblickAufnahmen(anzahl),
+          beiTippen: () => Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) =>
+                  PersonDetailScreen(library: widget.library, person: person),
+            ),
+          ),
+        ),
+      if (h.reise case (:final reise, :final tage)?)
+        _hoehepunkt(
+          context,
+          schluessel: 'reise',
+          symbol: Icons.luggage_outlined,
+          titel: t.hoehepunktReise,
+          gross: reise.name,
+          klein: [
+            t.jahresendeTage(tage),
+            _zeitraum(context, reise.von, reise.bis),
+          ].join(' · '),
+          beiTippen: () => Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) =>
+                  ReiseDetailScreen(library: widget.library, reise: reise),
+            ),
+          ),
+        ),
+    ];
+    if (karten.isEmpty) return const [];
+    return [
+      const SizedBox(height: AppSpacing.lg),
+      _ueberschrift(context, t.jahresrueckblickHoehepunkte),
+      Wrap(spacing: AppSpacing.md, runSpacing: AppSpacing.md, children: karten),
+    ];
+  }
+
+  /// „Zum ersten Mal in …“: die neuen Länder in ihrem Namen für diese
+  /// Sprache, darunter die neuen Orte – ohne die, deren Land ohnehin neu
+  /// ist. Gibt es keine neuen Länder, stehen die Orte oben.
+  (String, String?)? _erstbesuche(AppTexte t, Erstbesuche? e, String sprache) {
+    if (e == null) return null;
+    final laender = [for (final l in e.laender) landAnzeige(l.land, sprache)];
+    final neueLaender = {for (final l in e.laender) l.land};
+    final orte = [
+      for (final o in e.orte)
+        if (!neueLaender.contains(o.land)) o.ort,
+    ];
+    String liste(List<String> namen) => namen.length <= 4
+        ? namen.join(', ')
+        : t.hoehepunktWeitere(namen.take(3).join(', '), namen.length - 3);
+    if (laender.isEmpty) {
+      return orte.isEmpty ? null : (liste(orte), null);
+    }
+    return (
+      liste(laender),
+      orte.isEmpty ? null : t.hoehepunktErstmalsOrte(liste(orte)),
+    );
+  }
+
+  /// Der Vergleich zum Vorjahr: was dazugekommen oder weggefallen ist,
+  /// darunter die Zahlen von damals.
+  Widget _vorjahr(
+    BuildContext context,
+    AppTexte t,
+    NumberFormat zahl,
+    Jahreszahlen z,
+    Vorjahr v,
+  ) {
+    // Ein echtes Minuszeichen, nicht der Bindestrich.
+    String unterschied(int d) => d > 0
+        ? '+${zahl.format(d)}'
+        : d < 0
+        ? '\u2212${zahl.format(-d)}'
+        : '±0';
+    final werte = [
+      (unterschied(z.fotos - v.fotos), t.jahresrueckblickFotos),
+      if (z.videos > 0 || v.videos > 0)
+        (unterschied(z.videos - v.videos), t.jahresrueckblickVideos),
+      (unterschied(z.tage - v.tage), t.jahresrueckblickTage),
+    ];
+    final damals = [
+      t.jahresendeFotos(v.fotos),
+      if (v.videos > 0) t.jahresendeVideos(v.videos),
+      t.jahresendeTage(v.tage),
+    ].join(' · ');
+    return _hoehepunkt(
+      context,
+      schluessel: 'vorjahr',
+      symbol: Icons.compare_arrows,
+      titel: t.hoehepunktVorjahr(v.jahr),
+      inhalt: Wrap(
+        spacing: AppSpacing.lg,
+        runSpacing: AppSpacing.xs,
+        children: [
+          for (final (wert, beschriftung) in werte)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(wert, style: Theme.of(context).textTheme.titleLarge),
+                Text(beschriftung, style: const TextStyle(fontSize: 12)),
+              ],
+            ),
+        ],
+      ),
+      klein: t.hoehepunktVorjahrZahlen(v.jahr, damals),
+    );
+  }
+
+  /// Eine Karte unter den Höhepunkten: Symbol und Überschrift, darunter
+  /// [gross] (oder [inhalt]) und [klein]. Mit [beiTippen] führt sie
+  /// weiter; [hinweis] sagt wohin, wo es die Karte nicht selbst sagt.
+  Widget _hoehepunkt(
+    BuildContext context, {
+    required String schluessel,
+    required IconData symbol,
+    required String titel,
+    String? gross,
+    Widget? inhalt,
+    String? klein,
+    Widget? bild,
+    String? hinweis,
+    VoidCallback? beiTippen,
+  }) {
+    final thema = Theme.of(context);
+    final text = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (gross != null)
+          Text(
+            gross,
+            style: thema.textTheme.titleMedium,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ?inhalt,
+        if (klein != null) ...[
+          const SizedBox(height: AppSpacing.xs),
+          Text(klein, maxLines: 2, overflow: TextOverflow.ellipsis),
+        ],
+      ],
+    );
+    Widget karte = Card(
+      key: ValueKey(('hoehepunkt', schluessel)),
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: beiTippen,
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  Icon(symbol, size: 18, color: thema.colorScheme.primary),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: Text(titel, style: thema.textTheme.labelLarge),
+                  ),
+                  if (beiTippen != null)
+                    const Icon(Icons.chevron_right, size: 18),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              if (bild == null)
+                text
+              else
+                Row(
+                  children: [
+                    bild,
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(child: text),
+                  ],
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (hinweis != null) karte = Tooltip(message: hinweis, child: karte);
+    return SizedBox(width: 280, child: karte);
   }
 
   Widget _ueberschrift(BuildContext context, String text, {Widget? aktion}) =>

@@ -394,90 +394,110 @@ VoidCallback? collageAktion(
       bote.showSnackBar(SnackBar(content: Text(t.collageZweiBisNeun)));
       return;
     }
-    final nachId = {for (final a in assets) a.id: a};
-    final v = library.verbunden ? library.abgleich?.verbindung : null;
-    final Collagezeichner zeichne;
-    final Future<void> Function(Collagewahl) speichere;
-    if (v != null) {
-      zeichne = collageAmServer(v);
-      speichere = (w) => collageAmServerSpeichern(v, w);
-    } else {
-      // Quellbilder je Kante nur einmal wandeln – die Vorschau zeichnet
-      // bei jedem Regler neu.
-      final vorrat = <String, Uint8List>{};
-      Future<Collageauftrag> auftrag(
-        Collagewahl w, {
-        required bool vorschau,
-      }) async {
-        final teiler = vorschau ? 4 : 1;
-        final probe = Collageauftrag(
-          bilder: const [],
-          vorlage: collagevorlage(w.ids.length, w.vorlage),
-          breite: w.format.breite ~/ teiler,
-          hoehe: w.format.hoehe ~/ teiler,
-        );
-        final kante = probe.kante;
-        final bilder = <Uint8List>[];
-        for (final id in w.ids) {
-          final a = nachId[id]!;
-          final schluessel = '$id@$kante';
-          final b = vorrat[schluessel] ??=
-              await NativeImageConverter.convertToJpegBytes(
-                // Ein Feld kann grösser sein als ein Ansichtsbild (#333).
-                library.paths.absolute(
-                  displayRelativePath(a, mitAnsichtsbild: false),
-                ),
-                maxDimension: kante,
-                quality: 0.92,
-              ) ??
-              (throw StateError(a.originalFileName));
-          bilder.add(b);
-        }
-        return Collageauftrag(
-          bilder: bilder,
-          vorlage: probe.vorlage,
-          breite: probe.breite,
-          hoehe: probe.hoehe,
-          abstand: w.abstand,
-          ecken: w.ecken,
-          hintergrund: w.hintergrund,
-          qualitaet: vorschau ? 80 : 92,
-          zeit: assets.last.fileCreatedAt,
-        );
-      }
-
-      zeichne = (w, {required vorschau}) async =>
-          zeichneCollage(await auftrag(w, vorschau: vorschau));
-      speichere = (w) async {
-        final jpeg = await zeichneCollage(await auftrag(w, vorschau: false));
-        await library.sichereNeuesFoto(
-          jpeg,
-          collageDateiname(assets.last.fileCreatedAt),
-        );
-      };
-    }
-    final gespeichert = await Navigator.of(context, rootNavigator: true)
-        .push<bool>(
-          MaterialPageRoute(
-            builder: (_) => Collageseite(
-              ids: [for (final a in assets) a.id],
-              zeichne: zeichne,
-              speichere: speichere,
-              miniatur: (id) => switch (nachId[id]?.thumbnailRelativePath) {
-                final String r => begrenztesBild(
-                  library.paths.absolute(r),
-                  kante: 160,
-                ),
-                null => null,
-              },
-            ),
-          ),
-        );
-    if (gespeichert ?? false) {
+    if (await oeffneCollageseite(context, library, assets)) {
       danach?.call();
       bote.showSnackBar(SnackBar(content: Text(t.collageGespeichert)));
     }
   };
+}
+
+/// Öffnet die Collage-Seite für [assets] und sagt, ob gespeichert wurde.
+///
+/// Verbunden zeichnet und speichert der Server, sonst rechnet der Rechner
+/// selbst und liest die Collage ein. [anfang] gibt die erste Wahl vor –
+/// die Jahrescollage „12 Monate“ (#687) beginnt mit den Monatsbesten, der
+/// Vorlage [jahrescollageVorlageId] und ihrem Jahr; sie steht dann am
+/// 31.12. ([jahrescollageZeit]) statt beim jüngsten Foto.
+Future<bool> oeffneCollageseite(
+  BuildContext context,
+  LibraryState library,
+  List<AssetData> assets, {
+  Collagewahl? anfang,
+}) async {
+  final nachId = {for (final a in assets) a.id: a};
+  final juengstes = assets
+      .map((a) => a.fileCreatedAt)
+      .reduce((a, b) => a.isAfter(b) ? a : b);
+  DateTime zeitVon(Collagewahl w) =>
+      w.jahr == null ? juengstes : jahrescollageZeit(w.jahr!);
+  final v = library.verbunden ? library.abgleich?.verbindung : null;
+  final Collagezeichner zeichne;
+  final Future<void> Function(Collagewahl) speichere;
+  if (v != null) {
+    zeichne = collageAmServer(v);
+    speichere = (w) => collageAmServerSpeichern(v, w);
+  } else {
+    // Quellbilder je Kante nur einmal wandeln – die Vorschau zeichnet
+    // bei jedem Regler neu.
+    final vorrat = <String, Uint8List>{};
+    Future<Collageauftrag> auftrag(
+      Collagewahl w, {
+      required bool vorschau,
+    }) async {
+      final teiler = vorschau ? 4 : 1;
+      final probe = Collageauftrag(
+        bilder: const [],
+        vorlage: collagevorlage(w.ids.length, w.vorlage, format: w.format),
+        breite: w.format.breite ~/ teiler,
+        hoehe: w.format.hoehe ~/ teiler,
+      );
+      final kante = probe.kante;
+      final bilder = <Uint8List>[];
+      for (final id in w.ids) {
+        final a = nachId[id]!;
+        final schluessel = '$id@$kante';
+        final b = vorrat[schluessel] ??=
+            await NativeImageConverter.convertToJpegBytes(
+              // Ein Feld kann grösser sein als ein Ansichtsbild (#333).
+              library.paths.absolute(
+                displayRelativePath(a, mitAnsichtsbild: false),
+              ),
+              maxDimension: kante,
+              quality: 0.92,
+            ) ??
+            (throw StateError(a.originalFileName));
+        bilder.add(b);
+      }
+      return Collageauftrag(
+        bilder: bilder,
+        vorlage: probe.vorlage,
+        breite: probe.breite,
+        hoehe: probe.hoehe,
+        abstand: w.abstand,
+        ecken: w.ecken,
+        hintergrund: w.hintergrund,
+        qualitaet: vorschau ? 80 : 92,
+        zeit: zeitVon(w),
+      );
+    }
+
+    zeichne = (w, {required vorschau}) async =>
+        zeichneCollage(await auftrag(w, vorschau: vorschau));
+    speichere = (w) async {
+      final jpeg = await zeichneCollage(await auftrag(w, vorschau: false));
+      await library.sichereNeuesFoto(jpeg, collageDateiname(zeitVon(w)));
+    };
+  }
+  if (!context.mounted) return false;
+  final gespeichert = await Navigator.of(context, rootNavigator: true)
+      .push<bool>(
+        MaterialPageRoute(
+          builder: (_) => Collageseite(
+            ids: [for (final a in assets) a.id],
+            anfang: anfang,
+            zeichne: zeichne,
+            speichere: speichere,
+            miniatur: (id) => switch (nachId[id]?.thumbnailRelativePath) {
+              final String r => begrenztesBild(
+                library.paths.absolute(r),
+                kante: 160,
+              ),
+              null => null,
+            },
+          ),
+        ),
+      );
+  return gespeichert ?? false;
 }
 
 /// Lässt aus einer Auswahl einen Variantenstapel entstehen. Bereits
