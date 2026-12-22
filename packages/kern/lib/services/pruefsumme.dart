@@ -20,12 +20,22 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
+import 'package:meta/meta.dart' show visibleForTesting;
 
 import '../berechne.dart';
 
+/// Nur für Prüfstände: erfährt jedes ganze Lesen einer Datei durch
+/// [pruefsummeDerDatei] und [kopiereMitPruefsumme] (#677). Gerufen im
+/// Isolat, das fragt – gelesen wird in einem eigenen, das diese Variable
+/// nicht sieht.
+@visibleForTesting
+void Function(String pfad)? beiGanzemLesen;
+
 /// SHA-256 der Datei [pfad] als Hex, gerechnet in einem eigenen Isolat.
-Future<String> pruefsummeDerDatei(String pfad) =>
-    berechne(pruefsummeHier, pfad);
+Future<String> pruefsummeDerDatei(String pfad) {
+  beiGanzemLesen?.call(pfad);
+  return berechne(pruefsummeHier, pfad);
+}
 
 /// SHA-256 der Datei [pfad] als Hex, gerechnet **in diesem** Isolat – nur
 /// für Code, der selbst schon abseits der Oberfläche läuft.
@@ -76,7 +86,10 @@ Future<String> kopiereMitPruefsumme(
   String quelle,
   String ziel, {
   bool festschreiben = false,
-}) => berechne(_kopierenUndHashen, (quelle, ziel, festschreiben));
+}) {
+  beiGanzemLesen?.call(quelle);
+  return berechne(_kopierenUndHashen, (quelle, ziel, festschreiben));
+}
 
 const _block = 1 << 20;
 

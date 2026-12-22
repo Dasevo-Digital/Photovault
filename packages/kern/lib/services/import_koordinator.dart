@@ -63,6 +63,7 @@ class ImportKoordinator {
           grund: result.outcome == ImportOutcome.failed
               ? result.grund ?? result.error
               : null,
+          pruefsumme: result.pruefsumme,
         );
       }
     } finally {

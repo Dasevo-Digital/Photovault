@@ -1639,7 +1639,7 @@ class LibraryState extends ChangeNotifier {
     yield ImportProgress(0, filePaths.length);
     for (final filePath in filePaths) {
       final datei = File(filePath);
-      String? ausgang, aufnahme;
+      String? ausgang, aufnahme, summe;
       Object? grund;
       try {
         final eintrag = nachPfad?[filePath];
@@ -1658,9 +1658,9 @@ class LibraryState extends ChangeNotifier {
         // erst der verwarf sie als Dublette; der überwachte Ordner schickte
         // so nach jedem Start alles noch einmal.
         // In einem eigenen Isolat (#536): Ein Video mit 2 GB hielt die
-        // Oberfläche sonst zehn Sekunden an.
-        final summe =
-            pruefsummen?[filePath] ?? await pruefsummeDerDatei(filePath);
+        // Oberfläche sonst zehn Sekunden an. Auch mit Plan, wo der sie
+        // nicht gerechnet hat (#677): Der Server will sie vor den Bytes.
+        summe = pruefsummen?[filePath] ?? await pruefsummeDerDatei(filePath);
         if (plan == null && await db.checksumExists(summe)) {
           ausgang = 'duplicateSkipped';
         } else {
@@ -1712,6 +1712,7 @@ class LibraryState extends ChangeNotifier {
         gescheitert: ausgang == null || ausgang == 'failed',
         kammer: ausgang == 'kammer',
         grund: grund,
+        pruefsumme: summe,
       );
     }
     if (plan?.kammer ?? false) unawaited(fotokammer?.liste().then((_) {}));

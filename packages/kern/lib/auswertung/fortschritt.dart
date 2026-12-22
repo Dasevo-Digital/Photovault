@@ -54,6 +54,11 @@ class ImportProgress {
   /// ist; gesetzt wird sie am letzten `yield`.
   final int? getan;
 
+  /// Die Prüfsumme der Datei, wo erst der Import sie kennt (#677): Der
+  /// Importplan rechnet sie nur noch, wo es eine Dublette geben kann, und
+  /// die Quittung trägt sie dann hierüber nach.
+  final String? pruefsumme;
+
   ImportProgress(
     this.done,
     this.total, {
@@ -65,5 +70,6 @@ class ImportProgress {
     this.kammer = false,
     this.grund,
     this.getan,
+    this.pruefsumme,
   });
 }

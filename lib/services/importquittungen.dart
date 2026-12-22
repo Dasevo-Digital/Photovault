@@ -214,7 +214,14 @@ class Importquittungen {
               ImportErgebnis.importiert,
             _ => ImportErgebnis.offen,
           };
-          await zeile({'n': n, 'ergebnis': ergebnis.name});
+          await zeile({
+            'n': n,
+            'ergebnis': ergebnis.name,
+            // Der Plan rechnet die Prüfsumme nur noch, wo es eine Dublette
+            // geben kann (#677); sonst kennt sie erst der Import.
+            if (vorher[n].pruefsumme == null && stand.pruefsumme != null)
+              'sha256': stand.pruefsumme,
+          });
         }
         yield stand;
       }
@@ -291,7 +298,7 @@ class Importquittungen {
       final a = dateien[n];
       dateien[n] = Quittungsdatei(
         a.name,
-        a.pruefsumme,
+        ereignis['sha256'] as String? ?? a.pruefsumme,
         ImportErgebnis.values.byName(ereignis['ergebnis'] as String),
       );
     }

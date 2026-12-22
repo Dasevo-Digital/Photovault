@@ -77,8 +77,10 @@ class Umzugsquelle {
   void verbindeDubletten(ImportPlan plan) {
     final gruppen = <String, List<String>>{};
     for (final e in plan.eintraege) {
-      if (e.angaben case final a?) {
-        gruppen.putIfAbsent(a.pruefsumme, () => []).add(e.pfad);
+      // Ohne Prüfsumme (#677) hat die Datei eine Grösse, die sonst keine
+      // in der Auswahl hat – also auch keine Kopie.
+      if (e.angaben?.pruefsumme case final summe?) {
+        gruppen.putIfAbsent(summe, () => []).add(e.pfad);
       }
     }
     for (final pfade in gruppen.values.where((p) => p.length > 1)) {

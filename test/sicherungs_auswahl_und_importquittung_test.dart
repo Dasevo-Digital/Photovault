@@ -251,6 +251,7 @@ void main() {
     String name,
     List<int> inhalt, [
     ImportPlanArt art = ImportPlanArt.neu,
+    bool mitSumme = true,
   ]) {
     final pfad = p.join(temp.path, 'dcim', name);
     return ImportPlanEintrag(
@@ -258,7 +259,7 @@ void main() {
       art: art,
       angaben: ImportDateiangaben(
         pfad: pfad,
-        pruefsumme: hash(inhalt),
+        pruefsumme: mitSumme ? hash(inhalt) : null,
         bytes: inhalt.length,
         datum: DateTime(2024),
         datumGeschaetzt: false,
@@ -353,6 +354,38 @@ void main() {
       expect(beleg.dateien.single.ergebnis, ImportErgebnis.duplikat);
     },
   );
+
+  // Der Plan rechnet die Prüfsumme nur noch, wo es eine Dublette geben kann
+  // (#677). Sonst kennt sie erst der Import, und die Quittung braucht sie
+  // für die Kopienprüfung trotzdem.
+  test('Quittung trägt Prüfsummen nach, die erst der Import kennt', () async {
+    final a = eintrag('neu.jpg', [1], ImportPlanArt.neu, false);
+    final b = eintrag('gescheitert.jpg', [2], ImportPlanArt.neu, false);
+    final ablage = Importquittungen(bibliothek);
+    await ablage
+        .protokolliere(
+          plan([a, b]),
+          Stream.fromIterable([
+            ImportProgress(
+              1,
+              2,
+              pfad: a.pfad,
+              assetId: 'a',
+              pruefsumme: hash([1]),
+            ),
+            ImportProgress(2, 2, pfad: b.pfad, gescheitert: true),
+          ]),
+        )
+        .drain<void>();
+    final beleg = await Importquittungen(
+      bibliothek,
+    ).lies((await ablage.liste()).single.id);
+    expect(beleg.dateien.first.pruefsumme, hash([1]));
+    expect(beleg.dateien.last.pruefsumme, isNull);
+    expect(beleg.pruefsummen, {
+      hash([1]),
+    });
+  });
 
   test('Quittung weist bei Abbruch offene Dateien aus', () async {
     final a = eintrag('a.jpg', [1]);

@@ -4,8 +4,11 @@ import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kern/db/database.dart';
+import 'package:crypto/crypto.dart';
+import 'package:kern/services/import_koordinator.dart';
 import 'package:kern/services/import_plan.dart';
 import 'package:kern/services/import_service.dart';
+import 'package:kern/services/pruefsumme.dart' show beiGanzemLesen;
 import 'package:kern/services/regelpruefung.dart';
 import 'package:kern/services/storage_paths.dart';
 import 'package:path/path.dart' as p;
@@ -129,25 +132,105 @@ void main() {
     },
   );
 
+  // Mit und ohne Prüfsumme im Plan (#677): Ohne sie schützen Grösse und
+  // Änderungszeit, wie beim Hochladen zum Server.
+  for (final mitSumme in [false, true]) {
+    test(
+      'bestätigter Plan lehnt nachträglich veränderte Dateien ohne Importreste ab'
+      '${mitSumme ? ' (Prüfsumme im Plan)' : ''}',
+      () async {
+        if (mitSumme) {
+          // Eine Aufnahme gleicher Grösse: Dann rechnet der Plan die Summe.
+          await importe.importFile(await foto('gleich.jpg', [1, 1]));
+        }
+        final quelle = await foto('a.jpg', [3, 6]);
+        final plan = await dienst.erstelle([quelle]);
+        expect(plan.pruefsummen[quelle], mitSumme ? isNotNull : isNull);
+        final vorher = await db.select(db.assets).get();
+        File(quelle).writeAsBytesSync([9, 9]);
+        final r = await importe.importFile(
+          quelle,
+          erwartetePruefsumme: plan.pruefsummen[quelle],
+          erwarteteAngaben: plan.eintraege.single.angaben,
+        );
+        expect(r.outcome, ImportOutcome.failed);
+        expect(
+          (r.grund as FormatException?)?.message,
+          'pv_import_quelle_geaendert',
+        );
+        expect(await db.select(db.assets).get(), vorher);
+        expect(
+          await pfade.originalsDir
+              .list(recursive: true)
+              .where((f) => f is File)
+              .length,
+          vorher.length,
+        );
+      },
+    );
+  }
+
+  // Die Prüfung las jede Datei ganz, um ihre Prüfsumme zu rechnen, und der
+  // Import las sie beim Kopieren ein zweites Mal (#677). Gebraucht wird die
+  // Summe vorab nur, wo es eine Dublette geben kann: bei gleicher Grösse.
+  test('Prüfung und Import lesen eine neue Datei nur einmal ganz', () async {
+    final alt = await foto('alt.jpg', [1, 2]);
+    await importe.importFile(alt);
+    final gelesen = <String, int>{};
+    beiGanzemLesen = (pfad) => gelesen[pfad] = (gelesen[pfad] ?? 0) + 1;
+    addTearDown(() => beiGanzemLesen = null);
+
+    final neu = await foto('neu.jpg', [3, 4, 5]);
+    final gleichGross = await foto('gleich.jpg', [6, 7]);
+    final kopie1 = await foto('k1.jpg', [8, 8, 8, 8]);
+    final kopie2 = await foto('k2.jpg', [8, 8, 8, 8]);
+    final plan = await dienst.erstelle([alt, neu, gleichGross, kopie1, kopie2]);
+    expect(plan.eintraege.map((e) => e.art), [
+      ImportPlanArt.vorhanden,
+      ImportPlanArt.neu,
+      ImportPlanArt.neu,
+      ImportPlanArt.neu,
+      ImportPlanArt.doppelt,
+    ]);
+    expect(gelesen, {alt: 1, gleichGross: 1, kopie1: 1, kopie2: 1});
+    expect(plan.pruefsummen[neu], isNull);
+
+    final stand = await ImportKoordinator(
+      db: db,
+      importe: importe,
+      nachbearbeiten: (_, {bool regelnAnwenden = true}) async {},
+      starteAnalyse: () async {},
+    ).importiere([neu, gleichGross, kopie1], plan: plan).toList();
+    expect(gelesen[neu], 1, reason: 'bisher zweimal: Prüfung und Kopie');
+    expect(gelesen[gleichGross], 2);
+    expect(gelesen[kopie1], 2);
+
+    // Die Prüfsumme kennt dann erst der Import – er reicht sie weiter, für
+    // die Quittung.
+    final summe = sha256.convert([3, 4, 5]).toString();
+    final zuNeu = stand.singleWhere((s) => s.pfad == neu);
+    expect(zuNeu.assetId, isNotNull);
+    expect(zuNeu.pruefsumme, summe);
+    expect((await db.assetById(zuNeu.assetId!))!.checksum, summe);
+    expect(
+      (await db.select(db.assets).get()).map((a) => a.originalFileName),
+      unorderedEquals(['alt.jpg', 'neu.jpg', 'gleich.jpg', 'k1.jpg']),
+    );
+  });
+
+  // Eine Aufnahme ohne bekannte Grösse (0, aus der Zeit vor dem Feld)
+  // kann jede sein: Dann rechnet der Plan wie bisher jede Summe.
   test(
-    'bestätigter Plan lehnt nachträglich veränderte Dateien ohne Importreste ab',
+    'ohne bekannte Grösse in der Bibliothek rechnet der Plan alle Summen',
     () async {
-      final quelle = await foto('a.jpg', [3, 6]);
-      final plan = await dienst.erstelle([quelle]);
-      File(quelle).writeAsBytesSync([9, 9]);
-      final r = await importe.importFile(
-        quelle,
-        erwartetePruefsumme: plan.pruefsummen[quelle],
+      final alt = await foto('alt.jpg', [1, 2]);
+      final r = await importe.importFile(alt);
+      await (db.update(db.assets)..where((t) => t.id.equals(r.assetId!))).write(
+        const AssetsCompanion(fileSizeBytes: Value(0)),
       );
-      expect(r.outcome, ImportOutcome.failed);
-      expect(await db.select(db.assets).get(), isEmpty);
-      expect(
-        await pfade.originalsDir
-            .list(recursive: true)
-            .where((f) => f is File)
-            .toList(),
-        isEmpty,
-      );
+      final neu = await foto('neu.jpg', [3, 4, 5]);
+      final plan = await dienst.erstelle([neu]);
+      expect(plan.pruefsummen[neu], sha256.convert([3, 4, 5]).toString());
     },
   );
 

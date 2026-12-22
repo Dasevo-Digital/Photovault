@@ -184,6 +184,12 @@ class ImportResult {
   final Object? grund;
   final String? assetId;
 
+  /// Die Prüfsumme der Datei, wo der Import sie kennt – beim Import und
+  /// bei einer Dublette gleicher Bytes. Der Importplan rechnet sie nur
+  /// noch, wo es eine Dublette geben kann (#677); die Quittung bekommt sie
+  /// hierüber nachgereicht.
+  final String? pruefsumme;
+
   /// Ob derselbe Import später gelingen kann (#316), siehe
   /// [importFehlerVoruebergehend].
   final bool voruebergehend;
@@ -193,6 +199,7 @@ class ImportResult {
     this.error,
     this.grund,
     this.assetId,
+    this.pruefsumme,
     this.voruebergehend = false,
   });
 }
@@ -269,7 +276,12 @@ class ImportDateiangaben {
     this.modell,
   });
   final DateTime? geaendert;
-  final String pfad, pruefsumme;
+  final String pfad;
+
+  /// `null`, wo die Prüfung sie nicht gerechnet hat (#677, siehe
+  /// [ImportService.untersucheDatei]): Dann entsteht sie beim Kopieren,
+  /// und die Datei wird nur einmal ganz gelesen.
+  final String? pruefsumme;
   final int bytes;
   final DateTime datum;
   final bool datumGeschaetzt, istBild;
@@ -425,7 +437,11 @@ class ImportService {
         }
         pruefsumme = checksum;
         if (await _db.checksumExists(checksum)) {
-          return ImportResult(filePath, ImportOutcome.duplicateSkipped);
+          return ImportResult(
+            filePath,
+            ImportOutcome.duplicateSkipped,
+            pruefsumme: checksum,
+          );
         }
       }
 
@@ -473,7 +489,11 @@ class ImportService {
         if (await kopiere(zwischen)) {
           await _raeumeImportresteAuf(assetId, zwischen);
           unvollstaendigeAssetId = null;
-          return ImportResult(filePath, ImportOutcome.duplicateSkipped);
+          return ImportResult(
+            filePath,
+            ImportOutcome.duplicateSkipped,
+            pruefsumme: pruefsumme,
+          );
         }
       }
       final vorab = erwarteteAngaben == null
@@ -517,7 +537,11 @@ class ImportService {
         if (await kopiere(targetFile)) {
           await _raeumeImportresteAuf(assetId, targetFile);
           unvollstaendigeAssetId = null;
-          return ImportResult(filePath, ImportOutcome.duplicateSkipped);
+          return ImportResult(
+            filePath,
+            ImportOutcome.duplicateSkipped,
+            pruefsumme: pruefsumme,
+          );
         }
       } else if (await pruefsummeDerDatei(targetFile.path) != checksum) {
         throw const FormatException('pv_import_quelle_geaendert');
@@ -633,7 +657,12 @@ class ImportService {
       });
       datenbankEintragGespeichert = true;
 
-      return ImportResult(filePath, ImportOutcome.imported, assetId: assetId);
+      return ImportResult(
+        filePath,
+        ImportOutcome.imported,
+        assetId: assetId,
+        pruefsumme: summe,
+      );
     } catch (e) {
       // Scheitert der Import vor der Datenbankzeile, darf keine vorbereitete
       // Datei in der Bibliothek zurückbleiben.
@@ -651,7 +680,11 @@ class ImportService {
       if (bekannt != null &&
           !datenbankEintragGespeichert &&
           await _db.checksumExists(bekannt)) {
-        return ImportResult(filePath, ImportOutcome.duplicateSkipped);
+        return ImportResult(
+          filePath,
+          ImportOutcome.duplicateSkipped,
+          pruefsumme: bekannt,
+        );
       }
       return ImportResult(
         filePath,
@@ -736,9 +769,16 @@ class ImportService {
   /// ganz. So plant der Server aus Auszügen, die der Browser schickt
   /// (#528): Die Summe hat der Browser über die ganze Datei gerechnet,
   /// hier liegt nur eine Datei mit Lücken.
+  ///
+  /// [pruefsummeNoetig]: gefragt mit der Grösse der Datei, ob die Prüfsumme
+  /// hier schon gebraucht wird; ohne Angabe immer. Sagt es nein, liest die
+  /// Prüfung nur den Kopf, und [ImportDateiangaben.pruefsumme] bleibt
+  /// `null` – der Importplan (#677) braucht sie nur, wo es eine Dublette
+  /// geben kann.
   Future<ImportDateiangaben> untersucheDatei(
     String filePath, {
     String? pruefsumme,
+    bool Function(int bytes)? pruefsummeNoetig,
   }) async {
     if (!isSupported(filePath)) throw const FormatException('pv_import_format');
     final datei = File(filePath);
@@ -750,7 +790,11 @@ class ImportService {
     final istBild =
         _imageExtensions.contains(ext) ||
         await inhaltskennung(datei, null) != null;
-    final checksum = pruefsumme ?? await pruefsummeDerDatei(filePath);
+    final checksum =
+        pruefsumme ??
+        (pruefsummeNoetig?.call(vor.size) ?? true
+            ? await pruefsummeDerDatei(filePath)
+            : null);
     final a = await _leseImportAngaben(datei, ext, istBild);
     final nach = await datei.stat();
     if (vor.size != nach.size ||

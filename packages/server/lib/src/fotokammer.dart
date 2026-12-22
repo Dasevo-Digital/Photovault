@@ -171,11 +171,13 @@ class Fotokammer {
     } on Object catch (e) {
       return {'ausgang': 'failed', 'fehler': '$e'};
     }
-    if (await b.kennungFuer(a.pruefsumme) case final schon?) {
+    // Ohne `pruefsummeNoetig` rechnet die Untersuchung sie immer.
+    final summe = a.pruefsumme!;
+    if (await b.kennungFuer(summe) case final schon?) {
       return {'ausgang': 'duplicateSkipped', 'aufnahme': schon};
     }
     for (final e in await _alleAngaben()) {
-      if (e['sha256'] == a.pruefsumme) {
+      if (e['sha256'] == summe) {
         return {'ausgang': 'duplicateSkipped', 'kammer': e['id']};
       }
     }
@@ -203,7 +205,7 @@ class Fotokammer {
           'id': id,
           'name': p.basename(ziel.path),
           'groesse': a.bytes,
-          'sha256': a.pruefsumme,
+          'sha256': summe,
           'geaendert':
               (a.geaendert ?? await ziel.lastModified()).millisecondsSinceEpoch,
           'datum': a.datum.toUtc().toIso8601String(),

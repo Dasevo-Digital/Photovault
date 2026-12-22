@@ -161,7 +161,9 @@ class ImportPlan {
     for (final e in eintraege) e.pfad: e,
   };
 
-  Map<String, String> get pruefsummen => {
+  /// Je neuem Eintrag seine Prüfsumme – `null`, wo die Prüfung sie nicht
+  /// gerechnet hat (#677): Dann rechnet der Import sie beim Kopieren mit.
+  Map<String, String?> get pruefsummen => {
     for (final e in eintraege.where((e) => e.art == ImportPlanArt.neu))
       e.pfad: e.angaben!.pruefsumme,
   };
@@ -311,7 +313,12 @@ class ImportPlanDienst {
   }
 
   /// [pruefsummen]: je Pfad die schon bekannte SHA-256 (siehe
-  /// [ImportService.untersucheDatei]).
+  /// [ImportService.untersucheDatei]). Sonst rechnet der Plan sie nur, wo
+  /// es eine Dublette geben kann (#677).
+  ///
+  /// Eine Datei ohne Prüfsumme im Plan schützt der Import über Grösse und
+  /// Änderungszeit (siehe `pruefeQuelle` in [ImportService.importFile]) –
+  /// wie das Hochladen zum Server seit jeher.
   Future<ImportPlan> erstelle(
     List<String> dateien, {
     bool Function()? abgebrochen,
@@ -333,11 +340,34 @@ class ImportPlanDienst {
     for (final t in await db.select(db.automationRuleTags).get()) {
       regelTags.putIfAbsent(t.ruleId, () => []).add(t.tagId);
     }
-    final vorhandeneHashes = {
-      for (final r
-          in await db.customSelect('SELECT checksum FROM assets').get())
-        r.read<String>('checksum'),
-    };
+    final vorhandeneHashes = <String>{}, vorhandeneGroessen = <int>{};
+    for (final r
+        in await db
+            .customSelect('SELECT checksum, file_size_bytes FROM assets')
+            .get()) {
+      vorhandeneHashes.add(r.read<String>('checksum'));
+      vorhandeneGroessen.add(r.readNullable<int>('file_size_bytes') ?? 0);
+    }
+    // **Die Prüfsumme nur, wo es eine Dublette geben kann** (#677). Bis
+    // hierher las die Prüfung jede Datei ganz, und der Import las sie beim
+    // Kopieren ein zweites Mal: 1.000 RAW zu 30 MB von einer Speicherkarte
+    // mit 90 MB/s waren 5½ Minuten Prüfung vor 5½ Minuten Kopieren.
+    // Gleiche Bytes heisst gleiche Grösse: Kommt die Grösse weder in der
+    // Bibliothek noch ein zweites Mal in der Auswahl vor, ist die Datei neu,
+    // und ihre Prüfsumme rechnet das Kopieren mit (siehe
+    // `kopiereMitPruefsumme`). Eine Aufnahme ohne bekannte Grösse (0) kann
+    // jede sein – dann wie bisher immer, wie bei `groesseVorhanden`.
+    final jeGroesse = <int, int>{};
+    for (final pfad in dateien.toSet()) {
+      if (abgebrochen?.call() ?? false) throw const ImportPlanAbgebrochen();
+      if (!importe.isSupported(pfad)) continue;
+      final n = (await FileStat.stat(pfad)).size;
+      jeGroesse[n] = (jeGroesse[n] ?? 0) + 1;
+    }
+    bool pruefsummeNoetig(int bytes) =>
+        vorhandeneGroessen.contains(bytes) ||
+        vorhandeneGroessen.contains(0) ||
+        (jeGroesse[bytes] ?? 0) != 1;
     final gesehen = <String>{};
     final ergebnis = <ImportPlanEintrag>[];
     final beilagen = beilagenDerAuswahl(dateien, importe.isSupported);
@@ -357,10 +387,14 @@ class ImportPlanDienst {
           final a = await importe.untersucheDatei(
             pfad,
             pruefsumme: pruefsummen?[pfad],
+            pruefsummeNoetig: pruefsummeNoetig,
           );
-          final art = vorhandeneHashes.contains(a.pruefsumme)
+          final summe = a.pruefsumme;
+          final art = summe == null
+              ? ImportPlanArt.neu
+              : vorhandeneHashes.contains(summe)
               ? ImportPlanArt.vorhanden
-              : !gesehen.add(a.pruefsumme)
+              : !gesehen.add(summe)
               ? ImportPlanArt.doppelt
               : ImportPlanArt.neu;
           final zielAlben = <String>{},
