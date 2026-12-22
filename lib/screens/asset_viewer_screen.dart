@@ -274,6 +274,80 @@ class _AssetViewerScreenState extends State<AssetViewerScreen>
   Timer? _slideshowTimer;
   bool _slideshowActive = false;
 
+  // ---- Nachbarfoto vorladen (#676) ----
+
+  /// Hält das Bild des Fotos, zu dem man als Nächstes blättert.
+  final _vorlader = Bildvorlader();
+
+  /// Welches Foto [_vorlader] gerade hält oder lädt.
+  String? _vorgeladen;
+
+  /// In welche Richtung zuletzt geblättert wurde: 1 vorwärts, -1 zurück.
+  /// Wer sichtet, geht fast immer weiter in dieselbe Richtung – das Foto
+  /// auf der anderen Seite hat er gerade gesehen.
+  var _richtung = 1;
+
+  /// Das Vorladen beginnt erst, wenn man auf einem Foto stehen bleibt.
+  /// Wer die Pfeiltaste hält, überspringt Fotos; für jedes eines zu
+  /// dekodieren, nähme dem gezeigten die Rechenzeit.
+  Timer? _vorladeUhr;
+  static const _vorladeVerzoegerung = Duration(milliseconds: 150);
+
+  /// Zählt jeden neuen Plan; ein älterer, der noch auf seine Datei
+  /// wartet, lädt danach nichts mehr.
+  var _vorladeLauf = 0;
+
+  /// Lädt das Nachbarfoto in Blätterrichtung vor und verwirft ein
+  /// vorgeladenes, das nicht mehr der Nachbar ist.
+  ///
+  /// Es kommt, wo es die Seite selbst holen würde ([begrenztesBild] aus
+  /// [_vorladbar]) – nur so findet die Seite es im Bildspeicher.
+  void _planeVorladen() {
+    _vorladeUhr?.cancel();
+    final i = _currentIndex + _richtung;
+    final nachbar = _assets.isNotEmpty && i >= 0 && i < _assets.length
+        ? _assets[i]
+        : null;
+    if (nachbar != null && nachbar.id == _vorgeladen) return;
+    final lauf = ++_vorladeLauf;
+    final gezeigt = _assets.isEmpty ? null : _currentAsset.id;
+    _vorlader.loslassen(behalten: _vorgeladen == gezeigt);
+    _vorgeladen = null;
+    if (nachbar == null) return;
+    _vorladeUhr = Timer(_vorladeVerzoegerung, () async {
+      _vorgeladen = nachbar.id;
+      final datei = await _vorladbar(nachbar);
+      if (!mounted || lauf != _vorladeLauf || datei == null) return;
+      await _vorlader.lade(
+        begrenztesBild(datei),
+        konfiguration: createLocalImageConfiguration(context),
+      );
+    });
+  }
+
+  /// Die Datei, die die Seite von [a] zeigen würde – oder `null`, wo
+  /// Vorladen mehr kostet als es bringt: ein Video, eine 360°-Aufnahme
+  /// (eigene Anzeige), ein gesperrtes Foto (es würde dafür entschlüsselt)
+  /// und ein Original, das eine verbundene Bibliothek erst vom Server
+  /// holen müsste.
+  Future<File?> _vorladbar(AssetData a) async {
+    if (a.type != 'IMAGE' || a.isLocked || isEquirectangular360(a)) {
+      return null;
+    }
+    final pfade = widget.paths;
+    final relativ = displayRelativePath(a, mitAnsichtsbild: false);
+    try {
+      if (pfade.beschaffe != null &&
+          !pfade.istReferenziert(relativ) &&
+          !await pfade.absolute(relativ).exists()) {
+        return null;
+      }
+      return await pfade.bereit(relativ);
+    } catch (_) {
+      return null;
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -284,6 +358,7 @@ class _AssetViewerScreenState extends State<AssetViewerScreen>
     unawaited(_ermittleArbeitsstaende(_currentAsset));
     Zweitfenster.instanz.addListener(_zweitfensterGeaendert);
     _zweitfensterNachfuehren();
+    _planeVorladen();
   }
 
   // ---- Zweites Fenster (#511) ----
@@ -322,6 +397,8 @@ class _AssetViewerScreenState extends State<AssetViewerScreen>
     _zweitKnoten.dispose();
     _programme.removeListener(_programmeGeaendert);
     _slideshowTimer?.cancel();
+    _vorladeUhr?.cancel();
+    _vorlader.loslassen();
     // Der PageController haengt als ChangeNotifier an der PageView; ohne
     // dies blieb er bei jedem geoeffneten Vollbild zurueck.
     _controller.dispose();
@@ -558,6 +635,9 @@ class _AssetViewerScreenState extends State<AssetViewerScreen>
         setState(() => _currentIndex = newIndex);
         _controller.jumpToPage(newIndex);
       }
+      // Auf den Platz des gelöschten rückt der Nachbar – meist schon
+      // vorgeladen –, und dahinter steht ein neuer.
+      _planeVorladen();
     } finally {
       _loescht = false;
     }
@@ -581,6 +661,7 @@ class _AssetViewerScreenState extends State<AssetViewerScreen>
       _currentIndex = ziel;
     });
     _controller.jumpToPage(ziel);
+    _planeVorladen();
   }
 
   /// Nur im Sichtungs-Modus über das Tastenkürzel erreichbar (siehe
@@ -1894,7 +1975,11 @@ class _AssetViewerScreenState extends State<AssetViewerScreen>
                                   : null,
                               itemCount: _assets.length,
                               onPageChanged: (i) {
+                                if (i != _currentIndex) {
+                                  _richtung = i < _currentIndex ? -1 : 1;
+                                }
                                 setState(() => _currentIndex = i);
+                                _planeVorladen();
                                 _zweitfensterNachfuehren();
                                 unawaited(_pruefeGesichtsschaerfe());
                                 unawaited(_ermittleArbeitsstaende(_assets[i]));

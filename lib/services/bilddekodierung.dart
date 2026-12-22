@@ -383,3 +383,72 @@ Uint8List _kodiereJpeg(
     quality: a.qualitaet,
   ),
 );
+
+/// Hält höchstens ein vorgeladenes Bild im Bildspeicher (#676).
+///
+/// **Wozu.** Die Vollbildansicht baut eine Seite erst, wenn sie ins Bild
+/// rückt; erst dann begann das Dekodieren des Fotos. Bei 24 Megapixeln
+/// sind das einige hundert Millisekunden, in denen beim Weiterblättern
+/// nichts zu sehen ist – bei jedem Foto. Wer [lade] mit demselben
+/// Bildanbieter ruft, den die Seite benutzt ([begrenztesBild]), legt das
+/// Bild unter demselben Schlüssel ab, und die Seite findet es fertig vor.
+///
+/// **Warum nur eines.** Ein Foto mit 4096 Punkten Kante belegt bis zu
+/// 64 MB im Speicher, der 200 MB fasst ([bildspeicherEinrichten]). Eines
+/// in Blätterrichtung genügt, um beim Sichten nie zu warten; mehr
+/// verdrängten nur die Vorschaubilder der Zeitleiste.
+///
+/// **Warum verwerfen.** Wer weiterblättert oder umkehrt, braucht das
+/// vorgeladene nicht mehr. [loslassen] nimmt es dann aus dem Speicher:
+/// Halb geladen wird es gar nicht erst dekodiert, fertig macht es Platz.
+class Bildvorlader {
+  ImageStream? _strom;
+  ImageStreamListener? _horcher;
+  Object? _schluessel;
+  var _lauf = 0;
+
+  /// Beginnt, [anbieter] zu laden. Ein vorher vorgeladenes Bild wird
+  /// verworfen.
+  Future<void> lade(
+    ImageProvider anbieter, {
+    ImageConfiguration konfiguration = ImageConfiguration.empty,
+  }) async {
+    loslassen();
+    final lauf = _lauf;
+    final Object schluessel;
+    try {
+      schluessel = await anbieter.obtainKey(konfiguration);
+    } catch (_) {
+      return;
+    }
+    if (lauf != _lauf) return;
+    final strom = anbieter.resolve(konfiguration);
+    // Ein Fehler beim Vorladen ist keiner: Die Seite versucht es selbst
+    // noch einmal und zeigt dann, was fehlt.
+    final horcher = ImageStreamListener(
+      (bild, _) => bild.dispose(),
+      onError: (_, _) {},
+    );
+    strom.addListener(horcher);
+    _strom = strom;
+    _horcher = horcher;
+    _schluessel = schluessel;
+  }
+
+  /// Gibt das vorgeladene Bild frei. Mit [behalten] bleibt es im
+  /// Bildspeicher – es wird jetzt gezeigt –, sonst wird es verworfen.
+  void loslassen({bool behalten = false}) {
+    _lauf++;
+    final strom = _strom, horcher = _horcher, schluessel = _schluessel;
+    _strom = null;
+    _horcher = null;
+    _schluessel = null;
+    if (strom == null || horcher == null) return;
+    if (!behalten && schluessel != null) {
+      // Nicht die lebenden: Zeigt eine Seite das Bild gerade doch, bleibt
+      // es ihr; es geht dann mit ihr.
+      PaintingBinding.instance.imageCache.evict(schluessel, includeLive: false);
+    }
+    strom.removeListener(horcher);
+  }
+}
