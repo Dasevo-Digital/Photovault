@@ -16,6 +16,7 @@ import '../l10n/app_localizations.dart';
 import '../sitzung.dart';
 import 'betrachter.dart';
 import 'erinnerungen.dart';
+import 'jahresfilm.dart';
 import 'jahreshoehepunkte.dart';
 import 'personen.dart';
 import 'raster.dart';
@@ -528,6 +529,26 @@ class _JahresrueckblickState extends State<Jahresrueckblick>
               ),
               const SizedBox(height: 16),
               _Monatsbalken(jeMonat: z.jeMonat, sprache: sprache),
+              if (jahresfilmMoeglich(i))
+                Padding(
+                  padding: const EdgeInsets.only(top: 16),
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      FilledButton.tonalIcon(
+                        icon: const Icon(Icons.movie_outlined),
+                        label: Text(t.jrFilmErstellen),
+                        onPressed: () => erstelleJahresfilm(
+                          context,
+                          sitzung: widget.sitzung,
+                          jahr: _jahr,
+                          inhalt: i,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               if (hoehepunkteBelegt(i.hoehepunkte)) ...[
                 _Kopf(t.jrHoehepunkte),
                 Hoehepunktkarten(

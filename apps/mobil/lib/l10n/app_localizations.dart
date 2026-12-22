@@ -4183,6 +4183,30 @@ abstract class AppTexte {
   /// **'Längste Reise'**
   String get jrLaengsteReise;
 
+  /// Jahresrückblick (#685): Knopf für das Video mit Monatskapiteln und Schlusskarte.
+  ///
+  /// In de, this message translates to:
+  /// **'Jahresfilm erstellen'**
+  String get jrFilmErstellen;
+
+  /// Titel des Dialogs, der Seite mit dem fertigen Video und Name der Videodatei.
+  ///
+  /// In de, this message translates to:
+  /// **'Jahresfilm {jahr}'**
+  String jrFilmTitel(Object jahr);
+
+  /// Unter der Jahreszahl auf der Titelkarte des Jahresfilms.
+  ///
+  /// In de, this message translates to:
+  /// **'Ein Jahr in Bildern'**
+  String get jrFilmUntertitel;
+
+  /// No description provided for @jrFilmUmfang.
+  ///
+  /// In de, this message translates to:
+  /// **'Ein Kapitel je Monat mit den besten Fotos, am Ende die Zahlen des Jahres – {n, plural, =1{1 Foto} other{{n} Fotos}}, Länge {dauer} min.'**
+  String jrFilmUmfang(int n, String dauer);
+
   /// No description provided for @kalLeer.
   ///
   /// In de, this message translates to:

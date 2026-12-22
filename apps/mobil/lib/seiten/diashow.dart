@@ -4,7 +4,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:gelaende/diashow.dart' as video;
-import 'package:gelaende/flugvideo.dart' show Videoausgang;
+import 'package:gelaende/flugvideo.dart'
+    show Videoausgang, Videoergebnis, Videoschreiber;
 import 'package:kern/db/database.dart';
 import 'package:kern/db/rasterzeile.dart';
 import 'package:kern/services/asset_display_path.dart';
@@ -73,6 +74,109 @@ Future<int?> zeigeDiashow(
 @visibleForTesting
 Future<void> Function(bool an) diashowWachHalten = (an) =>
     WakelockPlus.toggle(enable: an);
+
+/// Schreibt ein Video aus [fotos] der Bibliothek und zeigt es danach zum
+/// Ansehen und Weitergeben (#623) – die Diashow als Video (#281) und der
+/// Jahresfilm (#685).
+///
+/// Die Fotos kommen wie in der Diashow selbst: ihre Ansicht
+/// ([displayRelativePath]), vom Server geholt, wo sie auf dem Telefon
+/// fehlt; was sich nicht holen lässt, steht als schwarzes Bild da. Aus den
+/// Dateien macht [bilder], was gemalt wird (Titel, Kapitel, Fotos). [titel]
+/// ist der Name der Datei und der Titel der Seite danach. Solange es
+/// entsteht, zeigt ein Dialog den Fortschritt und bleibt das Display an;
+/// danach darf es wieder dunkel werden.
+Future<void> schreibeFotovideo(
+  BuildContext context, {
+  required Sitzung sitzung,
+  required List<Rasterzeile> fotos,
+  required String titel,
+  required video.Diashowbilder Function(List<File> dateien) bilder,
+  Videoschreiber schreiber = const HandyVideoschreiber(),
+}) async {
+  final t = AppTexte.of(context);
+  final navigator = Navigator.of(context);
+  void wach(bool an) => unawaited(diashowWachHalten(an).catchError((_) {}));
+  wach(true);
+  final stand = ValueNotifier<double?>(null);
+  var abgebrochen = false;
+  unawaited(
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => AlertDialog(
+        title: Text(t.diashowVideoWirdErstellt),
+        content: ValueListenableBuilder(
+          valueListenable: stand,
+          builder: (_, wert, _) => LinearProgressIndicator(value: wert),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => abgebrochen = true,
+            child: Text(t.abbrechen),
+          ),
+        ],
+      ),
+    ),
+  );
+  Videoergebnis ergebnis;
+  File? ziel;
+  try {
+    // Die Ansichten holen, wo sie fehlen – wie die Diashow selbst.
+    final dateien = <File>[];
+    for (final z in fotos) {
+      final a = await sitzung.db.assetById(z.id);
+      final relativ = a == null
+          ? (z.thumbnailRelativePath ?? z.relativePath)
+          : displayRelativePath(a);
+      try {
+        dateien.add(await sitzung.paths.bereit(relativ));
+      } on Object {
+        // Steht als schwarzes Bild da, das Video geht weiter.
+        dateien.add(sitzung.paths.absolute(relativ));
+      }
+      if (abgebrochen) break;
+    }
+    final film = bilder(dateien);
+    final name = titel.replaceAll(RegExp(r'[\\/:*?"<>|]+'), '-');
+    // In einen eigenen Ordner, den die App wieder wegräumt (#640).
+    ziel = await zielFuerErstelltesVideo('$name.mp4');
+    try {
+      ergebnis = abgebrochen
+          ? (ausgang: Videoausgang.abgebrochen, meldung: null)
+          : await schreiber.schreibe(
+              ziel: ziel,
+              breite: film.breite,
+              hoehe: film.hoehe,
+              dauer: film.dauer,
+              vorBild: film.vorBild,
+              maleBild: film.maleBild,
+              fortschritt: (a) => stand.value = a,
+              abbruch: () => abgebrochen,
+            );
+    } finally {
+      film.freigeben();
+    }
+  } on Object catch (x) {
+    ergebnis = (ausgang: Videoausgang.fehler, meldung: '$x');
+  } finally {
+    navigator.pop();
+    stand.dispose();
+    wach(false);
+  }
+  if (!context.mounted) return;
+  switch (ergebnis.ausgang) {
+    case Videoausgang.fertig:
+      await zeigeErstelltesVideo(navigator, datei: ziel!, titel: titel);
+    case Videoausgang.abgebrochen:
+      break;
+    case Videoausgang.keinWerkzeug:
+    case Videoausgang.fehler:
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(t.diashowVideoFehler(ergebnis.meldung ?? ''))),
+      );
+  }
+}
 
 class Diashow extends StatefulWidget {
   const Diashow({
@@ -191,10 +295,8 @@ class _DiashowState extends State<Diashow> {
   /// Browser: Titelkarte, dann die Fotos mit Zoom und Überblendung, Full HD,
   /// höchstens 40 Fotos. Gemalt wird mit denselben Formeln
   /// ([video.Diashowbilder], im Paket `gelaende`), geschrieben über
-  /// AVFoundation wie beim Flugvideo. Fertig heisst: ansehen und von dort
-  /// weitergeben – in die Fotos sichern, in eine Nachricht (#623).
+  /// AVFoundation wie beim Flugvideo ([schreibeFotovideo]).
   Future<void> _alsVideo() async {
-    final t = AppTexte.of(context);
     if (_laeuft) _pause();
     final fotos = widget.fotos.take(video.diashowHoechstensBilder).toList();
     final angaben = await showDialog<({String titel, String? untertitel})>(
@@ -203,96 +305,19 @@ class _DiashowState extends State<Diashow> {
           _Videoangaben(anzahl: fotos.length, gesamt: widget.fotos.length),
     );
     if (angaben == null || !mounted) return;
-    // Während das Video entsteht, bleibt das Display an.
-    _wachHalten(true);
-    final stand = ValueNotifier<double?>(null);
-    var abgebrochen = false;
-    final navigator = Navigator.of(context);
-    unawaited(
-      showDialog<void>(
-        context: context,
-        barrierDismissible: false,
-        builder: (_) => AlertDialog(
-          title: Text(t.diashowVideoWirdErstellt),
-          content: ValueListenableBuilder(
-            valueListenable: stand,
-            builder: (_, wert, _) => LinearProgressIndicator(value: wert),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => abgebrochen = true,
-              child: Text(t.abbrechen),
-            ),
-          ],
-        ),
-      ),
-    );
-    ({Videoausgang ausgang, String? meldung}) ergebnis;
-    File? ziel;
-    try {
-      // Die Ansichten holen, wo sie fehlen – wie die Diashow selbst.
-      final dateien = <File>[];
-      for (final z in fotos) {
-        final a = await widget.sitzung.db.assetById(z.id);
-        final relativ = a == null
-            ? (z.thumbnailRelativePath ?? z.relativePath)
-            : displayRelativePath(a);
-        try {
-          dateien.add(await widget.sitzung.paths.bereit(relativ));
-        } on Object {
-          // Steht als schwarzes Bild da, das Video geht weiter.
-          dateien.add(widget.sitzung.paths.absolute(relativ));
-        }
-        if (abgebrochen) break;
-      }
-      final bilder = video.Diashowbilder(
+    await schreibeFotovideo(
+      context,
+      sitzung: widget.sitzung,
+      fotos: fotos,
+      titel: angaben.titel,
+      bilder: (dateien) => video.Diashowbilder(
         dateien: dateien,
         titel: angaben.titel,
         untertitel: angaben.untertitel,
         schrift: zierschrift,
-      );
-      final name = angaben.titel.replaceAll(RegExp(r'[\\/:*?"<>|]+'), '-');
-      // In einen eigenen Ordner, den die App wieder wegräumt (#640).
-      ziel = await zielFuerErstelltesVideo('$name.mp4');
-      try {
-        ergebnis = abgebrochen
-            ? (ausgang: Videoausgang.abgebrochen, meldung: null)
-            : await const HandyVideoschreiber().schreibe(
-                ziel: ziel,
-                breite: video.diashowBreite,
-                hoehe: video.diashowHoehe,
-                dauer: bilder.dauer,
-                vorBild: bilder.vorBild,
-                maleBild: bilder.maleBild,
-                fortschritt: (a) => stand.value = a,
-                abbruch: () => abgebrochen,
-              );
-      } finally {
-        bilder.freigeben();
-      }
-    } on Object catch (x) {
-      ergebnis = (ausgang: Videoausgang.fehler, meldung: '$x');
-    } finally {
-      navigator.pop();
-      stand.dispose();
-      if (mounted) _wachHalten(_laeuft);
-    }
-    if (!mounted) return;
-    switch (ergebnis.ausgang) {
-      case Videoausgang.fertig:
-        await zeigeErstelltesVideo(
-          navigator,
-          datei: ziel!,
-          titel: angaben.titel,
-        );
-      case Videoausgang.abgebrochen:
-        break;
-      case Videoausgang.keinWerkzeug:
-      case Videoausgang.fehler:
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(t.diashowVideoFehler(ergebnis.meldung ?? ''))),
-        );
-    }
+      ),
+    );
+    if (mounted) _wachHalten(_laeuft);
   }
 
   @override

@@ -2753,6 +2753,28 @@ class AppTexteEn extends AppTexte {
   String get jrLaengsteReise => 'Longest trip';
 
   @override
+  String get jrFilmErstellen => 'Create year in film';
+
+  @override
+  String jrFilmTitel(Object jahr) {
+    return 'Year in film $jahr';
+  }
+
+  @override
+  String get jrFilmUntertitel => 'A year in pictures';
+
+  @override
+  String jrFilmUmfang(int n, String dauer) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n photos',
+      one: '1 photo',
+    );
+    return 'One chapter per month with the best photos, ending with the year in numbers – $_temp0, length $dauer min.';
+  }
+
+  @override
   String get kalLeer => 'No photos or videos yet.';
 
   @override
