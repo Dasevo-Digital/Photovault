@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
 import 'package:flutter/foundation.dart' show compute;
+import 'package:uuid/uuid.dart';
 import 'package:image/image.dart' as img;
 
 import 'package:kern/db/database.dart';
@@ -263,6 +264,31 @@ class OrtNichtEntfernbar implements Exception {
 /// teilen. Bewusst von [BackupService] getrennt: ein Backup sichert die
 /// GESAMTE Bibliothek (inkl. Metadaten-Export, Delta-Abgleich), ein Export
 /// legt gezielt einzelne Original-Dateien an einem frei gewählten Ort ab.
+/// Ein Export, den der Nutzer abgebrochen hat, ehe diese Aufnahme fertig
+/// war (#659). Von ihr bleibt am Zielort nichts liegen.
+class ExportAbgebrochen implements Exception {
+  const ExportAbgebrochen();
+
+  @override
+  String toString() => 'ExportAbgebrochen';
+}
+
+/// Die Namen, die ein Export-Lauf im Zielordner schon vergeben hat (#659).
+///
+/// Ob ein Name frei ist, prüft [ExportService.exportAsset] am Zielort; die
+/// Datei entsteht aber erst danach. Exportieren mehrere Aufnahmen
+/// nebeneinander, fänden zwei gleichnamige denselben freien Namen, und die
+/// zweite überschriebe die erste. Wer hier einträgt, hält den Namen fest,
+/// bis der Lauf endet. Gross und klein zählen gleich, wie unter macOS und
+/// Windows im Dateisystem.
+class Zielnamen {
+  final _vergeben = <String>{};
+
+  bool vergeben(String pfad) => _vergeben.contains(pfad.toLowerCase());
+
+  void vergib(String pfad) => _vergeben.add(pfad.toLowerCase());
+}
+
 class ExportService {
   const ExportService(this._paths, {this._library});
 
@@ -341,13 +367,21 @@ class ExportService {
   /// sieht (#542), „Original“ bleibt die unveränderte Datei.
   /// [nummer] ist die laufende Nummer innerhalb des Export-Laufs (ab 1) und
   /// wird nur gebraucht, wenn das Namensmuster `{nr}` enthält.
+  ///
+  /// Für einen Lauf mit mehreren Aufnahmen nebeneinander (#659, siehe
+  /// `Exportlauf`): [zielnamen] hält vergebene Namen fest, und sagt
+  /// [abgebrochen] ja, endet der Export mit [ExportAbgebrochen], ohne am
+  /// Zielort etwas zu hinterlassen.
   Future<String> exportAsset(
     AssetData asset,
     String destinationDir, {
     Exportgroesse groesse = Exportgroesse.original,
     Exportvorgabe? vorgabe,
     int nummer = 1,
+    Zielnamen? zielnamen,
+    bool Function()? abgebrochen,
   }) async {
+    if (abgebrochen?.call() ?? false) throw const ExportAbgebrochen();
     final v = vorgabe ?? Exportvorgabe.ausGroesse(groesse);
     final sourceFile = await resolveSourceFile(asset);
     // **Privatzone (#542).** Liegt die Aufnahme in einer, geht der Ort
@@ -517,15 +551,41 @@ class ExportService {
       endung: endung,
     );
     final mitBeilage = v.xmpDaneben && !v.metadatenEntfernen;
+    // Das Rendern kann Sekunden dauern; wer inzwischen abgebrochen hat,
+    // bekommt diese Aufnahme nicht mehr.
+    if (abgebrochen?.call() ?? false) throw const ExportAbgebrochen();
     final targetPath = _uniqueDestinationPath(
       destinationDir,
       zielName,
       mitBeilage: mitBeilage,
+      zielnamen: zielnamen,
     );
-    if (gerendert != null) {
-      await File(targetPath).writeAsBytes(gerendert);
-    } else {
-      await (videofassung ?? sourceFile).copy(targetPath);
+    // **Erst unter einem Zwischennamen, dann umbenannt** (#659): Was unter
+    // dem Zielnamen liegt, ist ganz. Bis hierher entstand die Datei gleich
+    // dort, und ein Abbruch oder Absturz mitten im Schreiben hinterliess
+    // eine halbe, die aussah wie ein Ergebnis. Im selben Ordner, weil nur
+    // dort das Umbenennen nichts mehr kopiert.
+    final zwischen = File(
+      p.join(
+        destinationDir,
+        '.${p.basename(targetPath)}.pv-${const Uuid().v4()}.tmp',
+      ),
+    );
+    try {
+      if (gerendert != null) {
+        await zwischen.writeAsBytes(gerendert);
+      } else {
+        await (videofassung ?? sourceFile).copy(zwischen.path);
+      }
+      if (abgebrochen?.call() ?? false) throw const ExportAbgebrochen();
+      await zwischen.rename(targetPath);
+    } on Object {
+      try {
+        if (await zwischen.exists()) await zwischen.delete();
+      } on FileSystemException {
+        // Der ursprüngliche Fehler sagt mehr.
+      }
+      rethrow;
     }
 
     if (mitBeilage) {
@@ -570,14 +630,21 @@ class ExportService {
   /// das schon beim Import bzw. beim Backup-Restore auf den Basisnamen
   /// reduziert wird, aber ein Export-Ziel sollte auch bei einer künftigen
   /// Änderung dieser Invariante nie außerhalb von [dir] landen können.
+  ///
+  /// Mit [zielnamen] gilt auch ein Name als belegt, den ein anderer Export
+  /// desselben Laufs schon vergeben hat, und der gefundene wird dort
+  /// eingetragen (#659). Das geschieht ohne Unterbrechung zwischen Prüfen
+  /// und Eintragen – nebeneinander laufende Exporte teilen sich ein Isolat.
   String _uniqueDestinationPath(
     String dir,
     String fileName, {
     bool mitBeilage = false,
+    Zielnamen? zielnamen,
   }) {
+    bool frei(String pfad) =>
+        !File(pfad).existsSync() && !(zielnamen?.vergeben(pfad) ?? false);
     bool belegt(String pfad) =>
-        File(pfad).existsSync() ||
-        (mitBeilage && File(_paths.xmpSidecarPath(pfad)).existsSync());
+        !frei(pfad) || (mitBeilage && !frei(_paths.xmpSidecarPath(pfad)));
     final safeName = p.basename(fileName);
     var candidate = p.join(dir, safeName);
     final stem = p.basenameWithoutExtension(safeName);
@@ -587,6 +654,8 @@ class ExportService {
       candidate = p.join(dir, '$stem ($i)$ext');
       i++;
     }
+    zielnamen?.vergib(candidate);
+    if (mitBeilage) zielnamen?.vergib(_paths.xmpSidecarPath(candidate));
     return candidate;
   }
 }

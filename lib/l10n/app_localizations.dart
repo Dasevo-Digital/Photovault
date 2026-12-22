@@ -4193,6 +4193,18 @@ abstract class AppTexte {
   /// **'{erledigt} von {gesamt} Foto(s) exportiert nach {ziel}'**
   String auswExportFertig(int erledigt, int gesamt, String ziel);
 
+  /// No description provided for @auswExportWirdAbgebrochen.
+  ///
+  /// In de, this message translates to:
+  /// **'Wird abgebrochen … ({erledigt} / {gesamt})'**
+  String auswExportWirdAbgebrochen(int erledigt, int gesamt);
+
+  /// No description provided for @auswExportAbgebrochen.
+  ///
+  /// In de, this message translates to:
+  /// **'Export abgebrochen: {erledigt} von {gesamt} Foto(s) liegen vollständig in {ziel}'**
+  String auswExportAbgebrochen(int erledigt, int gesamt, String ziel);
+
   /// No description provided for @exportOriginal.
   ///
   /// In de, this message translates to:

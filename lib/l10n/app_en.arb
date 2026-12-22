@@ -819,6 +819,8 @@
   "auswZielordner": "Choose a destination folder for {anzahl} photo(s)",
   "auswExportiereLaeuft": "Exporting … ({erledigt} / {gesamt})",
   "auswExportFertig": "Exported {erledigt} of {gesamt} photo(s) to {ziel}",
+  "auswExportWirdAbgebrochen": "Cancelling … ({erledigt} / {gesamt})",
+  "auswExportAbgebrochen": "Export cancelled: {erledigt} of {gesamt} photo(s) are complete in {ziel}",
   "exportOriginal": "Original",
   "exportGross": "Large – 4096 px",
   "exportWeb": "Web – 2048 px",

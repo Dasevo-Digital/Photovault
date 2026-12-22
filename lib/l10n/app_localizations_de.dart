@@ -2551,6 +2551,16 @@ class AppTexteDe extends AppTexte {
   }
 
   @override
+  String auswExportWirdAbgebrochen(int erledigt, int gesamt) {
+    return 'Wird abgebrochen … ($erledigt / $gesamt)';
+  }
+
+  @override
+  String auswExportAbgebrochen(int erledigt, int gesamt, String ziel) {
+    return 'Export abgebrochen: $erledigt von $gesamt Foto(s) liegen vollständig in $ziel';
+  }
+
+  @override
   String get exportOriginal => 'Original';
 
   @override

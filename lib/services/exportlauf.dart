@@ -1,0 +1,181 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:math' as math;
+
+import 'package:kern/db/database.dart';
+import 'package:kern/services/raw_formats.dart';
+import 'package:path/path.dart' as p;
+
+import 'export_service.dart';
+
+/// Was ein [Exportlauf] geschafft hat.
+class Exportbilanz {
+  const Exportbilanz({
+    required this.exportiert,
+    required this.datenschutzAusgelassen,
+    required this.ohneWasserzeichen,
+    required this.privat,
+    required this.gescheitert,
+    required this.abgebrochen,
+  });
+
+  /// Was ganz im Zielordner liegt.
+  final int exportiert;
+
+  /// Ausgelassen, weil sich die Zusage nicht halten liess: ohne Angaben
+  /// ([DatenschutzNichtMoeglich]), mit Wasserzeichen
+  /// ([WasserzeichenNichtMoeglich]), ohne Ort ([OrtNichtEntfernbar]).
+  final int datenschutzAusgelassen, ohneWasserzeichen, privat;
+  final int gescheitert;
+
+  /// Ob der Nutzer abgebrochen hat. Was dann noch in Arbeit war, liegt
+  /// nicht im Zielordner, auch nicht halb.
+  final bool abgebrochen;
+}
+
+/// Viele Aufnahmen in einen Ordner exportieren – einige nebeneinander und
+/// abbrechbar (#659). Ein Helfer für die Auswahl und das Album.
+///
+/// **Warum nebeneinander.** Bis hierher ging es Foto für Foto. Gemessen
+/// beim Melden (#659): Mit Wasserzeichen oder Ausgabeprofil kostet ein
+/// Foto mit 24 Megapixeln 1,6 s; zwölf davon brauchten einzeln 8,0 s, zu
+/// viert 2,2 s. Wie viele es sind, hängt an den Kernen
+/// ([standardNebeneinander]); wo das Rendern viel Speicher braucht (RAW,
+/// sehr grosse Dateien), läuft davon höchstens die Hälfte gleichzeitig.
+/// Nur kopiert wird höchstens zu zweit: Dann bremst die Platte, nicht der
+/// Rechner.
+///
+/// **Warum abbrechbar.** Das Fenster dazu hatte keinen Knopf: Wer
+/// versehentlich ein paar tausend Fotos exportierte, konnte nur die App
+/// beenden – und fand danach womöglich eine halbe Datei im Zielordner.
+/// Nach [abbrechen] beginnt keine Aufnahme mehr, und was gerade in Arbeit
+/// ist, wird verworfen ([ExportAbgebrochen]). Was fertig ist, bleibt.
+class Exportlauf {
+  Exportlauf(this._exporter, this.ziel, {this.vorgabe, int? nebeneinander})
+    : nebeneinander = math.max(
+        1,
+        nebeneinander ??
+            (_rendert(vorgabe)
+                ? standardNebeneinander
+                : math.min(2, standardNebeneinander)),
+      );
+
+  /// Die Hälfte der Kerne, höchstens vier: Rendern, Farbumrechnung und
+  /// Wasserzeichen rechnen je Foto selbst auf mehreren.
+  static int get standardNebeneinander =>
+      math.min(4, math.max(1, Platform.numberOfProcessors ~/ 2));
+
+  /// Ab dieser Grösse braucht eine Aufnahme beim Rendern viel Speicher.
+  static const grossAb = 64 * 1024 * 1024;
+
+  final ExportService _exporter;
+  final String ziel;
+  final Exportvorgabe? vorgabe;
+  final int nebeneinander;
+  final _zielnamen = Zielnamen();
+  var _abgebrochen = false;
+
+  bool get abgebrochen => _abgebrochen;
+
+  void abbrechen() => _abgebrochen = true;
+
+  static bool _rendert(Exportvorgabe? v) =>
+      v != null && (v.nachJpeg || v.raw16 || v.metadatenEntfernen);
+
+  /// Ob [a] beim Rendern viel Speicher braucht: eine RAW-Datei voll
+  /// entwickelt, ein sehr grosses Bild.
+  bool _schwer(AssetData a) =>
+      _rendert(vorgabe) &&
+      (vorgabe!.raw16 ||
+          rawImageExtensions.contains(
+            p.extension(a.originalFileName).toLowerCase(),
+          ) ||
+          a.fileSizeBytes > grossAb);
+
+  /// Exportiert [assets] in [ziel]. [fortschritt] erfährt nach jeder
+  /// Aufnahme, wie viele erledigt sind – exportiert, ausgelassen oder
+  /// gescheitert.
+  Future<Exportbilanz> laufe(
+    List<AssetData> assets, {
+    void Function(int erledigt)? fortschritt,
+  }) async {
+    var naechste = 0, erledigt = 0;
+    var exportiert = 0, ausgelassen = 0, ohneZeichen = 0, privat = 0;
+    var gescheitert = 0;
+    // Wie viele schwere Aufnahmen gleichzeitig laufen dürfen, und wer auf
+    // einen Platz wartet.
+    var schwerFrei = math.max(1, nebeneinander ~/ 2);
+    final wartend = <Completer<void>>[];
+
+    Future<void> einzeln(AssetData asset, int nummer) async {
+      final schwer = _schwer(asset);
+      if (schwer) {
+        if (schwerFrei == 0) {
+          final platz = Completer<void>();
+          wartend.add(platz);
+          await platz.future;
+        } else {
+          schwerFrei--;
+        }
+      }
+      try {
+        // Die laufende Nummer zählt die Fotos des Laufs in ihrer
+        // Reihenfolge, nicht die erfolgreichen und nicht die zuerst
+        // fertigen.
+        await _exporter.exportAsset(
+          asset,
+          ziel,
+          vorgabe: vorgabe,
+          nummer: nummer,
+          zielnamen: _zielnamen,
+          abgebrochen: () => _abgebrochen,
+        );
+        exportiert++;
+      } on ExportAbgebrochen {
+        // Verworfen, nicht gescheitert.
+      } on DatenschutzNichtMoeglich {
+        // Kein Fehlschlag, sondern eine eingehaltene Zusage: Diese
+        // Aufnahme liesse sich nur ungesäubert ausliefern.
+        ausgelassen++;
+      } on WasserzeichenNichtMoeglich {
+        // Dieselbe Zusage für das Wasserzeichen (#497).
+        ohneZeichen++;
+      } on OrtNichtEntfernbar {
+        // Und für die Privatzone (#542).
+        privat++;
+      } catch (_) {
+        // Eine einzelne Datei überspringen, den Rest weiter exportieren.
+        gescheitert++;
+      } finally {
+        if (schwer) {
+          if (wartend.isNotEmpty) {
+            wartend.removeAt(0).complete();
+          } else {
+            schwerFrei++;
+          }
+        }
+      }
+      fortschritt?.call(++erledigt);
+    }
+
+    Future<void> arbeiter() async {
+      while (!_abgebrochen && naechste < assets.length) {
+        final i = naechste++;
+        await einzeln(assets[i], i + 1);
+      }
+    }
+
+    await Future.wait([
+      for (var i = 0; i < math.min(nebeneinander, assets.length); i++)
+        arbeiter(),
+    ]);
+    return Exportbilanz(
+      exportiert: exportiert,
+      datenschutzAusgelassen: ausgelassen,
+      ohneWasserzeichen: ohneZeichen,
+      privat: privat,
+      gescheitert: gescheitert,
+      abgebrochen: _abgebrochen,
+    );
+  }
+}

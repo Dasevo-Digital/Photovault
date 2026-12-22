@@ -11,8 +11,8 @@ import 'package:kern/services/storage_paths.dart';
 import 'package:kern/db/rasterzeile.dart';
 import 'package:kern/services/reihenfolge.dart';
 import 'package:kern/services/sortierung.dart';
-import '../services/export_service.dart';
 import '../state/library_state.dart';
+import '../widgets/exportlauf_dialog.dart';
 import '../widgets/fotobuch_export.dart';
 import '../theme/app_spacing.dart';
 import '../widgets/asset_thumbnail_tile.dart';
@@ -180,65 +180,12 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen>
     );
     if (destination == null || !context.mounted) return;
 
-    final exporter = ExportService(
-      widget.library.paths,
-      library: widget.library,
+    await exportiereMitFortschritt(
+      context,
+      widget.library,
+      assets,
+      destination,
     );
-    var done = 0;
-    void Function(void Function())? setDialogState;
-
-    showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setState) {
-          setDialogState = setState;
-          return AlertDialog(
-            content: Row(
-              children: [
-                const SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Text(
-                    AppTexte.of(
-                      context,
-                    ).auswExportiereLaeuft(done, assets.length),
-                  ),
-                ),
-              ],
-            ),
-          );
-        },
-      ),
-    );
-
-    var exported = 0;
-    var privat = 0;
-    for (final asset in assets) {
-      try {
-        await exporter.exportAsset(asset, destination);
-        exported++;
-      } on OrtNichtEntfernbar {
-        privat++;
-      } catch (_) {
-        // Einzelne fehlgeschlagene Datei überspringen, Rest weiter exportieren.
-      }
-      done++;
-      setDialogState?.call(() {});
-    }
-
-    if (context.mounted) {
-      // Das Fenster liegt auf dem Wurzel-Navigator (showDialog), nicht auf
-      // dem des Arbeitsbereichs (#406).
-      Navigator.of(context, rootNavigator: true).pop(); // Ladeanzeige
-      final t = AppTexte.of(context);
-      melde.erfolg(t.auswExportFertig(exported, assets.length, destination));
-      if (privat > 0) melde.warnung(t.privatzoneAusgelassen(privat));
-    }
   }
 
   /// Waehlt Aufnahmen aus der Bibliothek und legt sie ins Album.

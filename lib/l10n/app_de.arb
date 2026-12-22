@@ -1468,6 +1468,31 @@
       }
     }
   },
+  "auswExportWirdAbgebrochen": "Wird abgebrochen … ({erledigt} / {gesamt})",
+  "@auswExportWirdAbgebrochen": {
+    "placeholders": {
+      "erledigt": {
+        "type": "int"
+      },
+      "gesamt": {
+        "type": "int"
+      }
+    }
+  },
+  "auswExportAbgebrochen": "Export abgebrochen: {erledigt} von {gesamt} Foto(s) liegen vollständig in {ziel}",
+  "@auswExportAbgebrochen": {
+    "placeholders": {
+      "erledigt": {
+        "type": "int"
+      },
+      "gesamt": {
+        "type": "int"
+      },
+      "ziel": {
+        "type": "String"
+      }
+    }
+  },
   "exportOriginal": "Original",
   "exportGross": "Gross – 4096 px",
   "exportWeb": "Web – 2048 px",

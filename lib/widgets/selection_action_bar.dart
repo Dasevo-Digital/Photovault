@@ -28,6 +28,7 @@ import '../services/contact_sheet_service.dart';
 import '../services/secure_share_service.dart';
 import 'pin_dialogs.dart';
 import 'progress_dialog.dart';
+import 'exportlauf_dialog.dart';
 import '../state/library_state.dart';
 import '../theme/app_spacing.dart';
 import 'fotobuch_export.dart';
@@ -1718,91 +1719,11 @@ Future<void> runBatchExport(
   );
   if (destination == null || !context.mounted) return;
 
-  final exporter = ExportService(library.paths, library: library);
-  var done = 0;
-  void Function(void Function())? setDialogState;
-
-  showDialog<void>(
-    context: context,
-    barrierDismissible: false,
-    builder: (context) => StatefulBuilder(
-      builder: (context, setState) {
-        setDialogState = setState;
-        return AlertDialog(
-          content: Row(
-            children: [
-              const SizedBox(
-                width: 20,
-                height: 20,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Text(
-                  AppTexte.of(
-                    context,
-                  ).auswExportiereLaeuft(done, assets.length),
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    ),
+  await exportiereMitFortschritt(
+    context,
+    library,
+    assets,
+    destination,
+    vorgabe: vorgabe,
   );
-
-  var exported = 0;
-  var ausgelassen = 0;
-  var ohneWasserzeichen = 0;
-  var privat = 0;
-  for (final asset in assets) {
-    try {
-      // Die laufende Nummer zählt die Fotos des Laufs, nicht die
-      // erfolgreichen – sonst bekämen zwei Fotos dieselbe Nummer, sobald
-      // eines dazwischen fehlschlägt.
-      await exporter.exportAsset(
-        asset,
-        destination,
-        vorgabe: vorgabe,
-        nummer: done + 1,
-      );
-      exported++;
-    } on DatenschutzNichtMoeglich {
-      // Eigener Zweig, weil das kein Fehlschlag ist, sondern eine
-      // eingehaltene Zusage: Diese Aufnahme liesse sich nur ungesäubert
-      // ausliefern, also bleibt sie liegen. Stillschweigend mitzählen wäre
-      // das Schlimmste von beidem – der Nutzer hielte die Auswahl für
-      // gesäubert und hätte eine Datei weniger, ohne zu wissen welche.
-      ausgelassen++;
-    } on WasserzeichenNichtMoeglich {
-      // Dieselbe Zusage für das Wasserzeichen (#497): lieber auslassen und
-      // sagen, als ein Bild ohne Zeichen hinauszugeben.
-      ohneWasserzeichen++;
-    } on OrtNichtEntfernbar {
-      // Und für die Privatzone (#542): lieber auslassen als den Ort
-      // hinausgeben.
-      privat++;
-    } catch (_) {
-      // Einzelne fehlgeschlagene Datei überspringen, Rest weiter exportieren.
-    }
-    done++;
-    setDialogState?.call(() {});
-  }
-
-  if (context.mounted) {
-    // Das Fenster liegt auf dem Wurzel-Navigator (showDialog). Ohne
-    // rootNavigator schloss pop die Zeitleiste im Arbeitsbereich, und
-    // „Exportiere …“ blieb stehen (#406).
-    Navigator.of(context, rootNavigator: true).pop();
-    final t = AppTexte.of(context);
-    melde.erfolg(t.auswExportFertig(exported, assets.length, destination));
-    // Nach der Erfolgsmeldung und als Warnung, nicht als Hinweis: Sie
-    // schränkt die Zeile darüber ein, und wer sie überliest, hält den
-    // Export für vollständig.
-    if (ausgelassen > 0) melde.warnung(t.datenschutzAusgelassen(ausgelassen));
-    if (ohneWasserzeichen > 0) {
-      melde.warnung(t.wasserzeichenAusgelassen(ohneWasserzeichen));
-    }
-    if (privat > 0) melde.warnung(t.privatzoneAusgelassen(privat));
-  }
 }
