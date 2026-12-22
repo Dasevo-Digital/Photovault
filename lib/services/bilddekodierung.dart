@@ -1,6 +1,10 @@
 import 'dart:io';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/widgets.dart';
+import 'package:image/image.dart' as img;
 import 'package:kern/services/asset_display_path.dart' show istDirektAnzeigbar;
 
 /// Die Obergrenze, in der ein Foto zur Anzeige dekodiert wird.
@@ -305,3 +309,77 @@ void vergissAlleBilder() {
     // Keine Zeichenmaschine, also auch kein Bildspeicher.
   }
 }
+
+/// [bytes] als Bild, das an der längeren Seite höchstens [kante] Punkte
+/// misst: als JPEG in [qualitaet], oder unverändert, wenn es schon klein
+/// genug ist oder Flutter es nicht lesen kann.
+///
+/// **Wofür (#657).** Ein unbearbeitetes Foto zeigt der
+/// Entwickeln-Bildschirm aus der vorhandenen Datei, statt es beim Öffnen
+/// einmal nativ zu rechnen. Bei einem JPEG ist das das Original, und das
+/// ging ganz hinein: Shader-Basis, gezeigtes Bild, Histogramm und
+/// Maskenwerkzeuge arbeiteten mit 24 oder 45 Megapixeln statt mit der
+/// Kante jeder gerechneten Vorschau. Das Histogramm brauchte gemessen
+/// 764 bzw. 1304 ms statt 65, Schärfe, Rauschen und Klarheit hielten
+/// zusammen bis 1,8 GB an Zwischenbildern, und die Schärfe sah beim Ziehen
+/// anders aus als danach, weil sie in Bildpunkten rechnet.
+///
+/// Die Grösse steht im Dateikopf ([ui.ImageDescriptor]); dekodiert wird
+/// nur, wenn verkleinert werden muss, und dann gleich in der Zielgrösse –
+/// dasselbe Vorgehen wie `Entwicklungsrechnung`. Kodiert wird in einem
+/// Isolate, damit die Oberfläche nicht stockt.
+Future<Uint8List> verkleinertAufKante(
+  Uint8List bytes, {
+  required int kante,
+  int qualitaet = 90,
+}) async {
+  ui.ImmutableBuffer? puffer;
+  ui.ImageDescriptor? kopf;
+  ui.Codec? codec;
+  ui.Image? bild;
+  try {
+    puffer = await ui.ImmutableBuffer.fromUint8List(bytes);
+    kopf = await ui.ImageDescriptor.encoded(puffer);
+    if (kopf.width <= kante && kopf.height <= kante) return bytes;
+    // Nur eine Kante angeben: Die andere rechnet der Dekoder
+    // seitenverhältnistreu nach. Beide hiessen, das Bild zu verzerren.
+    final quer = kopf.width >= kopf.height;
+    codec = await kopf.instantiateCodec(
+      targetWidth: quer ? kante : null,
+      targetHeight: quer ? null : kante,
+    );
+    bild = (await codec.getNextFrame()).image;
+    final roh = await bild.toByteData(format: ui.ImageByteFormat.rawRgba);
+    if (roh == null) return bytes;
+    return await compute(_kodiereJpeg, (
+      rgba: roh.buffer.asUint8List(),
+      breite: bild.width,
+      hoehe: bild.height,
+      qualitaet: qualitaet,
+    ));
+  } catch (_) {
+    // Ein Format, das Flutter nicht kennt: Dann bleibt es beim bisherigen
+    // Weg, und der scheitert, wo er immer gescheitert ist.
+    return bytes;
+  } finally {
+    bild?.dispose();
+    codec?.dispose();
+    kopf?.dispose();
+    puffer?.dispose();
+  }
+}
+
+Uint8List _kodiereJpeg(
+  ({Uint8List rgba, int breite, int hoehe, int qualitaet}) a,
+) => Uint8List.fromList(
+  img.encodeJpg(
+    img.Image.fromBytes(
+      width: a.breite,
+      height: a.hoehe,
+      bytes: a.rgba.buffer,
+      numChannels: 4,
+      order: img.ChannelOrder.rgba,
+    ),
+    quality: a.qualitaet,
+  ),
+);

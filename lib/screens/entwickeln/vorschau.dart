@@ -178,11 +178,20 @@ mixin _Vorschau on _EntwickelnBasis {
       return;
     }
     try {
-      // Am Rechner das Original, nicht das Ansichtsbild (#333).
+      // Am Rechner das Original, nicht das Ansichtsbild (#333) – aber in
+      // der Kante jeder anderen Vorschau dieses Bildschirms (#657). Ganz
+      // genommen arbeiteten Shader-Basis, Histogramm und Masken mit 24
+      // oder 45 Megapixeln, ein hochskaliertes Foto mit noch mehr.
+      // Gespeichert wird ohnehin aus dem Original.
       final datei = await widget.paths.bereit(
         displayRelativePath(widget.asset, mitAnsichtsbild: false),
       );
-      final bytes = await _farbanzeigen(await datei.readAsBytes());
+      final bytes = await _farbanzeigen(
+        await verkleinertAufKante(
+          await datei.readAsBytes(),
+          kante: _EntwickelnBasis._vorschauKante,
+        ),
+      );
       if (!mounted) return;
       setState(() => _previewBytes = bytes);
       unawaited(_recomputeHistogram());
@@ -348,7 +357,7 @@ mixin _Vorschau on _EntwickelnBasis {
         sourceFile,
         adjustments: adjustments,
         masks: _currentMaskLayers(),
-        maxDimension: 1600,
+        maxDimension: _EntwickelnBasis._vorschauKante,
         quality: 0.85,
       );
       bytes = roh == null ? null : await _farbanzeigen(roh);
@@ -489,7 +498,7 @@ mixin _Vorschau on _EntwickelnBasis {
     final bytes = await NativeImageConverter.developImage(
       sourceFile,
       adjustments: DevelopAdjustments.neutral,
-      maxDimension: 1600,
+      maxDimension: _EntwickelnBasis._vorschauKante,
       quality: 0.85,
     );
     _loadingOriginalPreview = false;

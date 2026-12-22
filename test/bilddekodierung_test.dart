@@ -1,7 +1,9 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:photo_vault/services/bilddekodierung.dart';
 
 /// Die Regel: **Kein Bild wird ohne Deckel dekodiert.**
@@ -243,6 +245,54 @@ void main() {
         File('lib/main.dart').readAsStringSync(),
         contains('bildspeicherEinrichten()'),
       );
+    });
+  });
+
+  group('Verkleinern auf eine Kante (#657)', () {
+    /// Ein JPEG in [breite] x [hoehe].
+    Uint8List jpeg(int breite, int hoehe) => Uint8List.fromList(
+      img.encodeJpg(img.Image(width: breite, height: hoehe)),
+    );
+
+    Future<img.Image> masse(WidgetTester tester, Uint8List bytes) async =>
+        (await tester.runAsync(() async => img.decodeImage(bytes)))!;
+
+    testWidgets('ein Querformat bekommt die Kante an der Breite', (
+      tester,
+    ) async {
+      final aus = (await tester.runAsync(
+        () => verkleinertAufKante(jpeg(2400, 1200), kante: 1600),
+      ))!;
+      final bild = await masse(tester, aus);
+      expect((bild.width, bild.height), (1600, 800));
+    });
+
+    testWidgets('ein Hochformat an der Höhe', (tester) async {
+      final aus = (await tester.runAsync(
+        () => verkleinertAufKante(jpeg(1200, 2400), kante: 1600),
+      ))!;
+      final bild = await masse(tester, aus);
+      expect((bild.width, bild.height), (800, 1600));
+    });
+
+    testWidgets('ein kleines Bild bleibt, wie es ist', (tester) async {
+      // Kein zweites Kodieren: Das kostete Zeit und Bildgüte und brächte
+      // keinen Punkt weniger.
+      final ein = jpeg(800, 600);
+      final aus = await tester.runAsync(
+        () => verkleinertAufKante(ein, kante: 1600),
+      );
+      expect(aus, same(ein));
+    });
+
+    testWidgets('was Flutter nicht lesen kann, bleibt ebenso', (tester) async {
+      // Dann gilt der bisherige Weg, und der scheitert, wo er immer
+      // gescheitert ist - nicht hier.
+      final ein = Uint8List.fromList(List.filled(64, 7));
+      final aus = await tester.runAsync(
+        () => verkleinertAufKante(ein, kante: 1600),
+      );
+      expect(aus, same(ein));
     });
   });
 }

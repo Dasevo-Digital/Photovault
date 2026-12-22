@@ -25,6 +25,7 @@ import 'package:kern/services/develop_color.dart';
 import 'package:kern/services/bildzuschnitt.dart';
 import '../services/entwicklungsvarianten_dienst.dart';
 import '../services/arbeitsvorschauen.dart';
+import '../services/bilddekodierung.dart' show verkleinertAufKante;
 import '../services/farbverwaltung.dart';
 import 'farbverwaltung_screen.dart';
 import 'arbeitsvorschauen_screen.dart';
@@ -169,6 +170,13 @@ class DevelopScreen extends StatefulWidget {
 /// eigenem Zustand hätten das Verhalten geändert: Vorschau, Gesten und
 /// Regler hängen hier eng aneinander.
 abstract class _EntwickelnBasis extends State<DevelopScreen> {
+  /// Die längere Kante, in der dieser Bildschirm arbeitet: gezeigtes Bild,
+  /// Vorher-Bild, Shader-Basis, Histogramm und Masken. Gespeichert wird
+  /// weiter aus dem Original. Gemessen an 6000×4000 Punkten kostet ein
+  /// Render bei 1600 42 ms, bei 2048 44 – 1200 brächte nichts (siehe
+  /// [_Vorschau._liveNativ]).
+  static const _vorschauKante = 1600;
+
   final _debouncer = Debouncer(const Duration(milliseconds: 250));
   int _requestToken = 0;
 

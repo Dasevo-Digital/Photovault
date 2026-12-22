@@ -14,6 +14,8 @@ import 'package:photo_vault/l10n/app_localizations.dart';
 import 'package:photo_vault/screens/develop_screen.dart';
 import 'package:kern/services/storage_paths.dart';
 import 'package:photo_vault/theme/app_theme.dart';
+import 'package:photo_vault/widgets/develop_preview.dart'
+    show DevelopShaderPreview;
 
 /// **Der Entwickeln-Bildschirm.**
 ///
@@ -126,6 +128,54 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 1));
   }
+
+  /// Der Hinweis am Knopf der Beschneidungswarnung, solange der Shader
+  /// zeichnen kann – woran ein Test erkennt, dass das Basisbild da ist.
+  const shaderBereit =
+      'Beschneidung anzeigen (Rot = ausgefressen, Blau = abgesoffen)';
+
+  group('Ein unbearbeitetes Foto (#657)', () {
+    /// **Unbearbeitete JPEG liefen in voller Auflösung.** Ohne
+    /// gespeicherte Entwicklung zeigt der Bildschirm das Original, statt es
+    /// einmal nativ zu rechnen – und nahm dafür die ganze Datei: Shader-
+    /// Basis, gezeigtes Bild, Histogramm und Maskenwerkzeuge arbeiteten
+    /// mit 24 oder 45 Megapixeln statt mit der Kante jeder anderen
+    /// Vorschau. Gespeichert wird weiter aus dem Original.
+    testWidgets('wird in der Kante der Vorschau bearbeitet', (tester) async {
+      await tester.runAsync(() async {
+        final datei = paths.absolute('originals/a1.jpg');
+        await datei.parent.create(recursive: true);
+        await datei.writeAsBytes(
+          img.encodeJpg(img.Image(width: 2400, height: 1200)),
+        );
+      });
+      await zeige(
+        tester,
+        bis: () => find.byTooltip(shaderBereit).evaluate().isNotEmpty,
+      );
+
+      final gezeigt = tester
+          .widgetList<Image>(find.byType(Image))
+          .map((b) => b.image)
+          .whereType<MemoryImage>()
+          .single
+          .bytes;
+      final bild = (await tester.runAsync(
+        () async => img.decodeImage(gezeigt),
+      ))!;
+      expect((bild.width, bild.height), (1600, 800), reason: 'gezeigtes Bild');
+
+      // Die Basis des Shaders ist zu sehen, solange die Beschneidungswarnung
+      // an ist.
+      await tester.tap(find.byTooltip(shaderBereit));
+      await takte(tester, 4);
+      final basis = tester
+          .widget<DevelopShaderPreview>(find.byType(DevelopShaderPreview))
+          .image;
+      expect((basis.width, basis.height), (1600, 800), reason: 'Shader-Basis');
+      await abbauen(tester);
+    });
+  });
 
   group('Der Fortschritt der Restaurierung', () {
     testWidgets('ohne Auftrag steht dort nichts', (tester) async {
@@ -408,11 +458,6 @@ void main() {
       /// Kante 1600). Waehrend des Ziehens nativ zu rechnen ist damit
       /// moeglich, und zwar genau statt genaehert.
       int rendervorgaenge = 0;
-
-      /// Der Hinweis am Knopf der Beschneidungswarnung, solange der Shader
-      /// zeichnen kann – woran der Test erkennt, dass das Basisbild da ist.
-      const shaderBereit =
-          'Beschneidung anzeigen (Rot = ausgefressen, Blau = abgesoffen)';
 
       setUp(() {
         rendervorgaenge = 0;
