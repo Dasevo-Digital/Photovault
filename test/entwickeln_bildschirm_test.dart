@@ -612,4 +612,76 @@ void main() {
         ? false
         : 'Der native Live-Render ist nur der maßgebliche macOS-Pfad.',
   );
+
+  group(
+    'Immer nur ein Render (#658)',
+    () {
+      /// **Zwei schnelle Änderungen rechneten nebeneinander.** Der
+      /// Entpreller lässt je gesetzter Änderung einen Render durch – und
+      /// startete ihn auch, wenn der vorige noch lief. Verworfen wurde nur
+      /// dessen Ergebnis, nicht die Arbeit; unter Linux und Windows hiess
+      /// das zwei Umwandlungen desselben RAW zugleich.
+      var laufend = 0;
+      var hoechstens = 0;
+      var anzahl = 0;
+
+      setUp(() {
+        laufend = 0;
+        hoechstens = 0;
+        anzahl = 0;
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(
+              const MethodChannel('photo_vault/image_convert'),
+              (aufruf) async {
+                if (aufruf.method == 'developImage') {
+                  anzahl++;
+                  laufend++;
+                  if (laufend > hoechstens) hoechstens = laufend;
+                  // Länger als der Entpreller: Die zweite Änderung kommt,
+                  // während die erste noch gerechnet wird.
+                  await Future<void>.delayed(const Duration(milliseconds: 400));
+                  laufend--;
+                  return null;
+                }
+                return switch (aufruf.method) {
+                  'lensCorrectionStatus' => 'keinRaw',
+                  _ => null,
+                };
+              },
+            );
+      });
+
+      testWidgets('eine zweite Änderung wartet auf den laufenden', (
+        tester,
+      ) async {
+        await zeige(tester);
+        // Was das Öffnen rechnet, ist vorbei.
+        await takte(tester, 40);
+        expect(laufend, 0);
+        hoechstens = 0;
+        final vorher = anzahl;
+
+        final schalter = find.text('Automatischer Weißabgleich');
+        await tester.tap(schalter);
+        // Der Entpreller ist durch, der erste Render läuft.
+        await takte(tester, 12);
+        await tester.tap(schalter);
+        // Auch der zweite Entpreller ist durch; der erste rechnet noch.
+        await takte(tester, 12);
+        await takte(tester, 40);
+
+        expect(hoechstens, 1, reason: 'zwei Render liefen zugleich');
+        expect(
+          anzahl - vorher,
+          2,
+          reason: 'der zweite Stand muss trotzdem gerechnet werden',
+        );
+        await abbauen(tester);
+      });
+    },
+    skip: Platform.isMacOS
+        ? false
+        : 'Unter Linux und Windows rendert der Shader; der braucht im '
+              'Prüfstand ein Fenster, das es hier nicht gibt.',
+  );
 }

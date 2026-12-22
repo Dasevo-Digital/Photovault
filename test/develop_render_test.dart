@@ -577,6 +577,149 @@ void main() {
     expect(img.decodeJpg(raus!)!.width, 256);
   });
 
+  group('Das Ausgangsbild von RAW und HEIC (#658)', () {
+    /// **Jede Regleränderung wandelte das RAW komplett neu.** Unter Linux
+    /// und Windows ging ein RAW oder HEIC vor jedem Render durch die
+    /// Formatumwandlung (Kopie, `dcraw_emu` in voller Grösse, TIFF), obwohl
+    /// das neutrale Ausgangsbild jedes Mal dasselbe ist. Zwei schnelle
+    /// Änderungen starteten zwei Umwandlungen nebeneinander.
+    ///
+    /// Die Werkzeuge selbst laufen hier nicht; an ihrer Stelle zählt eine
+    /// Attrappe die Umwandlungen und liefert ein graues Bild.
+    late List<({String datei, int kante, bool objektiv})> umwandlungen;
+    late Uint8List? Function() liefert;
+    late Basisbilder vorher;
+
+    setUp(() {
+      umwandlungen = [];
+      final grau = img.Image(width: 64, height: 48);
+      img.fill(grau, color: img.ColorRgb8(128, 128, 128));
+      final jpeg = Uint8List.fromList(img.encodeJpg(grau));
+      liefert = () => jpeg;
+      vorher = DevelopRender.basisbilder;
+      DevelopRender.basisbilder = Basisbilder(
+        wandle:
+            (datei, {required maxDimension, required objektivkorrektur}) async {
+              umwandlungen.add((
+                datei: p.basename(datei.path),
+                kante: maxDimension,
+                objektiv: objektivkorrektur,
+              ));
+              // Lange genug, dass zwei Aufrufe einander begegnen.
+              await Future<void>.delayed(const Duration(milliseconds: 30));
+              return liefert();
+            },
+      );
+    });
+    tearDown(() => DevelopRender.basisbilder = vorher);
+
+    File legeRaw(String name) =>
+        File(p.join(temp.path, name))..writeAsBytesSync([1, 2, 3, 4]);
+
+    Future<Uint8List?> rendere(
+      File datei, {
+      double belichtung = 0,
+      bool objektiv = true,
+      int kante = 1600,
+    }) => DevelopRender.rendere(
+      datei,
+      adjustments: DevelopAdjustments(
+        exposure: belichtung,
+        lensCorrectionEnabled: objektiv,
+      ),
+      maxDimension: kante,
+    );
+
+    test('drei Regleränderungen, eine Umwandlung', () async {
+      final raw = legeRaw('aufnahme.arw');
+      for (final b in [0.3, 0.6, 0.9]) {
+        expect(await rendere(raw, belichtung: b), isNotNull);
+      }
+      expect(umwandlungen, hasLength(1));
+    });
+
+    test('zwei Änderungen zugleich teilen sich die Umwandlung', () async {
+      final raw = legeRaw('aufnahme.heic');
+      final beide = await Future.wait([
+        rendere(raw, belichtung: 0.3),
+        rendere(raw, belichtung: 0.6),
+      ]);
+      expect(beide, everyElement(isNotNull));
+      expect(umwandlungen, hasLength(1));
+    });
+
+    test('der Objektivschalter und die Kante sind eigene Bilder', () async {
+      // Das Ausgangsbild hängt an beiden: Die Korrektur entzerrt schon
+      // bei der Umwandlung, und gespeichert wird grösser als gezeigt.
+      final raw = legeRaw('aufnahme.arw');
+      await rendere(raw);
+      await rendere(raw, objektiv: false);
+      await rendere(raw, kante: 4096);
+      expect(umwandlungen, [
+        (datei: 'aufnahme.arw', kante: 1600, objektiv: true),
+        (datei: 'aufnahme.arw', kante: 1600, objektiv: false),
+        (datei: 'aufnahme.arw', kante: 4096, objektiv: true),
+      ]);
+      // Zurück am Schalter: Beide Vorschaubilder sind noch da.
+      await rendere(raw, belichtung: 0.5);
+      await rendere(raw, belichtung: 0.5, objektiv: false);
+      expect(umwandlungen, hasLength(3));
+    });
+
+    test(
+      'eine andere Datei wird gewandelt, die alte bleibt nicht ewig',
+      () async {
+        // Für die Sitzung, nicht für die ganze Bibliothek: Beim
+        // Neuberechnen aller Entwicklungen kämen sonst alle Bilder
+        // zusammen.
+        for (var i = 0; i < 6; i++) {
+          await rendere(legeRaw('aufnahme$i.dng'));
+        }
+        expect(umwandlungen, hasLength(6));
+        expect(DevelopRender.basisbilder.anzahl, lessThanOrEqualTo(3));
+      },
+    );
+
+    test('eine geänderte Datei wird neu gewandelt', () async {
+      final raw = legeRaw('aufnahme.arw');
+      await rendere(raw);
+      raw.writeAsBytesSync([5, 6, 7, 8, 9]);
+      await rendere(raw);
+      expect(umwandlungen, hasLength(2));
+    });
+
+    test(
+      'was nicht gewandelt werden konnte, wird nicht festgehalten',
+      () async {
+        // Ein fehlendes Werkzeug lässt sich nachinstallieren; ein
+        // festgehaltenes `null` bliebe bis zum Neustart.
+        final raw = legeRaw('aufnahme.arw');
+        liefert = () => null;
+        expect(await rendere(raw), isNull);
+        final grau = img.Image(width: 8, height: 8);
+        final jpeg = Uint8List.fromList(img.encodeJpg(grau));
+        liefert = () => jpeg;
+        expect(await rendere(raw), isNotNull);
+        expect(umwandlungen, hasLength(2));
+      },
+    );
+
+    test('beim Verlassen der Sitzung wird freigegeben', () async {
+      final raw = legeRaw('aufnahme.arw');
+      await rendere(raw);
+      DevelopRender.vergissBasisbilder();
+      expect(DevelopRender.basisbilder.anzahl, 0);
+      await rendere(raw);
+      expect(umwandlungen, hasLength(2));
+    });
+
+    test('ein JPEG braucht keine Umwandlung', () async {
+      final quelle = legeGrau('grau.png');
+      expect(await rendere(quelle), isNotNull);
+      expect(umwandlungen, isEmpty);
+    });
+  });
+
   test('setzt jeden angebotenen Desktop-Regler um', () {
     expect(DevelopRender.ohneWirkung, isEmpty);
     expect(

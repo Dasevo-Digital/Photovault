@@ -58,10 +58,38 @@ class DevelopRender {
   static List<Entwicklungsregler> gesetztOhneWirkung(DevelopAdjustments a) =>
       const [];
 
+  /// Die gewandelten Ausgangsbilder von RAW und HEIC (#658).
+  static Basisbilder _basisbilder = Basisbilder(wandle: _wandle);
+
+  /// Austauschbar, damit sich ohne die Werkzeuge prüfen lässt, wie oft
+  /// gewandelt wird.
+  @visibleForTesting
+  static Basisbilder get basisbilder => _basisbilder;
+  @visibleForTesting
+  static set basisbilder(Basisbilder neu) => _basisbilder = neu;
+
+  /// Gibt die gehaltenen Ausgangsbilder frei – beim Verlassen des
+  /// Entwickeln-Bildschirms, für den sie gehalten werden.
+  static void vergissBasisbilder() => _basisbilder.leeren();
+
+  static Future<Uint8List?> _wandle(
+    File datei, {
+    required int maxDimension,
+    required bool objektivkorrektur,
+  }) => NativeImageConverter.convertToJpegBytes(
+    datei,
+    maxDimension: maxDimension,
+    objektivkorrektur: objektivkorrektur,
+  );
+
   /// Rendert [datei] und gibt JPEG-Bytes zurück, oder `null`, wenn schon
   /// das Bild nicht zu lesen war. HEIC und RAW gehen erst durch die
   /// Formatumwandlung, gerechnet wird im Paket zierbild – dieselbe
   /// Rechnung wie auf dem Telefon.
+  ///
+  /// Die Umwandlung geschieht je Datei, Objektivschalter und Kante nur
+  /// einmal (siehe [Basisbilder]); jede weitere Regleränderung rechnet nur
+  /// noch den Shader.
   static Future<Uint8List?> rendere(
     File datei, {
     required DevelopAdjustments adjustments,
@@ -73,7 +101,7 @@ class DevelopRender {
     try {
       bytes =
           heicAndRawExtensions.contains(p.extension(datei.path).toLowerCase())
-          ? await NativeImageConverter.convertToJpegBytes(
+          ? await _basisbilder.hole(
               datei,
               maxDimension: maxDimension,
               objektivkorrektur: adjustments.lensCorrectionEnabled,
@@ -104,6 +132,101 @@ class DevelopRender {
     hoehe: hoehe,
     maxKante: maxKante,
   );
+}
+
+/// Wandelt eine Datei in ein Ausgangsbild – die Formatumwandlung mit den
+/// Werkzeugen (siehe `DesktopImageTools.convertToJpeg`).
+typedef Bildwandler =
+    Future<Uint8List?> Function(
+      File datei, {
+      required int maxDimension,
+      required bool objektivkorrektur,
+    });
+
+/// Die neutralen Ausgangsbilder von RAW und HEIC für [DevelopRender] –
+/// je Datei, Objektivschalter und Kante einmal gewandelt (#658).
+///
+/// **Warum.** Unter Linux und Windows ging ein RAW vor jedem Render durch
+/// die Formatumwandlung: Kopie, `dcraw_emu` in voller Grösse, TIFF,
+/// Verkleinern. Das neutrale Ausgangsbild ist dabei jedes Mal dasselbe;
+/// die Regler wirken erst danach im Shader. Jede Regleränderung wartete so
+/// auf eine ganze Umwandlung, und zwei schnelle Änderungen starteten zwei
+/// davon nebeneinander.
+///
+/// **Was den Schlüssel bildet.** Die Datei samt Grösse und Änderungszeit
+/// (ein ersetztes Original ist ein anderes Bild), die Kante (gespeichert
+/// wird grösser als gezeigt) und der Objektivschalter (die Korrektur
+/// entzerrt schon beim Wandeln). Eine Umwandlung, die noch läuft, wird
+/// geteilt statt ein zweites Mal gestartet.
+///
+/// **Wie lange.** Für eine Sitzung im Entwickeln-Bildschirm: Vorschau,
+/// Vorher-Bild und Speichern brauchen höchstens drei Fassungen, auch
+/// nach einem Umschalten der Objektivkorrektur. Mehr hält die Liste
+/// nicht, die älteste geht zuerst – sonst sammelten sich beim
+/// Neuberechnen aller Entwicklungen die Bilder der ganzen Bibliothek.
+/// Gescheiterte Umwandlungen werden nicht festgehalten: Ein fehlendes
+/// Werkzeug lässt sich nachinstallieren.
+class Basisbilder {
+  Basisbilder({required this.wandle, this.plaetze = 3});
+
+  final Bildwandler wandle;
+  final int plaetze;
+
+  /// In der Reihenfolge der letzten Verwendung, die älteste zuerst.
+  final _bilder = <String, Future<Uint8List?>>{};
+
+  /// Wie viele Ausgangsbilder gerade gehalten werden.
+  int get anzahl => _bilder.length;
+
+  /// Das Ausgangsbild von [datei] – gewandelt nur, wenn es noch nicht da
+  /// ist oder gerade entsteht.
+  Future<Uint8List?> hole(
+    File datei, {
+    required int maxDimension,
+    required bool objektivkorrektur,
+  }) async {
+    final stand = await datei.stat();
+    final schluessel = [
+      datei.absolute.path,
+      stand.size,
+      stand.modified.microsecondsSinceEpoch,
+      maxDimension,
+      objektivkorrektur,
+    ].join('|');
+    // Zwischen dem Nachsehen und dem Eintragen liegt kein `await`: Ein
+    // zweiter Aufruf findet die laufende Umwandlung schon vor.
+    final vorhanden = _bilder.remove(schluessel);
+    if (vorhanden != null) {
+      _bilder[schluessel] = vorhanden;
+      return vorhanden;
+    }
+    final neu = wandle(
+      datei,
+      maxDimension: maxDimension,
+      objektivkorrektur: objektivkorrektur,
+    );
+    _bilder[schluessel] = neu;
+    while (_bilder.length > plaetze) {
+      _bilder.remove(_bilder.keys.first);
+    }
+    try {
+      final bytes = await neu;
+      if (bytes == null) _vergiss(schluessel, neu);
+      return bytes;
+    } catch (_) {
+      _vergiss(schluessel, neu);
+      rethrow;
+    }
+  }
+
+  /// Nimmt [bild] heraus, solange unter [schluessel] noch genau dieses
+  /// liegt – nicht ein neueres, das inzwischen an seine Stelle trat.
+  void _vergiss(String schluessel, Future<Uint8List?> bild) {
+    if (identical(_bilder[schluessel], bild)) _bilder.remove(schluessel);
+  }
+
+  /// Gibt alle gehaltenen Ausgangsbilder frei.
+  void leeren() => _bilder.clear();
 }
 
 /// Die Regler des Entwickeln-Bedienfelds, soweit sie hier eine Rolle

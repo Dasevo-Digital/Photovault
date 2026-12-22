@@ -435,10 +435,12 @@ abstract class _EntwickelnBasis extends State<DevelopScreen> {
   /// Endpunkt beim Verlauf, die direkt im GradientShape-Entwurf leben).
   Offset? _ellipseDragAnchor;
 
-  /// Ob gerade ein nativer Render laeuft, und ob danach gleich noch
-  /// einer faellig ist.
+  /// Ob gerade ein nativer Render laeuft, ob danach gleich noch einer
+  /// faellig ist und ob sein Ergebnis in den Verlauf gehoert (siehe
+  /// `_einzeln`).
   bool _liveRendert = false;
   bool _liveNochmal = false;
+  bool _liveSchrittFaellig = false;
 
   /// Der Rand, in dem das Vorschaubild im Maskeneditor sitzt. Muss mit
   /// dem `Padding` in [_buildShapeMaskEditor] und
@@ -513,6 +515,8 @@ class _DevelopScreenState extends _EntwickelnBasis
   @override
   void dispose() {
     _debouncer.dispose();
+    // Die gewandelten Ausgangsbilder gelten für diese Sitzung (#658).
+    DevelopRender.vergissBasisbilder();
     // GPU-Ressourcen gehören ausdrücklich freigegeben – der Garbage
     // Collector räumt sie nicht ab.
     _shader?.dispose();

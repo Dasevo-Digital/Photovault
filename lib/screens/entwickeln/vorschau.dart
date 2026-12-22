@@ -412,7 +412,26 @@ mixin _Vorschau on _EntwickelnBasis {
   /// zusammengefasst. Schnelle Dateien bekommen dadurch viele Bilder,
   /// langsame wenige – von selbst, ohne dass irgendwo eine Zahl steht.
   @override
-  Future<void> _liveNativ() async {
+  Future<void> _liveNativ() => _einzeln(liveSchritt: true);
+
+  /// Rechnet die Vorschau, aber nie zwei Läufe zugleich: Kommt während
+  /// eines Laufs ein neuer Stand, wird er zu einem Nachzügler (siehe
+  /// [_liveNativ]).
+  ///
+  /// Gilt auch für den Entpreller (#658). Er liess je gesetzter Änderung
+  /// einen Render los, auch wenn der vorige noch lief; verworfen wurde nur
+  /// dessen Ergebnis, nicht die Arbeit. Unter Linux und Windows hiess das
+  /// zwei Umwandlungen desselben RAW nebeneinander.
+  ///
+  /// [liveSchritt]: Der Stand am Ende des Laufs gehört in den Verlauf –
+  /// erst wenn nichts mehr nachkommt, denn der Verlauf soll einen Schritt
+  /// je Zug bekommen, nicht einen je Zwischenbild. Ohne das fehlten die
+  /// Regler, die nicht über den Entpreller laufen, im Verlauf ganz. Der
+  /// Entpreller hält seinen Schritt selbst fest; hielte auch sein Lauf
+  /// am Ende einen fest, käme mitten in einem Shader-Zug ein
+  /// Zwischenstand hinein.
+  Future<void> _einzeln({required bool liveSchritt}) async {
+    if (liveSchritt) _liveSchrittFaellig = true;
     if (_liveRendert) {
       _liveNochmal = true;
       return;
@@ -423,11 +442,10 @@ mixin _Vorschau on _EntwickelnBasis {
         _liveNochmal = false;
         await _requestPreview();
       } while (_liveNochmal && mounted);
-      // Erst wenn nichts mehr nachkommt: Der Verlauf soll einen Schritt
-      // je Zug bekommen, nicht einen je Zwischenbild. Ohne diese Zeile
-      // fehlten die Regler, die nicht ueber den Entpreller laufen, im
-      // Verlauf ganz.
-      _merkeSchritt();
+      if (_liveSchrittFaellig) {
+        _liveSchrittFaellig = false;
+        _merkeSchritt();
+      }
     } finally {
       _liveRendert = false;
     }
@@ -440,7 +458,7 @@ mixin _Vorschau on _EntwickelnBasis {
     // jeder Punkt Reglerweg ein Schritt, und der Verlauf haette nach
     // einem Zug zweihundert Eintraege.
     _merkeSchritt();
-    _requestPreview();
+    unawaited(_einzeln(liveSchritt: false));
   });
 
   /// Haelt den aktuellen Stand als Schritt fest, wenn er neu ist.
