@@ -114,6 +114,13 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 200));
     });
     await tester.pump();
+    // Unter Last dauert der Umzug länger als eine feste Wartezeit.
+    for (var i = 0; i < 100 && zustand.geklaert == 0; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pump();
+    }
     expect(zustand.geklaert, 1);
     expect(File(p.join(neu.path, 'library.sqlite')).existsSync(), isTrue);
     expect(alt.existsSync(), isFalse);
