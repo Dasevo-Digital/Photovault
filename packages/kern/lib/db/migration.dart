@@ -15,9 +15,22 @@ extension Migrationsschritte on AppDatabase {
   Future<void> statistikPflegen() =>
       customStatement('PRAGMA optimize = 0x10002');
 
+  /// Baut den Volltextindex samt [_suchindexNummern] und Auslösern ganz neu
+  /// aus den Aufnahmen – für neue Bibliotheken, in der Wanderung und beim
+  /// Öffnen, wenn die Auslöser nicht die von [_suchindexAusloeser] sind
+  /// (siehe [suchindexOhneStufe]).
+  ///
+  /// Wegwerfen und neu anlegen statt `DELETE FROM`: FTS5 kennt kein
+  /// ALTER TABLE, und ein DELETE müsste jede Zeile einzeln aus dem Index
+  /// austragen.
   Future<void> _createAssetSearchFts() async {
+    for (final name in _suchindexAusloeser.keys) {
+      await customStatement('DROP TRIGGER IF EXISTS $name');
+    }
+    await customStatement('DROP TABLE IF EXISTS asset_search_fts');
+    await customStatement('DROP TABLE IF EXISTS $_suchindexNummern');
     await customStatement('''
-      CREATE VIRTUAL TABLE IF NOT EXISTS asset_search_fts USING fts5(
+      CREATE VIRTUAL TABLE asset_search_fts USING fts5(
         asset_id UNINDEXED,
         original_file_name,
         description,
@@ -28,74 +41,156 @@ extension Migrationsschritte on AppDatabase {
         tokenize = 'unicode61 remove_diacritics 2'
       )
     ''');
-    await customStatement('DELETE FROM asset_search_fts');
+    await customStatement(
+      'CREATE TABLE $_suchindexNummern '
+      '(nr INTEGER PRIMARY KEY, asset_id TEXT NOT NULL UNIQUE)',
+    );
+    await customStatement(
+      'INSERT INTO $_suchindexNummern (asset_id) SELECT id FROM assets',
+    );
     await customStatement('''
       INSERT INTO asset_search_fts
-        (asset_id, original_file_name, description, ocr_text, ai_caption,
-         ai_caption_de, transkript)
-      SELECT id, original_file_name, coalesce(description, ''),
-             coalesce(ocr_text, ''), coalesce(ai_caption, ''),
-             coalesce(ai_caption_de, ''), coalesce(transkript, '')
-      FROM assets
+        (rowid, asset_id, original_file_name, description, ocr_text,
+         ai_caption, ai_caption_de, transkript)
+      SELECT n.nr, a.id, a.original_file_name, coalesce(a.description, ''),
+             coalesce(a.ocr_text, ''), coalesce(a.ai_caption, ''),
+             coalesce(a.ai_caption_de, ''), coalesce(a.transkript, '')
+      FROM assets a JOIN $_suchindexNummern n ON n.asset_id = a.id
     ''');
-    await _createAssetSearchTriggers();
+    for (final sql in _suchindexAusloeser.values) {
+      await customStatement(sql);
+    }
   }
 
-  /// Die drei Auslöser, die den Volltextindex mitführen.
+  /// Welche Zeile des Volltextindex zu welcher Aufnahme gehört (#672).
   ///
-  /// Eigene Methode, weil die Wanderung auf 84 **nur sie** neu setzt: Der
-  /// Index selbst bleibt gültig, ihn dabei neu aufzubauen wäre für 8098
-  /// Aufnahmen umsonst getane Arbeit.
-  Future<void> _createAssetSearchTriggers() async {
-    await customStatement('''
-      CREATE TRIGGER IF NOT EXISTS assets_fts_insert AFTER INSERT ON assets BEGIN
-        INSERT INTO asset_search_fts
-          (asset_id, original_file_name, description, ocr_text, ai_caption,
-           ai_caption_de, transkript)
-        VALUES (new.id, new.original_file_name, coalesce(new.description, ''),
-                coalesce(new.ocr_text, ''), coalesce(new.ai_caption, ''),
-                coalesce(new.ai_caption_de, ''), coalesce(new.transkript, ''));
-      END
-    ''');
-    // **`UPDATE OF` genügt nicht.** Es feuert, sobald eine der Spalten in
-    // der SET-Klausel STEHT – nicht erst, wenn sich ihr Wert ändert. drift
-    // schreibt bei `update(...).write(...)` regelmässig ganze Zeilen zurück,
-    // und die Durchgänge (Texterkennung, Bildbeschreibung) tun das für die
-    // ganze Bibliothek. Gemessen kostet ein Zeilen-UPDATE mit Auslöser
-    // 1,56 ms gegen 0,03 ms ohne – das Zweiundfünfzigfache, und eine
-    // Transaktion hilft kaum, weil der Preis das Neuschreiben des Index ist
-    // und nicht das Sichern auf die Platte. Über 8098 Aufnahmen sind das
-    // rund neun Sekunden je Durchgang, für lauter unveränderten Text.
-    //
-    // `IS NOT` und nicht `<>`: Nur `IS NOT` vergleicht NULL richtig. Mit
-    // `<>` wäre jeder Übergang von oder nach NULL unbemerkt geblieben – und
-    // genau so sieht das erste Beschreiben eines leeren Feldes aus.
-    await customStatement('''
-      CREATE TRIGGER IF NOT EXISTS assets_fts_update
-      AFTER UPDATE OF original_file_name, description, ocr_text, ai_caption,
-        ai_caption_de, transkript
-      ON assets
-      WHEN new.original_file_name IS NOT old.original_file_name
-        OR new.description IS NOT old.description
-        OR new.ocr_text IS NOT old.ocr_text
-        OR new.ai_caption IS NOT old.ai_caption
-        OR new.ai_caption_de IS NOT old.ai_caption_de
-        OR new.transkript IS NOT old.transkript
-      BEGIN
-        DELETE FROM asset_search_fts WHERE asset_id = old.id;
-        INSERT INTO asset_search_fts
-          (asset_id, original_file_name, description, ocr_text, ai_caption,
-           ai_caption_de, transkript)
-        VALUES (new.id, new.original_file_name, coalesce(new.description, ''),
-                coalesce(new.ocr_text, ''), coalesce(new.ai_caption, ''),
-                coalesce(new.ai_caption_de, ''), coalesce(new.transkript, ''));
-      END
-    ''');
-    await customStatement('''
-      CREATE TRIGGER IF NOT EXISTS assets_fts_delete AFTER DELETE ON assets BEGIN
-        DELETE FROM asset_search_fts WHERE asset_id = old.id;
-      END
-    ''');
+  /// FTS5 findet eine Zeile nur über ihre `rowid` schnell; `asset_id` ist
+  /// dort eine Spalte ohne Index (`UNINDEXED`). Die Auslöser löschten bis
+  /// 3.87 mit `WHERE asset_id = old.id` und lasen dafür jedes Mal den ganzen
+  /// Index: 22 ms je Textänderung und 19 ms je endgültig gelöschtem Foto bei
+  /// 100.000 Fotos, linear wachsend – den Papierkorb mit 5.000 Fotos zu
+  /// leeren dauerte so rund anderthalb Minuten. Über diese Tabelle ist es
+  /// ein Griff über den Schlüssel, gleich schnell bei 5.000 wie bei 50.000
+  /// Fotos.
+  ///
+  /// Eine eigene Nummer statt `assets.rowid`: Die Aufnahmen haben keinen
+  /// INTEGER PRIMARY KEY, und dann darf `VACUUM` (Sicherung, Abzug für die
+  /// Geräte) ihre rowid neu vergeben. `nr` ist der Schlüssel dieser Tabelle
+  /// und bleibt. Der Name beginnt mit `asset_search_fts` und hält die
+  /// Tabelle damit aus dem Abgleich heraus: Jede Datenbank baut ihren Index
+  /// aus ihren eigenen Aufnahmen.
+  static const _suchindexNummern = 'asset_search_fts_nr';
+
+  /// Nimmt die Indexzeile der Aufnahme [id] heraus (`old.id`/`new.id`).
+  static String _indexzeileWeg(String id) =>
+      '''
+
+  DELETE FROM asset_search_fts
+    WHERE rowid = (SELECT nr FROM $_suchindexNummern WHERE asset_id = $id);
+  DELETE FROM $_suchindexNummern WHERE asset_id = $id;''';
+
+  /// Schreibt die Indexzeile von `new` – und nimmt vorher eine heraus, die
+  /// unter derselben Kennung noch steht. Ein `INSERT OR REPLACE` löscht die
+  /// alte Zeile, ohne den Lösch-Auslöser zu rufen (SQLite tut das nur mit
+  /// `recursive_triggers`); der Abgleich tat das bis 3.87 mit jeder Zeile
+  /// vom Server, und jede Änderung liess den alten Text im Index zurück
+  /// (#673). Eine ältere Fassung der App, die noch so schreibt, räumt damit
+  /// trotzdem auf.
+  static final _indexzeileNeu =
+      '''
+${_indexzeileWeg('new.id')}
+  INSERT INTO $_suchindexNummern (asset_id) VALUES (new.id);
+  INSERT INTO asset_search_fts
+    (rowid, asset_id, original_file_name, description, ocr_text,
+     ai_caption, ai_caption_de, transkript)
+  SELECT nr, new.id, new.original_file_name, coalesce(new.description, ''),
+         coalesce(new.ocr_text, ''), coalesce(new.ai_caption, ''),
+         coalesce(new.ai_caption_de, ''), coalesce(new.transkript, '')
+  FROM $_suchindexNummern WHERE asset_id = new.id;''';
+
+  /// Die drei Auslöser, die den Volltextindex mitführen – Name und SQL, so
+  /// wie SQLite es in `sqlite_master` ablegt. [suchindexOhneStufe] erkennt
+  /// daran, ob eine Bibliothek sie schon hat.
+  ///
+  /// **`UPDATE OF` genügt nicht.** Es feuert, sobald eine der Spalten in
+  /// der SET-Klausel STEHT – nicht erst, wenn sich ihr Wert ändert. drift
+  /// schreibt bei `update(...).write(...)` regelmässig ganze Zeilen zurück,
+  /// und die Durchgänge (Texterkennung, Bildbeschreibung) tun das für die
+  /// ganze Bibliothek. Gemessen kostete ein Zeilen-UPDATE mit Auslöser
+  /// 1,56 ms gegen 0,03 ms ohne. Der Preis war nicht das Neuschreiben des
+  /// Index, sondern das Suchen der alten Zeile im ganzen Index (siehe
+  /// [_suchindexNummern]); die Bedingung spart die Arbeit trotzdem, für
+  /// lauter unveränderten Text.
+  ///
+  /// `IS NOT` und nicht `<>`: Nur `IS NOT` vergleicht NULL richtig. Mit
+  /// `<>` wäre jeder Übergang von oder nach NULL unbemerkt geblieben – und
+  /// genau so sieht das erste Beschreiben eines leeren Feldes aus.
+  ///
+  /// Ändert sich die Kennung selbst, wandert die Indexzeile mit; sonst
+  /// stünde in den Nummern eine Kennung, die es nicht mehr gibt.
+  static final _suchindexAusloeser = {
+    'assets_fts_insert':
+        'CREATE TRIGGER assets_fts_insert AFTER INSERT ON assets BEGIN'
+        '$_indexzeileNeu\nEND',
+    'assets_fts_update':
+        '''
+CREATE TRIGGER assets_fts_update
+AFTER UPDATE OF id, original_file_name, description, ocr_text, ai_caption,
+  ai_caption_de, transkript
+ON assets
+WHEN new.id IS NOT old.id
+  OR new.original_file_name IS NOT old.original_file_name
+  OR new.description IS NOT old.description
+  OR new.ocr_text IS NOT old.ocr_text
+  OR new.ai_caption IS NOT old.ai_caption
+  OR new.ai_caption_de IS NOT old.ai_caption_de
+  OR new.transkript IS NOT old.transkript
+BEGIN${_indexzeileWeg('old.id')}$_indexzeileNeu
+END''',
+    'assets_fts_delete':
+        'CREATE TRIGGER assets_fts_delete AFTER DELETE ON assets BEGIN'
+        '${_indexzeileWeg('old.id')}\nEND',
+  };
+
+  /// Setzt beim Öffnen die Auslöser des Volltextindex auf die von
+  /// [_suchindexAusloeser] und baut den Index dabei einmal neu (#672,
+  /// #673) – ohne eigene Schemastufe, wie [indizesOhneStufe].
+  ///
+  /// **Warum ohne Stufe.** Eine neue Stufe hiesse, dass verbundene Geräte
+  /// und Server nicht mehr abgleichen, bis alle dieselbe Fassung haben
+  /// (`AbgleichsschemaAnders`) – das Telefon also, bis der App Store die
+  /// neue Fassung freigibt. Index, Nummern und Auslöser gehören aber zu
+  /// keiner abgeglichenen Tabelle, und eine ältere Fassung arbeitet mit den
+  /// neuen Auslösern genauso: Sie legt sie nur in der Wanderung an, nie
+  /// beim Öffnen.
+  ///
+  /// **Warum neu aufbauen.** In einer verbundenen Kopie stehen aus der Zeit
+  /// vor #673 zu jeder Änderung vom Server alte Indexzeilen, mit Text, den
+  /// jemand geändert oder gelöscht hat: Die Suche fand ihn weiter, und er
+  /// stand lesbar in der Datei. Der Neubau aus den Aufnahmen lässt nur die
+  /// jetzigen Texte übrig, und erst er füllt die Nummern.
+  ///
+  /// Ist alles schon so, kostet es eine Abfrage auf `sqlite_master`.
+  Future<void> suchindexOhneStufe() async {
+    String ohneLeerraum(String? sql) =>
+        (sql ?? '').replaceAll(RegExp(r'\s+'), ' ').trim();
+    final da = {
+      for (final z in await customSelect(
+        'SELECT name, sql FROM sqlite_master '
+        "WHERE (type = 'trigger' AND tbl_name = 'assets' "
+        "AND name LIKE 'assets~_fts~_%' ESCAPE '~') "
+        "OR (type = 'table' AND name = '$_suchindexNummern')",
+      ).get())
+        z.read<String>('name'): ohneLeerraum(z.readNullable<String>('sql')),
+    };
+    final passt =
+        da.containsKey(_suchindexNummern) &&
+        da.length == _suchindexAusloeser.length + 1 &&
+        _suchindexAusloeser.entries.every(
+          (e) => da[e.key] == ohneLeerraum(e.value),
+        );
+    if (passt) return;
+    await transaction(_createAssetSearchFts);
   }
 
   /// Bestückt AiTagVocabulary mit dem ursprünglichen, festen Begriffs-Array
@@ -1406,10 +1501,9 @@ extension Migrationsschritte on AppDatabase {
       );
     }
     if (from < 84) {
-      // Der Auslöser bekommt eine Bedingung (siehe
-      // [_createAssetSearchFts]). `CREATE TRIGGER IF NOT EXISTS`
-      // liesse den alten stehen – er muss weg, bevor der neue kommt.
-      await customStatement('DROP TRIGGER IF EXISTS assets_fts_update');
+      // Hier bekam der Auslöser seine Bedingung. Seit #672 setzt nur noch
+      // [_createAssetSearchFts] Index, Nummern und Auslöser, und zwar
+      // alle zusammen – Schritt 92 tut das, und er folgt hier immer.
       await _addColumnIfMissing(
         m,
         assets,
@@ -1417,7 +1511,6 @@ extension Migrationsschritte on AppDatabase {
         'assets',
         'transkript',
       );
-      await _createAssetSearchTriggers();
     }
     if (from < 85) {
       // Drei neue Spalten, alle leer: Vor dem ersten Lauf gibt es

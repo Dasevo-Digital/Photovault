@@ -540,10 +540,12 @@ class AppDatabase extends _$AppDatabase {
       }
       await stufeAuf(m, from, to);
     },
-    // Nach onCreate und onUpgrade, bei jedem Öffnen: Indizes ohne eigene
-    // Schemastufe (siehe [indizesOhneStufe]).
+    // Nach onCreate und onUpgrade, bei jedem Öffnen: Indizes und Auslöser
+    // des Volltextindex ohne eigene Schemastufe (siehe [indizesOhneStufe]
+    // und [suchindexOhneStufe]).
     beforeOpen: (_) async {
       await indizesOhneStufe();
+      await suchindexOhneStufe();
       await statistikPflegen();
     },
   );
