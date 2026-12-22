@@ -1,10 +1,12 @@
 import 'package:teilen_ui/erinnerungen_beobachten.dart';
 import 'package:teilen_ui/erinnerungsfilter.dart';
-import 'package:teilen_ui/geteilte_alben.dart' show teilenTexte;
+import 'package:teilen_ui/collage.dart';
+import 'package:teilen_ui/geteilte_alben.dart' show FernBild, teilenTexte;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:kern/db/database.dart';
 import 'package:kern/db/rasterzeile.dart';
+import 'package:kern/services/collage.dart';
 import 'package:kern/services/familientage.dart';
 import 'package:kern/services/feiertage.dart';
 import 'package:kern/services/rueckblickseite.dart';
@@ -467,6 +469,62 @@ class _JahresrueckblickState extends State<Jahresrueckblick>
     _inhalt = jahresinhalt(widget.sitzung.db, jahr);
   });
 
+  /// Die Jahrescollage „12 Monate“ (#687) gibt es, wenn der Server sie
+  /// zeichnet ([Sitzung.jahrescollageMoeglich]) und mindestens zwei Monate
+  /// ein Foto haben.
+  bool _jahrescollageMoeglich(Jahresinhalt i) =>
+      widget.sitzung.jahrescollageMoeglich &&
+      i.monatsbeste.length >= collageMindestens;
+
+  /// **Die Jahrescollage „12 Monate“ (#687):** je Monat das beste Foto im
+  /// Raster, in Monatsfolge, als neues Foto am 31.12. des Jahres. Für „mein
+  /// Jahr in einem Bild“ musste man vorher zwölf Fotos von Hand auswählen.
+  ///
+  /// Dieselbe Collage-Seite wie für eine Auswahl (#301), am Server
+  /// gezeichnet und gespeichert wie dort; sie beginnt mit den Monatsbesten
+  /// aus dem Kern, der Vorlage „monate“ und dem Querformat und bietet keine
+  /// andere Vorlage und keine Reihenfolge an – die Felder sind die Monate.
+  Future<void> _jahrescollage(int jahr, Jahresinhalt i) async {
+    final v = widget.sitzung.abgleich?.verbindung;
+    if (v == null) return;
+    final bote = ScaffoldMessenger.of(context);
+    final text = AppTexte.of(context).jrCollageGespeichert(
+      DateFormat.yMMMMd(
+        Localizations.localeOf(context).toLanguageTag(),
+      ).format(jahrescollageZeit(jahr)),
+    );
+    final ids = [for (final b in i.monatsbeste) b.foto.id];
+    final gespeichert = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => Collageseite(
+          ids: ids,
+          anfang: Collagewahl(
+            ids: ids,
+            vorlage: jahrescollageVorlageId,
+            format: jahrescollageFormat,
+            jahr: jahr,
+          ),
+          zeichne: collageAmServer(v),
+          speichere: (wahl) async {
+            await collageAmServerSpeichern(v, wahl);
+            // Gespeichert ist sie damit; scheitert nur der Abgleich danach,
+            // holt ihn die Schleife nach (wie in der Auswahl, #454).
+            try {
+              await widget.sitzung.gleicheAb();
+            } on Object catch (f) {
+              debugPrint('Abgleich nach der Jahrescollage: $f');
+            }
+          },
+          miniatur: (id) => FernBild(
+            v,
+            'api/v1/aufnahmen/${Uri.encodeComponent(id)}/miniatur',
+          ),
+        ),
+      ),
+    );
+    if (gespeichert ?? false) bote.showSnackBar(SnackBar(content: Text(text)));
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = AppTexte.of(context);
@@ -529,26 +587,42 @@ class _JahresrueckblickState extends State<Jahresrueckblick>
               ),
               const SizedBox(height: 16),
               _Monatsbalken(jeMonat: z.jeMonat, sprache: sprache),
-              if (jahresfilmMoeglich(i))
-                Padding(
-                  padding: const EdgeInsets.only(top: 16),
-                  child: Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      FilledButton.tonalIcon(
-                        icon: const Icon(Icons.movie_outlined),
-                        label: Text(t.jrFilmErstellen),
-                        onPressed: () => erstelleJahresfilm(
-                          context,
-                          sitzung: widget.sitzung,
-                          jahr: _jahr,
-                          inhalt: i,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+              // Was sich aus dem Jahr machen lässt. Ob der Server die
+              // Collage kann, erfährt die Sitzung erst nach dem Start.
+              ListenableBuilder(
+                listenable: widget.sitzung,
+                builder: (context, _) {
+                  final film = jahresfilmMoeglich(i);
+                  final collage = _jahrescollageMoeglich(i);
+                  if (!film && !collage) return const SizedBox.shrink();
+                  return Padding(
+                    padding: const EdgeInsets.only(top: 16),
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        if (film)
+                          FilledButton.tonalIcon(
+                            icon: const Icon(Icons.movie_outlined),
+                            label: Text(t.jrFilmErstellen),
+                            onPressed: () => erstelleJahresfilm(
+                              context,
+                              sitzung: widget.sitzung,
+                              jahr: _jahr,
+                              inhalt: i,
+                            ),
+                          ),
+                        if (collage)
+                          FilledButton.tonalIcon(
+                            icon: const Icon(Icons.grid_view_rounded),
+                            label: Text(t.jrCollage),
+                            onPressed: () => _jahrescollage(_jahr, i),
+                          ),
+                      ],
+                    ),
+                  );
+                },
+              ),
               if (hoehepunkteBelegt(i.hoehepunkte)) ...[
                 _Kopf(t.jrHoehepunkte),
                 Hoehepunktkarten(

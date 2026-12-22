@@ -851,6 +851,11 @@ class Sitzung extends ChangeNotifier {
   /// zeigen die Einstellungen den Schalter nicht.
   bool beschreibungenUebersetzenMoeglich = false;
 
+  /// Ob der Server die Jahrescollage „12 Monate“ zeichnet (#687) – er
+  /// meldet das als `funktionen.jahresrueckblick`. Ein älterer kennt die
+  /// Vorlage nicht; dann bietet der Jahresrückblick sie nicht an.
+  bool jahrescollageMoeglich = false;
+
   http.Client? _kachelnetz;
 
   /// Über diesen Client holen Karte und Landschaft ihre Kacheln – **nur**
@@ -895,8 +900,10 @@ class Sitzung extends ChangeNotifier {
           ? null
           : (c == null || c.isEmpty ? f : '$f ($c)');
       kartenUeberServer = serverLiefertKacheln(z);
+      final funktionen = z['funktionen'] as Map?;
       beschreibungenUebersetzenMoeglich =
-          (z['funktionen'] as Map?)?['beschreibungenUebersetzen'] != null;
+          funktionen?['beschreibungenUebersetzen'] != null;
+      jahrescollageMoeglich = funktionen?['jahresrueckblick'] != null;
       _fassungGeholt = true;
       notifyListeners();
     } on KeineVerbindung {
@@ -1076,6 +1083,7 @@ class Sitzung extends ChangeNotifier {
     abgleich = null;
     kartenUeberServer = false;
     beschreibungenUebersetzenMoeglich = false;
+    jahrescollageMoeglich = false;
     // Fassung und Fotokammer gehören zum Server dieser Sitzung (#454):
     // Nach dem Ummelden stand sonst die Fassung des alten auf der
     // Kontoseite, und die Kammer des neuen wurde nie gezählt.

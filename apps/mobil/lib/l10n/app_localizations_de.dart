@@ -2782,6 +2782,14 @@ class AppTexteDe extends AppTexte {
   }
 
   @override
+  String get jrCollage => 'Collage „12 Monate“';
+
+  @override
+  String jrCollageGespeichert(String datum) {
+    return 'Collage gespeichert – sie steht in der Zeitleiste am $datum.';
+  }
+
+  @override
   String get kalLeer => 'Noch keine Fotos oder Videos.';
 
   @override

@@ -108,6 +108,12 @@ void main() {
     expect(ohneToken.statusCode, 401);
   });
 
+  test('der Server kündigt den Jahresrückblick an, erst dann gibt es die '
+      'Jahrescollage (#687)', () async {
+    await sitzung.holeServerfassung();
+    expect(sitzung.jahrescollageMoeglich, isTrue);
+  });
+
   test('Bilder kommen erst, wenn man sie ansieht, und bleiben', () async {
     final z = (await sitzung.db.alleRasterzeilen()).single;
     final hier = sitzung.paths.absolute(z.thumbnailRelativePath!);
@@ -243,6 +249,7 @@ void main() {
 
     await sitzung.abmelden();
     expect(sitzung.serverfassung, isNull);
+    expect(sitzung.jahrescollageMoeglich, isFalse);
     expect(sitzung.fotokammer, isNull);
     expect(sitzung.kammerErinnerung.value, isNull);
 

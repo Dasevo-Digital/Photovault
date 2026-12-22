@@ -4207,6 +4207,18 @@ abstract class AppTexte {
   /// **'Ein Kapitel je Monat mit den besten Fotos, am Ende die Zahlen des Jahres – {n, plural, =1{1 Foto} other{{n} Fotos}}, Länge {dauer} min.'**
   String jrFilmUmfang(int n, String dauer);
 
+  /// Jahresrückblick (#687): je Monat das beste Foto in einem Raster, gezeichnet vom Server.
+  ///
+  /// In de, this message translates to:
+  /// **'Collage „12 Monate“'**
+  String get jrCollage;
+
+  /// No description provided for @jrCollageGespeichert.
+  ///
+  /// In de, this message translates to:
+  /// **'Collage gespeichert – sie steht in der Zeitleiste am {datum}.'**
+  String jrCollageGespeichert(String datum);
+
   /// No description provided for @kalLeer.
   ///
   /// In de, this message translates to:

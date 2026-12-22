@@ -941,6 +941,8 @@
   "jrFilmTitel": "Year in film {jahr}",
   "jrFilmUntertitel": "A year in pictures",
   "jrFilmUmfang": "One chapter per month with the best photos, ending with the year in numbers – {n, plural, =1{1 photo} other{{n} photos}}, length {dauer} min.",
+  "jrCollage": "“12 months” collage",
+  "jrCollageGespeichert": "Collage saved – you'll find it in the timeline on {datum}.",
   "kalLeer": "No photos or videos yet.",
   "sucheAlsAlbum": "Save as smart album",
   "sucheAlsAlbumGemerkt": "“{name}” is now under Albums.",
