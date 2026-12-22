@@ -4123,6 +4123,66 @@ abstract class AppTexte {
   /// **'Den Jahresrückblick findest du weiter unter {bibliothek} › {rueckblick}.'**
   String jahresendeAusgeblendet(String bibliothek, String rueckblick);
 
+  /// Jahresrückblick (#686): Überschrift über den Karten mit den Höhepunkten und Rekorden des Jahres.
+  ///
+  /// In de, this message translates to:
+  /// **'Höhepunkte'**
+  String get jrHoehepunkte;
+
+  /// No description provided for @jrStaerksterTag.
+  ///
+  /// In de, this message translates to:
+  /// **'Tag mit den meisten Aufnahmen'**
+  String get jrStaerksterTag;
+
+  /// Darunter die Länder (oder Orte), die es in keinem früheren Jahr gab.
+  ///
+  /// In de, this message translates to:
+  /// **'Zum ersten Mal in'**
+  String get jrZumErstenMal;
+
+  /// No description provided for @jrNeueOrte.
+  ///
+  /// In de, this message translates to:
+  /// **'Neue Orte: {orte}'**
+  String jrNeueOrte(String orte);
+
+  /// No description provided for @jrVergleich.
+  ///
+  /// In de, this message translates to:
+  /// **'Im Vergleich zu {jahr}'**
+  String jrVergleich(Object jahr);
+
+  /// No description provided for @jrMehrFotos.
+  ///
+  /// In de, this message translates to:
+  /// **'{n, plural, =1{1 Foto mehr} other{{n} Fotos mehr}}'**
+  String jrMehrFotos(int n);
+
+  /// No description provided for @jrWenigerFotos.
+  ///
+  /// In de, this message translates to:
+  /// **'{n, plural, =1{1 Foto weniger} other{{n} Fotos weniger}}'**
+  String jrWenigerFotos(int n);
+
+  /// No description provided for @jrGleichVieleFotos.
+  ///
+  /// In de, this message translates to:
+  /// **'Genauso viele Fotos'**
+  String get jrGleichVieleFotos;
+
+  /// No description provided for @jrHaeufigsteImBild.
+  ///
+  /// In de, this message translates to:
+  /// **'Am häufigsten im Bild'**
+  String get jrHaeufigsteImBild;
+
+  /// No description provided for @jrLaengsteReise.
+  ///
+  /// In de, this message translates to:
+  /// **'Längste Reise'**
+  String get jrLaengsteReise;
+
   /// No description provided for @kalLeer.
   ///
   /// In de, this message translates to:

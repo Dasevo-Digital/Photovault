@@ -2693,6 +2693,66 @@ class AppTexteEn extends AppTexte {
   }
 
   @override
+  String get jrHoehepunkte => 'Highlights';
+
+  @override
+  String get jrStaerksterTag => 'Busiest day';
+
+  @override
+  String get jrZumErstenMal => 'First time in';
+
+  @override
+  String jrNeueOrte(String orte) {
+    return 'New places: $orte';
+  }
+
+  @override
+  String jrVergleich(Object jahr) {
+    return 'Compared with $jahr';
+  }
+
+  @override
+  String jrMehrFotos(int n) {
+    final intl.NumberFormat nNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String nString = nNumberFormat.format(n);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$nString more photos',
+      one: '1 more photo',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String jrWenigerFotos(int n) {
+    final intl.NumberFormat nNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String nString = nNumberFormat.format(n);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$nString fewer photos',
+      one: '1 photo fewer',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get jrGleichVieleFotos => 'The same number of photos';
+
+  @override
+  String get jrHaeufigsteImBild => 'Most often in the picture';
+
+  @override
+  String get jrLaengsteReise => 'Longest trip';
+
+  @override
   String get kalLeer => 'No photos or videos yet.';
 
   @override

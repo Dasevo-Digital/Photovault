@@ -16,6 +16,7 @@ import '../l10n/app_localizations.dart';
 import '../sitzung.dart';
 import 'betrachter.dart';
 import 'erinnerungen.dart';
+import 'jahreshoehepunkte.dart';
 import 'personen.dart';
 import 'raster.dart';
 import 'reisen.dart';
@@ -527,6 +528,14 @@ class _JahresrueckblickState extends State<Jahresrueckblick>
               ),
               const SizedBox(height: 16),
               _Monatsbalken(jeMonat: z.jeMonat, sprache: sprache),
+              if (hoehepunkteBelegt(i.hoehepunkte)) ...[
+                _Kopf(t.jrHoehepunkte),
+                Hoehepunktkarten(
+                  sitzung: widget.sitzung,
+                  zahlen: z,
+                  hoehepunkte: i.hoehepunkte,
+                ),
+              ],
               if (i.auswahl.isNotEmpty) ...[
                 _Kopf(t.jrAuswahl),
                 GridView.count(
