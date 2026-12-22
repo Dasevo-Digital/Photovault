@@ -13,6 +13,7 @@ import '../sicherung/dienst.dart';
 import '../sitzung.dart';
 import 'ansichtsleiste.dart';
 import 'erinnerungen.dart';
+import 'jahresende.dart';
 import 'raster.dart';
 import 'sicherung.dart';
 
@@ -303,6 +304,9 @@ class _ZeitleisteState extends State<Zeitleiste> {
                             verbindung: v,
                             imHintergrundAnhalten: true,
                           ),
+                        // Zum Jahresende das Jahr (#684), darunter die
+                        // Erinnerungen von heute.
+                        JahresendKarte(sitzung: sitzung),
                         Erinnerungsstreifen(
                           sitzung: sitzung,
                           stand: server.length,

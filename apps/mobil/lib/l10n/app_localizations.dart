@@ -4075,6 +4075,54 @@ abstract class AppTexte {
   /// **'Reisen'**
   String get jrReisen;
 
+  /// No description provided for @jrFotosAnzahl.
+  ///
+  /// In de, this message translates to:
+  /// **'{n, plural, =1{1 Foto} other{{n} Fotos}}'**
+  String jrFotosAnzahl(int n);
+
+  /// No description provided for @jrVideosAnzahl.
+  ///
+  /// In de, this message translates to:
+  /// **'{n, plural, =1{1 Video} other{{n} Videos}}'**
+  String jrVideosAnzahl(int n);
+
+  /// No description provided for @jrTageAnzahl.
+  ///
+  /// In de, this message translates to:
+  /// **'{n, plural, =1{1 Tag} other{{n} Tage}}'**
+  String jrTageAnzahl(int n);
+
+  /// No description provided for @jrLaenderAnzahl.
+  ///
+  /// In de, this message translates to:
+  /// **'{n, plural, =1{1 Land} other{{n} Länder}}'**
+  String jrLaenderAnzahl(int n);
+
+  /// Karte „Dein Jahr“ oben in der Zeitleiste zum Jahresende (#684), unter den Zahlen.
+  ///
+  /// In de, this message translates to:
+  /// **'Höhepunkte, die besten Fotos und dein Jahresfilm'**
+  String get jahresendeHinweis;
+
+  /// No description provided for @jahresendeOeffnen.
+  ///
+  /// In de, this message translates to:
+  /// **'Jahresrückblick öffnen'**
+  String get jahresendeOeffnen;
+
+  /// No description provided for @jahresendeAusblenden.
+  ///
+  /// In de, this message translates to:
+  /// **'Karte ausblenden'**
+  String get jahresendeAusblenden;
+
+  /// No description provided for @jahresendeAusgeblendet.
+  ///
+  /// In de, this message translates to:
+  /// **'Den Jahresrückblick findest du weiter unter {bibliothek} › {rueckblick}.'**
+  String jahresendeAusgeblendet(String bibliothek, String rueckblick);
+
   /// No description provided for @kalLeer.
   ///
   /// In de, this message translates to:

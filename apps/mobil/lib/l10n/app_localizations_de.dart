@@ -2621,6 +2621,85 @@ class AppTexteDe extends AppTexte {
   String get jrReisen => 'Reisen';
 
   @override
+  String jrFotosAnzahl(int n) {
+    final intl.NumberFormat nNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String nString = nNumberFormat.format(n);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$nString Fotos',
+      one: '1 Foto',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String jrVideosAnzahl(int n) {
+    final intl.NumberFormat nNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String nString = nNumberFormat.format(n);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$nString Videos',
+      one: '1 Video',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String jrTageAnzahl(int n) {
+    final intl.NumberFormat nNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String nString = nNumberFormat.format(n);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$nString Tage',
+      one: '1 Tag',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String jrLaenderAnzahl(int n) {
+    final intl.NumberFormat nNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String nString = nNumberFormat.format(n);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$nString Länder',
+      one: '1 Land',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get jahresendeHinweis =>
+      'Höhepunkte, die besten Fotos und dein Jahresfilm';
+
+  @override
+  String get jahresendeOeffnen => 'Jahresrückblick öffnen';
+
+  @override
+  String get jahresendeAusblenden => 'Karte ausblenden';
+
+  @override
+  String jahresendeAusgeblendet(String bibliothek, String rueckblick) {
+    return 'Den Jahresrückblick findest du weiter unter $bibliothek › $rueckblick.';
+  }
+
+  @override
   String get kalLeer => 'Noch keine Fotos oder Videos.';
 
   @override
