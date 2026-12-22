@@ -1651,7 +1651,11 @@ const COLLAGE_VORLAGEN = {
   stapel: 'Untereinander',
   gross_links: 'Gross links',
   gross_oben: 'Gross oben',
+  monate: '12 Monate',
 };
+// Die Jahrescollage „12 Monate“ (#687), wie im Kern (collage.dart:
+// jahrescollageVorlageId, jahrescollageFormat, jahrescollageHoechstens).
+const JAHRESCOLLAGE = { vorlage: 'monate', format: 'quer', hoechstens: 12 };
 const COLLAGE_FORMATE = [['quadrat', 'Quadrat', 1], ['quer', '3:2', 1.5], ['hoch', '2:3', 2 / 3], ['story', '9:16', 9 / 16]];
 const COLLAGE_FARBEN = ['#ffffff', '#000000', '#2b2b2b', '#f3ebdd'];
 
@@ -1665,16 +1669,37 @@ function collageVorlagenFuer(n) {
   return v;
 }
 
-const collage = { ids: [], vorlage: 'raster', format: 'quadrat', abstand: 0.01, ecken: 0, hintergrund: '#ffffff', url: null, nummer: 0, uhr: null, abbruch: null };
+// jahr: Bei der Jahrescollage ihr Jahr – der Server legt sie dann auf den
+// 31.12. dieses Jahres –, sonst null. gewohnt: das Format der letzten
+// gewöhnlichen Collage; die Jahrescollage beginnt quer, ohne es zu ändern.
+const collage = { ids: [], vorlage: 'raster', format: 'quadrat', gewohnt: 'quadrat', abstand: 0.01, ecken: 0, hintergrund: '#ffffff', jahr: null, url: null, nummer: 0, uhr: null, abbruch: null };
 
 function oeffneCollage(aufnahmen) {
   const bilder = aufnahmen.filter((a) => a.art !== 'video' && !a.konto);
   if (bilder.length < 2 || bilder.length > 9) { meldung(t('Eine Collage braucht 2 bis 9 Fotos.')); return; }
   // Älteste zuerst – wie sie im Album stünden.
   bilder.sort((a, b) => new Date(a.aufgenommen) - new Date(b.aufgenommen));
-  Object.assign(collage, { ids: bilder.map((a) => a.id), vorlage: 'raster' });
+  if (collage.jahr) collage.format = collage.gewohnt;
+  Object.assign(collage, { ids: bilder.map((a) => a.id), vorlage: 'raster', jahr: null });
+  zeigeCollageDialog(t('Collage'), collageVorlagenFuer(bilder.length));
+}
+
+// Die Jahrescollage „12 Monate“ (#687) aus dem Jahresrückblick: je Monat
+// das beste Foto, in Monatsfolge. Sie bietet nur ihre Vorlage an und keine
+// Reihenfolge – die Felder sind die Monate.
+function oeffneJahrescollage(jahr, fotos) {
+  const ids = fotos.map((a) => a.id).slice(0, JAHRESCOLLAGE.hoechstens);
+  if (ids.length < 2) return;
+  if (!collage.jahr) collage.gewohnt = collage.format;
+  Object.assign(collage, { ids, vorlage: JAHRESCOLLAGE.vorlage, format: JAHRESCOLLAGE.format, jahr });
+  zeigeCollageDialog(t('Jahrescollage {jahr}', { jahr }), [JAHRESCOLLAGE.vorlage]);
+}
+
+function zeigeCollageDialog(titel, vorlagen) {
+  $('collage-titel').textContent = titel;
+  $('collage-reihenfolge').hidden = !!collage.jahr;
   const vor = $('collage-vorlagen');
-  vor.replaceChildren(...collageVorlagenFuer(bilder.length).map((id) => {
+  vor.replaceChildren(...vorlagen.map((id) => {
     const b = el('button', 'knopf', t(COLLAGE_VORLAGEN[id]));
     b.type = 'button';
     b.dataset.vorlage = id;
@@ -1720,7 +1745,7 @@ function zeigeCollageReihe() {
 }
 
 function collageWahl(vorschau) {
-  return { ids: collage.ids, vorlage: collage.vorlage, format: collage.format, abstand: collage.abstand, ecken: collage.ecken, hintergrund: collage.hintergrund, ...(vorschau ? { vorschau: true } : {}) };
+  return { ids: collage.ids, vorlage: collage.vorlage, format: collage.format, abstand: collage.abstand, ecken: collage.ecken, hintergrund: collage.hintergrund, ...(collage.jahr ? { jahr: collage.jahr } : {}), ...(vorschau ? { vorschau: true } : {}) };
 }
 
 function collageZeichnen() {
@@ -1769,6 +1794,7 @@ $('collage-speichern').addEventListener('click', async () => {
   const knopf = $('collage-speichern');
   knopf.disabled = true;
   $('collage-meldung').textContent = t('Collage wird gespeichert …');
+  const jahr = collage.jahr;
   try {
     await api('/api/v1/collage', { methode: 'POST', json: collageWahl(false) });
     $('collage-dialog').close();
@@ -1776,7 +1802,9 @@ $('collage-speichern').addEventListener('click', async () => {
     zeitleiste.leeren();
     // Die Ansicht neu – in der Zeitleiste steht die Collage dann schon.
     await zeigeWeg();
-    meldung(t('Collage gespeichert – sie steht in der Zeitleiste bei ihren Fotos.'));
+    meldung(jahr
+      ? t('Jahrescollage gespeichert – sie steht in der Zeitleiste am {tag}.', { tag: new Intl.DateTimeFormat(GEBIET, { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(jahr, 11, 31)) })
+      : t('Collage gespeichert – sie steht in der Zeitleiste bei ihren Fotos.'));
   } catch (x) {
     $('collage-meldung').textContent = x.message;
   } finally {

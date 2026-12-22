@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:kern/services/collage.dart';
 import 'package:kern/services/jahresende.dart';
 import 'package:test/test.dart';
 
@@ -319,6 +320,72 @@ void main() {
         ...texteIn(funktion(rueckblick, 'zeigeJahresrueckblick')),
       };
       expect(deutsch, contains('Jahresfilm'));
+      allesUebersetzt(deutsch);
+    });
+  });
+
+  group('Jahrescollage „12 Monate“ (#687)', () {
+    test('Vorlage, Format und Höchstzahl wie im Kern', () {
+      final zeile = RegExp(
+        r'const JAHRESCOLLAGE = \{([^}]*)\}',
+      ).firstMatch(app)![1]!;
+      expect(zeile, contains("vorlage: '$jahrescollageVorlageId'"));
+      expect(zeile, contains("format: '${jahrescollageFormat.name}'"));
+      expect(zeile, contains('hoechstens: $jahrescollageHoechstens'));
+      expect(app, contains("  $jahrescollageVorlageId: '12 Monate',"));
+    });
+
+    test('nur diese Vorlage, keine Reihenfolge, das Jahr geht mit', () {
+      final jahr = funktion(app, 'oeffneJahrescollage');
+      expect(
+        jahr,
+        contains(
+          'zeigeCollageDialog(t(\'Jahrescollage {jahr}\', { jahr }), '
+          '[JAHRESCOLLAGE.vorlage]);',
+        ),
+      );
+      expect(
+        funktion(app, 'zeigeCollageDialog'),
+        contains(r"$('collage-reihenfolge').hidden = !!collage.jahr;"),
+      );
+      expect(index, contains('<div id="collage-reihenfolge">'));
+      expect(index, contains('<h3 id="collage-titel">'));
+      expect(
+        funktion(app, 'collageWahl'),
+        contains('...(collage.jahr ? { jahr: collage.jahr } : {})'),
+      );
+      // Eine gewöhnliche Collage danach trägt kein Jahr und hat ihr Format
+      // wieder.
+      final gewoehnlich = funktion(app, 'oeffneCollage');
+      expect(gewoehnlich, contains("vorlage: 'raster', jahr: null"));
+      expect(
+        gewoehnlich,
+        contains('if (collage.jahr) collage.format = collage.gewohnt;'),
+      );
+      // Die Vorschau holt der Dialog wie jede Collage am Server.
+      expect(
+        funktion(app, 'collageZeichnen'),
+        contains('body: JSON.stringify(collageWahl(true))'),
+      );
+      expect(
+        funktion(rueckblick, 'zeigeJahresrueckblick'),
+        contains(
+          'oeffneJahrescollage(jahr, d.monatsbeste.map((m) => m.aufnahme))',
+        ),
+      );
+    });
+
+    test('die Texte gibt es auf Englisch', () {
+      final deutsch = {
+        ...texteIn(funktion(app, 'oeffneJahrescollage')),
+        ...texteIn(funktion(app, 'zeigeCollageDialog')),
+        ...texteIn(funktion(rueckblick, 'zeigeJahresrueckblick')),
+        '12 Monate',
+        // Die Meldung des Servers bei zu vielen Fotos der Jahrescollage.
+        '$collageMindestens bis $jahrescollageHoechstens Fotos',
+        'Jahrescollage gespeichert – sie steht in der Zeitleiste am {tag}.',
+      };
+      expect(deutsch, contains('Jahrescollage'));
       allesUebersetzt(deutsch);
     });
   });

@@ -707,7 +707,7 @@
 
 <dialog id="collage-dialog">
   <form method="dialog" id="form-collage">
-    <h3>Collage</h3>
+    <h3 id="collage-titel">Collage</h3>
     <div class="collageflaeche">
       <img id="collage-bild" alt="Vorschau der Collage">
       <div class="collagewahl">
@@ -716,7 +716,7 @@
         <label>Abstand <input type="range" id="collage-abstand" min="0" max="50" step="5"></label>
         <label>Ecken <input type="range" id="collage-ecken" min="0" max="100" step="10"></label>
         <div><span class="leise klein">Hintergrund</span><div id="collage-farben" class="collagefarben"></div></div>
-        <div><span class="leise klein">Ein Klick setzt ein Foto an den Anfang – bei „Gross links“ und „Gross oben“ wird es das grosse.</span><div id="collage-reihe" class="collagereihe"></div></div>
+        <div id="collage-reihenfolge"><span class="leise klein">Ein Klick setzt ein Foto an den Anfang – bei „Gross links“ und „Gross oben“ wird es das grosse.</span><div id="collage-reihe" class="collagereihe"></div></div>
       </div>
     </div>
     <p id="collage-meldung" class="fehler"></p>

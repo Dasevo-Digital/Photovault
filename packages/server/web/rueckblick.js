@@ -213,6 +213,15 @@ async function zeigeJahresrueckblick(jahrText) {
     knopf.addEventListener('click', () => oeffneJahresfilm(jahr, d));
     aktionen.append(knopf);
   }
+  // Eine Collage braucht zwei Fotos – bei einem einzigen Monat gibt es keine.
+  if ((d.monatsbeste || []).length >= 2) {
+    const knopf = el('button', 'rb-knopf');
+    knopf.type = 'button';
+    knopf.append(symbol('collage'), el('span', null, t('Jahrescollage')));
+    knopf.title = t('Je Monat das beste Foto in einem Bild');
+    knopf.addEventListener('click', () => oeffneJahrescollage(jahr, d.monatsbeste.map((m) => m.aufnahme)));
+    aktionen.append(knopf);
+  }
   if (aktionen.childElementCount) teile.push(aktionen);
   const zahlen = el('div', 'kennzahlen');
   zahlen.append(

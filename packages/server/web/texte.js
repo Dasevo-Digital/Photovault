@@ -1355,6 +1355,12 @@ const EN = {
   '{k} Monaten': '{k} months',
   'gut {s} Sekunden': 'about {s} seconds',
   'gut {m} Minuten': 'about {m} minutes',
+  'Jahrescollage': 'Year collage',
+  'Jahrescollage {jahr}': 'Year collage {jahr}',
+  'Je Monat das beste Foto in einem Bild': 'The best photo of each month in one picture',
+  '12 Monate': '12 months',
+  '2 bis 12 Fotos': '2 to 12 photos',
+  'Jahrescollage gespeichert – sie steht in der Zeitleiste am {tag}.': 'Year collage saved – it is in the timeline on {tag}.',
 };
 
 function t(deutsch, werte) {
