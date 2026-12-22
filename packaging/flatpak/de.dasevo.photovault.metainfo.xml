@@ -75,6 +75,13 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="3.89.0" date="2026-12-22">
+      <description>
+        <p>At the end of the year, a “Your year” card at the top of the start view leads to the year in review. The review now shows highlights: the busiest day, countries and places visited for the first time, a comparison with the previous year, the person who appears most often and the longest trip.</p>
+        <p>New in the year in review: a year film with a title, one chapter per month and a closing card with the year’s figures, and a “12 months” collage with the best photo of each month, saved as a new photo on 31 December.</p>
+        <p>Library format 105 and server format 17 are unchanged.</p>
+      </description>
+    </release>
     <release version="3.88.0" date="2026-12-22">
       <description>
         <p>Importing from cards is faster: new files are read only once, thumbnails of large JPEGs no longer decode the whole original, and the check stays responsive with many folders. Exporting many photos runs several at a time and can be cancelled.</p>
