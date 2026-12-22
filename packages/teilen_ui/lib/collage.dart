@@ -22,6 +22,7 @@ class Collagewahl {
     this.abstand = 0.01,
     this.ecken = 0,
     this.hintergrund = 0xFFFFFF,
+    this.jahr,
   });
 
   /// Die Fotos in der Reihenfolge der Felder.
@@ -31,6 +32,12 @@ class Collagewahl {
   final double abstand;
   final double ecken;
   final int hintergrund;
+
+  /// Bei der Jahrescollage „12 Monate“ (#687, Vorlage
+  /// [jahrescollageVorlageId]) ihr Jahr: Sie steht dann am 31.12. dieses
+  /// Jahres ([jahrescollageZeit]) statt beim jüngsten Foto. Am Server erst
+  /// mit der Fähigkeit `jahresrueckblick`.
+  final int? jahr;
 
   Collagewahl mit({
     List<String>? ids,
@@ -46,6 +53,7 @@ class Collagewahl {
     abstand: abstand ?? this.abstand,
     ecken: ecken ?? this.ecken,
     hintergrund: hintergrund ?? this.hintergrund,
+    jahr: jahr,
   );
 
   String get farbtext => '#${hintergrund.toRadixString(16).padLeft(6, '0')}';
@@ -58,6 +66,7 @@ class Collagewahl {
     'abstand': abstand,
     'ecken': ecken,
     'hintergrund': farbtext,
+    'jahr': ?jahr,
     if (vorschau) 'vorschau': true,
   };
 }
@@ -103,6 +112,7 @@ class Collageseite extends StatefulWidget {
     required this.zeichne,
     required this.speichere,
     this.miniatur,
+    this.anfang,
   });
 
   final List<String> ids;
@@ -112,12 +122,19 @@ class Collageseite extends StatefulWidget {
   /// Die Miniatur eines Fotos – für die Reihenfolge.
   final ImageProvider? Function(String id)? miniatur;
 
+  /// Womit die Seite beginnt; ohne: das Raster im Quadrat aus [ids]. Die
+  /// Jahrescollage (#687) beginnt mit den Monatsbesten in Monatsfolge,
+  /// `vorlage: jahrescollageVorlageId`, `format: jahrescollageFormat` und
+  /// ihrem `jahr`. Dann bietet die Seite nur diese Vorlage an und keine
+  /// Reihenfolge – die Felder sind die Monate.
+  final Collagewahl? anfang;
+
   @override
   State<Collageseite> createState() => _CollageseiteState();
 }
 
 class _CollageseiteState extends State<Collageseite> {
-  late Collagewahl _wahl = Collagewahl(ids: widget.ids);
+  late Collagewahl _wahl = widget.anfang ?? Collagewahl(ids: widget.ids);
   Uint8List? _bild;
   var _zeichnet = false;
   var _speichert = false;
@@ -206,8 +223,11 @@ class _CollageseiteState extends State<Collageseite> {
   Widget build(BuildContext context) {
     final t = teilenTexte(context);
     final farben = Theme.of(context).colorScheme;
-    final vorlagen = collagevorlagen(_wahl.ids.length);
     final f = _wahl.format;
+    final monate = _wahl.vorlage == jahrescollageVorlageId;
+    final vorlagen = monate
+        ? [jahrescollageVorlage(_wahl.ids.length, format: f)]
+        : collagevorlagen(_wahl.ids.length);
     final bild = _bild;
     final einstellungen = <Widget>[
       Text(t.collageVorlage, style: Theme.of(context).textTheme.titleSmall),
@@ -295,7 +315,7 @@ class _CollageseiteState extends State<Collageseite> {
             ),
         ],
       ),
-      if (widget.miniatur case final m?) ...[
+      if (widget.miniatur case final m? when !monate) ...[
         const SizedBox(height: 16),
         Text(
           t.collageReihenfolge,
