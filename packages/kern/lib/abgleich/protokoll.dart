@@ -45,11 +45,21 @@ Object? wertAlsJson(Object? w) => w is Uint8List ? {'b': base64.encode(w)} : w;
 Object? wertAusJson(Object? w) =>
     w is Map ? Uint8List.fromList(base64.decode(w['b']! as String)) : w;
 
-/// Wie eine Tabelle gebaut ist: ihre Spalten und ihr Primärschlüssel.
+/// Wie eine Tabelle gebaut ist: ihre Spalten, ihr Primärschlüssel und
+/// ihre übrigen eindeutigen Spalten.
 class _Bau {
-  _Bau(this.spalten, this.schluessel);
+  _Bau(this.spalten, this.schluessel, this.eindeutig, this.nurErsetzen);
   final List<String> spalten;
   final List<String> schluessel;
+
+  /// Je eindeutigem Index ausser dem Primärschlüssel seine Spalten samt
+  /// Sortierfolge, etwa `assets.checksum` oder `tags.name`.
+  final List<List<(String, String)>> eindeutig;
+
+  /// Ob die Tabelle einen eindeutigen Index trägt, den [Protokoll.wendeAn]
+  /// nicht selbst auflösen kann (mit Bedingung oder über einen Ausdruck).
+  /// Heute hat keine abgeglichene Tabelle einen.
+  final bool nurErsetzen;
 }
 
 /// Schreibt mit, welche Zeilen sich ändern, und liest und schreibt Zeilen
@@ -237,7 +247,29 @@ class Protokoll {
     if (schluessel.isEmpty) {
       throw StateError('Tabelle $tabelle hat keinen Primärschlüssel');
     }
-    return _bau[tabelle] = _Bau(spalten, schluessel);
+    final eindeutig = <List<(String, String)>>[];
+    var nurErsetzen = false;
+    for (final i
+        in await db.customSelect('PRAGMA index_list("$tabelle")').get()) {
+      if (i.read<int>('unique') == 0 || i.read<String>('origin') == 'pk') {
+        continue;
+      }
+      final teile = await db
+          .customSelect('PRAGMA index_xinfo("${i.read<String>('name')}")')
+          .get();
+      final spaltenDesIndex = [
+        for (final t in teile)
+          if (t.read<int>('key') != 0)
+            (t.readNullable<String>('name'), t.read<String>('coll')),
+      ];
+      if (i.read<int>('partial') != 0 ||
+          spaltenDesIndex.any((s) => s.$1 == null)) {
+        nurErsetzen = true;
+        continue;
+      }
+      eindeutig.add([for (final (n, c) in spaltenDesIndex) (n!, c)]);
+    }
+    return _bau[tabelle] = _Bau(spalten, schluessel, eindeutig, nurErsetzen);
   }
 
   /// Streicht Einträge, die ein späterer für dieselbe Zeile überholt hat.
@@ -365,6 +397,23 @@ class Protokoll {
   /// Schreibt [zeilen] in die Datenbank – ohne mitzuschreiben – und
   /// meldet drift, welche Tabellen sich geändert haben. Gibt die Tabellen
   /// zurück.
+  ///
+  /// **Ändern, nicht ersetzen (#673).** Bis 3.87 schrieb das hier jede
+  /// Zeile mit `INSERT OR REPLACE`. SQLite löscht dabei die alte Zeile,
+  /// ruft aber ihren Lösch-Auslöser nicht (nur mit `recursive_triggers`),
+  /// den Einfüge-Auslöser dagegen schon: Der Volltextindex bekam zu jeder
+  /// Änderung vom Server eine Zeile dazu, die alte blieb, und die Suche
+  /// fand geänderte und gelöschte Texte weiter. Jetzt ändert ein UPSERT die
+  /// Zeile, und es laufen die Auslöser, die zu einer Änderung gehören.
+  ///
+  /// **Was `REPLACE` sonst noch tat, bleibt.** Es räumte auch Zeilen weg,
+  /// die unter einer anderen Kennung einen eindeutigen Wert belegten – eine
+  /// Prüfsumme in `assets`, einen Namen in `tags`. Das kommt vor, weil eine
+  /// Seite jede Zeile an der Stelle ihrer letzten Änderung bringt: Gab der
+  /// Server den Wert von B an A weiter und änderte B danach noch einmal,
+  /// kommt A vor B. Ein UPSERT bräche dort ab, und der Abgleich hinge. Diese
+  /// Zeilen löscht es deshalb vorher ausdrücklich, mit ihren Auslösern;
+  /// kommt B später, steht es wieder da – wie bisher.
   Future<Set<String>> wendeAn(List<Zeilenstand> zeilen) async {
     final tabellen = <String>{};
     for (final z in zeilen) {
@@ -385,18 +434,40 @@ class Protokoll {
           if (werte.containsKey(s)) s,
       ];
       final teilweise = Abgleichsplan.geteilteSpalten.containsKey(z.tabelle);
+      final zeile =
+          'INTO "${z.tabelle}" (${spalten.map((s) => '"$s"').join(', ')}) '
+          'VALUES (${List.filled(spalten.length, '?').join(', ')})';
+      final eingefuegt = [for (final s in spalten) werte[s]];
+      if (b.nurErsetzen && !teilweise) {
+        // Einen solchen Index kann nur SQLite selbst auflösen; das ist der
+        // Weg bis 3.87, mit seiner Lücke bei den Lösch-Auslösern.
+        await db.customStatement('INSERT OR REPLACE $zeile', eingefuegt);
+        continue;
+      }
+      for (final gruppe in b.eindeutig) {
+        if (!gruppe.every((s) => werte.containsKey(s.$1))) continue;
+        final belegt = [for (final (s, _) in gruppe) werte[s]];
+        // NULL gleicht in einem eindeutigen Index keinem anderen Wert. Die
+        // eigene Zeile erkennt es an den Schlüsselwerten der Zeile selbst –
+        // sie sind es, auf die das UPSERT danach trifft.
+        if (belegt.contains(null)) continue;
+        await db.customStatement(
+          'DELETE FROM "${z.tabelle}" WHERE '
+          '${gruppe.map((s) => '"${s.$1}" = ? COLLATE "${s.$2}"').join(' AND ')} '
+          'AND NOT (${b.schluessel.map((s) => '"$s" IS ?').join(' AND ')})',
+          [...belegt, for (final s in b.schluessel) werte[s]],
+        );
+      }
+      // Bei geteilten Tabellen nur die geteilten Spalten – die übrigen
+      // gehören diesem Rechner.
       final aendern = [
         for (final s in spalten)
           if (!b.schluessel.contains(s)) '"$s" = excluded."$s"',
       ];
-      // Ganze Zeilen ersetzen; bei geteilten Tabellen nur die geteilten
-      // Spalten – die übrigen gehören diesem Rechner.
       await db.customStatement(
-        '${teilweise ? 'INSERT' : 'INSERT OR REPLACE'} INTO "${z.tabelle}" '
-        '(${spalten.map((s) => '"$s"').join(', ')}) '
-        'VALUES (${List.filled(spalten.length, '?').join(', ')})'
-        '${teilweise && aendern.isNotEmpty ? ' ON CONFLICT(${b.schluessel.map((s) => '"$s"').join(', ')}) DO UPDATE SET ${aendern.join(', ')}' : ''}',
-        [for (final s in spalten) werte[s]],
+        'INSERT $zeile ON CONFLICT(${b.schluessel.map((s) => '"$s"').join(', ')}) '
+        'DO ${aendern.isEmpty ? 'NOTHING' : 'UPDATE SET ${aendern.join(', ')}'}',
+        eingefuegt,
       );
     }
     // Diese Zeilen gehen an den Abfragen vorbei, die den Stand der
