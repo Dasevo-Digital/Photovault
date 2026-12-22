@@ -80,6 +80,21 @@ class _TierUebersichtState extends State<TierUebersicht> {
   /// Rest kommt nach dem Benennen der ersten.
   static const _hoechstensEinzelne = 120;
 
+  /// Wie lange Änderungen von aussen gesammelt werden, ehe der Reiter neu
+  /// lädt (#651) – siehe [_vonAussen].
+  static const _fensterdauer = Duration(seconds: 2);
+
+  /// Läuft, solange Änderungen von aussen gesammelt werden; danach wird
+  /// einmal geladen.
+  Timer? _fenster;
+
+  /// Ob seit dem Beginn des laufenden Ladens von aussen geändert wurde.
+  bool _aufgeschoben = false;
+
+  /// Wie viele Befehle dieses Reiters gerade laufen. Ihre Änderungen lädt
+  /// [_fuehreAus] danach sofort selbst.
+  int _eigene = 0;
+
   LibraryState get _library => widget.library;
 
   @override
@@ -91,13 +106,47 @@ class _TierUebersichtState extends State<TierUebersicht> {
     final db = _library.db;
     _aenderungen = db
         .tableUpdates(TableUpdateQuery.onAllTables([db.tiere, db.tierfunde]))
-        .listen((_) => _lade());
+        .listen((_) => _vonAussen());
   }
 
   @override
   void dispose() {
+    _fenster?.cancel();
     _aenderungen?.cancel();
     super.dispose();
+  }
+
+  /// Tiere oder Funde haben sich geändert, ohne dass es ein Befehl dieses
+  /// Reiters war – meist die Tiersuche, die je Foto schreibt.
+  ///
+  /// **Gesammelt, nicht je Änderung** (#651). Jedes Laden liest alle
+  /// sichtbaren Funde samt Einbettung und rechnet die Vorschläge neu, ein
+  /// Vergleich jedes Fundes mit jedem. Lud der offene Reiter nach jedem
+  /// Fund, rechnete er während der ganzen Suche ununterbrochen und nahm
+  /// ihr die Rechenzeit. Jetzt wartet er [_fensterdauer] und lädt dann
+  /// einmal den neuesten Stand; was während des Ladens kommt, wartet auf
+  /// das nächste Fenster.
+  void _vonAussen() {
+    if (_eigene > 0 || _fenster != null) return;
+    if (_laedt) {
+      _aufgeschoben = true;
+      return;
+    }
+    _fenster = Timer(_fensterdauer, () {
+      _fenster = null;
+      if (mounted) unawaited(_lade());
+    });
+  }
+
+  /// Lädt sofort, falls Änderungen auf ihr Fenster warten – wenn der
+  /// Reiter nach einer anderen Ansicht wieder vorn ist, in der vielleicht
+  /// ein Tier umbenannt wurde.
+  void _faelligesJetzt() {
+    final f = _fenster;
+    if (f == null || !mounted) return;
+    f.cancel();
+    _fenster = null;
+    unawaited(_lade());
   }
 
   Future<void> _lade() async {
@@ -106,24 +155,39 @@ class _TierUebersichtState extends State<TierUebersicht> {
       return;
     }
     _laedt = true;
+    _aufgeschoben = false;
     try {
       final stand = await ladeTierstand(_library);
       if (mounted) setState(() => _stand = stand);
     } finally {
       _laedt = false;
     }
-    if (_nochmal && mounted) {
+    if (!mounted) return;
+    if (_nochmal) {
       _nochmal = false;
       await _lade();
+    } else if (_aufgeschoben) {
+      _aufgeschoben = false;
+      _vonAussen();
     }
   }
 
+  /// Führt einen Befehl dieses Reiters aus und zeigt seine Wirkung
+  /// gleich – wer benennt, soll nicht auf das Fenster aus [_vonAussen]
+  /// warten.
   Future<void> _fuehreAus(Befehl<Object?> befehl) async {
+    _eigene++;
     try {
       await _library.db.fuehreAus(befehl);
     } catch (e) {
       melde.fehler('$e');
+    } finally {
+      _eigene--;
     }
+    if (!mounted) return;
+    _fenster?.cancel();
+    _fenster = null;
+    await _lade();
   }
 
   void _starteSuche() {
@@ -181,17 +245,21 @@ class _TierUebersichtState extends State<TierUebersicht> {
         ),
       ),
     );
+    _faelligesJetzt();
   }
 
-  Future<void> _oeffneTier(TierData tier) => Navigator.of(context).push(
-    MaterialPageRoute(
-      builder: (_) => SearchScreen(
-        library: _library,
-        startFilter: SearchFilters(tierIds: [tier.id]),
-        titel: tier.name,
+  Future<void> _oeffneTier(TierData tier) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => SearchScreen(
+          library: _library,
+          startFilter: SearchFilters(tierIds: [tier.id]),
+          titel: tier.name,
+        ),
       ),
-    ),
-  );
+    );
+    _faelligesJetzt();
+  }
 
   Future<void> _tierMenue(TierData tier) async {
     final t = AppTexte.of(context);

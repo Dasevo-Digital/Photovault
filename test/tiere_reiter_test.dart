@@ -1,7 +1,8 @@
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:drift/drift.dart' show Value;
+import 'package:drift/drift.dart'
+    show ApplyInterceptor, QueryExecutor, QueryInterceptor, Value;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -15,6 +16,22 @@ import 'package:photo_vault/l10n/app_localizations.dart';
 import 'package:photo_vault/screens/tiere_screen.dart';
 import 'package:photo_vault/state/library_state.dart';
 
+/// Zählt, wie oft der Reiter seinen Stand lädt: Jedes Laden liest die
+/// Tiere nach Namen geordnet ([AppDatabase.alleTiere]).
+class _Ladezaehler extends QueryInterceptor {
+  var ladevorgaenge = 0;
+
+  @override
+  Future<List<Map<String, Object?>>> runSelect(
+    QueryExecutor executor,
+    String statement,
+    List<Object?> args,
+  ) {
+    if (statement.contains('FROM "tiere" ORDER BY')) ladevorgaenge++;
+    return executor.runSelect(statement, args);
+  }
+}
+
 /// Der Reiter „Tiere“ (#542): was er ohne Modell, mit offenen Fotos und
 /// mit Funden zeigt – und dass Bestätigen und Benennen wirklich in der
 /// Datenbank ankommen.
@@ -22,10 +39,12 @@ void main() {
   late Directory wurzel;
   late AppDatabase db;
   late LibraryState library;
+  late _Ladezaehler zaehler;
 
   setUp(() async {
     wurzel = Directory.systemTemp.createTempSync('pv_tiere_reiter_');
-    db = AppDatabase(NativeDatabase.memory());
+    zaehler = _Ladezaehler();
+    db = AppDatabase(NativeDatabase.memory().interceptWith(zaehler));
     library = LibraryState()
       ..db = db
       ..paths = await StoragePaths.forTesting(
@@ -189,6 +208,35 @@ void main() {
       expect({for (final f in funde) f.tierId}, {tiere.single.id});
       expect(find.text('Mimi'), findsOneWidget);
       expect(find.text('Ähnliche ohne Namen'), findsNothing);
+      await abbauen(tester);
+    });
+  });
+
+  testWidgets('während der Tiersuche lädt der Reiter gesammelt (#651)', (
+    tester,
+  ) async {
+    await tester.runAsync(() async {
+      await db.tierAnlegen('bello', 'Bello', art: 'hund');
+      await fund('f1', vektor(0), tierId: 'bello');
+      await fund('f2', vektor(0, 0.1), tierId: 'bello');
+      await zeige(tester);
+      expect(find.text('2 Fotos'), findsOneWidget);
+      final vorher = zaehler.ladevorgaenge;
+
+      // Wie die Tiersuche: je Foto ein Fund, in rascher Folge. Bisher lud
+      // der Reiter nach jedem und rechnete alle Vorschläge neu.
+      for (var i = 0; i < 12; i++) {
+        await fund('neu$i', vektor(4, 0.01 * i));
+        await tester.pump(const Duration(milliseconds: 10));
+        await Future<void>.delayed(const Duration(milliseconds: 40));
+      }
+      expect(zaehler.ladevorgaenge - vorher, lessThanOrEqualTo(2));
+
+      // Nach dem Fenster einmal, mit dem neuesten Stand.
+      await Future<void>.delayed(const Duration(milliseconds: 2300));
+      await takte(tester);
+      expect(zaehler.ladevorgaenge - vorher, inInclusiveRange(1, 3));
+      expect(find.text('Ähnliche ohne Namen'), findsOneWidget);
       await abbauen(tester);
     });
   });
