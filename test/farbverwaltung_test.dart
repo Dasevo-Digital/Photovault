@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:farbverwaltung/farbverwaltung.dart';
@@ -189,4 +190,95 @@ void main() {
       expect(await dienst.exportiere(quelle), normal);
     },
   );
+
+  // #505: Die native Umrechnung nimmt höchstens 32 Mio. Pixel je Aufruf, und
+  // die Prüfung der Bildmasse liess vorher auch nicht mehr durch. Ein Export
+  // mit Ausgabeprofil scheiterte so über 32 MP; ohne Profil ging er durch.
+  group('über 32 MP (#505)', () {
+    test(
+      'in Streifen umgerechnet: jedes Pixel wie für sich allein, auch an den Nähten',
+      () {
+        // Eine Palette einmal am Stück umgerechnet ist die Erwartung. Das
+        // grosse Bild aus ihren Farben geht über die Grenze eines Aufrufs
+        // hinaus, und die Naht liegt mitten in einer Folge von Farben.
+        final zufall = Random(505);
+        const farben = 4096;
+        final palette = Uint8List.fromList([
+          for (var i = 0; i < farben * 3; i++) zufall.nextInt(256),
+        ]);
+        final erwartet = Farbengine.transformiere(
+          palette,
+          quelle: p3,
+          ziel: srgb,
+        );
+        expect(erwartet, isNot(palette));
+
+        const pixel = Farbengine.hoechstensPixelJeAufruf + 1001;
+        final bild = Uint8List(pixel * 3);
+        int farbeVon(int i) => (i * 7919 + (i >> 12)) % farben;
+        for (var i = 0; i < pixel; i++) {
+          final f = farbeVon(i) * 3;
+          bild[i * 3] = palette[f];
+          bild[i * 3 + 1] = palette[f + 1];
+          bild[i * 3 + 2] = palette[f + 2];
+        }
+
+        final aus = Farbengine.transformiere(bild, quelle: p3, ziel: srgb);
+        expect(aus.length, bild.length);
+        var falsch = 0;
+        for (var i = 0; i < pixel; i++) {
+          final f = farbeVon(i) * 3;
+          if (aus[i * 3] != erwartet[f] ||
+              aus[i * 3 + 1] != erwartet[f + 1] ||
+              aus[i * 3 + 2] != erwartet[f + 2]) {
+            falsch++;
+          }
+        }
+        expect(falsch, 0);
+      },
+      timeout: const Timeout(Duration(minutes: 2)),
+    );
+
+    test(
+      'ein Export mit Ausgabeprofil geht durch und ist bis unten umgerechnet',
+      () async {
+        // 6000 × 5400 = 32,4 MP, wie eine Kamera mit 45 MP nach einem
+        // leichten Zuschnitt. Eine Fläche, damit Kodieren und Dekodieren in
+        // reinem Dart schnell gehen.
+        const breite = 6000, hoehe = 5400;
+        const farbe = [180, 40, 60];
+        final gross = Uint8List.fromList(
+          img.encodeJpg(
+            img.Image(width: breite, height: hoehe)
+              ..clear(img.ColorRgb8(farbe[0], farbe[1], farbe[2])),
+            quality: 95,
+          ),
+        );
+        await dienst.speichern(const Farbeinstellungen(ausgabe: 'p3'));
+
+        final aus = await dienst.exportiere(gross);
+        expect(JpegIcc.lesen(aus), p3);
+        final bild = img.decodeJpg(aus)!;
+        expect((bild.width, bild.height), (breite, hoehe));
+        final soll = Farbengine.transformiere(
+          Uint8List.fromList(farbe),
+          ziel: p3,
+        );
+        expect(soll, isNot(farbe));
+        // Oben im ersten Streifen, unten im letzten.
+        for (final (x, y) in [(3, 3), (breite - 4, hoehe - 4)]) {
+          final px = bild.getPixel(x, y);
+          final ist = [px.r.toInt(), px.g.toInt(), px.b.toInt()];
+          for (var k = 0; k < 3; k++) {
+            expect(
+              (ist[k] - soll[k]).abs(),
+              lessThanOrEqualTo(2),
+              reason: 'Pixel ($x, $y), Kanal $k: $ist statt $soll',
+            );
+          }
+        }
+      },
+      timeout: const Timeout(Duration(minutes: 2)),
+    );
+  });
 }

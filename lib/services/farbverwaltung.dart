@@ -273,6 +273,15 @@ typedef Exportzeichen = ({
   int qualitaet,
 });
 
+/// So viele Pixel darf ein Bild haben, das [Farbverwaltung] umrechnet
+/// (#505) – so viele, wie ein Wasserzeichen ohne Umrechnung bekommt
+/// ([wasserzeichenHoechstensFotoPixel]). Bis dahin galt die Grenze von
+/// [JpegIcc.masse], 32 MP, und ein Export in voller Auflösung oder ein
+/// Panorama scheiterte, sobald ein Ausgabeprofil gesetzt war; ohne Profil
+/// ging er durch. Die Umrechnung selbst geht in Streifen
+/// ([Farbengine.transformiere]).
+const farbumrechnungHoechstensPixel = wasserzeichenHoechstensFotoPixel;
+
 Uint8List _wandleJpeg(
   ({
     Uint8List jpeg,
@@ -286,7 +295,7 @@ Uint8List _wandleJpeg(
   })
   w,
 ) {
-  JpegIcc.masse(w.jpeg);
+  JpegIcc.masse(w.jpeg, maxPixel: farbumrechnungHoechstensPixel);
   final quelle = JpegIcc.lesen(w.jpeg);
   final bild = img.decodeJpg(w.jpeg);
   if (bild == null) throw const FarbprofilFehler();
