@@ -4785,13 +4785,21 @@ zeigeFassung($('anmeldung-fassung'));
 //
 // Leaflet aus dem eigenen Bündel (web/leaflet, BSD-2), Kacheln von
 // OpenStreetMap. Die Punkte rechnet der Server mit derselben Regel wie das
-// Telefon (kartengruppen); bei jedem Verschieben oder Zoomen neu.
+// Telefon (kartengruppen); bei jedem Zoomen neu.
+//
+// Ab KARTE_AUSSCHNITT_AB nur für den Ausschnitt mit Rand (#644): Bis 3.87
+// gruppierte der Server je Zoomschritt alle Orte der Welt, ab Zoom 17 mit
+// allen Kennungen, und hier entstand für jede Gruppe ein Marker – bei grossen
+// Bibliotheken zehntausende. Verschieben lädt erst nach, wenn das Bild den
+// geladenen Ausschnitt verlässt.
 
 let leafletKarte = null;
 let karteGruppe = null;  // die zuletzt angetippte Gruppe, für #/karte/gruppe
 let karteMarker = null;
 let karteLauf = 0;
-let orteZoom = null;
+// Was zuletzt geladen ist: {zoom, ausschnitt} – ausschnitt null für die Welt.
+let orteGeladen = null;
+const KARTE_AUSSCHNITT_AB = 8;
 
 async function zeigeKarte() {
   markiereNav('karte');
@@ -4804,37 +4812,57 @@ async function zeigeKarte() {
     leafletKarte.on('moveend', () => ladeOrte());
     await ladeOrte(true);
   } else if (stillerLauf) {
-    orteZoom = null;
+    orteGeladen = null;
     await ladeOrte();
   } else {
     setTimeout(() => leafletKarte.invalidateSize(), 50);
   }
 }
 
+// Ob der geladene Ausschnitt a das Bild b ganz enthält. Beide zählen die
+// Länge so, wie Leaflet sie gerade zählt – springt die Karte über die
+// Datumsgrenze (worldCopyJump), passt es nicht mehr, und es wird neu geladen.
+function ausschnittEnthaelt(a, b) {
+  return a.sued <= b.getSouth() && a.nord >= b.getNorth() && a.west <= b.getWest() && a.ost >= b.getEast();
+}
+
 async function ladeOrte(zentrieren = false) {
-  // Die Antwort hängt nur vom Zoom ab; blosses Verschieben braucht nichts Neues.
   const zoom = Math.round(leafletKarte.getZoom());
-  if (zoom === orteZoom && !zentrieren) return;
-  orteZoom = zoom;
+  const sicht = leafletKarte.getBounds();
+  const geladen = orteGeladen;
+  if (!zentrieren && geladen && geladen.zoom === zoom && (!geladen.ausschnitt || ausschnittEnthaelt(geladen.ausschnitt, sicht))) return;
+  // Zum Einpassen beim ersten Öffnen braucht es alle Orte.
+  let adresse = `/api/v1/orte?zoom=${zoom}`;
+  if (!zentrieren && zoom >= KARTE_AUSSCHNITT_AB) {
+    const r = sicht.pad(0.5);
+    adresse += `&sued=${r.getSouth()}&west=${r.getWest()}&nord=${r.getNorth()}&ost=${r.getEast()}`;
+  }
   const lauf = ++karteLauf;
-  const d = await api(`/api/v1/orte?zoom=${zoom}`);
+  const d = await api(adresse);
   if (lauf !== karteLauf) return;
+  orteGeladen = { zoom, ausschnitt: d.ausschnitt || null };
+  // Die Punkte kommen mit -180 bis 180; jenseits der Datumsgrenze gehören
+  // sie dorthin, wo Leaflet den Ausschnitt gerade zählt.
+  const mitte = d.ausschnitt ? (d.ausschnitt.west + d.ausschnitt.ost) / 2 : 0;
   karteMarker.clearLayers();
   const punkte = [];
   for (const g of d.gruppen) {
+    const laenge = d.ausschnitt ? g.laenge + 360 * Math.round((mitte - g.laenge) / 360) : g.laenge;
     const icon = L.divIcon({ className: '', html: `<div class="punkt${g.anzahl > 99 ? ' gross' : ''}">${g.anzahl}</div>`, iconSize: [36, 36] });
-    const m = L.marker([g.breite, g.laenge], { icon });
+    const m = L.marker([g.breite, laenge], { icon });
     m.on('click', async () => {
-      if (g.anzahl > 1 && leafletKarte.getZoom() < 17) { leafletKarte.setView([g.breite, g.laenge], leafletKarte.getZoom() + 2); return; }
+      if (g.anzahl > 1 && leafletKarte.getZoom() < 17) { leafletKarte.setView([g.breite, laenge], leafletKarte.getZoom() + 2); return; }
       let r;
       try {
-        r = await api('/api/v1/aufnahmen/liste', { methode: 'POST', json: { ids: g.ids } });
+        // Die Kennungen einer Gruppe kommen erst jetzt, je Zelle (#644).
+        const ids = g.ids || (await api(`/api/v1/orte/zelle?zoom=${zoom}&x=${g.zelle[0]}&y=${g.zelle[1]}`)).ids;
+        r = await api('/api/v1/aufnahmen/liste', { methode: 'POST', json: { ids } });
       } catch (x) { meldung(x.message); return; }
       karteGruppe = { aufnahmen: r.aufnahmen, titel: t(g.anzahl === 1 ? '{n} Aufnahme an diesem Ort' : '{n} Aufnahmen an diesem Ort', { n: g.anzahl }) };
       location.hash = '#/karte/gruppe';
     });
     m.addTo(karteMarker);
-    punkte.push([g.breite, g.laenge]);
+    punkte.push([g.breite, laenge]);
   }
   if (zentrieren && punkte.length) leafletKarte.fitBounds(punkte, { padding: [30, 30], maxZoom: 12 });
 }

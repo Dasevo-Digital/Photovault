@@ -1985,6 +1985,76 @@ void main() {
     );
   });
 
+  test('Orte: nur der Ausschnitt, auch über die Datumsgrenze (#644)', () async {
+    // Bis 3.87 gruppierte der Server je Zoomschritt alle Orte der Welt und
+    // schickte ab Zoom 17 alle Kennungen mit.
+    final a = await ladeHoch(erikaToken, 'tor.jpg', 10);
+    final b = await ladeHoch(erikaToken, 'dom.jpg', 60);
+    final c = await ladeHoch(erikaToken, 'hafen.jpg', 120);
+    final d = await ladeHoch(erikaToken, 'fidschi.jpg', 150);
+    final e = await ladeHoch(erikaToken, 'samoa.jpg', 180);
+    final db = (await bibliotheken.fuer(erika.id)).bibliothek.db;
+    for (final (id, breite, laenge) in [
+      (a, 52.5163, 13.3777),
+      (b, 52.5191, 13.4010),
+      (c, 53.5413, 9.9841),
+      (d, -17.7134, 178.0650),
+      (e, -13.8333, -171.7667),
+    ]) {
+      await (db.update(db.assets)..where((t) => t.id.equals(id))).write(
+        AssetsCompanion(latitude: Value(breite), longitude: Value(laenge)),
+      );
+    }
+    Future<Map<String, Object?>> orte(String abfrage, {String? token}) async =>
+        jsonAus(
+          await frag(
+            'GET',
+            '/api/v1/orte?$abfrage',
+            token: token ?? erikaToken,
+          ),
+        );
+
+    const berlin = 'zoom=9&sued=52.4&west=13.2&nord=52.6&ost=13.6';
+    final nah = await orte(berlin);
+    final gruppen = (nah['gruppen']! as List).cast<Map>();
+    expect(gruppen, hasLength(1), reason: 'Hamburg liegt draussen');
+    expect(gruppen.single['anzahl'], 2);
+    // Keine Kennungen für eine Gruppe: Die holt erst das Antippen.
+    expect(gruppen.single.containsKey('ids'), isFalse);
+    final aus = (nah['ausschnitt']! as Map).cast<String, num>();
+    expect(aus['sued'], lessThanOrEqualTo(52.4));
+    expect(aus['nord'], greaterThanOrEqualTo(52.6));
+    expect(aus['west'], lessThanOrEqualTo(13.2));
+    expect(aus['ost'], greaterThanOrEqualTo(13.6));
+    final zelle = (gruppen.single['zelle']! as List).cast<int>();
+    final inZelle = await jsonAus(
+      await frag(
+        'GET',
+        '/api/v1/orte/zelle?zoom=9&x=${zelle[0]}&y=${zelle[1]}',
+        token: erikaToken,
+      ),
+    );
+    expect(inZelle['ids'], unorderedEquals([a, b]));
+    expect(
+      (await frag(
+        'GET',
+        '/api/v1/orte/zelle?zoom=9',
+        token: erikaToken,
+      )).statusCode,
+      400,
+    );
+
+    // Jenseits der Datumsgrenze zählt Leaflet weiter, bis 190.
+    final pazifik = await orte('zoom=8&sued=-25&west=170&nord=-10&ost=190');
+    final dort = (pazifik['gruppen']! as List).cast<Map>();
+    expect([
+      for (final g in dort) ...g['ids']! as List,
+    ], unorderedEquals([d, e]));
+
+    // Ein anderes Konto sieht dort nichts.
+    expect((await orte(berlin, token: maxToken))['gruppen'], isEmpty);
+  });
+
   test(
     'Zustand nennt die Fassung; Papierkorb listet, was drin liegt',
     () async {

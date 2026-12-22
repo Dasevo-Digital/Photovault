@@ -398,6 +398,7 @@ Handler baueApi({
           karte?.kachel(r, stil, z, x, y) ?? _kachelBeimAnbieter(stil, z, x, y),
     )
     ..get('/api/v1/orte', api.orte)
+    ..get('/api/v1/orte/zelle', api.ortszelle)
     ..get('/api/v1/orte/suche', api.orteSuche)
     ..get('/api/v1/laender', api.laender)
     ..get('/api/v1/laender/aufnahmen', api.amOrt)
@@ -2305,14 +2306,48 @@ class _Api {
     });
   }
 
+  /// `?zoom=` → `{gruppen}`: die Punkte der Karte, gruppiert wie am
+  /// Telefon ([kartengruppenVon]).
+  ///
+  /// Mit `sued`, `west`, `nord` und `ost` (#644) nur die Gruppen in diesem
+  /// Ausschnitt, auf ganze Zellen erweitert ([Kartenausschnitt]); die
+  /// Antwort nennt ihn unter `ausschnitt`. Kennungen trägt dann nur eine
+  /// Gruppe aus einer Aufnahme, die übrigen ihre `zelle` für
+  /// [ortszelle]. Bis 3.87 gruppierte der Server bei jedem Zoomschritt die
+  /// ganze Welt und schickte ab Zoom 17 alle Kennungen mit. Ohne Ausschnitt
+  /// bleibt es dabei – für eine Oberfläche, die noch von vorher offen ist.
   Future<Response> orte(Request anfrage) async {
     final db = (await _bereich(anfrage)).bibliothek.db;
-    final zoom =
-        (double.tryParse(anfrage.url.queryParameters['zoom'] ?? '') ?? 4)
-            .clamp(0, 20)
-            .toDouble();
+    final q = anfrage.url.queryParameters;
+    final zoom = (double.tryParse(q['zoom'] ?? '') ?? 4)
+        .clamp(0, 20)
+        .toDouble();
+    final grenzen = [
+      for (final k in ['sued', 'west', 'nord', 'ost'])
+        double.tryParse(q[k] ?? ''),
+    ];
+    final ausschnitt = grenzen.every((g) => g != null && g.isFinite)
+        ? Kartenausschnitt.um(
+            zoom,
+            sued: grenzen[0]!,
+            west: grenzen[1]!,
+            nord: grenzen[2]!,
+            ost: grenzen[3]!,
+          )
+        : null;
+    List<int> zelle(Kartenort o) {
+      final (x, y) = kartenzelle(o.breite, o.laenge, zoom);
+      return [x, y];
+    }
+
     final gruppen = kartengruppenVon(
-      await db.orteKurz(),
+      ausschnitt == null
+          ? await db.orteKurz()
+          : await db.orteImAusschnitt(
+              sued: ausschnitt.sued,
+              nord: ausschnitt.nord,
+              laengen: ausschnitt.laengen,
+            ),
       zoom,
       breite: (o) => o.breite,
       laenge: (o) => o.laenge,
@@ -2327,8 +2362,39 @@ class _Api {
             // Die Oberfläche fragt sie nur für eine einzelne Aufnahme oder
             // ganz nah ab. Bei wenig Zoom machten sie die Antwort 1000-mal so
             // gross (2 MB bei 100.000 Fotos).
-            if (g.length == 1 || zoom >= 17) 'ids': [for (final o in g) o.id],
+            if (g.length == 1 || (ausschnitt == null && zoom >= 17))
+              'ids': [for (final o in g) o.id],
+            if (ausschnitt != null && g.length > 1) 'zelle': zelle(g.first),
           },
+      ],
+      'ausschnitt': ?ausschnitt?.toJson(),
+    });
+  }
+
+  /// `?zoom=&x=&y=` → `{ids}`: die Aufnahmen einer Zelle der Karte (siehe
+  /// [kartenzelle]), die jüngste zuerst (#644). Die Karte im Browser holt
+  /// sie erst, wenn jemand eine Gruppe antippt, statt sie für jede Gruppe
+  /// mitzuschicken.
+  Future<Response> ortszelle(Request anfrage) async {
+    final db = (await _bereich(anfrage)).bibliothek.db;
+    final q = anfrage.url.queryParameters;
+    final zoom = double.tryParse(q['zoom'] ?? '');
+    final x = int.tryParse(q['x'] ?? '');
+    final y = int.tryParse(q['y'] ?? '');
+    if (zoom == null || !zoom.isFinite || x == null || y == null) {
+      return _json({'fehler': 'zoom, x oder y fehlt'}, status: 400);
+    }
+    final z = zoom.clamp(0, 20).toDouble();
+    final zelle = Kartenausschnitt.zelle(z, x, y);
+    final orte = await db.orteImAusschnitt(
+      sued: zelle.sued,
+      nord: zelle.nord,
+      laengen: zelle.laengen,
+    );
+    return _json({
+      'ids': [
+        for (final o in orte)
+          if (kartenzelle(o.breite, o.laenge, z) == (x, y)) o.id,
       ],
     });
   }

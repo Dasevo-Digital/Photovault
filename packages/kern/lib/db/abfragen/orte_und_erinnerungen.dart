@@ -186,6 +186,47 @@ extension ErinnerungsAbfragen on AppDatabase {
     return alle..sort(kartenortNeuesteZuerst);
   }
 
+  /// Wie [orteKurz], aber nur zwischen den Breiten [sued] und [nord] und –
+  /// wenn gesetzt – in den Längenbereichen [laengen] (je von, bis, in -180
+  /// bis 180): für die Karte im Browser, die ab mittlerem Zoom nur ihren
+  /// Ausschnitt holt (#644, siehe `Kartenausschnitt`). Die Bedingung auf
+  /// Breite und Länge trifft den Index `idx_assets_gps`.
+  Future<List<Kartenort>> orteImAusschnitt({
+    required double sued,
+    required double nord,
+    List<(double, double)>? laengen,
+  }) async {
+    final laengenbedingung = laengen == null
+        ? ''
+        : 'AND (${List.filled(laengen.length, 'longitude BETWEEN ? AND ?').join(' OR ')}) ';
+    final zeilen = await customSelect(
+      'SELECT id, latitude, longitude, file_created_at FROM assets '
+      'WHERE $rasterSichtbar '
+      'AND latitude IS NOT NULL AND longitude IS NOT NULL '
+      'AND latitude BETWEEN ? AND ? '
+      '$laengenbedingung'
+      'ORDER BY file_created_at DESC, id DESC',
+      variables: [
+        Variable(sued),
+        Variable(nord),
+        for (final (von, bis) in laengen ?? const <(double, double)>[]) ...[
+          Variable(von),
+          Variable(bis),
+        ],
+      ],
+      readsFrom: {assets},
+    ).get();
+    return [
+      for (final z in zeilen)
+        (
+          id: z.read<String>('id'),
+          breite: z.read<double>('latitude'),
+          laenge: z.read<double>('longitude'),
+          zeit: z.read<DateTime>('file_created_at'),
+        ),
+    ];
+  }
+
   /// Die erkannten Orte (Stadt und Land) mit Anzahl und dem jüngsten Foto
   /// als Titelbild, der zuletzt besuchte Ort zuerst – für den Streifen
   /// „Orte“ im Erkunden-Tab.

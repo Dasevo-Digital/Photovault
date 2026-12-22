@@ -43,6 +43,18 @@ void main() {
     expect(funktion('schliesse'), contains('clearTimeout(liveUhr)'));
   });
 
+  test('die Karte lädt ab mittlerem Zoom nur ihren Ausschnitt', () {
+    // Bis 3.87 lud sie je Zoomschritt alle Orte der Welt, ab Zoom 17 mit
+    // allen Kennungen, und legte für jede Gruppe einen Marker an (#644).
+    final lade = funktion('ladeOrte');
+    expect(lade, contains('zoom >= KARTE_AUSSCHNITT_AB'));
+    expect(lade, contains('&sued=\${r.getSouth()}&west=\${r.getWest()}'));
+    expect(lade, contains('ausschnittEnthaelt(geladen.ausschnitt, sicht)'));
+    // Die Kennungen einer Gruppe erst beim Antippen.
+    expect(lade, contains('g.ids || (await api(`/api/v1/orte/zelle?'));
+    expect(app, isNot(contains('json: { ids: g.ids }')));
+  });
+
   test('die Frist des Papierkorbs geht nur als 1 bis 3650 Tage hinaus', () {
     // Ein geleertes Feld „nach … Tagen“ schickte Number('') = 0, und der
     // Server leerte daraufhin den ganzen Papierkorb endgültig.
