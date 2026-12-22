@@ -59,8 +59,10 @@ class _IntegrityCheckScreenState extends State<IntegrityCheckScreen> {
   Future<void> _load() async {
     setState(() => _loading = true);
     try {
-      final assets = await widget.library.db.allAssetsForIntegrityCheck();
-      final faces = await widget.library.db.allFaces();
+      // Nur die Spalten, die die Prüfung ansieht (#650): keine ganzen
+      // Fotozeilen und keine Einbettungen der Gesichter.
+      final assets = await widget.library.db.aufnahmepfadeZurPruefung();
+      final ausschnitte = await widget.library.db.gesichtsausschnitte();
       final masks = await widget.library.db.allDevelopMasks();
       final varianten = await widget.library.db.variantenDateienZurPruefung();
       final gesperrt = {
@@ -96,9 +98,8 @@ class _IntegrityCheckScreenState extends State<IntegrityCheckScreen> {
             ),
         ],
         faceCrops: [
-          for (final f in faces)
-            if (f.cropRelativePath != null)
-              FaceCropSnapshot(faceId: f.id, relativePath: f.cropRelativePath!),
+          for (final f in ausschnitte)
+            FaceCropSnapshot(faceId: f.faceId, relativePath: f.pfad),
         ],
         masks: [
           for (final m in masks)

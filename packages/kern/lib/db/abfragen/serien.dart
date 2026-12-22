@@ -11,6 +11,20 @@ bool istVariantenstapel(String? stackId) =>
 
 String variantenstapelId(String kennung) => '$variantenstapelPraefix$kennung';
 
+/// Was die Integritätsprüfung von einer Aufnahme braucht (siehe
+/// [SerienAbfragen.aufnahmepfadeZurPruefung]).
+typedef Aufnahmepfade = ({
+  String id,
+  String relativePath,
+  String? thumbnailRelativePath,
+  String? previewRelativePath,
+  String? developedRelativePath,
+  String? restoredRelativePath,
+  String? trimmedRelativePath,
+  String checksum,
+  bool isLocked,
+});
+
 /// Unter diesem Schlüssel merkt sich `verworfene_serien`, dass eine Aufnahme
 /// aus einer von Hand aufgelösten Serie stammt (#364).
 String serienausnahme(String assetId) => 'serie:$assetId';
@@ -377,11 +391,45 @@ extension SerienAbfragen on AppDatabase {
       t.thumbnailRelativePath.isNull() |
       (t.type.equals('VIDEO') & t.previewRelativePath.isNull());
 
-  /// Für die Bibliotheks-Integritätsprüfung (IntegrityCheckScreen): bewusst
-  /// vollständig ungefiltert (auch gelöscht/gesperrt), da all diese Assets
-  /// weiterhin echte Dateien auf der Platte referenzieren, die geprüft
-  /// werden müssen.
+  /// Alle Aufnahmen als ganze Zeilen, bewusst vollständig ungefiltert
+  /// (auch gelöscht/gesperrt), da all diese Assets weiterhin echte Dateien
+  /// auf der Platte referenzieren – für den XMP-Abgleich. Die
+  /// Integritätsprüfung nimmt [aufnahmepfadeZurPruefung].
   Future<List<AssetData>> allAssetsForIntegrityCheck() => select(assets).get();
+
+  /// Dieselben Aufnahmen wie [allAssetsForIntegrityCheck], aber nur mit
+  /// dem, was die Prüfung ansieht: die Pfade ihrer Dateien, die
+  /// Prüfsumme und ob sie gesperrt ist (#650). Mit ganzen Zeilen las jede
+  /// Prüfung auch Texterkennung, Transkript und Beschreibungen jeder
+  /// Aufnahme der Bibliothek, um sie gleich wieder wegzuwerfen.
+  Future<List<Aufnahmepfade>> aufnahmepfadeZurPruefung() async {
+    final abfrage = selectOnly(assets)
+      ..addColumns([
+        assets.id,
+        assets.relativePath,
+        assets.thumbnailRelativePath,
+        assets.previewRelativePath,
+        assets.developedRelativePath,
+        assets.restoredRelativePath,
+        assets.trimmedRelativePath,
+        assets.checksum,
+        assets.isLocked,
+      ]);
+    return [
+      for (final z in await abfrage.get())
+        (
+          id: z.read(assets.id)!,
+          relativePath: z.read(assets.relativePath)!,
+          thumbnailRelativePath: z.read(assets.thumbnailRelativePath),
+          previewRelativePath: z.read(assets.previewRelativePath),
+          developedRelativePath: z.read(assets.developedRelativePath),
+          restoredRelativePath: z.read(assets.restoredRelativePath),
+          trimmedRelativePath: z.read(assets.trimmedRelativePath),
+          checksum: z.read(assets.checksum)!,
+          isLocked: z.read(assets.isLocked)!,
+        ),
+    ];
+  }
 
   /// Kennung → Pfad des Originals, für alle Aufnahmen (auch gelöschte und
   /// gesperrte). Nur die zwei Spalten (#596): Mit ganzen Zeilen las „Ablage

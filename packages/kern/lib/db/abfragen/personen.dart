@@ -49,23 +49,33 @@ extension PersonenAbfragen on AppDatabase {
 
   Future<void> insertFace(FacesCompanion face) => into(faces).insert(face);
 
+  /// Der Verbund eines Gesichts mit seiner Aufnahme, wo die Aufnahme nur
+  /// filtert (Papierkorb, gesperrter Ordner) und allein das Gesicht
+  /// gelesen wird (#650).
+  ///
+  /// Ohne `useColumns: false` nimmt drift jede Spalte der Aufnahme mit ins
+  /// SELECT – darunter Texterkennung, Transkript und Beschreibungen – und
+  /// baut je Gesicht eine [AssetData], die niemand ansieht. Ein
+  /// Clustering-Lauf über 60.000 offene Gesichter schob so 60.000 volle
+  /// Fotozeilen über die Grenze des Datenbank-Isolats, und jedes Öffnen
+  /// einer grossen Person ebenso viele, wie sie Gesichter hat.
+  Join get _nurAlsFilterAufnahme =>
+      innerJoin(assets, assets.id.equalsExp(faces.assetId), useColumns: false);
+
   /// Unbenannte Gesichter für den "Unbenannte Gesichter"-Tab – über einen
   /// Join gegen Assets gefiltert, damit Gesichter aus gelöschten oder
   /// gesperrten Fotos dort nicht auftauchen (sonst würde ein Foto-Crop aus
   /// dem gesperrten Ordner beiläufig sichtbar, obwohl das zugehörige Foto
   /// selbst versteckt ist).
   Future<List<FaceData>> unassignedFaces({int limit = 200}) async {
-    final query =
-        select(
-            faces,
-          ).join([innerJoin(assets, assets.id.equalsExp(faces.assetId))])
-          ..where(
-            faces.personId.isNull() &
-                faces.isIgnored.equals(false) &
-                assets.isTrashed.equals(false) &
-                assets.isLocked.equals(false),
-          )
-          ..limit(limit);
+    final query = select(faces).join([_nurAlsFilterAufnahme])
+      ..where(
+        faces.personId.isNull() &
+            faces.isIgnored.equals(false) &
+            assets.isTrashed.equals(false) &
+            assets.isLocked.equals(false),
+      )
+      ..limit(limit);
     final rows = await query.get();
     return rows.map((r) => r.readTable(faces)).toList();
   }
@@ -75,15 +85,13 @@ extension PersonenAbfragen on AppDatabase {
   /// unzugeordneten Gesichter, nicht nur die ersten 200 (Standard-Limit für
   /// die Rasteransicht im "Unbenannte Gesichter"-Tab).
   Future<List<FaceData>> allUnassignedFaces() async {
-    final query =
-        select(
-          faces,
-        ).join([innerJoin(assets, assets.id.equalsExp(faces.assetId))])..where(
-          faces.personId.isNull() &
-              faces.isIgnored.equals(false) &
-              assets.isTrashed.equals(false) &
-              assets.isLocked.equals(false),
-        );
+    final query = select(faces).join([_nurAlsFilterAufnahme])
+      ..where(
+        faces.personId.isNull() &
+            faces.isIgnored.equals(false) &
+            assets.isTrashed.equals(false) &
+            assets.isLocked.equals(false),
+      );
     final rows = await query.get();
     return rows.map((r) => r.readTable(faces)).toList();
   }
@@ -92,16 +100,13 @@ extension PersonenAbfragen on AppDatabase {
   /// Absicherung über Assets wie [unassignedFaces], damit auch hier kein
   /// Ausschnitt aus einem gesperrten Foto sichtbar wird.
   Future<List<FaceData>> ignoredFaces({int limit = 200}) async {
-    final query =
-        select(
-            faces,
-          ).join([innerJoin(assets, assets.id.equalsExp(faces.assetId))])
-          ..where(
-            faces.isIgnored.equals(true) &
-                assets.isTrashed.equals(false) &
-                assets.isLocked.equals(false),
-          )
-          ..limit(limit);
+    final query = select(faces).join([_nurAlsFilterAufnahme])
+      ..where(
+        faces.isIgnored.equals(true) &
+            assets.isTrashed.equals(false) &
+            assets.isLocked.equals(false),
+      )
+      ..limit(limit);
     final rows = await query.get();
     return rows.map((r) => r.readTable(faces)).toList();
   }
@@ -313,9 +318,22 @@ extension PersonenAbfragen on AppDatabase {
   Future<List<FaceData>> facesForAsset(String assetId) =>
       (select(faces)..where((t) => t.assetId.equals(assetId))).get();
 
-  /// Für die Bibliotheks-Integritätsprüfung – ein einzelner Full-Table-Select
-  /// statt N+1-Abfragen pro Asset.
+  /// Alle Gesichter als ganze Zeilen, samt Einbettung. Die
+  /// Integritätsprüfung nimmt seit #650 [gesichtsausschnitte].
   Future<List<FaceData>> allFaces() => select(faces).get();
+
+  /// Je Gesicht mit Ausschnitt dessen Pfad – was die Integritätsprüfung
+  /// von den Gesichtern braucht (#650). Mit [allFaces] brachte sie dafür
+  /// jedes Gesicht der Bibliothek samt seiner Einbettung mit.
+  Future<List<({String faceId, String pfad})>> gesichtsausschnitte() async {
+    final abfrage = selectOnly(faces)
+      ..addColumns([faces.id, faces.cropRelativePath])
+      ..where(faces.cropRelativePath.isNotNull());
+    return [
+      for (final z in await abfrage.get())
+        (faceId: z.read(faces.id)!, pfad: z.read(faces.cropRelativePath)!),
+    ];
+  }
 
   /// Alle Gesichter, die bereits einer bestimmten Person zugeordnet sind –
   /// z.B. um in der Personen-Detailansicht ein anderes Profilbild auswählen
@@ -383,14 +401,12 @@ extension PersonenAbfragen on AppDatabase {
   }
 
   Future<List<FaceData>> facesForPerson(String personId) async {
-    final query =
-        select(
-          faces,
-        ).join([innerJoin(assets, assets.id.equalsExp(faces.assetId))])..where(
-          faces.personId.equals(personId) &
-              assets.isTrashed.equals(false) &
-              assets.isLocked.equals(false),
-        );
+    final query = select(faces).join([_nurAlsFilterAufnahme])
+      ..where(
+        faces.personId.equals(personId) &
+            assets.isTrashed.equals(false) &
+            assets.isLocked.equals(false),
+      );
     final rows = await query.get();
     return rows.map((r) => r.readTable(faces)).toList();
   }
@@ -416,9 +432,9 @@ extension PersonenAbfragen on AppDatabase {
   /// Nur solche mit gespeichertem Ausschnitt: Ohne ihn gäbe es nichts zu
   /// messen, und sie stünden bei jedem Lauf erneut in der Liste.
   Future<List<FaceData>> gesichterOhneSchaerfe() async {
-    final zeilen = await (select(faces).join([
-      innerJoin(assets, assets.id.equalsExp(faces.assetId)),
-    ])..where(_schaerfeOffen)).get();
+    final zeilen = await (select(
+      faces,
+    ).join([_nurAlsFilterAufnahme])..where(_schaerfeOffen)).get();
     return [for (final z in zeilen) z.readTable(faces)];
   }
 
@@ -509,9 +525,7 @@ extension PersonenAbfragen on AppDatabase {
     bool beiseite = false,
   }) async {
     final zeilen =
-        await (select(faces).join([
-              innerJoin(assets, assets.id.equalsExp(faces.assetId)),
-            ])..where(
+        await (select(faces).join([_nurAlsFilterAufnahme])..where(
               _wiedererkennungOffen(alle: alle, beiseite: beiseite) &
                   assets.isTrashed.equals(false) &
                   assets.isLocked.equals(false),
@@ -675,9 +689,7 @@ extension PersonenAbfragen on AppDatabase {
   /// [uebernimmEinigeGruppen].
   Future<List<FaceData>> offeneVorschlaegeMitEinbettung() async {
     final zeilen =
-        await (select(faces).join([
-              innerJoin(assets, assets.id.equalsExp(faces.assetId)),
-            ])..where(
+        await (select(faces).join([_nurAlsFilterAufnahme])..where(
               faces.personId.isNull() &
                   faces.isIgnored.equals(false) &
                   faces.embedding.isNotNull() &
@@ -783,9 +795,7 @@ extension PersonenAbfragen on AppDatabase {
     bool beiseite = false,
   }) async {
     final zeilen =
-        await (select(faces).join([
-              innerJoin(assets, assets.id.equalsExp(faces.assetId)),
-            ])..where(
+        await (select(faces).join([_nurAlsFilterAufnahme])..where(
               faces.personId.isNull() &
                   faces.vorschlagPersonId.equals(personId) &
                   faces.isIgnored.equals(beiseite) &
@@ -1098,10 +1108,16 @@ extension PersonenAbfragen on AppDatabase {
     )..where((t) => t.id.equals(personId))).getSingleOrNull();
     final geburt = person?.geburtsdatum;
     if (geburt == null) return const [];
+    // Die Gesichter filtern nur – ohne ihre Spalten, an denen je Zeile
+    // die Einbettung hinge (#650).
     final zeilen =
-        await (select(
-                assets,
-              ).join([innerJoin(faces, faces.assetId.equalsExp(assets.id))])
+        await (select(assets).join([
+                innerJoin(
+                  faces,
+                  faces.assetId.equalsExp(assets.id),
+                  useColumns: false,
+                ),
+              ])
               ..where(
                 faces.personId.equals(personId) &
                     assets.isTrashed.equals(false) &

@@ -351,9 +351,7 @@ extension GesperrteAbfragen on AppDatabase {
     )..where((t) => t.coverFaceCropPath.isIn(pfade))).get();
     for (final person in personen) {
       final ersatz =
-          await (select(
-                  faces,
-                ).join([innerJoin(assets, assets.id.equalsExp(faces.assetId))])
+          await (select(faces).join([_nurAlsFilterAufnahme])
                 ..where(
                   faces.personId.equals(person.id) &
                       faces.cropRelativePath.isNotNull() &

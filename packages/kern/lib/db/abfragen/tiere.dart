@@ -22,6 +22,15 @@ extension TierAbfragen on AppDatabase {
   // Lesen
   // ---------------------------------------------------------------------
 
+  /// Wie `_nurAlsFilterAufnahme` bei den Gesichtern: Die Aufnahme filtert
+  /// nur, gelesen wird allein der Fund – ohne `useColumns: false` käme je
+  /// Fund die ganze Fotozeile mit (#650).
+  Join get _tierfundNurAlsFilterAufnahme => innerJoin(
+    assets,
+    assets.id.equalsExp(tierfunde.assetId),
+    useColumns: false,
+  );
+
   Future<List<TierData>> alleTiere() =>
       (select(tiere)..orderBy([(t) => OrderingTerm.asc(t.name)])).get();
 
@@ -54,7 +63,13 @@ extension TierAbfragen on AppDatabase {
   Future<List<TierData>> tiereAufAufnahme(String assetId) async {
     final zeilen =
         await (select(tiere).join([
-                innerJoin(tierfunde, tierfunde.tierId.equalsExp(tiere.id)),
+                // Der Fund filtert nur; seine Spalten samt Einbettung
+                // braucht hier niemand (#650).
+                innerJoin(
+                  tierfunde,
+                  tierfunde.tierId.equalsExp(tiere.id),
+                  useColumns: false,
+                ),
               ])
               ..where(tierfunde.assetId.equals(assetId))
               ..orderBy([OrderingTerm.asc(tiere.name)]))
@@ -77,9 +92,7 @@ extension TierAbfragen on AppDatabase {
   /// Kerne, für die unbenannten.
   Future<List<TierfundData>> sichtbareTierfunde() async {
     final zeilen =
-        await (select(tierfunde).join([
-              innerJoin(assets, assets.id.equalsExp(tierfunde.assetId)),
-            ])..where(
+        await (select(tierfunde).join([_tierfundNurAlsFilterAufnahme])..where(
               tierfunde.beiseite.equals(false) &
                   assets.isTrashed.equals(false) &
                   assets.isLocked.equals(false),
@@ -91,9 +104,7 @@ extension TierAbfragen on AppDatabase {
   /// Die beiseitegelegten Funde – zum Zurückholen.
   Future<List<TierfundData>> beiseitegelegteTierfunde() async {
     final zeilen =
-        await (select(tierfunde).join([
-              innerJoin(assets, assets.id.equalsExp(tierfunde.assetId)),
-            ])..where(
+        await (select(tierfunde).join([_tierfundNurAlsFilterAufnahme])..where(
               tierfunde.beiseite.equals(true) &
                   assets.isTrashed.equals(false) &
                   assets.isLocked.equals(false),
@@ -360,9 +371,7 @@ extension TierAbfragen on AppDatabase {
     )..where((t) => t.titelbild.isIn(pfade))).get();
     for (final tier in liste) {
       final ersatz =
-          await (select(tierfunde).join([
-                  innerJoin(assets, assets.id.equalsExp(tierfunde.assetId)),
-                ])
+          await (select(tierfunde).join([_tierfundNurAlsFilterAufnahme])
                 ..where(
                   tierfunde.tierId.equals(tier.id) &
                       tierfunde.ausschnitt.isNotNull() &
