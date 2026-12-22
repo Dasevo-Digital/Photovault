@@ -358,22 +358,24 @@ extension PersonenAbfragen on AppDatabase {
   /// nächsten deren. Erst bestätigt zählt ein Gesicht.
   Future<List<({String personId, Uint8List vektor})>>
   einbettungenZugeordneterGesichter() async {
-    final abfrage =
-        select(
-          faces,
-        ).join([innerJoin(assets, assets.id.equalsExp(faces.assetId))])..where(
-          faces.personId.isNotNull() &
-              faces.embedding.isNotNull() &
-              faces.automatischZugeordnet.equals(false) &
-              assets.isTrashed.equals(false) &
-              assets.isLocked.equals(false),
-        );
-    final zeilen = await abfrage.get();
+    // Nur die beiden Spalten, die gebraucht werden (#638). Als ganze Zeilen
+    // kam jedes bestätigte Gesicht samt Ausschnitt, Kasten und Vorschlag
+    // und dazu die volle Zeile seiner Aufnahme – ein Foto mit fünf
+    // Gesichtern fünfmal. Am Server hielt das bei jedem Öffnen von
+    // „Personen“ im Browser das Haupt-Isolat auf, am Handy jedes Öffnen
+    // der Personenseite, dazu jeder Lauf der Wiedererkennung.
+    final abfrage = selectOnly(faces).join([_nurAlsFilterAufnahme])
+      ..addColumns([faces.personId, faces.embedding])
+      ..where(
+        faces.personId.isNotNull() &
+            faces.embedding.isNotNull() &
+            faces.automatischZugeordnet.equals(false) &
+            assets.isTrashed.equals(false) &
+            assets.isLocked.equals(false),
+      );
     return [
-      for (final z in zeilen)
-        if (z.readTable(faces) case final f
-            when f.personId != null && f.embedding != null)
-          (personId: f.personId!, vektor: f.embedding!),
+      for (final z in await abfrage.get())
+        (personId: z.read(faces.personId)!, vektor: z.read(faces.embedding)!),
     ];
   }
 

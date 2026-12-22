@@ -53,8 +53,13 @@ Future<GesichterOhneNamen> gesichterOhneNamen(
 }) async {
   final zeilen =
       // Von den Aufnahmen aus, in Zeitleistenfolge: Mit Statistik zöge der
-      // Planer sonst die Gesichter vor und bräuchte das Doppelte.
-      await (db.select(db.assets).join([crossJoin(db.faces)])
+      // Planer sonst die Gesichter vor und bräuchte das Doppelte. Gelesen
+      // werden aber nur die Gesichter (#638) – mit `select(assets)` kam
+      // zu jedem die volle Zeile seiner Aufnahme mit, 2000 Fotozeilen samt
+      // Texterkennung und Beschreibungen, die niemand ansah.
+      await (db.selectOnly(db.assets).join([
+              crossJoin(db.faces, useColumns: true),
+            ])
             ..where(
               db.faces.assetId.equalsExp(db.assets.id) &
                   db.faces.personId.isNull() &
