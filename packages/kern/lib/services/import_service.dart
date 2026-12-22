@@ -96,8 +96,8 @@ const int videoStandbildKante = 2048;
 
   final thumb = img.copyResize(
     decoded,
-    width: decoded.width >= decoded.height ? 400 : null,
-    height: decoded.height > decoded.width ? 400 : null,
+    width: decoded.width >= decoded.height ? miniaturKante : null,
+    height: decoded.height > decoded.width ? miniaturKante : null,
   );
   return (
     jpegBytes: jpegOhneAngaben(thumb, quality: 80),
@@ -140,6 +140,9 @@ decodeAndResizeThumbnailMitVorschau(Uint8List bytes) {
     vorschau: jpegOhneAngaben(vorschau, quality: 90),
   );
 }
+
+/// Die längere Kante einer Miniatur.
+const int miniaturKante = 400;
 
 /// Die längere Kante einer Vorschau – dieselbe wie bei HEIC und RAW.
 ///
@@ -949,6 +952,37 @@ class ImportService {
         width: echt.$1,
         height: echt.$2,
       );
+    }
+
+    // **Am Rechner macht der Wandler die Miniatur eines JPEG** (#675). Bis
+    // hierher dekodierte Dart dafür das ganze Original, ein Foto nach dem
+    // anderen: gemessen 340 ms bei 12, 640 ms bei 24 und 1,15 s bei 45
+    // Megapixeln. ImageIO und libvips lesen ein JPEG gleich verkleinert und
+    // brauchen dafür 70 bis 110 ms. Sie drehen nach dem EXIF, behalten das
+    // Farbprofil und lassen die übrigen Angaben weg – wie die Miniatur aus
+    // Dart ([decodeAndResizeThumbnail], `jpegOhneAngaben`). Die Masse kommen
+    // wie am Server (#379) aus dem Kopf des Originals; stehen sie dort
+    // nicht oder scheitert der Wandler, rechnet Dart wie bisher.
+    if (!ansichtsbilder && !gewandelt && inhalt == '.jpg') {
+      final masse = jpegAnzeigemasse(
+        alreadyReadBytes ?? await _kopfbytes(sourceFile, wieviele: 256 * 1024),
+      );
+      final miniatur = masse == null
+          ? null
+          : await _bild.convertToJpegBytes(
+              sourceFile,
+              maxDimension: miniaturKante,
+              quality: 0.8,
+            );
+      if (masse != null && miniatur != null && miniatur.isNotEmpty) {
+        final thumbRelativePath = _paths.thumbnailRelativePath(assetId, zusatz);
+        await _paths.absolute(thumbRelativePath).writeAsBytes(miniatur);
+        return ThumbnailResult(
+          thumbnailRelativePath: thumbRelativePath,
+          width: masse.breite,
+          height: masse.hoehe,
+        );
+      }
     }
 
     // Am Server entsteht das Ansichtsbild eines grossen JPEG zuerst, und die

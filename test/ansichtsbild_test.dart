@@ -162,7 +162,8 @@ void main() {
         _jpeg(3200, 100, bytes: _gross),
       );
       expect(a.previewRelativePath, isNull);
-      expect(wandler.aufrufe, isEmpty);
+      // Nur die Miniatur kommt dort über den Wandler (#675).
+      expect(wandler.aufrufe, ['${a.id}.jpg@$miniaturKante']);
     });
 
     test('nur, wo es sich lohnt', () async {
