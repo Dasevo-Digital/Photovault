@@ -75,6 +75,13 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="3.88.0" date="2026-12-22">
+      <description>
+        <p>Importing from cards is faster: new files are read only once, thumbnails of large JPEGs no longer decode the whole original, and the check stays responsive with many folders. Exporting many photos runs several at a time and can be cancelled.</p>
+        <p>In Develop, cropped photos follow the sliders while dragging and are saved at full size, imported color tables work on every platform, masks have smooth edges, and RAW files are converted only once per session on Linux and Windows.</p>
+        <p>Search no longer finds texts that were changed or deleted on the server. With a server, API keys can be limited to key figures for a dashboard. Library format 105 and server format 17 are unchanged.</p>
+      </description>
+    </release>
     <release version="3.87.2" date="2026-12-16">
       <description>
         <p>With a server, missing place names are now filled in by the server itself, also for photos whose location was set without names. Message app copies are stacked reliably after format stacks are switched on from a connected device.</p>
