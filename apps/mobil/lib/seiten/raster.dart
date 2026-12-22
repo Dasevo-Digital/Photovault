@@ -1105,25 +1105,75 @@ class _AufnahmenRasterState extends State<AufnahmenRaster> {
 
   // --- Liste (Issue #195) --------------------------------------------------
 
-  /// Die Köpfe und Zeilen der Liste. Nach Kamera kommen die Zeilen schon
-  /// geordnet an (siehe Zeitleiste); hier wird nur abgeteilt.
-  List<({String? kopf, int index})> _listenEintraege(
+  /// Die Köpfe und Zeilen der Liste ([listenEintraege]), einmal je Liste
+  /// gerechnet (#637) – erkannt wie die Tage ([_tageVon]) an der Liste
+  /// selbst und ihrer Länge, dazu an Gliederung und Sprache und, nach
+  /// Kamera, an den Angaben.
+  ///
+  /// **Vorher rechnete jeder Neubau alle Zeilen durch**, je Aufnahme mit
+  /// `toLocal()` und `DateFormat.format()` für den Kopf: beim Beginnen und
+  /// Beenden einer Auswahl, beim Eintreffen der Angaben und bei jeder
+  /// Meldung der Sicherung (beim Hochladen bis zu fünfmal je Sekunde). Bei
+  /// 150.000 Aufnahmen ruckelte die Liste dabei.
+  List<({String? kopf, int index})> _listeCache = const [];
+  List<Rasterzeile>? _listeFuer;
+  Object? _listeSchluessel;
+
+  List<({String? kopf, int index})> _listenEintraegeVon(
     Listenansicht l,
-    String Function(Rasterzeile z) gruppe,
+    String sprache,
+    AppTexte t,
   ) {
-    final aus = <({String? kopf, int index})>[];
-    String? letzte;
-    for (var i = 0; i < widget.zeilen.length; i++) {
-      if (l.gliederung != ListenGruppierung.keine) {
-        final g = gruppe(widget.zeilen[i]);
-        if (g != letzte) {
-          letzte = g;
-          aus.add((kopf: g, index: i));
-        }
-      }
-      aus.add((kopf: null, index: i));
+    final zeilen = widget.zeilen;
+    final schluessel = (
+      zeilen.length,
+      l.gliederung,
+      sprache,
+      // Nur die Köpfe nach Kamera hängen an den Angaben; eine Map
+      // vergleicht sich über ihre Identität, wie die Zeitleiste sie hält.
+      l.gliederung == ListenGruppierung.kamera ? l.angaben : null,
+    );
+    if (identical(zeilen, _listeFuer) && schluessel == _listeSchluessel) {
+      return _listeCache;
     }
-    return aus;
+    final monat = DateFormat.yMMMM(sprache);
+    final tag = DateFormat.yMMMMEEEEd(sprache);
+    _listeCache = switch (l.gliederung) {
+      ListenGruppierung.monat => listenEintraege(
+        zeilen,
+        kopf: (z) => z.datierung != null
+            ? datierungstext(z.datierung!, sprache)
+            : monat.format(z.fileCreatedAt.toLocal()),
+        schluessel: (z) {
+          if (z.datierung != null) return null;
+          final d = z.fileCreatedAt.toLocal();
+          return d.year * 100 + d.month;
+        },
+      ),
+      // Die Liste kennt keine Monatsköpfe darüber; der Tag nennt das
+      // ganze Datum (wie am Rechner).
+      ListenGruppierung.tag => listenEintraege(
+        zeilen,
+        kopf: (z) => z.datierung != null
+            ? datierungstext(z.datierung!, sprache)
+            : tag.format(z.fileCreatedAt.toLocal()),
+        schluessel: (z) {
+          if (z.datierung != null) return null;
+          final d = z.fileCreatedAt.toLocal();
+          return (d.year * 100 + d.month) * 100 + d.day;
+        },
+      ),
+      ListenGruppierung.kamera => listenEintraege(
+        zeilen,
+        kopf: (z) =>
+            kamerabezeichnungAus(z.cameraMake, l.angaben[z.id]?.kameramodell) ??
+            t.listeOhneKamera,
+      ),
+      ListenGruppierung.keine => listenEintraege(zeilen),
+    };
+    _listeFuer = zeilen;
+    _listeSchluessel = schluessel;
+    return _listeCache;
   }
 
   /// Eine Zeile der Liste: das Bild, der Name und darunter die übrigen
@@ -1334,28 +1384,7 @@ class _AufnahmenRasterState extends State<AufnahmenRaster> {
         return h;
       }
 
-      final monat = DateFormat.yMMMM(sprache);
-      final tag = DateFormat.yMMMMEEEEd(sprache);
-      final eintraege = _listenEintraege(l, switch (l.gliederung) {
-        ListenGruppierung.monat =>
-          (z) => z.datierung != null
-              ? datierungstext(z.datierung!, sprache)
-              : monat.format(z.fileCreatedAt.toLocal()),
-        // Die Liste kennt keine Monatsköpfe darüber; der Tag nennt das
-        // ganze Datum (wie am Rechner).
-        ListenGruppierung.tag =>
-          (z) => z.datierung != null
-              ? datierungstext(z.datierung!, sprache)
-              : tag.format(z.fileCreatedAt.toLocal()),
-        ListenGruppierung.kamera =>
-          (z) =>
-              kamerabezeichnungAus(
-                z.cameraMake,
-                l.angaben[z.id]?.kameramodell,
-              ) ??
-              t.listeOhneKamera,
-        ListenGruppierung.keine => (_) => '',
-      });
+      final eintraege = _listenEintraegeVon(l, sprache, t);
       final kopfStil = themen.titleMedium?.copyWith(
         fontWeight: FontWeight.w600,
       );
@@ -1565,6 +1594,44 @@ enum _Art { monat, tag, reihe }
 /// Eine Zeile der Liste nach Tagen: zum Tag Nummer [tag] in den Tagen, bei
 /// einer Reihe ab der Aufnahme [von].
 typedef _Eintrag = ({_Art art, int tag, int von, Bildreihe? reihe});
+
+/// Die Köpfe und Zeilen der Liste (Issue #195): vor jeder Gruppe ein Kopf
+/// mit dem Text aus [kopf], dann je Aufnahme eine Zeile; ohne [kopf] (keine
+/// Gliederung) nur die Zeilen. Nach Kamera kommen die Zeilen schon
+/// geordnet an (siehe Zeitleiste); hier wird nur abgeteilt.
+///
+/// **Formatiert wird nur, wo eine Gruppe beginnen kann (#637).**
+/// [schluessel] gibt je Zeile eine Zahl, die bei gleichem Wert denselben
+/// Kopf verspricht (Monat, Tag); `null` heisst, dass es nur der Text sagt
+/// (geschätzte Datierung, Kamera). Hat eine Zeile dieselbe Zahl wie die
+/// davor, gehört sie zu deren Gruppe, ohne dass ihr Kopf entsteht. Vorher
+/// lief `DateFormat.format` für jede Zeile.
+@visibleForTesting
+List<({String? kopf, int index})> listenEintraege(
+  List<Rasterzeile> zeilen, {
+  String Function(Rasterzeile z)? kopf,
+  int? Function(Rasterzeile z)? schluessel,
+}) {
+  final aus = <({String? kopf, int index})>[];
+  String? letzterKopf;
+  int? letzterSchluessel;
+  for (var i = 0; i < zeilen.length; i++) {
+    if (kopf != null) {
+      final z = zeilen[i];
+      final s = schluessel?.call(z);
+      if (s == null || s != letzterSchluessel) {
+        final k = kopf(z);
+        if (k != letzterKopf) {
+          letzterKopf = k;
+          aus.add((kopf: k, index: i));
+        }
+      }
+      letzterSchluessel = s;
+    }
+    aus.add((kopf: null, index: i));
+  }
+  return aus;
+}
 
 /// Die Tage der nach Zeit geordneten [zeilen], in der Ortszeit des Geräts.
 List<_Tag> _tage(List<Rasterzeile> zeilen, {bool jeMonat = false}) {

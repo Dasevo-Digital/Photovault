@@ -16,6 +16,13 @@ import 'erinnerungen.dart';
 import 'raster.dart';
 import 'sicherung.dart';
 
+/// Die Zeilen der Zeitleiste samt denen vom Telefon und der Partner
+/// (siehe [_ZeitleisteState._mische]).
+typedef _Mischung = ({
+  ({List<Rasterzeile> zeilen, Map<String, LokaleAufnahme> lokal}) gemischt,
+  ({List<Rasterzeile> zeilen, Map<String, Partnerfoto> partner}) mitPartnern,
+});
+
 /// Alle Aufnahmen, neueste zuerst, nach Tagen – die vom Server und
 /// dazwischen die, die nur auf dem Telefon liegen (Issue #127). Darüber
 /// die Ansichtsleiste (Issue #194): andere Reihenfolgen, Form, Grösse.
@@ -112,6 +119,41 @@ class _ZeitleisteState extends State<Zeitleiste> {
   Map<String, Listenangaben>? _kameraMit;
   List<Rasterzeile> _kameraListe = const [];
 
+  /// Die Zeilen vom Server, dazwischen die nur auf dem Telefon und die der
+  /// Partner – neu gemischt nur, wenn eine der drei Listen neu ist (#637).
+  ///
+  /// **Warum.** Die Sicherung meldet beim Hochladen bis zu fünfmal je
+  /// Sekunde, ohne dass sich an den Aufnahmen etwas ändert. Jedes Mal
+  /// entstand sonst eine neue Liste, und das Raster erkennt eine neue
+  /// Liste an ihrer Identität: Es rechnete seine Tage, die Liste ihre
+  /// Köpfe und Zeilen jedes Mal ganz neu.
+  _Mischung _mische(
+    List<Rasterzeile> server,
+    List<LokaleAufnahme> lokal,
+    List<Partnerfoto> partner,
+  ) {
+    final alt = _mischung;
+    if (alt != null &&
+        identical(server, _mischungServer) &&
+        identical(lokal, _mischungLokal) &&
+        identical(partner, _mischungPartner)) {
+      return alt;
+    }
+    final gemischt = mischeMitServer(server, lokal);
+    _mischungServer = server;
+    _mischungLokal = lokal;
+    _mischungPartner = partner;
+    return _mischung = (
+      gemischt: gemischt,
+      mitPartnern: mischeMitPartnern(gemischt.zeilen, partner),
+    );
+  }
+
+  List<Rasterzeile>? _mischungServer;
+  List<LokaleAufnahme>? _mischungLokal;
+  List<Partnerfoto>? _mischungPartner;
+  _Mischung? _mischung;
+
   @override
   void initState() {
     super.initState();
@@ -144,13 +186,11 @@ class _ZeitleisteState extends State<Zeitleiste> {
           final lokal = mischen
               ? d?.ungesichert ?? const <LokaleAufnahme>[]
               : const <LokaleAufnahme>[];
-          final gemischt = mischeMitServer(server, lokal);
-          final mitPartnern = mischen
-              ? mischeMitPartnern(gemischt.zeilen, sitzung.partnerfotos.value)
-              : (
-                  zeilen: gemischt.zeilen,
-                  partner: const <String, Partnerfoto>{},
-                );
+          final (:gemischt, :mitPartnern) = _mische(
+            server,
+            lokal,
+            mischen ? sitzung.partnerfotos.value : const <Partnerfoto>[],
+          );
           var zeilen = mitPartnern.zeilen;
           final nachDatum = nachAufnahmedatum(_sortierung);
           final gliederung = nachDatum ? _gliederung : ListenGruppierung.keine;
