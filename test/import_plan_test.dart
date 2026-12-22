@@ -8,6 +8,7 @@ import 'package:crypto/crypto.dart';
 import 'package:kern/services/import_koordinator.dart';
 import 'package:kern/services/import_plan.dart';
 import 'package:kern/services/import_service.dart';
+import 'package:kern/services/ordnernamen.dart';
 import 'package:kern/services/pruefsumme.dart' show beiGanzemLesen;
 import 'package:kern/services/regelpruefung.dart';
 import 'package:kern/services/storage_paths.dart';
@@ -446,4 +447,92 @@ void main() {
       library.dispose();
     },
   );
+
+  // Bei vielen Ordnern stand die Prüfung nach jedem Haken (#674): Jede Zeile
+  // der Ordnervorschläge zählte bei jedem Aufbau alle Dateien samt
+  // `p.dirname` durch, und alle Zeilen wurden gebaut. Gemessen 1,8 s bei
+  // 20.000 Dateien in 150 Ordnern.
+  testWidgets('ein Haken bei 20.000 Dateien in 150 Ordnern geht sofort', (
+    t,
+  ) async {
+    final wurzel = p.join(temp.path, 'archiv');
+    final ordner = [
+      for (var i = 0; i < 150; i++)
+        p.join(wurzel, '${2000 + i ~/ 12}', '${i % 12 + 1} Feier $i'),
+    ];
+    final eintraege = [
+      for (var i = 0; i < 20000; i++)
+        ImportPlanEintrag(
+          pfad: p.join(ordner[i % 150], 'IMG_$i.jpg'),
+          art: ImportPlanArt.neu,
+          angaben: ImportDateiangaben(
+            pfad: p.join(ordner[i % 150], 'IMG_$i.jpg'),
+            pruefsumme: null,
+            bytes: 1000,
+            datum: DateTime(2003, 12, 24),
+            datumGeschaetzt: false,
+            istBild: true,
+          ),
+        ),
+    ];
+    final plan = ImportPlan(
+      eintraege: eintraege,
+      regelstand: 'probe',
+      am: DateTime(2026),
+      spaetereRegeln: 0,
+      ordnervorschlaege: [for (final o in ordner) ordnervorschlagAus(o)],
+    );
+    final library = LibraryState()
+      ..db = db
+      ..paths = pfade
+      ..importService = importe;
+    await t.pumpWidget(
+      MaterialApp(
+        locale: const Locale('de'),
+        supportedLocales: AppTexte.supportedLocales,
+        localizationsDelegates: AppTexte.localizationsDelegates,
+        home: ImportPlanScreen(
+          library: library,
+          dateien: [for (final e in eintraege) e.pfad],
+          dienst: _FesterPlan(db, importe, plan),
+        ),
+      ),
+    );
+    await t.pump();
+    await t.pump();
+    expect(find.text('20000 Dateien importieren'), findsOneWidget);
+    // Die erste Ordnerzeile zählt ihre gewählten Fotos.
+    final ersterOrdner = p.basename(ordner.first);
+    expect(find.text('$ersterOrdner · 134 Fotos'), findsOneWidget);
+    // Gebaut wird nur, was zu sehen ist.
+    expect(find.textContaining(' Feier 149 · '), findsNothing);
+
+    final uhr = Stopwatch()..start();
+    await t.tap(find.byType(CheckboxListTile).first);
+    await t.pump();
+    uhr.stop();
+    expect(find.text('19999 Dateien importieren'), findsOneWidget);
+    expect(find.text('$ersterOrdner · 133 Fotos'), findsOneWidget);
+    expect(
+      uhr.elapsedMilliseconds,
+      lessThan(500),
+      reason: 'bisher Sekunden je Haken',
+    );
+    await t.pumpWidget(const SizedBox.shrink());
+    library.dispose();
+  });
+}
+
+/// Ein Plan, der schon feststeht – ohne eine Datei zu lesen.
+class _FesterPlan extends ImportPlanDienst {
+  _FesterPlan(super.db, super.importe, this.plan);
+  final ImportPlan plan;
+
+  @override
+  Future<ImportPlan> erstelle(
+    List<String> dateien, {
+    bool Function()? abgebrochen,
+    void Function(int fertig, int gesamt)? fortschritt,
+    Map<String, String>? pruefsummen,
+  }) async => plan;
 }

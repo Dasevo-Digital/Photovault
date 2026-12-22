@@ -18,22 +18,41 @@ class ImportPlanScreen extends StatefulWidget {
     required this.library,
     required this.dateien,
     this.umzug,
+    @visibleForTesting this.dienst,
   });
   final LibraryState library;
   final List<String> dateien;
   final Umzugsquelle? umzug;
+
+  /// Nur für Prüfstände: ein eigener Weg zum Plan, ohne jede Datei zu
+  /// lesen.
+  final ImportPlanDienst? dienst;
 
   @override
   State<ImportPlanScreen> createState() => _ImportPlanScreenState();
 }
 
 class _ImportPlanScreenState extends State<ImportPlanScreen> {
-  late final _dienst = ImportPlanDienst(
-    widget.library.db,
-    widget.library.importService,
-  );
+  late final _dienst =
+      widget.dienst ??
+      ImportPlanDienst(widget.library.db, widget.library.importService);
   ImportPlan? _plan;
+
+  /// Die gewählten Pfade – nur über [_waehle] ändern, damit
+  /// [_gewaehltJeOrdner] und [_gewaehltBytes] stimmen.
   final _auswahl = <String>{};
+  var _gewaehltBytes = 0;
+  Map<String, ImportPlanEintrag> _nachPfad = const {};
+
+  /// Was die Bilanz zählt – hängt nur am Plan, nicht an der Auswahl.
+  var _dubletten = 0, _unlesbar = 0;
+
+  /// Wie viele gewählte Dateien je Ordner liegen (#674): einmal gebildet,
+  /// danach bei jedem Haken angepasst. Bis hierher zählte jede Zeile der
+  /// Ordnervorschläge bei jedem Aufbau alle Dateien samt `p.dirname` durch –
+  /// bei 50.000 Dateien in 300 Ordnern stand die Oberfläche nach jedem
+  /// Haken 11 Sekunden.
+  final _gewaehltJeOrdner = <String, int>{};
   final _mitAngaben = <String>{};
 
   /// Was aus den Ordnernamen übernommen wird (#599), je Ordner. Nichts ist
@@ -96,13 +115,23 @@ class _ImportPlanScreenState extends State<ImportPlanScreen> {
         _mitAngaben
           ..clear()
           ..addAll(widget.umzug?.beilagen.keys ?? const <String>[]);
-        _auswahl
-          ..clear()
-          ..addAll(
-            plan.eintraege
-                .where((e) => e.art == ImportPlanArt.neu)
-                .map((e) => e.pfad),
-          );
+        _auswahl.clear();
+        _gewaehltJeOrdner.clear();
+        _gewaehltBytes = 0;
+        _nachPfad = plan.nachPfad;
+        _dubletten = _unlesbar = 0;
+        for (final e in plan.eintraege) {
+          switch (e.art) {
+            case ImportPlanArt.neu:
+              _waehle(e.pfad, true);
+            case ImportPlanArt.vorhanden || ImportPlanArt.doppelt:
+              _dubletten++;
+            case ImportPlanArt.format || ImportPlanArt.fehler:
+              _unlesbar++;
+            case ImportPlanArt.beilage:
+              break;
+          }
+        }
       });
     } on Object {
       if (mounted && lauf == _lauf) setState(() => _fehlgeschlagen = true);
@@ -153,6 +182,15 @@ class _ImportPlanScreenState extends State<ImportPlanScreen> {
     }
   }
 
+  void _waehle(String pfad, bool an) {
+    if (!(an ? _auswahl.add(pfad) : _auswahl.remove(pfad))) return;
+    final ordner = p.dirname(pfad);
+    _gewaehltJeOrdner[ordner] =
+        (_gewaehltJeOrdner[ordner] ?? 0) + (an ? 1 : -1);
+    final bytes = _nachPfad[pfad]?.angaben?.bytes ?? 0;
+    _gewaehltBytes += an ? bytes : -bytes;
+  }
+
   /// Trägt die angehakten Ordnervorschläge in die Einträge ein.
   ImportPlan _mitOrdnern(ImportPlan plan) {
     final je = {for (final v in plan.ordnervorschlaege) v.ordner: v};
@@ -180,15 +218,8 @@ class _ImportPlanScreenState extends State<ImportPlanScreen> {
     );
   }
 
-  Widget _ordnervorschlag(AppTexte t, ImportPlan plan, Ordnervorschlag v) {
-    final anzahl = plan.eintraege
-        .where(
-          (e) =>
-              e.art == ImportPlanArt.neu &&
-              _auswahl.contains(e.pfad) &&
-              p.dirname(e.pfad) == v.ordner,
-        )
-        .length;
+  Widget _ordnervorschlag(AppTexte t, Ordnervorschlag v) {
+    final anzahl = _gewaehltJeOrdner[v.ordner] ?? 0;
     Widget wahl(Set<String> menge, String text) => FilterChip(
       label: Text(text),
       selected: menge.contains(v.ordner),
@@ -226,11 +257,6 @@ class _ImportPlanScreenState extends State<ImportPlanScreen> {
   Widget build(BuildContext context) {
     final t = AppTexte.of(context);
     final plan = _plan;
-    final bytes =
-        plan?.eintraege
-            .where((e) => _auswahl.contains(e.pfad))
-            .fold<int>(0, (n, e) => n + (e.angaben?.bytes ?? 0)) ??
-        0;
     return Scaffold(
       appBar: AppBar(
         title: Text(t.importPlanTitel),
@@ -270,23 +296,9 @@ class _ImportPlanScreenState extends State<ImportPlanScreen> {
                   Text(
                     t.importPlanBilanz(
                       _auswahl.length,
-                      groessentext(bytes),
-                      plan.eintraege
-                          .where(
-                            (e) => const [
-                              ImportPlanArt.vorhanden,
-                              ImportPlanArt.doppelt,
-                            ].contains(e.art),
-                          )
-                          .length,
-                      plan.eintraege
-                          .where(
-                            (e) => const [
-                              ImportPlanArt.format,
-                              ImportPlanArt.fehler,
-                            ].contains(e.art),
-                          )
-                          .length,
+                      groessentext(_gewaehltBytes),
+                      _dubletten,
+                      _unlesbar,
                     ),
                   ),
                   if (plan.spaetereRegeln > 0)
@@ -301,15 +313,15 @@ class _ImportPlanScreenState extends State<ImportPlanScreen> {
                       style: Theme.of(context).textTheme.titleSmall,
                     ),
                     // Höchstens ein paar Zeilen hoch: Bei Hunderten Ordnern
-                    // bliebe sonst für die Dateien kein Platz.
+                    // bliebe sonst für die Dateien kein Platz. Gebaut wird
+                    // nur, was zu sehen ist (#674).
                     ConstrainedBox(
                       constraints: const BoxConstraints(maxHeight: 220),
-                      child: ListView(
+                      child: ListView.builder(
                         shrinkWrap: true,
-                        children: [
-                          for (final v in plan.ordnervorschlaege)
-                            _ordnervorschlag(t, plan, v),
-                        ],
+                        itemCount: plan.ordnervorschlaege.length,
+                        itemBuilder: (context, i) =>
+                            _ordnervorschlag(t, plan.ordnervorschlaege[i]),
                       ),
                     ),
                   ],
@@ -367,13 +379,9 @@ class _ImportPlanScreenState extends State<ImportPlanScreen> {
                             value: _auswahl.contains(e.pfad),
                             onChanged: e.art != ImportPlanArt.neu || _bestaetigt
                                 ? null
-                                : (v) => setState(() {
-                                    if (v ?? false) {
-                                      _auswahl.add(e.pfad);
-                                    } else {
-                                      _auswahl.remove(e.pfad);
-                                    }
-                                  }),
+                                : (v) => setState(
+                                    () => _waehle(e.pfad, v ?? false),
+                                  ),
                             title: Text(p.basename(e.pfad)),
                             subtitle: Text(
                               [
