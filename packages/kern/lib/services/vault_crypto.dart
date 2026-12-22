@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:math';
 import 'dart:typed_data';
 
@@ -274,7 +275,24 @@ class VaultCrypto {
   /// auffiel – jeder verbliebene Block war ja gültig. Er wird auch für eine
   /// leere Quelldatei geschrieben, damit „gar keine Blöcke" nie ein
   /// gültiger Zustand ist.
+  ///
+  /// Gerechnet wird in einem eigenen Isolat, siehe [_imHintergrund].
   static Future<void> encryptFile(
+    File source,
+    File destination,
+    SecretKey masterKey, {
+    String? erwartetePruefsumme,
+  }) async => _imHintergrund(
+    await _Dateiauftrag.von(
+      _Dateiart.verschluesseln,
+      source,
+      masterKey,
+      ziel: destination,
+      erwartetePruefsumme: erwartetePruefsumme,
+    ),
+  );
+
+  static Future<void> _verschluesseleDatei(
     File source,
     File destination,
     SecretKey masterKey, {
@@ -352,7 +370,22 @@ class VaultCrypto {
   /// [FormatException] bei falschem Datei-Format bzw.
   /// [SecretBoxAuthenticationError], wenn ein Chunk manipuliert/beschädigt
   /// ist oder der falsche Master-Key übergeben wurde.
+  ///
+  /// Gerechnet wird in einem eigenen Isolat, siehe [_imHintergrund].
   static Future<void> decryptFile(
+    File source,
+    File destination,
+    SecretKey masterKey,
+  ) async => _imHintergrund(
+    await _Dateiauftrag.von(
+      _Dateiart.entschluesseln,
+      source,
+      masterKey,
+      ziel: destination,
+    ),
+  );
+
+  static Future<void> _entschluesseleDatei(
     File source,
     File destination,
     SecretKey masterKey,
@@ -399,10 +432,26 @@ class VaultCrypto {
   /// Speicher, höchstens [hoechstens] Bytes – ohne Klartext auf der Platte.
   /// Für Angaben, die nur geprüft oder gelesen werden (#396). Wirft wie
   /// [decryptFile].
+  ///
+  /// Auch das im eigenen Isolat: Ein voller Block allein kostet rund 50 ms.
+  /// Das Ergebnis kommt über `Isolate.exit` zurück, ohne Kopie.
   static Future<Uint8List> decryptFileToBytes(
     File source,
     SecretKey masterKey, {
     int hoechstens = 1 << 20,
+  }) async => (await _imHintergrund(
+    await _Dateiauftrag.von(
+      _Dateiart.inDenSpeicher,
+      source,
+      masterKey,
+      hoechstens: hoechstens,
+    ),
+  ))!;
+
+  static Future<Uint8List> _entschluesseleInDenSpeicher(
+    File source,
+    SecretKey masterKey, {
+    required int hoechstens,
   }) async {
     final input = await source.open(mode: FileMode.read);
     final aus = BytesBuilder(copy: false);
@@ -421,7 +470,22 @@ class VaultCrypto {
 
   /// Authentifiziert die ganze Datei und vergleicht gegebenenfalls die
   /// Klartext-Prüfsumme. Hält nur einen Block im Speicher und schreibt nichts.
+  ///
+  /// Gerechnet wird in einem eigenen Isolat, siehe [_imHintergrund].
   static Future<void> pruefeDatei(
+    File source,
+    SecretKey masterKey, {
+    String? erwartetePruefsumme,
+  }) async => _imHintergrund(
+    await _Dateiauftrag.von(
+      _Dateiart.pruefen,
+      source,
+      masterKey,
+      erwartetePruefsumme: erwartetePruefsumme,
+    ),
+  );
+
+  static Future<void> _pruefeDatei(
     File source,
     SecretKey masterKey, {
     String? erwartetePruefsumme,
@@ -449,6 +513,27 @@ class VaultCrypto {
       await input.close();
     }
   }
+
+  /// Führt [auftrag] in einem eigenen Isolat aus (#649).
+  ///
+  /// **Warum.** `AesGcm` aus `cryptography` rechnet in reinem Dart, rund
+  /// 20 MiB/s, also etwa 50 ms am Stück je Block von 1 MiB. Im Isolat der
+  /// Oberfläche hiess das: Eine verschlüsselte Sicherung, das Sperren eines
+  /// grossen Videos oder das Ansehen eines gesperrten liefen mit einem Bild
+  /// je 50 ms, ein 1-GB-Video zu öffnen hielt die Oberfläche fast eine
+  /// Minute lang zäh.
+  ///
+  /// **Warum die ganze Datei auf einmal und nicht je Block.** Ein Isolat ist
+  /// schnell gestartet (unter 0,1 ms), aber jeder Block hin und zurück wäre
+  /// eine Kopie von 2 MiB. Übergeben werden nur Pfade und die 32 Bytes des
+  /// Schlüssels; das Isolat öffnet die Dateien selbst. Format und Ergebnis
+  /// sind dieselben wie vorher, nur der Faden ist ein anderer.
+  ///
+  /// Fehler kommen mit ihrem Typ beim Aufrufer an – [FormatException],
+  /// [SecretBoxAuthenticationError] und [FileSystemException] lassen sich
+  /// zwischen Isolaten senden, und `Isolate.run` gibt sie so weiter.
+  static Future<Uint8List?> _imHintergrund(_Dateiauftrag auftrag) =>
+      Isolate.run(auftrag.ausfuehren, debugName: 'VaultCrypto');
 
   /// Liest [input] Block für Block, prüft jeden und gibt den Klartext an
   /// [schreibe].
@@ -551,6 +636,75 @@ class VaultCrypto {
       if (a[i] != b[i]) return false;
     }
     return true;
+  }
+}
+
+enum _Dateiart { verschluesseln, entschluesseln, inDenSpeicher, pruefen }
+
+/// Was ein Isolat von [VaultCrypto._imHintergrund] tun soll – nur Werte,
+/// die sich zwischen Isolaten senden lassen: Pfade statt [File], die Bytes
+/// des Schlüssels statt [SecretKey].
+class _Dateiauftrag {
+  const _Dateiauftrag._(
+    this.art,
+    this.quelle,
+    this.schluessel, {
+    this.ziel,
+    this.erwartetePruefsumme,
+    this.hoechstens = 0,
+  });
+
+  static Future<_Dateiauftrag> von(
+    _Dateiart art,
+    File quelle,
+    SecretKey schluessel, {
+    File? ziel,
+    String? erwartetePruefsumme,
+    int hoechstens = 0,
+  }) async => _Dateiauftrag._(
+    art,
+    quelle.path,
+    Uint8List.fromList(await schluessel.extractBytes()),
+    ziel: ziel?.path,
+    erwartetePruefsumme: erwartetePruefsumme,
+    hoechstens: hoechstens,
+  );
+
+  final _Dateiart art;
+  final String quelle;
+  final Uint8List schluessel;
+  final String? ziel;
+  final String? erwartetePruefsumme;
+  final int hoechstens;
+
+  /// Läuft im Isolat.
+  Future<Uint8List?> ausfuehren() async {
+    final key = SecretKey(schluessel);
+    final von = File(quelle);
+    switch (art) {
+      case _Dateiart.verschluesseln:
+        await VaultCrypto._verschluesseleDatei(
+          von,
+          File(ziel!),
+          key,
+          erwartetePruefsumme: erwartetePruefsumme,
+        );
+      case _Dateiart.entschluesseln:
+        await VaultCrypto._entschluesseleDatei(von, File(ziel!), key);
+      case _Dateiart.inDenSpeicher:
+        return VaultCrypto._entschluesseleInDenSpeicher(
+          von,
+          key,
+          hoechstens: hoechstens,
+        );
+      case _Dateiart.pruefen:
+        await VaultCrypto._pruefeDatei(
+          von,
+          key,
+          erwartetePruefsumme: erwartetePruefsumme,
+        );
+    }
+    return null;
   }
 }
 
