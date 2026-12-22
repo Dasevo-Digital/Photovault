@@ -1,0 +1,240 @@
+import 'package:drift/drift.dart' show Value;
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kern/db/database.dart';
+import 'package:kern/services/erinnerungsfilter.dart';
+import 'package:kern/services/rueckblickseite.dart';
+
+/// Der Jahresrückblick an einer Bibliothek mit zwei Jahren: Höhepunkte
+/// (#686), Jahresfilm (#685), Monatsbeste (#687) und die Karte zum
+/// Jahresende (#684) – gesperrte Aufnahmen und der Erinnerungsfilter wie
+/// im übrigen Rückblick.
+void main() {
+  late AppDatabase db;
+
+  Future<void> aufnahme(
+    String id,
+    DateTime wann, {
+    bool video = false,
+    bool favorit = false,
+    String? land,
+    String? ort,
+    bool gesperrt = false,
+    bool geraten = false,
+  }) => db
+      .into(db.assets)
+      .insert(
+        AssetsCompanion.insert(
+          id: id,
+          originalFileName: '$id.jpg',
+          relativePath: '$id.jpg',
+          checksum: id,
+          type: video ? 'VIDEO' : 'IMAGE',
+          fileCreatedAt: wann,
+          importedAt: wann,
+          isFavorite: Value(favorit),
+          isLocked: Value(gesperrt),
+          datumGeschaetzt: Value(geraten),
+          locationCountry: Value(land),
+          locationCity: Value(ort),
+        ),
+      );
+
+  Future<void> gesicht(String id, String asset, String person) => db.insertFace(
+    FacesCompanion.insert(
+      id: id,
+      assetId: asset,
+      boxX: 0,
+      boxY: 0,
+      boxW: .2,
+      boxH: .2,
+      personId: Value(person),
+    ),
+  );
+
+  setUp(() async {
+    db = AppDatabase(NativeDatabase.memory());
+    // 2025: Bonn und Paris; Japan nur gesperrt.
+    await aufnahme(
+      'alt1',
+      DateTime(2025, 3, 1, 12),
+      land: 'Germany',
+      ort: 'Bonn',
+    );
+    await aufnahme(
+      'alt2',
+      DateTime(2025, 8, 9, 12),
+      land: 'France',
+      ort: 'Paris',
+    );
+    await aufnahme(
+      'alt3',
+      DateTime(2025, 9, 9, 12),
+      land: 'Japan',
+      ort: 'Kyoto',
+      gesperrt: true,
+    );
+    // 2026.
+    await aufnahme('a', DateTime(2026, 1, 5, 12), land: 'Germany', ort: 'Bonn');
+    await aufnahme(
+      'd',
+      DateTime(2026, 5, 2, 10),
+      land: 'Germany',
+      ort: 'Goslar',
+    );
+    await aufnahme(
+      'e',
+      DateTime(2026, 5, 2, 11),
+      land: 'Germany',
+      ort: 'Goslar',
+    );
+    await aufnahme('f', DateTime(2026, 5, 2, 12), video: true);
+    await aufnahme('c', DateTime(2026, 10, 1, 12), land: 'Japan', ort: 'Tokyo');
+    await aufnahme(
+      'b',
+      DateTime(2026, 10, 3, 12),
+      favorit: true,
+      land: 'Japan',
+      ort: 'Kyoto',
+    );
+    await aufnahme(
+      'gesperrt',
+      DateTime(2026, 7, 1, 12),
+      favorit: true,
+      gesperrt: true,
+    );
+    await aufnahme(
+      'geraten',
+      DateTime(2026, 2, 1, 12),
+      land: 'Peru',
+      geraten: true,
+    );
+
+    await db.fuehreAus(const PersonAnlegen('p', 'Person P'));
+    await db.fuehreAus(const PersonAnlegen('q', 'Person Q'));
+    await gesicht('f1', 'a', 'p');
+    await gesicht('f2', 'b', 'p');
+    await gesicht('f3', 'c', 'q');
+    await gesicht('f4', 'gesperrt', 'q');
+    await gesicht('f5', 'e', 'q');
+    await gesicht('f6', 'e', 'p');
+    await db.reiseAnlegen(
+      ReisenCompanion.insert(
+        id: 'r1',
+        name: 'Japan',
+        von: DateTime(2026, 10, 1),
+        bis: DateTime(2026, 10, 10),
+        angelegtAm: DateTime(2026, 11, 1),
+      ),
+      ['b', 'c'],
+    );
+    await db.reiseAnlegen(
+      ReisenCompanion.insert(
+        id: 'r2',
+        name: 'Harz',
+        von: DateTime(2026, 5, 1),
+        bis: DateTime(2026, 5, 3),
+        angelegtAm: DateTime(2026, 11, 1),
+      ),
+      ['d', 'e'],
+    );
+  });
+  tearDown(() => db.close());
+
+  test('Höhepunkte: jede Karte stimmt', () async {
+    final i = await jahresinhalt(db, 2026);
+    expect(i.zahlen.fotos, 6, reason: 'ohne das gesperrte');
+    expect(i.zahlen.videos, 1);
+    final h = i.hoehepunkte;
+    expect(h.staerksterTag, (tag: DateTime(2026, 5, 2), fotos: 2, videos: 1));
+    final erst = h.zumErstenMal!;
+    expect(erst.laender, [
+      (land: 'Japan', tag: DateTime(2026, 10, 1)),
+    ], reason: 'Japan 2025 nur gesperrt, Peru nur geraten');
+    expect([for (final o in erst.orte) o.ort], ['Goslar', 'Tokyo', 'Kyoto']);
+    expect(h.vorjahr, (jahr: 2025, fotos: 2, videos: 0, tage: 2));
+    expect(h.person?.person.id, 'p');
+    expect(h.person?.anzahl, 3);
+    expect(h.reise?.reise.id, 'r1');
+    expect(h.reise?.tage, 10);
+  });
+
+  test('Film und Monatsbeste: in Monatsfolge, ohne Gesperrtes', () async {
+    final i = await jahresinhalt(db, 2026);
+    expect(
+      [for (final k in i.film) '${k.monat}: ${k.fotos.map((a) => a.id)}'],
+      ['1: (a)', '5: (d, e)', '10: (c, b)'],
+    );
+    expect(
+      [for (final b in i.monatsbeste) (b.monat, b.foto.id)],
+      [(1, 'a'), (5, 'd'), (10, 'b')],
+    );
+    expect([for (final a in i.auswahl) a.id], isNot(contains('gesperrt')));
+  });
+
+  test(
+    'ein Jahr ohne Vorgänger und Reisen: keine Karte ohne Grundlage',
+    () async {
+      final i = await jahresinhalt(db, 2025);
+      expect(i.hoehepunkte.zumErstenMal, isNull, reason: 'nichts davor');
+      expect(i.hoehepunkte.vorjahr, isNull);
+      expect(i.hoehepunkte.reise, isNull);
+      expect(i.hoehepunkte.person, isNull);
+      expect(i.hoehepunkte.staerksterTag, isNull);
+      final leer = await jahresinhalt(db, 2020);
+      expect(leer.film, isEmpty);
+      expect(leer.monatsbeste, isEmpty);
+    },
+  );
+
+  test('der Erinnerungsfilter: ausgenommen heisst nicht „nie dort“', () async {
+    await db.setzeErinnerungsfilter(
+      Erinnerungsfilter(
+        zeitraeume: [
+          (von: '2025-01-01', bis: '2025-12-31'),
+          (von: '2026-10-01', bis: '2026-10-31'),
+        ],
+      ),
+    );
+    final i = await jahresinhalt(db, 2026);
+    expect(i.hoehepunkte.vorjahr, isNull, reason: '2025 ist ausgenommen');
+    // Bonn bleibt bekannt, obwohl 2025 aus den Rückblicken genommen ist.
+    expect(
+      [for (final o in i.hoehepunkte.zumErstenMal!.orte) o.ort],
+      ['Goslar'],
+    );
+    expect([for (final k in i.film) k.monat], [1, 5]);
+    expect(i.hoehepunkte.reise?.reise.id, 'r2');
+  });
+
+  test('die Karte zum Jahresende: Zahlen wie die Seite, Vorschau', () async {
+    final seite = await jahresinhalt(db, 2026);
+    final karte = (await jahreskarte(db, 2026))!;
+    expect(karte.jahr, 2026);
+    expect(karte.zahlen.fotos, seite.zahlen.fotos);
+    expect(karte.zahlen.videos, seite.zahlen.videos);
+    expect(karte.zahlen.tage, seite.zahlen.tage);
+    expect(karte.zahlen.laender, seite.zahlen.laender);
+    expect([for (final a in karte.vorschau) a.id], ['a', 'd', 'c', 'b']);
+    expect(await jahreskarte(db, 2020), isNull, reason: 'leeres Jahr');
+
+    expect(
+      (await jahresendkarte(db, heute: DateTime(2026, 12, 22)))?.jahr,
+      2026,
+    );
+    expect(
+      (await jahresendkarte(db, heute: DateTime(2027, 1, 31)))?.jahr,
+      2026,
+    );
+    expect(await jahresendkarte(db, heute: DateTime(2026, 12, 19)), isNull);
+    expect(await jahresendkarte(db, heute: DateTime(2027, 2, 1)), isNull);
+    expect(
+      await jahresendkarte(
+        db,
+        heute: DateTime(2026, 12, 22),
+        weggeklickt: {2026},
+      ),
+      isNull,
+    );
+  });
+}

@@ -12,6 +12,8 @@ void main() {
     String? land,
     String? ort,
     bool geraten = false,
+    bool monatOffen = false,
+    bool tagOffen = false,
   }) => (
     id: id,
     wann: wann,
@@ -22,7 +24,8 @@ void main() {
     land: land,
     ort: ort,
     datumGeraten: geraten,
-    monatOffen: false,
+    monatOffen: monatOffen,
+    tagOffen: tagOffen || monatOffen,
   );
 
   group('Zahlen', () {
@@ -91,6 +94,233 @@ void main() {
           aufnahme('f', DateTime(2025, 1, 2)),
         ]),
         ['f'],
+      );
+    });
+  });
+
+  group('Jahresfilm (#685)', () {
+    test('je Monat mit sicheren Fotos ein Kapitel, in Monatsfolge', () {
+      final film = jahresfilm([
+        aufnahme('mai1', DateTime(2025, 5, 3)),
+        aufnahme('jan1', DateTime(2025, 1, 9)),
+        aufnahme('jan2', DateTime(2025, 1, 2), bewertung: 3),
+        // Weder Video noch geratenes Datum noch nur das Jahr machen ein
+        // Kapitel.
+        aufnahme('v', DateTime(2025, 3, 1), video: true),
+        aufnahme('g', DateTime(2025, 4, 1), geraten: true),
+        aufnahme('j', DateTime(2025, 1, 1), monatOffen: true, favorit: true),
+      ]);
+      expect([for (final k in film) k.monat], [1, 5]);
+      expect(film.first.ids, ['jan2', 'jan1'], reason: 'nach Datum');
+      expect(film.last.ids, ['mai1']);
+    });
+
+    test('zwei bis vier je Monat, höchstens 40 im ganzen Film', () {
+      final alle = [
+        for (var m = 1; m <= 12; m++)
+          for (var i = 0; i < 10; i++)
+            aufnahme('m$m-$i', DateTime(2025, m, 1 + i), bewertung: i % 5),
+      ];
+      final film = jahresfilm(alle);
+      expect(film, hasLength(12));
+      final zahl = [for (final k in film) k.ids.length];
+      expect(zahl.reduce((a, b) => a + b), jahresfilmHoechstens);
+      for (final n in zahl) {
+        expect(n, inInclusiveRange(2, 4));
+      }
+    });
+
+    test(
+      'ein Favoritenurlaub bekommt höchstens vier, die Monate ihr bestes',
+      () {
+        final film = jahresfilm([
+          for (var i = 0; i < 30; i++)
+            aufnahme('u$i', DateTime(2025, 8, 1 + i % 28), favorit: true),
+          aufnahme('feb', DateTime(2025, 2, 5)),
+          aufnahme('okt1', DateTime(2025, 10, 5)),
+          aufnahme('okt2', DateTime(2025, 10, 6), bewertung: 2),
+        ]);
+        expect(
+          {for (final k in film) k.monat: k.ids.length},
+          {2: 1, 8: 4, 10: 2},
+        );
+      },
+    );
+
+    test('ist der Platz knapp, bekommt erst jeder Monat sein bestes', () {
+      final film = jahresfilm([
+        for (final m in [3, 6, 9])
+          for (var i = 0; i < 5; i++)
+            aufnahme('m$m-$i', DateTime(2025, m, 1 + i), bewertung: i),
+      ], hoechstens: 5);
+      expect(
+        {for (final k in film) k.monat: k.ids},
+        {
+          3: ['m3-3', 'm3-4'],
+          6: ['m6-3', 'm6-4'],
+          9: ['m9-4'],
+        },
+      );
+    });
+
+    test('das beste Foto eines Monats ist auch sein Monatsbestes', () {
+      final alle = [
+        aufnahme('a', DateTime(2025, 1, 1)),
+        aufnahme('b', DateTime(2025, 1, 2), favorit: true),
+        aufnahme('c', DateTime(2025, 1, 3), bewertung: 5),
+        aufnahme('d', DateTime(2025, 7, 3), schaerfe: 10),
+        aufnahme('e', DateTime(2025, 7, 4), schaerfe: 90),
+        aufnahme('v', DateTime(2025, 9, 4), video: true),
+      ];
+      final beste = monatsbeste(alle);
+      expect(beste, [(monat: 1, id: 'b'), (monat: 7, id: 'e')]);
+      final film = jahresfilm(alle);
+      for (final b in beste) {
+        expect(film.firstWhere((k) => k.monat == b.monat).ids, contains(b.id));
+      }
+    });
+  });
+
+  group('Vorschau der Jahreskarte (#684)', () {
+    test('die besten Monatsbesten, nach Datum', () {
+      final vorschau = jahresvorschau([
+        for (var i = 0; i < 10; i++)
+          aufnahme('u$i', DateTime(2025, 8, 1 + i), favorit: true),
+        aufnahme('jan', DateTime(2025, 1, 5), bewertung: 2),
+        aufnahme('mar', DateTime(2025, 3, 5), bewertung: 4),
+        aufnahme('mai', DateTime(2025, 5, 5), bewertung: 3),
+        aufnahme('nov', DateTime(2025, 11, 5)),
+      ]);
+      // Der Urlaub nur mit seinem besten, der schwächste Monat fällt weg.
+      expect(vorschau, ['jan', 'mar', 'mai', 'u0']);
+    });
+
+    test('mit wenigen Monaten füllen die nächstbesten auf', () {
+      expect(
+        jahresvorschau([
+          aufnahme('a', DateTime(2025, 12, 1)),
+          aufnahme('b', DateTime(2025, 12, 2), bewertung: 1),
+          aufnahme('c', DateTime(2025, 12, 3), bewertung: 2),
+        ]),
+        ['a', 'b', 'c'],
+      );
+    });
+  });
+
+  group('Höhepunkte (#686)', () {
+    test('der Tag mit den meisten Aufnahmen, nur mit sicherem Tag', () {
+      final r = staerksterTag([
+        aufnahme('a', DateTime(2025, 5, 1, 9)),
+        aufnahme('b', DateTime(2025, 5, 1, 18), video: true),
+        aufnahme('c', DateTime(2025, 6, 2, 10)),
+        aufnahme('d', DateTime(2025, 6, 2, 11)),
+        // Drei auf dem 1. Juli, aber keinem davon ist der Tag sicher.
+        aufnahme('g', DateTime(2025, 7, 1), geraten: true),
+        aufnahme('m', DateTime(2025, 7, 1), tagOffen: true),
+        aufnahme('j', DateTime(2025, 7, 1), monatOffen: true),
+      ]);
+      expect(r, (tag: DateTime(2025, 5, 1), fotos: 1, videos: 1));
+    });
+
+    test('ohne Tag mit zwei Aufnahmen gibt es keinen Rekord', () {
+      expect(
+        staerksterTag([
+          aufnahme('a', DateTime(2025, 5, 1)),
+          aufnahme('b', DateTime(2025, 5, 2)),
+        ]),
+        isNull,
+      );
+      expect(staerksterTag(const []), isNull);
+    });
+
+    test('zum ersten Mal: neue Länder und Orte mit ihrem ersten Tag', () {
+      final e = zumErstenMal(
+        [
+          aufnahme('a', DateTime(2025, 3, 2), land: 'Germany', ort: 'Bonn'),
+          aufnahme('b', DateTime(2025, 9, 4), land: 'Japan', ort: 'Kyoto'),
+          aufnahme('c', DateTime(2025, 9, 1), land: 'Japan', ort: 'Tokyo'),
+          aufnahme('d', DateTime(2025, 4, 1), land: 'Germany', ort: 'Goslar'),
+          // Paris in Texas ist nicht das in Frankreich.
+          aufnahme('e', DateTime(2025, 5, 1), land: 'France', ort: 'Paris'),
+          aufnahme(
+            'f',
+            DateTime(2025, 6, 1),
+            land: 'United States',
+            ort: 'Paris',
+          ),
+          // Geratene Daten behaupten nichts.
+          aufnahme('g', DateTime(2025, 1, 1), land: 'Peru', geraten: true),
+        ],
+        fruehereLaender: {'Germany', 'France', 'United States'},
+        fruehereOrte: {
+          (land: 'Germany', ort: 'Bonn'),
+          (land: 'France', ort: 'Paris'),
+        },
+      )!;
+      expect(e.laender, [(land: 'Japan', tag: DateTime(2025, 9, 1))]);
+      expect(e.orte, [
+        (land: 'Germany', ort: 'Goslar', tag: DateTime(2025, 4, 1)),
+        (land: 'United States', ort: 'Paris', tag: DateTime(2025, 6, 1)),
+        (land: 'Japan', ort: 'Tokyo', tag: DateTime(2025, 9, 1)),
+        (land: 'Japan', ort: 'Kyoto', tag: DateTime(2025, 9, 4)),
+      ]);
+    });
+
+    test('ohne frühere Orte oder ohne Neues: keine Karte', () {
+      final dieses = [
+        aufnahme('a', DateTime(2025, 3, 2), land: 'Germany', ort: 'Bonn'),
+      ];
+      expect(
+        zumErstenMal(dieses, fruehereLaender: {}, fruehereOrte: {}),
+        isNull,
+        reason: 'die Bibliothek beginnt in diesem Jahr',
+      );
+      expect(
+        zumErstenMal(
+          dieses,
+          fruehereLaender: {'Germany'},
+          fruehereOrte: {(land: 'Germany', ort: 'Bonn')},
+        ),
+        isNull,
+      );
+    });
+
+    test('Vorjahr nur, wenn es dort Aufnahmen gab', () {
+      expect(vorjahresvergleich(2026, jahreszahlen(const [])), isNull);
+      expect(
+        vorjahresvergleich(
+          2026,
+          jahreszahlen([
+            aufnahme('a', DateTime(2025, 3, 2)),
+            aufnahme('b', DateTime(2025, 3, 2), video: true),
+          ]),
+        ),
+        (jahr: 2025, fotos: 1, videos: 1, tage: 1),
+      );
+    });
+
+    test('am häufigsten im Bild und die längste Reise', () {
+      expect(
+        haeufigstePerson([
+          (person: 'Ada', anzahl: 3),
+          (person: 'Ben', anzahl: 7),
+          (person: 'Cem', anzahl: 7),
+        ]),
+        (person: 'Ben', anzahl: 7),
+      );
+      expect(haeufigstePerson<String>(const []), isNull);
+
+      final reisen = [
+        (n: 'Harz', von: DateTime(2025, 2, 1), bis: DateTime(2025, 2, 3)),
+        (n: 'Rom', von: DateTime(2025, 5, 1), bis: DateTime(2025, 5, 10, 18)),
+        (n: 'Ostsee', von: DateTime(2025, 8, 1), bis: DateTime(2025, 8, 10)),
+      ];
+      final l = laengsteReise(reisen, von: (r) => r.von, bis: (r) => r.bis)!;
+      expect(l.reise.n, 'Rom', reason: 'gleich lang, die frühere');
+      expect(l.tage, 10);
+      expect(
+        laengsteReise(const <DateTime>[], von: (d) => d, bis: (d) => d),
+        isNull,
       );
     });
   });

@@ -251,6 +251,126 @@ extension AktivitaetenAbfragen on AppDatabase {
         .get();
   }
 
+  /// Dieselbe Menge wie [aufnahmenImZeitraum], aber nur mit den Spalten,
+  /// die der Jahresrückblick braucht (#684, #686).
+  ///
+  /// Die Karte zum Jahresende lädt beim Start der Oberflächen, und der
+  /// Vergleich zum Vorjahr braucht ein zweites Jahr: Volle Zeilen wären für
+  /// ein Jahr mit einigen tausend Aufnahmen ein Vielfaches an Daten, von
+  /// denen hier zehn Spalten zählen. Die Fotos für Auswahl, Film und
+  /// Collage holt [assetsByIds] danach einzeln.
+  Future<List<Jahresaufnahme>> jahresaufnahmenImZeitraum(
+    DateTime von,
+    DateTime bis, {
+    bool erinnerung = false,
+  }) async {
+    final filter = erinnerung
+        ? await erinnerungsBedingung()
+        : const Constant(true);
+    final a = assets;
+    final abfrage = selectOnly(a)
+      ..addColumns([
+        a.id,
+        a.type,
+        a.isFavorite,
+        a.rating,
+        a.sharpnessScore,
+        a.locationCountry,
+        a.locationCity,
+        a.datumGeschaetzt,
+        a.datumGenauigkeit,
+        a.fileCreatedAt,
+        a.datumVon,
+      ])
+      ..where(
+        filter &
+            a.isTrashed.equals(false) &
+            a.isLocked.equals(false) &
+            _imZeitraum(a, von, bis) &
+            _isPrimaryGridEntry(a),
+      );
+    return [
+      for (final z in await abfrage.get())
+        _jahresaufnahme(
+          id: z.read(a.id)!,
+          type: z.read(a.type)!,
+          favorit: z.read(a.isFavorite) ?? false,
+          bewertung: z.read(a.rating) ?? 0,
+          schaerfe: z.read(a.sharpnessScore),
+          land: z.read(a.locationCountry),
+          ort: z.read(a.locationCity),
+          geschaetzt: z.read(a.datumGeschaetzt) ?? false,
+          genauigkeit: z.read(a.datumGenauigkeit),
+          dateidatum: z.read(a.fileCreatedAt)!,
+          datumVon: z.read(a.datumVon),
+        ),
+    ];
+  }
+
+  static Jahresaufnahme _jahresaufnahme({
+    required String id,
+    required String type,
+    required bool favorit,
+    required int bewertung,
+    required double? schaerfe,
+    required String? land,
+    required String? ort,
+    required bool geschaetzt,
+    required String? genauigkeit,
+    required DateTime dateidatum,
+    required DateTime? datumVon,
+  }) => (
+    id: id,
+    // Wie die Zeitleiste: datiert nach der Datierung (#481), wie
+    // [AssetData.anzeigeDatum].
+    wann: datumVon == null ? dateidatum : kalenderAnker(datumVon),
+    video: type == 'VIDEO',
+    favorit: favorit,
+    bewertung: bewertung,
+    schaerfe: schaerfe,
+    land: land,
+    ort: ort,
+    datumGeraten: geschaetzt,
+    monatOffen: const {'jahr', 'zeitraum'}.contains(genauigkeit),
+    tagOffen: const {'monat', 'jahr', 'zeitraum'}.contains(genauigkeit),
+  );
+
+  /// Die Länder und Orte aller Aufnahmen vor dem Jahr [jahr] – für „zum
+  /// ersten Mal in …“ im Jahresrückblick (#686).
+  ///
+  /// Ohne Erinnerungsfilter und mit geratenen Daten: Hier geht es nur
+  /// darum, eine Behauptung *nicht* aufzustellen. Wer Italien 2019 aus den
+  /// Rückblicken ausgenommen hat, war trotzdem schon dort. Gesperrte und
+  /// gelöschte Aufnahmen zählen nicht, wie überall im Rückblick.
+  Future<({Set<String> laender, Set<Ortsangabe> orte})> orteVorJahr(
+    int jahr,
+  ) async {
+    final a = assets;
+    final abfrage = selectOnly(a, distinct: true)
+      ..addColumns([a.locationCountry, a.locationCity])
+      ..where(
+        a.isTrashed.equals(false) &
+            a.isLocked.equals(false) &
+            (a.locationCountry.isNotNull() | a.locationCity.isNotNull()) &
+            ((a.datumVon.isNull() &
+                    a.fileCreatedAt.isSmallerThanValue(DateTime(jahr))) |
+                a.datumVon.isSmallerThanValue(DateTime.utc(jahr))),
+      );
+    final laender = <String>{};
+    final orte = <Ortsangabe>{};
+    for (final z in await abfrage.get()) {
+      final land = switch (z.read(a.locationCountry)) {
+        final l? when l.isNotEmpty => l,
+        _ => null,
+      };
+      if (land != null) laender.add(land);
+      if (z.read(a.locationCity) case final ort? when ort.isNotEmpty) {
+        orte.add((land: land, ort: ort));
+      }
+    }
+    return (laender: laender, orte: orte);
+  }
+
   Future<Set<String>> zugeordneteAktivitaetsAufnahmen() async => {
     for (final z in await select(aktivitaetAufnahmen).get()) z.assetId,
   };

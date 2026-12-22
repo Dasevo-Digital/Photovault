@@ -18,6 +18,7 @@ import '../befehle/befehl.dart';
 
 export '../befehle/befehl.dart';
 import '../services/erinnerungsfilter.dart';
+import '../services/jahresrueckblick.dart' show Jahresaufnahme, Ortsangabe;
 import '../services/entwicklungsvariante.dart';
 import '../services/weissabgleich.dart' show temperaturAusFruehererBedeutung;
 import 'package:crypto/crypto.dart' show sha256;

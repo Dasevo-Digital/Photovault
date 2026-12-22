@@ -6,6 +6,7 @@ library;
 import '../db/database.dart';
 import 'familientage.dart';
 import 'feiertage.dart';
+import 'jahresende.dart';
 import 'jahresrueckblick.dart';
 import 'lebenslauf.dart';
 import 'rueckblick.dart';
@@ -309,51 +310,161 @@ Future<Erinnerungsstand> erinnerungsstand(
 int jahresrueckblickJahr(DateTime heute) =>
     heute.month <= 2 ? heute.year - 1 : heute.year;
 
+/// Was in einem Jahr besonders war (#686) – jede Angabe nur, wenn sie
+/// belegt ist, sonst `null`. Die Regeln stehen rein in
+/// jahresrueckblick.dart.
+typedef Jahreshoehepunkte = ({
+  /// Der Tag mit den meisten Aufnahmen ([staerksterTag]).
+  Tagesrekord? staerksterTag,
+
+  /// Länder und Orte, die es in keinem früheren Jahr gab ([zumErstenMal]).
+  /// Die Länder englisch wie in der Datenbank – angezeigt mit
+  /// `landAnzeige`.
+  Erstbesuche? zumErstenMal,
+
+  /// Die Zahlen des Vorjahres, wenn es dort Aufnahmen gab.
+  Vorjahr? vorjahr,
+
+  /// Wer am häufigsten im Bild ist (aus [Jahresinhalt.personen]).
+  ({PersonData person, int anzahl})? person,
+
+  /// Die längste Reise des Jahres (aus [Jahresinhalt.reisen]).
+  ({ReisenData reise, int tage})? reise,
+});
+
 /// Ein Jahr in Zahlen und Bildern – siehe [jahresauswahl].
 typedef Jahresinhalt = ({
   Jahreszahlen zahlen,
   List<AssetData> auswahl,
   List<({PersonData person, int anzahl})> personen,
   List<ReisenData> reisen,
+
+  /// Höhepunkte und Rekorde (#686).
+  Jahreshoehepunkte hoehepunkte,
+
+  /// Der Jahresfilm (#685): je Monat mit sicheren Fotos ein Kapitel mit
+  /// zwei bis vier Fotos, Januar zuerst – siehe [jahresfilm].
+  List<({int monat, List<AssetData> fotos})> film,
+
+  /// Je Monat das beste Foto, Januar zuerst – für die Jahrescollage
+  /// „12 Monate“ (#687), siehe [monatsbeste].
+  List<({int monat, AssetData foto})> monatsbeste,
 });
 
 Future<Jahresinhalt> jahresinhalt(AppDatabase db, int jahr) async {
   final von = DateTime(jahr), bis = DateTime(jahr, 12, 31);
-  final aufnahmen = await db.aufnahmenImZeitraum(von, bis, erinnerung: true);
-  final daten = [
-    for (final a in aufnahmen)
-      (
-        id: a.id,
-        // Wie die Zeitleiste: datiert nach der Datierung (#481).
-        wann: a.anzeigeDatum,
-        video: a.type == 'VIDEO',
-        favorit: a.isFavorite,
-        bewertung: a.rating,
-        schaerfe: a.sharpnessScore,
-        land: a.locationCountry,
-        ort: a.locationCity,
-        datumGeraten: a.datumGeschaetzt,
-        monatOffen: const {'jahr', 'zeitraum'}.contains(a.datumGenauigkeit),
-      ),
-  ];
-  final nachId = {for (final a in aufnahmen) a.id: a};
+  final daten = await db.jahresaufnahmenImZeitraum(von, bis, erinnerung: true);
+  final ids = {for (final a in daten) a.id};
   final filter = await db.erinnerungsfilter();
   final reiseIds = {
     for (final a in await db.select(db.reiseAufnahmen).get())
-      if (nachId.containsKey(a.assetId)) a.reiseId,
+      if (ids.contains(a.assetId)) a.reiseId,
   };
+  final auswahl = jahresauswahl(daten);
+  final film = jahresfilm(daten);
+  final beste = monatsbeste(daten);
+  // Gezeigt wird nur, was die Abfrage oben sah; wer zwischendurch gesperrt
+  // wurde, bleibt draussen.
+  final nachId = {
+    for (final a in await db.assetsByIds(
+      {
+        ...auswahl,
+        for (final k in film) ...k.ids,
+        for (final b in beste) b.id,
+      }.toList(),
+    ))
+      if (!a.isLocked && !a.isTrashed) a.id: a,
+  };
+  final personen = await db.personenImZeitraum(von, bis, erinnerung: true);
+  final reisen = [
+    for (final r in await db.alleReisen())
+      if (r.von.year <= jahr &&
+          r.bis.year >= jahr &&
+          (filter.leer || reiseIds.contains(r.id)))
+        r,
+  ]..sort((a, b) => a.von.compareTo(b.von));
+  final frueher = await db.orteVorJahr(jahr);
+  final vorjahr = jahreszahlen(
+    await db.jahresaufnahmenImZeitraum(
+      DateTime(jahr - 1),
+      DateTime(jahr - 1, 12, 31),
+      erinnerung: true,
+    ),
+  );
   return (
     zahlen: jahreszahlen(daten),
-    auswahl: [for (final id in jahresauswahl(daten)) nachId[id]!],
-    personen: await db.personenImZeitraum(von, bis, erinnerung: true),
-    reisen: [
-      for (final r in await db.alleReisen())
-        if (r.von.year <= jahr &&
-            r.bis.year >= jahr &&
-            (filter.leer || reiseIds.contains(r.id)))
-          r,
-    ]..sort((a, b) => a.von.compareTo(b.von)),
+    auswahl: [for (final id in auswahl) ?nachId[id]],
+    personen: personen,
+    reisen: reisen,
+    hoehepunkte: (
+      staerksterTag: staerksterTag(daten),
+      zumErstenMal: zumErstenMal(
+        daten,
+        fruehereLaender: frueher.laender,
+        fruehereOrte: frueher.orte,
+      ),
+      vorjahr: vorjahresvergleich(jahr, vorjahr),
+      person: haeufigstePerson(personen),
+      reise: laengsteReise(reisen, von: (r) => r.von, bis: (r) => r.bis),
+    ),
+    film: [
+      for (final k in film)
+        (monat: k.monat, fotos: [for (final id in k.ids) ?nachId[id]]),
+    ]..removeWhere((k) => k.fotos.isEmpty),
+    monatsbeste: [
+      for (final b in beste)
+        if (nachId[b.id] case final a?) (monat: b.monat, foto: a),
+    ],
   );
+}
+
+/// Die Karte „Dein Jahr“ zum Jahresende (#684): die Zahlen und ein paar
+/// Vorschaubilder – ohne Höhepunkte, Personen und Reisen.
+typedef Jahreskarte = ({
+  int jahr,
+  Jahreszahlen zahlen,
+
+  /// Bis zu vier Fotos nach Datum ([jahresvorschau]).
+  List<AssetData> vorschau,
+});
+
+/// Die Karte für [jahr], oder `null`, wenn es darin keine Aufnahmen gibt.
+///
+/// Sie lädt beim Start der Oberflächen und darum sparsam: nur die Spalten
+/// für die Zahlen ([AppDatabase.jahresaufnahmenImZeitraum]) und dann die
+/// wenigen Vorschaubilder. Die Zahlen sind dieselben wie auf der Seite des
+/// Rückblicks (gleiche Menge, gleicher Erinnerungsfilter).
+Future<Jahreskarte?> jahreskarte(
+  AppDatabase db,
+  int jahr, {
+  int vorschau = 4,
+}) async {
+  final daten = await db.jahresaufnahmenImZeitraum(
+    DateTime(jahr),
+    DateTime(jahr, 12, 31),
+    erinnerung: true,
+  );
+  if (daten.isEmpty) return null;
+  final bilder = [
+    for (final a in await db.assetsByIds(
+      jahresvorschau(daten, anzahl: vorschau),
+    ))
+      if (!a.isLocked && !a.isTrashed) a,
+  ];
+  return (jahr: jahr, zahlen: jahreszahlen(daten), vorschau: bilder);
+}
+
+/// Die Karte zum Jahresende für [heute]: `null` ausserhalb vom 20.12. bis
+/// 31.01. ([jahresendeJahr]), wenn das Jahr auf diesem Gerät weggeklickt
+/// ist ([weggeklickt], siehe [JahresendeMerker]) oder wenn es leer ist.
+Future<Jahreskarte?> jahresendkarte(
+  AppDatabase db, {
+  required DateTime heute,
+  Set<int> weggeklickt = const {},
+  int vorschau = 4,
+}) async {
+  final jahr = jahresendeKarteFuer(heute, weggeklickt);
+  return jahr == null ? null : jahreskarte(db, jahr, vorschau: vorschau);
 }
 
 // ---------------------------------------------------------------------------

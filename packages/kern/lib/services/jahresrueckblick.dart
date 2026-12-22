@@ -32,6 +32,11 @@ typedef Jahresaufnahme = ({
   /// Aufnahme zählt mit, aber in keinem Monat – [wann] wäre der 1. Januar,
   /// und der stimmt nicht (#481).
   bool monatOffen,
+
+  /// Der Tag ist nicht bekannt, höchstens der Monat (Datierung „Monat“,
+  /// „Jahr“ oder „Zeitraum“): [wann] ist dann ein Anker, kein Tag. Für den
+  /// „Tag mit den meisten Fotos“ (#686) zählt so eine Aufnahme nicht.
+  bool tagOffen,
 });
 
 /// Was über ein Jahr zu sagen ist.
@@ -116,20 +121,7 @@ List<String> jahresauswahl(
       if (!a.video && !a.datumGeraten) a,
   ];
   if (kandidaten.isEmpty) return const [];
-  // Die Schärfe nur als Abstufung innerhalb gleicher Sterne: auf 0..1
-  // gebracht über den grössten Wert des Jahres.
-  final hoechsteSchaerfe = kandidaten.fold<double>(
-    0,
-    (m, a) => math.max(m, a.schaerfe ?? 0),
-  );
-  double guete(Jahresaufnahme a) =>
-      (a.favorit ? 10 : 0) +
-      a.bewertung +
-      (hoechsteSchaerfe > 0 ? (a.schaerfe ?? 0) / hoechsteSchaerfe : 0);
-  int nachGuete(Jahresaufnahme a, Jahresaufnahme b) {
-    final g = guete(b).compareTo(guete(a));
-    return g != 0 ? g : a.wann.compareTo(b.wann);
-  }
+  final nachGuete = _nachGuete(kandidaten);
 
   final gewaehlt = <String>{};
   final jeMonat = <int, List<Jahresaufnahme>>{};
@@ -149,6 +141,325 @@ List<String> jahresauswahl(
   return gewaehlt.toList()
     ..sort((a, b) => nachId[a]!.wann.compareTo(nachId[b]!.wann));
 }
+
+/// Die Reihenfolge nach Güte, die beste zuerst: Favorit, dann Sterne, dann
+/// Schärfe. Die Schärfe nur als Abstufung innerhalb gleicher Sterne: auf
+/// 0..1 gebracht über den grössten Wert in [alle]. Bei Gleichstand die
+/// frühere Aufnahme, dann die Kennung – damit dieselbe Bibliothek immer
+/// dieselbe Auswahl ergibt.
+Comparator<Jahresaufnahme> _nachGuete(Iterable<Jahresaufnahme> alle) {
+  final hoechsteSchaerfe = alle.fold<double>(
+    0,
+    (m, a) => math.max(m, a.schaerfe ?? 0),
+  );
+  double guete(Jahresaufnahme a) =>
+      (a.favorit ? 10 : 0) +
+      a.bewertung +
+      (hoechsteSchaerfe > 0 ? (a.schaerfe ?? 0) / hoechsteSchaerfe : 0);
+  return (a, b) {
+    final g = guete(b).compareTo(guete(a));
+    if (g != 0) return g;
+    final w = a.wann.compareTo(b.wann);
+    return w != 0 ? w : a.id.compareTo(b.id);
+  };
+}
+
+int _nachDatum(Jahresaufnahme a, Jahresaufnahme b) {
+  final w = a.wann.compareTo(b.wann);
+  return w != 0 ? w : a.id.compareTo(b.id);
+}
+
+/// Die sicheren Fotos jedes Monats, das beste zuerst – Januar zuerst, nur
+/// Monate mit solchen Fotos.
+///
+/// **Sicher** heisst: kein Video, das Datum nicht geraten, und der Monat
+/// bekannt. Eine nur auf „2026“ datierte Aufnahme stünde sonst im Januar.
+/// Die Regel für „gut“ ist dieselbe wie bei [jahresauswahl].
+({
+  List<int> monate,
+  Map<int, List<Jahresaufnahme>> fotos,
+  Comparator<Jahresaufnahme> nachGuete,
+})
+_monateNachGuete(Iterable<Jahresaufnahme> aufnahmen) {
+  final kandidaten = [
+    for (final a in aufnahmen)
+      if (!a.video && !a.datumGeraten && !a.monatOffen) a,
+  ];
+  final nachGuete = _nachGuete(kandidaten);
+  final fotos = <int, List<Jahresaufnahme>>{};
+  for (final a in kandidaten) {
+    fotos.putIfAbsent(a.wann.month, () => []).add(a);
+  }
+  for (final liste in fotos.values) {
+    liste.sort(nachGuete);
+  }
+  return (
+    monate: fotos.keys.toList()..sort(),
+    fotos: fotos,
+    nachGuete: nachGuete,
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Je Monat: Jahresfilm (#685) und Jahrescollage (#687)
+// ---------------------------------------------------------------------------
+
+/// Wie viele Fotos der Jahresfilm höchstens hat – so viele wie jede andere
+/// Diashow als Video (`diashowHoechstensBilder` im Paket `gelaende`). Mit
+/// zwölf Monatskarten, Titel und Schluss sind das knapp drei Minuten.
+const jahresfilmHoechstens = 40;
+
+/// So viele Fotos bekommt ein Monat mindestens, wenn er sie hat …
+const jahresfilmMindestensJeMonat = 2;
+
+/// … und höchstens.
+const jahresfilmHoechstensJeMonat = 4;
+
+/// Ein Kapitel des Jahresfilms: ein Monat (1 bis 12) und seine Fotos, nach
+/// Datum geordnet.
+typedef Filmkapitel = ({int monat, List<String> ids});
+
+/// Die Fotos des Jahresfilms, je Monat ein Kapitel (#685).
+///
+/// Erst bekommt jeder Monat sein bestes Foto, dann sein zweitbestes (bis
+/// [mindestensJeMonat]); den restlichen Platz bis [hoechstens] füllen die
+/// besten übrigen Fotos des Jahres, je Monat höchstens [hoechstensJeMonat].
+/// So kommt der Urlaub mit den vielen Favoriten nicht auf zwanzig Fotos,
+/// und ein stiller Monat fällt nicht weg. Monate ohne sichere Fotos
+/// ([_monateNachGuete]) haben kein Kapitel.
+List<Filmkapitel> jahresfilm(
+  Iterable<Jahresaufnahme> aufnahmen, {
+  int hoechstens = jahresfilmHoechstens,
+  int mindestensJeMonat = jahresfilmMindestensJeMonat,
+  int hoechstensJeMonat = jahresfilmHoechstensJeMonat,
+}) {
+  final m = _monateNachGuete(aufnahmen);
+  final mindestens = math.min(mindestensJeMonat, hoechstensJeMonat);
+  final gewaehlt = {for (final monat in m.monate) monat: <Jahresaufnahme>[]};
+  var frei = hoechstens;
+  for (var runde = 0; runde < mindestens; runde++) {
+    for (final monat in m.monate) {
+      if (frei <= 0) break;
+      final liste = m.fotos[monat]!;
+      if (liste.length > runde) {
+        gewaehlt[monat]!.add(liste[runde]);
+        frei--;
+      }
+    }
+  }
+  final rest = [
+    for (final monat in m.monate) ...m.fotos[monat]!.skip(mindestens),
+  ]..sort(m.nachGuete);
+  for (final a in rest) {
+    if (frei <= 0) break;
+    final liste = gewaehlt[a.wann.month]!;
+    if (liste.length < hoechstensJeMonat) {
+      liste.add(a);
+      frei--;
+    }
+  }
+  return [
+    for (final monat in m.monate)
+      if (gewaehlt[monat]!.isNotEmpty)
+        (
+          monat: monat,
+          ids: [for (final a in gewaehlt[monat]!..sort(_nachDatum)) a.id],
+        ),
+  ];
+}
+
+/// Je Monat mit sicheren Fotos das beste – für die Jahrescollage
+/// „12 Monate“ (#687), Januar zuerst. Dieselbe Regel wie [jahresauswahl];
+/// das beste Foto eines Monats steht auch immer in seinem Filmkapitel.
+List<({int monat, String id})> monatsbeste(Iterable<Jahresaufnahme> aufnahmen) {
+  final m = _monateNachGuete(aufnahmen);
+  return [
+    for (final monat in m.monate) (monat: monat, id: m.fotos[monat]!.first.id),
+  ];
+}
+
+/// Ein paar Fotos für die Karte zum Jahresende (#684), nach Datum: die
+/// Monatsbesten der stärksten Monate, damit nicht vier Bilder desselben
+/// Urlaubs kommen. Hat das Jahr weniger Monate, kommen die zweitbesten
+/// dieser Monate dazu, dann die drittbesten …
+List<String> jahresvorschau(
+  Iterable<Jahresaufnahme> aufnahmen, {
+  int anzahl = 4,
+}) {
+  final m = _monateNachGuete(aufnahmen);
+  final monate = [...m.monate]
+    ..sort((a, b) => m.nachGuete(m.fotos[a]!.first, m.fotos[b]!.first));
+  final wahl = <Jahresaufnahme>[];
+  for (var runde = 0; wahl.length < anzahl; runde++) {
+    var weiter = false;
+    for (final monat in monate) {
+      final liste = m.fotos[monat]!;
+      if (liste.length <= runde) continue;
+      weiter = true;
+      if (wahl.length < anzahl) wahl.add(liste[runde]);
+    }
+    if (!weiter) break;
+  }
+  return [for (final a in wahl..sort(_nachDatum)) a.id];
+}
+
+// ---------------------------------------------------------------------------
+// Höhepunkte (#686)
+// ---------------------------------------------------------------------------
+
+/// Der Tag mit den meisten Aufnahmen.
+typedef Tagesrekord = ({DateTime tag, int fotos, int videos});
+
+/// Der Tag des Jahres mit den meisten Aufnahmen (Fotos und Videos) – bei
+/// Gleichstand der frühere. Nur Aufnahmen, deren Tag bekannt ist: kein
+/// geratenes Datum, keine Datierung nur auf Monat oder Jahr. `null`, wenn
+/// kein Tag mehr als eine Aufnahme hat – dann gibt es keinen Rekord.
+Tagesrekord? staerksterTag(Iterable<Jahresaufnahme> aufnahmen) {
+  final jeTag = <DateTime, ({int fotos, int videos})>{};
+  for (final a in aufnahmen) {
+    if (a.datumGeraten || a.monatOffen || a.tagOffen) continue;
+    final tag = DateTime(a.wann.year, a.wann.month, a.wann.day);
+    final z = jeTag[tag] ?? (fotos: 0, videos: 0);
+    jeTag[tag] = a.video
+        ? (fotos: z.fotos, videos: z.videos + 1)
+        : (fotos: z.fotos + 1, videos: z.videos);
+  }
+  Tagesrekord? bester;
+  for (final tag in jeTag.keys.toList()..sort()) {
+    final z = jeTag[tag]!;
+    if (bester == null || z.fotos + z.videos > bester.fotos + bester.videos) {
+      bester = (tag: tag, fotos: z.fotos, videos: z.videos);
+    }
+  }
+  if (bester == null || bester.fotos + bester.videos < 2) return null;
+  return bester;
+}
+
+/// Ein Ort, wie er an einer Aufnahme steht: das Land (englisch, wie in
+/// der Datenbank) und die Stadt.
+typedef Ortsangabe = ({String? land, String ort});
+
+/// Was es in einem Jahr zum ersten Mal gab, jeweils mit dem ersten Tag.
+typedef Erstbesuche = ({
+  List<({String land, DateTime tag})> laender,
+  List<({String? land, String ort, DateTime tag})> orte,
+});
+
+/// Länder und Orte des Jahres, die in keinem früheren Jahr vorkommen, in
+/// der Reihenfolge des ersten Besuchs.
+///
+/// [fruehereLaender] und [fruehereOrte] sind alles, was vor dem Jahr an
+/// Aufnahmen steht. Sind beide leer, gibt es keinen Vergleich – die
+/// Bibliothek beginnt in diesem Jahr, und „zum ersten Mal in Deutschland“
+/// wäre eine leere Behauptung. Dann wie ohne Treffer `null`.
+///
+/// Nur Aufnahmen mit sicherem Datum: Ein geratenes Datum kann ein Foto
+/// von früher in dieses Jahr legen. Orte vergleicht die Regel mit ihrem
+/// Land: Ein Paris in Texas ist nicht das in Frankreich. Eine Stadt in
+/// einem neuen Land steht auch unter `orte`; wer sie dort nicht doppelt
+/// zeigen will, lässt die Orte weg, deren Land neu ist.
+Erstbesuche? zumErstenMal(
+  Iterable<Jahresaufnahme> aufnahmen, {
+  required Set<String> fruehereLaender,
+  required Set<Ortsangabe> fruehereOrte,
+}) {
+  if (fruehereLaender.isEmpty && fruehereOrte.isEmpty) return null;
+  final laender = <String, DateTime>{};
+  final orte = <Ortsangabe, DateTime>{};
+  for (final a in aufnahmen) {
+    if (a.datumGeraten) continue;
+    final land = (a.land?.isEmpty ?? true) ? null : a.land;
+    if (land != null && !fruehereLaender.contains(land)) {
+      final bisher = laender[land];
+      if (bisher == null || a.wann.isBefore(bisher)) laender[land] = a.wann;
+    }
+    if (a.ort case final ort? when ort.isNotEmpty) {
+      final o = (land: land, ort: ort);
+      if (!fruehereOrte.contains(o)) {
+        final bisher = orte[o];
+        if (bisher == null || a.wann.isBefore(bisher)) orte[o] = a.wann;
+      }
+    }
+  }
+  if (laender.isEmpty && orte.isEmpty) return null;
+  int frueher(DateTime a, DateTime b, String x, String y) {
+    final c = a.compareTo(b);
+    return c != 0 ? c : x.compareTo(y);
+  }
+
+  return (
+    laender: [
+      for (final e
+          in laender.entries.toList()
+            ..sort((a, b) => frueher(a.value, b.value, a.key, b.key)))
+        (land: e.key, tag: _tag(e.value)),
+    ],
+    orte: [
+      for (final e
+          in orte.entries.toList()
+            ..sort((a, b) => frueher(a.value, b.value, a.key.ort, b.key.ort)))
+        (land: e.key.land, ort: e.key.ort, tag: _tag(e.value)),
+    ],
+  );
+}
+
+/// Ein Jahr im Vergleich: die Zahlen des Vorjahres.
+typedef Vorjahr = ({int jahr, int fotos, int videos, int tage});
+
+/// Die Zahlen des Vorjahres für den Vergleich – `null`, wenn es dort keine
+/// Aufnahmen gab: „+1.200 Fotos gegenüber 2025“ von null aus sagt nichts.
+Vorjahr? vorjahresvergleich(int jahr, Jahreszahlen vorjahr) =>
+    vorjahr.fotos + vorjahr.videos == 0
+    ? null
+    : (
+        jahr: jahr - 1,
+        fotos: vorjahr.fotos,
+        videos: vorjahr.videos,
+        tage: vorjahr.tage,
+      );
+
+/// Wer am häufigsten im Bild ist: der Eintrag mit der grössten [anzahl],
+/// bei Gleichstand der erste. `null` ohne Personen.
+({T person, int anzahl})? haeufigstePerson<T>(
+  Iterable<({T person, int anzahl})> personen,
+) {
+  ({T person, int anzahl})? beste;
+  for (final p in personen) {
+    if (p.anzahl > 0 && (beste == null || p.anzahl > beste.anzahl)) beste = p;
+  }
+  return beste;
+}
+
+/// Die längste Reise nach Kalendertagen (erster und letzter Tag zählen
+/// mit), bei Gleichstand die frühere. `null` ohne Reisen.
+({T reise, int tage})? laengsteReise<T>(
+  Iterable<T> reisen, {
+  required DateTime Function(T) von,
+  required DateTime Function(T) bis,
+}) {
+  ({T reise, int tage})? beste;
+  DateTime? besterBeginn;
+  for (final r in reisen) {
+    final a = von(r), e = bis(r);
+    final tage =
+        DateTime.utc(
+          e.year,
+          e.month,
+          e.day,
+        ).difference(DateTime.utc(a.year, a.month, a.day)).inDays +
+        1;
+    if (tage < 1) continue;
+    if (beste == null ||
+        tage > beste.tage ||
+        (tage == beste.tage && a.isBefore(besterBeginn!))) {
+      beste = (reise: r, tage: tage);
+      besterBeginn = a;
+    }
+  }
+  return beste;
+}
+
+DateTime _tag(DateTime d) => DateTime(d.year, d.month, d.day);
 
 int _tagImJahr(DateTime d) =>
     DateTime(d.year, d.month, d.day).difference(DateTime(d.year)).inDays;
