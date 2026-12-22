@@ -1346,6 +1346,15 @@ const EN = {
   '{p} % mehr Aufnahmen': '{p}% more items',
   '{p} % weniger Aufnahmen': '{p}% fewer items',
   'Etwa gleich viele Aufnahmen': 'About as many items',
+  'Jahresfilm': 'Film of the year',
+  'Jahresfilm {jahr}': 'Film of the year {jahr}',
+  'Ein Video mit einem Kapitel je Monat und den Zahlen des Jahres': 'A video with one chapter per month and the year in numbers',
+  'Mein Jahr': 'My year',
+  '{fotos} aus {monate}, {dauer}.': '{fotos} from {monate}, {dauer}.',
+  'einem Monat': 'one month',
+  '{k} Monaten': '{k} months',
+  'gut {s} Sekunden': 'about {s} seconds',
+  'gut {m} Minuten': 'about {m} minutes',
 };
 
 function t(deutsch, werte) {

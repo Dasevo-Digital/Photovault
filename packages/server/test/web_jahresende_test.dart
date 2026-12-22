@@ -223,4 +223,103 @@ void main() {
       allesUebersetzt(deutsch);
     });
   });
+
+  group('Jahresfilm (#685)', () {
+    test('schreibeDiavideo folgt dem Ablauf mit Kapiteln', () {
+      final schreibe = funktion(app, 'schreibeDiavideo');
+      expect(
+        schreibe,
+        contains(
+          'const ablauf = kapitel ? jahresfilmAblauf(kapitel.map((k) => '
+          'k.anzahl), !!schluss) : diavideoAblauf(fotos.length);',
+        ),
+      );
+      expect(schreibe, contains('const dauer = diavideoAblaufDauer(ablauf);'));
+      expect(schreibe, contains('const m = diavideoMoment(ms, ablauf);'));
+      expect(
+        schreibe,
+        contains('male(ablauf[m.abschnitt], m.fortschritt, 1);'),
+      );
+      expect(
+        schreibe,
+        contains(
+          'if (m.naechster !== null) male(ablauf[m.naechster], 0, '
+          'm.ueberblendung);',
+        ),
+      );
+      // Fotos nach ihrer Nummer im Film, Karten mit Deckkraft.
+      expect(schreibe, contains('maleDiavideoFoto(c, b, a.nummer, f, d);'));
+      expect(
+        schreibe,
+        contains('maleDiavideoTitel(c, karte.titel, karte.untertitel, d);'),
+      );
+      expect(schreibe, contains('const vorn = fotoAb[m.abschnitt];'));
+      // Der alte Takt ohne Kapitel ist im Ablauf aufgegangen.
+      expect(app, isNot(contains('diavideoTakt(')));
+      final titel = funktion(app, 'maleDiavideoTitel');
+      expect(
+        titel,
+        startsWith(
+          'function maleDiavideoTitel(c, titel, '
+          'untertitel, deckkraft = 1)',
+        ),
+      );
+      expect(titel, contains('c.globalAlpha = deckkraft;'));
+      expect(titel, contains('  c.globalAlpha = 1;\n}\n'));
+    });
+
+    test('der Film kommt aus d.film, Monatsnamen in der Sprache der Seite', () {
+      final film = funktion(app, 'oeffneJahresfilm');
+      expect(
+        film,
+        contains(
+          'const dazu = k.aufnahmen.slice(0, Math.max(0, DIAVIDEO.hoechstens '
+          '- fotos.length));',
+        ),
+      );
+      expect(
+        film,
+        contains('titel: filmMonat.format(new Date(jahr, k.monat - 1, 1))'),
+      );
+      expect(
+        app,
+        contains(
+          "const filmMonat = new Intl.DateTimeFormat(GEBIET, { month: 'long' });",
+        ),
+      );
+      // Die Schlusskarte mit denselben Zahlen wie die Seite.
+      expect(
+        film,
+        contains(
+          'jahreszahlenText({ fotos: d.fotos, tage: d.tage, laender: '
+          'd.laender.length })',
+        ),
+      );
+      // Aus der eigenen Bibliothek, nicht aus der zuletzt offenen Liste.
+      expect(
+        film,
+        contains("adresse: (a) => bildUrl(a.id, 'ansicht', a.stand),"),
+      );
+      // Die gewöhnliche Diashow bleibt ohne Kapitel.
+      expect(
+        funktion(app, 'oeffneDiavideo'),
+        contains('oeffneDiavideoDialog({ fotos }, {'),
+      );
+      expect(index, contains('<h3 id="diavideo-titel">'));
+      expect(
+        funktion(rueckblick, 'zeigeJahresrueckblick'),
+        contains('oeffneJahresfilm(jahr, d)'),
+      );
+    });
+
+    test('die Texte gibt es auf Englisch', () {
+      final deutsch = {
+        ...texteIn(funktion(app, 'oeffneJahresfilm')),
+        ...texteIn(funktion(app, 'oeffneDiavideo')),
+        ...texteIn(funktion(rueckblick, 'zeigeJahresrueckblick')),
+      };
+      expect(deutsch, contains('Jahresfilm'));
+      allesUebersetzt(deutsch);
+    });
+  });
 }

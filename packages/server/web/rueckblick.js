@@ -203,6 +203,17 @@ async function zeigeJahresrueckblick(jahrText) {
     ziel.replaceChildren(...teile);
     return;
   }
+  // Jahresfilm (#685) und Jahrescollage (#687) – gleich unter dem Kopf.
+  const aktionen = el('div', 'rb-aktionen');
+  if ((d.film || []).some((k) => k.aufnahmen.length)) {
+    const knopf = el('button', 'rb-knopf');
+    knopf.type = 'button';
+    knopf.append(symbol('diashow'), el('span', null, t('Jahresfilm')));
+    knopf.title = t('Ein Video mit einem Kapitel je Monat und den Zahlen des Jahres');
+    knopf.addEventListener('click', () => oeffneJahresfilm(jahr, d));
+    aktionen.append(knopf);
+  }
+  if (aktionen.childElementCount) teile.push(aktionen);
   const zahlen = el('div', 'kennzahlen');
   zahlen.append(
     kennzahl(zahl.format(d.fotos), t('Fotos')),

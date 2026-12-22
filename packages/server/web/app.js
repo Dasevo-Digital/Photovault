@@ -7671,24 +7671,6 @@ function beendeDiashow() {
 // kapitel, schluss: Monats- und Schlusskarte des Jahresfilms (#685).
 const DIAVIDEO = { breite: 1920, hoehe: 1080, jeBild: 3500, ueberblendung: 800, titel: 2500, kapitel: 2000, schluss: 3500, hoechstens: 40, bilderJeSekunde: 30, nachlauf: 2000 };
 
-function diavideoTakt(ms, anzahl) {
-  const { jeBild, ueberblendung, titel } = DIAVIDEO;
-  if (ms < titel || anzahl === 0) {
-    const rest = titel - ms;
-    const ein = anzahl === 0 || rest > ueberblendung ? 0 : 1 - rest / ueberblendung;
-    return { titel: true, index: 0, naechster: ein > 0 ? 0 : null, ueberblendung: ein, fortschritt: 0 };
-  }
-  const imFoto = ms - titel;
-  const index = Math.min(Math.floor(imFoto / jeBild), anzahl - 1);
-  const inDiesem = imFoto - jeBild * index;
-  const fortschritt = Math.min(1, Math.max(0, inDiesem / jeBild));
-  const bisEnde = jeBild - inDiesem;
-  if (index !== anzahl - 1 && bisEnde < ueberblendung) {
-    return { titel: false, index, naechster: index + 1, ueberblendung: 1 - bisEnde / ueberblendung, fortschritt };
-  }
-  return { titel: false, index, naechster: null, ueberblendung: 0, fortschritt };
-}
-
 // --- Jahresfilm mit Kapiteln (#685) -------------------------------------------
 //
 // Wie am Rechner und auf dem Telefon (packages/gelaende/lib/diashow.dart:
@@ -7697,8 +7679,9 @@ function diavideoTakt(ms, anzahl) {
 // 'titel', 'kapitel' (nummer = Kapitel, wie übergeben), 'foto' (nummer =
 // Foto über alle Kapitel) oder 'schluss'. Jeder Abschnitt blendet in seinen
 // letzten 0,8 Sekunden in den nächsten über, der letzte in nichts; nach dem
-// Ende bleibt er stehen. Ohne Kapitel (diavideoAblauf) ist das genau
-// diavideoTakt.
+// Ende bleibt er stehen. Ohne Kapitel (diavideoAblauf) ist das genau der
+// Takt, nach dem die Diashow vorher lief (diavideoTakt, bis 3.88): Titel,
+// dann jedes Foto, Überblendung in den letzten 0,8 Sekunden.
 
 function diavideoAblauf(anzahl) {
   const ablauf = [{ teil: 'titel', nummer: 0, dauer: DIAVIDEO.titel }];
@@ -7758,8 +7741,11 @@ function maleDiavideoFoto(c, bild, index, fortschritt, deckkraft = 1) {
   c.globalAlpha = 1;
 }
 
-function maleDiavideoTitel(c, titel, untertitel) {
+// Auch die Kapitel- und die Schlusskarte des Jahresfilms; mit deckkraft
+// unter 1 blendet die Karte über das, was schon steht.
+function maleDiavideoTitel(c, titel, untertitel, deckkraft = 1) {
   const W = c.canvas.width, H = c.canvas.height;
+  c.globalAlpha = deckkraft;
   c.fillStyle = '#141414';
   c.fillRect(0, 0, W, H);
   c.textAlign = 'center';
@@ -7773,12 +7759,14 @@ function maleDiavideoTitel(c, titel, untertitel) {
     c.font = `${Math.round(H * 0.035)}px Zierschrift, Georgia, serif`;
     c.fillText(untertitel, W / 2, mitte + H * 0.075, W * 0.8);
   }
+  c.globalAlpha = 1;
 }
 
 // So gross, dass es das Video füllt – nicht grösser, wie am Rechner.
-async function ladeDiavideoBild(a) {
+// adresse: woher die Ansicht kommt; ohne die der gezeigten Liste.
+async function ladeDiavideoBild(a, adresse) {
   try {
-    const blob = await (await holen(aufnahmeUrl(a.id, 'ansicht', a.stand), { credentials: 'same-origin' })).blob();
+    const blob = await (await holen(adresse ? adresse(a) : aufnahmeUrl(a.id, 'ansicht', a.stand), { credentials: 'same-origin' })).blob();
     const roh = await createImageBitmap(blob);
     const m = Math.max(DIAVIDEO.breite / roh.width, DIAVIDEO.hoehe / roh.height) * 1.1;
     if (m >= 1) return roh;
@@ -7792,9 +7780,15 @@ async function ladeDiavideoBild(a) {
 
 const DIAVIDEO_FORMATE = ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'];
 
-const diavideo = { abbruch: false, laeuft: false };
+// auftrag: was der Dialog gerade schreiben soll (oeffneDiavideoDialog).
+const diavideo = { abbruch: false, laeuft: false, auftrag: null };
 
-async function schreibeDiavideo({ fotos, titel, untertitel, musik, fortschritt }) {
+// Ohne kapitel eine Diashow: Titelkarte, dann die fotos. Mit kapitel der
+// Jahresfilm (#685): je Kapitel { titel, untertitel, anzahl } seine Karte
+// und so viele der fotos, wie anzahl sagt (die fotos liegen flach in der
+// Reihenfolge des Films), mit schluss { titel, untertitel } am Ende die
+// Schlusskarte.
+async function schreibeDiavideo({ fotos, titel, untertitel, musik, fortschritt, kapitel = null, schluss = null, adresse = null }) {
   const format = DIAVIDEO_FORMATE.find((f) => window.MediaRecorder && MediaRecorder.isTypeSupported(f));
   if (!format) throw new Error(t('Dieser Browser kann kein Video aufnehmen.'));
   await document.fonts?.load(`20px Zierschrift`).catch(() => {});
@@ -7803,7 +7797,15 @@ async function schreibeDiavideo({ fotos, titel, untertitel, musik, fortschritt }
   leinwand.height = DIAVIDEO.hoehe;
   const c = leinwand.getContext('2d');
   const strom = leinwand.captureStream(DIAVIDEO.bilderJeSekunde);
-  const dauer = DIAVIDEO.titel + DIAVIDEO.jeBild * fotos.length;
+  const ablauf = kapitel ? jahresfilmAblauf(kapitel.map((k) => k.anzahl), !!schluss) : diavideoAblauf(fotos.length);
+  const dauer = diavideoAblaufDauer(ablauf);
+  // Je Abschnitt das Foto, das dort steht oder als nächstes kommt: Danach
+  // richtet sich, was geladen und was freigegeben wird.
+  const fotoAb = [];
+  for (let i = ablauf.length - 1, naechstes = fotos.length; i >= 0; i--) {
+    if (ablauf[i].teil === 'foto') naechstes = ablauf[i].nummer;
+    fotoAb[i] = naechstes;
+  }
   let ton = null;
   if (musik) {
     const ac = new AudioContext();
@@ -7819,7 +7821,7 @@ async function schreibeDiavideo({ fotos, titel, untertitel, musik, fortschritt }
   }
   const geladen = new Map();
   const lade = (i) => {
-    if (i < fotos.length && !geladen.has(i)) geladen.set(i, ladeDiavideoBild(fotos[i]).then((b) => { geladen.set(i, b); return b; }));
+    if (i < fotos.length && !geladen.has(i)) geladen.set(i, ladeDiavideoBild(fotos[i], adresse).then((b) => { geladen.set(i, b); return b; }));
   };
   lade(0); lade(1);
   await Promise.all([geladen.get(0), geladen.get(1)]);
@@ -7858,18 +7860,27 @@ async function schreibeDiavideo({ fotos, titel, untertitel, musik, fortschritt }
       const jetzt = performance.now() - anfang;
       if (diavideo.abbruch || jetzt >= dauer + DIAVIDEO.nachlauf) { ende(); return; }
       const ms = Math.min(jetzt, dauer - 1);
-      const takt = diavideoTakt(ms, fotos.length);
+      const m = diavideoMoment(ms, ablauf);
       // Vorausladen, was gleich kommt, und freigeben, was vorbei ist.
-      lade(takt.index + 1); lade(takt.index + 2);
+      const vorn = fotoAb[m.abschnitt];
+      lade(vorn); lade(vorn + 1); lade(vorn + 2);
       for (const [i, b] of geladen) {
-        if (i < takt.index - 1 && b && !(b instanceof Promise)) { b.close(); geladen.delete(i); }
+        if (i < vorn - 1 && b && !(b instanceof Promise)) { b.close(); geladen.delete(i); }
       }
       c.fillStyle = '#000';
       c.fillRect(0, 0, leinwand.width, leinwand.height);
-      const zeige = (i, f, d) => { const b = geladen.get(i); if (b && !(b instanceof Promise)) maleDiavideoFoto(c, b, i, f, d); };
-      if (takt.titel) maleDiavideoTitel(c, titel, untertitel);
-      else zeige(takt.index, takt.fortschritt, 1);
-      if (takt.naechster !== null) zeige(takt.naechster, 0, takt.ueberblendung);
+      // Erst der Abschnitt, der steht, dann der, in den übergeblendet wird.
+      const male = (a, f, d) => {
+        if (a.teil === 'foto') {
+          const b = geladen.get(a.nummer);
+          if (b && !(b instanceof Promise)) maleDiavideoFoto(c, b, a.nummer, f, d);
+          return;
+        }
+        const karte = a.teil === 'kapitel' ? kapitel[a.nummer] : a.teil === 'schluss' ? schluss : { titel, untertitel };
+        maleDiavideoTitel(c, karte.titel, karte.untertitel, d);
+      };
+      male(ablauf[m.abschnitt], m.fortschritt, 1);
+      if (m.naechster !== null) male(ablauf[m.naechster], 0, m.ueberblendung);
       fortschritt(jetzt / (dauer + DIAVIDEO.nachlauf), leinwand);
       requestAnimationFrame(bild);
     };
@@ -7885,22 +7896,74 @@ async function schreibeDiavideo({ fotos, titel, untertitel, musik, fortschritt }
   return { blob: new Blob(stuecke, { type: format.split(';')[0] }), endung: format.startsWith('video/mp4') ? 'mp4' : 'webm' };
 }
 
+// Der Dialog für [auftrag] – was schreibeDiavideo ausser Titel, Untertitel
+// und Musik braucht, dazu datei (der Name der Datei; ohne: der Titel).
+function oeffneDiavideoDialog(auftrag, { ueberschrift, titel, untertitel, umfang }) {
+  diavideo.auftrag = auftrag;
+  const f = $('form-diavideo');
+  $('diavideo-titel').textContent = ueberschrift;
+  f.titel.value = titel;
+  f.untertitel.value = untertitel;
+  f.musik.value = '';
+  $('diavideo-umfang').textContent = umfang;
+  $('diavideo-meldung').textContent = '';
+  $('diavideo-bild').hidden = true;
+  $('diavideo-los').disabled = false;
+  $('diavideo-dialog').showModal();
+}
+
 function oeffneDiavideo() {
   const fotos = dia.fotos.slice(0, DIAVIDEO.hoechstens);
   if (!fotos.length) return;
   diaPause(false);
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-  const f = $('form-diavideo');
-  f.titel.value = ($('raster-titel').hidden ? '' : $('raster-titel').textContent) || t('Diashow');
-  f.untertitel.value = '';
-  f.musik.value = '';
-  $('diavideo-umfang').textContent = dia.fotos.length > DIAVIDEO.hoechstens
-    ? t('Die ersten {n} von {m} Fotos, gut {s} Sekunden.', { n: fotos.length, m: dia.fotos.length, s: Math.round((DIAVIDEO.titel + DIAVIDEO.jeBild * fotos.length) / 1000) })
-    : t('{n} Fotos, gut {s} Sekunden.', { n: fotos.length, s: Math.round((DIAVIDEO.titel + DIAVIDEO.jeBild * fotos.length) / 1000) });
-  $('diavideo-meldung').textContent = '';
-  $('diavideo-bild').hidden = true;
-  $('diavideo-los').disabled = false;
-  $('diavideo-dialog').showModal();
+  const s = Math.round(diavideoAblaufDauer(diavideoAblauf(fotos.length)) / 1000);
+  oeffneDiavideoDialog({ fotos }, {
+    ueberschrift: t('Diashow als Video speichern'),
+    titel: ($('raster-titel').hidden ? '' : $('raster-titel').textContent) || t('Diashow'),
+    untertitel: '',
+    umfang: dia.fotos.length > DIAVIDEO.hoechstens
+      ? t('Die ersten {n} von {m} Fotos, gut {s} Sekunden.', { n: fotos.length, m: dia.fotos.length, s })
+      : t('{n} Fotos, gut {s} Sekunden.', { n: fotos.length, s }),
+  });
+}
+
+// Der Jahresfilm (#685) aus dem Jahresrückblick [d] von [jahr]: die
+// Titelkarte mit der Jahreszahl, je Monat seine Karte und seine besten
+// Fotos (d.film), am Ende die Zahlen des Jahres wie auf der Seite.
+// Geschrieben wird er wie jedes Diashow-Video, im selben Dialog.
+const filmMonat = new Intl.DateTimeFormat(GEBIET, { month: 'long' });
+function oeffneJahresfilm(jahr, d) {
+  const fotos = [];
+  const kapitel = [];
+  for (const k of d.film || []) {
+    const dazu = k.aufnahmen.slice(0, Math.max(0, DIAVIDEO.hoechstens - fotos.length));
+    fotos.push(...dazu);
+    kapitel.push({ titel: filmMonat.format(new Date(jahr, k.monat - 1, 1)), untertitel: null, anzahl: dazu.length });
+  }
+  if (!fotos.length) return;
+  const s = Math.round(diavideoAblaufDauer(jahresfilmAblauf(kapitel.map((k) => k.anzahl))) / 1000);
+  const dauer = s < 60
+    ? t('gut {s} Sekunden', { s })
+    : t('gut {m} Minuten', { m: `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` });
+  const monate = kapitel.filter((k) => k.anzahl > 0).length;
+  oeffneDiavideoDialog({
+    fotos,
+    kapitel,
+    schluss: { titel: String(jahr), untertitel: jahreszahlenText({ fotos: d.fotos, tage: d.tage, laender: d.laender.length }) || null },
+    // Aus der eigenen Bibliothek – nicht aus der Liste, die zuletzt offen war.
+    adresse: (a) => bildUrl(a.id, 'ansicht', a.stand),
+    datei: t('Jahresfilm {jahr}', { jahr }),
+  }, {
+    ueberschrift: t('Jahresfilm {jahr}', { jahr }),
+    titel: String(jahr),
+    untertitel: t('Mein Jahr'),
+    umfang: t('{fotos} aus {monate}, {dauer}.', {
+      fotos: fotos.length === 1 ? t('1 Foto') : t('{n} Fotos', { n: fotos.length }),
+      monate: monate === 1 ? t('einem Monat') : t('{k} Monaten', { k: monate }),
+      dauer,
+    }),
+  });
 }
 
 $('dia-video').addEventListener('click', oeffneDiavideo);
@@ -7912,6 +7975,8 @@ $('form-diavideo').addEventListener('submit', async (e) => {
   e.preventDefault();
   if (diavideo.laeuft) return;
   const f = e.target;
+  const auftrag = diavideo.auftrag;
+  if (!auftrag) return;
   const vorschau = $('diavideo-bild');
   const vc = vorschau.getContext('2d');
   diavideo.laeuft = true;
@@ -7920,7 +7985,7 @@ $('form-diavideo').addEventListener('submit', async (e) => {
   vorschau.hidden = false;
   try {
     const ergebnis = await schreibeDiavideo({
-      fotos: dia.fotos.slice(0, DIAVIDEO.hoechstens),
+      ...auftrag,
       titel: f.titel.value.trim() || t('Diashow'),
       untertitel: f.untertitel.value.trim() || null,
       musik: f.musik.files[0] || null,
@@ -7932,7 +7997,7 @@ $('form-diavideo').addEventListener('submit', async (e) => {
     if (ergebnis) {
       const a = el('a');
       a.href = URL.createObjectURL(ergebnis.blob);
-      a.download = `${(f.titel.value.trim() || t('Diashow')).replace(/[\\/:*?"<>|]+/g, '-')}.${ergebnis.endung}`;
+      a.download = `${(auftrag.datei || f.titel.value.trim() || t('Diashow')).replace(/[\\/:*?"<>|]+/g, '-')}.${ergebnis.endung}`;
       document.body.append(a);
       a.click();
       a.remove();
