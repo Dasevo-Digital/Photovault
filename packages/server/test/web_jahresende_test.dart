@@ -1,0 +1,162 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:kern/services/jahresende.dart';
+import 'package:test/test.dart';
+
+/// Der Jahresrückblick zum Jahresende in der Weboberfläche (#684–#687) –
+/// wie web_ablaeufe_test.dart am Quelltext geprüft, ohne Browser: die
+/// Karte „Dein Jahr“ auf der Startansicht, die Höhepunkte, der Jahresfilm
+/// mit Kapiteln und die Jahrescollage „12 Monate“.
+void main() {
+  late String app, rueckblick, index, texte, css;
+  setUpAll(() {
+    app = File('web/app.js').readAsStringSync();
+    rueckblick = File('web/rueckblick.js').readAsStringSync();
+    index = File('web/index.html').readAsStringSync();
+    texte = File('web/texte.js').readAsStringSync();
+    css = File('web/app.css').readAsStringSync();
+  });
+
+  /// Der Körper der Funktion [name] in [quelle] bis zur nächsten Funktion
+  /// auf oberster Ebene.
+  String funktion(String quelle, String name) {
+    final beginn = quelle.indexOf(RegExp('(async )?function $name\\('));
+    expect(beginn, isNonNegative, reason: name);
+    final ende = quelle.indexOf(RegExp(r'\n(async )?function '), beginn + 1);
+    return quelle.substring(beginn, ende < 0 ? quelle.length : ende);
+  }
+
+  /// Die deutschen Schlüssel aller t('…') in [quelle].
+  Set<String> texteIn(String quelle) => {
+    for (final m in RegExp(r"\bt\('((?:[^'\\]|\\.)*)'").allMatches(quelle))
+      m[1]!,
+  };
+
+  /// Jeder Text in [deutsch] hat eine englische Fassung in texte.js.
+  void allesUebersetzt(Set<String> deutsch) {
+    expect(deutsch, isNotEmpty);
+    for (final d in deutsch) {
+      expect(texte, contains("  '$d': '"), reason: d);
+    }
+  }
+
+  group('Karte „Dein Jahr“ auf der Startansicht (#684)', () {
+    test('steht über den Erinnerungen und nur über der Zeitleiste', () {
+      final karte = index.indexOf(
+        '<div id="jahresende" role="region" '
+        'aria-labelledby="jahresende-titel" hidden></div>',
+      );
+      expect(karte, isNonNegative);
+      expect(index.indexOf('<div id="erinnerungen"'), greaterThan(karte));
+      // Jede andere Liste im Raster blendet sie aus, die Zeitleiste holt
+      // sie zurück.
+      expect(
+        funktion(app, 'zeigeListe'),
+        contains(r"$('jahresende').hidden = true;"),
+      );
+      expect(
+        funktion(app, 'zeigeFotos'),
+        contains('zeigeJahresende().catch(() => {});'),
+      );
+      final zeige = funktion(app, 'zeigeJahresende');
+      expect(
+        zeige,
+        contains(r"if (!liste || !liste.zeitleiste || $('bereich-raster')"),
+      );
+    });
+
+    test('fragt den Server nach dem Datum des Browsers, einmal je Tag und '
+        'Konto', () {
+      final zeige = funktion(app, 'zeigeJahresende');
+      expect(
+        zeige,
+        contains(r'api(`/api/v1/jahresende?heute=${heuteText()}`)'),
+      );
+      expect(
+        zeige,
+        contains(
+          r"const fuer = `${heuteText()}|${sitzung ? sitzung.name : ''}`;",
+        ),
+      );
+      expect(zeige, contains('if (jahresende.fuer !== fuer) {'));
+      // Der Tag des Browsers steht in app.js – rueckblick.js wird erst
+      // später geladen und darf ihn nicht noch einmal anlegen (ein
+      // zweites `const` hielte das Skript an).
+      expect(app, contains('const heuteText = () => {'));
+      for (final f in Directory('web').listSync().whereType<File>()) {
+        final name = f.uri.pathSegments.last;
+        if (!name.endsWith('.js') || name == 'app.js') continue;
+        expect(
+          f.readAsStringSync(),
+          isNot(contains(RegExp(r'(const|let|var|function)\s+heuteText\b'))),
+          reason: name,
+        );
+      }
+      // Der Rückblick fragt weiter nach demselben Tag.
+      expect(rueckblick, contains(r'/api/v1/rueckblick?heute=${heuteText()}'));
+    });
+
+    test('merkt Weggeklicktes wie Rechner und Telefon (JahresendeMerker)', () {
+      expect(app, contains("const JAHRESENDE_MERKER = 'pv-jahresende';"));
+      final jahre = int.parse(
+        RegExp(r'const JAHRESENDE_JAHRE = (\d+);').firstMatch(app)![1]!,
+      );
+      // So viele Jahre behält auch der Kern.
+      final kern =
+          jsonDecode(jahresendeAlsJson({for (var j = 2000; j < 2030; j++) j}))
+              as Map;
+      expect((kern['weggeklickt'] as List).length, jahre);
+      expect(kern['weggeklickt'], [
+        for (var j = 2030 - jahre; j < 2030; j++) j,
+      ]);
+      final wegklicken = funktion(app, 'jahresendeWegklicken');
+      expect(
+        wegklicken,
+        contains('.sort((a, b) => a - b).slice(-JAHRESENDE_JAHRE)'),
+      );
+      expect(
+        wegklicken,
+        contains(
+          'localStorage.setItem(JAHRESENDE_MERKER, '
+          'JSON.stringify({ weggeklickt: jahre }))',
+        ),
+      );
+      expect(
+        funktion(app, 'jahresendeWeggeklickt'),
+        contains('d.weggeklickt.filter(Number.isInteger)'),
+      );
+      expect(
+        funktion(app, 'zeigeJahresende'),
+        contains('jahresendeWeggeklickt().has(d.jahr)'),
+      );
+    });
+
+    test('mit Tastatur und Bildschirmleser bedienbar', () {
+      final zeige = funktion(app, 'zeigeJahresende');
+      expect(zeige, contains("titel.id = 'jahresende-titel';"));
+      expect(zeige, contains("zu.type = 'button';"));
+      expect(
+        zeige,
+        contains(
+          "zu.setAttribute('aria-label', t('Karte „Dein Jahr {jahr}“ "
+          "ausblenden', { jahr }));",
+        ),
+      );
+      // Die Bilder sind nur ein zweiter Weg für die Maus.
+      expect(zeige, contains('bilder.tabIndex = -1;'));
+      expect(zeige, contains("bilder.setAttribute('aria-hidden', 'true');"));
+      expect(css, contains('.jahresende-zu:focus-visible'));
+      expect(css, contains('main#inhalt #jahresende h2'));
+    });
+
+    test('die Texte gibt es auf Englisch', () {
+      final deutsch = {
+        ...texteIn(funktion(app, 'jahreszahlenText')),
+        ...texteIn(funktion(app, 'zeigeJahresende')),
+      };
+      expect(deutsch, contains('Karte „Dein Jahr {jahr}“ ausblenden'));
+      allesUebersetzt(deutsch);
+    });
+  });
+}

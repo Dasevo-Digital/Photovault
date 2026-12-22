@@ -52,6 +52,12 @@ const el = (tag, klasse, text) => {
 };
 // „1 Aufnahme“, „3 Aufnahmen“ – wie auf dem Telefon.
 const anzahlText = (n) => (n === 1 ? t('1 Aufnahme') : t('{n} Aufnahmen', { n }));
+// Der heutige Tag dieses Browsers als JJJJ-MM-TT – für Rückblick und die
+// Karte zum Jahresende, die nach dem Datum des Betrachters gehen.
+const heuteText = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
 // Bilder hält der Browser unter ihrer Adresse vor. `stand` aus der Liste
 // (#259) ändert sich mit jeder neuen Fassung – ohne es zeigte er nach
 // einer Bearbeitung bis zu einen Tag lang das alte Bild.
@@ -942,7 +948,10 @@ function zeigeListe(neu, titel) {
     auswahlAufheben();
   }
   liste = { aufnahmen: [], nachTagen: false, mehr: null, ...neu, aufnahmen: [], tage: new Map(), kacheln: [], koepfe: new Map() };
-  if (!still) $('erinnerungen').hidden = true;
+  if (!still) {
+    $('erinnerungen').hidden = true;
+    $('jahresende').hidden = true;
+  }
   // Im Papierkorb nur, was dort Sinn hat: Ein Favorit, ein Album oder ein
   // Link für ein Foto, das gleich weg sein kann, nicht.
   for (const id of ['auswahl-papierkorb', 'auswahl-kammer', 'auswahl-ort', 'auswahl-favorit', 'auswahl-album', 'auswahl-link', 'auswahl-ki-beschreibung']) $(id).hidden = !!liste.papierkorb;
@@ -1162,6 +1171,8 @@ async function zeigeFotos() {
     fotosNachObenGewuenscht = false;
     window.scrollTo(0, 0);
   }
+  // Die Karte zum Jahresende (#684) vor dem ersten Laden: Sie steht oben.
+  zeigeJahresende().catch(() => {});
   if (zeitleiste.geladen.length === 0) await ladeMehr();
   zeigeErinnerungen().catch(() => {});
   holeZeitleistenmonate().catch(() => {});
@@ -1253,6 +1264,105 @@ async function zeigeErinnerungen() {
     k.addEventListener('click', () => { zeigeBereich(['raster']); $('erinnerungen').hidden = true; zeigeListe({ aufnahmen: g.aufnahmen }, text); oeffne(0); });
     karten.append(k);
   }
+}
+
+// --- Karte „Dein Jahr“ zum Jahresende (#684) ------------------------------------
+//
+// Vom 20.12. bis zum 31.01. steht über der Zeitleiste eine Karte für das
+// Jahr, das zu Ende geht: Zahlen, bis zu vier Vorschaubilder und der Weg
+// zum Jahresrückblick. Ob es so weit ist, sagt der Server nach dem Datum
+// dieses Browsers (packages/kern: jahresendeJahr). Gefragt wird einmal je
+// Tag und Konto, nicht bei jeder Rückkehr zu den Fotos.
+//
+// Wer sie wegklickt, sieht sie in diesem Browser für dieses Jahr nicht
+// wieder; im nächsten Jahr kommt sie neu. Gemerkt wird wie am Rechner und
+// auf dem Telefon (JahresendeMerker) je Gerät, hier im localStorage mit
+// demselben JSON: {"weggeklickt":[2026]}, die fünf jüngsten Jahre.
+
+const JAHRESENDE_MERKER = 'pv-jahresende';
+const JAHRESENDE_JAHRE = 5;
+// Die letzte Antwort des Servers und wofür sie galt (Tag und Konto).
+const jahresende = { fuer: null, daten: null };
+
+function jahresendeWeggeklickt() {
+  try {
+    const d = JSON.parse(localStorage.getItem(JAHRESENDE_MERKER) || 'null');
+    return new Set(d && Array.isArray(d.weggeklickt) ? d.weggeklickt.filter(Number.isInteger) : []);
+  } catch (_) {
+    return new Set(); // unlesbar oder privat: Dann kommt die Karte eben noch einmal.
+  }
+}
+
+function jahresendeWegklicken(jahr) {
+  const jahre = [...new Set([...jahresendeWeggeklickt(), jahr])].sort((a, b) => a - b).slice(-JAHRESENDE_JAHRE);
+  try { localStorage.setItem(JAHRESENDE_MERKER, JSON.stringify({ weggeklickt: jahre })); } catch (_) { /* privat */ }
+}
+
+// „1.234 Fotos · 187 Tage · 5 Länder“ – auf der Karte zum Jahresende, in
+// den Höhepunkten und auf der Schlusskarte des Jahresfilms. Was null ist,
+// fehlt.
+function jahreszahlenText({ fotos = 0, videos = 0, tage = 0, laender = 0, orte = 0 }) {
+  const teile = [];
+  if (fotos > 0) teile.push(fotos === 1 ? t('1 Foto') : t('{n} Fotos', { n: zahl.format(fotos) }));
+  if (videos > 0) teile.push(videos === 1 ? t('1 Video') : t('{n} Videos', { n: zahl.format(videos) }));
+  if (tage > 0) teile.push(tage === 1 ? t('1 Tag') : t('{n} Tage', { n: zahl.format(tage) }));
+  if (laender > 0) teile.push(laender === 1 ? t('1 Land') : t('{n} Länder', { n: zahl.format(laender) }));
+  if (orte > 0) teile.push(orte === 1 ? t('1 Ort') : t('{n} Orte', { n: zahl.format(orte) }));
+  return teile.join(' · ');
+}
+
+async function zeigeJahresende() {
+  const box = $('jahresende');
+  const fuer = `${heuteText()}|${sitzung ? sitzung.name : ''}`;
+  if (jahresende.fuer !== fuer) {
+    const d = await api(`/api/v1/jahresende?heute=${heuteText()}`);
+    jahresende.fuer = fuer;
+    jahresende.daten = d;
+  }
+  const d = jahresende.daten;
+  // Inzwischen woanders hin gewechselt: Dort gehört die Karte nicht hin.
+  if (!liste || !liste.zeitleiste || $('bereich-raster').hidden) return;
+  if (!d || !Number.isInteger(d.jahr) || jahresendeWeggeklickt().has(d.jahr)) {
+    box.hidden = true;
+    return;
+  }
+  const jahr = d.jahr;
+  const ziel = `#/jahresrueckblick/${jahr}`;
+  const titel = el('h2', null, t('Dein Jahr {jahr}', { jahr }));
+  titel.id = 'jahresende-titel';
+  const text = el('div', 'jahresende-text');
+  const ansehen = el('a', 'jahresende-ansehen', t('Ansehen'));
+  ansehen.href = ziel;
+  ansehen.setAttribute('aria-label', t('Jahresrückblick {jahr} ansehen', { jahr }));
+  text.append(titel, el('p', 'jahresende-zahlen', jahreszahlenText(d)), ansehen);
+  const teile = [text];
+  if (d.vorschau && d.vorschau.length) {
+    // Die Bilder führen auch dorthin – für die Maus. Tastatur und
+    // Bildschirmleser haben dafür „Ansehen“.
+    const bilder = el('a', 'jahresende-bilder');
+    bilder.href = ziel;
+    bilder.tabIndex = -1;
+    bilder.setAttribute('aria-hidden', 'true');
+    for (const a of d.vorschau.slice(0, 4)) {
+      const img = el('img');
+      img.alt = '';
+      img.src = miniaturUrl(a.id, a.stand);
+      bilder.append(img);
+    }
+    teile.push(bilder);
+  }
+  const zu = el('button', 'jahresende-zu', '×');
+  zu.type = 'button';
+  zu.title = t('Ausblenden');
+  zu.setAttribute('aria-label', t('Karte „Dein Jahr {jahr}“ ausblenden', { jahr }));
+  zu.addEventListener('click', () => {
+    jahresendeWegklicken(jahr);
+    box.hidden = true;
+    meldung(t('Ausgeblendet. Den Jahresrückblick gibt es weiter unter „Rückblick“.'));
+  });
+  teile.push(zu);
+  box.replaceChildren(...teile);
+  box.hidden = false;
 }
 
 async function zeigePapierkorb() {

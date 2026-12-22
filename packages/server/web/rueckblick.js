@@ -6,11 +6,9 @@
 // Merken), die schönsten Reisen und das Jahr in Zahlen und Bildern; dazu
 // der Kalender mit Jahren und Monaten. Gerechnet wird im Kern
 // (rueckblickseite.dart), hier nur gezeigt. Erst bei Bedarf geladen.
+// heuteText steht in app.js: Die Karte zum Jahresende braucht es schon auf
+// der Startansicht.
 
-const heuteText = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
 const datumLang = new Intl.DateTimeFormat(GEBIET, { day: 'numeric', month: 'long', year: 'numeric' });
 const monatLang = new Intl.DateTimeFormat(GEBIET, { month: 'long' });
 

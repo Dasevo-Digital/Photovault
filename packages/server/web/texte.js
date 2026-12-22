@@ -1324,6 +1324,16 @@ const EN = {
   'Die Vorschau liess sich nicht erstellen ({grund}). Ohne Vorschau hochladen? Die Regeln greifen dann trotzdem.': 'The preview could not be created ({grund}). Upload without a preview? The rules still apply.',
   'Keine Regel hat gegriffen': 'No rule applied',
   'Als Favorit markiert': 'Marked as favorite',
+  // Jahresrückblick zum Jahresende (#684–#687).
+  'Jahresrückblick {jahr} ansehen': 'View your year {jahr}',
+  'Ausblenden': 'Hide',
+  'Karte „Dein Jahr {jahr}“ ausblenden': 'Hide the “Your year {jahr}” card',
+  'Ausgeblendet. Den Jahresrückblick gibt es weiter unter „Rückblick“.': 'Hidden. Your year in review is still under “Memories”.',
+  '1 Video': '1 video',
+  '{n} Videos': '{n} videos',
+  '1 Land': '1 country',
+  '{n} Länder': '{n} countries',
+  '1 Ort': '1 place',
 };
 
 function t(deutsch, werte) {
