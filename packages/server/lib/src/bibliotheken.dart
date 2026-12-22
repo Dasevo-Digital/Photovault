@@ -366,11 +366,40 @@ class Bibliotheken {
     }
   }
 
+  /// Schliesst alle Bereiche beim Beenden – auch die, die sich erst
+  /// währenddessen öffnen, und die übrigen, wenn einer sich nicht öffnen
+  /// oder schliessen lässt (#688). Die Schleife lief über die Map selbst
+  /// und wartete darin: Wurde der Server kurz nach dem Start beendet,
+  /// während er noch Bibliotheken öffnete, brach das Beenden mit einer
+  /// unbehandelten Ausnahme ab, und Serverdatenbank und Laufsperre blieben
+  /// offen.
   Future<void> schliesseAlle() async {
-    for (final f in _offen.values) {
-      final b = await f;
-      await b.auswertung.beende();
-      await b.bibliothek.schliesse();
+    final erledigt = <Future<Kontobereich>>{};
+    while (true) {
+      final runde = [
+        for (final e in _offen.entries)
+          if (!erledigt.contains(e.value)) e,
+      ];
+      if (runde.isEmpty) break;
+      for (final MapEntry(key: kontoId, value: f) in runde) {
+        erledigt.add(f);
+        final b = await f.then<Kontobereich?>(
+          (b) => b,
+          onError: (Object _) => null,
+        );
+        // Was sich nicht öffnen liess, ist nicht zu schliessen.
+        if (b == null) continue;
+        try {
+          await b.auswertung.beende();
+        } catch (e) {
+          protokoll('Auswertung von $kontoId beim Beenden: $e');
+        }
+        try {
+          await b.bibliothek.schliesse();
+        } catch (e) {
+          protokoll('Bibliothek $kontoId beim Beenden nicht geschlossen: $e');
+        }
+      }
     }
     _offen.clear();
   }
