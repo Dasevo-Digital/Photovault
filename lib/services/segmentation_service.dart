@@ -274,50 +274,160 @@ class SegmentationService {
 
 /// Wandelt die rohen 256x256-Masken-Logits eines [SamMaskResult] in ein
 /// Graustufenbild in der ORIGINAL-Bildauflösung um (weiß = ausgewählt,
-/// schwarz = nicht ausgewählt) – geeignet sowohl für die Dart-seitige
-/// Live-Vorschau (halbtransparentes Overlay) als auch zum Speichern als
-/// PNG-Alphamaske (siehe DevelopMasks.maskRelativePath). Reine, von der
-/// ONNX-Sitzung unabhängige Funktion.
+/// schwarz = nicht ausgewählt, dazwischen ein Punkt Übergang am Rand) –
+/// geeignet sowohl für die Dart-seitige Live-Vorschau (halbtransparentes
+/// Overlay) als auch zum Speichern als PNG-Alphamaske (siehe
+/// DevelopMasks.maskRelativePath). Reine, von der ONNX-Sitzung
+/// unabhängige Funktion.
+///
+/// **Erst glatt hochrechnen, dann die Schwelle** (#660). Bis 3.87 wurde
+/// das Raster zuerst bei 0 geschwellt und dann zweimal nach dem nächsten
+/// Punkt vergrössert: Jeder der 256 Rasterpunkte wurde zu einem Block, im
+/// 4096er Bild rund 16 Punkte gross, und der Rand einer Maske zeigte diese
+/// Treppen, sobald die Maske kräftig korrigierte. Jetzt werden die Logits
+/// selbst bilinear auf jeden Bildpunkt gerechnet – wie in SAMs eigener
+/// Nachbearbeitung –, und die Schwelle liegt erst dort. Die Kante folgt so
+/// dem Verlauf im Raster statt seinen Blöcken.
+///
+/// Der Übergang ist einen Bildpunkt breit: Aus Logit und Steigung ergibt
+/// sich, wie weit ein Punkt von der Kante (Logit 0) entfernt liegt, und
+/// genau auf ihr ist er halb gedeckt. Die Fläche bleibt so, wie die
+/// Schwelle sie legt; nur ihr Rand wird glatt.
 img.Image maskToOriginalResolution(SamMaskResult result) {
   final embedding = result.sourceEmbedding;
+  final breite = embedding.originalWidth;
+  final hoehe = embedding.originalHeight;
+  final logits = result.logits;
 
-  // Logits (>0 = ausgewählt, entspricht sigmoid > 0.5) zunächst 1:1 in ein
-  // 256x256-Graustufenbild übertragen.
-  final small = img.Image(width: _samMaskSize, height: _samMaskSize);
-  for (var y = 0; y < _samMaskSize; y++) {
-    for (var x = 0; x < _samMaskSize; x++) {
-      final selected = result.logits[y * _samMaskSize + x] > 0;
-      final v = selected ? 255 : 0;
-      small.setPixelRgb(x, y, v, v, v);
+  // Das Raster deckt die 1024er-Leinwand des Encoders; genutzt ist davon
+  // nur das verkleinerte Bild oben links, der Rest ist Auffüllung.
+  const rasterJeLeinwand = _samMaskSize / _samInputSize;
+  final genutztB = (breite * embedding.scale).round();
+  final genutztH = (hoehe * embedding.scale).round();
+  final rasterJePunktB = genutztB * rasterJeLeinwand / breite;
+  final rasterJePunktH = genutztH * rasterJeLeinwand / hoehe;
+  final spalten = _rasterStellen(breite, rasterJePunktB);
+  final zeilen = _rasterStellen(hoehe, rasterJePunktH);
+  final zellen = _volleZellen(logits, rasterJePunktB, rasterJePunktH);
+
+  final bytes = Uint8List(breite * hoehe * 3);
+  var o = 0;
+  for (var y = 0; y < hoehe; y++) {
+    final zelle = zeilen.index[y] * (_samMaskSize - 1);
+    final oben = zeilen.index[y] * _samMaskSize;
+    final unten = oben + _samMaskSize;
+    final fy = zeilen.anteil[y];
+    final sy = zeilen.steigung[y];
+    for (var x = 0; x < breite; x++) {
+      final i = spalten.index[x];
+      final voll = zellen[zelle + i];
+      if (voll != _zelleMitKante) {
+        final v = voll == _zelleGedeckt ? 255 : 0;
+        bytes[o++] = v;
+        bytes[o++] = v;
+        bytes[o++] = v;
+        continue;
+      }
+      final fx = spalten.anteil[x];
+      final a = logits[oben + i], b = logits[oben + i + 1];
+      final c = logits[unten + i], d = logits[unten + i + 1];
+      final lo = a + (b - a) * fx;
+      final lu = c + (d - c) * fx;
+      final wert = lo + (lu - lo) * fy;
+      // Die Steigung je Bildpunkt; Logit durch Steigung ist der Abstand
+      // zur Kante in Bildpunkten.
+      final gx = ((b - a) * (1 - fy) + (d - c) * fy) * spalten.steigung[x];
+      final gy = (lu - lo) * sy;
+      final steigung = math.sqrt(gx * gx + gy * gy);
+      final double deckung;
+      if (steigung > 1e-9) {
+        deckung = (0.5 + wert / steigung).clamp(0.0, 1.0);
+      } else {
+        // Flach: wie die Schwelle allein (Logit > 0 = sigmoid > 0,5).
+        deckung = wert > 0 ? 1.0 : 0.0;
+      }
+      final v = (deckung * 255).round();
+      bytes[o++] = v;
+      bytes[o++] = v;
+      bytes[o++] = v;
     }
   }
+  return img.Image.fromBytes(
+    width: breite,
+    height: hoehe,
+    bytes: bytes.buffer,
+    numChannels: 3,
+  );
+}
 
-  // Zurück auf die 1024er-Encoder-Leinwand hochskalieren (nearest-neighbor,
-  // da es eine binäre Maske ist, keine Farbwerte – Interpolation würde
-  // unerwünschte Graustufen am Rand erzeugen), dann auf den tatsächlich
-  // genutzten (nicht aufgefüllten) Bereich zuschneiden und auf die
-  // Original-Bildauflösung skalieren.
-  final upscaledToPadded = img.copyResize(
-    small,
-    width: _samInputSize,
-    height: _samInputSize,
-    interpolation: img.Interpolation.nearest,
-  );
-  final resizedWidth = (embedding.originalWidth * embedding.scale).round();
-  final resizedHeight = (embedding.originalHeight * embedding.scale).round();
-  final cropped = img.copyCrop(
-    upscaledToPadded,
-    x: 0,
-    y: 0,
-    width: resizedWidth,
-    height: resizedHeight,
-  );
-  return img.copyResize(
-    cropped,
-    width: embedding.originalWidth,
-    height: embedding.originalHeight,
-    interpolation: img.Interpolation.nearest,
-  );
+const _zelleMitKante = 0, _zelleGedeckt = 1, _zelleLeer = 2;
+
+/// Welche Rasterzellen (zwischen vier benachbarten Rasterpunkten) ganz
+/// gedeckt oder ganz leer sind – dort braucht kein Bildpunkt die Rechnung
+/// der Kante. Das sind fast alle; bei 45 MP spart das den grössten Teil
+/// der Zeit.
+///
+/// Sicher abgeschätzt: Innerhalb der Zelle ist der Logit nie kleiner als
+/// die kleinste Ecke und die Steigung nie grösser als die grösste
+/// Eckdifferenz. Liegt die kleinste Ecke damit mehr als einen halben
+/// Bildpunkt vor der Kante, ist jeder Punkt der Zelle voll gedeckt.
+Uint8List _volleZellen(Float32List logits, double sx, double sy) {
+  const n = _samMaskSize - 1;
+  final zellen = Uint8List(n * n);
+  for (var j = 0; j < n; j++) {
+    for (var i = 0; i < n; i++) {
+      final a = logits[j * _samMaskSize + i];
+      final b = logits[j * _samMaskSize + i + 1];
+      final c = logits[(j + 1) * _samMaskSize + i];
+      final d = logits[(j + 1) * _samMaskSize + i + 1];
+      final klein = math.min(math.min(a, b), math.min(c, d));
+      final gross = math.max(math.max(a, b), math.max(c, d));
+      final gx = math.max((b - a).abs(), (d - c).abs()) * sx;
+      final gy = math.max((c - a).abs(), (d - b).abs()) * sy;
+      final halb = 0.5 * math.sqrt(gx * gx + gy * gy);
+      zellen[j * n + i] = klein > 0 && klein >= halb
+          ? _zelleGedeckt
+          : gross <= 0 && -gross >= halb
+          ? _zelleLeer
+          : _zelleMitKante;
+    }
+  }
+  return zellen;
+}
+
+/// Wo jeder der [anzahl] Bildpunkte einer Achse im Logit-Raster liegt: der
+/// Rasterpunkt davor ([index], höchstens der vorletzte), der Anteil zum
+/// nächsten ([anteil]) und wie viele Rasterpunkte ein Bildpunkt weiterführt
+/// ([steigung]; 0, wo am Rand nichts mehr zu interpolieren ist).
+///
+/// Mitte auf Mitte: Bildpunkt x liegt bei (x + 0,5) · [rasterJePunkt] im
+/// Raster, und Rasterpunkt i hat dort seine Mitte bei i + 0,5. So liegt
+/// die Kante dort, wo auch das Vergrössern nach dem nächsten Punkt sie
+/// hatte, nur ohne dessen Stufen.
+({Int32List index, Float64List anteil, Float64List steigung}) _rasterStellen(
+  int anzahl,
+  double rasterJePunkt,
+) {
+  final index = Int32List(anzahl);
+  final anteil = Float64List(anzahl);
+  final steigung = Float64List(anzahl);
+  const letzte = _samMaskSize - 1;
+  for (var x = 0; x < anzahl; x++) {
+    final u = (x + 0.5) * rasterJePunkt - 0.5;
+    if (u <= 0) {
+      index[x] = 0;
+      anteil[x] = 0;
+    } else if (u >= letzte) {
+      index[x] = letzte - 1;
+      anteil[x] = 1;
+    } else {
+      final i = math.min(u.floor(), letzte - 1);
+      index[x] = i;
+      anteil[x] = u - i;
+      steigung[x] = rasterJePunkt;
+    }
+  }
+  return (index: index, anteil: anteil, steigung: steigung);
 }
 
 /// Wandelt eine schwarz/weiße Maske (siehe [maskToOriginalResolution]) in
