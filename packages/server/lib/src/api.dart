@@ -3365,6 +3365,10 @@ class _Api {
   /// (mit `?pruefen=1` nur `{"bereit": true}`), sonst `202` mit
   /// `{"bereit": false}` – dann wird sie gerade erzeugt, und der Browser
   /// fragt gleich noch einmal. `422`, wenn sie sich nicht erzeugen lässt.
+  ///
+  /// Mit `?nurWennDa=1` stösst die Frage nichts an: `404`, solange die
+  /// Fassung fehlt (#643). Die Schwebevorschau des Browsers fragt so – das
+  /// blosse Überfahren einer Kachel stiess vorher eine volle Umwandlung an.
   Future<Response> _abspielbar(
     Request anfrage,
     Bibliothek b,
@@ -3382,12 +3386,16 @@ class _Api {
     }
     final speicher = Directory(p.join(b.ordner.path, 'abspielbar'));
     final name = gekuerzt ? '${a.id}-gekuerzt' : a.id;
-    final fertig = await videofassungen.bereit(speicher, name, original);
+    final nurWennDa = anfrage.url.queryParameters['nurWennDa'] != null;
+    final fertig = nurWennDa
+        ? await videofassungen.vorhanden(speicher, name, original)
+        : await videofassungen.bereit(speicher, name, original);
     // `?pruefen=1` fragt nur nach, ohne die Datei zu holen.
     if (fertig != null && anfrage.url.queryParameters['pruefen'] != null) {
       return _json({'bereit': true});
     }
     if (fertig != null) return dateiAntwort(anfrage, fertig);
+    if (nurWennDa) return _json({'bereit': false}, status: 404);
     if (videofassungen.gescheitert.contains(
       Videofassungen.ziel(speicher, name).path,
     )) {

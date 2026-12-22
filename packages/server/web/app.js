@@ -796,18 +796,14 @@ async function schwebeStart(k, a) {
   v.addEventListener('playing', () => { if (lauf === schwebe.lauf) k.classList.add('schwebt'); });
   const original = aufnahmeUrl(id, 'wiedergabe');
   // Wie im Betrachter: Kann der Browser kein HEVC, die H.264-Fassung des
-  // Servers. Ein Bewegungsteil vom iPhone ist immer HEVC, da gleich.
+  // Servers. Ein Bewegungsteil vom iPhone ist immer HEVC, da gleich. Aber
+  // nur, wenn sie schon da ist (nurWennDa, #643): Bis 3.87 stiess schon das
+  // Überfahren eine volle Umwandlung an, und ein paar Sekunden Maus über
+  // einer Reihe von Videos füllten die Reihe des Servers – für alle Konten.
   const fassung = async () => {
-    for (let i = 0; i < 120 && lauf === schwebe.lauf; i++) {
-      let r;
-      try { r = await holen(fassungUrl(id, true), { credentials: 'same-origin' }); } catch (_) { return; }
-      if (r.status === 200) {
-        if (lauf === schwebe.lauf) { v.src = fassungUrl(id, false); v.play().catch(() => {}); }
-        return;
-      }
-      if (r.status !== 202) return;
-      await new Promise((fertig) => setTimeout(fertig, 1000));
-    }
+    let r;
+    try { r = await holen(`${fassungUrl(id, true)}&nurWennDa=1`, { credentials: 'same-origin' }); } catch (_) { return; }
+    if (r.status === 200 && lauf === schwebe.lauf) { v.src = fassungUrl(id, false); v.play().catch(() => {}); }
   };
   let gewechselt = false;
   const wechsle = () => { if (!gewechselt && lauf === schwebe.lauf) { gewechselt = true; fassung(); } };
@@ -6279,6 +6275,10 @@ let vollOffen = null;
 // Bis 3.67 lief er weiter und lud dann das nächste Foto, sobald es da war –
 // beim Blättern unter 400 ms jedes.
 let vollUhr = null;
+// Der Vorabruf des Bewegungsteils eines Live Photos (siehe oeffne): erst,
+// wenn das Foto so lange offen bleibt.
+const LIVE_WARTEN = 1000;
+let liveUhr = null;
 function vollZuruecksetzen() {
   vollLauf++;
   vollOffen = null;
@@ -6387,8 +6387,18 @@ function oeffne(i) {
   $('fernseher').hidden = !fernsehbar(a);
   if (fernsehbar(a)) bereiteFernsehenVor(a);
   // Spielt dieser Browser kein HEVC, die Fassung des Bewegungsteils schon
-  // jetzt anstossen – dann ist sie da, wenn man auf LIVE zeigt.
-  if (a.art !== 'video' && a.partner && !kannHevc) holen(fassungUrl(a.partner, true), { credentials: 'same-origin' }).catch(() => {});
+  // vorab anstossen – dann ist sie da, wenn man auf LIVE zeigt. Erst nach
+  // kurzem Verweilen (#643), wie die volle Auflösung: Wer durch 200 Live
+  // Photos blätterte, stellte sonst 200 Umwandlungen in die Reihe.
+  clearTimeout(liveUhr);
+  liveUhr = null;
+  if (a.art !== 'video' && a.partner && !kannHevc) {
+    const lauf = videoLauf;
+    liveUhr = setTimeout(() => {
+      liveUhr = null;
+      if (lauf === videoLauf) holen(fassungUrl(a.partner, true), { credentials: 'same-origin' }).catch(() => {});
+    }, LIVE_WARTEN);
+  }
   zeigeAktivitaetKnoepfe();
   ordneKnoepfe();
   blickZurueck(false);
@@ -7177,6 +7187,8 @@ function schliesse() {
   $('betrachter').hidden = true;
   eingaben.clear();
   vollZuruecksetzen();
+  clearTimeout(liveUhr);
+  liveUhr = null;
   liveAus();
   videoLauf++;
   $('video').pause();

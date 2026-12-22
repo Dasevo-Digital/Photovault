@@ -396,6 +396,12 @@ void main() {
     final id = fertig.headers['pv-aufnahme']!;
     final pfad = '/api/v1/aufnahmen/$id/abspielbar';
 
+    // Die Schwebevorschau fragt nur, ob die Fassung schon da ist (#643):
+    // Das stösst keine Umwandlung an.
+    final nurDa = '$pfad?pruefen=1&nurWennDa=1';
+    expect((await frag('GET', nurDa, token: erikaToken)).statusCode, 404);
+    expect(bibliotheken.videofassungen.offen, 0);
+
     final erst = await frag('GET', pfad, token: erikaToken);
     expect(erst.statusCode, 202);
     expect((await jsonAus(erst))['bereit'], false);
@@ -417,6 +423,9 @@ void main() {
       await jsonAus(await frag('GET', '$pfad?pruefen=1', token: erikaToken)),
       {'bereit': true},
     );
+    expect(await jsonAus(await frag('GET', nurDa, token: erikaToken)), {
+      'bereit': true,
+    });
     expect(da!.headers['content-type'], 'video/mp4');
     final mp4 = await da.read().expand((b) => b).toList();
     final text = latin1.decode(mp4, allowInvalid: true);

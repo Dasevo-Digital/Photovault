@@ -18,6 +18,31 @@ void main() {
     return app.substring(beginn, ende < 0 ? app.length : ende);
   }
 
+  test('die Schwebevorschau stösst keine Videoumwandlung an', () {
+    // Ohne HEVC stiess schon das Überfahren einer Kachel eine volle
+    // Umwandlung an (#643); ein paar Sekunden Maus über einer Reihe von
+    // Videos füllten die Reihe des Servers für alle Konten.
+    final schwebe = funktion('schwebeStart');
+    final fragen = RegExp(r'fassungUrl\(id, true\)[^,]*').allMatches(schwebe);
+    expect(fragen, isNotEmpty);
+    for (final f in fragen) {
+      expect(f[0], contains('nurWennDa=1'));
+    }
+  });
+
+  test('der Bewegungsteil eines Live Photos kommt erst nach Verweilen', () {
+    // Wer durch 200 Live Photos blätterte, stellte sonst 200 Umwandlungen
+    // in die Reihe des Servers (#643).
+    final oeffne = funktion('oeffne');
+    final vorab = oeffne.indexOf('holen(fassungUrl(a.partner, true)');
+    expect(vorab, isNonNegative);
+    final uhr = oeffne.lastIndexOf('liveUhr = setTimeout(', vorab);
+    expect(uhr, isNonNegative);
+    expect(oeffne.indexOf('LIVE_WARTEN)', vorab), isNonNegative);
+    expect(oeffne.substring(0, uhr), contains('clearTimeout(liveUhr)'));
+    expect(funktion('schliesse'), contains('clearTimeout(liveUhr)'));
+  });
+
   test('die Frist des Papierkorbs geht nur als 1 bis 3650 Tage hinaus', () {
     // Ein geleertes Feld „nach … Tagen“ schickte Number('') = 0, und der
     // Server leerte daraufhin den ganzen Papierkorb endgültig.

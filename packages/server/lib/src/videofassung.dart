@@ -2,9 +2,9 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:path/path.dart' as p;
-
 import 'package:kern/db/database.dart';
+import 'package:kern/services/platform/desktop_image_tools.dart';
+import 'package:path/path.dart' as p;
 
 import 'fassungen_aufraeumen.dart';
 
@@ -23,6 +23,15 @@ import 'fassungen_aufraeumen.dart';
 /// immer nur eine Datei auf einmal umgewandelt – der Server hat noch
 /// anderes zu tun.
 ///
+/// **Die Reihe gehört allen Konten (#643).** Bis 3.87 nahm sie jeden Abruf
+/// ohne Grenze auf, und ffmpeg lief ohne Frist: Ein paar Sekunden Maus über
+/// einer Reihe von Videos im Browser stellten Stunden an Umwandlungen vor
+/// das Video, das danach jemand öffnete, und ein hängendes ffmpeg hielt die
+/// Reihe bis zum Neustart an. Jetzt hat jede Umwandlung eine Frist
+/// ([fristFuer]), eine Bibliothek hat höchstens [hoechstensJeBibliothek]
+/// angefragte Umwandlungen in der Reihe, und was niemand mehr abfragt,
+/// verfällt ([verwerfenNach]).
+///
 /// Die Fassungen liegen neben der Bibliothek, nicht in ihr: Die Sicherung
 /// nimmt nur, was in der Datenbank steht, und ein Zwischenspeicher gehört
 /// nicht aufs NAS. Zusammen höchstens [grenze] Bytes, die ältesten gehen
@@ -32,14 +41,58 @@ class Videofassungen {
     this.ffmpeg = 'ffmpeg',
     this.ffprobe = 'ffprobe',
     this.grenze = 10 * 1024 * 1024 * 1024,
-  });
+    this.mindestfrist = const Duration(minutes: 10),
+    DateTime Function()? uhr,
+  }) : _uhr = uhr ?? DateTime.now;
 
   final String ffmpeg;
   final String ffprobe;
   final int grenze;
+  final DateTime Function() _uhr;
 
+  /// Wie lange ffmpeg an einer Fassung mindestens rechnen darf (#643); bei
+  /// langen Videos das [fristJeLaufzeit]-fache ihrer Dauer. Bis 3.87 lief
+  /// ffmpeg ohne Grenze – hing es an einem Video, stand die Reihe für alle
+  /// Konten bis zum Neustart. Für Vollbilder gilt das seit #263, für die
+  /// Bildwerkzeuge seit #596. Danach gilt die Fassung als gescheitert.
+  final Duration mindestfrist;
+
+  /// Das Wievielfache seiner Laufzeit ein Video höchstens braucht. HDR mit
+  /// Tonemapping auf kleiner CPU ist oft langsamer als Echtzeit, aber nicht
+  /// dreimal so langsam.
+  static const fristJeLaufzeit = 3;
+
+  /// Die Frist für ein Video von [sekunden] Länge. Ohne bekannte Dauer
+  /// (ffprobe sagt nichts) das Dreifache von [mindestfrist].
+  Duration fristFuer(double? sekunden) {
+    if (sekunden == null || !sekunden.isFinite || sekunden <= 0) {
+      return mindestfrist * 3;
+    }
+    final nachDauer = Duration(
+      milliseconds: (sekunden * fristJeLaufzeit * 1000).round(),
+    );
+    return nachDauer > mindestfrist ? nachDauer : mindestfrist;
+  }
+
+  /// Was angestossen ist oder gerade entsteht, je Fassung.
   final _laufend = <String, Future<File?>>{};
-  Future<void> _reihe = Future.value();
+
+  /// Was noch auf die Umwandlung wartet, in der Reihenfolge des Anstossens.
+  final _wartend = <String, _Auftrag>{};
+  var _wandelt = false;
+
+  /// Wie viele angefragte Umwandlungen eine Bibliothek (also ein Konto)
+  /// höchstens in der Reihe hat (#643). Kommt eine weitere hinzu, geht die,
+  /// nach der am längsten niemand gefragt hat: Wer durch Videos blättert,
+  /// will das sehen, bei dem er stehen bleibt – nicht die, an denen er
+  /// vorbeikam. Der Vorrat zählt nicht mit.
+  static const hoechstensJeBibliothek = 3;
+
+  /// Nach wie langer Zeit ohne Nachfrage eine angestossene Umwandlung
+  /// verfällt, statt an die Reihe zu kommen (#643). Wer wartet, fragt jede
+  /// Sekunde nach (Browser, Handy-App, geteilte Alben); was so lange
+  /// niemand abfragt, hat jemand nur gestreift.
+  static const verwerfenNach = Duration(seconds: 60);
 
   /// Der Stand der Umwandlung, im Namen jeder Fassung (#395). Steigt er,
   /// passt der Name einer älteren Fassung nicht mehr: Sie entsteht neu,
@@ -56,7 +109,8 @@ class Videofassungen {
       File(p.join(zwischenspeicher.path, '$id.s$stand.mp4'));
 
   /// Die fertige Fassung – oder `null`, dann ist sie angestossen (oder
-  /// gescheitert, siehe [gescheitert]).
+  /// gescheitert, siehe [gescheitert]). Jede Nachfrage hält eine wartende
+  /// Umwandlung in der Reihe (siehe [verwerfenNach]).
   ///
   /// [gast]: Der Abruf kommt über einen geteilten Link. Solche Abrufe
   /// stossen höchstens [hoechstensFuerGaeste] Umwandlungen zugleich an;
@@ -73,20 +127,31 @@ class Videofassungen {
     final datei = ziel(zwischenspeicher, id);
     if (await _aktuell(datei, original)) return datei;
     if (gescheitert.contains(datei.path)) return null;
-    if (gast && !_laufend.containsKey(datei.path)) {
+    final jetzt = _uhr();
+    final wartet = _wartend[datei.path];
+    if (wartet != null && wartet.gefragt != null) wartet.gefragt = jetzt;
+    if (_laufend.containsKey(datei.path)) return null;
+    if (gast) {
       if (_fuerGaeste.length >= hoechstensFuerGaeste) return null;
       _fuerGaeste.add(datei.path);
-      unawaited(
-        erzeuge(
-          zwischenspeicher,
-          id,
-          original,
-        ).whenComplete(() => _fuerGaeste.remove(datei.path)),
-      );
-      return null;
+    } else {
+      _machePlatz(zwischenspeicher);
     }
-    unawaited(erzeuge(zwischenspeicher, id, original));
+    unawaited(
+      _einreihen(zwischenspeicher, id, original, gefragt: jetzt, gast: gast),
+    );
     return null;
+  }
+
+  /// Die fertige Fassung, ohne eine Umwandlung anzustossen – für die
+  /// Schwebevorschau im Browser (#643), die nur spielt, was schon da ist.
+  Future<File?> vorhanden(
+    Directory zwischenspeicher,
+    String id,
+    File original,
+  ) async {
+    final datei = ziel(zwischenspeicher, id);
+    return await _aktuell(datei, original) ? datei : null;
   }
 
   /// Wie viele Umwandlungen Abrufe über geteilte Links höchstens zugleich
@@ -192,24 +257,88 @@ class Videofassungen {
     return summe;
   }
 
-  /// Erzeugt die Fassung (oder wartet auf die schon laufende).
-  Future<File?> erzeuge(Directory zwischenspeicher, String id, File original) {
-    final datei = ziel(zwischenspeicher, id);
-    return _laufend.putIfAbsent(datei.path, () {
-      final fertig = Completer<File?>();
-      _reihe = _reihe.then((_) async {
-        try {
-          fertig.complete(await _wandle(datei, original));
-        } catch (fehler) {
-          // Etwa kein ffmpeg: nicht bei jedem Abruf neu versuchen.
-          gescheitert.add(datei.path);
-          fertig.complete(null);
-        } finally {
-          _laufend.remove(datei.path);
-        }
-      });
-      return fertig.future;
-    });
+  /// Erzeugt die Fassung (oder wartet auf die schon laufende). Wer so
+  /// wartet, hält sie in der Reihe: Sie verfällt nicht und zählt nicht zu
+  /// [hoechstensJeBibliothek].
+  Future<File?> erzeuge(Directory zwischenspeicher, String id, File original) =>
+      _einreihen(zwischenspeicher, id, original, gefragt: null);
+
+  Future<File?> _einreihen(
+    Directory speicher,
+    String id,
+    File original, {
+    required DateTime? gefragt,
+    bool gast = false,
+  }) {
+    final pfad = ziel(speicher, id).path;
+    final schon = _laufend[pfad];
+    if (schon != null) {
+      if (gefragt == null) _wartend[pfad]?.gefragt = null;
+      return schon;
+    }
+    final auftrag = _Auftrag(
+      speicher,
+      original,
+      pfad,
+      gefragt: gefragt,
+      gast: gast,
+    );
+    _wartend[pfad] = auftrag;
+    _laufend[pfad] = auftrag.fertig.future;
+    _weiter();
+    return auftrag.fertig.future;
+  }
+
+  /// Hält die angefragten Umwandlungen von [speicher] unter
+  /// [hoechstensJeBibliothek]: Es gehen die, nach denen am längsten niemand
+  /// gefragt hat.
+  void _machePlatz(Directory speicher) {
+    final eigene = [
+      for (final w in _wartend.values)
+        if (!w.gast && w.gefragt != null && w.speicher.path == speicher.path) w,
+    ]..sort((a, b) => a.gefragt!.compareTo(b.gefragt!));
+    for (var i = 0; i <= eigene.length - hoechstensJeBibliothek; i++) {
+      _wartend.remove(eigene[i].pfad);
+      _beende(eigene[i], null);
+    }
+  }
+
+  /// Startet die nächste Umwandlung, wenn keine läuft. Was seit
+  /// [verwerfenNach] niemand abgefragt hat, verfällt dabei – ohne als
+  /// gescheitert zu gelten: Fragt später jemand, kommt sie neu in die Reihe.
+  void _weiter() {
+    if (_wandelt) return;
+    while (_wartend.isNotEmpty) {
+      final auftrag = _wartend.remove(_wartend.keys.first)!;
+      final gefragt = auftrag.gefragt;
+      if (gefragt != null && _uhr().difference(gefragt) > verwerfenNach) {
+        _beende(auftrag, null);
+        continue;
+      }
+      _wandelt = true;
+      unawaited(_fuehreAus(auftrag));
+      return;
+    }
+  }
+
+  Future<void> _fuehreAus(_Auftrag auftrag) async {
+    File? fertig;
+    try {
+      fertig = await _wandle(File(auftrag.pfad), auftrag.original);
+    } catch (_) {
+      // Etwa kein ffmpeg: nicht bei jedem Abruf neu versuchen.
+      gescheitert.add(auftrag.pfad);
+    } finally {
+      _wandelt = false;
+      _beende(auftrag, fertig);
+      _weiter();
+    }
+  }
+
+  void _beende(_Auftrag auftrag, File? fertig) {
+    _laufend.remove(auftrag.pfad);
+    if (auftrag.gast) _fuerGaeste.remove(auftrag.pfad);
+    auftrag.fertig.complete(fertig);
   }
 
   Future<bool> _aktuell(File datei, File original) async =>
@@ -220,7 +349,7 @@ class Videofassungen {
     if (await _aktuell(datei, original)) return datei;
     await datei.parent.create(recursive: true);
     final teil = File('${datei.path}.teil');
-    final hdr = await _istHdr(original);
+    final (:hdr, :sekunden) = await _pruefe(original);
     // Erst auf die lange Seite begrenzen, dann – bei HDR – über lineares
     // Licht auf BT.709 abbilden; ohne das wäre ein HLG-Video vom iPhone
     // in 8 Bit blass und flau.
@@ -231,24 +360,29 @@ class Videofassungen {
               'zscale=p=bt709,tonemap=hable:desat=0,'
               'zscale=t=bt709:m=bt709:r=tv,format=yuv420p'
         : '$groesse,format=yuv420p';
-    final r = await Process.run(ffmpeg, [
-      '-nostdin', '-y', '-loglevel', 'error', //
-      '-i', original.path,
-      '-map', '0:v:0', '-map', '0:a:0?',
-      // Ohne Metadaten: Der Ort steckt beim iPhone im Kopf des Videos, und
-      // die Fassung geht auch über geteilte Links hinaus.
-      '-map_metadata', '-1',
-      '-vf', filter,
-      '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23',
-      // Höchstens 8 Mbit/s: Die Fassung muss auch über den Upload daheim
-      // oder ein Mobilnetz anlaufen. Ohne Grenze kam ein 4K-Video vom
-      // iPhone mit Laub und Wasser auf 24 Mbit/s (#393).
-      '-maxrate', '8M', '-bufsize', '16M',
-      '-c:a', 'aac', '-b:a', '128k',
-      '-movflags', '+faststart',
-      '-f', 'mp4', teil.path,
-    ]);
-    if (r.exitCode != 0) {
+    final r = await DesktopImageTools.laufeBegrenzt(
+      ffmpeg,
+      grenze: fristFuer(sekunden),
+      [
+        '-nostdin', '-y', '-loglevel', 'error', //
+        '-i', original.path,
+        '-map', '0:v:0', '-map', '0:a:0?',
+        // Ohne Metadaten: Der Ort steckt beim iPhone im Kopf des Videos, und
+        // die Fassung geht auch über geteilte Links hinaus.
+        '-map_metadata', '-1',
+        '-vf', filter,
+        '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23',
+        // Höchstens 8 Mbit/s: Die Fassung muss auch über den Upload daheim
+        // oder ein Mobilnetz anlaufen. Ohne Grenze kam ein 4K-Video vom
+        // iPhone mit Laub und Wasser auf 24 Mbit/s (#393).
+        '-maxrate', '8M', '-bufsize', '16M',
+        '-c:a', 'aac', '-b:a', '128k',
+        '-movflags', '+faststart',
+        '-f', 'mp4', teil.path,
+      ],
+    );
+    // `null`: nach der Frist beendet (#643).
+    if (r == null || r.exitCode != 0) {
       gescheitert.add(datei.path);
       if (await teil.exists()) await teil.delete();
       return null;
@@ -258,22 +392,60 @@ class Videofassungen {
     return datei;
   }
 
-  /// Ob das Video in HLG oder PQ vorliegt.
-  Future<bool> _istHdr(File original) async {
+  /// Ob das Video in HLG oder PQ vorliegt und wie lange es läuft (für
+  /// [fristFuer]). ffprobe hat die Frist einer Auskunft (#643, wie #596).
+  Future<({bool hdr, double? sekunden})> _pruefe(File original) async {
     try {
-      final r = await Process.run(ffprobe, [
-        '-v', 'error', '-select_streams', 'v:0', //
-        '-show_entries', 'stream=color_transfer', '-of', 'json',
-        original.path,
-      ]);
-      if (r.exitCode != 0) return false;
-      final streams = (jsonDecode('${r.stdout}') as Map)['streams'] as List?;
+      final r = await DesktopImageTools.laufeBegrenzt(
+        ffprobe,
+        grenze: DesktopImageTools.auskunftsgrenze,
+        [
+          '-v', 'error', '-select_streams', 'v:0', //
+          '-show_entries', 'stream=color_transfer:format=duration',
+          '-of', 'json', original.path,
+        ],
+      );
+      if (r == null || r.exitCode != 0) return (hdr: false, sekunden: null);
+      final j = jsonDecode('${r.stdout}') as Map;
+      final streams = j['streams'] as List?;
       final transfer = streams == null || streams.isEmpty
           ? null
           : (streams.first as Map)['color_transfer'];
-      return transfer == 'arib-std-b67' || transfer == 'smpte2084';
+      final dauer = (j['format'] as Map?)?['duration'];
+      return (
+        hdr: transfer == 'arib-std-b67' || transfer == 'smpte2084',
+        sekunden: dauer == null ? null : double.tryParse('$dauer'),
+      );
     } catch (_) {
-      return false;
+      return (hdr: false, sekunden: null);
     }
   }
+}
+
+/// Eine Umwandlung in der Reihe von [Videofassungen].
+class _Auftrag {
+  _Auftrag(
+    this.speicher,
+    this.original,
+    this.pfad, {
+    required this.gefragt,
+    required this.gast,
+  });
+
+  final Directory speicher;
+  final File original;
+
+  /// Wo die Fassung entsteht ([Videofassungen.ziel]).
+  final String pfad;
+
+  /// Über einen geteilten Link angestossen
+  /// ([Videofassungen.hoechstensFuerGaeste]).
+  final bool gast;
+
+  /// Wann zuletzt jemand nach der Fassung gefragt hat – `null`, wenn ein
+  /// Aufrufer selbst auf sie wartet ([Videofassungen.erzeuge]): Dann
+  /// verfällt sie nicht.
+  DateTime? gefragt;
+
+  final fertig = Completer<File?>();
 }
