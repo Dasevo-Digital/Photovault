@@ -7,6 +7,7 @@ import 'package:drift/drift.dart' show BooleanExpressionOperators, Variable;
 import 'package:kern/db/database.dart';
 import 'package:kern/db/rasterzeile.dart';
 import 'package:kern/protokoll.dart';
+import 'package:kern/services/ortsuebersicht.dart';
 import 'package:shelf/shelf.dart';
 import 'package:shelf_router/shelf_router.dart';
 
@@ -117,6 +118,7 @@ class Apischluesselapi {
     ..get('/api/v1/schluessel/selbst', _selbst)
     ..get('/api/v1/schluessel/alben', _alben)
     ..get('/api/v1/schluessel/aufnahmen', _aufnahmen)
+    ..get('/api/v1/schluessel/kennzahlen', _kennzahlen)
     ..get('/api/v1/aufnahmen/<id>/<art>', _datei)
     ..get('/api/v1/rahmen/zufall', (Request r) => _rahmenbild(r))
     ..get(
@@ -300,6 +302,26 @@ class Apischluesselapi {
         for (final z in zeilen) zeileAlsJson(Rasterzeile.ausZeile(z)),
       ],
       'weiter': zeilen.length < anzahl ? null : '${ab + zeilen.length}',
+    });
+  }
+
+  /// `GET /api/v1/schluessel/kennzahlen` – wie viel in der Bibliothek
+  /// steckt, für eine Startseite (#682): dieselben Zahlen wie Statistik,
+  /// Reisen und Länder in der App. Nur Anzahlen, keine Namen; gesperrte
+  /// Aufnahmen und der Papierkorb zählen nicht.
+  Future<Response> _kennzahlen(Request r) async {
+    final s = _von(r);
+    if (!s.kennzahlen) return _verboten(r, 'kennzahlen');
+    final db = (await bibliotheken.fuer(s.konto)).bibliothek.db;
+    final statistik = await db.loadLibraryStats();
+    final laender = await ortsuebersicht(db);
+    return _json({
+      'fotos': statistik.imageCount,
+      'videos': statistik.videoCount,
+      'reisen': (await db.alleReisen()).length,
+      'laender': laender.length,
+      'staedte': laender.fold<int>(0, (n, l) => n + l.staedte.length),
+      'bytes': statistik.totalSizeBytes,
     });
   }
 
@@ -549,7 +571,7 @@ class Apischluesselapi {
   });
 
   /// `POST /api/v1/konto/schluessel` mit `{name, lesen?, rahmen?,
-  /// hochladen?: albumId, alben?: [albumId] | null, ablauf?: ISO-Zeit}` →
+  /// kennzahlen?, hochladen?: albumId, alben?: [albumId] | null, ablauf?: ISO-Zeit}` →
   /// 201 `{schluessel, geheimnis}`. Das Geheimnis steht nur in dieser
   /// Antwort.
   Future<Response> anlegen(Request r) async {
@@ -563,12 +585,14 @@ class Apischluesselapi {
     final name = k['name'];
     final lesen = k['lesen'] ?? false;
     final rahmen = k['rahmen'] ?? false;
+    final kennzahlen = k['kennzahlen'] ?? false;
     final hochladen = k['hochladen'];
     final alben = k['alben'];
     final ablauf = k['ablauf'];
     if (name is! String ||
         lesen is! bool ||
         rahmen is! bool ||
+        kennzahlen is! bool ||
         (hochladen != null && hochladen is! String) ||
         (alben != null && (alben is! List || alben.any((a) => a is! String))) ||
         (ablauf != null && ablauf is! String)) {
@@ -581,7 +605,7 @@ class Apischluesselapi {
     final konto = kontoVon(r);
     final db = (await bibliotheken.fuer(konto.id)).bibliothek.db;
     final vorhanden = {for (final a in await db.alleAlben()) a.id};
-    // Nur zum Hochladen gilt keine Auswahl.
+    // Nur zum Hochladen oder für Kennzahlen gilt keine Auswahl.
     final auswahl = !lesen && !rahmen ? null : (alben as List?)?.cast<String>();
     if (auswahl != null && auswahl.isEmpty) {
       return _json({'fehler': 'Keine Alben gewählt.'}, status: 400);
@@ -597,6 +621,7 @@ class Apischluesselapi {
         name: name,
         lesen: lesen,
         rahmen: rahmen,
+        kennzahlen: kennzahlen,
         hochladen: hochladen as String?,
         alben: auswahl,
         ablauf: bis,
@@ -609,7 +634,7 @@ class Apischluesselapi {
     final s = neu.schluessel;
     protokoll(
       'API-Schlüssel „${s.name}“ für „${konto.name}“ angelegt: '
-      '${[if (s.lesen) 'lesen', if (s.rahmen) 'Bilderrahmen', if (s.hochladen != null) 'hochladen'].join(', ')}'
+      '${[if (s.lesen) 'lesen', if (s.rahmen) 'Bilderrahmen', if (s.kennzahlen) 'Kennzahlen', if (s.hochladen != null) 'hochladen'].join(', ')}'
       '${s.alben == null ? '' : ', ${s.alben!.length} Alben'}',
     );
     return _json({

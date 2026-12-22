@@ -23,13 +23,14 @@ er beim Anlegen bekommt. Angelegt und widerrufen wird er im Browser unter
 | Lesen | Alben und Aufnahmen auflisten, jede Datei abrufen (auch Originale, mit Ort) |
 | Bilderrahmen | Zufallsbild und Rückblick, als Bild ohne Ortsangaben; einzelne Bilder (`miniatur`, `vorschau`, `ansicht`, `voll`), ebenfalls ohne Ort |
 | Hochladen | Dateien hochladen; jede landet im gewählten Album |
+| Kennzahlen | nur Zahlen: Fotos, Videos, Reisen, Länder, Städte und Speicherplatz – keine Namen, keine Bilder |
 
 „Lesen“ und „Bilderrahmen“ gelten für die ganze Bibliothek oder nur für
-ausgewählte Alben. Gesperrte Aufnahmen und der Papierkorb bleiben immer
+ausgewählte Alben, „Kennzahlen“ immer für die ganze. Gesperrte Aufnahmen und der Papierkorb bleiben immer
 aussen vor, der Bilderrahmen nimmt auch nichts aus dem Archiv und keine
 Videos.
 
-Alles andere ist verboten (403), auch mit allen drei Rechten: Ein Schlüssel
+Alles andere ist verboten (403), auch mit allen Rechten: Ein Schlüssel
 kann keine Konten, Passwörter, Geräte, Freigaben oder Schlüssel verwalten,
 keine Befehle schicken und nichts abgleichen. Verweigerte Anfragen,
 abgelaufene und unbekannte Schlüssel stehen im Protokoll des Servers
@@ -54,6 +55,7 @@ Servers und `$PV_SCHLUESSEL` für den Schlüssel.
 | `GET /api/v1/schluessel/selbst` | – | was der Schlüssel darf |
 | `GET /api/v1/schluessel/alben` | Lesen | `{alben: [{id, name, anzahl}]}` |
 | `GET /api/v1/schluessel/aufnahmen?album=&anzahl=&nach=` | Lesen | `{aufnahmen: […], weiter}`, die neuesten zuerst |
+| `GET /api/v1/schluessel/kennzahlen` | Kennzahlen | `{fotos, videos, reisen, laender, staedte, bytes}` |
 | `GET /api/v1/aufnahmen/<id>/<art>` | Lesen oder Bilderrahmen | die Datei, mit `Range` |
 | `GET /api/v1/rahmen/zufall` | Bilderrahmen | ein Foto |
 | `GET /api/v1/rahmen/rueckblick` | Bilderrahmen | ein Foto von diesem Tag in früheren Jahren |
@@ -103,6 +105,31 @@ curl -X PUT -H "Authorization: Bearer $PV_SCHLUESSEL" \
   --data-binary @IMG_0001.jpg \
   "https://fotos.example.de/api/v1/sofort?name=IMG_0001.jpg"
 ```
+
+### Kachel auf einer Startseite (Homepage)
+
+Mit einem Schlüssel, der nur „Kennzahlen“ darf, zeigt
+[Homepage](https://gethomepage.dev) die Zahlen in einer Kachel. Der Schlüssel
+kommt dort in eine Datei oder Umgebungsvariable, nicht in `services.yaml`:
+
+```yaml
+- PhotoVault:
+    href: https://fotos.example.de
+    widget:
+      type: customapi
+      url: https://fotos.example.de/api/v1/schluessel/kennzahlen
+      refreshInterval: 300000
+      headers:
+        Authorization: Bearer {{HOMEPAGE_FILE_PHOTOVAULT_KEY}}
+      mappings:
+        - { field: fotos, label: Fotos, format: number }
+        - { field: videos, label: Videos, format: number }
+        - { field: laender, label: Länder, format: number }
+        - { field: bytes, label: Speicherplatz, format: bytes }
+```
+
+`bytes` ist die Größe aller Originale ohne Papierkorb und gesperrten Ordner,
+nicht der freie Platz des Servers.
 
 ### Home Assistant: Kamera mit Fotos
 

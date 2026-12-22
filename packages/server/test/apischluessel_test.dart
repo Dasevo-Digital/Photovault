@@ -203,6 +203,7 @@ void main() {
         ({'name': 'x' * 81, 'lesen': true}, 400),
         ({'name': 'ohne Recht'}, 400),
         ({'name': 'x', 'lesen': 'ja'}, 400),
+        ({'name': 'x', 'kennzahlen': 'ja'}, 400),
         (
           {
             'name': 'x',
@@ -306,6 +307,7 @@ void main() {
       final s = await schluessel({
         'lesen': true,
         'rahmen': true,
+        'kennzahlen': true,
         'hochladen': 'urlaub',
       });
       for (final (methode, pfad) in [
@@ -325,6 +327,9 @@ void main() {
         ('POST', '/api/v1/befehle'),
         ('GET', '/api/v1/aufnahmen'),
         ('GET', '/api/v1/alben'),
+        ('GET', '/api/v1/statistik'),
+        ('GET', '/api/v1/laender'),
+        ('GET', '/api/v1/reisen'),
         ('GET', '/api/v1/abgleich'),
         ('POST', '/api/v1/hochladen'),
         ('GET', '/api/v1/aufnahmen/a/angaben'),
@@ -354,6 +359,7 @@ void main() {
       final nurRahmen = await schluessel({'rahmen': true});
       final nurLesen = await schluessel({'lesen': true});
       final nurHoch = await schluessel({'hochladen': 'urlaub'});
+      final nurZahlen = await schluessel({'kennzahlen': true});
       for (final (s, pfad, status) in [
         (nurRahmen, '/api/v1/schluessel/alben', 403),
         (nurRahmen, '/api/v1/schluessel/aufnahmen', 403),
@@ -367,6 +373,14 @@ void main() {
         (nurHoch, '/api/v1/aufnahmen/a/miniatur', 403),
         (nurHoch, '/api/v1/rahmen/zufall', 403),
         (nurHoch, '/api/v1/schluessel/selbst', 200),
+        (nurRahmen, '/api/v1/schluessel/kennzahlen', 403),
+        (nurLesen, '/api/v1/schluessel/kennzahlen', 403),
+        (nurHoch, '/api/v1/schluessel/kennzahlen', 403),
+        (nurZahlen, '/api/v1/schluessel/kennzahlen', 200),
+        (nurZahlen, '/api/v1/schluessel/alben', 403),
+        (nurZahlen, '/api/v1/schluessel/aufnahmen', 403),
+        (nurZahlen, '/api/v1/aufnahmen/a/miniatur', 403),
+        (nurZahlen, '/api/v1/rahmen/zufall', 403),
       ]) {
         expect((await frag(pfad, mit: s)).statusCode, status, reason: pfad);
       }
@@ -677,6 +691,7 @@ void main() {
       for (final feld in [
         'lesen: f.lesen.checked',
         'rahmen: f.rahmen.checked',
+        'kennzahlen: f.kennzahlen.checked',
         'hochladen: f.hochladen.checked ? f.hochladenAlbum.value : null',
         "alben: f.bereich.value === 'alben'",
         'ablauf: tage ?',
@@ -733,6 +748,52 @@ void main() {
       for (final d in deutsch) {
         expect(texte, contains("  '$d': '"), reason: d);
       }
+    });
+  });
+
+  test('Kennzahlen: nur Zahlen, ohne Gesperrtes und Papierkorb', () async {
+    Future<void> ort(String id, String land, String? stadt, int groesse) =>
+        (b.db.update(b.db.assets)..where((t) => t.id.equals(id))).write(
+          AssetsCompanion(
+            locationCountry: Value(land),
+            locationCity: Value(stadt),
+            fileSizeBytes: Value(groesse),
+          ),
+        );
+    await aufnahme('a');
+    await aufnahme('b');
+    await aufnahme('c', art: 'VIDEO');
+    await aufnahme('d', gesperrt: true);
+    await aufnahme('e');
+    await ort('a', 'Norwegen', 'Bergen', 100);
+    await ort('b', 'Norwegen', 'Oslo', 20);
+    await ort('c', 'Italien', null, 3);
+    await ort('d', 'Japan', 'Tokio', 5000);
+    await ort('e', 'Peru', 'Lima', 7000);
+    await (b.db.update(b.db.assets)..where((t) => t.id.equals('e'))).write(
+      const AssetsCompanion(isTrashed: Value(true)),
+    );
+    await b.db
+        .into(b.db.reisen)
+        .insert(
+          ReisenCompanion.insert(
+            id: 'fjord',
+            name: 'Fjordreise',
+            von: DateTime(2026, 9, 28),
+            bis: DateTime(2026, 10, 2),
+            angelegtAm: DateTime(2026, 10, 3),
+          ),
+        );
+    final s = await schluessel({'kennzahlen': true});
+    final r = await frag('/api/v1/schluessel/kennzahlen', mit: s);
+    expect(r.statusCode, 200);
+    expect(await jsonAus(r), {
+      'fotos': 2,
+      'videos': 1,
+      'reisen': 1,
+      'laender': 2,
+      'staedte': 2,
+      'bytes': 123,
     });
   });
 

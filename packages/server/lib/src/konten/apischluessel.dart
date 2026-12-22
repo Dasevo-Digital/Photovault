@@ -15,11 +15,13 @@ import 'serverdatenbank.dart';
 ///   sie sieht.
 /// - [rahmen]: ein Zufallsbild oder ein Rückblick-Bild, ohne Ort – für
 ///   einen Bilderrahmen oder eine Kamera in Home Assistant.
+/// - [kennzahlen]: nur Zahlen zur ganzen Bibliothek (#682) – für eine
+///   Startseite oder ein Dashboard. Keine Namen, keine Aufnahmen.
 /// - [hochladen]: Dateien hochladen; jede landet im Album mit dieser
 ///   Kennung.
 ///
 /// [alben] begrenzt [lesen] und [rahmen] auf diese Alben; `null` heisst
-/// die ganze Bibliothek.
+/// die ganze Bibliothek. Für [kennzahlen] gilt die Auswahl nicht.
 class Apischluessel {
   const Apischluessel({
     required this.id,
@@ -27,6 +29,7 @@ class Apischluessel {
     required this.name,
     required this.lesen,
     required this.rahmen,
+    this.kennzahlen = false,
     required this.hochladen,
     required this.alben,
     required this.angelegt,
@@ -40,6 +43,7 @@ class Apischluessel {
   final String name;
   final bool lesen;
   final bool rahmen;
+  final bool kennzahlen;
   final String? hochladen;
   final List<String>? alben;
   final DateTime angelegt;
@@ -56,6 +60,7 @@ class Apischluessel {
     'name': name,
     'lesen': lesen,
     'rahmen': rahmen,
+    'kennzahlen': kennzahlen,
     'hochladen': hochladen,
     'alben': alben,
     'angelegt': angelegt.toUtc().toIso8601String(),
@@ -77,6 +82,7 @@ class Apischluessel {
       name: z['name'] as String,
       lesen: rechte['lesen'] == true,
       rahmen: rechte['rahmen'] == true,
+      kennzahlen: rechte['kennzahlen'] == true,
       hochladen: rechte['hochladen'] as String?,
       alben: alben == null
           ? null
@@ -127,6 +133,7 @@ class Apischluesseldienst {
     required String name,
     bool lesen = false,
     bool rahmen = false,
+    bool kennzahlen = false,
     String? hochladen,
     List<String>? alben,
     DateTime? ablauf,
@@ -135,7 +142,7 @@ class Apischluesseldienst {
     if (n.isEmpty || n.length > nameLaenge) {
       throw ArgumentError('Der Name fehlt oder ist zu lang.');
     }
-    if (!lesen && !rahmen && hochladen == null) {
+    if (!lesen && !rahmen && !kennzahlen && hochladen == null) {
       throw ArgumentError('Der Schlüssel braucht mindestens ein Recht.');
     }
     final jetzt = _uhr();
@@ -160,6 +167,7 @@ class Apischluesseldienst {
       name: n,
       lesen: lesen,
       rahmen: rahmen,
+      kennzahlen: kennzahlen,
       hochladen: hochladen,
       alben: alben?.toSet().toList(),
       angelegt: jetzt,
@@ -173,7 +181,12 @@ class Apischluesseldienst {
         kontoId,
         s.name,
         _hash(geheimnis),
-        jsonEncode({'lesen': lesen, 'rahmen': rahmen, 'hochladen': hochladen}),
+        jsonEncode({
+          'lesen': lesen,
+          'rahmen': rahmen,
+          'kennzahlen': kennzahlen,
+          'hochladen': hochladen,
+        }),
         s.alben == null ? null : jsonEncode(s.alben),
         jetzt.millisecondsSinceEpoch,
         ablauf?.millisecondsSinceEpoch,

@@ -301,7 +301,8 @@ Geräts wird nicht verlangt.
 Für Skripte, Home Assistant und Bilderrahmen: Unter Einstellungen → Konto
 im Browser legt jeder Schlüssel mit eingeschränkten Rechten an – lesen
 (ganze Bibliothek oder einzelne Alben), Zufallsbild und Rückblick für einen
-Bilderrahmen (immer ohne Ort), hochladen in ein festes Album –, mit
+Bilderrahmen (immer ohne Ort), hochladen in ein festes Album, reine
+Kennzahlen für eine Startseite –, mit
 Ablaufdatum, widerrufbar. Übergeben wird er als `Authorization: Bearer
 pvk_…` oder als Passwort einer Basic-Anmeldung. Alles, was nicht
 ausdrücklich freigegeben ist, verweigert der Server; Konten, Passwörter,

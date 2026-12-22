@@ -4474,6 +4474,7 @@ function schluesselBeschreibung(s, namen) {
   const rechte = [];
   if (s.lesen) rechte.push(t('lesen'));
   if (s.rahmen) rechte.push(t('Bilderrahmen'));
+  if (s.kennzahlen) rechte.push(t('Kennzahlen'));
   if (s.hochladen) rechte.push(t('hochladen in „{album}“', { album: namen.get(s.hochladen) ?? '?' }));
   const teile = [s.name, rechte.join(', ')];
   if (s.alben) teile.push(s.alben.map((id) => namen.get(id) ?? '?').join(', '));
@@ -4559,6 +4560,7 @@ $('form-schluessel').addEventListener('submit', async (e) => {
         name: f.name.value.trim(),
         lesen: f.lesen.checked,
         rahmen: f.rahmen.checked,
+        kennzahlen: f.kennzahlen.checked,
         hochladen: f.hochladen.checked ? f.hochladenAlbum.value : null,
         alben: f.bereich.value === 'alben' ? [...$('schluessel-alben').querySelectorAll('input:checked')].map((c) => c.value) : null,
         ablauf: tage ? new Date(Date.now() + tage * 86400000).toISOString() : null,
