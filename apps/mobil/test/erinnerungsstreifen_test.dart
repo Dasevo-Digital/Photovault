@@ -101,16 +101,18 @@ void main() {
       await zeige(tester, heute: heute, stand: i);
       await tester.pump(const Duration(seconds: 1));
     }
+    // Das erste Foto nach dem Öffnen lädt sofort (das Laden beim Öffnen
+    // sperrt kein Fenster), die übrigen 19 warten zusammen.
     expect(
       zaehler.rueckblicke,
-      1,
+      2,
       reason: 'vorher 21 Abfragen über die ganze Bibliothek',
     );
 
-    // Eine Minute nach dem ersten Laden kommt der eine Nachlauf.
+    // Eine Minute nach dem zweiten Laden kommt der eine Nachlauf.
     await tester.pump(const Duration(minutes: 1));
     await tester.pumpAndSettle();
-    expect(zaehler.rueckblicke, 2);
+    expect(zaehler.rueckblicke, 3);
   });
 
   testWidgets('über Nacht offen: um Mitternacht kommt der neue Tag', (

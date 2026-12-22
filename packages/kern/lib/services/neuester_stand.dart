@@ -17,6 +17,8 @@ DateTime kalendertag(DateTime zeit) =>
 ///
 /// - **Die erste Meldung lädt sofort.** Wer ein Foto in den Papierkorb
 ///   legt, sieht es ohne Verzug verschwinden.
+///   Das gilt auch gleich nach dem Öffnen: Das erste Laden zählt nicht
+///   als Lauf, nach dem ein Fenster abzuwarten wäre.
 /// - **Danach höchstens ein Laden je [fenster].** Was während eines Ladens
 ///   oder innerhalb des Fensters eintrifft, wird zu genau *einem* Nachlauf
 ///   zusammengefasst – mit dem Stand von dann, nicht mit dem jeder
@@ -58,11 +60,18 @@ Stream<T> neuesterStand<T>({
     laeuft = true;
     offen = false;
     final heute = kalendertag(jetzt());
+    // Das erste Laden (beim Öffnen) öffnet kein Fenster: Sonst wartete
+    // die erste echte Änderung danach – ein Foto in den Papierkorb, ein
+    // übernommener Ausschluss – bis zu [fenster] lang, nur weil der
+    // Abschnitt eben erst aufging.
+    final erstes = geladenFuer == null;
     geladenFuer = heute;
-    sperre = Timer(fenster, () {
-      sperre = null;
-      weiter();
-    });
+    if (!erstes) {
+      sperre = Timer(fenster, () {
+        sperre = null;
+        weiter();
+      });
+    }
     try {
       final ergebnis = await laden(heute);
       if (!beendet) regler.add(ergebnis);

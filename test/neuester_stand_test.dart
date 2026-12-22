@@ -17,6 +17,38 @@ import 'package:kern/services/neuester_stand.dart';
 /// Hier geprüft an einem Strom, der schneller feuert, als geladen wird,
 /// und an einer Uhr, die über Mitternacht läuft.
 void main() {
+  test('gleich nach dem Öffnen wirkt die erste Änderung sofort', () {
+    // Der Strom der Bibliothek meldet sich beim Abonnieren sofort einmal;
+    // das Laden dazu darf kein Fenster sperren. Sonst blieb ein eben
+    // ausgeschlossener Familientag bis zu fünf Sekunden stehen.
+    fakeAsync((zeit) {
+      final aenderungen = StreamController<void>();
+      var laeufe = 0;
+      neuesterStand<int>(
+        aenderungen: aenderungen.stream,
+        laden: (_) async => ++laeufe,
+        fenster: const Duration(seconds: 5),
+        jetzt: () => DateTime(2026, 12, 22, 12),
+      ).listen((_) {});
+
+      aenderungen.add(null); // beim Öffnen
+      zeit.elapse(const Duration(milliseconds: 100));
+      expect(laeufe, 1);
+
+      aenderungen.add(null); // die erste echte Änderung
+      zeit.elapse(const Duration(milliseconds: 100));
+      expect(laeufe, 2, reason: 'nicht erst nach dem Fenster');
+
+      // Ab jetzt greift das Fenster.
+      aenderungen.add(null);
+      zeit.elapse(const Duration(seconds: 1));
+      expect(laeufe, 2);
+      zeit.elapse(const Duration(seconds: 5));
+      expect(laeufe, 3);
+      unawaited(aenderungen.close());
+    });
+  });
+
   test('kein Rückstau: Meldungen während des Ladens werden ein Nachlauf', () {
     fakeAsync((zeit) {
       final aenderungen = StreamController<void>();
