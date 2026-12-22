@@ -10187,6 +10187,27 @@ class AppTexteDe extends AppTexte {
   }
 
   @override
+  String get jahresendeText =>
+      'Mit Höhepunkten, Jahresfilm und Collage „12 Monate“';
+
+  @override
+  String get jahresendeAnsehen => 'Ansehen';
+
+  @override
+  String jahresendeOeffnen(int jahr) {
+    return 'Jahresrückblick $jahr öffnen';
+  }
+
+  @override
+  String jahresendeAusblenden(int jahr) {
+    return 'Für $jahr ausblenden';
+  }
+
+  @override
+  String get jahresrueckblickJetzt =>
+      'Rechtzeitig zum Jahreswechsel – mit Höhepunkten, Jahresfilm und Collage „12 Monate“';
+
+  @override
   String get jahresrueckblickHoehepunkte => 'Höhepunkte';
 
   @override

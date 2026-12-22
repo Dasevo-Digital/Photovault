@@ -15529,6 +15529,36 @@ abstract class AppTexte {
   /// **'{anzahl, plural, =1{1 Land} other{{anzahl} Länder}}'**
   String jahresendeLaender(int anzahl);
 
+  /// No description provided for @jahresendeText.
+  ///
+  /// In de, this message translates to:
+  /// **'Mit Höhepunkten, Jahresfilm und Collage „12 Monate“'**
+  String get jahresendeText;
+
+  /// No description provided for @jahresendeAnsehen.
+  ///
+  /// In de, this message translates to:
+  /// **'Ansehen'**
+  String get jahresendeAnsehen;
+
+  /// No description provided for @jahresendeOeffnen.
+  ///
+  /// In de, this message translates to:
+  /// **'Jahresrückblick {jahr} öffnen'**
+  String jahresendeOeffnen(int jahr);
+
+  /// No description provided for @jahresendeAusblenden.
+  ///
+  /// In de, this message translates to:
+  /// **'Für {jahr} ausblenden'**
+  String jahresendeAusblenden(int jahr);
+
+  /// No description provided for @jahresrueckblickJetzt.
+  ///
+  /// In de, this message translates to:
+  /// **'Rechtzeitig zum Jahreswechsel – mit Höhepunkten, Jahresfilm und Collage „12 Monate“'**
+  String get jahresrueckblickJetzt;
+
   /// No description provided for @jahresrueckblickHoehepunkte.
   ///
   /// In de, this message translates to:

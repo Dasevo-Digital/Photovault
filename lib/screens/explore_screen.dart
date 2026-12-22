@@ -34,6 +34,7 @@ import 'timeline_screen.dart';
 import 'trash_screen.dart';
 import '../widgets/profilbild.dart';
 import '../widgets/stromhalter.dart';
+import 'package:kern/services/jahresende.dart';
 import 'package:kern/services/laendernamen.dart';
 import 'package:kern/services/neuester_stand.dart';
 import '../widgets/aktivitaetsart_anzeige.dart';
@@ -1221,7 +1222,8 @@ class _Erinnerungszeile extends StatelessWidget {
   }
 }
 
-/// Der Weg in den Jahresrückblick.
+/// Der Weg in den Jahresrückblick – zum Jahreswechsel (20.12. bis 31.01.,
+/// wie die Karte auf der Zeitleiste, #684) hervorgehoben.
 class _Jahresrueckblickzeile extends StatelessWidget {
   final LibraryState library;
   const _Jahresrueckblickzeile({required this.library});
@@ -1229,15 +1231,25 @@ class _Jahresrueckblickzeile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = AppTexte.of(context);
-    final jahr = jahresrueckblickJahr(DateTime.now());
+    final heute = DateTime.now();
+    final jahr = jahresrueckblickJahr(heute);
+    final jahresende = jahresendeJahr(heute) != null;
+    final farben = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.only(top: AppSpacing.md),
       child: Card(
         margin: EdgeInsets.zero,
+        color: jahresende ? farben.primaryContainer : null,
         child: ListTile(
-          leading: const Icon(Icons.auto_awesome_outlined),
+          leading: Icon(
+            jahresende ? Icons.auto_awesome : Icons.auto_awesome_outlined,
+          ),
           title: Text(t.jahresrueckblickTitel(jahr)),
-          subtitle: Text(t.jahresrueckblickUntertitel),
+          subtitle: Text(
+            jahresende ? t.jahresrueckblickJetzt : t.jahresrueckblickUntertitel,
+          ),
+          textColor: jahresende ? farben.onPrimaryContainer : null,
+          iconColor: jahresende ? farben.onPrimaryContainer : null,
           trailing: const Icon(Icons.chevron_right),
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute(

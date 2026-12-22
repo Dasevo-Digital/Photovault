@@ -10131,6 +10131,27 @@ class AppTexteEn extends AppTexte {
   }
 
   @override
+  String get jahresendeText =>
+      'With highlights, a year film and the “12 months” collage';
+
+  @override
+  String get jahresendeAnsehen => 'View';
+
+  @override
+  String jahresendeOeffnen(int jahr) {
+    return 'Open the review of $jahr';
+  }
+
+  @override
+  String jahresendeAusblenden(int jahr) {
+    return 'Hide for $jahr';
+  }
+
+  @override
+  String get jahresrueckblickJetzt =>
+      'Just in time for the new year – with highlights, a year film and the “12 months” collage';
+
+  @override
   String get jahresrueckblickHoehepunkte => 'Highlights';
 
   @override

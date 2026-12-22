@@ -12,6 +12,7 @@ import '../services/asset_grouping.dart';
 import '../theme/app_spacing.dart';
 import '../state/library_state.dart';
 import '../widgets/empty_state.dart';
+import '../widgets/jahresende_karte.dart';
 import '../widgets/asset_list_view.dart';
 import 'package:kern/services/listenspalten.dart';
 import 'package:kern/services/sortierung.dart';
@@ -613,10 +614,24 @@ class _TimelineScreenState extends State<TimelineScreen>
 
   @override
   Widget build(BuildContext context) {
-    if (_resolvingHighlight) {
-      return const Center(child: CircularProgressIndicator());
-    }
-    return _alsListe ? _mitVollenZeilen() : _mitSchmalenZeilen();
+    return Column(
+      children: [
+        // Zum Jahreswechsel „Dein Jahr“ obenauf (#684); sonst nichts. Je
+        // Datenbank ein eigener Zustand – nach einem Bibliothekswechsel
+        // gilt der alte Strom nicht mehr.
+        JahresendeKarte(
+          key: ObjectKey(widget.library.db),
+          library: widget.library,
+        ),
+        Expanded(
+          child: _resolvingHighlight
+              ? const Center(child: CircularProgressIndicator())
+              : _alsListe
+              ? _mitVollenZeilen()
+              : _mitSchmalenZeilen(),
+        ),
+      ],
+    );
   }
 
   /// Der Regelfall: das Raster, mit den zwanzig Spalten, die es anfasst.
