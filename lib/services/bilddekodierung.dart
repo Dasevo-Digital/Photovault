@@ -424,10 +424,15 @@ class Bildvorlader {
     if (lauf != _lauf) return;
     final strom = anbieter.resolve(konfiguration);
     // Ein Fehler beim Vorladen ist keiner: Die Seite versucht es selbst
-    // noch einmal und zeigt dann, was fehlt.
+    // noch einmal und zeigt dann, was fehlt. `reportErrors: false` gilt
+    // auch, wenn der Fehler erst nach [loslassen] kommt – etwa weil der
+    // Nachbar gerade gelöscht wurde und seine Datei fehlt. Ohne das fände
+    // er keinen Zuhörer mehr und landete als Fehler der App im Protokoll
+    // (so hält es auch das `Image` mit `errorBuilder`).
     final horcher = ImageStreamListener(
       (bild, _) => bild.dispose(),
       onError: (_, _) {},
+      reportErrors: false,
     );
     strom.addListener(horcher);
     _strom = strom;

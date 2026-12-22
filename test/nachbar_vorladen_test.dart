@@ -145,4 +145,20 @@ void main() {
     await warte(tester);
     expect(status('a').live, isFalse, reason: 'beim Schliessen losgelassen');
   });
+
+  testWidgets('ein Nachbar, dessen Datei fehlt, meldet nach dem Loslassen '
+      'keinen Fehler', (tester) async {
+    // Wird der Nachbar gelöscht, während er lädt, scheitert das Laden erst
+    // nach dem Loslassen. Ohne `reportErrors: false` fand der Fehler dann
+    // keinen Zuhörer mehr und landete als Fehler der App im Protokoll.
+    final vorlader = Bildvorlader();
+    final fehlt = FileImage(File(p.join(wurzel.path, 'fehlt.jpg')));
+    await vorlader.lade(fehlt);
+    vorlader.loslassen();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+  });
 }
