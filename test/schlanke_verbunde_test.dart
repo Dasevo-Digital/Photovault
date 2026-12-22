@@ -24,7 +24,7 @@ import 'package:kern/db/database.dart';
 ///
 /// **Was dieser Prüfstand sichert, ist nicht die Geschwindigkeit, sondern
 /// die Spaltennamen.** Gelesen wird jetzt über `rawData` (auch das kostet
-/// die Hälfte, siehe [AppDatabase.assetsOnThisDay]), und die Namen dafür
+/// die Hälfte, siehe [AppDatabase.assetsAnTagen]), und die Namen dafür
 /// vergibt drift. Änderte sich daran etwas, liefe das Lesen in einen
 /// Fehler – ohne diese Prüfungen erst beim Anwender.
 void main() {

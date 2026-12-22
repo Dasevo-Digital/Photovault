@@ -35,6 +35,7 @@ import 'trash_screen.dart';
 import '../widgets/profilbild.dart';
 import '../widgets/stromhalter.dart';
 import 'package:kern/services/laendernamen.dart';
+import 'package:kern/services/neuester_stand.dart';
 import '../widgets/aktivitaetsart_anzeige.dart';
 import '../widgets/bibliotheksbild.dart';
 import 'package:kern/services/rueckblickseite.dart';
@@ -92,7 +93,7 @@ class ExploreScreen extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           FamilientageAbschnitt(library: library),
-          _MemoriesSection(library: library),
+          RueckblickAbschnitt(library: library),
           _Erinnerungszeile(library: library),
           _Jahresrueckblickzeile(library: library),
           _Streifenabschnitt<PersonData>(
@@ -1001,36 +1002,57 @@ class _AlbumPreviewTileState extends State<_AlbumPreviewTile> {
   }
 }
 
-class _MemoriesSection extends StatefulWidget {
+/// „Heute vor X Jahren" in Entdecken – oder, wenn der Tag nichts hat, „im
+/// Dezember vor X Jahren" (siehe [waehleRueckblick]).
+class RueckblickAbschnitt extends StatefulWidget {
   final LibraryState library;
-  const _MemoriesSection({required this.library});
+
+  /// Für Tests; sonst jetzt. Gelesen bei jedem Laden, nicht einmal.
+  final DateTime? heute;
+
+  const RueckblickAbschnitt({super.key, required this.library, this.heute});
 
   @override
-  State<_MemoriesSection> createState() => _MemoriesSectionState();
+  State<RueckblickAbschnitt> createState() => _RueckblickAbschnittState();
 }
 
-class _MemoriesSectionState extends State<_MemoriesSection> {
-  static final _heute = DateTime.now();
+/// Ein geladener Rückblick samt dem Tag, für den er gilt – Überschrift,
+/// Monat und „vor N Jahren" richten sich nach diesem Tag und nicht nach
+/// der Uhr beim Zeichnen.
+typedef _Rueckblickstand = ({DateTime heute, Rueckblick<AssetData> rueckblick});
 
+class _RueckblickAbschnittState extends State<RueckblickAbschnitt> {
   /// Beide Fragen werden gestellt, gezeigt wird die engere, die etwas
-  /// hat (siehe [waehleRueckblick]). Der Monat kostet dieselbe Abfrage
-  /// noch einmal – gemessen 31 ms – und erspart dem Abschnitt an 104
-  /// Tagen im Jahr das wortlose Verschwinden.
-  late final Stream<Rueckblick<AssetData>> _rueckblick = widget.library.db
-      .erinnerungsAenderungen()
-      .asyncMap((_) => _laden());
+  /// hat (siehe [waehleRueckblick]). Der Monat kostet eine zweite Abfrage
+  /// und erspart dem Abschnitt an 104 Tagen im Jahr das wortlose
+  /// Verschwinden.
+  ///
+  /// Neu geladen wird nur der neueste Stand und höchstens alle fünf
+  /// Sekunden (siehe [neuesterStand]): Während eines Imports meldet die
+  /// Bibliothek alle 400 ms eine Änderung, und vorher arbeitete
+  /// `asyncMap` jede einzelne ab – noch lange nach dem Ende des Imports
+  /// (#648). Der Tag wird je Laden bestimmt; nach Mitternacht lädt der
+  /// Abschnitt von selbst neu.
+  late final Stream<_Rueckblickstand> _rueckblick = neuesterStand(
+    aenderungen: widget.library.db.erinnerungsAenderungen(),
+    laden: _laden,
+    jetzt: () => widget.heute ?? DateTime.now(),
+  );
 
-  Future<Rueckblick<AssetData>> _laden() async {
+  Future<_Rueckblickstand> _laden(DateTime heute) async {
     final db = widget.library.db;
-    final amTag = await db.assetsOnThisDay(_heute);
+    final amTag = await db.assetsOnThisDay(heute);
     final imMonat = amTag.isEmpty
-        ? await db.assetsInDiesemMonat(_heute)
+        ? await db.assetsInDiesemMonat(heute)
         : <AssetData>[];
-    return waehleRueckblick(
-      amTag: amTag,
-      imMonat: imMonat,
-      wann: (a) => a.fileCreatedAt,
-      heute: _heute,
+    return (
+      heute: heute,
+      rueckblick: waehleRueckblick(
+        amTag: amTag,
+        imMonat: imMonat,
+        wann: (a) => a.fileCreatedAt,
+        heute: heute,
+      ),
     );
   }
 
@@ -1072,19 +1094,20 @@ class _MemoriesSectionState extends State<_MemoriesSection> {
   @override
   Widget build(BuildContext context) {
     final t = AppTexte.of(context);
-    return StreamBuilder<Rueckblick<AssetData>>(
+    return StreamBuilder<_Rueckblickstand>(
       stream: _rueckblick,
       builder: (context, snapshot) {
-        final rueckblick = snapshot.data;
+        final stand = snapshot.data;
         if (snapshot.hasError ||
-            rueckblick == null ||
-            rueckblick.art == Rueckblickart.keiner) {
+            stand == null ||
+            stand.rueckblick.art == Rueckblickart.keiner) {
           return const SizedBox.shrink();
         }
+        final (:heute, :rueckblick) = stand;
         final letzte = rueckblick.gruppen.last.jahreHer;
         final monat = DateFormat.MMMM(
           Localizations.localeOf(context).toString(),
-        ).format(_heute);
+        ).format(heute);
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1128,9 +1151,9 @@ class _MemoriesSectionState extends State<_MemoriesSection> {
                           monat,
                           gruppe.jahreHer,
                         ),
-                        untertitel: '${_heute.year - gruppe.jahreHer}',
+                        untertitel: '${heute.year - gruppe.jahreHer}',
                         dateiname:
-                            'rueckblick-${_heute.year - gruppe.jahreHer}.mp4',
+                            'rueckblick-${heute.year - gruppe.jahreHer}.mp4',
                       ),
                     ),
                   ],

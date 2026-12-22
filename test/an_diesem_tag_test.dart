@@ -1,4 +1,6 @@
-import 'package:drift/drift.dart' show Value;
+import 'dart:math';
+
+import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kern/db/database.dart';
@@ -22,10 +24,15 @@ import 'package:kern/db/database.dart';
 ///   noch schneller gewesen, wurde aber verworfen: an einem ganzen Jahr
 ///   der echten Bibliothek durchgespielt lieferte er zwar überall dieselbe
 ///   Anzahl, bei gleichen Zeitstempeln aber eine andere Reihenfolge.
-/// - **Die Spaltennamen.** Die schlanke Abfrage liest ihre zwei Spalten
-///   roh über `rawData` (das halbiert die Zeit), und die Namen dafür
-///   vergibt drift. Änderte sich daran etwas, liefe das Lesen in einen
-///   Fehler – und ohne diesen Prüfstand erst beim Anwender.
+/// - **Die Spaltennamen.** Die schlanke Abfrage liest ihre Spalten über
+///   Namen, die sie selbst vergibt. Stimmte einer nicht, liefe das Lesen
+///   in einen Fehler – und ohne diesen Prüfstand erst beim Anwender.
+///
+/// **Seit #648 fragt sie je Jahr einen Zeitraum ab** statt Kennung und
+/// Datum der ganzen Bibliothek. Dass dabei dieselbe Antwort herauskommt –
+/// über alle Tage eines Schaltjahres, an den Rändern um Mitternacht –,
+/// und dass keine der Abfragen mehr über die ganze Tabelle läuft, prüfen
+/// die beiden letzten Gruppen.
 /// **Die Fixtures tragen krumme Uhrzeiten, und das ist Absicht.**
 ///
 /// Seit Fassung 3.13.0 fallen Aufnahmen auf voller Stunde aus den
@@ -161,4 +168,159 @@ void main() {
     expect(ids.first, 'f2025-4');
     expect(ids.last, 'f2010-0');
   });
+
+  group('je Jahr ein Zeitraum (#648)', () {
+    /// Die Monatsfrage, wie sie vorher lief: alle Zeilen in der Folge der
+    /// Tabelle, je Jahr höchstens [hoechstens].
+    Future<List<String>> alterMonat(DateTime heute, int hoechstens) async {
+      final alle = await (db.select(
+        db.assets,
+      )..orderBy([(t) => OrderingTerm.asc(t.rowId)])).get();
+      final jeJahr = <int, List<String>>{};
+      for (final a in alle) {
+        final wann = a.fileCreatedAt;
+        if (a.isTrashed || a.isLocked) continue;
+        if (wann.month != heute.month || wann.year == heute.year) continue;
+        if (wann.day == heute.day) continue;
+        final liste = jeJahr.putIfAbsent(wann.year, () => []);
+        if (liste.length < hoechstens) liste.add(a.id);
+      }
+      return [for (final l in jeJahr.values) ...l]..sort();
+    }
+
+    Future<void> gemischteBibliothek() async {
+      // Viele Aufnahmen knapp nach und knapp vor Mitternacht: Dort
+      // entscheidet die Ortszeit über den Tag, und dort lägen die Fehler
+      // eines falsch gezogenen Zeitraums. Dazu zwei unsinnige Zeitstempel,
+      // die nicht hunderte Jahre leerer Zeiträume nach sich ziehen dürfen.
+      final zufall = Random(648);
+      final von = DateTime(1990);
+      for (var i = 0; i < 1500; i++) {
+        // Ein Tag zwischen 1990 und 2030, eine Stunde dazu.
+        final tag = DateTime(
+          von.year,
+          von.month,
+          von.day + zufall.nextInt(40 * 365),
+          zufall.nextInt(24),
+        );
+        final wann = switch (i % 3) {
+          0 => DateTime(tag.year, tag.month, tag.day, 0, 0, 17),
+          1 => DateTime(tag.year, tag.month, tag.day, 23, 59, 43),
+          _ => DateTime(tag.year, tag.month, tag.day, tag.hour, 17, 9),
+        };
+        await foto('f$i', wann: wann, papierkorb: i % 97 == 0);
+      }
+      await foto('windows', wann: DateTime(1601, 3, 4, 5, 6, 7));
+      await foto('ueberlauf', wann: DateTime(2106, 3, 4, 5, 6, 7));
+    }
+
+    test('dieselbe Antwort an jedem Tag eines Schaltjahres', () async {
+      await gemischteBibliothek();
+      for (
+        var heute = DateTime(2028, 1, 1);
+        heute.year == 2028;
+        heute = DateTime(heute.year, heute.month, heute.day + 1)
+      ) {
+        final ids = [for (final a in await db.assetsOnThisDay(heute)) a.id];
+        expect(
+          ids..sort(),
+          (await alterWeg(heute))..sort(),
+          reason: 'am $heute',
+        );
+      }
+      expect(
+        [for (final a in await db.assetsOnThisDay(DateTime(2027, 3, 4))) a.id],
+        containsAll(['windows', 'ueberlauf']),
+        reason: 'auch das Unsinnige kommt wie vorher, nur am Stück',
+      );
+    });
+
+    test('der Monat nimmt je Jahr die zuerst eingelesenen', () async {
+      // Vorher hing das am Plan: Mit Statistik lief SQLite die Tabelle in
+      // der Folge des Einlesens ab, ohne über den Index nach Datum. Die
+      // App hat eine Statistik, also gilt jetzt immer deren Folge.
+      await gemischteBibliothek();
+      for (var monat = 1; monat <= 12; monat++) {
+        final heute = DateTime(2028, monat, 15);
+        for (final hoechstens in [2, 1000]) {
+          final ids = [
+            for (final a in await db.assetsInDiesemMonat(
+              heute,
+              hoechstensJeJahr: hoechstens,
+            ))
+              a.id,
+          ];
+          expect(
+            ids..sort(),
+            await alterMonat(heute, hoechstens),
+            reason: 'im Monat $monat, höchstens $hoechstens je Jahr',
+          );
+        }
+      }
+    });
+
+    test('keine der Abfragen läuft über die ganze Tabelle', () async {
+      final mitschnitt = _Mitschnitt();
+      await db.close();
+      final beobachtet = db = AppDatabase(
+        NativeDatabase.memory().interceptWith(mitschnitt),
+      );
+      await gemischteBibliothek();
+
+      // Ohne den Zeitraum lief die Frage entweder über die Tabelle oder
+      // über den ganzen Index mit nichts als „nicht im Papierkorb, nicht
+      // gesperrt" – je nachdem, ob SQLite schon eine Statistik hatte.
+      // Beides wird geprüft; die App führt sie beim Öffnen nach.
+      final ganz = RegExp(
+        r'^(SCAN assets|SEARCH assets .*\(is_trashed=\? AND is_locked=\?\)$)',
+      );
+      for (final statistik in [false, true]) {
+        if (statistik) await beobachtet.customStatement('ANALYZE');
+        for (final frage in [
+          () => beobachtet.assetsOnThisDay(DateTime(2026, 12, 22)),
+          () => beobachtet.assetsInDiesemMonat(DateTime(2026, 2, 28)),
+        ]) {
+          mitschnitt.abfragen.clear();
+          await frage();
+          final gestellt = List.of(mitschnitt.abfragen);
+          expect(gestellt, isNotEmpty);
+          for (final (sql, werte) in gestellt) {
+            // Erste und letzte Aufnahme: min() und max() lesen je einen
+            // Eintrag am Rand des Index, auch wenn der Plan es nicht sagt.
+            if (sql.contains('min(file_created_at)')) continue;
+            final plan = [
+              for (final z
+                  in await beobachtet
+                      .customSelect(
+                        'EXPLAIN QUERY PLAN $sql',
+                        variables: [for (final w in werte) Variable(w)],
+                      )
+                      .get())
+                z.read<String>('detail'),
+            ];
+            expect(
+              plan.where(ganz.hasMatch),
+              isEmpty,
+              reason: 'Statistik: $statistik\n$sql\n$plan',
+            );
+          }
+        }
+      }
+    });
+  });
+}
+
+/// Schreibt mit, welche Abfragen gestellt werden.
+class _Mitschnitt extends QueryInterceptor {
+  final abfragen = <(String, List<Object?>)>[];
+
+  @override
+  Future<List<Map<String, Object?>>> runSelect(
+    QueryExecutor executor,
+    String statement,
+    List<Object?> args,
+  ) {
+    abfragen.add((statement, args));
+    return super.runSelect(executor, statement, args);
+  }
 }

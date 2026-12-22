@@ -372,31 +372,19 @@ extension ErinnerungsAbfragen on AppDatabase {
   /// **zwei** Aufnahmen, die eine volle Stunde zufaellig treffen; der
   /// Ertrag sind die 1095, die es nicht zufaellig tun.
   Future<List<AssetData>> assetsOnThisDay(DateTime today) async {
-    final schlank = selectOnly(assets)
-      ..addColumns([assets.id, assets.fileCreatedAt])
-      ..where(
-        assets.isTrashed.equals(false) &
-            assets.isLocked.equals(false) &
-            assets.datumGeschaetzt.equals(false) &
-            _nichtAufVollerStunde() &
-            _inZeitleiste(assets) &
-            await erinnerungsBedingung(),
-      );
     final treffer = <String>[];
-    for (final zeile in await schlank.get()) {
-      // Über `rawData` und nicht über `zeile.read(assets.fileCreatedAt)`:
-      // Der bequeme Weg schlägt jede Spalte über ihren Typ-Umsetzer nach,
-      // und bei 7341 Zeilen kostete allein das die Hälfte der Zeit (58 ms
-      // gegen 31 ms). Die Namen sind die, die drift der Abfrage gibt –
-      // stimmten sie nicht, führe das Lesen sofort in einen Fehler, und
-      // [assetsOnThisDayGleichAlterWeg] fängt das im Prüfstand ab.
-      final wann = DateTime.fromMillisecondsSinceEpoch(
-        zeile.rawData.read<int>('assets.file_created_at') * 1000,
-      );
+    final kandidaten = await _erinnerungskandidaten(
+      today,
+      (jahr) => (
+        von: DateTime(jahr, today.month, today.day - 1),
+        bis: DateTime(jahr, today.month, today.day + 2),
+      ),
+    );
+    for (final (:id, :wann) in kandidaten) {
       if (wann.month == today.month &&
           wann.day == today.day &&
           wann.year != today.year) {
-        treffer.add(zeile.rawData.read<String>('assets.id'));
+        treffer.add(id);
       }
     }
     if (treffer.isEmpty) return const [];
@@ -406,14 +394,130 @@ extension ErinnerungsAbfragen on AppDatabase {
     return geladen..sort((a, b) => b.fileCreatedAt.compareTo(a.fileCreatedAt));
   }
 
+  /// Kennung und Zeitstempel der Aufnahmen, die als Erinnerung in Frage
+  /// kommen – aber nur aus dem [zeitraum] jedes Jahres ausser dem von
+  /// [heute]. Den genauen Kalendertag prüft der Aufrufer in Dart.
+  ///
+  /// **Warum nicht mehr die ganze Bibliothek (#648, #642).** Vorher las
+  /// diese Frage Kennung und Datum *aller* sichtbaren Aufnahmen und
+  /// verglich Monat und Tag in Dart. Und gestellt wird sie oft: am Rechner
+  /// nach Änderungen an der Bibliothek, am Telefon bei neuen Aufnahmen.
+  /// Jetzt ist jeder Zeitraum ein Sprung in `idx_assets_sichtbar`
+  /// (`is_trashed, is_locked, file_created_at`), und gelesen wird nur, was
+  /// darin liegt. Gemessen an 200.000 Aufnahmen über 70 Jahre, „heute vor
+  /// Jahren" samt dem Laden der Treffer:
+  ///
+  /// ```
+  /// alle lesen, in Dart vergleichen   125 ms   (ohne das Laden)
+  /// je Jahr ein Zeitraum                8 ms
+  /// ```
+  ///
+  /// **Warum dieser Index und nicht `idx_assets_kalender`.** Der Rückblick
+  /// richtet sich nach `file_created_at`, auch bei datierten Scans; der
+  /// Kalenderindex ordnet nach `coalesce(datum_von, file_created_at)`, und
+  /// ein Bereich darauf verlöre den Scan von 2020, den jemand auf 1985
+  /// datiert hat.
+  ///
+  /// **Warum die Zeiträume als Liste kommen und nicht als ODER.** Ein ODER
+  /// über die Jahre nimmt SQLite nur, solange es wenige sind: Mit gut 200
+  /// Jahren (ein einziges Foto von 1601 genügt) schätzte der Planer die
+  /// Sprünge teurer als den ganzen Durchlauf und prüfte dann das ODER an
+  /// jeder Zeile – sechsmal langsamer als vorher. `json_each` mit CROSS
+  /// JOIN legt die Folge fest: erst die Zeiträume, dann je einer davon im
+  /// Index.
+  ///
+  /// **Warum der Tagesvergleich in Dart bleibt.** Die Zeiträume sind
+  /// grosszügig – einen Tag zu jeder Seite –, damit weder Sommerzeit noch
+  /// eine Zeitzone mit halbstündigem Versatz einen Rand verschiebt. Was
+  /// am Ende zählt, ist dieselbe Rechnung in Ortszeit wie vorher; die
+  /// Zeiträume treffen nur eine Obermenge davon.
+  Future<List<({String id, DateTime wann})>> _erinnerungskandidaten(
+    DateTime heute,
+    ({DateTime von, DateTime bis}) Function(int jahr) zeitraum,
+  ) async {
+    final spanne = await customSelect(
+      'SELECT (SELECT min(file_created_at) FROM assets '
+      'WHERE is_trashed = 0 AND is_locked = 0) AS erste, '
+      '(SELECT max(file_created_at) FROM assets '
+      'WHERE is_trashed = 0 AND is_locked = 0) AS letzte',
+      readsFrom: {assets},
+    ).getSingle();
+    final erste = spanne.readNullable<int>('erste');
+    final letzte = spanne.readNullable<int>('letzte');
+    if (erste == null || letzte == null) return const [];
+    int jahrVon(int sekunden) =>
+        DateTime.fromMillisecondsSinceEpoch(sekunden * 1000).year;
+    int sekunden(DateTime d) => d.millisecondsSinceEpoch ~/ 1000;
+
+    // Ein unsinniger Zeitstempel – Jahr 1601 aus einer leeren
+    // Windows-Zeit, 2106 aus einem übergelaufenen Zähler – soll nicht
+    // tausende leerer Zeiträume nach sich ziehen. Was vor [frueheste] oder
+    // nach [spaeteste] liegt, kommt deshalb am Stück und wird wie alles
+    // andere in Dart gefiltert.
+    final frueheste = math.max(jahrVon(erste), heute.year - 200);
+    final spaeteste = math.min(jahrVon(letzte), heute.year + 10);
+    final bereiche = [
+      if (jahrVon(erste) < frueheste) [erste, sekunden(DateTime(frueheste))],
+      for (var jahr = frueheste; jahr <= spaeteste; jahr++)
+        if (jahr != heute.year)
+          if (zeitraum(jahr) case (:final von, :final bis))
+            [sekunden(von), sekunden(bis)],
+      if (jahrVon(letzte) > spaeteste)
+        [sekunden(DateTime(spaeteste + 1)), letzte + 1],
+    ];
+    if (bereiche.isEmpty) return const [];
+
+    // Die Spalten mit Tabellennamen: `json_each` hat selbst eine Spalte
+    // `type`.
+    final rest = GenerationContext.fromDb(this)..hasMultipleTables = true;
+    (assets.datumGeschaetzt.equals(false) &
+            _nichtAufVollerStunde() &
+            _inZeitleiste(assets) &
+            await erinnerungsBedingung())
+        .writeInto(rest);
+    final zeilen = await customSelect(
+      'SELECT assets.rowid AS zeile, assets.id AS id, '
+      'assets.file_created_at AS wann '
+      'FROM json_each(?) AS b CROSS JOIN assets '
+      'ON assets.is_trashed = 0 AND assets.is_locked = 0 '
+      "AND assets.file_created_at >= json_extract(b.value, '\$[0]') "
+      "AND assets.file_created_at < json_extract(b.value, '\$[1]') "
+      'WHERE ${rest.sql}',
+      variables: [
+        Variable<String>(jsonEncode(bereiche)),
+        ...rest.introducedVariables,
+      ],
+      readsFrom: {assets},
+    ).get();
+
+    // Die Zeilen kommen Zeitraum für Zeitraum. Vorher lief die Frage über
+    // die Tabelle selbst, also in der Folge des Einlesens – und wer je
+    // Jahr nur einige nimmt ([assetsInDiesemMonat]), soll dieselben
+    // bekommen wie bisher. Überlappen sich die Ränder (das Stück vor
+    // [frueheste] und dessen erster Zeitraum), zählt jede Zeile einmal.
+    final kandidaten = {
+      for (final z in zeilen)
+        z.read<int>('zeile'): (
+          id: z.read<String>('id'),
+          wann: DateTime.fromMillisecondsSinceEpoch(z.read<int>('wann') * 1000),
+        ),
+    };
+    final folge = kandidaten.keys.toList()..sort();
+    return [for (final k in folge) kandidaten[k]!];
+  }
+
   /// Was an jedem der [tage] in früheren Jahren entstanden ist – für die
   /// Erinnerungsseite, die zwei Wochen zurückblickt.
   ///
-  /// **Ein Durchgang statt einer Frage je Tag.** [assetsOnThisDay] liest
-  /// die schlanke Liste aller Aufnahmen (31 ms an der echten
-  /// Bibliothek); vierzehnmal hintereinander wäre fast eine halbe Sekunde.
-  /// Dieselben Regeln: kein geratenes Datum, keins auf voller Stunde,
+  /// **Ein Durchgang statt einer Frage je Tag.** Die schlanke Liste aller
+  /// Aufnahmen kostet 31 ms an der echten Bibliothek; vierzehnmal
+  /// hintereinander wäre fast eine halbe Sekunde. Dieselben Regeln wie
+  /// [assetsOnThisDay]: kein geratenes Datum, keins auf voller Stunde,
   /// nichts aus Papierkorb oder Tresor, nur das Gesicht eines Stapels.
+  ///
+  /// Gelesen über `rawData` und nicht über `zeile.read(…)`: Der bequeme
+  /// Weg schlägt jede Spalte über ihren Typ-Umsetzer nach, und bei 7341
+  /// Zeilen kostete allein das die Hälfte der Zeit (58 ms gegen 31 ms).
   Future<Map<DateTime, List<AssetData>>> assetsAnTagen(
     List<DateTime> tage,
   ) async {
@@ -543,27 +647,19 @@ extension ErinnerungsAbfragen on AppDatabase {
     DateTime heute, {
     int hoechstensJeJahr = 12,
   }) async {
-    final schlank = selectOnly(assets)
-      ..addColumns([assets.id, assets.fileCreatedAt])
-      ..where(
-        assets.isTrashed.equals(false) &
-            assets.isLocked.equals(false) &
-            assets.datumGeschaetzt.equals(false) &
-            _nichtAufVollerStunde() &
-            _inZeitleiste(assets) &
-            await erinnerungsBedingung(),
-      );
+    final kandidaten = await _erinnerungskandidaten(
+      heute,
+      (jahr) => (
+        von: DateTime(jahr, heute.month, 0),
+        bis: DateTime(jahr, heute.month + 1, 2),
+      ),
+    );
     final jeJahr = <int, List<String>>{};
-    for (final zeile in await schlank.get()) {
-      final wann = DateTime.fromMillisecondsSinceEpoch(
-        zeile.rawData.read<int>('assets.file_created_at') * 1000,
-      );
+    for (final (:id, :wann) in kandidaten) {
       if (wann.month != heute.month || wann.year == heute.year) continue;
       if (wann.day == heute.day) continue;
       final liste = jeJahr.putIfAbsent(wann.year, () => []);
-      if (liste.length < hoechstensJeJahr) {
-        liste.add(zeile.rawData.read<String>('assets.id'));
-      }
+      if (liste.length < hoechstensJeJahr) liste.add(id);
     }
     final treffer = [for (final l in jeJahr.values) ...l];
     if (treffer.isEmpty) return const [];

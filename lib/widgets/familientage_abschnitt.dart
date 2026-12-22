@@ -5,6 +5,7 @@ import 'package:kern/db/rasterzeile.dart';
 import '../l10n/app_localizations.dart';
 import '../screens/asset_viewer_screen.dart';
 import 'package:kern/services/familientage.dart';
+import 'package:kern/services/neuester_stand.dart';
 import 'package:kern/services/rueckblickseite.dart';
 import '../state/library_state.dart';
 import '../theme/app_spacing.dart';
@@ -26,7 +27,7 @@ const _hoechstensFotos = 12;
 class FamilientageAbschnitt extends StatefulWidget {
   final LibraryState library;
 
-  /// Für Tests; sonst jetzt.
+  /// Für Tests; sonst jetzt. Gelesen bei jedem Laden, nicht einmal.
   final DateTime? heute;
 
   const FamilientageAbschnitt({super.key, required this.library, this.heute});
@@ -38,16 +39,21 @@ class FamilientageAbschnitt extends StatefulWidget {
 typedef _Eintrag = FamilientagMitFotos;
 
 class _FamilientageAbschnittState extends State<FamilientageAbschnitt> {
-  late final Stream<List<_Eintrag>> _eintraege = widget.library.db
-      .erinnerungsAenderungen()
-      .asyncMap(
-        (_) => familientageMitFotos(
-          widget.library.db,
-          heute: widget.heute ?? DateTime.now(),
-          hoechstensTage: _hoechstensTage,
-          hoechstensFotos: _hoechstensFotos,
-        ),
-      );
+  /// Wie der Rückblick daneben nur der neueste Stand, höchstens alle fünf
+  /// Sekunden, und neu am neuen Tag (siehe [neuesterStand], #648): Je
+  /// Familientag lädt das alle Fotos der Menschen darauf, und vorher
+  /// geschah es bei jedem Schreibschritt eines Imports oder einer
+  /// Gesichtsanalyse.
+  late final Stream<List<_Eintrag>> _eintraege = neuesterStand(
+    aenderungen: widget.library.db.erinnerungsAenderungen(),
+    laden: (heute) => familientageMitFotos(
+      widget.library.db,
+      heute: heute,
+      hoechstensTage: _hoechstensTage,
+      hoechstensFotos: _hoechstensFotos,
+    ),
+    jetzt: () => widget.heute ?? DateTime.now(),
+  );
 
   String _wann(AppTexte t, int inTagen) => switch (inTagen) {
     0 => t.familientagHeute,
