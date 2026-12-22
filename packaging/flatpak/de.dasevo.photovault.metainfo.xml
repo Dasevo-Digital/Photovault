@@ -75,6 +75,11 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="3.89.1" date="2026-12-22">
+      <description>
+        <p>Fixes the server shutting down with an error when it was stopped shortly after starting. The desktop app is unchanged from 3.89.0. Library format 105 and server format 17 are unchanged.</p>
+      </description>
+    </release>
     <release version="3.89.0" date="2026-12-22">
       <description>
         <p>At the end of the year, a “Your year” card at the top of the start view leads to the year in review. The review now shows highlights: the busiest day, countries and places visited for the first time, a comparison with the previous year, the person who appears most often and the longest trip.</p>
