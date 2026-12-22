@@ -126,6 +126,7 @@ const Map<String, Befehl<Object?> Function(Map<String, Object?>)> _arten = {
   'personTitelbildSetzen': PersonTitelbildSetzen.aus,
   'gesichterBeiseitelegen': GesichterBeiseitelegen.aus,
   'zuordnungLoesen': ZuordnungLoesen.aus,
+  'zuordnungenLoesen': ZuordnungenLoesen.aus,
   'zuordnungZuruecknehmen': ZuordnungZuruecknehmen.aus,
   'gesichtsEntscheidungenMerken': GesichtsEntscheidungenMerken.aus,
   'gesichtsEntscheidungenVergessen': GesichtsEntscheidungenVergessen.aus,

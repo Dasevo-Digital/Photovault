@@ -173,7 +173,7 @@ extension PersonenAbfragen on AppDatabase {
         return pfade;
       });
 
-  /// Nimmt einem Gesicht seine Person, ohne es zu löschen – es landet
+  /// Nimmt Gesichtern ihre Person, ohne sie zu löschen – sie landen
   /// wieder unter „Unbenannte Gesichter".
   ///
   /// Für die falsch zugeordnete Erkennung: Sie zu löschen wäre zu viel
@@ -184,56 +184,90 @@ extension PersonenAbfragen on AppDatabase {
   /// siehe [_merkeNichtDiesePerson]. Ohne das ordnete der nächste Lauf mit
   /// „alle“ es derselben Person gleich wieder zu, „Weitere Fotos“ legte es
   /// ihr erneut vor, und die Personenauswahl schlug sie vor.
-  Future<void> loeseZuordnung(String faceId) => transaction(() async {
-    final gesicht = await (select(
-      faces,
-    )..where((t) => t.id.equals(faceId))).getSingleOrNull();
-    final person = gesicht?.personId;
-    if (gesicht != null && person != null) {
-      await _merkeNichtDiesePerson(person, gesicht);
+  ///
+  /// **Mehrere auf einmal** (#652) – für „Unpassende Gesichter“, wo oft
+  /// dutzende Fremde zugleich gehen. Einzeln las jedes Lösen alle
+  /// Gesichter der Person samt Einbettung, bildete daraus ihren Kern und
+  /// weckte mit seiner Transaktion jeden Beobachter auf Gesichter und
+  /// Personen: 50 Fremde unter 3.000 Gesichtern hiessen 150.000 gelesene
+  /// Zeilen und 50 Neuberechnungen der offenen Ansichten. Jetzt wird der
+  /// Kern je Person einmal gebildet, und alles steht in einer Transaktion.
+  ///
+  /// Der Kern ist der **ohne alle** gelösten Gesichter. Einzeln nacheinander
+  /// mass das erste Gesicht an einem Kern, in dem die übrigen Fremden noch
+  /// steckten – es schien der Person ähnlicher, als es nach dem Lösen ist,
+  /// und ging womöglich mit zu hohem Wert in ihre Schwelle ein. Hier zählt,
+  /// woran der nächste Lauf es misst: der Kern danach.
+  Future<void> loeseZuordnungen(List<String> faceIds) => transaction(() async {
+    if (faceIds.isEmpty) return;
+    final jePerson = <String, List<FaceData>>{};
+    for (final stueck in inStuecken(faceIds)) {
+      for (final g in await (select(
+        faces,
+      )..where((t) => t.id.isIn(stueck))).get()) {
+        if (g.personId case final person?) {
+          (jePerson[person] ??= []).add(g);
+        }
+      }
     }
-    await (update(faces)..where((t) => t.id.equals(faceId))).write(
-      const FacesCompanion(
-        personId: Value(null),
-        automatischZugeordnet: Value(false),
-      ),
-    );
+    for (final MapEntry(key: person, value: gesichter) in jePerson.entries) {
+      await _merkeNichtDiesePerson(person, gesichter);
+    }
+    for (final stueck in inStuecken(faceIds)) {
+      await (update(faces)..where((t) => t.id.isIn(stueck))).write(
+        const FacesCompanion(
+          personId: Value(null),
+          automatischZugeordnet: Value(false),
+        ),
+      );
+    }
   });
 
-  /// Hält fest, dass [gesicht] nicht [personId] ist – als Ablehnung wie
-  /// in den Vorschlagslisten, mit der Ähnlichkeit zum Kern der Person.
+  /// Hält fest, dass [gesichter] nicht [personId] sind – als Ablehnung wie
+  /// in den Vorschlagslisten, mit der Ähnlichkeit zum Kern der Person ohne
+  /// sie alle.
   ///
-  /// Nur, wenn diese Ähnlichkeit die Schwelle der Person erreicht, das
+  /// Nur, wo diese Ähnlichkeit die Schwelle der Person erreicht, das
   /// Gesicht also wieder vorgeschlagen würde. Genau diese Fälle braucht die
   /// gelernte Schwelle ([leiteSchwelleAb]); eine Ablehnung weit darunter
   /// sagt über sie nichts, rückte sie aber womöglich nach unten – und
-  /// ohne Kern (keine bestätigten Gesichter ausser diesem) gibt es nichts
+  /// ohne Kern (keine bestätigten Gesichter ausser diesen) gibt es nichts
   /// zu vergleichen. Verglichen wird gegen dieselben Einbettungen wie in
   /// der Wiedererkennung: nur die bestätigten.
-  Future<void> _merkeNichtDiesePerson(String personId, FaceData gesicht) async {
-    final eigene = gesicht.embedding;
-    if (eigene == null) return;
+  Future<void> _merkeNichtDiesePerson(
+    String personId,
+    List<FaceData> gesichter,
+  ) async {
+    if (gesichter.every((g) => g.embedding == null)) return;
     final person = await (select(
       people,
     )..where((t) => t.id.equals(personId))).getSingleOrNull();
     if (person == null) return;
+    final weg = {for (final g in gesichter) g.id};
     final bekannt = [
       for (final f in await facesForPerson(personId))
-        if (f.id != gesicht.id &&
+        if (!weg.contains(f.id) &&
             !f.automatischZugeordnet &&
             f.embedding != null)
           floatsFromEmbeddingBlob(f.embedding!),
     ];
     if (bekannt.isEmpty) return;
+    final kern = meanNormalizedEmbedding(bekannt);
     final allgemein = await faceSimilarityThresholdWert();
-    final wert = cosineSimilarity(
-      floatsFromEmbeddingBlob(eigene),
-      meanNormalizedEmbedding(bekannt),
+    final schwelle = person.similarityThreshold ?? allgemein;
+    final abgelehnt = <({String faceId, bool accepted, double similarity})>[];
+    for (final g in gesichter) {
+      final eigene = g.embedding;
+      if (eigene == null) continue;
+      final wert = cosineSimilarity(floatsFromEmbeddingBlob(eigene), kern);
+      if (wert < schwelle) continue;
+      abgelehnt.add((faceId: g.id, accepted: false, similarity: wert));
+    }
+    await merkeGesichtsEntscheidungen(
+      personId,
+      abgelehnt,
+      allgemeineSchwelle: allgemein,
     );
-    if (wert < (person.similarityThreshold ?? allgemein)) return;
-    await merkeGesichtsEntscheidungen(personId, [
-      (faceId: gesicht.id, accepted: false, similarity: wert),
-    ], allgemeineSchwelle: allgemein);
   }
 
   /// Legt alle noch unbenannten Gesichter auf einen Schlag beiseite und

@@ -147,7 +147,35 @@ final class ZuordnungLoesen extends Befehl<void> {
   Map<String, Object?> get werte => {'gesichtId': gesichtId};
 
   @override
-  Future<void> anwenden(AppDatabase db) => db.loeseZuordnung(gesichtId);
+  Future<void> anwenden(AppDatabase db) => db.loeseZuordnungen([gesichtId]);
+}
+
+/// Mehrere Gesichter auf einmal wieder ohne Namen (#652) – „Unpassende
+/// Gesichter“ am Rechner. Ein Kern je Person, eine Transaktion, ein
+/// Befehl an den Server statt eines je Gesicht (siehe
+/// [AppDatabase.loeseZuordnungen]).
+///
+/// **Nicht jeder Server kennt ihn.** Ein älterer lehnt die unbekannte Art
+/// ab ([Befehl.ausJson]); die Vorwegnahme würde zurückgenommen und zum
+/// Abgleichsfall. Wer verbunden ist, schickt ihn deshalb nur, wenn der
+/// Server `funktionen.zuordnungenLoesen` meldet, sonst wie bisher je
+/// Gesicht einen [ZuordnungLoesen].
+final class ZuordnungenLoesen extends Befehl<void> {
+  const ZuordnungenLoesen(this.gesichtIds);
+
+  static ZuordnungenLoesen aus(Map<String, Object?> w) =>
+      ZuordnungenLoesen(_kennungen(w['gesichtIds']));
+
+  final List<String> gesichtIds;
+
+  @override
+  String get art => 'zuordnungenLoesen';
+
+  @override
+  Map<String, Object?> get werte => {'gesichtIds': gesichtIds};
+
+  @override
+  Future<void> anwenden(AppDatabase db) => db.loeseZuordnungen(gesichtIds);
 }
 
 /// Eine Erkennung löschen – der Rahmen war kein Gesicht (Issue #191).

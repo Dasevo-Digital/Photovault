@@ -217,6 +217,25 @@ void main() {
       expect(melde.verlauf.first.text, 'Ein Gesicht ist wieder unbenannt.');
     });
 
+    testWidgets('mehrere gehen als ein Befehl (#652)', (tester) async {
+      final befehle = <Befehl<Object?>>[];
+      db.befehlsbeobachter.add((b, _) => befehle.add(b));
+      await zeige(tester);
+      await tippe(tester, 'fremd');
+      await tippe(tester, 'auto');
+      await tester.tap(find.text('2 Gesichter von Anna lösen'));
+      await tester.pumpAndSettle();
+
+      expect(befehle, hasLength(1));
+      expect((befehle.single as ZuordnungenLoesen).gesichtIds.toSet(), {
+        'fremd',
+        'auto',
+      });
+      final uebrig = {for (final f in await db.facesForPerson('p1')) f.id};
+      expect(uebrig, {'a1', 'a2', 'a3'});
+      expect(melde.verlauf.first.text, '2 Gesichter sind wieder unbenannt.');
+    });
+
     testWidgets('ohne Erkennungsdaten ein Satz statt eines leeren Rasters', (
       tester,
     ) async {

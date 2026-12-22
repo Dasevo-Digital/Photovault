@@ -4128,6 +4128,38 @@ class LibraryState extends ChangeNotifier {
     }
   }
 
+  /// Nimmt [gesichtIds] ihre Person (#652): als ein [ZuordnungenLoesen],
+  /// wo das geht, sonst je Gesicht ein [ZuordnungLoesen].
+  ///
+  /// Den Sammelbefehl kennt nicht jeder Server. Ein älterer lehnte ihn
+  /// ab, und die Vorwegnahme würde zum Abgleichsfall. Ohne Server wendet
+  /// diese Bibliothek ihn selbst an. Ist der Server gerade nicht zu
+  /// erreichen, gehen die Einzelbefehle in die Warteschlange – die
+  /// versteht jeder.
+  Future<void> zuordnungenLoesen(List<String> gesichtIds) async {
+    if (gesichtIds.isEmpty) return;
+    if (db.umleitung == null || await _serverKennt('zuordnungenLoesen')) {
+      await db.fuehreAus(ZuordnungenLoesen(gesichtIds));
+      return;
+    }
+    for (final id in gesichtIds) {
+      await db.fuehreAus(ZuordnungLoesen(id));
+    }
+  }
+
+  /// Ob der verbundene Server [funktion] in seinem Zustand meldet –
+  /// `false`, wenn er es nicht tut oder nicht zu fragen ist.
+  Future<bool> _serverKennt(String funktion) async {
+    final a = abgleich;
+    if (a == null) return false;
+    try {
+      final z = await a.verbindung.hole('api/v1/zustand');
+      return ((z['funktionen'] as Map?)?[funktion] as int? ?? 0) >= 1;
+    } on Object {
+      return false;
+    }
+  }
+
   /// Übergibt die Bearbeitung in [beilage] an den Server (#351). `false`,
   /// wenn sie keine darktable-Bearbeitung enthält.
   Future<bool> entwickleAmServer(String assetId, File beilage) async {

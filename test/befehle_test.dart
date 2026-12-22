@@ -73,6 +73,7 @@ void main() {
       const PersonTitelbildSetzen('p1', 'faces/g1.jpg'),
       const GesichterBeiseitelegen(['g3'], true),
       const ZuordnungLoesen('g1'),
+      const ZuordnungenLoesen(['g1', 'g2']),
       ZuordnungZuruecknehmen(
         gesichter: const [
           (id: 'g1', personId: null, ignoriert: false),
@@ -443,6 +444,7 @@ void main() {
       PersonTitelbildSetzen() => 'personTitelbildSetzen',
       GesichterBeiseitelegen() => 'gesichterBeiseitelegen',
       ZuordnungLoesen() => 'zuordnungLoesen',
+      ZuordnungenLoesen() => 'zuordnungenLoesen',
       ZuordnungZuruecknehmen() => 'zuordnungZuruecknehmen',
       GesichtsEntscheidungenMerken() => 'gesichtsEntscheidungenMerken',
       GesichtsEntscheidungenVergessen() => 'gesichtsEntscheidungenVergessen',
@@ -1332,7 +1334,7 @@ const _einordnung = <String, _Art>{
   'setPersonCover': _Art.befehl,
   'setFacesIgnored': _Art.befehl,
   'loescheGesichter': _Art.befehl,
-  'loeseZuordnung': _Art.befehl,
+  'loeseZuordnungen': _Art.befehl,
   'nimmZuordnungZurueck': _Art.befehl,
   'merkeGesichtsEntscheidungen': _Art.befehl,
   'vergissGesichtsEntscheidungen': _Art.befehl,

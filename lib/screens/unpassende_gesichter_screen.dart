@@ -21,8 +21,8 @@ import 'asset_viewer_screen.dart';
 ///
 /// Wie bei den Vorschlägen wird gewählt und dann gesammelt gehandelt –
 /// nur andersherum: Nichts ist vorausgewählt, denn die meisten Gesichter
-/// hier SIND die Person. Lösen geht über [ZuordnungLoesen], das sich die
-/// Ablehnung merkt, wo sie die Schwelle betrifft.
+/// hier SIND die Person. Lösen geht über [ZuordnungenLoesen], das sich
+/// die Ablehnung merkt, wo sie die Schwelle betrifft.
 class UnpassendeGesichterScreen extends StatefulWidget {
   final LibraryState library;
   final PersonData person;
@@ -84,9 +84,9 @@ class _UnpassendeGesichterScreenState extends State<UnpassendeGesichterScreen> {
     if (ids.isEmpty) return;
     setState(() => _laeuft = true);
     try {
-      for (final id in ids) {
-        await widget.library.db.fuehreAus(ZuordnungLoesen(id));
-      }
+      // In einem Zug (#652): ein Kern, eine Transaktion, ein Befehl an den
+      // Server – soweit der ihn kennt.
+      await widget.library.zuordnungenLoesen(ids);
       _gewaehlt.clear();
       await _lade();
       if (mounted) {

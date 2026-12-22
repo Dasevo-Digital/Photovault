@@ -1011,6 +1011,10 @@ class _Api {
           'beschreibungenUebersetzen': 1,
           // Videos auf den Fernseher über kurzlebige Adressen (#542).
           'fernsehen': 1,
+          // Mehrere Zuordnungen in einem Befehl lösen (#652). Ein älterer
+          // Server kennt den Befehl nicht; der Rechner schickt dann je
+          // Gesicht einen.
+          'zuordnungenLoesen': 1,
         },
         'fassung': serverFassung,
         if (serverCommit.isNotEmpty) 'commit': serverCommit,
