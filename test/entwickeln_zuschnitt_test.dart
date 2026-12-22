@@ -104,14 +104,30 @@ void main() {
     paths = await StoragePaths.forTesting(Directory(p.join(wurzel.path, 'l')));
     final jpeg = Uint8List.fromList(img.encodeJpg(foto(), quality: 100));
 
-    // Die Entwicklung liefert das ganze Foto; zugeschnitten und gedreht
-    // wird danach in Dart – derselbe Weg wie am Mac.
+    // Die Entwicklung liefert das Foto wie Core Image seit #656:
+    // zugeschnitten und gedreht, wenn der Aufruf einen Zuschnitt mitgibt,
+    // gerechnet mit derselben Rundung (schneideBild).
+    Uint8List entwickelt(Map<Object?, Object?> a) {
+      final links = a['zuschnittLinks'] as double?;
+      if (links == null) return jpeg;
+      final z = Bildzuschnitt(
+        links: links,
+        oben: a['zuschnittOben']! as double,
+        breite: a['zuschnittBreite']! as double,
+        hoehe: a['zuschnittHoehe']! as double,
+        drehungen: a['zuschnittDrehungen']! as int,
+      );
+      return Uint8List.fromList(
+        img.encodeJpg(schneideBild(foto(), z), quality: 100),
+      );
+    }
+
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
           const MethodChannel('photo_vault/image_convert'),
           (aufruf) async => switch (aufruf.method) {
             'lensCorrectionStatus' => 'keinRaw',
-            'developImage' => jpeg,
+            'developImage' => entwickelt(aufruf.arguments as Map),
             _ => null,
           },
         );

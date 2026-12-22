@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
+import 'package:kern/services/bildzuschnitt.dart';
 import 'package:path/path.dart' as p;
 import 'package:zierbild/entwickeln_rechnung.dart';
 
@@ -103,7 +104,12 @@ class DevelopRender {
           heicAndRawExtensions.contains(p.extension(datei.path).toLowerCase())
           ? await _basisbilder.hole(
               datei,
-              maxDimension: maxDimension,
+              // [maxDimension] gilt dem Ausschnitt (#656); die Umwandlung
+              // kennt die Masse noch nicht und lässt genug Punkte übrig.
+              maxDimension: quellkanteFuerZuschnitt(
+                adjustments.zuschnitt,
+                maxDimension,
+              ),
               objektivkorrektur: adjustments.lensCorrectionEnabled,
             )
           : await datei.readAsBytes();

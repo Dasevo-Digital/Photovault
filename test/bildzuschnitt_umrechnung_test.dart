@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:kern/services/bildzuschnitt.dart';
+import 'package:kern/services/entwicklungswerte.dart';
 import 'package:photo_vault/services/vector_mask_service.dart';
 
 /// **Masken und Pipetten bei zugeschnittenem oder gedrehtem Foto (#457).**
@@ -180,5 +181,75 @@ void main() {
       ),
       isTrue,
     );
+  });
+  // #656: Die Zielkante eines Renderaufrufs meint das Bild, das
+  // herauskommt – also den Ausschnitt. Bis 3.87 galt sie dem ganzen Bild.
+  group('Zielkante mit Zuschnitt (#656)', () {
+    test('ein halber Ausschnitt eines 45-MP-Fotos wird 4096 Punkte lang', () {
+      // 8192 × 5464 = 44,8 MP.
+      final z = Bildzuschnitt(links: .25, oben: .25, breite: .5, hoehe: .5);
+      final kante = kanteVorZuschnitt(z, 8192, 5464, 4096);
+      expect(kante, 8192, reason: 'das ganze Bild in voller Grösse');
+      final masse = masseNachZuschnitt(z, kante, kante * 5464 ~/ 8192);
+      expect(masse.breite, 4096);
+      // Die Anzeige mit 2048: das ganze Bild auf 4096.
+      expect(kanteVorZuschnitt(z, 8192, 5464, 2048), 4096);
+    });
+
+    test('nie über das Original hinaus', () {
+      final klein = Bildzuschnitt(links: .4, oben: .4, breite: .1, hoehe: .1);
+      expect(kanteVorZuschnitt(klein, 8192, 5464, 4096), 8192);
+      expect(kanteVorZuschnitt(Bildzuschnitt.ganz, 8192, 5464, 9000), 8192);
+    });
+
+    test('ohne Zuschnitt bleibt die Zielkante, wie sie war', () {
+      expect(kanteVorZuschnitt(Bildzuschnitt.ganz, 8192, 5464, 4096), 4096);
+      expect(quellkanteFuerZuschnitt(Bildzuschnitt.ganz, 4096), 4096);
+    });
+
+    test('es zählt die lange Kante des Ausschnitts, auch hochkant', () {
+      // Ein schmaler, hoher Streifen eines Querformats: Seine lange Kante
+      // ist die Höhe.
+      final z = Bildzuschnitt(links: .5, breite: .2, hoehe: .9);
+      // Ausschnitt 1200 × 3600 von 6000 × 4000; 3600 soll 1800 werden.
+      final kante = kanteVorZuschnitt(z, 6000, 4000, 1800);
+      expect(kante, 3000);
+      final m = masseNachZuschnitt(z, kante, 2000);
+      expect((m.breite, m.hoehe), (600, 1800));
+    });
+
+    test('die Umwandlung vorher lässt immer genug Punkte übrig', () {
+      // RAW und HEIC werden verkleinert, bevor die Masse bekannt sind.
+      for (final (b, h) in [(6000, 4000), (4000, 6000), (5000, 5000)]) {
+        for (final z in [
+          Bildzuschnitt(links: .5, breite: .2, hoehe: .9),
+          Bildzuschnitt(oben: .3, breite: .9, hoehe: .1),
+          Bildzuschnitt(links: .25, oben: .25, breite: .5, hoehe: .5),
+        ]) {
+          final grenze = quellkanteFuerZuschnitt(z, 1600);
+          expect(
+            grenze,
+            greaterThanOrEqualTo(kanteVorZuschnitt(z, b, h, 1600)),
+            reason: '$b × $h, ${z.json}',
+          );
+        }
+      }
+    });
+
+    test('Core Image bekommt den Zuschnitt über den Kanal mit', () {
+      final z = Bildzuschnitt(links: .1, oben: .2, breite: .6, hoehe: .7);
+      final karte = DevelopAdjustments(zuschnitt: z).toChannelMap();
+      expect(karte['zuschnittLinks'], .1);
+      expect(karte['zuschnittOben'], .2);
+      expect(karte['zuschnittBreite'], .6);
+      expect(karte['zuschnittHoehe'], .7);
+      expect(karte['zuschnittDrehungen'], 0);
+      expect(
+        DevelopAdjustments.neutral.toChannelMap().keys.where(
+          (k) => k.startsWith('zuschnitt'),
+        ),
+        isEmpty,
+      );
+    });
   });
 }

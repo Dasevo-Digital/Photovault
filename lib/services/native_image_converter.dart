@@ -1,6 +1,5 @@
 import 'dart:typed_data';
 import 'dart:io';
-import 'package:kern/services/bildzuschnitt.dart';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart' show compute, visibleForTesting;
@@ -427,27 +426,14 @@ class NativeImageConverter {
   /// [adjustments] der Reihe nach übereinandergelegt, jede wirksam nur
   /// innerhalb ihrer eigenen Alphamaske. Gibt `null` zurück, falls die
   /// native Anbindung fehlt oder die Datei nicht gerendert werden konnte.
+  ///
+  /// Zuschnitt und Drehung ([DevelopAdjustments.zuschnitt]) rechnet der
+  /// Renderer selbst, und [maxDimension] ist die lange Kante des
+  /// zugeschnittenen Ergebnisses (#656). Bis 3.87 schnitt hier ein zweiter
+  /// Schritt das fertige JPEG der Core-Image-Seite: Ein halber Ausschnitt
+  /// kam mit der halben Zielkante heraus, und über 40 MP scheiterte das
+  /// Entrauschen.
   static Future<Uint8List?> developImage(
-    File file, {
-    required DevelopAdjustments adjustments,
-    List<MaskAdjustmentLayer> masks = const [],
-    int maxDimension = 2048,
-    double quality = 0.9,
-  }) async {
-    final bytes = await _developImage(
-      file,
-      adjustments: adjustments,
-      masks: masks,
-      maxDimension: maxDimension,
-      quality: quality,
-    );
-    if (bytes == null) return null;
-    return DevelopRender.istMassgeblich
-        ? bytes
-        : schneideEntwicklung(bytes, adjustments.zuschnitt);
-  }
-
-  static Future<Uint8List?> _developImage(
     File file, {
     required DevelopAdjustments adjustments,
     List<MaskAdjustmentLayer> masks = const [],

@@ -23,6 +23,10 @@ class Entwicklungsrechnung {
   /// Rendert die Bilddatei in [bytes] (JPEG, PNG, WebP – was Flutter
   /// dekodiert) und gibt JPEG-Bytes zurück, oder `null`, wenn schon das
   /// Bild nicht zu lesen war. RAW und HEIC wandelt der Aufrufer vorher um.
+  ///
+  /// [maxDimension] ist die lange Kante des Ergebnisses, also nach dem
+  /// Zuschnitt aus [DevelopAdjustments.zuschnitt] (siehe
+  /// [kanteVorZuschnitt]).
   static Future<Uint8List?> rendere(
     Uint8List bytes, {
     required DevelopAdjustments adjustments,
@@ -46,10 +50,10 @@ class Entwicklungsrechnung {
     ui.Image? basis;
     final aufraeumen = <ui.Image>[];
     try {
-      basis = await _dekodiere(bytes, maxDimension);
+      basis = await _dekodiere(bytes, maxDimension, adjustments.zuschnitt);
       if (basis == null) return null;
 
-      final ergebnis = await _zeichne(
+      final ganz = await _zeichne(
         shader: shader,
         nachbarn: nachbarn,
         basis: basis,
@@ -57,6 +61,13 @@ class Entwicklungsrechnung {
         masks: masks,
         aufraeumen: aufraeumen,
       );
+      // Zuschnitt und Drehung erst am fertigen Bild – Klarheit, Vignette
+      // und Masken rechnen weiter auf dem ganzen –, aber noch auf der GPU
+      // und vor dem Kodieren (#656). Bis 3.87 schnitt das fertige JPEG noch
+      // einmal durch schneideEntwicklung: zweimal kodiert, und über 40 MP
+      // scheiterte es.
+      final ergebnis = await schneideAufDerGpu(ganz, adjustments.zuschnitt);
+      if (!identical(ergebnis, ganz)) aufraeumen.add(ergebnis);
 
       final roh = await ergebnis.toByteData(format: ui.ImageByteFormat.rawRgba);
       if (roh == null) return null;
@@ -73,7 +84,7 @@ class Entwicklungsrechnung {
           quality,
         ),
       );
-      return await schneideEntwicklung(jpeg, adjustments.zuschnitt);
+      return jpeg;
     } catch (e) {
       debugPrint('Entwickeln über den Shader fehlgeschlagen: $e');
       return null;
@@ -87,7 +98,11 @@ class Entwicklungsrechnung {
     }
   }
 
-  static Future<ui.Image?> _dekodiere(Uint8List bytes, int maxDimension) async {
+  static Future<ui.Image?> _dekodiere(
+    Uint8List bytes,
+    int maxDimension,
+    Bildzuschnitt zuschnitt,
+  ) async {
     // Die Zielgrösse dem Dekoder überlassen: Er skaliert beim Dekodieren,
     // statt erst ein 48-Megapixel-Bild aufzubauen und danach zu
     // verkleinern.
@@ -109,8 +124,12 @@ class Entwicklungsrechnung {
     // Den Puffer gibt `instantiateImageCodecWithSize` selbst wieder frei.
     final codec = await ui.instantiateImageCodecWithSize(
       puffer,
-      getTargetSize: (breite, hoehe) =>
-          zielGroesse(breite: breite, hoehe: hoehe, maxKante: maxDimension),
+      getTargetSize: (breite, hoehe) => zielGroesse(
+        breite: breite,
+        hoehe: hoehe,
+        maxKante: maxDimension,
+        zuschnitt: zuschnitt,
+      ),
     );
     try {
       return (await codec.getNextFrame()).image;
@@ -128,18 +147,74 @@ class Entwicklungsrechnung {
   /// Angegeben wird immer nur **eine** Kante; die andere rechnet der
   /// Dekoder seitenverhältnistreu nach. Beide anzugeben hiesse, das Bild
   /// bei krummem Verhältnis zu verzerren.
+  ///
+  /// [maxKante] gilt für den [zuschnitt], nicht für das ganze Bild (#656):
+  /// Für einen halben Ausschnitt wird das ganze Bild doppelt so gross
+  /// dekodiert, höchstens in voller Grösse ([kanteVorZuschnitt]).
   static ui.TargetImageSize zielGroesse({
     required int breite,
     required int hoehe,
     required int maxKante,
+    Bildzuschnitt zuschnitt = Bildzuschnitt.ganz,
   }) {
+    final kante = kanteVorZuschnitt(zuschnitt, breite, hoehe, maxKante);
     final laengste = breite > hoehe ? breite : hoehe;
     // Kleiner als das Ziel: unverändert lassen. Hochrechnen brächte keine
     // Bildinformation, kostete aber Speicher.
-    if (laengste <= maxKante) return const ui.TargetImageSize();
+    if (laengste <= kante) return const ui.TargetImageSize();
     return breite >= hoehe
-        ? ui.TargetImageSize(width: maxKante)
-        : ui.TargetImageSize(height: maxKante);
+        ? ui.TargetImageSize(width: kante)
+        : ui.TargetImageSize(height: kante);
+  }
+
+  /// Schneidet [bild] zu und dreht es auf der GPU – Punkt für Punkt wie
+  /// [schneideBild] im Kern, nur ohne das Bild erst in den Speicher zu
+  /// holen und neu zu kodieren (#656).
+  ///
+  /// Gezeichnet wird ohne Filterung und mit einer Matrix aus ganzen
+  /// Zahlen: Jeder Punkt des Ergebnisses ist genau ein Punkt des Bildes,
+  /// nichts wird gemittelt. [Bildzuschnitt.ganz] gibt [bild] selbst zurück;
+  /// sonst gehört das neue Bild dem Aufrufer.
+  static Future<ui.Image> schneideAufDerGpu(
+    ui.Image bild,
+    Bildzuschnitt z,
+  ) async {
+    if (z.istGanz) return bild;
+    final a = ausschnittInPunkten(z, bild.width, bild.height);
+    final aus = masseNachZuschnitt(z, bild.width, bild.height);
+    final b = a.breite.toDouble(), h = a.hoehe.toDouble();
+    // Vierteldrehungen im Uhrzeigersinn wie copyRotate in schneideBild:
+    // Ein Punkt (x, y) des Ausschnitts landet bei 90° auf (h − y, x), bei
+    // 180° auf (b − x, h − y), bei 270° auf (y, b − x). Spaltenweise als
+    // 4×4-Matrix, wie Canvas.transform sie nimmt.
+    final (cos, sin, dx, dy) = switch (z.drehungen) {
+      1 => (0.0, 1.0, h, 0.0),
+      2 => (-1.0, 0.0, b, h),
+      3 => (0.0, -1.0, 0.0, b),
+      _ => (1.0, 0.0, 0.0, 0.0),
+    };
+    final aufnahme = ui.PictureRecorder();
+    ui.Canvas(aufnahme)
+      ..transform(
+        Float64List.fromList([
+          cos, sin, 0, 0, //
+          -sin, cos, 0, 0, //
+          0, 0, 1, 0, //
+          dx, dy, 0, 1, //
+        ]),
+      )
+      ..drawImageRect(
+        bild,
+        ui.Rect.fromLTWH(a.x.toDouble(), a.y.toDouble(), b, h),
+        ui.Rect.fromLTWH(0, 0, b, h),
+        ui.Paint()..filterQuality = ui.FilterQuality.none,
+      );
+    final bildaufnahme = aufnahme.endRecording();
+    try {
+      return await bildaufnahme.toImage(aus.breite, aus.hoehe);
+    } finally {
+      bildaufnahme.dispose();
+    }
   }
 
   /// Entwickelt [basis] mit den globalen Reglern und legt danach jede

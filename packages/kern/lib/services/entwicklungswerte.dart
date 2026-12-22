@@ -99,6 +99,10 @@ class DevelopAdjustments {
   /// Neutrale Kurve bzw. neutraler Mischer werden gar nicht erst
   /// übertragen: Die native Seite lässt den jeweiligen Filter dann weg,
   /// statt eine Identität durch Core Image zu schicken.
+  ///
+  /// Der Zuschnitt geht mit (#656): Core Image schneidet vor dem Kodieren
+  /// und bezieht die Zielkante auf den Ausschnitt. Masken haben keinen und
+  /// übertragen deshalb auch keinen.
   Map<String, Object?> toChannelMap() => {
     'exposure': exposure,
     'temperature': temperature,
@@ -119,6 +123,13 @@ class DevelopAdjustments {
         lutStaerke: lutStrength,
       ),
       'colorCubeSize': colorCubeSize,
+    },
+    if (!zuschnitt.istGanz) ...{
+      'zuschnittLinks': zuschnitt.links,
+      'zuschnittOben': zuschnitt.oben,
+      'zuschnittBreite': zuschnitt.breite,
+      'zuschnittHoehe': zuschnitt.hoehe,
+      'zuschnittDrehungen': zuschnitt.drehungen,
     },
   };
 }

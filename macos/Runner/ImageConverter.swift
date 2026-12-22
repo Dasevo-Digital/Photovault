@@ -189,10 +189,11 @@ class ImageConverterChannel: NSObject {
                         )
                     )
                 }
+                let zuschnitt = Zuschnitt.aus(args)
                 DispatchQueue.global(qos: .userInitiated).async {
                     let data = developImage(
                         path: path, maxDimension: maxDimension, quality: quality, adjustments: adjustments,
-                        maskLayers: maskLayers
+                        maskLayers: maskLayers, zuschnitt: zuschnitt
                     )
                     DispatchQueue.main.async {
                         if let data = data {
@@ -837,6 +838,87 @@ class ImageConverterChannel: NSObject {
         let adjustments: DevelopAdjustments
     }
 
+    /// Zuschnitt und Vierteldrehung einer Entwicklung (#656), in Anteilen
+    /// des unbeschnittenen Bildes – Bildzuschnitt in
+    /// packages/kern/lib/services/bildzuschnitt.dart.
+    ///
+    /// Bis 3.87 rechnete diese Seite immer das ganze Bild, und Dart schnitt
+    /// das fertige JPEG danach zu. Die Zielkante galt damit dem ganzen
+    /// Bild: Ein halber Ausschnitt kam mit der halben Kante heraus, zweimal
+    /// kodiert, und über 40 MP scheiterte der Schritt in Dart.
+    private struct Zuschnitt {
+        let links: Double
+        let oben: Double
+        let breite: Double
+        let hoehe: Double
+        let drehungen: Int
+
+        /// `nil` ohne Zuschnitt. Was Bildzuschnitt in Dart ablehnt, gilt
+        /// auch hier nicht – dann bleibt das Bild ganz.
+        static func aus(_ args: [String: Any]) -> Zuschnitt? {
+            guard
+                let l = (args["zuschnittLinks"] as? NSNumber)?.doubleValue,
+                let o = (args["zuschnittOben"] as? NSNumber)?.doubleValue,
+                let b = (args["zuschnittBreite"] as? NSNumber)?.doubleValue,
+                let h = (args["zuschnittHoehe"] as? NSNumber)?.doubleValue,
+                let d = (args["zuschnittDrehungen"] as? NSNumber)?.intValue,
+                [l, o, b, h].allSatisfy({ $0.isFinite }),
+                l >= 0, o >= 0, b > 0, h > 0,
+                l + b <= 1.0000001, o + h <= 1.0000001,
+                (0...3).contains(d)
+            else { return nil }
+            return Zuschnitt(links: l, oben: o, breite: b, hoehe: h, drehungen: d)
+        }
+
+        /// Die lange Kante, auf die das unbeschnittene Bild zu rechnen ist,
+        /// damit der Ausschnitt [maxKante] Punkte lang wird – höchstens die
+        /// des Originals. Dieselbe Rechnung wie kanteVorZuschnitt in
+        /// bildzuschnitt.dart.
+        func kanteVorZuschnitt(_ groesse: CGSize, maxKante: Int) -> Int {
+            let lang = Double(max(groesse.width, groesse.height))
+            guard lang > 0 else { return maxKante }
+            let ausschnitt = max(breite * Double(groesse.width), hoehe * Double(groesse.height))
+            if ausschnitt <= Double(maxKante) { return Int(lang.rounded()) }
+            return max(1, Int((lang * Double(maxKante) / ausschnitt).rounded()))
+        }
+    }
+
+    /// Schneidet [bild] zu und dreht es – Punkt für Punkt wie schneideBild
+    /// in bildzuschnitt.dart: dieselbe Rundung des Ausschnitts, dieselben
+    /// Vierteldrehungen im Uhrzeigersinn. Core Image rechnet danach nur
+    /// noch den Ausschnitt; Klarheit, Vignette und Masken davor sehen das
+    /// ganze Bild, wie bisher.
+    ///
+    /// Core Image zählt y von unten, deshalb steht der Ausschnitt hier
+    /// gespiegelt, und die Drehungen sind ganzzahlige Matrizen: Ein
+    /// Rundungsrest aus `rotationAngle` machte das Bild einen Punkt
+    /// breiter.
+    private static func schneide(_ bild: CIImage, _ z: Zuschnitt) -> CIImage {
+        let e = bild.extent
+        let breite = Int(e.width.rounded()), hoehe = Int(e.height.rounded())
+        guard breite > 0, hoehe > 0, e.minX.isFinite, e.minY.isFinite else { return bild }
+        let x = min(max(Int((z.links * Double(breite)).rounded()), 0), breite - 1)
+        let y = min(max(Int((z.oben * Double(hoehe)).rounded()), 0), hoehe - 1)
+        let b = min(max(Int((z.breite * Double(breite)).rounded()), 1), breite - x)
+        let h = min(max(Int((z.hoehe * Double(hoehe)).rounded()), 1), hoehe - y)
+        let rahmen = CGRect(
+            x: e.minX.rounded() + CGFloat(x),
+            y: e.minY.rounded() + CGFloat(hoehe - y - h),
+            width: CGFloat(b), height: CGFloat(h)
+        )
+        let ausschnitt = bild.cropped(to: rahmen)
+            .transformed(by: CGAffineTransform(translationX: -rahmen.minX, y: -rahmen.minY))
+        let bb = CGFloat(b), hh = CGFloat(h)
+        let drehung: CGAffineTransform
+        switch z.drehungen {
+        case 1: drehung = CGAffineTransform(a: 0, b: -1, c: 1, d: 0, tx: 0, ty: bb)
+        case 2: drehung = CGAffineTransform(a: -1, b: 0, c: 0, d: -1, tx: bb, ty: hh)
+        case 3: drehung = CGAffineTransform(a: 0, b: 1, c: -1, d: 0, tx: hh, ty: 0)
+        default: return ausschnitt
+        }
+        return ausschnitt.transformed(by: drehung)
+    }
+
     /// Rendert eine Bilddatei (RAW oder normales Format) mit den
     /// angegebenen, nicht-destruktiven Anpassungen. Für RAW-Dateien über
     /// CIRAWFilter-Eigenschaften (arbeitet auf den Rohdaten vor dem
@@ -870,7 +952,7 @@ class ImageConverterChannel: NSObject {
 
     private static func developImage(
         path: String, maxDimension: Int, quality: Double, adjustments: DevelopAdjustments,
-        maskLayers: [MaskLayer] = []
+        maskLayers: [MaskLayer] = [], zuschnitt: Zuschnitt? = nil
     ) -> Data? {
         let url = URL(fileURLWithPath: path)
         let ext = (path as NSString).pathExtension.lowercased()
@@ -901,9 +983,16 @@ class ImageConverterChannel: NSObject {
             if filter.isLensCorrectionSupported {
                 filter.isLensCorrectionEnabled = adjustments.lensCorrectionEnabled
             }
-            let longSide = max(filter.nativeSize.width, filter.nativeSize.height)
+            // Mit Zuschnitt zählt die lange Kante des Ausschnitts (#656), und
+            // der steht im gedrehten Bild: nativeSize kennt die Ausrichtung
+            // der Kamera nicht, die Ausgabe bei scaleFactor 1 schon.
+            let groesse = zuschnitt == nil
+                ? filter.nativeSize
+                : (filter.outputImage?.extent.size ?? filter.nativeSize)
+            let longSide = max(groesse.width, groesse.height)
             if longSide > 0 {
-                filter.scaleFactor = min(1, Float(maxDimension) / Float(longSide))
+                let kante = zuschnitt?.kanteVorZuschnitt(groesse, maxKante: maxDimension) ?? maxDimension
+                filter.scaleFactor = min(1, Float(kante) / Float(longSide))
             }
             // CIRAWFilter kennt weder Kurve noch Farbmischer – beide laufen
             // deshalb als Nachkette auf seiner Ausgabe. Dieselbe Funktion
@@ -926,11 +1015,16 @@ class ImageConverterChannel: NSObject {
         } else {
             guard let source = CIImage(contentsOf: url, options: [.applyOrientationProperty: true])
             else { return nil }
-            output = applyNonRawAdjustments(downscale(source, maxDimension: maxDimension), adjustments)
+            let kante = zuschnitt?.kanteVorZuschnitt(source.extent.size, maxKante: maxDimension) ?? maxDimension
+            output = applyNonRawAdjustments(downscale(source, maxDimension: kante), adjustments)
         }
 
         guard var renderedImage = output else { return nil }
         renderedImage = compositeMaskLayers(renderedImage, maskLayers)
+        // Erst nach den Masken: Sie liegen über dem ganzen Original.
+        if let zuschnitt = zuschnitt {
+            renderedImage = schneide(renderedImage, zuschnitt)
+        }
 
         guard let colorSpace = ausgabefarbraum,
             let cgImage = sharedCIContext.createCGImage(

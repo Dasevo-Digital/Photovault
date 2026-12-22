@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:image/image.dart' as img;
@@ -104,6 +105,16 @@ class Bildzuschnitt {
   }
 }
 
+/// Schneidet ein schon gerechnetes JPEG zu – nur noch für kleine Bilder
+/// wie das Vorher-Bild der Vorschau.
+///
+/// **Die Renderwege schneiden selbst** (#656), Core Image vor
+/// `createCGImage`, der Shader-Weg vor `toByteData`. Bis 3.87 lief jede
+/// Entwicklung erst ungeschnitten in der Zielgrösse durch den Renderer und
+/// dann noch einmal durch diese Funktion: Ein halber Ausschnitt kam bei
+/// 4096 Punkten Zielkante mit 2048 heraus, zweimal als JPEG kodiert, und
+/// über 40 MP – beim Entrauschen in voller Grösse – scheiterte es an der
+/// Grenze unten.
 Future<Uint8List> schneideEntwicklung(
   Uint8List jpeg,
   Bildzuschnitt zuschnitt,
@@ -125,8 +136,10 @@ Uint8List _schneide((Uint8List, Bildzuschnitt) werte) {
 }
 
 /// Der Ausschnitt in Bildpunkten – auf einen Punkt genau so gerundet, wie
-/// [schneideBild] schneidet.
-({int x, int y, int breite, int hoehe}) _ausschnitt(
+/// [schneideBild] schneidet. Öffentlich für die Renderwege, die selbst
+/// schneiden (der Shader-Weg in zierbild); Core Image rundet in
+/// ImageConverter.swift (`schneide`) genauso.
+({int x, int y, int breite, int hoehe}) ausschnittInPunkten(
   Bildzuschnitt z,
   int breite,
   int hoehe,
@@ -150,17 +163,53 @@ Uint8List _schneide((Uint8List, Bildzuschnitt) werte) {
   int hoehe,
 ) {
   if (z.istGanz) return (breite: breite, hoehe: hoehe);
-  final a = _ausschnitt(z, breite, hoehe);
+  final a = ausschnittInPunkten(z, breite, hoehe);
   return z.drehungen.isOdd
       ? (breite: a.hoehe, hoehe: a.breite)
       : (breite: a.breite, hoehe: a.hoehe);
 }
 
+/// Die lange Kante, auf die das **unbeschnittene** Bild von [breite] ×
+/// [hoehe] zu rechnen ist, damit der Ausschnitt [z] an seiner langen Kante
+/// [maxKante] Punkte bekommt – höchstens die des Originals (#656).
+///
+/// Die Zielkante eines Renderaufrufs (2048 für die Anzeige, 4096 zum
+/// Speichern, die volle Kante für das Entrauschen) meint das Bild, das
+/// herauskommt. Bezog sie sich auf das ganze Bild, blieb von einem halben
+/// Ausschnitt nur die halbe Kante übrig. Hochgerechnet wird dabei nie: Ein
+/// kleiner Ausschnitt bekommt die Punkte, die das Original hat.
+///
+/// Dieselbe Rechnung steht in ImageConverter.swift (`kanteVorZuschnitt`).
+int kanteVorZuschnitt(Bildzuschnitt z, int breite, int hoehe, int maxKante) {
+  final lang = math.max(breite, hoehe);
+  if (lang <= 0) return maxKante;
+  final ausschnitt = math.max(z.breite * breite, z.hoehe * hoehe);
+  if (ausschnitt <= maxKante) return lang;
+  return math.max(1, (lang * maxKante / ausschnitt).round());
+}
+
+/// Eine Kante, auf die ein Bild **unbekannter** Grösse höchstens zu rechnen
+/// ist, damit [kanteVorZuschnitt] danach noch genug Punkte vorfindet – für
+/// die Formatumwandlung von RAW und HEIC, die vor dem Entwickeln
+/// verkleinert, ohne die Masse des Originals zu kennen.
+///
+/// Der Ausschnitt ist an seiner langen Kante mindestens so lang wie die
+/// lange Kante des Bildes mal dem kleineren der beiden Anteile; durch den
+/// geteilt, ist die Grenze also nie zu knapp. Sie kann zu gross sein, dann
+/// verkleinert das Entwickeln danach genau.
+int quellkanteFuerZuschnitt(Bildzuschnitt z, int maxKante) {
+  if (z.istGanz) return maxKante;
+  final kante = (maxKante / math.min(z.breite, z.hoehe)).ceil();
+  return math.min(kante, 1 << 20);
+}
+
 /// Schneidet [bild] zu und dreht es – die Rechnung hinter jeder
-/// zugeschnittenen Entwicklung, auf jedem Renderweg.
+/// zugeschnittenen Entwicklung. Die Renderwege rechnen sie selbst nach,
+/// Punkt für Punkt gleich (#656): auf der GPU in zierbild
+/// (`schneideAufDerGpu`) und in Core Image (ImageConverter.swift).
 img.Image schneideBild(img.Image bild, Bildzuschnitt z) {
   if (z.istGanz) return bild;
-  final a = _ausschnitt(z, bild.width, bild.height);
+  final a = ausschnittInPunkten(z, bild.width, bild.height);
   var aus = img.copyCrop(
     bild,
     x: a.x,
@@ -186,7 +235,7 @@ img.Image maskeInsOriginal(img.Image maske, Bildzuschnitt z) {
       : img.copyRotate(maske, angle: (4 - z.drehungen) * 90);
   final breite = (gedreht.width / z.breite).round().clamp(1, 1 << 15);
   final hoehe = (gedreht.height / z.hoehe).round().clamp(1, 1 << 15);
-  final a = _ausschnitt(z, breite, hoehe);
+  final a = ausschnittInPunkten(z, breite, hoehe);
   final teil = a.breite == gedreht.width && a.hoehe == gedreht.height
       ? gedreht
       : img.copyResize(

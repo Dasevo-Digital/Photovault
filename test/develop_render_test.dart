@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as p;
+import 'package:kern/services/bildzuschnitt.dart';
 import 'package:kern/services/develop_color.dart';
 import 'package:photo_vault/services/develop_render.dart';
 import 'package:photo_vault/services/native_image_converter.dart';
@@ -718,6 +719,108 @@ void main() {
       expect(await rendere(quelle), isNotNull);
       expect(umwandlungen, isEmpty);
     });
+  });
+
+  // #656: Bis 3.87 rechnete der Shader-Weg das ganze Bild in der
+  // Zielgrösse, und erst das fertige JPEG wurde zugeschnitten. Ein halber
+  // Ausschnitt kam so mit der halben Zielkante heraus, und über 40 MP
+  // scheiterte der Schritt ganz.
+  group('Zuschnitt im Render (#656)', () {
+    /// Ein Verlauf, in dem jeder Punkt seine Lage in der Farbe trägt: Ein
+    /// um einen Punkt verschobener oder falsch gedrehter Ausschnitt wiche
+    /// sichtbar ab.
+    File legeVerlauf(String name, int breite, int hoehe) {
+      final bild = img.Image(width: breite, height: hoehe);
+      for (var y = 0; y < hoehe; y++) {
+        for (var x = 0; x < breite; x++) {
+          bild.setPixelRgb(
+            x,
+            y,
+            20 + x * 200 ~/ breite,
+            20 + y * 200 ~/ hoehe,
+            (x * 7 + y * 13) % 200 + 20,
+          );
+        }
+      }
+      return File(p.join(temp.path, name))
+        ..writeAsBytesSync(img.encodePng(bild));
+    }
+
+    final halb = Bildzuschnitt(links: .25, oben: .25, breite: .5, hoehe: .5);
+
+    test('die Zielkante gilt dem Ausschnitt, nicht dem ganzen Bild', () async {
+      final raus = await DevelopRender.rendere(
+        legeVerlauf('quer.png', 400, 300),
+        adjustments: DevelopAdjustments(zuschnitt: halb),
+        maxDimension: 200,
+      );
+      final bild = img.decodeJpg(raus!)!;
+      expect(
+        (bild.width, bild.height),
+        (200, 150),
+        reason: 'bis 3.87 kam der halbe Ausschnitt mit 100 × 75 heraus',
+      );
+    });
+
+    test(
+      'ein Ausschnitt wird nicht über das Original hinaus gerechnet',
+      () async {
+        final raus = await DevelopRender.rendere(
+          legeVerlauf('quer.png', 400, 300),
+          adjustments: DevelopAdjustments(zuschnitt: halb),
+          maxDimension: 1000,
+        );
+        final bild = img.decodeJpg(raus!)!;
+        expect((bild.width, bild.height), (200, 150));
+      },
+    );
+
+    for (final d in [0, 1, 2, 3]) {
+      test(
+        'schneidet und dreht um ${d * 90}° Punkt für Punkt wie schneideBild',
+        () async {
+          // Weder mittig noch quadratisch: Vertauschte Achsen oder eine
+          // Drehung in die falsche Richtung fielen sonst nicht auf.
+          final z = Bildzuschnitt(
+            links: .1,
+            oben: .2,
+            breite: .6,
+            hoehe: .7,
+            drehungen: d,
+          );
+          final quelle = legeVerlauf('verlauf.png', 90, 60);
+          final ganz = await DevelopRender.rendere(
+            quelle,
+            adjustments: const DevelopAdjustments(),
+            quality: 100,
+          );
+          final soll = schneideBild(img.decodeJpg(ganz!)!, z);
+          final raus = await DevelopRender.rendere(
+            quelle,
+            adjustments: DevelopAdjustments(zuschnitt: z),
+            quality: 100,
+          );
+          final ist = img.decodeJpg(raus!)!;
+          expect((ist.width, ist.height), (soll.width, soll.height));
+          var summe = 0.0;
+          var groesste = 0.0;
+          for (var y = 0; y < ist.height; y++) {
+            for (var x = 0; x < ist.width; x++) {
+              final a = ist.getPixel(x, y), b = soll.getPixel(x, y);
+              for (final dif in [a.r - b.r, a.g - b.g, a.b - b.b]) {
+                summe += dif.abs();
+                groesste = math.max(groesste, dif.abs().toDouble());
+              }
+            }
+          }
+          final mittel = summe / (ist.width * ist.height * 3);
+          // Nur das JPEG darf abweichen; ein Punkt Versatz brächte im
+          // Mittel um 3.
+          expect(mittel, lessThan(1.0), reason: 'mittlere Abweichung');
+          expect(groesste, lessThan(8), reason: 'grösste Abweichung');
+        },
+      );
+    }
   });
 
   test('setzt jeden angebotenen Desktop-Regler um', () {
