@@ -8321,7 +8321,7 @@ async function zeigeWeg(art) {
       case 'statistik': await zeigeStatistik(); break;
       case 'rueckblick': await ladeSkript('rueckblick.js'); await zeigeRueckblick(); break;
       case 'jahresrueckblick': await ladeSkript('rueckblick.js'); await zeigeJahresrueckblick(teile[1]); break;
-      case 'kalender': await ladeSkript('rueckblick.js'); await zeigeKalender(teile[1], teile[2]); break;
+      case 'kalender': await ladeSkript('rueckblick.js'); await zeigeKalender(teile[1], teile[2], teile[3]); break;
       case 'einstellungen': await zeigeEinstellungen(); break;
       case 'stammbaum': await ladeSkript('lebensbaum.js'); await ladeSkript('stammbaum.js'); await zeigeStammbaum(teile[1]); break;
       case 'lebensbaum': await ladeSkript('lebensbaum.js'); await zeigeLebensbaum(teile[1]); break;

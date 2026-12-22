@@ -752,6 +752,20 @@ main#inhalt #jahresende h2 { margin: 0 36px 2px 0; font-size: 1.35em; }
 .rb-jahrkopf h3 { margin: 0; flex: 1; text-align: center; font-size: 1.3em; }
 .rb-jahrkopf .rb-knopf { text-decoration: none; min-width: 40px; font-size: 1.2em; }
 .rb-jahrkopf .rb-knopf.aus { pointer-events: none; opacity: .35; }
+/* Höhepunkte des Jahres (#686) */
+.rb-hoehepunkte { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.rb-hoehepunkt { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 12px 14px; background: var(--karte); border: 1px solid var(--rand); border-radius: 12px; color: var(--text); text-decoration: none; }
+a.rb-hoehepunkt:hover { border-color: var(--akzent); }
+a.rb-hoehepunkt:focus-visible { outline: 2px solid var(--akzent); outline-offset: 2px; }
+.rb-hp-zeichen { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 50%; color: #b0307b; background: color-mix(in srgb, #d6409f 14%, transparent); }
+.rb-hp-bild { flex: none; width: 44px; height: 44px; border-radius: 50%; object-fit: cover; background: var(--rand); }
+.rb-hp-text { min-width: 0; }
+.rb-hp-art { color: var(--leise); font-size: .8em; }
+.rb-hp-wert { font-size: 1.15em; font-weight: 650; overflow-wrap: anywhere; }
+.rb-hp-mehr { color: var(--leise); font-size: .85em; }
+@media (prefers-color-scheme: dark) {
+  .rb-hp-zeichen { color: #f38fc8; background: color-mix(in srgb, #d6409f 24%, transparent); }
+}
 /* Intelligente Alben (#187) */
 .karten-abschnitt { grid-column: 1 / -1; margin: 12px 0 0; }
 .albumkarte.intelligent .albumbild { display: flex; align-items: center; justify-content: center; color: #fff; background: linear-gradient(135deg, var(--akzent), #6e56cf); }

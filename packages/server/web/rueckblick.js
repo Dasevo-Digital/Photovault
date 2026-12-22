@@ -11,6 +11,9 @@
 
 const datumLang = new Intl.DateTimeFormat(GEBIET, { day: 'numeric', month: 'long', year: 'numeric' });
 const monatLang = new Intl.DateTimeFormat(GEBIET, { month: 'long' });
+const tagMonat = new Intl.DateTimeFormat(GEBIET, { day: 'numeric', month: 'long' });
+// JJJJ-MM-TT als Tag dieses Kalenders – nicht als Mitternacht in UTC.
+const alsTag = (text) => { const [j, m, tg] = text.split('-').map(Number); return new Date(j, m - 1, tg); };
 
 const vorJahren = (n) => (n === 1 ? t('vor einem Jahr') : t('vor {n} Jahren', { n }));
 
@@ -214,6 +217,12 @@ async function zeigeJahresrueckblick(jahrText) {
   balken(monate, d.jeMonat.map((n, i) => [i + 1, n]), (m) => monatsname.format(new Date(2000, m - 1, 1)));
   teile.push(monate);
   if (d.laender.length) teile.push(el('p', 'leise', d.laender.join(' · ')));
+  const hoehepunkte = d.hoehepunkte ? rbHoehepunkte(jahr, d) : [];
+  if (hoehepunkte.length) {
+    const box = el('div', 'rb-hoehepunkte');
+    box.append(...hoehepunkte);
+    teile.push(rbAbschnitt(t('Höhepunkte'), box));
+  }
   if (d.auswahl.length) {
     const raster = el('div', 'rb-auswahl');
     d.auswahl.forEach((a, i) => {
@@ -246,11 +255,128 @@ async function zeigeJahresrueckblick(jahrText) {
   ziel.replaceChildren(...teile);
 }
 
-async function zeigeKalender(jahr, monat) {
+// --- Höhepunkte des Jahres (#686) ---------------------------------------------
+//
+// Was das Jahr besonders machte, wie am Rechner und auf dem Telefon: der
+// Tag mit den meisten Aufnahmen, wo es zum ersten Mal hinging, wer am
+// häufigsten im Bild ist, die längste Reise und der Vergleich zum Vorjahr.
+// Gerechnet hat der Kern (jahresrueckblick.dart); was dort nicht belegt
+// ist, steht als null da und bekommt keine Karte.
+
+// Eine Karte: oben klein, was sie zeigt, darunter gross der Wert und
+// leise, was dazugehört. Mit ziel ein Verweis.
+function rbHoehepunkt({ art, wert, mehr, ziel, zeichen, bild }) {
+  const k = el(ziel ? 'a' : 'div', 'rb-hoehepunkt');
+  if (ziel) k.href = ziel;
+  if (bild) {
+    const img = el('img', 'rb-hp-bild');
+    img.alt = '';
+    img.loading = 'lazy';
+    img.src = bild;
+    k.append(img);
+  } else {
+    const z = el('span', 'rb-hp-zeichen');
+    z.append(symbol(zeichen));
+    k.append(z);
+  }
+  const text = el('div', 'rb-hp-text');
+  text.append(el('div', 'rb-hp-art', art), el('div', 'rb-hp-wert', wert));
+  if (mehr) text.append(el('div', 'rb-hp-mehr', mehr));
+  k.append(text);
+  return k;
+}
+
+// „Japan, Kanada und 2 weitere“
+function rbNamen(namen, hoechstens = 3) {
+  const vorn = namen.slice(0, hoechstens).join(', ');
+  return namen.length > hoechstens ? t('{namen} und {n} weitere', { namen: vorn, n: namen.length - hoechstens }) : vorn;
+}
+
+function rbHoehepunkte(jahr, d) {
+  const h = d.hoehepunkte;
+  const karten = [];
+  if (h.staerksterTag) {
+    const s = h.staerksterTag;
+    const tag = alsTag(s.tag);
+    karten.push(rbHoehepunkt({
+      art: t('Tag mit den meisten Aufnahmen'),
+      wert: tagMonat.format(tag),
+      mehr: jahreszahlenText({ fotos: s.fotos, videos: s.videos }),
+      ziel: `#/kalender/${tag.getFullYear()}/${tag.getMonth() + 1}/${tag.getDate()}`,
+      zeichen: 'kalender',
+    }));
+  }
+  if (h.zumErstenMal) {
+    const e = h.zumErstenMal;
+    const neueLaender = new Set(e.laender.map((l) => l.land));
+    // Orte in einem neuen Land stehen schon mit dem Land da.
+    const orte = e.orte.filter((o) => !o.land || !neueLaender.has(o.land));
+    const erste = e.laender.length ? e.laender : orte;
+    if (erste.length) {
+      const mehr = [];
+      if (erste.length === 1) mehr.push(t('am {tag}', { tag: tagMonat.format(alsTag(erste[0].tag)) }));
+      if (e.laender.length && orte.length) mehr.push(t('Neue Orte: {orte}', { orte: rbNamen(orte.map((o) => o.ort)) }));
+      karten.push(rbHoehepunkt({
+        art: t('Zum ersten Mal in'),
+        wert: rbNamen(e.laender.length ? e.laender.map((l) => l.land) : orte.map((o) => o.ort)),
+        mehr: mehr.join(' · '),
+        zeichen: 'orte',
+      }));
+    }
+  }
+  if (h.person) {
+    const p = h.person;
+    karten.push(rbHoehepunkt({
+      art: t('Am häufigsten im Bild'),
+      wert: p.name || t('Ohne Namen'),
+      mehr: anzahlText(p.anzahl),
+      ziel: `#/personen/${encodeURIComponent(p.id)}`,
+      zeichen: 'personen',
+      bild: p.bild ? dateiUrl(p.bild) : null,
+    }));
+  }
+  if (h.reise) {
+    const r = h.reise;
+    const von = new Date(r.von), bis = new Date(r.bis);
+    let zeitraum;
+    try { zeitraum = tagMonat.formatRange(von, bis); } catch (_) { zeitraum = `${tagMonat.format(von)} – ${tagMonat.format(bis)}`; }
+    karten.push(rbHoehepunkt({
+      art: t('Längste Reise'),
+      wert: r.name,
+      mehr: `${r.tage === 1 ? t('1 Tag') : t('{n} Tage', { n: r.tage })} · ${zeitraum}`,
+      ziel: `#/reisen/${encodeURIComponent(r.id)}`,
+      zeichen: 'reisen',
+    }));
+  }
+  if (h.vorjahr) {
+    const v = h.vorjahr;
+    const jetzt = d.fotos + d.videos, vorher = v.fotos + v.videos;
+    const p = vorher > 0 ? Math.round(((jetzt - vorher) / vorher) * 100) : 0;
+    karten.push(rbHoehepunkt({
+      art: t('Im Vergleich zu {jahr}', { jahr: v.jahr }),
+      wert: p > 0 ? t('{p} % mehr Aufnahmen', { p: zahl.format(p) }) : p < 0 ? t('{p} % weniger Aufnahmen', { p: zahl.format(-p) }) : t('Etwa gleich viele Aufnahmen'),
+      mehr: `${v.jahr}: ${jahreszahlenText({ fotos: v.fotos, videos: v.videos, tage: v.tage })}`,
+      ziel: `#/jahresrueckblick/${v.jahr}`,
+      zeichen: 'statistik',
+    }));
+  }
+  return karten;
+}
+
+async function zeigeKalender(jahr, monat, tag) {
   markiereNav('kalender');
   if (jahr && monat) {
     const d = await api(`/api/v1/kalender/${encodeURIComponent(jahr)}/${encodeURIComponent(monat)}`);
     zeigeBereich(['raster']);
+    const t0 = Number(tag);
+    if (Number.isInteger(t0) && t0 >= 1 && t0 <= 31) {
+      // Ein Tag (#686, „Tag mit den meisten Aufnahmen“): was sicher an
+      // diesem Tag aufgenommen ist – ohne Datierung nur auf Monat oder Jahr.
+      const schluessel = `${d.jahr}-${String(d.monat).padStart(2, '0')}-${String(t0).padStart(2, '0')}`;
+      const aufnahmen = d.aufnahmen.filter((a) => a.aufgenommen.slice(0, 10) === schluessel && (!a.datierung || a.datierung.genauigkeit === 'tag'));
+      zeigeListe({ aufnahmen }, datumLang.format(new Date(d.jahr, d.monat - 1, t0)));
+      return;
+    }
     zeigeListe({ aufnahmen: d.aufnahmen }, `${monatLang.format(new Date(d.jahr, d.monat - 1, 1))} ${d.jahr}`);
     return;
   }

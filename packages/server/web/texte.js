@@ -1334,6 +1334,18 @@ const EN = {
   '1 Land': '1 country',
   '{n} Länder': '{n} countries',
   '1 Ort': '1 place',
+  'Höhepunkte': 'Highlights',
+  'Tag mit den meisten Aufnahmen': 'Busiest day',
+  'Zum ersten Mal in': 'First time in',
+  'am {tag}': 'on {tag}',
+  'Neue Orte: {orte}': 'New places: {orte}',
+  '{namen} und {n} weitere': '{namen} and {n} more',
+  'Am häufigsten im Bild': 'In the most photos',
+  'Längste Reise': 'Longest trip',
+  'Im Vergleich zu {jahr}': 'Compared with {jahr}',
+  '{p} % mehr Aufnahmen': '{p}% more items',
+  '{p} % weniger Aufnahmen': '{p}% fewer items',
+  'Etwa gleich viele Aufnahmen': 'About as many items',
 };
 
 function t(deutsch, werte) {

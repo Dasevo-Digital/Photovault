@@ -159,4 +159,68 @@ void main() {
       allesUebersetzt(deutsch);
     });
   });
+
+  group('Höhepunkte (#686)', () {
+    test('je belegter Höhepunkt eine Karte, mit Weg wo es einen gibt', () {
+      final h = funktion(rueckblick, 'rbHoehepunkte');
+      for (final feld in [
+        'staerksterTag',
+        'zumErstenMal',
+        'person',
+        'reise',
+        'vorjahr',
+      ]) {
+        expect(h, contains('if (h.$feld) {'), reason: feld);
+      }
+      expect(
+        h,
+        contains(
+          r'ziel: `#/kalender/${tag.getFullYear()}/${tag.getMonth() + 1}/'
+          r'${tag.getDate()}`',
+        ),
+      );
+      expect(h, contains(r'ziel: `#/personen/${encodeURIComponent(p.id)}`'));
+      expect(h, contains(r'ziel: `#/reisen/${encodeURIComponent(r.id)}`'));
+      expect(h, contains(r'ziel: `#/jahresrueckblick/${v.jahr}`'));
+      // Orte in einem neuen Land stehen schon mit dem Land da.
+      expect(
+        h,
+        contains('e.orte.filter((o) => !o.land || !neueLaender.has(o.land))'),
+      );
+      expect(
+        funktion(rueckblick, 'zeigeJahresrueckblick'),
+        contains('d.hoehepunkte ? rbHoehepunkte(jahr, d) : []'),
+      );
+    });
+
+    test('der stärkste Tag hat einen eigenen Weg im Kalender', () {
+      expect(
+        app,
+        contains(
+          "case 'kalender': await ladeSkript('rueckblick.js'); "
+          'await zeigeKalender(teile[1], teile[2], teile[3]); break;',
+        ),
+      );
+      final kalender = funktion(rueckblick, 'zeigeKalender');
+      expect(
+        kalender,
+        startsWith('async function zeigeKalender(jahr, monat, tag)'),
+      );
+      // Nur, was sicher an diesem Tag aufgenommen ist – wie im Kern.
+      expect(
+        kalender,
+        contains("(!a.datierung || a.datierung.genauigkeit === 'tag')"),
+      );
+    });
+
+    test('die Texte gibt es auf Englisch', () {
+      final deutsch = {
+        ...texteIn(funktion(rueckblick, 'rbHoehepunkte')),
+        ...texteIn(funktion(rueckblick, 'rbNamen')),
+        ...texteIn(funktion(rueckblick, 'zeigeJahresrueckblick')),
+      };
+      expect(deutsch, contains('Tag mit den meisten Aufnahmen'));
+      allesUebersetzt(deutsch);
+    });
+  });
 }
