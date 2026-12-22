@@ -2,11 +2,14 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:path/path.dart' as p;
 import 'package:share_plus/share_plus.dart';
 import 'package:video_player/video_player.dart';
 
 import '../fernseher.dart';
 import '../l10n/app_localizations.dart';
+import 'als_jpeg.dart'
+    show neuerTeilordner, neuerTemporaerordner, raeumeTemporaereOrdnerAuf;
 
 /// Wie ein erstelltes Video an andere Apps geht – das Teilen-Blatt des
 /// Systems, in Tests eine Attrappe. [ursprung] ist der Knopf, an dem das
@@ -22,6 +25,32 @@ Future<void> _teileUeberDasSystem(File datei, Rect? ursprung) =>
       ),
     );
 
+/// Woran die Ordner der erstellten Videos zu erkennen sind.
+const _videoOrdner = 'pv_video_';
+
+/// Wohin ein Video geht, das das Telefon erstellt – Flug, Diashow (#623):
+/// [dateiname] in einem neuen Ordner unter dem Ordner für Temporäres, wie
+/// die Kopien zum Teilen ([neuerTeilordner]).
+///
+/// **Warum nicht `getTemporaryDirectory()`.** Das ist unter iOS
+/// `Library/Caches`, nicht `tmp/`, und den leert iOS nur, wenn der Platz
+/// knapp wird. Bis 1.4.0 lagen die Videos dort – grob 90 MB je Flugminute,
+/// je Reise eine eigene Datei –, wurden von keinem Aufräumen der App
+/// erfasst und blieben auch nach dem Abmelden mit Fotos und Route des
+/// vorigen Kontos liegen (#640). [raeumeErstellteVideosAuf] räumt sie weg.
+Future<File> zielFuerErstelltesVideo(String dateiname) async {
+  final ordner = await neuerTemporaerordner(_videoOrdner);
+  return File(p.join(ordner.path, dateiname));
+}
+
+/// Löscht die erstellten Videos früherer Läufe ([zielFuerErstelltesVideo])
+/// und gibt zurück, wie viele Bytes sie belegten – beim Start, beim
+/// Abmelden und mit „Zwischenspeicher leeren“. Gleich nach dem Ansehen
+/// geht es nicht: Die App, an die das Video geteilt wurde, liest es
+/// womöglich erst später.
+Future<int> raeumeErstellteVideosAuf() =>
+    raeumeTemporaereOrdnerAuf(_videoOrdner);
+
 /// Ein Video, das das Telefon eben selbst erstellt hat – der Flug über
 /// eine Reise oder Aktivität, die Diashow als Video –, zum Ansehen (#623).
 ///
@@ -31,8 +60,9 @@ Future<void> _teileUeberDasSystem(File datei, Rect? ursprung) =>
 /// Datei lag nur noch im Zwischenspeicher.
 ///
 /// Weitergeben geht von hier aus: Teilen oben rechts – in die Fotos, in
-/// eine Nachricht, wohin auch immer. Die Datei bleibt im Zwischenspeicher,
-/// den iOS selbst aufräumt.
+/// eine Nachricht, wohin auch immer. Die Datei liegt in einem eigenen
+/// Ordner ([zielFuerErstelltesVideo]), den die App beim nächsten Start,
+/// beim Abmelden und mit „Zwischenspeicher leeren“ wegräumt (#640).
 Future<void> zeigeErstelltesVideo(
   NavigatorState navigator, {
   required File datei,

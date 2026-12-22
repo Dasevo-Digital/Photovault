@@ -8,7 +8,6 @@ import 'package:gelaende/flugvideo.dart' show Videoausgang;
 import 'package:kern/db/database.dart';
 import 'package:kern/db/rasterzeile.dart';
 import 'package:kern/services/asset_display_path.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:zierbild/zierschrift.dart';
 
@@ -253,7 +252,8 @@ class _DiashowState extends State<Diashow> {
         schrift: zierschrift,
       );
       final name = angaben.titel.replaceAll(RegExp(r'[\\/:*?"<>|]+'), '-');
-      ziel = File('${(await getTemporaryDirectory()).path}/$name.mp4');
+      // In einen eigenen Ordner, den die App wieder wegräumt (#640).
+      ziel = await zielFuerErstelltesVideo('$name.mp4');
       try {
         ergebnis = abgebrochen
             ? (ausgang: Videoausgang.abgebrochen, meldung: null)

@@ -10,7 +10,6 @@ import 'package:intl/intl.dart';
 import 'package:kern/abgleich/kachelumleitung.dart' show serverKachelpfad;
 import 'package:kern/db/database.dart';
 import 'package:kern/services/wanderobjekte.dart';
-import 'package:path_provider/path_provider.dart';
 
 import '../bilder.dart';
 import '../l10n/app_localizations.dart';
@@ -77,8 +76,9 @@ Future<void> oeffneLandschaft(
     ],
     videoschreiber: Platform.isIOS ? const HandyVideoschreiber() : null,
     videoWeiter: AppTexte.of(context).gelaendeVideoErstellen,
-    videoZiel: (_, dateiname) async =>
-        File('${(await getTemporaryDirectory()).path}/$dateiname'),
+    // Nicht nach `getTemporaryDirectory()`: Das ist unter iOS
+    // `Library/Caches`, und dort blieben die Videos liegen (#640).
+    videoZiel: (_, dateiname) => zielFuerErstelltesVideo(dateiname),
     // Fertig heisst am Handy: erst ansehen, von dort weitergeben – in die
     // Fotos sichern, in eine Nachricht (#623). Bis 1.3.1 ging gleich das
     // Teilen-Blatt auf, und ansehen liess sich der Flug nur in der

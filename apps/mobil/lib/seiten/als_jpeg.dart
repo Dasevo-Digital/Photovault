@@ -88,25 +88,47 @@ Directory? teilordnerWurzel;
 /// Ein neuer Ordner für Kopien zum Teilen – JPEGs und Fotos ohne Ort aus
 /// einer Privatzone (#542). [raeumeJpegKopienAuf] räumt ihn beim nächsten
 /// Start oder Abmelden weg.
-Future<Directory> neuerTeilordner() =>
-    (teilordnerWurzel ?? Directory.systemTemp).createTemp(_jpegOrdner);
+Future<Directory> neuerTeilordner() => neuerTemporaerordner(_jpegOrdner);
+
+/// Ein neuer Ordner unter dem Ordner für Temporäres (in Tests unter
+/// [teilordnerWurzel]), dessen Name mit [praefix] beginnt –
+/// [raeumeTemporaereOrdnerAuf] mit demselben Präfix räumt ihn weg.
+Future<Directory> neuerTemporaerordner(String praefix) =>
+    (teilordnerWurzel ?? Directory.systemTemp).createTemp(praefix);
 
 /// Löscht die JPEG-Kopien früherer Teilvorgänge (#437) – beim Start und
 /// beim Abmelden. Gleich nach dem Teilen geht es nicht: Die empfangende
 /// App liest die Dateien womöglich erst später. Liegen blieben so
 /// Hunderte MB, nach dem Abmelden auch Fotos des vorigen Kontos.
 /// [in_] ist für Tests; sonst der Ordner für Temporäres.
-Future<void> raeumeJpegKopienAuf({Directory? in_}) async {
+Future<void> raeumeJpegKopienAuf({Directory? in_}) =>
+    raeumeTemporaereOrdnerAuf(_jpegOrdner, in_: in_);
+
+/// Löscht im Ordner für Temporäres (oder [in_]) alle Ordner, deren Name
+/// mit [praefix] beginnt, und gibt zurück, wie viele Bytes darin lagen.
+/// Einzelne Dateien mit demselben Namen bleiben: Die legt die App nicht
+/// an, sie gehören jemand anderem.
+Future<int> raeumeTemporaereOrdnerAuf(String praefix, {Directory? in_}) async {
   final wurzel = in_ ?? teilordnerWurzel ?? Directory.systemTemp;
+  var frei = 0;
   try {
     await for (final e in wurzel.list(followLinks: false)) {
-      if (e is Directory && p.basename(e.path).startsWith(_jpegOrdner)) {
-        await e.delete(recursive: true);
+      if (e is! Directory || !p.basename(e.path).startsWith(praefix)) {
+        continue;
       }
+      try {
+        await for (final d in e.list(recursive: true, followLinks: false)) {
+          if (d is File) frei += await d.length();
+        }
+      } on FileSystemException {
+        // Gezählt wird, was sich zählen liess; gelöscht wird trotzdem.
+      }
+      await e.delete(recursive: true);
     }
   } on FileSystemException {
     // Beim nächsten Mal.
   }
+  return frei;
 }
 
 /// Holt die Fotos [aufnahmen] als JPEG vom Server – gewandelt wird dort,

@@ -34,6 +34,7 @@ import 'kachelnetz.dart';
 import 'offline_alben.dart';
 import 'partnerfotos.dart';
 import 'seiten/als_jpeg.dart' show raeumeJpegKopienAuf;
+import 'seiten/erstelltes_video.dart' show raeumeErstellteVideosAuf;
 import 'seiten/strecke.dart' show verwirfStrecke;
 import 'sicherung/dienst.dart';
 import 'sicherung/gedaechtnis.dart';
@@ -165,6 +166,7 @@ class Sitzung extends ChangeNotifier {
   /// Öffnet die Kopie, wenn es eine gibt; sonst geht es zur Anmeldung.
   Future<void> starte() async {
     unawaited(raeumeJpegKopienAuf());
+    unawaited(raeumeErstellteVideosAuf());
     final ordner = await _ordner();
     if (await ordner.exists()) unawaited(Gemeinsam.ohneBackup(ordner.path));
     final v = await Verbindungsdatei.lies(ordner);
@@ -691,8 +693,10 @@ class Sitzung extends ChangeNotifier {
   /// Leert nur den entbehrlichen Cache; ausdrücklich angeheftete Alben
   /// bleiben auch bei diesem manuellen Schritt offline verfügbar.
   Future<int> leereZwischenspeicher() async {
-    // Die Kacheln vom Server (#595) gehören dazu.
-    var frei = 0;
+    // Die Kacheln vom Server (#595) gehören dazu, ebenso erstellte Flug-
+    // und Diashow-Videos (#640): Sonst liessen sich deren Hunderte MB in
+    // der App nicht freigeben.
+    var frei = await raeumeErstellteVideosAuf();
     final kacheln = Kachelvorrat.fuer(paths).ordner;
     try {
       await for (final e in kacheln.list(followLinks: false)) {
@@ -1026,8 +1030,10 @@ class Sitzung extends ChangeNotifier {
     abgleichszustand = null;
     await Gemeinsam.loesche();
     // Kopien zum Teilen und aus der Fotomediathek gehören zum alten Konto
-    // (#437).
+    // (#437), die erstellten Videos mit seinen Fotos und Routen auch
+    // (#640).
     await raeumeJpegKopienAuf();
+    await raeumeErstellteVideosAuf();
     try {
       await PhotoManagerRolle().aufraeumen();
     } on Object {
