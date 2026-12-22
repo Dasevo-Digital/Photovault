@@ -364,8 +364,24 @@ class Sitzung extends ChangeNotifier {
     _uhrZuletzt = DateTime.now();
     if (!_imHintergrund) _starteUhr();
     unawaited(pflegeOfflineUndZwischenspeicher());
-    unawaited(fuelleMiniaturen());
+    _ersteMiniaturen?.cancel();
+    _ersteMiniaturen = Timer(miniaturenNachStart, () {
+      _ersteMiniaturen = null;
+      unawaited(fuelleMiniaturen());
+    });
   }
+
+  /// Wie lange der Vorrat der Miniaturen nach dem Öffnen wartet (#641) –
+  /// für Tests ersetzbar.
+  ///
+  /// **Warum.** Gleich nach dem Öffnen laufen Zeitleiste, Abgleich und die
+  /// Auflistung der Kamerarolle an. Der erste Lauf des Vorrats nach einem
+  /// Start sieht jede Miniatur auf der Platte nach (siehe
+  /// [Vorrat.imIsolatAb]) und holt, was fehlt; er konkurrierte mit allem
+  /// davon um Rechenzeit und Akku, obwohl er nichts zeigt, was das Raster
+  /// nicht ohnehin selbst holt, sobald es im Bild ist.
+  Duration miniaturenNachStart = const Duration(seconds: 30);
+  Timer? _ersteMiniaturen;
 
   /// Ob die App gerade nicht zu sehen ist (siehe [ruheImHintergrund]).
   bool _imHintergrund = false;
@@ -1075,6 +1091,8 @@ class Sitzung extends ChangeNotifier {
     _partnerstand = null;
     _speicherUhr?.cancel();
     _speicherUhr = null;
+    _ersteMiniaturen?.cancel();
+    _ersteMiniaturen = null;
     serverspeicher = null;
     serversicherung = null;
     sicherung?.dispose();

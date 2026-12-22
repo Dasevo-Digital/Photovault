@@ -84,6 +84,65 @@ void main() {
     expect(zaehler.nachgesehen, 6);
   });
 
+  test('nach einem Start sieht der erste Lauf viele Dateien in einem '
+      'eigenen Isolate nach (#641)', () async {
+    // Wie nach jedem Start des Telefons: Der Vorrat weiss noch nichts.
+    final anzahl = Vorrat.imIsolatAb + 200;
+    for (var i = 0; i < anzahl; i++) {
+      await aufnahme('v$i');
+    }
+    // Ein Pfad führt aus der Bibliothek hinaus.
+    await db.insertAsset(
+      AssetsCompanion.insert(
+        id: 'draussen',
+        originalFileName: 'draussen.jpg',
+        relativePath: 'originals/draussen.jpg',
+        checksum: 'draussen',
+        type: 'IMAGE',
+        fileCreatedAt: DateTime(2026),
+        importedAt: DateTime(2026),
+        thumbnailRelativePath: const Value('../draussen.jpg'),
+      ),
+    );
+    final zaehler = _Zaehler();
+    var vorrat = Vorrat(db, beschaffung);
+
+    expect(await IOOverrides.runWithIOOverrides(vorrat.fuelle, zaehler), 0);
+    expect(
+      zaehler.nachgesehen,
+      0,
+      reason: 'bisher je Datei ein abgewartetes exists() hier',
+    );
+    expect(vorrat.gesamt, anzahl + 1);
+    expect(vorrat.vorhanden, anzahl);
+
+    // Danach ist alles gemerkt: nichts mehr nachzusehen.
+    expect(await IOOverrides.runWithIOOverrides(vorrat.fuelle, zaehler), 0);
+    expect(zaehler.nachgesehen, 0);
+
+    // Was dort fehlt, wird geholt.
+    paths.absolute('thumbnails/v7.jpg').deleteSync();
+    final geholt = <String>[];
+    vorrat = Vorrat(
+      db,
+      Dateibeschaffung(
+        paths,
+        Serververbindung(
+          Uri.parse('http://server/'),
+          'probe',
+          client: MockClient((r) async {
+            geholt.add(r.url.path);
+            return http.Response.bytes([1, 2, 3], 200);
+          }),
+        ),
+      ),
+    );
+    expect(await vorrat.fuelle(), 1);
+    expect(geholt, ['/api/v1/dateien/thumbnails/v7.jpg']);
+    expect(vorrat.vorhanden, anzahl);
+    expect(paths.absolute('thumbnails/v7.jpg').existsSync(), isTrue);
+  });
+
   test('gefüllt wird beim Erreichen des Servers und nach Änderungen, '
       'nicht bei jeder Zustandsmeldung', () async {
     final lib = LibraryState()

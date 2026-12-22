@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
+import 'dart:isolate';
 
 import 'package:crypto/crypto.dart';
 
@@ -96,6 +98,19 @@ class Vorrat {
   /// Nach so vielen Dateien fragt der Lauf wieder [darf].
   static const buendel = 25;
 
+  /// Ab so vielen Pfaden, die noch nicht als vorhanden gemerkt sind, sieht
+  /// der Lauf in einem eigenen Isolate auf der Platte nach (#641).
+  ///
+  /// **Warum.** [_vorhanden] lebt nur im Speicher. Nach jedem Start des
+  /// Telefons sah der erste Lauf deshalb jede Miniatur und jeden Ausschnitt
+  /// einzeln nach, eine Datei nach der anderen abgewartet – bei 150.000
+  /// Fotos samt Gesichtern rund 250.000 Abfragen im Isolate der Oberfläche,
+  /// während dort Zeitleiste, Abgleich und Kamerarolle anliefen, und die
+  /// erste fehlende Miniatur kam erst nach dem ganzen Durchlauf. Für
+  /// wenige Pfade – die Läufe danach sehen nur Neues nach – lohnt sich ein
+  /// eigener Isolate nicht; sie bleiben, wie sie waren.
+  static const imIsolatAb = 1000;
+
   Future<int>? _lauf;
   bool _nochmal = false;
 
@@ -129,7 +144,8 @@ class Vorrat {
   }
 
   Future<int> _fuelle() async {
-    final pfade = <String>[
+    // Gleich als Menge, einmal: Bis 3.87 entstand sie zweimal aus der Liste.
+    final pfade = <String>{
       for (final z
           in await db
               .customSelect(
@@ -144,25 +160,16 @@ class Vorrat {
               )
               .get())
         z.read<String>('p'),
-    ];
+    };
     // Was nicht mehr in der Datenbank steht, braucht keiner zu merken.
-    _vorhanden.retainAll(pfade.toSet());
-    _gesamt = pfade.toSet().length;
+    _vorhanden.retainAll(pfade);
+    _gesamt = pfade.length;
     final erlaubt = darf;
     if (erlaubt != null && !await erlaubt()) return 0;
-    final fehlt = <String>[];
-    for (final p in pfade) {
-      if (_vorhanden.contains(p)) continue;
-      try {
-        if (await beschaffung.paths.absolute(p).exists()) {
-          _vorhanden.add(p);
-        } else {
-          fehlt.add(p);
-        }
-      } on ArgumentError {
-        // Ein unbrauchbarer Pfad in der Datenbank – nicht unser Thema.
-      }
-    }
+    final fehlt = await _sieheNach([
+      for (final p in pfade)
+        if (!_vorhanden.contains(p)) p,
+    ]);
     var geholt = 0;
     var i = 0;
     var aus = false;
@@ -186,4 +193,52 @@ class Vorrat {
     await Future.wait([for (var k = 0; k < gleichzeitig; k++) arbeiter()]);
     return geholt;
   }
+
+  /// Sieht nach, welche der [offen]en Pfade schon auf der Platte liegen,
+  /// merkt sie in [_vorhanden] und gibt die übrigen zurück, in derselben
+  /// Reihenfolge. Unbrauchbare Pfade fallen weg.
+  Future<List<String>> _sieheNach(List<String> offen) async {
+    if (offen.length >= imIsolatAb) {
+      final basis = beschaffung.paths.wurzelpfad;
+      final (:da, :fehlt) = await _sieheImIsolatNach(basis, offen);
+      _vorhanden.addAll(da);
+      return fehlt;
+    }
+    final fehlt = <String>[];
+    for (final p in offen) {
+      try {
+        if (await beschaffung.paths.absolute(p).exists()) {
+          _vorhanden.add(p);
+        } else {
+          fehlt.add(p);
+        }
+      } on ArgumentError {
+        // Ein unbrauchbarer Pfad in der Datenbank – nicht unser Thema.
+      }
+    }
+    return fehlt;
+  }
 }
+
+/// [Vorrat._sieheNach] für viele Pfade, in einem eigenen Isolate (#641).
+/// Ausserhalb der Klasse, damit der Isolate nur die Wurzel [basis] und die
+/// Pfade mitbekommt und nicht den Vorrat samt Datenbank und Verbindung.
+Future<({Set<String> da, List<String> fehlt})> _sieheImIsolatNach(
+  String basis,
+  List<String> pfade,
+) => Isolate.run(() {
+  final da = <String>{};
+  final fehlt = <String>[];
+  for (final relativ in pfade) {
+    try {
+      if (File(StoragePaths.pfadUnter(basis, relativ)).existsSync()) {
+        da.add(relativ);
+      } else {
+        fehlt.add(relativ);
+      }
+    } on ArgumentError {
+      // Ein unbrauchbarer Pfad in der Datenbank – nicht unser Thema.
+    }
+  }
+  return (da: da, fehlt: fehlt);
+});

@@ -221,7 +221,17 @@ class StoragePaths {
   /// Pfade oder `..`-Segmente enthalten. Ohne diese Grenze würden insbesondere
   /// [deletePermanently] und die Papierkorb-Automatik außerhalb der Bibliothek
   /// lesen oder löschen.
-  File absolute(String relativePath) {
+  File absolute(String relativePath) =>
+      File(pfadUnter(wurzelpfad, relativePath));
+
+  /// [root] normalisiert und absolut – die Grenze, die [absolute] zieht.
+  String get wurzelpfad => p.normalize(p.absolute(root.path));
+
+  /// Der Pfad, den [absolute] für [relativePath] bildet, unter [basis]
+  /// (einem [wurzelpfad]). Ohne Instanz, damit ein eigener Isolate viele
+  /// Pfade nach denselben Regeln auflösen kann; ihm lässt sich
+  /// [StoragePaths] nicht mitgeben (siehe `Vorrat`, #641).
+  static String pfadUnter(String basis, String relativePath) {
     if (relativePath.isEmpty || p.isAbsolute(relativePath)) {
       throw ArgumentError.value(
         relativePath,
@@ -229,7 +239,6 @@ class StoragePaths {
         'Kein relativer Bibliothekspfad',
       );
     }
-    final basis = p.normalize(p.absolute(root.path));
     final ziel = p.normalize(p.absolute(p.join(basis, relativePath)));
     if (!p.isWithin(basis, ziel)) {
       throw ArgumentError.value(
@@ -238,7 +247,7 @@ class StoragePaths {
         'Path leaves the library root',
       );
     }
-    return File(ziel);
+    return ziel;
   }
 
   /// Holt eine Datei, die hier fehlt – gesetzt nur in einer mit einem
