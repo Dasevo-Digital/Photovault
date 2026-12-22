@@ -26,6 +26,10 @@ mixin _Bedienfelder on _EntwickelnBasis {
     /// Vorher stand hier `liveVorschau: false`, und das hiess: waehrend
     /// des Ziehens passiert **gar nichts**. Der Regler bewegte sich, das
     /// Bild nicht.
+    ///
+    /// Ja allein reicht nicht: Kann der Shader gerade gar nicht zeichnen
+    /// (Zuschnitt, Masken, Farbanzeige), wird ebenfalls nativ gerechnet
+    /// (siehe [_reglerBewegt]).
     bool imShader = true,
 
     /// Eine eigene Spur statt der Füllung bis zum Knopf – beim
@@ -88,14 +92,7 @@ mixin _Bedienfelder on _EntwickelnBasis {
             onChanged: enabled
                 ? (v) {
                     onChanged(v);
-                    // Was der Shader nicht zeigt, wird waehrend des
-                    // Ziehens nativ gerechnet - sonst bewegt sich der
-                    // Regler und das Bild nicht.
-                    if (imShader) {
-                      _scheduleRerender();
-                    } else {
-                      unawaited(_liveNativ());
-                    }
+                    _reglerBewegt(imShader: imShader);
                   }
                 : null,
           ),
@@ -107,6 +104,39 @@ mixin _Bedienfelder on _EntwickelnBasis {
       data: SliderTheme.of(context).copyWith(trackShape: spur),
       child: zeile,
     );
+  }
+
+  /// Rechnet nach einer Bewegung an einem Regler.
+  ///
+  /// Entprellt wird nur, wenn der Shader die Bewegung wirklich zeigt: Der
+  /// Regler muss ihm liegen ([imShader]), **und** er muss überhaupt
+  /// zeichnen können ([_shaderMoeglich]). Bei einem zugeschnittenen oder
+  /// gedrehten Foto, mit Masken oder mit aktiver Farbanzeige kann er das
+  /// nicht, und der Bildschirm zeigt das nativ gerechnete Bild. Dort
+  /// schob der Entpreller seinen Render bei jedem Punkt Reglerweg weiter
+  /// hinaus: Das Bild änderte sich erst nach dem Loslassen, und der
+  /// Regler wirkte kaputt (#655). Dann rechnet [_liveNativ] schon während
+  /// des Ziehens – immer nur ein Lauf zur Zeit.
+  void _reglerBewegt({bool imShader = true}) {
+    if (imShader && _shaderMoeglich) {
+      _scheduleRerender();
+    } else {
+      unawaited(_liveNativ());
+    }
+  }
+
+  /// Kurve und Farbmischer während ihrer Geste: Mit Shader zeichnet der,
+  /// nativ gerechnet wird erst am Ende ([_gesteBeendet]). Ohne Shader
+  /// stünde das Bild bis dahin still – wie bei den Reglern (#655).
+  void _gesteBewegt() {
+    if (!_shaderMoeglich) unawaited(_liveNativ());
+  }
+
+  /// Das Ende einer Geste an Kurve oder Farbmischer. Ohne Shader hat
+  /// [_liveNativ] den letzten Stand schon gerechnet und in den Verlauf
+  /// gelegt; ein weiterer Render zeigte dasselbe Bild noch einmal.
+  void _gesteBeendet() {
+    if (_shaderMoeglich) _scheduleRerender();
   }
 
   /// Wie weit die KI-Restaurierung dieses Fotos ist.
@@ -1221,31 +1251,42 @@ mixin _Bedienfelder on _EntwickelnBasis {
       curve: _toneCurve,
       histogram: _histogram,
       // Wie beim Regler-Ziehen: Während der Geste rechnet der Shader
-      // live, nach dem Loslassen übernimmt der native Render.
-      onChanged: (kurve) => setState(() {
-        _toneCurve = kurve;
-        _dragging = true;
-      }),
-      onChangeEnd: _scheduleRerender,
+      // live, nach dem Loslassen übernimmt der native Render. Kann der
+      // Shader nicht zeichnen, wird schon während der Geste nativ
+      // gerechnet (#655).
+      onChanged: (kurve) {
+        setState(() {
+          _toneCurve = kurve;
+          _dragging = true;
+        });
+        _gesteBewegt();
+      },
+      onChangeEnd: _gesteBeendet,
     ),
     const SizedBox(height: AppSpacing.md),
     const Divider(color: Colors.white24),
     FarbePanel(
       mixer: _colorMixer,
-      onChanged: (mischer) => setState(() {
-        _colorMixer = mischer;
-        _dragging = true;
-      }),
-      onChangeEnd: _scheduleRerender,
+      onChanged: (mischer) {
+        setState(() {
+          _colorMixer = mischer;
+          _dragging = true;
+        });
+        _gesteBewegt();
+      },
+      onChangeEnd: _gesteBeendet,
     ),
     const Divider(color: Colors.white24),
     ColorMixerPanel(
       mixer: _colorMixer,
-      onChanged: (mischer) => setState(() {
-        _colorMixer = mischer;
-        _dragging = true;
-      }),
-      onChangeEnd: _scheduleRerender,
+      onChanged: (mischer) {
+        setState(() {
+          _colorMixer = mischer;
+          _dragging = true;
+        });
+        _gesteBewegt();
+      },
+      onChangeEnd: _gesteBeendet,
     ),
     const Divider(color: Colors.white24),
     SwitchListTile(

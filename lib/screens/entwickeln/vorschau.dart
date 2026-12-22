@@ -2,6 +2,11 @@ part of '../develop_screen.dart';
 
 /// Die Vorschau: Shader und Live-Bild, LUT, Histogramm, Vorher/Nachher.
 mixin _Vorschau on _EntwickelnBasis {
+  /// Ob die Shader-Vorschau überhaupt zeichnen kann: nicht bei aktiver
+  /// Farbanzeige, nicht bei Zuschnitt oder Drehung, nicht mit Masken –
+  /// und erst, wenn Programm und Basis geladen sind. Wo nicht, zeigt der
+  /// Bildschirm immer das nativ gerechnete Bild, auch beim Ziehen (#655).
+  @override
   bool get _shaderMoeglich =>
       !_farbeAktiv &&
       _zuschnitt.istGanz &&
@@ -380,7 +385,8 @@ mixin _Vorschau on _EntwickelnBasis {
   }
 
   /// Rechnet **waehrend** des Ziehens nativ – fuer die Regler, die der
-  /// Shader nicht zeigen kann.
+  /// Shader nicht zeigen kann, und fuer alle, solange er gar nicht
+  /// zeichnen kann (siehe [_shaderMoeglich], #655).
   ///
   /// **Warum das geht.** Ein Render der Vorschau kostet an einer
   /// Aufnahme von 6000×4000 Punkten gemessen 42 ms (Kante 1600; 1200

@@ -448,6 +448,7 @@ abstract class _EntwickelnBasis extends State<DevelopScreen> {
   Future<void> _requestPreview();
   Future<void> _liveNativ();
   void _scheduleRerender();
+  bool get _shaderMoeglich;
   void _selectMask(DevelopMaskData mask);
   void _selectGlobalAdjustments();
   Future<File?> _originalOderMeldung();

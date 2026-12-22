@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as p;
 import 'package:kern/db/database.dart';
+import 'package:kern/services/bildzuschnitt.dart';
 import 'package:photo_vault/l10n/app_localizations.dart';
 import 'package:photo_vault/screens/develop_screen.dart';
 import 'package:kern/services/storage_paths.dart';
@@ -408,6 +409,11 @@ void main() {
       /// moeglich, und zwar genau statt genaehert.
       int rendervorgaenge = 0;
 
+      /// Der Hinweis am Knopf der Beschneidungswarnung, solange der Shader
+      /// zeichnen kann – woran der Test erkennt, dass das Basisbild da ist.
+      const shaderBereit =
+          'Beschneidung anzeigen (Rot = ausgefressen, Blau = abgesoffen)';
+
       setUp(() {
         rendervorgaenge = 0;
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -429,8 +435,9 @@ void main() {
           zeige(tester, bis: () => find.byType(Slider).evaluate().isNotEmpty);
 
       /// Zieht am Regler mit [beschriftung] in mehreren Schritten – so, wie
-      /// ein Finger es tut, und nicht in einem Sprung.
-      Future<void> ziehe(WidgetTester tester, String beschriftung) async {
+      /// ein Finger es tut, und nicht in einem Sprung. Gibt zurück, wie oft
+      /// **vor** dem Loslassen gerechnet wurde.
+      Future<int> ziehe(WidgetTester tester, String beschriftung) async {
         final zeile = find.ancestor(
           of: find.text(beschriftung),
           matching: find.byWidgetPredicate((w) => w is Column),
@@ -440,13 +447,16 @@ void main() {
           matching: find.byType(Slider),
         );
         final mitte = tester.getCenter(regler.first);
+        final vorher = rendervorgaenge;
         final griff = await tester.startGesture(mitte);
         for (var i = 0; i < 6; i++) {
           await griff.moveBy(const Offset(8, 0));
           await takte(tester, 6);
         }
+        final waehrend = rendervorgaenge - vorher;
         await griff.up();
         await takte(tester, 20);
+        return waehrend;
       }
 
       testWidgets('die Vignettierung rechnet schon waehrend des Ziehens', (
@@ -496,8 +506,20 @@ void main() {
 
       testWidgets('die Belichtung bleibt beim Shader', (tester) async {
         // Sie ist im Shader genau (0,1 % Abweichung) - dort waere ein
-        // nativer Render je Bewegung verschenkte Arbeit.
-        await zeigeMitReglern(tester);
+        // nativer Render je Bewegung verschenkte Arbeit. Das gilt aber
+        // nur, wenn der Shader auch zeichnen kann: mit Basisbild, also
+        // mit einem Original, das sich lesen laesst.
+        await tester.runAsync(() async {
+          final datei = paths.absolute('originals/a1.jpg');
+          await datei.parent.create(recursive: true);
+          await datei.writeAsBytes(
+            img.encodeJpg(img.Image(width: 64, height: 48)),
+          );
+        });
+        await zeige(
+          tester,
+          bis: () => find.byTooltip(shaderBereit).evaluate().isNotEmpty,
+        );
         final vorher = rendervorgaenge;
         await ziehe(tester, 'Belichtung');
         expect(
@@ -507,6 +529,39 @@ void main() {
         );
         await abbauen(tester);
       });
+
+      /// **Zugeschnitten folgte das Bild erst nach dem Loslassen (#655).**
+      /// Mit Zuschnitt oder Drehung zeigt der Bildschirm nie den Shader,
+      /// sondern immer das nativ gerechnete Bild. Die Regler, die der
+      /// Shader zeigen kann, liefen trotzdem ueber den Entpreller – und der
+      /// schob seinen Render bei jedem Punkt Reglerweg weiter hinaus.
+      /// Ebenso Kurve und Farbmischer, die erst am Ende ihrer Geste
+      /// rechnen liessen.
+      for (final beschriftung in ['Belichtung', 'Dynamik']) {
+        testWidgets(
+          'zugeschnitten rechnet $beschriftung schon waehrend des Ziehens',
+          (tester) async {
+            await db
+                .into(db.developSettings)
+                .insert(
+                  DevelopSettingsCompanion.insert(
+                    assetId: 'a1',
+                    cropJson: Value(
+                      Bildzuschnitt(links: 0.25, breite: 0.5).json,
+                    ),
+                    updatedAt: DateTime(2026, 3, 7),
+                  ),
+                );
+            await zeigeMitReglern(tester);
+            expect(
+              await ziehe(tester, beschriftung),
+              greaterThan(0),
+              reason: 'vor dem Loslassen wurde nicht gerechnet',
+            );
+            await abbauen(tester);
+          },
+        );
+      }
     },
     skip: Platform.isMacOS
         ? false
