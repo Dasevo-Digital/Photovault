@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as p;
 import 'package:kern/services/bildzuschnitt.dart';
+import 'package:kern/services/cube_lut.dart';
 import 'package:kern/services/develop_color.dart';
 import 'package:photo_vault/services/develop_render.dart';
 import 'package:photo_vault/services/native_image_converter.dart';
@@ -718,6 +719,106 @@ void main() {
       final quelle = legeGrau('grau.png');
       expect(await rendere(quelle), isNotNull);
       expect(umwandlungen, isEmpty);
+    });
+  });
+
+  // #654: Der Shader-Weg baute den Farbwürfel nur bei gesetztem Mischer
+  // und ohne die importierte Tabelle. Unter Linux, Windows und am Handy
+  // wirkte ein Look dadurch weder in der Vorschau noch im gespeicherten
+  // Bild.
+  group('Farbtabelle (.cube) ohne Mischer (#654)', () {
+    /// Ein paar Farbfelder, jedes 16 Punkte breit – genug Fläche, dass das
+    /// JPEG in der Mitte nichts verwischt.
+    const felder = [
+      (200, 60, 30),
+      (30, 140, 220),
+      (128, 128, 128),
+      (240, 230, 40),
+      (15, 25, 35),
+    ];
+    File legeFelder() {
+      final bild = img.Image(width: 16 * felder.length, height: 16);
+      for (var i = 0; i < felder.length; i++) {
+        final (r, g, b) = felder[i];
+        img.fillRect(
+          bild,
+          x1: i * 16,
+          y1: 0,
+          x2: i * 16 + 15,
+          y2: 15,
+          color: img.ColorRgb8(r, g, b),
+        );
+      }
+      return File(p.join(temp.path, 'felder.png'))
+        ..writeAsBytesSync(img.encodePng(bild));
+    }
+
+    /// Die Farbe in der Mitte von Feld [i].
+    (int, int, int) mitte(img.Image bild, int i) {
+      final px = bild.getPixel(i * 16 + 8, 8);
+      return (px.r.toInt(), px.g.toInt(), px.b.toInt());
+    }
+
+    /// Eine Tabelle der Kantenlänge 5, die jede Farbe durch [f] schickt –
+    /// Rot läuft am schnellsten, wie `.cube` es vorschreibt.
+    String tabelle(List<double> Function(double, double, double) f) {
+      final zeilen = ['LUT_3D_SIZE 5'];
+      for (var b = 0; b < 5; b++) {
+        for (var g = 0; g < 5; g++) {
+          for (var r = 0; r < 5; r++) {
+            final aus = f(r / 4, g / 4, b / 4);
+            zeilen.add(aus.map((w) => w.toStringAsFixed(6)).join(' '));
+          }
+        }
+      }
+      return zeilen.join('\n');
+    }
+
+    test('eine Umkehr-Tabelle kehrt die Farben um', () async {
+      final lut = parseCubeLut(tabelle((r, g, b) => [1 - r, 1 - g, 1 - b]));
+      final raus = await DevelopRender.rendere(
+        legeFelder(),
+        adjustments: DevelopAdjustments(lut: lut),
+        quality: 100,
+      );
+      final bild = img.decodeJpg(raus!)!;
+      for (var i = 0; i < felder.length; i++) {
+        final (r, g, b) = felder[i];
+        final (ir, ig, ib) = mitte(bild, i);
+        expect(ir, closeTo(255 - r, 3), reason: 'Feld $i rot');
+        expect(ig, closeTo(255 - g, 3), reason: 'Feld $i grün');
+        expect(ib, closeTo(255 - b, 3), reason: 'Feld $i blau');
+      }
+    });
+
+    test('trifft eine krumme Tabelle wie ihre Rechnung auf der CPU', () async {
+      // Nicht linear und mit vertauschten Kanälen: Ein Look, bei dem eine
+      // falsche Achse oder eine fehlende Interpolation auffiele.
+      final lut = parseCubeLut(
+        tabelle((r, g, b) => [g * g, math.sqrt(b), 0.2 + 0.6 * r]),
+      );
+      final raus = await DevelopRender.rendere(
+        legeFelder(),
+        adjustments: DevelopAdjustments(lut: lut, lutStrength: 0.75),
+        quality: 100,
+      );
+      final bild = img.decodeJpg(raus!)!;
+      for (var i = 0; i < felder.length; i++) {
+        final (r, g, b) = felder[i];
+        final look = lut.abtasten(r / 255, g / 255, b / 255);
+        final soll = [
+          for (final (vorher, nachher) in [
+            (r / 255, look[0]),
+            (g / 255, look[1]),
+            (b / 255, look[2]),
+          ])
+            ((vorher + 0.75 * (nachher - vorher)) * 255).round(),
+        ];
+        final (ir, ig, ib) = mitte(bild, i);
+        expect(ir, closeTo(soll[0], 4), reason: 'Feld $i rot');
+        expect(ig, closeTo(soll[1], 4), reason: 'Feld $i grün');
+        expect(ib, closeTo(soll[2], 4), reason: 'Feld $i blau');
+      }
     });
   });
 

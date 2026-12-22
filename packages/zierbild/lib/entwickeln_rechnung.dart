@@ -382,12 +382,11 @@ class Entwicklungsrechnung {
       aufraeumen.add(kurve);
     }
     ui.Image wuerfel = platzhalter;
-    if (!a.colorMixer.istNeutral) {
+    // Mischer und Farbtabelle (#654) – bis 3.87 nur der Mischer.
+    final wuerfelBytes = farbwuerfelTextur(a, kante: colorCubeSize);
+    if (wuerfelBytes != null) {
       wuerfel = await texturVonBytes(
-        packColorCubeForTexture(
-          buildColorCube(a.colorMixer, size: colorCubeSize),
-          size: colorCubeSize,
-        ),
+        wuerfelBytes,
         colorCubeStripWidth(colorCubeSize),
         colorCubeSize,
       );

@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:kern/services/cube_lut.dart';
 import 'package:kern/services/develop_color.dart';
 import 'package:kern/services/entwicklungswerte.dart';
 
@@ -59,7 +60,9 @@ List<double> developUniforms(
     a.highlights,
     automatisch ? 0.0 : 1.0,
     a.toneCurve.istNeutral ? 0.0 : 1.0,
-    a.colorMixer.istNeutral ? 0.0 : 1.0,
+    // Der Würfel trägt Mischer UND Farbtabelle (#654): Ein Look allein
+    // schaltet ihn ebenso ein.
+    a.brauchtFarbwuerfel ? 1.0 : 0.0,
     wuerfelKante.toDouble(),
     beschneidungZeigen ? 1.0 : 0.0,
   ];
@@ -229,6 +232,43 @@ Future<ui.Image> entwickleInBild(
     bildaufnahme.dispose();
   }
 }
+
+/// Farbmischer und Farbtabelle als Bytes der Würfeltextur mit [kante]³
+/// Stützstellen, oder `null`, wenn [a] keinen Würfel braucht.
+///
+/// **Beides gehört hinein** (#654). Bis 3.87 bauten die Live-Vorschau und
+/// der Shader-Weg den Würfel nur bei gesetztem Mischer und ohne die
+/// Tabelle: Eine importierte `.cube`-Datei wirkte unter Linux, Windows und
+/// am Handy gar nicht, und am Mac verschwand der Look, solange ein Regler
+/// gezogen wurde. Core Image und der Browser bekamen den Würfel schon
+/// immer nach [DevelopAdjustments.brauchtFarbwuerfel]; jetzt rechnen alle
+/// Wege denselben.
+///
+/// Die letzten Würfel bleiben zwischengespeichert: Mit Tabelle kostet der
+/// Bau gut 13 ms im UI-Isolat, und die Vorschau am Handy rechnete ihn
+/// sonst bei jeder Reglerbewegung neu. Die Tabelle zählt dabei nach
+/// Identität – eine neu geladene Datei ist ein neuer Würfel.
+Uint8List? farbwuerfelTextur(DevelopAdjustments a, {required int kante}) {
+  if (!a.brauchtFarbwuerfel) return null;
+  final staerke = a.lutStrength.clamp(0.0, 1.0);
+  final lut = staerke > 0 ? a.lut : null;
+  final schluessel = (a.colorMixer, lut, lut == null ? 0.0 : staerke, kante);
+  final schon = _wuerfel.remove(schluessel);
+  if (schon != null) return _wuerfel[schluessel] = schon;
+  final bytes = packColorCubeForTexture(
+    buildColorCube(a.colorMixer, size: kante, lut: lut, lutStaerke: staerke),
+    size: kante,
+  );
+  _wuerfel[schluessel] = bytes;
+  // Vorschau und Speichern rechnen mit verschiedenen Kanten; vier Einträge
+  // zu je höchstens 128 KB genügen für beide samt dem vorigen Stand.
+  while (_wuerfel.length > 4) {
+    _wuerfel.remove(_wuerfel.keys.first);
+  }
+  return bytes;
+}
+
+final _wuerfel = <(ColorMixer, CubeLut?, double, int), Uint8List>{};
 
 /// Erzeugt eine Textur aus rohen RGBA-Bytes.
 ///

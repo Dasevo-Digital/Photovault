@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kern/services/cube_lut.dart';
 import 'package:kern/services/develop_color.dart';
 import 'package:photo_vault/services/native_image_converter.dart';
 import 'package:photo_vault/widgets/develop_preview.dart';
@@ -144,6 +145,21 @@ void main() {
     );
     expect(nurMischer[7], 0.0, reason: 'Kurve bleibt aus');
     expect(nurMischer[8], 1.0, reason: 'Mischer an');
+  });
+
+  test('eine Farbtabelle allein schaltet den Würfel ein (#654)', () {
+    // Der Würfel trägt Mischer und Look. Bis 3.87 hing der Schalter nur am
+    // Mischer, und ein importierter Look blieb in der Vorschau aus.
+    final lut = parseCubeLut(
+      'LUT_3D_SIZE 2\n'
+      '1 1 1\n0 1 1\n1 0 1\n0 0 1\n1 1 0\n0 1 0\n1 0 0\n0 0 0',
+    );
+    expect(developUniforms(DevelopAdjustments(lut: lut))[8], 1.0);
+    expect(
+      developUniforms(DevelopAdjustments(lut: lut, lutStrength: 0))[8],
+      0.0,
+      reason: 'ein Look mit Stärke 0 wirkt nicht',
+    );
   });
 
   test('ein Band mit lauter Nullen schaltet den Mischer nicht ein', () {

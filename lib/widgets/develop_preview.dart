@@ -166,11 +166,15 @@ class _DevelopShaderPreviewState extends State<DevelopShaderPreview> {
   @override
   void didUpdateWidget(DevelopShaderPreview alt) {
     super.didUpdateWidget(alt);
-    // Nur neu bauen, wenn sich Kurve oder Mischer tatsächlich geändert
-    // haben – der Würfelbau kostet Millisekunden, die Belichtung zu ziehen
-    // darf ihn nicht auslösen.
-    if (alt.adjustments.toneCurve != widget.adjustments.toneCurve ||
-        alt.adjustments.colorMixer != widget.adjustments.colorMixer) {
+    // Nur neu bauen, wenn sich Kurve, Mischer oder Farbtabelle tatsächlich
+    // geändert haben – der Würfelbau kostet Millisekunden, die Belichtung
+    // zu ziehen darf ihn nicht auslösen. Tabelle und Stärke gehören dazu
+    // (#654): Bis 3.87 blieb ein Look ohne Mischer in der Vorschau aus.
+    final a = alt.adjustments, n = widget.adjustments;
+    if (a.toneCurve != n.toneCurve ||
+        a.colorMixer != n.colorMixer ||
+        !identical(a.lut, n.lut) ||
+        a.lutStrength != n.lutStrength) {
       _baueTexturen();
     }
     if (alt.adjustments != widget.adjustments ||
@@ -190,7 +194,6 @@ class _DevelopShaderPreviewState extends State<DevelopShaderPreview> {
     );
 
     final kurve = widget.adjustments.toneCurve;
-    final mischer = widget.adjustments.colorMixer;
 
     final neueKurve = kurve.istNeutral
         ? null
@@ -200,13 +203,15 @@ class _DevelopShaderPreviewState extends State<DevelopShaderPreview> {
             1,
           );
 
-    final neuerWuerfel = mischer.istNeutral
+    // Mischer und Farbtabelle in einem Würfel, wie beim Speichern.
+    final wuerfelBytes = farbwuerfelTextur(
+      widget.adjustments,
+      kante: colorCubePreviewSize,
+    );
+    final neuerWuerfel = wuerfelBytes == null
         ? null
         : await texturVonBytes(
-            packColorCubeForTexture(
-              buildColorCube(mischer, size: colorCubePreviewSize),
-              size: colorCubePreviewSize,
-            ),
+            wuerfelBytes,
             colorCubeStripWidth(colorCubePreviewSize),
             colorCubePreviewSize,
           );
