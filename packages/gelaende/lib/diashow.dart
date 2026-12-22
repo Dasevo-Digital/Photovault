@@ -14,6 +14,13 @@
 /// Fotos eine Überblendung. Die Zeitrechnung ist eine reine Funktion
 /// ([diashowTakt]), damit sich prüfen lässt, dass kein Foto verloren geht
 /// und keine Überblendung ins Leere läuft.
+///
+/// Der **Jahresfilm** (#685) gliedert dasselbe in Kapitel: Titelkarte, je
+/// Monat eine Monatskarte und seine Fotos, am Ende eine Schlusskarte mit
+/// den Zahlen. Gerechnet wird er als Folge von Abschnitten
+/// ([jahresfilmAblauf], [diashowMoment]); eine gewöhnliche Diashow ist
+/// darin der Ablauf ohne Kapitel ([diashowAblauf]) und taktet genau wie
+/// [diashowTakt].
 library;
 
 import 'dart:io';
@@ -37,6 +44,14 @@ const diashowHoehe = 1080;
 
 /// Höchstens so viele Fotos – sonst wird aus einem Rückblick ein Abend.
 const diashowHoechstensBilder = 40;
+
+/// Wie lange eine Kapitelkarte (im Jahresfilm: der Monat) steht – die
+/// Überblendung ins erste Foto eingeschlossen.
+const diashowKapitel = Duration(milliseconds: 2000);
+
+/// Wie lange die Schlusskarte steht. Sie ist das Letzte im Film und
+/// blendet in nichts über.
+const diashowSchluss = Duration(milliseconds: 3500);
 
 /// Was zu einem Zeitpunkt zu sehen ist.
 typedef Diashowtakt = ({
@@ -104,6 +119,125 @@ Diashowtakt diashowTakt(Duration vergangen, int anzahl) {
   );
 }
 
+// ---------------------------------------------------------------------------
+// Ablauf in Abschnitten – für den Jahresfilm mit Kapiteln (#685)
+// ---------------------------------------------------------------------------
+
+/// Was ein Abschnitt zeigt.
+enum Diashowteil {
+  /// Die Titelkarte (am Anfang).
+  titel,
+
+  /// Eine Kapitelkarte, im Jahresfilm der Monat.
+  kapitel,
+
+  /// Ein Foto mit Zoom und Schwenk.
+  foto,
+
+  /// Die Schlusskarte (am Ende).
+  schluss,
+}
+
+/// Ein Abschnitt im Ablauf: was steht, und wie lange – die Überblendung in
+/// den nächsten Abschnitt eingeschlossen.
+typedef Diashowabschnitt = ({
+  Diashowteil teil,
+
+  /// Bei [Diashowteil.foto] das Foto, über alle Kapitel gezählt (0, 1, …),
+  /// bei [Diashowteil.kapitel] das Kapitel, wie es [jahresfilmAblauf]
+  /// übergeben wurde; sonst 0.
+  int nummer,
+
+  Duration dauer,
+});
+
+/// Der Ablauf einer gewöhnlichen Diashow: Titelkarte, dann [anzahl] Fotos.
+List<Diashowabschnitt> diashowAblauf(int anzahl) => [
+  (teil: Diashowteil.titel, nummer: 0, dauer: diashowTitel),
+  for (var i = 0; i < anzahl; i++)
+    (teil: Diashowteil.foto, nummer: i, dauer: diashowJeBild),
+];
+
+/// Der Ablauf des Jahresfilms: Titelkarte, je Kapitel seine Karte und
+/// seine Fotos (so viele, wie [fotosJeKapitel] an dieser Stelle sagt), mit
+/// [schlusskarte] am Ende die Schlusskarte. Ein Kapitel ohne Fotos fällt
+/// samt Karte weg; die übrigen behalten ihre Nummer.
+List<Diashowabschnitt> jahresfilmAblauf(
+  List<int> fotosJeKapitel, {
+  bool schlusskarte = true,
+}) {
+  var foto = 0;
+  return [
+    (teil: Diashowteil.titel, nummer: 0, dauer: diashowTitel),
+    for (var k = 0; k < fotosJeKapitel.length; k++)
+      if (fotosJeKapitel[k] > 0) ...[
+        (teil: Diashowteil.kapitel, nummer: k, dauer: diashowKapitel),
+        for (var i = 0; i < fotosJeKapitel[k]; i++)
+          (teil: Diashowteil.foto, nummer: foto++, dauer: diashowJeBild),
+      ],
+    if (schlusskarte)
+      (teil: Diashowteil.schluss, nummer: 0, dauer: diashowSchluss),
+  ];
+}
+
+/// Wie lang ein Ablauf ist.
+Duration diashowAblaufDauer(List<Diashowabschnitt> ablauf) =>
+    ablauf.fold(Duration.zero, (s, a) => s + a.dauer);
+
+/// Was zu einem Zeitpunkt eines Ablaufs zu sehen ist.
+typedef Diashowmoment = ({
+  /// Der Abschnitt, der steht (Index in den Ablauf).
+  int abschnitt,
+
+  /// Der Abschnitt, in den gerade übergeblendet wird, oder `null`.
+  int? naechster,
+
+  /// Wie weit die Überblendung ist, 0 bis 1.
+  double ueberblendung,
+
+  /// Wie weit der Abschnitt in seiner Zeit ist, 0 bis 1 – für den
+  /// Schwenk eines Fotos. Der übergeblendete beginnt bei 0.
+  double fortschritt,
+});
+
+/// Was nach [vergangen] im [ablauf] zu sehen ist (nicht leer).
+///
+/// Dieselben Formeln wie [diashowTakt]: Jeder Abschnitt blendet in seinen
+/// letzten [diashowUeberblendung] in den nächsten über, der letzte in
+/// nichts; nach dem Ende bleibt der letzte stehen. Der Browser rechnet das
+/// in web/app.js (`diavideoMoment`) Zeile für Zeile nach.
+Diashowmoment diashowMoment(Duration vergangen, List<Diashowabschnitt> ablauf) {
+  assert(ablauf.isNotEmpty);
+  var beginn = Duration.zero;
+  var i = 0;
+  while (i < ablauf.length - 1 && vergangen >= beginn + ablauf[i].dauer) {
+    beginn += ablauf[i].dauer;
+    i++;
+  }
+  final dauer = ablauf[i].dauer;
+  final inDiesem = vergangen - beginn;
+  final fortschritt = (inDiesem.inMicroseconds / dauer.inMicroseconds).clamp(
+    0.0,
+    1.0,
+  );
+  final bisEnde = dauer - inDiesem;
+  if (i < ablauf.length - 1 && bisEnde < diashowUeberblendung) {
+    return (
+      abschnitt: i,
+      naechster: i + 1,
+      ueberblendung:
+          1 - bisEnde.inMicroseconds / diashowUeberblendung.inMicroseconds,
+      fortschritt: fortschritt,
+    );
+  }
+  return (
+    abschnitt: i,
+    naechster: null,
+    ueberblendung: 0,
+    fortschritt: fortschritt,
+  );
+}
+
 /// Malt ein Foto bildfüllend mit langsamem Zoom und Schwenk. Gerade und
 /// ungerade Fotos laufen in entgegengesetzte Richtungen, sonst wirkt die
 /// Folge wie ein einziges Gleiten.
@@ -138,14 +272,24 @@ void maleDiashowFoto(
   );
 }
 
-/// Die Titelkarte: dunkler Grund, Titel und Untertitel in der Mitte.
+/// Die Titelkarte: dunkler Grund, Titel und Untertitel in der Mitte. So
+/// sehen auch die Kapitel- und die Schlusskarte des Jahresfilms aus; mit
+/// [deckkraft] unter 1 blendet eine Karte über das, was schon steht.
 void maleDiashowTitel(
   Canvas leinwand,
   Size flaeche,
   String titel,
   String? untertitel, {
   String? schrift,
+  double deckkraft = 1,
 }) {
+  final halb = deckkraft < 1;
+  if (halb) {
+    leinwand.saveLayer(
+      Offset.zero & flaeche,
+      Paint()..color = Color.fromRGBO(0, 0, 0, deckkraft.clamp(0, 1)),
+    );
+  }
   leinwand.drawRect(
     Offset.zero & flaeche,
     Paint()..color = const Color(0xFF141414),
@@ -187,7 +331,20 @@ void maleDiashowTitel(
   klein?.paint(leinwand, Offset((flaeche.width - klein.width) / 2, y));
   gross.dispose();
   klein?.dispose();
+  if (halb) leinwand.restore();
 }
+
+/// Eine Karte im Film: Titel und Untertitel, wie [maleDiashowTitel] sie
+/// malt.
+typedef Diashowkarte = ({String titel, String? untertitel});
+
+/// Ein Kapitel für [Diashowbilder.jahresfilm]: seine Karte (im Jahresfilm
+/// der Monat, etwa „März“) und seine Fotos in der Reihenfolge des Films.
+typedef Diashowkapitel = ({
+  String titel,
+  String? untertitel,
+  List<File> dateien,
+});
 
 /// Was ein Video für eine Diashow aus [dateien] braucht: wie lang es wird,
 /// was vor jedem Bild zu laden und was zu malen ist.
@@ -205,17 +362,56 @@ class Diashowbilder {
     this.schrift,
     this.breite = diashowBreite,
     this.hoehe = diashowHoehe,
-  }) : _fotos = dateien.take(diashowHoechstensBilder).toList();
+  }) : _fotos = dateien.take(diashowHoechstensBilder).toList(),
+       _kapitel = const [],
+       schluss = null {
+    _ablauf = diashowAblauf(_fotos.length);
+  }
+
+  /// Der Jahresfilm (#685): Titelkarte ([titel], [untertitel]), dann je
+  /// Kapitel seine Karte und seine Fotos, am Ende [schluss] (ohne: keine
+  /// Schlusskarte). Mehr als [diashowHoechstensBilder] Fotos werden von
+  /// hinten gekürzt; ein Kapitel ohne Fotos fällt samt Karte weg.
+  Diashowbilder.jahresfilm({
+    required List<Diashowkapitel> kapitel,
+    required this.titel,
+    this.untertitel,
+    this.schluss,
+    this.schrift,
+    this.breite = diashowBreite,
+    this.hoehe = diashowHoehe,
+  }) : _fotos = [],
+       _kapitel = kapitel {
+    final jeKapitel = <int>[];
+    for (final k in kapitel) {
+      final frei = diashowHoechstensBilder - _fotos.length;
+      final dazu = k.dateien.take(frei > 0 ? frei : 0).toList();
+      _fotos.addAll(dazu);
+      jeKapitel.add(dazu.length);
+    }
+    _ablauf = jahresfilmAblauf(jeKapitel, schlusskarte: schluss != null);
+  }
 
   final List<File> _fotos;
+  final List<Diashowkapitel> _kapitel;
+  late final List<Diashowabschnitt> _ablauf;
   final String titel;
   final String? untertitel;
+
+  /// Die Schlusskarte des Jahresfilms, sonst `null`.
+  final Diashowkarte? schluss;
   final String? schrift;
   final int breite;
   final int hoehe;
   final _geladen = <int, ui.Image?>{};
 
-  Duration get dauer => diashowDauer(_fotos.length);
+  /// Wie viele Fotos tatsächlich in das Video kommen.
+  int get anzahl => _fotos.length;
+
+  /// Der Ablauf, nach dem gemalt wird.
+  List<Diashowabschnitt> get ablauf => List.unmodifiable(_ablauf);
+
+  Duration get dauer => diashowAblaufDauer(_ablauf);
 
   Future<ui.Image?> _lade(int i) async {
     try {
@@ -239,10 +435,18 @@ class Diashowbilder {
     }
   }
 
+  /// Die Fotos, die zum Zeitpunkt [t] (0 bis 1) gebraucht werden.
+  Set<int> _fotosBei(double t) {
+    final m = diashowMoment(dauer * t, _ablauf);
+    return {
+      for (final a in [m.abschnitt, ?m.naechster])
+        if (_ablauf[a].teil == Diashowteil.foto) _ablauf[a].nummer,
+    };
+  }
+
   Future<void> vorBild(double t) async {
     if (_fotos.isEmpty) return;
-    final takt = diashowTakt(dauer * t, _fotos.length);
-    final brauche = {takt.index, ?takt.naechster};
+    final brauche = _fotosBei(t);
     for (final i in brauche) {
       if (!_geladen.containsKey(i)) _geladen[i] = await _lade(i);
     }
@@ -251,29 +455,68 @@ class Diashowbilder {
     }
   }
 
+  void _male(
+    Canvas leinwand,
+    Size flaeche,
+    Diashowabschnitt a,
+    double fortschritt,
+    double deckkraft,
+  ) {
+    switch (a.teil) {
+      case Diashowteil.titel:
+        maleDiashowTitel(
+          leinwand,
+          flaeche,
+          titel,
+          untertitel,
+          schrift: schrift,
+          deckkraft: deckkraft,
+        );
+      case Diashowteil.kapitel:
+        final k = _kapitel[a.nummer];
+        maleDiashowTitel(
+          leinwand,
+          flaeche,
+          k.titel,
+          k.untertitel,
+          schrift: schrift,
+          deckkraft: deckkraft,
+        );
+      case Diashowteil.schluss:
+        final s = schluss;
+        if (s != null) {
+          maleDiashowTitel(
+            leinwand,
+            flaeche,
+            s.titel,
+            s.untertitel,
+            schrift: schrift,
+            deckkraft: deckkraft,
+          );
+        }
+      case Diashowteil.foto:
+        if (_geladen[a.nummer] case final bild?) {
+          maleDiashowFoto(
+            leinwand,
+            flaeche,
+            bild,
+            a.nummer,
+            fortschritt,
+            deckkraft: deckkraft,
+          );
+        }
+    }
+  }
+
   void maleBild(Canvas leinwand, Size flaeche, double t) {
-    final takt = diashowTakt(dauer * t, _fotos.length);
+    final m = diashowMoment(dauer * t, _ablauf);
     leinwand.drawRect(
       Offset.zero & flaeche,
       Paint()..color = const Color(0xFF000000),
     );
-    if (takt.titel) {
-      maleDiashowTitel(leinwand, flaeche, titel, untertitel, schrift: schrift);
-    } else if (_geladen[takt.index] case final bild?) {
-      maleDiashowFoto(leinwand, flaeche, bild, takt.index, takt.fortschritt);
-    }
-    final naechster = takt.naechster;
-    if (naechster != null) {
-      if (_geladen[naechster] case final bild?) {
-        maleDiashowFoto(
-          leinwand,
-          flaeche,
-          bild,
-          naechster,
-          0,
-          deckkraft: takt.ueberblendung,
-        );
-      }
+    _male(leinwand, flaeche, _ablauf[m.abschnitt], m.fortschritt, 1);
+    if (m.naechster case final n?) {
+      _male(leinwand, flaeche, _ablauf[n], 0, m.ueberblendung);
     }
   }
 

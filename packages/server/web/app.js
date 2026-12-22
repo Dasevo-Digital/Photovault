@@ -7558,7 +7558,8 @@ function beendeDiashow() {
 // nachlauf: So lange steht das letzte Bild noch, ehe die Aufnahme endet.
 // MediaRecorder verwirft beim Anhalten, was er noch nicht kodiert hat –
 // gemessen fehlten vom letzten Foto sonst 1,8 Sekunden.
-const DIAVIDEO = { breite: 1920, hoehe: 1080, jeBild: 3500, ueberblendung: 800, titel: 2500, hoechstens: 40, bilderJeSekunde: 30, nachlauf: 2000 };
+// kapitel, schluss: Monats- und Schlusskarte des Jahresfilms (#685).
+const DIAVIDEO = { breite: 1920, hoehe: 1080, jeBild: 3500, ueberblendung: 800, titel: 2500, kapitel: 2000, schluss: 3500, hoechstens: 40, bilderJeSekunde: 30, nachlauf: 2000 };
 
 function diavideoTakt(ms, anzahl) {
   const { jeBild, ueberblendung, titel } = DIAVIDEO;
@@ -7576,6 +7577,60 @@ function diavideoTakt(ms, anzahl) {
     return { titel: false, index, naechster: index + 1, ueberblendung: 1 - bisEnde / ueberblendung, fortschritt };
   }
   return { titel: false, index, naechster: null, ueberblendung: 0, fortschritt };
+}
+
+// --- Jahresfilm mit Kapiteln (#685) -------------------------------------------
+//
+// Wie am Rechner und auf dem Telefon (packages/gelaende/lib/diashow.dart:
+// diashowAblauf, jahresfilmAblauf, diashowMoment), Zeile für Zeile: Der
+// Film ist eine Folge von Abschnitten { teil, nummer, dauer } – teil ist
+// 'titel', 'kapitel' (nummer = Kapitel, wie übergeben), 'foto' (nummer =
+// Foto über alle Kapitel) oder 'schluss'. Jeder Abschnitt blendet in seinen
+// letzten 0,8 Sekunden in den nächsten über, der letzte in nichts; nach dem
+// Ende bleibt er stehen. Ohne Kapitel (diavideoAblauf) ist das genau
+// diavideoTakt.
+
+function diavideoAblauf(anzahl) {
+  const ablauf = [{ teil: 'titel', nummer: 0, dauer: DIAVIDEO.titel }];
+  for (let i = 0; i < anzahl; i++) ablauf.push({ teil: 'foto', nummer: i, dauer: DIAVIDEO.jeBild });
+  return ablauf;
+}
+
+// Titel, je Kapitel seine Karte und so viele Fotos, wie fotosJeKapitel an
+// dieser Stelle sagt, dann die Schlusskarte. Ein Kapitel ohne Fotos fällt
+// samt Karte weg; die übrigen behalten ihre Nummer.
+function jahresfilmAblauf(fotosJeKapitel, schlusskarte = true) {
+  const ablauf = [{ teil: 'titel', nummer: 0, dauer: DIAVIDEO.titel }];
+  let foto = 0;
+  fotosJeKapitel.forEach((n, k) => {
+    if (n <= 0) return;
+    ablauf.push({ teil: 'kapitel', nummer: k, dauer: DIAVIDEO.kapitel });
+    for (let i = 0; i < n; i++) ablauf.push({ teil: 'foto', nummer: foto++, dauer: DIAVIDEO.jeBild });
+  });
+  if (schlusskarte) ablauf.push({ teil: 'schluss', nummer: 0, dauer: DIAVIDEO.schluss });
+  return ablauf;
+}
+
+function diavideoAblaufDauer(ablauf) {
+  return ablauf.reduce((summe, a) => summe + a.dauer, 0);
+}
+
+// Was nach ms im Ablauf zu sehen ist: der Abschnitt, der steht, der, in
+// den übergeblendet wird (oder null), wie weit beides ist.
+function diavideoMoment(ms, ablauf) {
+  let beginn = 0, i = 0;
+  while (i < ablauf.length - 1 && ms >= beginn + ablauf[i].dauer) {
+    beginn += ablauf[i].dauer;
+    i++;
+  }
+  const dauer = ablauf[i].dauer;
+  const inDiesem = ms - beginn;
+  const fortschritt = Math.min(1, Math.max(0, inDiesem / dauer));
+  const bisEnde = dauer - inDiesem;
+  if (i < ablauf.length - 1 && bisEnde < DIAVIDEO.ueberblendung) {
+    return { abschnitt: i, naechster: i + 1, ueberblendung: 1 - bisEnde / DIAVIDEO.ueberblendung, fortschritt };
+  }
+  return { abschnitt: i, naechster: null, ueberblendung: 0, fortschritt };
 }
 
 // Bildfüllend, gerade und ungerade Fotos in entgegengesetzter Richtung.

@@ -745,4 +745,25 @@ void main() {
     expect(angaben, contains('d.tiere && d.tiere.length'));
     expect(angaben, contains("el('span', 'marke', x.name)"));
   });
+
+  test('der Jahresfilm taktet im Browser wie am Rechner (#685)', () {
+    // Dieselben Zeiten wie packages/gelaende/lib/diashow.dart
+    // (diashowJeBild, diashowUeberblendung, diashowTitel, diashowKapitel,
+    // diashowSchluss) – sonst liefe der Film im Browser anders lang.
+    final zeile = RegExp(r'const DIAVIDEO = \{([^}]*)\}').firstMatch(app)![1]!;
+    final werte = {
+      for (final m in RegExp(r'(\w+): (\d+)').allMatches(zeile))
+        m[1]!: int.parse(m[2]!),
+    };
+    expect(werte, containsPair('jeBild', 3500));
+    expect(werte, containsPair('ueberblendung', 800));
+    expect(werte, containsPair('titel', 2500));
+    expect(werte, containsPair('kapitel', 2000));
+    expect(werte, containsPair('schluss', 3500));
+    expect(werte, containsPair('hoechstens', 40));
+    final moment = funktion('diavideoMoment');
+    expect(moment, contains('bisEnde < DIAVIDEO.ueberblendung'));
+    expect(moment, contains('i < ablauf.length - 1'));
+    expect(funktion('jahresfilmAblauf'), contains('if (n <= 0) return;'));
+  });
 }

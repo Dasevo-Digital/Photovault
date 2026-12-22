@@ -25,20 +25,40 @@ Future<Videoergebnis> schreibeDiashow({
   int bilderJeSekunde = videoBilderJeSekunde,
   String? ffmpeg,
   bool? nativ,
-}) async {
-  final bilder = Diashowbilder(
+}) => schreibeDiashowbilder(
+  ziel: ziel,
+  bilder: Diashowbilder(
     dateien: dateien,
     titel: titel,
     untertitel: untertitel,
     schrift: schrift,
     breite: breite,
     hoehe: hoehe,
-  );
+  ),
+  fortschritt: fortschritt,
+  abbruch: abbruch,
+  bilderJeSekunde: bilderJeSekunde,
+  ffmpeg: ffmpeg,
+  nativ: nativ,
+);
+
+/// Schreibt [bilder] nach [ziel] – eine gewöhnliche Diashow oder den
+/// Jahresfilm mit Kapiteln ([Diashowbilder.jahresfilm], #685). Breite und
+/// Höhe kommen aus [bilder]; danach ist [bilder] freigegeben.
+Future<Videoergebnis> schreibeDiashowbilder({
+  required File ziel,
+  required Diashowbilder bilder,
+  void Function(double anteil)? fortschritt,
+  bool Function()? abbruch,
+  int bilderJeSekunde = videoBilderJeSekunde,
+  String? ffmpeg,
+  bool? nativ,
+}) async {
   try {
     return await schreibeFlugvideo(
       ziel: ziel,
-      breite: breite,
-      hoehe: hoehe,
+      breite: bilder.breite,
+      hoehe: bilder.hoehe,
       dauer: bilder.dauer,
       bilderJeSekunde: bilderJeSekunde,
       fortschritt: fortschritt,
