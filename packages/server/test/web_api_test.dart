@@ -2477,6 +2477,62 @@ void main() {
     },
   );
 
+  test(
+    'Collage: die Vorschau aus dem Ansichtsbild, gespeichert aus dem Original '
+    '(#646)',
+    () async {
+      // Bis 3.87 wandelte jede Reglerbewegung im Browser bis zu neun
+      // Originale neu, obwohl das grösste Feld der Vorschau 750 Punkte misst.
+      final a = await ladeHoch(erikaToken, 'a.jpg', 20);
+      final b = await ladeHoch(erikaToken, 'b.jpg', 200);
+      final bib = (await bibliotheken.fuer(erika.id)).bibliothek;
+      // Ein Ansichtsbild in einer Farbe, die das Original nicht hat.
+      final ansicht = 'previews/$a-ansicht.jpg';
+      final rot = img.Image(width: 48, height: 32);
+      img.fill(rot, color: img.ColorRgb8(255, 0, 0));
+      final datei = bib.pfade.absolute(ansicht);
+      await datei.parent.create(recursive: true);
+      await datei.writeAsBytes(img.encodeJpg(rot));
+      await (bib.db.update(bib.db.assets)..where((t) => t.id.equals(a))).write(
+        AssetsCompanion(previewRelativePath: Value(ansicht)),
+      );
+      Future<Response> collage({required bool vorschau}) => frag(
+        'POST',
+        '/api/v1/collage',
+        token: erikaToken,
+        kopf: {'content-type': 'application/json'},
+        inhalt: jsonEncode({
+          'ids': [a, b],
+          'vorlage': 'stapel',
+          'abstand': 0,
+          'vorschau': vorschau,
+        }),
+      );
+      // a liegt oben.
+      img.Pixel oben(img.Image bild) =>
+          bild.getPixel(bild.width ~/ 2, bild.height ~/ 4);
+
+      final v = await collage(vorschau: true);
+      expect(v.statusCode, 200);
+      final klein = img.decodeJpg(
+        Uint8List.fromList(await v.read().expand((x) => x).toList()),
+      )!;
+      expect(oben(klein).r, greaterThan(200), reason: 'aus dem Ansichtsbild');
+      expect(oben(klein).b, lessThan(60));
+
+      final r = await collage(vorschau: false);
+      expect(r.statusCode, 201);
+      final neu = (await bib.db.assetById(
+        (await jsonAus(r))['aufnahme']! as String,
+      ))!;
+      final gross = img.decodeJpg(
+        await bib.pfade.absolute(neu.relativePath).readAsBytes(),
+      )!;
+      expect(oben(gross).r, lessThan(60), reason: 'aus dem Original');
+      expect(oben(gross).b, greaterThan(200));
+    },
+  );
+
   test('Als JPEG herunterladen: Grösse, Name, Datum ohne Ort (#210)', () async {
     final id = await ladeHoch(erikaToken, 'Hafen am Abend.jpg', 90);
     final db = (await bibliotheken.fuer(erika.id)).bibliothek.db;

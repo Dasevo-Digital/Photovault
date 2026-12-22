@@ -3237,9 +3237,21 @@ class _Api {
     final bilder = <Uint8List>[];
     for (final a in aufnahmen) {
       // Ein Feld kann grösser sein als ein Ansichtsbild (#333).
-      final datei = b.pfade.absolute(
+      final voll = b.pfade.absolute(
         displayRelativePath(a, mitAnsichtsbild: false),
       );
+      // Die Vorschau dagegen nicht: Ihr grösstes Feld misst höchstens 750
+      // Punkte, Vorschau und Ansichtsbild mindestens 2048 (#646). Bis 3.87
+      // wandelte jede Reglerbewegung bis zu neun Originale neu – ein grosses
+      // JPEG ganz dekodiert. Die gespeicherte Collage kommt weiter aus
+      // [voll].
+      final leicht = vorschau ? b.pfade.absolute(displayRelativePath(a)) : voll;
+      final datei =
+          leicht.path != voll.path &&
+              p.isWithin(b.pfade.root.path, leicht.path) &&
+              await leicht.exists()
+          ? leicht
+          : voll;
       if (!p.isWithin(b.pfade.root.path, datei.path) || !await datei.exists()) {
         return _json({'fehler': 'Datei fehlt'}, status: 404);
       }

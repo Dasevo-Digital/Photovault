@@ -55,6 +55,26 @@ void main() {
     expect(app, isNot(contains('json: { ids: g.ids }')));
   });
 
+  test('eine neue Collage-Vorschau bricht die vorige ab', () {
+    // Das Web verwarf nur das Ergebnis der vorigen Vorschau; am Server lief
+    // sie weiter, beim Ziehen eines Reglers mehrere nebeneinander (#646).
+    final zeichnen = funktion('collageZeichnen');
+    final abbrechen = zeichnen.indexOf('collage.abbruch.abort()');
+    final senden = zeichnen.indexOf("holen('/api/v1/collage'");
+    expect(abbrechen, isNonNegative);
+    expect(senden, greaterThan(abbrechen));
+    expect(zeichnen, contains('signal: abbruch.signal'));
+    expect(zeichnen, contains("x.name !== 'AbortError'"));
+    expect(
+      app,
+      contains(
+        "\$('collage-dialog').addEventListener('close', () => {\n"
+        '  clearTimeout(collage.uhr);\n'
+        '  if (collage.abbruch) collage.abbruch.abort();',
+      ),
+    );
+  });
+
   test('die Frist des Papierkorbs geht nur als 1 bis 3650 Tage hinaus', () {
     // Ein geleertes Feld „nach … Tagen“ schickte Number('') = 0, und der
     // Server leerte daraufhin den ganzen Papierkorb endgültig.

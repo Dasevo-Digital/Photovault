@@ -1555,7 +1555,7 @@ function collageVorlagenFuer(n) {
   return v;
 }
 
-const collage = { ids: [], vorlage: 'raster', format: 'quadrat', abstand: 0.01, ecken: 0, hintergrund: '#ffffff', url: null, nummer: 0, uhr: null };
+const collage = { ids: [], vorlage: 'raster', format: 'quadrat', abstand: 0.01, ecken: 0, hintergrund: '#ffffff', url: null, nummer: 0, uhr: null, abbruch: null };
 
 function oeffneCollage(aufnahmen) {
   const bilder = aufnahmen.filter((a) => a.art !== 'video' && !a.konto);
@@ -1621,9 +1621,14 @@ function collageZeichnen() {
   clearTimeout(collage.uhr);
   collage.uhr = setTimeout(async () => {
     const nummer = ++collage.nummer;
+    // Die vorige Vorschau abbrechen, statt nur ihr Ergebnis zu verwerfen
+    // (#646): Beim Ziehen eines Reglers liefen sonst mehrere nebeneinander.
+    if (collage.abbruch) collage.abbruch.abort();
+    const abbruch = new AbortController();
+    collage.abbruch = abbruch;
     $('collage-bild').classList.add('laedt');
     try {
-      const r = await holen('/api/v1/collage', { method: 'POST', credentials: 'same-origin', headers: { 'X-PV-Web': '1', 'Content-Type': 'application/json' }, body: JSON.stringify(collageWahl(true)) });
+      const r = await holen('/api/v1/collage', { method: 'POST', credentials: 'same-origin', headers: { 'X-PV-Web': '1', 'Content-Type': 'application/json' }, body: JSON.stringify(collageWahl(true)), signal: abbruch.signal });
       if (!r.ok) { let f = null; try { f = (await r.json()).fehler; } catch (_) { /* leer */ } throw new Error(f ? t(f) : t('Fehler {n}', { n: r.status })); }
       const blob = await r.blob();
       if (nummer !== collage.nummer) return;
@@ -1632,12 +1637,19 @@ function collageZeichnen() {
       $('collage-bild').src = collage.url;
       $('collage-meldung').textContent = '';
     } catch (x) {
-      if (nummer === collage.nummer) $('collage-meldung').textContent = x.message;
+      if (nummer === collage.nummer && x.name !== 'AbortError') $('collage-meldung').textContent = x.message;
     } finally {
       if (nummer === collage.nummer) $('collage-bild').classList.remove('laedt');
+      if (collage.abbruch === abbruch) collage.abbruch = null;
     }
   }, 250);
 }
+
+// Wer den Dialog schliesst, braucht keine Vorschau mehr.
+$('collage-dialog').addEventListener('close', () => {
+  clearTimeout(collage.uhr);
+  if (collage.abbruch) collage.abbruch.abort();
+});
 
 $('collage-format').addEventListener('change', (e) => { collage.format = e.target.value; collageZeichnen(); });
 $('collage-abstand').addEventListener('input', (e) => { collage.abstand = Number(e.target.value) / 1000; collageZeichnen(); });
