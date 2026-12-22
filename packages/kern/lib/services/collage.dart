@@ -109,11 +109,78 @@ List<Collagevorlage> collagevorlagen(int n) {
   return v;
 }
 
-/// Die Vorlage [id] für [n] Fotos – sonst das Raster.
-Collagevorlage collagevorlage(int n, String? id) {
+/// Die Vorlage [id] für [n] Fotos – sonst das Raster. Die Jahrescollage
+/// ([jahrescollageVorlageId]) richtet ihre Reihen nach dem [format].
+Collagevorlage collagevorlage(
+  int n,
+  String? id, {
+  Collageformat format = Collageformat.quer,
+}) {
+  if (id == jahrescollageVorlageId && n >= 1 && n <= jahrescollageHoechstens) {
+    return jahrescollageVorlage(n, format: format);
+  }
   final alle = collagevorlagen(n);
   return alle.where((v) => v.id == id).firstOrNull ?? alle.first;
 }
+
+// ---------------------------------------------------------------------------
+// Jahrescollage „12 Monate“ (#687)
+// ---------------------------------------------------------------------------
+
+/// Die Vorlage der Jahrescollage: je Monat mit Fotos ein Feld, in
+/// Monatsfolge von links oben nach rechts unten. Sie steht nicht in
+/// [collagevorlagen] – zu ihr gehören die Monatsbesten eines Jahres, nicht
+/// eine beliebige Auswahl.
+const jahrescollageVorlageId = 'monate';
+
+/// Ein Feld je Monat.
+const jahrescollageHoechstens = 12;
+
+/// Im Querformat: Zwölf Felder stehen dann 4 × 3.
+const jahrescollageFormat = Collageformat.quer;
+
+/// Die Jahrescollage für [n] Monate (1 bis 12) im [format].
+///
+/// Die Felder liegen in Reihen gleicher Höhe, in jeder Reihe gleich breit,
+/// die unteren Reihen bekommen den Rest (wie beim Raster). Wie viele
+/// Reihen, entscheidet die Form der Felder: Sie sollen so nah wie möglich
+/// an 5 : 4 liegen – zwölf Monate im Querformat werden so 4 × 3, im
+/// Quadrat 3 × 4, und fehlen Monate, rückt das Raster zusammen, statt
+/// Lücken zu lassen.
+///
+/// **Ohne Monatsnamen.** Die Schriften von `package:image` sind grobe
+/// Bitmaps ohne Umlaute („März“), und die Collage entsteht am Server, der
+/// die Sprache des Betrachters nicht kennt. Die Folge der Felder sagt den
+/// Monat schon.
+Collagevorlage jahrescollageVorlage(
+  int n, {
+  Collageformat format = jahrescollageFormat,
+}) {
+  final anzahl = n.clamp(1, jahrescollageHoechstens);
+  final seiten = format.breite / format.hoehe;
+  const ziel = 1.25;
+  List<int>? beste;
+  var besteAbweichung = double.infinity;
+  for (var reihen = 1; reihen <= anzahl; reihen++) {
+    final je = _verteile(anzahl, reihen);
+    var abweichung = 0.0;
+    for (final spalten in je) {
+      // Ein Feld ist (Breite / Spalten) : (Höhe / Reihen).
+      final form = seiten * reihen / spalten;
+      abweichung += spalten * (math.log(form / ziel)).abs();
+    }
+    if (abweichung < besteAbweichung - 1e-9) {
+      besteAbweichung = abweichung;
+      beste = je;
+    }
+  }
+  return Collagevorlage(jahrescollageVorlageId, _reihen(beste!));
+}
+
+/// Wann die Jahrescollage aufgenommen sein soll: am 31. Dezember des
+/// Jahres, mittags – so steht sie in der Zeitleiste am Ende ihres Jahres,
+/// auch wenn eine Zeitzone die Uhrzeit verschiebt.
+DateTime jahrescollageZeit(int jahr) => DateTime(jahr, 12, 31, 12);
 
 /// Was eine Collage braucht. Alles lässt sich an ein Isolate schicken.
 class Collageauftrag {

@@ -87,4 +87,90 @@ void main() {
     expect(collagefarbe('zzz'), 0xFFFFFF);
     expect(collagefarbe(null), 0xFFFFFF);
   });
+
+  group('Jahrescollage „12 Monate“ (#687)', () {
+    /// Die Felder als Raster „Spalten je Reihe“, von oben nach unten.
+    List<int> reihen(Collagevorlage v) {
+      final je = <double, int>{};
+      for (final f in v.felder) {
+        je[f.y] = (je[f.y] ?? 0) + 1;
+      }
+      return [for (final y in je.keys.toList()..sort()) je[y]!];
+    }
+
+    test('zwölf Monate im Querformat: 4 × 3, in Monatsfolge', () {
+      final v = jahrescollageVorlage(12);
+      expect(v.id, jahrescollageVorlageId);
+      expect(reihen(v), [4, 4, 4]);
+      // Links nach rechts, oben nach unten.
+      for (var i = 1; i < v.felder.length; i++) {
+        final a = v.felder[i - 1], b = v.felder[i];
+        expect(b.y > a.y || (b.y == a.y && b.x > a.x), isTrue, reason: '$i');
+      }
+      expect(collagevorlage(12, 'monate').felder, hasLength(12));
+      expect(reihen(jahrescollageVorlage(12, format: Collageformat.quadrat)), [
+        3,
+        3,
+        3,
+        3,
+      ]);
+    });
+
+    test('fehlen Monate, rückt das Raster zusammen', () {
+      for (var n = 1; n <= 12; n++) {
+        final v = jahrescollageVorlage(n);
+        expect(v.felder, hasLength(n), reason: '$n');
+        final flaeche = v.felder.fold<double>(0, (s, f) => s + f.b * f.h);
+        expect(flaeche, closeTo(1, 1e-9), reason: '$n');
+        // Kein Feld wird zum schmalen Streifen.
+        for (final f in v.felder) {
+          final form = f.b * 3600 / (f.h * 2400);
+          expect(form, inInclusiveRange(0.5, 3.0), reason: '$n: $form');
+        }
+      }
+      expect(reihen(jahrescollageVorlage(4)), [2, 2]);
+      expect(reihen(jahrescollageVorlage(9)), [3, 3, 3]);
+      expect(reihen(jahrescollageVorlage(11)), [3, 4, 4]);
+      // Über die Vorlagen der gewöhnlichen Collage: auch mit 4 Fotos die
+      // Monatsvorlage, wenn sie gewünscht ist.
+      expect(collagevorlage(4, 'monate').id, 'monate');
+      expect(collagevorlagen(12), isEmpty, reason: 'nicht in der Auswahl');
+    });
+
+    test('gezeichnet: Grösse, Feldfolge, Aufnahmezeit am 31.12.', () {
+      // Zwölf Farben, je Monat eine.
+      final farben = [
+        for (var i = 0; i < 12; i++)
+          (20 * i + 10, 255 - 20 * i, (i * 70) % 256),
+      ];
+      final jpeg = zeichneCollageJetzt(
+        Collageauftrag(
+          bilder: [for (final (r, g, b) in farben) farbbild(r, g, b)],
+          vorlage: jahrescollageVorlage(12),
+          breite: 360,
+          hoehe: 240,
+          abstand: 0.01,
+          zeit: jahrescollageZeit(2026),
+        ),
+      );
+      final bild = img.decodeJpg(jpeg)!;
+      expect((bild.width, bild.height), (360, 240));
+      final felder = jahrescollageVorlage(12).felder;
+      for (var i = 0; i < 12; i++) {
+        final f = felder[i];
+        final p = bild.getPixel(
+          ((f.x + f.b / 2) * 360).round(),
+          ((f.y + f.h / 2) * 240).round(),
+        );
+        final (r, g, b) = farben[i];
+        expect((p.r - r).abs(), lessThan(24), reason: 'Monat ${i + 1} rot');
+        expect((p.g - g).abs(), lessThan(24), reason: 'Monat ${i + 1} grün');
+        expect((p.b - b).abs(), lessThan(24), reason: 'Monat ${i + 1} blau');
+      }
+      expect(
+        img.decodeJpgExif(jpeg)!.exifIfd['DateTimeOriginal']!.toString(),
+        '2026:12:31 12:00:00',
+      );
+    });
+  });
 }
