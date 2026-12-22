@@ -282,9 +282,90 @@ void main() {
     await _bis(tester, () => find.byType(Image).evaluate().isNotEmpty);
     final gezeigt = [
       for (final w in tester.widgetList<Image>(find.byType(Image)))
-        if (w.image case BibliotheksBild(:final relativ)) relativ,
+        if (w.image case ResizeImage(
+          imageProvider: BibliotheksBild(:final relativ),
+        ))
+          relativ,
     ];
     expect(gezeigt, ['previews/v1.jpg']);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(milliseconds: 10));
+  });
+
+  testWidgets('#639 „Im Foto zeigen“ dekodiert eine Restaurierung nicht in '
+      'voller Grösse', (tester) async {
+    final ordner = Directory.systemTemp.createTempSync('pv_personen_');
+    addTearDown(() => ordner.deleteSync(recursive: true));
+    final db = AppDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    late FaceData gesicht;
+    await tester.runAsync(() async {
+      // Ein Scan von 3000 × 2000, viermal so gross restauriert.
+      await db.insertAsset(
+        AssetsCompanion.insert(
+          id: 'r1',
+          originalFileName: 'r1.jpg',
+          relativePath: 'originals/r1.jpg',
+          checksum: 'pruef-r1',
+          type: 'IMAGE',
+          fileCreatedAt: DateTime(1980),
+          importedAt: DateTime(2026),
+          widthPx: const Value(12000),
+          heightPx: const Value(8000),
+          restoredRelativePath: const Value('restored/r1.jpg'),
+          thumbnailRelativePath: const Value('thumbnails/r1.jpg'),
+        ),
+      );
+      await db
+          .into(db.faces)
+          .insert(
+            FacesCompanion.insert(
+              id: 'fr',
+              assetId: 'r1',
+              boxX: 0.4,
+              boxY: 0.3,
+              boxW: 0.1,
+              boxH: 0.15,
+            ),
+          );
+      gesicht = (await db.facesForAsset('r1')).single;
+    });
+    final pfade = (await tester.runAsync(
+      () => StoragePaths.forTesting(ordner),
+    ))!;
+    final sitzung = Sitzung()
+      ..db = db
+      ..paths = pfade;
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('de'),
+        localizationsDelegates: AppTexte.localizationsDelegates,
+        supportedLocales: AppTexte.supportedLocales,
+        home: GesichtImFoto(sitzung: sitzung, gesicht: gesicht),
+      ),
+    );
+    await _bis(tester, () => find.byType(Image).evaluate().isNotEmpty);
+    final bild = tester.widget<Image>(find.byType(Image)).image;
+    // Dasselbe Bild wie im Betrachter, aber höchstens 4096 Punkte lang
+    // statt 12000 – ungekürzt rund 380 MB im Speicher.
+    expect(
+      bild,
+      isA<ResizeImage>()
+          .having((r) => r.width, 'Breite', gesichtImFotoKante)
+          .having((r) => r.height, 'Höhe', gesichtImFotoKante)
+          .having((r) => r.policy, 'Regel', ResizeImagePolicy.fit)
+          .having((r) => r.allowUpscaling, 'vergrössert', isFalse)
+          .having(
+            (r) => r.imageProvider,
+            'Quelle',
+            isA<BibliotheksBild>().having(
+              (b) => b.relativ,
+              'Pfad',
+              'restored/r1.jpg',
+            ),
+          ),
+    );
+    expect(gesichtImFotoKante, lessThanOrEqualTo(4096));
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(milliseconds: 10));
   });

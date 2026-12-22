@@ -23,6 +23,21 @@ Future<void> zeigeGesichtImFoto(
   ),
 );
 
+/// Höchstens so viele Punkte an der langen Seite dekodiert die Seite das
+/// Foto (#639).
+///
+/// **Warum.** Gezeigt wird, was auch der Betrachter zeigt
+/// ([displayRelativePath]): zuerst die Restaurierung, die viermal so
+/// gross ist wie das Original. Ein Scan von 3000 × 2000 Punkten wird
+/// 12000 × 8000 gross und belegte ungekürzt rund 380 MB im Speicher, ein
+/// 48-Megapixel-Original ohne Vorschau rund 190 MB – der Bildspeicher war
+/// verdrängt, und auf älteren iPhones beendete iOS die App. Betrachter,
+/// Vergleich und Diashow begrenzten schon, diese Seite nicht. 4096 Punkte
+/// belegen höchstens 64 MB und lassen beim Vergrössern ein Gesicht auch
+/// in einer Gruppe noch erkennen. Die Rahmen sind Anteile des Bildes und
+/// sitzen auf dem verkleinerten genauso.
+const gesichtImFotoKante = 4096;
+
 /// Der kleine Knopf in der Ecke eines Gesichtsausschnitts, der
 /// [zeigeGesichtImFoto] öffnet.
 class ImFotoKnopf extends StatelessWidget {
@@ -157,9 +172,9 @@ class _GesichtImFotoState extends State<GesichtImFoto> {
                         children: [
                           if (_bild(a) case final bild?)
                             Image(
-                              image: BibliotheksBild(
-                                widget.sitzung.paths,
-                                bild,
+                              image: begrenzt(
+                                BibliotheksBild(widget.sitzung.paths, bild),
+                                gesichtImFotoKante,
                               ),
                               fit: BoxFit.fill,
                               errorBuilder: (context, _, _) => Center(
