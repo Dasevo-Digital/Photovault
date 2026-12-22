@@ -415,6 +415,8 @@ Handler baueApi({
     ..get('/api/v1/erinnerungen', api.erinnerungen)
     ..get('/api/v1/rueckblick', rueckblick.rueckblick)
     ..get('/api/v1/jahresrueckblick/<jahr>', rueckblick.jahresrueckblick)
+    // Die Karte „Dein Jahr“ zum Jahresende (#684).
+    ..get('/api/v1/jahresende', rueckblick.jahresende)
     ..get('/api/v1/kalender', rueckblick.jahre)
     ..get('/api/v1/kalender/<jahr>', rueckblick.monate)
     ..get('/api/v1/kalender/<jahr>/<monat>', rueckblick.monat)
@@ -1016,6 +1018,12 @@ class _Api {
           // Server kennt den Befehl nicht; der Rechner schickt dann je
           // Gesicht einen.
           'zuordnungenLoesen': 1,
+          // Jahresrückblick zum Jahresende: Höhepunkte, Jahresfilm und
+          // Monatsbeste in `/api/v1/jahresrueckblick/<jahr>`, die Karte
+          // `/api/v1/jahresende` und die Jahrescollage (Vorlage „monate“
+          // mit bis zu zwölf Fotos und `jahr`) in `POST /api/v1/collage`
+          // (#684–#687). Ein älterer Server kennt nichts davon.
+          'jahresrueckblick': 1,
         },
         'fassung': serverFassung,
         if (serverCommit.isNotEmpty) 'commit': serverCommit,
@@ -3192,12 +3200,16 @@ class _Api {
     }
     if (k is! Map) return _json({'fehler': 'kein JSON'}, status: 400);
     final ids = k['ids'];
+    // Die Jahrescollage (#687) hat ein Feld je Monat, bis zu zwölf.
+    final hoechstens = k['vorlage'] == jahrescollageVorlageId
+        ? jahrescollageHoechstens
+        : collageHoechstens;
     if (ids is! List ||
         ids.length < collageMindestens ||
-        ids.length > collageHoechstens ||
+        ids.length > hoechstens ||
         ids.any((x) => x is! String)) {
       return _json({
-        'fehler': '$collageMindestens bis $collageHoechstens Fotos',
+        'fehler': '$collageMindestens bis $hoechstens Fotos',
       }, status: 400);
     }
     final aufnahmen = <AssetData>[];
@@ -3211,21 +3223,31 @@ class _Api {
     final vorlage = k['vorlage'], formatname = k['format'];
     final abstand = k['abstand'], ecken = k['ecken'];
     final hintergrund = k['hintergrund'];
+    // Das Jahr einer Jahrescollage: Sie steht dann am 31.12. (#687).
+    final jahr = k['jahr'];
     if ((vorlage != null && vorlage is! String) ||
         (formatname != null && formatname is! String) ||
         (abstand != null && abstand is! num) ||
         (ecken != null && ecken is! num) ||
-        (hintergrund != null && hintergrund is! String)) {
+        (hintergrund != null && hintergrund is! String) ||
+        (jahr != null && (jahr is! int || jahr < 1800 || jahr > 2200))) {
       return _json({'fehler': 'Angaben unlesbar'}, status: 400);
     }
     final vorschau = k['vorschau'] == true;
     final format =
-        Collageformat.namens(formatname as String?) ?? Collageformat.quadrat;
+        Collageformat.namens(formatname as String?) ??
+        (vorlage == jahrescollageVorlageId
+            ? jahrescollageFormat
+            : Collageformat.quadrat);
     // Die Vorschau in einem Viertel der Grösse – schnell genug zum Spielen.
     final teiler = vorschau ? 4 : 1;
     final auftrag0 = Collageauftrag(
       bilder: const [],
-      vorlage: collagevorlage(aufnahmen.length, vorlage as String?),
+      vorlage: collagevorlage(
+        aufnahmen.length,
+        vorlage as String?,
+        format: format,
+      ),
       breite: format.breite ~/ teiler,
       hoehe: format.hoehe ~/ teiler,
       abstand: (abstand as num?)?.toDouble() ?? 0.01,
@@ -3261,9 +3283,11 @@ class _Api {
       }
       bilder.add(bytes);
     }
-    final juengste = aufnahmen
-        .map((a) => a.fileCreatedAt)
-        .reduce((x, y) => x.isAfter(y) ? x : y);
+    final juengste = jahr is int
+        ? jahrescollageZeit(jahr)
+        : aufnahmen
+              .map((a) => a.fileCreatedAt)
+              .reduce((x, y) => x.isAfter(y) ? x : y);
     final jpeg = await zeichneCollage(
       Collageauftrag(
         bilder: bilder,

@@ -2533,6 +2533,66 @@ void main() {
     },
   );
 
+  test('Collage: die Jahrescollage mit bis zu zwölf Monaten (#687)', () async {
+    final ids = [
+      for (var i = 0; i < 10; i++)
+        await ladeHoch(erikaToken, 'm$i.jpg', 20 * i),
+    ];
+    final db = (await bibliotheken.fuer(erika.id)).bibliothek.db;
+    Future<Response> collage(Map<String, Object?> k) => frag(
+      'POST',
+      '/api/v1/collage',
+      token: erikaToken,
+      kopf: {'content-type': 'application/json'},
+      inhalt: jsonEncode(k),
+    );
+
+    // Zehn Fotos gehen nur mit der Monatsvorlage.
+    expect((await collage({'ids': ids})).statusCode, 400);
+    final v = await collage({
+      'ids': ids,
+      'vorlage': 'monate',
+      'jahr': 2026,
+      'vorschau': true,
+    });
+    expect(v.statusCode, 200);
+    final klein = img.decodeJpg(
+      Uint8List.fromList(await v.read().expand((x) => x).toList()),
+    )!;
+    expect((klein.width, klein.height), (900, 600), reason: 'Querformat');
+
+    final r = await collage({'ids': ids, 'vorlage': 'monate', 'jahr': 2026});
+    expect(r.statusCode, 201);
+    final neu = (await db.assetById(
+      (await jsonAus(r))['aufnahme']! as String,
+    ))!;
+    expect(neu.fileCreatedAt, DateTime(2026, 12, 31, 12));
+    expect((neu.widthPx, neu.heightPx), (3600, 2400));
+
+    for (final falsch in const [
+      {'jahr': '2026'},
+      {'jahr': 99999},
+    ]) {
+      expect(
+        (await collage({
+          'ids': ids,
+          'vorlage': 'monate',
+          ...falsch,
+        })).statusCode,
+        400,
+        reason: '$falsch',
+      );
+    }
+    expect(
+      (await collage({
+        'ids': [...ids, ...ids.take(3)],
+        'vorlage': 'monate',
+      })).statusCode,
+      400,
+      reason: 'dreizehn',
+    );
+  });
+
   test('Als JPEG herunterladen: Grösse, Name, Datum ohne Ort (#210)', () async {
     final id = await ladeHoch(erikaToken, 'Hafen am Abend.jpg', 90);
     final db = (await bibliotheken.fuer(erika.id)).bibliothek.db;
@@ -2788,6 +2848,130 @@ void main() {
       ))['jahre'],
       isEmpty,
     );
+  });
+
+  test('Jahresrückblick: Höhepunkte, Film, Monatsbeste und Karte zum '
+      'Jahresende (#684–#687)', () async {
+    final alt1 = await ladeHoch(erikaToken, 'alt1.jpg', 10);
+    final alt2 = await ladeHoch(erikaToken, 'alt2.jpg', 20);
+    final a = await ladeHoch(erikaToken, 'a.jpg', 30);
+    final b = await ladeHoch(erikaToken, 'b.jpg', 60);
+    final c = await ladeHoch(erikaToken, 'c.jpg', 90);
+    final d = await ladeHoch(erikaToken, 'd.jpg', 120);
+    final db = (await bibliotheken.fuer(erika.id)).bibliothek.db;
+    Future<void> setze(
+      String id,
+      DateTime wann, {
+      String? land,
+      String? ort,
+      bool favorit = false,
+      bool gesperrt = false,
+    }) => (db.update(db.assets)..where((t) => t.id.equals(id))).write(
+      AssetsCompanion(
+        fileCreatedAt: Value(wann),
+        datumGeschaetzt: const Value(false),
+        locationCountry: Value(land),
+        locationCity: Value(ort),
+        isFavorite: Value(favorit),
+        isLocked: Value(gesperrt),
+      ),
+    );
+    await setze(alt1, DateTime(2025, 6, 1, 12), land: 'Germany', ort: 'Bonn');
+    await setze(alt2, DateTime(2025, 7, 1, 12), land: 'Germany', ort: 'Bonn');
+    await setze(a, DateTime(2026, 1, 5, 12), land: 'Germany', ort: 'Bonn');
+    await setze(b, DateTime(2026, 3, 4, 12), land: 'Japan', ort: 'Tokyo');
+    await setze(
+      c,
+      DateTime(2026, 3, 4, 15),
+      land: 'Japan',
+      ort: 'Tokyo',
+      favorit: true,
+    );
+    await setze(d, DateTime(2026, 6, 1, 12), favorit: true, gesperrt: true);
+
+    final j = await jsonAus(
+      await frag(
+        'GET',
+        '/api/v1/jahresrueckblick/2026?sprache=de',
+        token: erikaToken,
+      ),
+    );
+    // Die alten Felder bleiben.
+    expect(j['fotos'], 3, reason: 'ohne das gesperrte');
+    expect(
+      {for (final x in (j['auswahl']! as List).cast<Map>()) x['id']},
+      {a, b, c},
+    );
+    expect(j['laender'], ['Deutschland', 'Japan']);
+    final h = j['hoehepunkte']! as Map;
+    expect(h['staerksterTag'], {'tag': '2026-03-04', 'fotos': 2, 'videos': 0});
+    expect(h['zumErstenMal'], {
+      'laender': [
+        {'land': 'Japan', 'tag': '2026-03-04'},
+      ],
+      'orte': [
+        {'ort': 'Tokyo', 'land': 'Japan', 'tag': '2026-03-04'},
+      ],
+    });
+    expect(h['vorjahr'], {'jahr': 2025, 'fotos': 2, 'videos': 0, 'tage': 2});
+    expect(h['person'], isNull);
+    expect(h['reise'], isNull);
+    expect(
+      [
+        for (final k in (j['film']! as List).cast<Map>())
+          [
+            k['monat'],
+            for (final x in (k['aufnahmen'] as List).cast<Map>()) x['id'],
+          ],
+      ],
+      [
+        [1, a],
+        [3, b, c],
+      ],
+    );
+    expect(
+      [
+        for (final m in (j['monatsbeste']! as List).cast<Map>())
+          [m['monat'], (m['aufnahme'] as Map)['id']],
+      ],
+      [
+        [1, a],
+        [3, c],
+      ],
+    );
+    // Ein Jahr ohne früheres: keine Höhepunkte ohne Grundlage.
+    final frueh = await jsonAus(
+      await frag('GET', '/api/v1/jahresrueckblick/2025', token: erikaToken),
+    );
+    expect((frueh['hoehepunkte']! as Map)['zumErstenMal'], isNull);
+    expect((frueh['hoehepunkte']! as Map)['vorjahr'], isNull);
+
+    Future<Map<String, Object?>> ende(String heute, {String? token}) async =>
+        jsonAus(
+          await frag(
+            'GET',
+            '/api/v1/jahresende?heute=$heute',
+            token: token ?? erikaToken,
+          ),
+        );
+    final karte = await ende('2026-12-22');
+    expect(karte['jahr'], 2026);
+    expect(karte['fotos'], 3);
+    expect(karte['videos'], 0);
+    expect(karte['tage'], 2);
+    expect(karte['laender'], 2);
+    expect(
+      [for (final x in (karte['vorschau']! as List).cast<Map>()) x['id']],
+      [a, b, c],
+    );
+    expect((await ende('2027-01-31'))['jahr'], 2026);
+    expect(await ende('2026-12-19'), {'jahr': null});
+    expect(await ende('2027-02-01'), {'jahr': null});
+    // Ein Konto mit leerem Jahr bekommt keine Karte.
+    expect(await ende('2026-12-22', token: maxToken), {'jahr': null});
+
+    final z = await jsonAus(await frag('GET', '/api/v1/zustand'));
+    expect((z['funktionen']! as Map)['jahresrueckblick'], 1);
   });
 
   test('Intelligente Alben: gemerkte Suchen als Album (#187)', () async {

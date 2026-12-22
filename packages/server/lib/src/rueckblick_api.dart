@@ -4,6 +4,7 @@ import 'package:kern/db/database.dart';
 import 'package:kern/db/rasterzeile.dart';
 import 'package:kern/services/laendernamen.dart';
 import 'package:kern/services/feiertage.dart';
+import 'package:kern/services/jahresende.dart';
 import 'package:kern/services/rueckblickseite.dart';
 import 'package:shelf/shelf.dart';
 
@@ -108,7 +109,10 @@ class Rueckblickapi {
   }
 
   /// `GET /api/v1/jahresrueckblick/<jahr>?sprache=` → Zahlen, Monate,
-  /// Auswahl, Personen und Reisen eines Jahres.
+  /// Auswahl, Personen und Reisen eines Jahres; dazu (Fähigkeit
+  /// `jahresrueckblick` in `/api/v1/zustand`) die Höhepunkte (#686), der
+  /// Jahresfilm je Monat (#685) und die Monatsbesten für die Collage (#687).
+  /// Länder stehen in der [sprache], Tage als `JJJJ-MM-TT`.
   Future<Response> jahresrueckblick(Request anfrage, String jahr) async {
     final j = int.tryParse(jahr);
     if (j == null || j < 1800 || j > 2200) {
@@ -147,6 +151,95 @@ class Rueckblickapi {
             'bis': r.bis.toIso8601String(),
           },
       ],
+      'hoehepunkte': _hoehepunkte(i.hoehepunkte, sprache),
+      'film': [
+        for (final k in i.film)
+          {'monat': k.monat, 'aufnahmen': _zeilen(k.fotos)},
+      ],
+      'monatsbeste': [
+        for (final b in i.monatsbeste)
+          {'monat': b.monat, 'aufnahme': zeileAlsJson(Rasterzeile.aus(b.foto))},
+      ],
+    });
+  }
+
+  /// Die Höhepunkte (#686); was nicht belegt ist, steht als `null` da.
+  static Map<String, Object?> _hoehepunkte(
+    Jahreshoehepunkte h,
+    String sprache,
+  ) => {
+    'staerksterTag': switch (h.staerksterTag) {
+      null => null,
+      final t => {'tag': _tag(t.tag), 'fotos': t.fotos, 'videos': t.videos},
+    },
+    'zumErstenMal': switch (h.zumErstenMal) {
+      null => null,
+      final e => {
+        'laender': [
+          for (final l in e.laender)
+            {'land': landAnzeige(l.land, sprache), 'tag': _tag(l.tag)},
+        ],
+        'orte': [
+          for (final o in e.orte)
+            {
+              'ort': o.ort,
+              'land': o.land == null ? null : landAnzeige(o.land, sprache),
+              'tag': _tag(o.tag),
+            },
+        ],
+      },
+    },
+    'vorjahr': switch (h.vorjahr) {
+      null => null,
+      final v => {
+        'jahr': v.jahr,
+        'fotos': v.fotos,
+        'videos': v.videos,
+        'tage': v.tage,
+      },
+    },
+    'person': switch (h.person) {
+      null => null,
+      final p => {
+        'id': p.person.id,
+        'name': p.person.name,
+        'bild': p.person.coverFaceCropPath,
+        'anzahl': p.anzahl,
+      },
+    },
+    'reise': switch (h.reise) {
+      null => null,
+      final r => {
+        'id': r.reise.id,
+        'name': r.reise.name,
+        'von': r.reise.von.toIso8601String(),
+        'bis': r.reise.bis.toIso8601String(),
+        'tage': r.tage,
+      },
+    },
+  };
+
+  /// `GET /api/v1/jahresende?heute=JJJJ-MM-TT` → die Karte „Dein Jahr“
+  /// für die Startansicht (#684): vom 20.12. bis 31.01. das Jahr, das zu
+  /// Ende geht, mit seinen Zahlen und bis zu vier Vorschaubildern; sonst –
+  /// oder wenn das Jahr leer ist – `{"jahr": null}`.
+  ///
+  /// Schlank, weil die Weboberfläche sie bei jedem Start fragt: keine
+  /// Höhepunkte, keine Personen, keine Reisen. Ob die Karte weggeklickt
+  /// ist, weiss nur der Browser (`localStorage`).
+  Future<Response> jahresende(Request anfrage) async {
+    final jahr = jahresendeJahr(_heute(anfrage));
+    final k = jahr == null ? null : await jahreskarte(await _db(anfrage), jahr);
+    if (k == null) return _json({'jahr': null});
+    final z = k.zahlen;
+    return _json({
+      'jahr': k.jahr,
+      'fotos': z.fotos,
+      'videos': z.videos,
+      'tage': z.tage,
+      'laender': z.laender.length,
+      'orte': z.orte.length,
+      'vorschau': _zeilen(k.vorschau),
     });
   }
 
