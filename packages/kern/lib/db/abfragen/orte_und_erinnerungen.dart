@@ -394,6 +394,21 @@ extension ErinnerungsAbfragen on AppDatabase {
     return geladen..sort((a, b) => b.fileCreatedAt.compareTo(a.fileCreatedAt));
   }
 
+  /// Ob die Uhrzeit von [wann] vermutlich erfunden ist: auf voller
+  /// Ortszeit-Stunde ([_aufVollerStunde]) und von niemandem bestätigt.
+  ///
+  /// **Er gilt nur, solange niemand nachgesehen hat.** Der Lauf
+  /// „Herkunft der Aufnahmedaten" öffnet die Datei und setzt
+  /// [Assets.datumGeprueft]; was er dabei nicht als geschätzt markiert,
+  /// hat dort ein echtes Datum stehen. An der echten Bibliothek sind das
+  /// **149 Aufnahmen auf voller Stunde, die der Lauf bestätigt hat** –
+  /// 148 davon am 27. August. Sie danach weiter auszuschliessen hiesse,
+  /// eine Vermutung über einen Beleg zu stellen.
+  ///
+  /// In Dart und nicht in SQL (#680): siehe [countAuffaelligeAufnahmedaten].
+  bool _verdaechtigeUhrzeit(DateTime wann, {required bool geprueft}) =>
+      !geprueft && _aufVollerStunde(wann);
+
   /// Kennung und Zeitstempel der Aufnahmen, die als Erinnerung in Frage
   /// kommen – aber nur aus dem [zeitraum] jedes Jahres ausser dem von
   /// [heute]. Den genauen Kalendertag prüft der Aufrufer in Dart.
@@ -471,13 +486,13 @@ extension ErinnerungsAbfragen on AppDatabase {
     // `type`.
     final rest = GenerationContext.fromDb(this)..hasMultipleTables = true;
     (assets.datumGeschaetzt.equals(false) &
-            _nichtAufVollerStunde() &
             _inZeitleiste(assets) &
             await erinnerungsBedingung())
         .writeInto(rest);
     final zeilen = await customSelect(
       'SELECT assets.rowid AS zeile, assets.id AS id, '
-      'assets.file_created_at AS wann '
+      'assets.file_created_at AS wann, '
+      'assets.datum_geprueft AS geprueft '
       'FROM json_each(?) AS b CROSS JOIN assets '
       'ON assets.is_trashed = 0 AND assets.is_locked = 0 '
       "AND assets.file_created_at >= json_extract(b.value, '\$[0]') "
@@ -497,10 +512,13 @@ extension ErinnerungsAbfragen on AppDatabase {
     // [frueheste] und dessen erster Zeitraum), zählt jede Zeile einmal.
     final kandidaten = {
       for (final z in zeilen)
-        z.read<int>('zeile'): (
-          id: z.read<String>('id'),
-          wann: DateTime.fromMillisecondsSinceEpoch(z.read<int>('wann') * 1000),
-        ),
+        if (DateTime.fromMillisecondsSinceEpoch(z.read<int>('wann') * 1000)
+            case final wann
+            when !_verdaechtigeUhrzeit(
+              wann,
+              geprueft: z.read<bool>('geprueft'),
+            ))
+          z.read<int>('zeile'): (id: z.read<String>('id'), wann: wann),
     };
     final folge = kandidaten.keys.toList()..sort();
     return [for (final k in folge) kandidaten[k]!];
@@ -523,12 +541,11 @@ extension ErinnerungsAbfragen on AppDatabase {
   ) async {
     final gesucht = {for (final t in tage) t.month * 100 + t.day: t};
     final schlank = selectOnly(assets)
-      ..addColumns([assets.id, assets.fileCreatedAt])
+      ..addColumns([assets.id, assets.fileCreatedAt, assets.datumGeprueft])
       ..where(
         assets.isTrashed.equals(false) &
             assets.isLocked.equals(false) &
             assets.datumGeschaetzt.equals(false) &
-            _nichtAufVollerStunde() &
             _inZeitleiste(assets) &
             await erinnerungsBedingung(),
       );
@@ -537,6 +554,12 @@ extension ErinnerungsAbfragen on AppDatabase {
       final wann = DateTime.fromMillisecondsSinceEpoch(
         zeile.rawData.read<int>('assets.file_created_at') * 1000,
       );
+      if (_verdaechtigeUhrzeit(
+        wann,
+        geprueft: zeile.rawData.read<bool>('assets.datum_geprueft'),
+      )) {
+        continue;
+      }
       final tag = gesucht[wann.month * 100 + wann.day];
       if (tag == null || wann.year >= tag.year) continue;
       (jeTag[tag] ??= []).add(zeile.rawData.read<String>('assets.id'));

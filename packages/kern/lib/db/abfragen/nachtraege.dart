@@ -486,35 +486,41 @@ extension NachtragsAbfragen on AppDatabase {
   /// eine Eigenschaft der Uhrzeit, die jemand gesehen hat, als der Wert
   /// entstand. In Zonen mit halbstuendigem Versatz – Indien, Teile
   /// Australiens – laege eine erfundene Mitternacht in UTC bei 1800
-  /// Sekunden und bliebe ungezaehlt. Der Sommerzeitsprung stoert dabei
-  /// nicht: Er betraegt ueberall volle Stunden und aendert am Rest der
-  /// Division nichts.
-  /// Der Verdacht als Ausdruck, fuer alle, die ihn ausschliessen wollen –
-  /// siehe [countAuffaelligeAufnahmedaten] fuer die Begruendung der
-  /// vollen Stunde.
+  /// Sekunden und bliebe ungezaehlt.
   ///
-  /// **Er gilt nur, solange niemand nachgesehen hat.** Der Lauf
-  /// „Herkunft der Aufnahmedaten" oeffnet die Datei und setzt
-  /// [Assets.datumGeprueft]; was er dabei nicht als geschaetzt markiert,
-  /// hat dort ein echtes Datum stehen. An der echten Bibliothek sind das
-  /// **149 Aufnahmen auf voller Stunde, die der Lauf bestaetigt hat** –
-  /// 148 davon am 27. August. Sie danach weiter auszuschliessen hiesse,
-  /// eine Vermutung ueber einen Beleg zu stellen.
-  Expression<bool> _nichtAufVollerStunde() => CustomExpression<bool>(
-    '(datum_geprueft = 1 OR (file_created_at + '
-    '${DateTime.now().timeZoneOffset.inSeconds}) % 3600 <> 0)',
-  );
+  /// **Und mit dem Versatz von damals, nicht dem von heute** (#680).
+  /// Vorher rechnete SQL mit `DateTime.now().timeZoneOffset`. Das ging
+  /// nur gut, solange sich der Versatz um volle Stunden aendert. Auf Lord
+  /// Howe springt die Sommerzeit um 30 Minuten, und im Sommer fiel jede
+  /// erfundene Mitternacht eines Wintertags aus dem Verdacht – im Winter
+  /// umgekehrt. Ebenso bei frueheren Versaetzen (Nepal bis 1986 +5:30,
+  /// heute +5:45). Den Ausschlag gibt jetzt Dart ([_aufVollerStunde]),
+  /// mit derselben Ortszeit, die die App anzeigt; SQL waehlt nur vor
+  /// ([_vielleichtAufVollerStunde]).
+  Future<int> countAuffaelligeAufnahmedaten() async {
+    final abfrage = selectOnly(assets)
+      ..addColumns([assets.fileCreatedAt])
+      ..where(
+        _datumOffen(false) &
+            assets.fileCreatedAt.isNotNull() &
+            _vielleichtAufVollerStunde,
+      );
+    var anzahl = 0;
+    for (final zeile in await abfrage.get()) {
+      if (_aufVollerStunde(zeile.read(assets.fileCreatedAt)!)) anzahl++;
+    }
+    return anzahl;
+  }
 
-  Future<int> countAuffaelligeAufnahmedaten() => _countWhere(
-    _datumOffen(false) &
-        assets.fileCreatedAt.isNotNull() &
-        // file_created_at liegt als Sekunden seit 1970 vor, nicht als
-        // Text und nicht in Millisekunden – der Rest der Division ist
-        // deshalb direkt zu haben.
-        CustomExpression<bool>(
-          '(file_created_at + '
-          '${DateTime.now().timeZoneOffset.inSeconds}) % 3600 = 0',
-        ),
+  /// Was auf einer vollen Stunde der Ortszeit liegen *kann*: Seit 1980
+  /// ist jeder Versatz ein Vielfaches einer Viertelstunde, eine volle
+  /// Ortsstunde liegt dann auf einem Vielfachen von 900 Sekunden. Davor
+  /// gab es krumme (Liberia −0:44:30 bis 1972, Kiritimati −10:40 bis
+  /// 1979, die Ortszeit vor den Zonen); was so alt ist, geht ganz an
+  /// [_aufVollerStunde]. `file_created_at` liegt als Sekunden seit 1970
+  /// vor, der Rest der Division ist deshalb direkt zu haben.
+  static const _vielleichtAufVollerStunde = CustomExpression<bool>(
+    '(file_created_at % 900 = 0 OR file_created_at < 315532800)',
   );
 
   /// Vermerkt „nachgesehen" für eine ganze Gruppe – und setzt bei denen
@@ -1079,4 +1085,13 @@ extension NachtragsAbfragen on AppDatabase {
           translateCaptions: Value(an),
         ),
       );
+}
+
+/// Ob [wann] auf einer vollen Stunde der Ortszeit liegt – Minute und
+/// Sekunde null, mit dem Versatz, der zu diesem Zeitpunkt galt (#680).
+/// Das Zeichen einer erfundenen Uhrzeit, siehe
+/// [NachtragsAbfragen.countAuffaelligeAufnahmedaten].
+bool _aufVollerStunde(DateTime wann) {
+  final ort = wann.toLocal();
+  return ort.minute == 0 && ort.second == 0;
 }

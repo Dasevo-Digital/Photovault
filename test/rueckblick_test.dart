@@ -1,8 +1,12 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kern/db/database.dart';
 import 'package:kern/services/rueckblick.dart';
+import 'package:path/path.dart' as p;
 
 /// **Der Abschnitt verschwand an 104 Tagen im Jahr wortlos.**
 ///
@@ -123,6 +127,58 @@ void main() {
         expect(treffer.length, 1);
         expect(treffer.single.datumGeprueft, isTrue);
       },
+    );
+
+    test(
+      'die volle Stunde in Ortszeit von damals, in jeder Zeitzone (#680)',
+      () async {
+        // Vorher rechnete SQL mit dem Versatz von heute. Auf Lord Howe
+        // springt die Sommerzeit um 30 Minuten: Im Sommer galt dann eine
+        // erfundene Mitternacht im August als echt und 14:30 als erfunden,
+        // im Winter umgekehrt. In Kathmandu traf es alles vor 1986
+        // (+5:30 statt heute +5:45). Die Zone lässt sich nur je Prozess
+        // setzen, darum läuft die Abfrage in einem eigenen.
+        final sdk = Platform.environment['FLUTTER_ROOT'];
+        final dart = sdk == null
+            ? 'dart'
+            : p.join(sdk, 'bin', 'cache', 'dart-sdk', 'bin', 'dart');
+        for (final zone in [
+          'Australia/Lord_Howe',
+          'Asia/Kolkata',
+          'Asia/Kathmandu',
+          'America/St_Johns',
+          'Europe/Berlin',
+          'UTC',
+        ]) {
+          final r = await Process.run(
+            dart,
+            ['run', 'test/fixtures/volle_stunde_zeitzone.dart'],
+            environment: {'TZ': zone},
+          );
+          expect(r.exitCode, 0, reason: '$zone: ${r.stderr}');
+          expect(jsonDecode(r.stdout as String), {
+            'august': [
+              'frueherKrumm',
+              'frueherViertel',
+              'winterHalb',
+              'winterKrumm',
+            ],
+            'januar': ['sommerHalb', 'sommerKrumm'],
+            'anTagen': [
+              'frueherKrumm',
+              'frueherViertel',
+              'sommerHalb',
+              'sommerKrumm',
+              'winterHalb',
+              'winterKrumm',
+            ],
+            'auffaellig': 3,
+          }, reason: zone);
+        }
+      },
+      // Windows kennt TZ nicht in dieser Form.
+      skip: Platform.isWindows,
+      timeout: const Timeout(Duration(minutes: 3)),
     );
 
     test(
