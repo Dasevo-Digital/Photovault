@@ -395,6 +395,32 @@ void main() {
       expect((jsonDecode(eingang.last.text) as Map)['text'], contains('GB'));
     });
 
+    test(
+      'ein liegengebliebener Umzug: Warnung mit Konto und Grösse (#702)',
+      () async {
+        final rest = File(
+          '${bibliotheken.wurzel.path}/${erika.id}.umzug/library/originals/a.jpg',
+        )..createSync(recursive: true);
+        rest.writeAsBytesSync(List.filled(2000, 1));
+        var spaeter = Duration.zero;
+        final meldungen = Gesundheitsmeldungen(
+          Gesundheit(
+            konten: konten,
+            bibliotheken: bibliotheken,
+            uhr: () => DateTime.now().add(spaeter),
+          ),
+          Melder(Meldeziel(adresse('/haken'))),
+        );
+        await meldungen.pruefe();
+        expect(eingang, isEmpty, reason: 'ein laufender Umzug ist kein Grund');
+        spaeter = const Duration(days: 2);
+        await meldungen.pruefe();
+        final m = jsonDecode(eingang.single.text) as Map;
+        expect(m['ereignis'], 'umzuege.warnung');
+        expect(m['text'], allOf(contains('„erika“'), contains('GB')));
+      },
+    );
+
     test('eine Anfrage auf einen Nachlass ruft den Melder', () async {
       final angefragt = <String>[];
       konten.nachlass.beiAnfrage = (e, besitzer, kontakt) =>

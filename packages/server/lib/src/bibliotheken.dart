@@ -16,6 +16,7 @@ import 'fassungen_aufraeumen.dart';
 import 'rechnen.dart';
 import 'fotokammer.dart';
 import 'hochladen.dart';
+import 'ordnermass.dart';
 import 'speicher.dart';
 import 'videofassung.dart';
 
@@ -46,6 +47,15 @@ class Kontobereich {
 
   /// Fotos, die noch auf ihre Freigabe warten (#336).
   Fotokammer get kammer => hochladen.kammer!;
+}
+
+/// Ein Umzug, der auf dem Server liegt (#702): Zwischenordner und Eingang
+/// zusammen ([Bibliotheken.umzugsreste]).
+class Umzugsrest {
+  const Umzugsrest(this.kontoId, this.mass);
+
+  final String kontoId;
+  final Ordnermass mass;
 }
 
 /// Die Bibliotheken des Servers, eine je Konto, unter
@@ -247,17 +257,172 @@ class Bibliotheken {
   /// `bibliotheken/<Konto>.umzug` besteht. `abschliessen` öffnet die
   /// Bibliothek danach neu – damit räumt es sich selbst auf.
   Future<void> _raeumeUmzugsresteAuf(String kontoId) async {
-    final rest = Directory(p.join(eingang.path, '$kontoId.umzug'));
+    final rest = umzugseingang(kontoId);
     if (!await rest.exists()) return;
-    if (await Directory(p.join(wurzel.path, '$kontoId.umzug')).exists()) {
-      return;
-    }
+    if (await umzugsordner(kontoId).exists()) return;
     try {
       await rest.delete(recursive: true);
       protokoll('Eingang eines abgeschlossenen Umzugs aufgeräumt');
     } on FileSystemException catch (e) {
       protokoll('Eingang eines Umzugs nicht aufgeräumt: $e');
     }
+  }
+
+  /// Der Zwischenordner eines Umzugs (`bibliotheken/<Konto>.umzug`, siehe
+  /// `Umzugsdienst`): Dateien und Datenbank, bis `abschliessen` ihn gegen
+  /// die leere Bibliothek tauscht.
+  Directory umzugsordner(String kontoId) =>
+      Directory(p.join(wurzel.path, '${_pruefe(kontoId)}.umzug'));
+
+  /// Notizen und halbe Dateien eines Umzugs (`eingang/<Konto>.umzug`).
+  Directory umzugseingang(String kontoId) =>
+      Directory(p.join(eingang.path, '${_pruefe(kontoId)}.umzug'));
+
+  static String _pruefe(String kontoId) => _kennung.hasMatch(kontoId)
+      ? kontoId
+      : throw ArgumentError('keine Kontokennung: $kontoId');
+
+  static final _umzugsname = RegExp(r'^([0-9a-f-]{36})\.umzug$');
+
+  /// So lange darf ein Umzug ohne jede Änderung liegen, bevor [raeumeUmzuegeAuf]
+  /// ihn verwirft (#702). Die Bibliothek liegt ja noch auf dem Rechner; ein
+  /// neuer Umzug beginnt dort, wo der Server dann steht.
+  static const umzugFrist = Duration(days: 30);
+
+  /// Ab dieser Ruhe gilt ein Umzug in der Gesundheit als liegengeblieben.
+  static const umzugLiegtAb = Duration(days: 1);
+
+  /// Je Konto die laufende Arbeit am Zwischenordner, nacheinander: Das
+  /// Verwerfen darf nie mitten in den Tausch von `abschliessen` fallen –
+  /// sonst löschte es, was gerade zur Bibliothek des Kontos wird.
+  final _umzugsarbeit = <String, Future<void>>{};
+
+  /// Führt [arbeit] aus, sobald keine andere Arbeit am Umzug von [kontoId]
+  /// mehr läuft. Nicht verschachteln: Wer schon darin ist, wartete auf
+  /// sich selbst.
+  Future<T> imUmzug<T>(String kontoId, Future<T> Function() arbeit) {
+    final vorher = _umzugsarbeit[kontoId] ?? Future<void>.value();
+    final fertig = Completer<void>();
+    _umzugsarbeit[kontoId] = fertig.future;
+    return vorher.then((_) => arbeit()).whenComplete(() {
+      // Danach liegt womöglich mehr, weniger oder gar kein Umzug mehr.
+      _resteGemessen = null;
+      fertig.complete();
+      if (identical(_umzugsarbeit[kontoId], fertig.future)) {
+        _umzugsarbeit.remove(kontoId);
+      }
+    });
+  }
+
+  ({DateTime zeit, List<Umzugsrest> reste})? _resteGemessen;
+
+  /// Die Umzüge, die gerade auf dem Server liegen, mit Grösse und letzter
+  /// Änderung (#702) – für Gesundheit und Kontenliste. Gemessen wird
+  /// höchstens alle [frist]; ein grosser Zwischenordner hat zehntausende
+  /// Dateien.
+  Future<List<Umzugsrest>> umzugsreste({
+    Duration frist = const Duration(minutes: 10),
+  }) async {
+    final g = _resteGemessen;
+    if (g != null && DateTime.now().difference(g.zeit) < frist) return g.reste;
+    final reste = <Umzugsrest>[];
+    if (await wurzel.exists()) {
+      await for (final e in wurzel.list(followLinks: false)) {
+        if (e is! Directory) continue;
+        final m = _umzugsname.firstMatch(p.basename(e.path));
+        if (m == null) continue;
+        final id = m[1]!;
+        reste.add(
+          Umzugsrest(id, await vermesse(e) + await vermesse(umzugseingang(id))),
+        );
+      }
+    }
+    _resteGemessen = (zeit: DateTime.now(), reste: reste);
+    return reste;
+  }
+
+  /// Verwirft den Umzug von [kontoId]: Zwischenordner und Eingang gehen
+  /// weg, die Bibliothek des Kontos bleibt, wie sie ist. Gibt zurück, was
+  /// dort lag – `null`, wenn es keinen Umzug gab.
+  Future<Ordnermass?> verwirfUmzug(String kontoId, {required String grund}) =>
+      imUmzug(kontoId, () => _verwirfUmzug(kontoId, grund));
+
+  Future<Ordnermass?> _verwirfUmzug(String kontoId, String grund) async {
+    final ordner = umzugsordner(kontoId), notizen = umzugseingang(kontoId);
+    if (!await ordner.exists() && !await notizen.exists()) return null;
+    final mass = await vermesse(ordner) + await vermesse(notizen);
+    for (final d in [ordner, notizen]) {
+      try {
+        if (await d.exists()) await d.delete(recursive: true);
+      } on FileSystemException catch (e) {
+        protokoll('Umzug nicht ganz verworfen: $e');
+      }
+    }
+    protokoll(
+      'Umzug verworfen ($grund): '
+      '${(mass.bytes / 1000 / 1000 / 1000).toStringAsFixed(1)} GB in '
+      '${mass.dateien} Dateien',
+    );
+    return mass;
+  }
+
+  /// Verwirft Umzüge, die nie mehr fertig werden (#702): das Konto gibt es
+  /// nicht mehr, seine Bibliothek ist nicht mehr leer (ein Umzug geht nur
+  /// in eine leere), oder seit [umzugFrist] hat sich nichts getan. Dazu
+  /// Eingänge von Umzügen ohne Zwischenordner. Gibt zurück, wie viele es
+  /// waren.
+  ///
+  /// Bis 3.89 lagen solche Kopien für immer: Das Telefon sicherte das erste
+  /// Foto, und ab da lehnte der Server `beginnen` und `abschliessen` ab –
+  /// ein halber Umzug mit hunderten Gigabyte liess sich weder fertig
+  /// machen noch entfernen.
+  Future<int> raeumeUmzuegeAuf({
+    required Set<String> konten,
+    DateTime? jetzt,
+  }) async {
+    final grenze = (jetzt ?? DateTime.now()).subtract(umzugFrist);
+    var weg = 0;
+    for (final ort in [wurzel, eingang]) {
+      if (!await ort.exists()) continue;
+      final ids = <String>{
+        await for (final e in ort.list(followLinks: false))
+          if (e is Directory)
+            if (_umzugsname.firstMatch(p.basename(e.path)) case final m?) m[1]!,
+      };
+      for (final id in ids) {
+        final verworfen = await imUmzug(id, () async {
+          final String grund;
+          if (!konten.contains(id)) {
+            grund = 'das Konto gibt es nicht mehr';
+          } else if (identical(ort, eingang)) {
+            // Ein Eingang ohne Zwischenordner gehört zu keinem Umzug, der
+            // noch laufen kann: `beginnen` legt den Ordner zuerst an.
+            if (await umzugsordner(id).exists()) return false;
+            grund = 'kein Zwischenordner mehr';
+          } else if (await _aufnahmen(id) > 0) {
+            grund = 'die Bibliothek ist nicht mehr leer';
+          } else {
+            final mass =
+                await vermesse(umzugsordner(id)) +
+                await vermesse(umzugseingang(id));
+            final zuletzt = mass.zuletzt;
+            if (zuletzt == null || zuletzt.isAfter(grenze)) return false;
+            grund = 'seit ${umzugFrist.inDays} Tagen unverändert';
+          }
+          return await _verwirfUmzug(id, grund) != null;
+        });
+        if (verworfen) weg++;
+      }
+    }
+    return weg;
+  }
+
+  Future<int> _aufnahmen(String kontoId) async {
+    final db = (await fuer(kontoId)).bibliothek.db;
+    return (await db
+            .customSelect('SELECT count(*) AS n FROM assets')
+            .getSingle())
+        .read<int>('n');
   }
 
   /// Übernimmt die Bibliothek aus der Zeit vor den Konten
@@ -294,18 +459,19 @@ class Bibliotheken {
   /// Hat sich das Konto selbst gelöscht ([selbstGeloescht]), heisst der
   /// Ordner `<Konto>.geloescht-<Zeit>` und verschwindet nach
   /// [geloeschtFrist] von allein.
-  /// Halb hochgeladene Dateien im Eingang gehen weg, auch die eines Umzugs.
+  /// Halb hochgeladene Dateien im Eingang gehen weg, auch ein Umzug samt
+  /// Zwischenordner (#702): Der blieb bis 3.89 liegen, unsichtbar und mit
+  /// bis zu einer ganzen Bibliothek darin.
   Future<Directory?> legeBeiseite(
     String kontoId, {
     bool selbstGeloescht = false,
   }) async {
     await schliesse(kontoId);
-    for (final name in [kontoId, '$kontoId.umzug']) {
-      final eingangKonto = Directory(p.join(eingang.path, name));
-      if (await eingangKonto.exists()) {
-        await eingangKonto.delete(recursive: true);
-      }
+    final eingangKonto = Directory(p.join(eingang.path, kontoId));
+    if (await eingangKonto.exists()) {
+      await eingangKonto.delete(recursive: true);
     }
+    await verwirfUmzug(kontoId, grund: 'das Konto wurde entfernt');
     final ordner = Directory(p.join(wurzel.path, kontoId));
     if (!await ordner.exists()) return null;
     final stempel = DateTime.now()

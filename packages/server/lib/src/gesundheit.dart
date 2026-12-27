@@ -53,6 +53,9 @@ class Gesundheit {
 
   static var _probe = 0;
 
+  /// Was nur ein Verwalter sieht: Gründe und Namen der Konten.
+  static const _vertraulich = {'fehler', 'reste'};
+
   static Gesundheitsstufe _schlimmste(Iterable<Gesundheitsstufe> s) =>
       s.fold(Gesundheitsstufe.ok, (a, b) => b.index > a.index ? b : a);
 
@@ -66,6 +69,7 @@ class Gesundheit {
       'sicherung': await _sicherung(),
       'aussensicherung': await _aussensicherung(),
       'bibliotheken': _bibliotheken(),
+      'umzuege': await _umzuege(),
       'warteschlangen': await _warteschlangen(),
     };
     return {
@@ -77,7 +81,7 @@ class Gesundheit {
         for (final e in bereiche.entries)
           e.key: {
             for (final f in e.value.entries)
-              if (ausfuehrlich || f.key != 'fehler') f.key: f.value,
+              if (ausfuehrlich || !_vertraulich.contains(f.key)) f.key: f.value,
             'stufe': (e.value['stufe']! as Gesundheitsstufe).name,
           },
       },
@@ -184,6 +188,34 @@ class Gesundheit {
         'fehler': [
           for (final e in kaputt.entries)
             {'konto': konten.konto(e.key)?.name ?? e.key, 'fehler': e.value},
+        ],
+    };
+  }
+
+  /// Umzüge, die auf dem Server liegen (#702), mit Grösse: Ein
+  /// abgebrochener belegte bis 3.89 unsichtbar bis zu einer ganzen
+  /// Bibliothek, und der Verwalter fand die Ursache nur mit `du`. Eine
+  /// Warnung, sobald einer seit [Bibliotheken.umzugLiegtAb] ruht; ein
+  /// laufender ist nur Auskunft.
+  Future<Map<String, Object?>> _umzuege() async {
+    final reste = await bibliotheken.umzugsreste();
+    final grenze = _uhr().subtract(Bibliotheken.umzugLiegtAb);
+    bool liegt(Umzugsrest r) => !(r.mass.zuletzt?.isAfter(grenze) ?? false);
+    return {
+      'stufe': reste.any(liegt)
+          ? Gesundheitsstufe.warnung
+          : Gesundheitsstufe.ok,
+      'anzahl': reste.length,
+      'bytes': reste.fold<int>(0, (n, r) => n + r.mass.bytes),
+      if (reste.isNotEmpty)
+        'reste': [
+          for (final r in reste)
+            {
+              'konto': konten.konto(r.kontoId)?.name ?? r.kontoId,
+              'bytes': r.mass.bytes,
+              'zuletzt': ?r.mass.zuletzt?.toUtc().toIso8601String(),
+              'liegt': liegt(r),
+            },
         ],
     };
   }

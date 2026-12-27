@@ -151,6 +151,12 @@ verwalten). Dort setzt er auch Passwörter neu, setzt TOTP zurück,
 entsperrt und entfernt Konten. Ein entferntes Konto verliert seine Geräte;
 seine Bibliothek legt der Server beiseite
 (`bibliotheken/<Konto>.entfernt-<Zeit>`), gelöscht wird sie nur von Hand.
+Ein begonnener Umzug vom Rechner (`bibliotheken/<Konto>.umzug`) geht dabei
+weg. Solche Umzüge stehen auch in der Weboberfläche unter Verwaltung, mit
+Grösse und „Umzug verwerfen“; von allein verwirft der Server sie, sobald die
+Bibliothek des Kontos nicht mehr leer ist (dann wird der Umzug nie fertig)
+oder sie 30 Tage unverändert liegen. Wer statt umzuziehen die Bibliothek des
+Servers holt, verwirft ihn am Rechner gleich mit.
 Das eigene Konto ändert jeder für sich. Löschen kann es jeder ebenfalls
 selbst, auf dem Telefon und im Browser unter Konto (bestätigt mit dem
 Passwort und dem TOTP-Code). Das Konto ist sofort weg; seine Bibliothek liegt
@@ -378,6 +384,7 @@ schlimmste; bei `fehler` antwortet der Server mit 503, sonst mit 200:
 | `sicherung` | noch nicht eingerichtet, 36 Stunden ohne Erfolg | letzter Lauf gescheitert, Ziel nicht eingehängt |
 | `aussensicherung` | acht Tage ohne Erfolg | letzter Lauf gescheitert |
 | `bibliotheken` | – | eine Bibliothek lässt sich nicht öffnen |
+| `umzuege` | ein Umzug vom Rechner liegt seit einem Tag unverändert (mit Konto, Grösse und letzter Änderung) | – |
 | `warteschlangen` | – | – (nur Auskunft: Auswertung, Videofassungen, Prüfung von Gastdateien) |
 
 Gründe und Kontonamen stehen nur in der Antwort für Verwalter. Das
@@ -922,7 +929,7 @@ Wege der Anmeldung.
 | Anfrage | |
 |---|---|
 | `GET /zustand` | Lebenszeichen; ob TOTP Pflicht und OIDC eingerichtet ist |
-| `GET /gesundheit` | aus dem Heimnetz ohne Token, sonst Verwalter: `{stufe, zeit, bereiche: {speicher, datenbank, sicherung, aussensicherung, bibliotheken, warteschlangen}}`; 503 bei `fehler` (siehe „Gesundheit und Benachrichtigungen“) |
+| `GET /gesundheit` | aus dem Heimnetz ohne Token, sonst Verwalter: `{stufe, zeit, bereiche: {speicher, datenbank, sicherung, aussensicherung, bibliotheken, umzuege, warteschlangen}}`; 503 bei `fehler` (siehe „Gesundheit und Benachrichtigungen“) |
 | `POST /anmelden` | `{name, passwort, geraet}` → `{token}` oder `{schritt: totp \| totp_einrichten, vorgang, …}` |
 | `POST /einrichten` | wie `/anmelden`, legt aber zuerst das erste Konto an – nur aus dem Heimnetz (von aussen immer 403, auch mit Konten) und nur ohne Konto (sonst 409); `zustand` meldet dann `einrichten: true` |
 | `POST /anmelden/totp` | `{vorgang, code}` – Code oder Wiederherstellungscode → `{token, geraet}` |
@@ -938,13 +945,15 @@ Wege der Anmeldung.
 | `GET /konto/schluessel`, `POST /konto/schluessel`, `DELETE /konto/schluessel/<id>` | API-Schlüssel (siehe [docs/api-schluessel.md](../../docs/api-schluessel.md)) |
 | `GET /konten`, `POST /konten` | Verwalter: alle Konten; `{name, passwort, verwalter?}` legt eines an |
 | `POST /konten/<id>/passwort\|totp-zuruecksetzen\|entsperren`, `DELETE /konten/<id>` | Verwalter: für ein anderes Konto – `{neu}` meldet dessen Geräte ab; Entfernen legt die Bibliothek beiseite |
+| `DELETE /konten/<id>/umzug` | Verwalter: verwirft den begonnenen Umzug eines Kontos (auch des eigenen) → `{verworfen, bytes}`; die Kontenliste nennt ihn als `umzug: {bytes, dateien, zuletzt}` |
 | `GET /abgleich/stand` | wie weit das Protokoll reicht |
 | `GET /abgleich/aenderungen?nach=N&warten=25` | geänderte Zeilen seit N (Long-Poll) |
 | `POST /abgleich/zeilen` | einzelne Zeilen, wie der Server sie sieht |
 | `GET /abgleich/abzug` | die ganze Bibliothek als SQLite-Datei |
 | `GET /dateien/<pfad>` | eine Datei der Bibliothek, mit `Range` |
 | `PUT /dateien/<pfad>` | abgeleitete Datei eines Geräts ablegen – nur `developed/`, `masks/`, `trimmed/`, `restored/`; erst die Datei, dann der Befehl, der auf sie zeigt (Issue #109) |
-| `POST /umzug/beginnen`, `GET /umzug/stand`, `…/umzug/hochladen` (tus), `POST /umzug/abschliessen` | Umzug einer bestehenden Bibliothek |
+| `POST /umzug/beginnen`, `GET /umzug/stand`, `…/umzug/hochladen` (tus), `POST /umzug/abschliessen` | Umzug einer bestehenden Bibliothek; nur in eine leere, sonst 409 `pv_umzug_nicht_leer` (und der begonnene Umzug ist verworfen) |
+| `DELETE /umzug` | verwirft den begonnenen Umzug des Kontos → `{verworfen, bytes}` |
 | `GET /bibliothek` | Schema, Zahl der Aufnahmen |
 | `GET /aufnahmen?anzahl=300&nach=…` | Zeitleiste, neueste zuerst; `weiter` der Antwort ist `nach` der nächsten Seite |
 | `GET /ansicht/stand?bisher=…&warten=25` | `{stand}` – kehrt zurück, sobald der Stand von `bisher` abweicht oder die Zeit um ist (höchstens 30 s); damit bleibt die Weboberfläche von selbst aktuell, auch mit den Fotos von Partnern in der eigenen Zeitleiste |

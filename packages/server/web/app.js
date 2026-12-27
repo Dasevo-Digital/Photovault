@@ -5073,6 +5073,18 @@ async function zeigeVerwaltung() {
     if (!k.du) { const b = el('button', null, t('Passwort neu setzen …')); b.type = 'button'; b.addEventListener('click', () => oeffneKontopasswort(k)); kn.append(b); }
     if (!k.du && k.totp) { const b = el('button', null, t('TOTP zurücksetzen')); b.type = 'button'; b.addEventListener('click', () => setzeTotpZurueck(k)); kn.append(b); }
     if (!k.du) { const b = el('button', null, t('Entfernen')); b.type = 'button'; b.addEventListener('click', async () => { if (!confirm(t('„{name}“ entfernen? Die Bibliothek bleibt auf dem Server liegen.', { name: k.name }))) return; try { await api(`/api/v1/konten/${encodeURIComponent(k.id)}`, { methode: 'DELETE' }); } catch (x) { alert(x.message); } zeigeVerwaltung().catch((x) => meldung(x.message)); }); kn.append(b); }
+    // Ein Umzug vom Rechner, der auf dem Server liegt (#702): Abgebrochen
+    // belegte er sonst unsichtbar bis zu einer ganzen Bibliothek.
+    if (k.umzug) {
+      li.append(el('span', 'umzugsrest', ` · ${t('Umzug liegt: {groesse}', { groesse: gb(k.umzug.bytes) })}${k.umzug.zuletzt ? ` (${t('zuletzt {datum}', { datum: datumZeit.format(new Date(k.umzug.zuletzt)) })})` : ''}`));
+      const b = el('button', null, t('Umzug verwerfen')); b.type = 'button';
+      b.addEventListener('click', async () => {
+        if (!confirm(t('Den begonnenen Umzug von „{name}“ verwerfen? Die Bibliothek des Kontos bleibt, wie sie ist; ein neuer Umzug beginnt von vorn.', { name: k.name }))) return;
+        try { await api(`/api/v1/konten/${encodeURIComponent(k.id)}/umzug`, { methode: 'DELETE' }); } catch (x) { alert(x.message); }
+        zeigeVerwaltung().catch((x) => meldung(x.message));
+      });
+      kn.append(b);
+    }
     li.append(kn);
     kl.append(li);
   }

@@ -43,6 +43,26 @@ class Umzug {
   Umzug(this.verbindung, this.db, this.wurzel, {TusHochladen? tus})
     : tus = tus ?? TusHochladen(verbindung);
 
+  /// Verwirft einen begonnenen Umzug des Kontos auf dem Server (#702) –
+  /// etwa, wenn statt des Umzugs die Bibliothek des Servers geholt wird.
+  /// Sonst läge die halbe Kopie dort, bis der Server sie selbst verwirft.
+  /// Gibt zurück, ob es einen gab; ein älterer Server ohne diesen Weg oder
+  /// keine Verbindung zählt als keiner.
+  static Future<bool> verwerfe(Serververbindung verbindung) async {
+    try {
+      final r = await verbindung.anfrage(
+        'DELETE',
+        'api/v1/umzug',
+        zeitlimit: const Duration(minutes: 1),
+      );
+      if (r.statusCode != 200) return false;
+      final j = jsonOderNull(r.body);
+      return j is Map && j['verworfen'] == true;
+    } on KeineVerbindung {
+      return false;
+    }
+  }
+
   final Serververbindung verbindung;
   final AppDatabase db;
 

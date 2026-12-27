@@ -330,6 +330,9 @@ class _ServerVerbindenScreenState extends State<ServerVerbindenScreen> {
         await ordner.create(recursive: true);
         final v = Serververbindung(_server!, _token!);
         try {
+          // Statt des Umzugs verbunden: Was von einem abgebrochenen Umzug
+          // auf dem Server liegt, wird nie mehr gebraucht (#702).
+          await Umzug.verwerfe(v);
           await Abgleich.holeAbzug(
             v,
             File(p.join(ordner.path, 'library.sqlite')),

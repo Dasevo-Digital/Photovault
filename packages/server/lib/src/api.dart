@@ -249,6 +249,7 @@ Handler baueApi({
     )
     ..post('/api/v1/konten/<id>/entsperren', kontenapi.entsperren)
     ..delete('/api/v1/konten/<id>', kontenapi.entfernen)
+    ..delete('/api/v1/konten/<id>/umzug', kontenapi.umzugVerwerfen)
     ..post('/api/v1/anmelden', anmeldung.anmelden)
     ..get(
       '/app',
@@ -537,6 +538,8 @@ Handler baueApi({
     ..post('/api/v1/umzug/beginnen', umzug.beginnen)
     ..get('/api/v1/umzug/stand', umzug.stand)
     ..post('/api/v1/umzug/abschliessen', umzug.abschliessen)
+    // Einen begonnenen Umzug verwerfen (#702).
+    ..delete('/api/v1/umzug', umzug.verwerfen)
     ..add(
       'OPTIONS',
       '/api/v1/umzug/hochladen',
@@ -981,7 +984,8 @@ class _Api {
           'papierkorb': 1,
           // Kommentare und „Gefällt mir“ in geteilten Alben (#297).
           'kommentare': 1,
-          'umzug': 1,
+          // 2: einen begonnenen Umzug verwerfen (#702).
+          'umzug': 2,
           'beschriftungen': 1,
           // Alben, die sich selbst füllen (#298).
           'albumregeln': 1,

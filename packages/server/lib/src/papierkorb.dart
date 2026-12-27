@@ -115,6 +115,15 @@ class Papierkorbablauf {
     } catch (e) {
       protokoll('Bibliotheken gelöschter Konten nicht geprüft: $e');
     }
+    // Und Umzüge, die nie mehr fertig werden (#702).
+    try {
+      await bibliotheken.raeumeUmzuegeAuf(
+        konten: {for (final k in alle) k.id},
+        jetzt: _uhr(),
+      );
+    } catch (e) {
+      protokoll('Liegengebliebene Umzüge nicht geprüft: $e');
+    }
   }
 
   /// Der erste Durchgang wartet [verzug] – erst lauscht der Server, und

@@ -34,7 +34,11 @@ class Kontenapi {
       ? null
       : _json({'fehler': 'Nur für Verwalter.'}, status: 403);
 
-  Map<String, Object?> _alsJson(Konto k, Request anfrage) => {
+  Map<String, Object?> _alsJson(
+    Konto k,
+    Request anfrage, {
+    Umzugsrest? umzug,
+  }) => {
     'id': k.id,
     'name': k.name,
     'verwalter': k.verwalter,
@@ -44,13 +48,44 @@ class Kontenapi {
     'geraete': konten.geraete(k.id).length,
     'angelegt': k.angelegt.toUtc().toIso8601String(),
     'du': k.id == kontoVon(anfrage).id,
+    // Ein Umzug, der auf dem Server liegt (#702) – verwerfen mit
+    // `DELETE /api/v1/konten/<id>/umzug`.
+    if (umzug != null)
+      'umzug': {
+        'bytes': umzug.mass.bytes,
+        'dateien': umzug.mass.dateien,
+        'zuletzt': ?umzug.mass.zuletzt?.toUtc().toIso8601String(),
+      },
   };
 
-  Response liste(Request anfrage) =>
-      _nurVerwalter(anfrage) ??
-      _json({
-        'konten': [for (final k in konten.alle()) _alsJson(k, anfrage)],
-      });
+  Future<Response> liste(Request anfrage) async {
+    if (_nurVerwalter(anfrage) case final nein?) return nein;
+    final umzuege = {
+      for (final u in await bibliotheken.umzugsreste()) u.kontoId: u,
+    };
+    return _json({
+      'konten': [
+        for (final k in konten.alle())
+          _alsJson(k, anfrage, umzug: umzuege[k.id]),
+      ],
+    });
+  }
+
+  /// Verwirft den Umzug eines Kontos, der auf dem Server liegt (#702) –
+  /// auch den eigenen. Die Bibliothek des Kontos bleibt, wie sie ist.
+  /// → 200 `{verworfen, bytes}`.
+  Future<Response> umzugVerwerfen(Request anfrage, String id) async {
+    if (_nurVerwalter(anfrage) case final nein?) return nein;
+    final k = konten.konto(id);
+    if (k == null) {
+      return _json({'fehler': 'Kein solches Konto.'}, status: 404);
+    }
+    final mass = await bibliotheken.verwirfUmzug(
+      k.id,
+      grund: 'vom Verwalter „${kontoVon(anfrage).name}“',
+    );
+    return _json({'verworfen': mass != null, 'bytes': mass?.bytes ?? 0});
+  }
 
   /// `{name, passwort, verwalter?}`
   Future<Response> anlegen(Request anfrage) async {

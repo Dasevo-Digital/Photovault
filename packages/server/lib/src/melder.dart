@@ -173,6 +173,7 @@ class Gesundheitsmeldungen {
     'sicherung',
     'aussensicherung',
     'bibliotheken',
+    'umzuege',
   ];
 
   final _gemeldet = <String, Gesundheitsstufe>{};
@@ -237,6 +238,7 @@ class Gesundheitsmeldungen {
     'sicherung': 'Sicherung',
     'aussensicherung': 'Sicherung ausser Haus',
     'bibliotheken': 'Bibliotheken',
+    'umzuege': 'Umzüge',
   };
 
   static String _gb(Object? bytes) => bytes is int
@@ -279,6 +281,15 @@ class Gesundheitsmeldungen {
           for (final f in fehler.whereType<Map>())
             'Bibliothek von „${f['konto']}“ lässt sich nicht öffnen: '
                 '${f['fehler']}',
+        ].join('\n');
+      case 'umzuege':
+        final reste = (b['reste'] as List?) ?? const [];
+        return [
+          for (final r in reste.whereType<Map>())
+            if (r['liegt'] == true)
+              'Ein abgebrochener Umzug von „${r['konto']}“ belegt '
+                  '${_gb(r['bytes'])}${r['zuletzt'] == null ? '' : ', zuletzt geändert ${'${r['zuletzt']}'.substring(0, 10)}'}. '
+                  'Verwerfen: Weboberfläche → Verwaltung.',
         ].join('\n');
     }
     return stufe;
