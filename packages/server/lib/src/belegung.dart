@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:kern/protokoll.dart';
@@ -168,7 +169,11 @@ class Kontostand {
 /// Server darüber keine Uploads mehr an ([passt]); was gerade gleichzeitig
 /// ankommt, kann sie um diese Dateien überschreiten. Was seit der Messung
 /// angenommen wurde, zählt [wachse] mit, bis die nächste Messung es
-/// sieht. Vor einem Nein wird neu gemessen, wenn die Messung älter als
+/// sieht. Uploads, die angekündigt, aber noch nicht importiert sind,
+/// liegen im Eingang neben der Bibliothek; die Messung zählt sie mit ihrer
+/// angekündigten Länge dazu ([_offen]), sonst fielen sie bei jeder neuen
+/// Messung aus der Grenze heraus. Vor einem Nein wird neu gemessen, wenn
+/// die Messung älter als
 /// [vorDemNein] ist – so gibt ein geleerter Papierkorb den Platz gleich
 /// frei.
 class Belegungen {
@@ -220,6 +225,7 @@ class Belegungen {
 
   Future<Belegung> _messe(String kontoId) async {
     final vorher = _seither[kontoId] ?? 0;
+    final offen = await _offen(kontoId);
     final ordner = bibliotheken.kontoordner(kontoId);
     var imPapierkorb = const <String>{};
     if (await ordner.exists()) {
@@ -260,14 +266,45 @@ class Belegungen {
       );
     }
     _gemessen[kontoId] = b;
-    // Was während der Messung ankam, sieht sie vielleicht nicht.
-    final rest = (_seither[kontoId] ?? 0) - vorher;
+    // Was während der Messung ankam, sieht sie vielleicht nicht; was noch
+    // hochlädt, sieht sie gar nicht.
+    final rest = (_seither[kontoId] ?? 0) - vorher + offen;
     if (rest > 0) {
       _seither[kontoId] = rest;
     } else {
       _seither.remove(kontoId);
     }
     return b;
+  }
+
+  /// Die angekündigte Länge aller Uploads von [kontoId], die noch kein
+  /// Ergebnis haben – im Eingang des Kontos und eines Umzugs (#698, #719).
+  /// Was abgeschlossen ist, steht schon in der Bibliothek bzw. im
+  /// Zwischenordner des Umzugs und wird dort gemessen.
+  Future<int> _offen(String kontoId) async {
+    var summe = 0;
+    for (final ordner in [
+      bibliotheken.kontoeingang(kontoId),
+      bibliotheken.umzugseingang(kontoId),
+    ]) {
+      try {
+        if (!await ordner.exists()) continue;
+        await for (final e in ordner.list(followLinks: false)) {
+          if (e is! File || !e.path.endsWith('.json')) continue;
+          try {
+            final a = jsonDecode(await e.readAsString());
+            if (a is Map && a['ergebnis'] == null && a['laenge'] is int) {
+              summe += a['laenge'] as int;
+            }
+          } on Object {
+            // Gerade geschrieben, aufgeräumt oder kaputt: zählt nicht.
+          }
+        }
+      } on FileSystemException catch (e) {
+        protokoll('Eingang von $kontoId für die Belegung nicht gelesen: $e');
+      }
+    }
+    return summe;
   }
 
   /// Ob [bytes] mehr unter die Grenze von [kontoId] passen; ohne Grenze

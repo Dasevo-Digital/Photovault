@@ -274,6 +274,40 @@ void main() {
       expect(danach['stufe'], 'ausreichend');
     });
 
+    test('ein angekündigter Upload zählt auch nach einer neuen Messung '
+        '(#698)', () async {
+      // Die leere Bibliothek belegt schon etwas (Datenbank).
+      await bibliotheken.fuer(eins.id);
+      final leer = (await belegung(einsToken))['belegt']! as int;
+      final gesetzt = await frag(
+        'POST',
+        '/api/v1/konten/${eins.id}/kontingent',
+        token: verwalterToken,
+        inhalt: {'bytes': leer + 1000000},
+      );
+      expect(gesetzt.statusCode, 200);
+      Future<Response> kuendigeAn(String name) => frag(
+        'POST',
+        '/api/v1/hochladen',
+        token: einsToken,
+        kopf: {
+          ...tus,
+          'upload-length': '600000',
+          'upload-metadata': 'filename ${base64.encode(utf8.encode(name))}',
+        },
+      );
+      // Angekündigt, aber noch kein Byte geschickt – so liegt ein langes
+      // Video, während es hochlädt.
+      expect((await kuendigeAn('video.jpg')).statusCode, 201);
+      // Eine neue Messung sieht die Bibliothek, nicht den Eingang.
+      bibliotheken.belegungen!.vergiss(eins.id);
+      final belegt = (await belegung(einsToken))['belegt']! as int;
+      expect(belegt, greaterThanOrEqualTo(leer + 600000));
+      final zweiter = await kuendigeAn('noch.jpg');
+      expect(zweiter.statusCode, 507);
+      expect((await jsonAus(zweiter))['code'], kontingentVollCode);
+    });
+
     test('ein Beitrag zum geteilten Album zählt beim Besitzer', () async {
       await ladeHoch(einsToken, jpeg(64, 3), 'erstes.jpg');
       final befehl = {'content-type': 'application/json'};

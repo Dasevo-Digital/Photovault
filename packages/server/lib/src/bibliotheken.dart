@@ -206,7 +206,7 @@ class Bibliotheken {
     );
     final kammer = Fotokammer(b);
     final hochladen = Hochladen(
-      Directory(p.join(eingang.path, kontoId)),
+      kontoeingang(kontoId),
       b,
       nachImport: auswertung.anstossen,
       neueAufnahme: (id) => unawaited(_videoVorrat(b, id)),
@@ -282,6 +282,11 @@ class Bibliotheken {
   /// die leere Bibliothek tauscht.
   Directory umzugsordner(String kontoId) =>
       Directory(p.join(wurzel.path, '${_pruefe(kontoId)}.umzug'));
+
+  /// Notizen und halbe Dateien der Uploads von [kontoId]
+  /// (`eingang/<Konto>`).
+  Directory kontoeingang(String kontoId) =>
+      Directory(p.join(eingang.path, _pruefe(kontoId)));
 
   /// Notizen und halbe Dateien eines Umzugs (`eingang/<Konto>.umzug`).
   Directory umzugseingang(String kontoId) =>
