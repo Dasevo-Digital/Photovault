@@ -1,5 +1,9 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kern/services/jahresrueckblick.dart';
+import 'package:path/path.dart' as p;
 
 void main() {
   Jahresaufnahme aufnahme(
@@ -45,6 +49,62 @@ void main() {
       expect(z.jeMonat[6], 2);
       expect(z.staerksterMonat, 3, reason: 'bei Gleichstand der frühere');
     });
+
+    test('nur Tage, die bekannt sind (#694)', () {
+      final z = jahreszahlen([
+        aufnahme('a', DateTime(2025, 3, 1, 9)),
+        // Nur auf Juli bzw. 2025 datiert: Ihr Datum ist der Anker am 1.,
+        // fotografiert wurde dort nicht.
+        aufnahme('juli', DateTime(2025, 7), tagOffen: true),
+        aufnahme('jahr', DateTime(2025), monatOffen: true),
+      ]);
+      expect(z.fotos, 3);
+      expect(z.tage, 1);
+    });
+
+    test('um die Umstellung auf Sommerzeit jeder Tag für sich (#694)', () {
+      // In Ortszeit: Ohne Zone mit Sommerzeit war das immer richtig; unter
+      // TZ=Europe/Berlin galten der 29. und 30. März als ein Tag.
+      expect(
+        jahreszahlen([
+          aufnahme('a', DateTime(2026, 3, 29, 12)),
+          aufnahme('b', DateTime(2026, 3, 30, 12)),
+        ]).tage,
+        2,
+      );
+    });
+
+    test(
+      'Tage mit Fotos in Zeitzonen mit Sommerzeit (#694)',
+      () async {
+        final sdk = Platform.environment['FLUTTER_ROOT'];
+        final dart = sdk == null
+            ? 'dart'
+            : p.join(sdk, 'bin', 'cache', 'dart-sdk', 'bin', 'dart');
+        for (final zone in [
+          'Europe/Berlin',
+          'America/New_York',
+          'Australia/Lord_Howe',
+        ]) {
+          final r = await Process.run(
+            dart,
+            ['run', 'test/fixtures/jahreszahlen_zeitzone.dart', '2026'],
+            environment: {'TZ': zone},
+          );
+          expect(r.exitCode, 0, reason: '$zone: ${r.stderr}');
+          expect(jsonDecode(r.stdout as String), {
+            'jahr': 365,
+            'europaFruehling': 4,
+            'europaHerbst': 3,
+            'amerikaFruehling': 3,
+            'lordHowe': 6,
+          }, reason: zone);
+        }
+      },
+      // Windows kennt TZ nicht in dieser Form.
+      skip: Platform.isWindows,
+      timeout: const Timeout(Duration(minutes: 2)),
+    );
 
     test('ein leeres Jahr hat keinen stärksten Monat', () {
       expect(jahreszahlen(const []).staerksterMonat, isNull);

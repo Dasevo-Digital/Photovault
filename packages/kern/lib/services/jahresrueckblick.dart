@@ -44,7 +44,9 @@ class Jahreszahlen {
   final int fotos;
   final int videos;
 
-  /// An wie vielen verschiedenen Tagen fotografiert wurde.
+  /// An wie vielen verschiedenen Tagen fotografiert wurde – nur
+  /// Aufnahmen, deren Tag bekannt ist ([tagBekannt]): Ein auf „1985“
+  /// datierter Scan steht am 1. Januar, fotografiert wurde er dort nicht.
   final int tage;
 
   final Set<String> laender;
@@ -84,8 +86,12 @@ Jahreszahlen jahreszahlen(Iterable<Jahresaufnahme> aufnahmen) {
   for (final a in aufnahmen) {
     a.video ? videos++ : fotos++;
     if (!a.monatOffen) jeMonat[a.wann.month - 1]++;
-    if (!a.datumGeraten) {
-      tage.add(a.wann.year * 1000 + _tagImJahr(a.wann));
+    // Der Kalendertag selbst als Schlüssel (#694). Vorher die Differenz
+    // zweier Mitternächte in Ortszeit: Nach der Umstellung auf Sommerzeit
+    // fehlt ihr eine Stunde, `inDays` rundet ab, und der 29. und 30. März
+    // waren in Berlin derselbe Tag.
+    if (tagBekannt(a)) {
+      tage.add(a.wann.year * 10000 + a.wann.month * 100 + a.wann.day);
     }
     if (a.land case final l? when l.isNotEmpty) laender.add(l);
     if (a.ort case final o? when o.isNotEmpty) orte.add(o);
@@ -483,6 +489,3 @@ Vorjahr? vorjahresvergleich(int jahr, Jahreszahlen vorjahr) =>
 }
 
 DateTime _tag(DateTime d) => DateTime(d.year, d.month, d.day);
-
-int _tagImJahr(DateTime d) =>
-    DateTime(d.year, d.month, d.day).difference(DateTime(d.year)).inDays;
