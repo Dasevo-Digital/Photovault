@@ -53,6 +53,7 @@ void main() {
       DateTime wann, {
       bool geraten = false,
       bool liebling = false,
+      bool archiviert = false,
     }) => db
         .into(db.assets)
         .insert(
@@ -66,6 +67,7 @@ void main() {
             importedAt: DateTime(2026),
             datumGeschaetzt: Value(geraten),
             isFavorite: Value(liebling),
+            isArchived: Value(archiviert),
           ),
         );
 
@@ -86,6 +88,16 @@ void main() {
         ['o2025', 'o2024'],
       );
       expect(feiertagsKennung(f), 'feiertag-ostern-2026');
+    });
+
+    test('Archiviertes kommt nicht in die Erinnerung (#691)', () async {
+      await foto('w2025', DateTime(2025, 12, 24, 18, 3));
+      await foto('w2024', DateTime(2024, 12, 24, 18, 3), archiviert: true);
+      expect(
+        await feiertagUeberDieJahre(db, heute: DateTime(2026, 12, 20)),
+        isNull,
+        reason: 'ohne das archivierte bleibt nur ein Jahr',
+      );
     });
 
     test('ein einziges Jahr ist kein „über die Jahre“', () async {

@@ -21,6 +21,7 @@ void main() {
     String? ort,
     bool gesperrt = false,
     bool geraten = false,
+    bool archiviert = false,
   }) => db
       .into(db.assets)
       .insert(
@@ -34,6 +35,7 @@ void main() {
           importedAt: wann,
           isFavorite: Value(favorit),
           isLocked: Value(gesperrt),
+          isArchived: Value(archiviert),
           datumGeschaetzt: Value(geraten),
           locationCountry: Value(land),
           locationCity: Value(ort),
@@ -205,6 +207,52 @@ void main() {
     );
     expect([for (final k in i.film) k.monat], [1, 5]);
     expect(i.hoehepunkte.reise?.reise.id, 'r2');
+  });
+
+  test('Archiviertes zählt nicht und erscheint nirgends (#691)', () async {
+    // Der März hat nur archivierte Fotos – ein Favorit in einem neuen Land
+    // und zwei mit Person Q, die damit sonst am häufigsten im Bild wäre.
+    await aufnahme(
+      'archiv1',
+      DateTime(2026, 3, 3, 12),
+      favorit: true,
+      land: 'Chile',
+      ort: 'Santiago',
+      archiviert: true,
+    );
+    await aufnahme('archiv2', DateTime(2026, 3, 4, 12), archiviert: true);
+    await gesicht('f7', 'archiv1', 'q');
+    await gesicht('f8', 'archiv2', 'q');
+
+    final i = await jahresinhalt(db, 2026);
+    expect(i.zahlen.fotos, 6);
+    expect(i.zahlen.jeMonat[2], 0, reason: 'kein März');
+    expect(i.zahlen.tage, 4, reason: 'der 3. und 4. März zählen nicht');
+    expect(i.zahlen.laender, {
+      'Germany',
+      'Japan',
+      'Peru',
+    }, reason: 'ohne Chile');
+    expect([for (final k in i.film) k.monat], [1, 5, 10]);
+    expect([for (final b in i.monatsbeste) b.monat], [1, 5, 10]);
+    expect([for (final a in i.auswahl) a.id], isNot(contains('archiv1')));
+    expect(i.hoehepunkte.person?.person.id, 'p');
+    expect(
+      {for (final p in i.personen) p.person.id: p.anzahl},
+      {'p': 3, 'q': 2},
+    );
+    expect(
+      [for (final l in i.hoehepunkte.zumErstenMal!.laender) l.land],
+      ['Japan'],
+    );
+
+    final karte = (await jahreskarte(db, 2026))!;
+    expect(
+      karte.zahlen.fotos + karte.zahlen.videos,
+      (await db.assetCountsByYear())[2026],
+      reason: 'wie die Jahreszahl im Kalender',
+    );
+    expect([for (final a in karte.vorschau) a.id], ['a', 'd', 'c', 'b']);
   });
 
   test('die Karte zum Jahresende: Zahlen wie die Seite, Vorschau', () async {

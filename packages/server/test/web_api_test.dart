@@ -2858,6 +2858,7 @@ void main() {
     final b = await ladeHoch(erikaToken, 'b.jpg', 60);
     final c = await ladeHoch(erikaToken, 'c.jpg', 90);
     final d = await ladeHoch(erikaToken, 'd.jpg', 120);
+    final e = await ladeHoch(erikaToken, 'e.jpg', 150);
     final db = (await bibliotheken.fuer(erika.id)).bibliothek.db;
     Future<void> setze(
       String id,
@@ -2866,6 +2867,7 @@ void main() {
       String? ort,
       bool favorit = false,
       bool gesperrt = false,
+      bool archiviert = false,
     }) => (db.update(db.assets)..where((t) => t.id.equals(id))).write(
       AssetsCompanion(
         fileCreatedAt: Value(wann),
@@ -2874,6 +2876,7 @@ void main() {
         locationCity: Value(ort),
         isFavorite: Value(favorit),
         isLocked: Value(gesperrt),
+        isArchived: Value(archiviert),
       ),
     );
     await setze(alt1, DateTime(2025, 6, 1, 12), land: 'Germany', ort: 'Bonn');
@@ -2888,6 +2891,8 @@ void main() {
       favorit: true,
     );
     await setze(d, DateTime(2026, 6, 1, 12), favorit: true, gesperrt: true);
+    // Archiviert: zählt nicht und kommt in keinen Monat (#691).
+    await setze(e, DateTime(2026, 10, 1, 12), favorit: true, archiviert: true);
 
     final j = await jsonAus(
       await frag(
@@ -2897,7 +2902,7 @@ void main() {
       ),
     );
     // Die alten Felder bleiben.
-    expect(j['fotos'], 3, reason: 'ohne das gesperrte');
+    expect(j['fotos'], 3, reason: 'ohne das gesperrte und das archivierte');
     expect(
       {for (final x in (j['auswahl']! as List).cast<Map>()) x['id']},
       {a, b, c},

@@ -189,7 +189,9 @@ extension AktivitaetenAbfragen on AppDatabase {
   /// sind, mit der Zahl der Aufnahmen – für den Jahresrückblick.
   ///
   /// Gezählt werden Aufnahmen, nicht Gesichter: Wer auf einem Gruppenbild
-  /// zweimal erkannt wurde, war trotzdem nur einmal dabei.
+  /// zweimal erkannt wurde, war trotzdem nur einmal dabei. Gezählt wird,
+  /// was die Zeitleiste zeigt ([_inZeitleiste]): Ein archiviertes Foto
+  /// zählt so wenig mit wie in den Zahlen des Jahres (#691).
   Future<List<({PersonData person, int anzahl})>> personenImZeitraum(
     DateTime von,
     DateTime bis, {
@@ -206,7 +208,8 @@ extension AktivitaetenAbfragen on AppDatabase {
             faces.personId.isNotNull() &
                 assets.isTrashed.equals(false) &
                 assets.isLocked.equals(false) &
-                _imZeitraum(assets, von, bis),
+                _imZeitraum(assets, von, bis) &
+                _inZeitleiste(assets),
           )
           ..groupBy([faces.personId])
           ..orderBy([OrderingTerm.desc(anzahl)])
@@ -228,6 +231,9 @@ extension AktivitaetenAbfragen on AppDatabase {
     ];
   }
 
+  /// Mit [erinnerung] nach den Regeln der Erinnerungen: der
+  /// Erinnerungsfilter und nichts aus dem Archiv (#304, #691). Ohne – für
+  /// Reisen und Aktivitäten – zählt auch Archiviertes.
   Future<List<AssetData>> aufnahmenImZeitraum(
     DateTime von,
     DateTime bis, {
@@ -243,7 +249,7 @@ extension AktivitaetenAbfragen on AppDatabase {
                 t.isTrashed.equals(false) &
                 t.isLocked.equals(false) &
                 _imZeitraum(t, von, bis) &
-                _isPrimaryGridEntry(t),
+                (erinnerung ? _inZeitleiste(t) : _isPrimaryGridEntry(t)),
           )
           ..orderBy([
             (t) => OrderingTerm.asc(coalesce([t.datumVon, t.fileCreatedAt])),
@@ -259,6 +265,13 @@ extension AktivitaetenAbfragen on AppDatabase {
   /// ein Jahr mit einigen tausend Aufnahmen ein Vielfaches an Daten, von
   /// denen hier zehn Spalten zählen. Die Fotos für Auswahl, Film und
   /// Collage holt [assetsByIds] danach einzeln.
+  ///
+  /// **Was die Zeitleiste zeigt** ([_inZeitleiste]): Archiviertes zählt
+  /// nicht mit und kommt in keine Auswahl (#691). Archivieren nimmt ein
+  /// Foto aus Zeitleiste und Erinnerungen (#304); ein archivierter Beleg
+  /// als Monatsbestes stünde über die Collage sonst wieder in der
+  /// Zeitleiste, und die Zahl des Jahres wiche vom Kalender ab
+  /// ([assetCountsByYear]).
   Future<List<Jahresaufnahme>> jahresaufnahmenImZeitraum(
     DateTime von,
     DateTime bis, {
@@ -287,7 +300,7 @@ extension AktivitaetenAbfragen on AppDatabase {
             a.isTrashed.equals(false) &
             a.isLocked.equals(false) &
             _imZeitraum(a, von, bis) &
-            _isPrimaryGridEntry(a),
+            _inZeitleiste(a),
       );
     return [
       for (final z in await abfrage.get())

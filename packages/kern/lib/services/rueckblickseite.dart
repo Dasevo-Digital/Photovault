@@ -364,7 +364,7 @@ Future<Jahresinhalt> jahresinhalt(AppDatabase db, int jahr) async {
   final film = jahresfilm(daten);
   final beste = monatsbeste(daten);
   // Gezeigt wird nur, was die Abfrage oben sah; wer zwischendurch gesperrt
-  // wurde, bleibt draussen.
+  // oder archiviert wurde, bleibt draussen.
   final nachId = {
     for (final a in await db.assetsByIds(
       {
@@ -373,7 +373,7 @@ Future<Jahresinhalt> jahresinhalt(AppDatabase db, int jahr) async {
         for (final b in beste) b.id,
       }.toList(),
     ))
-      if (!a.isLocked && !a.isTrashed) a.id: a,
+      if (!a.isLocked && !a.isTrashed && !a.isArchived) a.id: a,
   };
   final personen = await db.personenImZeitraum(von, bis, erinnerung: true);
   final reisen = [
@@ -449,7 +449,7 @@ Future<Jahreskarte?> jahreskarte(
     for (final a in await db.assetsByIds(
       jahresvorschau(daten, anzahl: vorschau),
     ))
-      if (!a.isLocked && !a.isTrashed) a,
+      if (!a.isLocked && !a.isTrashed && !a.isArchived) a,
   ];
   return (jahr: jahr, zahlen: jahreszahlen(daten), vorschau: bilder);
 }
