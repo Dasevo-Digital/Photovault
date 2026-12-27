@@ -56,6 +56,20 @@ class _NegativWerkzeugState extends State<NegativWerkzeug> {
   /// eintrifft, wird verworfen.
   int _lauf = 0;
 
+  /// Für welche Maske und Filmart [_punkte] gemessen sind (#667).
+  ({Filmmaske maske, bool schwarzweiss})? _gemessenFuer;
+
+  static ({Filmmaske maske, bool schwarzweiss}) _messart(
+    Negativeinstellungen e,
+  ) => (maske: e.maske, schwarzweiss: e.schwarzweiss);
+
+  /// Ob [_punkte] zu [_einstellungen] gehören. Während einer Neumessung
+  /// nicht: Dann wartet Umkehren auf sie.
+  bool get _punktePassen {
+    final e = _einstellungen;
+    return _punkte != null && e != null && _gemessenFuer == _messart(e);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -75,6 +89,7 @@ class _NegativWerkzeugState extends State<NegativWerkzeug> {
         _negativBild = start.negativ;
         _einstellungen = start.einstellungen;
         _punkte = start.punkte;
+        _gemessenFuer = _messart(start.einstellungen);
         _vorschau = start.vorschau;
       });
     } catch (e) {
@@ -86,22 +101,28 @@ class _NegativWerkzeugState extends State<NegativWerkzeug> {
 
   /// Neue Einstellungen. Ändert sich Maske oder Filmart, werden Schwarz und
   /// Weiss neu gemessen; die Regler verschieben die gemessenen Punkte nur.
-  Future<void> _stelle(
-    Negativeinstellungen neu, {
-    bool neuMessen = false,
-  }) async {
+  ///
+  /// Ob neu gemessen wird, sagt der Vergleich mit [_gemessenFuer] (#667),
+  /// nicht der Aufrufer: Wer einen Regler loslässt, während eine Messung
+  /// läuft, verwirft deren Ergebnis, und vorher rechnete der Regler dann
+  /// mit den alten Punkten weiter – Schwarzweiss mit den Punkten des
+  /// Farbfilms, dauerhaft. Jetzt misst er selbst neu.
+  Future<void> _stelle(Negativeinstellungen neu) async {
     final bild = _arbeitsbild;
     if (bild == null) return;
     final lauf = ++_lauf;
+    final fuer = _messart(neu);
+    final punkte = fuer == _gemessenFuer ? _punkte : null;
     setState(() => _einstellungen = neu);
     final r = await compute(negativVorschau, (
       bild: bild,
       einstellungen: neu,
-      punkte: neuMessen ? null : _punkte,
+      punkte: punkte,
     ));
     if (!mounted || lauf != _lauf) return;
     setState(() {
       _punkte = r.punkte;
+      _gemessenFuer = fuer;
       _vorschau = r.vorschau;
     });
   }
@@ -121,14 +142,13 @@ class _NegativWerkzeugState extends State<NegativWerkzeug> {
           y.clamp(0, bild.height - 1),
         ),
       ),
-      neuMessen: true,
     );
   }
 
   Future<void> _anwenden() async {
     final e = _einstellungen;
     final p = _punkte;
-    if (e == null || p == null) return;
+    if (e == null || p == null || !_punktePassen) return;
     setState(() => _wendetAn = true);
     try {
       final r = await compute(negativAnwenden, (
@@ -301,10 +321,7 @@ class _NegativWerkzeugState extends State<NegativWerkzeug> {
               showSelectedIcon: false,
               style: SegmentedButton.styleFrom(foregroundColor: Colors.white70),
               onSelectionChanged: bereit
-                  ? (wahl) => _stelle(
-                      e.copyWith(schwarzweiss: wahl.first),
-                      neuMessen: true,
-                    )
+                  ? (wahl) => _stelle(e.copyWith(schwarzweiss: wahl.first))
                   : null,
             ),
             const SizedBox(width: AppSpacing.sm),
@@ -315,7 +332,6 @@ class _NegativWerkzeugState extends State<NegativWerkzeug> {
               onPressed: bereit
                   ? () => _stelle(
                       e.copyWith(maske: bestimmeFilmmaske(_arbeitsbild!)),
-                      neuMessen: true,
                     )
                   : null,
             ),
@@ -331,7 +347,7 @@ class _NegativWerkzeugState extends State<NegativWerkzeug> {
             ),
             const Spacer(),
             FilledButton.icon(
-              onPressed: bereit && _punkte != null ? _anwenden : null,
+              onPressed: bereit && _punktePassen ? _anwenden : null,
               icon: const Icon(Icons.invert_colors),
               label: Text(t.bearbNegativAnwenden),
             ),

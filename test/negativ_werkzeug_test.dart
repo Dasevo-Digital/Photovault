@@ -12,6 +12,7 @@ import 'package:kern/services/storage_paths.dart';
 import 'package:path/path.dart' as p;
 import 'package:photo_vault/l10n/app_localizations.dart';
 import 'package:photo_vault/screens/image_editor_screen.dart';
+import 'package:photo_vault/screens/negativ_werkzeug.dart';
 import 'package:photo_vault/services/meldungsdienst.dart';
 
 /// Das Werkzeug „Negativ“ im Editor (#667): Ein abfotografiertes Negativ
@@ -198,6 +199,85 @@ void main() {
         expect((f[0] - f[1]).abs(), lessThanOrEqualTo(2), reason: '$f');
         expect((f[2] - f[1]).abs(), lessThanOrEqualTo(2), reason: '$f');
       }
+      await abbauen(tester);
+    });
+  });
+
+  // Schwarzweiss, Pipette und Auto-Maske setzten die Einstellungen sofort,
+  // die Punkte erst nach der Messung. Umkehren ging in der Zwischenzeit
+  // schon, und ein Regler, der dann losgelassen wurde, verwarf die Messung:
+  // Es blieb bei den Punkten des Farbfilms.
+  testWidgets('eine Neumessung geht nicht verloren', (tester) async {
+    await tester.runAsync(() async {
+      final bytes = negativ();
+      NegativErgebnis? ergebnis;
+      tester.view.physicalSize = const Size(1200, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('de'),
+          localizationsDelegates: AppTexte.localizationsDelegates,
+          supportedLocales: AppTexte.supportedLocales,
+          home: Scaffold(
+            backgroundColor: Colors.black,
+            body: NegativWerkzeug(
+              bytes: bytes,
+              fertig: (r) => ergebnis = r,
+              abbrechen: () {},
+            ),
+          ),
+        ),
+      );
+      await warte(tester, 30);
+      ButtonStyleButton umkehren() => tester.widget(
+        find.ancestor(
+          of: find.text('Umkehren'),
+          matching: find.bySubtype<FilledButton>(),
+        ),
+      );
+      expect(umkehren().onPressed, isNotNull);
+
+      await tester.tap(find.text('Schwarzweiß'));
+      await tester.pump();
+      expect(umkehren().onPressed, isNull, reason: 'wartet auf die Messung');
+      // Noch während der Messung: Schwarz verschieben und loslassen.
+      await tester.drag(find.byType(Slider).first, const Offset(60, 0));
+      await tester.pump();
+      await warte(tester, 30);
+      expect(umkehren().onPressed, isNotNull);
+      final schwarz = tester.widget<Slider>(find.byType(Slider).first).value;
+      expect(schwarz, isNot(0));
+      await tester.tap(find.text('Umkehren'));
+      await warte(tester, 40);
+      expect(ergebnis, isNotNull);
+
+      final start = negativBeginnen(bytes)!;
+      final e = start.einstellungen.copyWith(
+        schwarzweiss: true,
+        schwarz: schwarz,
+      );
+      final gemessen = negativVorschau((
+        bild: start.bild,
+        einstellungen: e,
+        punkte: null,
+      )).punkte;
+      final erwartet = negativAnwenden((
+        bytes: bytes,
+        einstellungen: e,
+        punkte: gemessen,
+      ))!;
+      final mitAltenPunkten = negativAnwenden((
+        bytes: bytes,
+        einstellungen: e,
+        punkte: start.punkte,
+      ))!;
+      expect(
+        mitAltenPunkten.bytes,
+        isNot(erwartet.bytes),
+        reason: 'Sonst prüfte der Test nichts.',
+      );
+      expect(ergebnis!.bytes, erwartet.bytes);
       await abbauen(tester);
     });
   });
