@@ -1,5 +1,7 @@
+import ImageIO
 import Photos
 import UIKit
+import UniformTypeIdentifiers
 import XCTest
 
 /// Was die Sicherung neben `photo_manager` holt (#314), gegen die echte
@@ -64,5 +66,75 @@ final class ZusatzfotosTests: XCTestCase {
       Zusatzfotos.dateien(kennung: "gibt-es-nicht") { fortsetzung.resume(returning: $0) }
     }
     XCTAssertNil(dateien)
+  }
+}
+
+/// Die Bearbeitung aus der Fotos-App als JPEG (#704): Ein HEIC wird
+/// gewandelt und behält Aufnahmezeit, Ort, Kamera und Ausrichtung. Ohne
+/// Zugriff auf die Mediathek.
+final class JpegFassungTests: XCTestCase {
+  private var ordner: URL!
+
+  override func setUpWithError() throws {
+    ordner = FileManager.default.temporaryDirectory
+      .appendingPathComponent(UUID().uuidString, isDirectory: true)
+    try FileManager.default.createDirectory(at: ordner, withIntermediateDirectories: true)
+  }
+
+  override func tearDownWithError() throws {
+    try? FileManager.default.removeItem(at: ordner)
+  }
+
+  private func heicMitAngaben() throws -> URL {
+    let datei = ordner.appendingPathComponent("FullSizeRender.heic")
+    let bild = try XCTUnwrap(
+      CGContext(
+        data: nil, width: 64, height: 48, bitsPerComponent: 8, bytesPerRow: 0,
+        space: CGColorSpaceCreateDeviceRGB(),
+        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?.makeImage())
+    let ziel = try XCTUnwrap(
+      CGImageDestinationCreateWithURL(
+        datei as CFURL, UTType.heic.identifier as CFString, 1, nil))
+    let angaben: [CFString: Any] = [
+      kCGImagePropertyExifDictionary: [
+        kCGImagePropertyExifDateTimeOriginal: "2026:06:01 12:34:56"
+      ],
+      kCGImagePropertyTIFFDictionary: [kCGImagePropertyTIFFMake: "Apple"],
+      kCGImagePropertyGPSDictionary: [
+        kCGImagePropertyGPSLatitude: 48.137, kCGImagePropertyGPSLatitudeRef: "N",
+      ],
+      kCGImagePropertyOrientation: 6,
+    ]
+    CGImageDestinationAddImage(ziel, bild, angaben as CFDictionary)
+    XCTAssertTrue(CGImageDestinationFinalize(ziel))
+    return datei
+  }
+
+  func testHeicWirdJpegMitAngaben() throws {
+    let heic = try heicMitAngaben()
+    let jpeg = try XCTUnwrap(Zusatzfotos.jpegFassung(heic, art: UTType.heic.identifier))
+    XCTAssertFalse(FileManager.default.fileExists(atPath: heic.path))
+    let quelle = try XCTUnwrap(CGImageSourceCreateWithURL(jpeg as CFURL, nil))
+    XCTAssertEqual(CGImageSourceGetType(quelle) as String?, UTType.jpeg.identifier)
+    let p = try XCTUnwrap(CGImageSourceCopyPropertiesAtIndex(quelle, 0, nil) as? [CFString: Any])
+    let exif = p[kCGImagePropertyExifDictionary] as? [CFString: Any]
+    let gps = p[kCGImagePropertyGPSDictionary] as? [CFString: Any]
+    let tiff = p[kCGImagePropertyTIFFDictionary] as? [CFString: Any]
+    XCTAssertEqual(exif?[kCGImagePropertyExifDateTimeOriginal] as? String, "2026:06:01 12:34:56")
+    XCTAssertEqual(gps?[kCGImagePropertyGPSLatitude] as? Double, 48.137)
+    XCTAssertEqual(tiff?[kCGImagePropertyTIFFMake] as? String, "Apple")
+    XCTAssertEqual(p[kCGImagePropertyOrientation] as? Int, 6)
+  }
+
+  func testJpegBleibtWieEsIst() throws {
+    let datei = ordner.appendingPathComponent("FullSizeRender.jpg")
+    try Data([0xFF, 0xD8, 0xFF, 0xD9]).write(to: datei)
+    XCTAssertEqual(Zusatzfotos.jpegFassung(datei, art: UTType.jpeg.identifier), datei)
+  }
+
+  func testUnlesbaresGibtNil() throws {
+    let datei = ordner.appendingPathComponent("kaputt.heic")
+    try Data("kein Bild".utf8).write(to: datei)
+    XCTAssertNil(Zusatzfotos.jpegFassung(datei, art: UTType.heic.identifier))
   }
 }

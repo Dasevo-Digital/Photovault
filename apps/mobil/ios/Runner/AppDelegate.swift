@@ -156,8 +156,8 @@ extension GemeinsameAppSperre {
   }
 }
 
-/// Serienbilder für die Sicherung (#314), in der App und in der Engine der
-/// Hintergrundaufgabe.
+/// Serienbilder (#314) und Bearbeitungen aus der Fotos-App (#704) für die
+/// Sicherung, in der App und in der Engine der Hintergrundaufgabe.
 enum Zusatzfotokanal {
   private static let reihe = DispatchQueue(
     label: "de.dasevo.photovault.zusatzfotos", qos: .userInitiated)
@@ -180,6 +180,13 @@ enum Zusatzfotokanal {
             return
           }
           Zusatzfotos.dateien(kennung: kennung, fertig: melde)
+        case "bearbeitung":
+          // In Fotos bearbeitete Bilder mit ihren Aufnahmedaten (#704).
+          guard let kennung = w["kennung"] as? String else {
+            melde(nil)
+            return
+          }
+          Zusatzfotos.bearbeitung(kennung: kennung, fertig: melde)
         case "aufraeumen":
           Zusatzfotos.aufraeumen()
           melde(nil)

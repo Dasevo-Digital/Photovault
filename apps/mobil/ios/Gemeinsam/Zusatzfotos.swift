@@ -1,5 +1,7 @@
 import Foundation
+import ImageIO
 import Photos
+import UniformTypeIdentifiers
 
 /// Was die Sicherung über `photo_manager` nicht erreicht (#314): die übrigen
 /// Bilder einer Serie. Das Plugin setzt `includeAllBurstAssets` nie; in der
@@ -118,15 +120,94 @@ enum Zusatzfotos {
           fertig(nil)
           return
         }
-        // Wie in der App: Ein eigener Stamm, sonst gälte die Bearbeitung
-        // ohne Original auf dem Server als Hälfte eines Live Photos.
-        let endung = (quelle.originalFilename as NSString).pathExtension
-        let name = teil == "bearbeitet" ? "\(stamm)_bearbeitet.\(endung)" : quelle.originalFilename
-        aus.append(["teil": teil, "name": name, "pfad": datei.path])
+        if teil == "bearbeitet" {
+          // Der Server nimmt als Bearbeitung nur JPEG an (#704); ein HEIC
+          // käme sonst als eigene Aufnahme neben das Original.
+          guard let jpeg = jpegFassung(datei, art: quelle.uniformTypeIdentifier) else {
+            naechste(i + 1)
+            return
+          }
+          // Wie in der App: Ein eigener Stamm, sonst gälte die Bearbeitung
+          // ohne Original auf dem Server als Hälfte eines Live Photos.
+          aus.append(["teil": teil, "name": "\(stamm)_bearbeitet.jpg", "pfad": jpeg.path])
+        } else {
+          aus.append(["teil": teil, "name": quelle.originalFilename, "pfad": datei.path])
+        }
         naechste(i + 1)
       }
     }
     naechste(0)
+  }
+
+  /// Die Bearbeitung eines Fotos aus der Fotos-App (#704), so wie Fotos
+  /// sie selbst ablegt (`.fullSizePhoto`): mit Aufnahmezeit, Ort, Kamera
+  /// und HDR. photo_manager rendert sie stattdessen als UIImage in voller
+  /// Grösse und schreibt sie ohne diese Angaben neu als JPEG mit Qualität
+  /// 1.0 – gross und ohne Aufnahmedaten. Ist die Bearbeitung ein HEIC,
+  /// wandelt [jpegFassung] sie um. `nil`, wenn es keine gibt oder sie sich
+  /// nicht laden lässt; dann nimmt die App den bisherigen Weg.
+  static func bearbeitung(kennung: String, fertig: @escaping (String?) -> Void) {
+    guard
+      let foto = PHAsset.fetchAssets(withLocalIdentifiers: [kennung], options: ohneFilter)
+        .firstObject,
+      let quelle = PHAssetResource.assetResources(for: foto).first(where: {
+        $0.type == .fullSizePhoto
+      })
+    else {
+      fertig(nil)
+      return
+    }
+    let ziel = ordner.appendingPathComponent(UUID().uuidString, isDirectory: true)
+    do {
+      try FileManager.default.createDirectory(at: ziel, withIntermediateDirectories: true)
+    } catch {
+      fertig(nil)
+      return
+    }
+    let datei = ziel.appendingPathComponent(quelle.originalFilename)
+    let optionen = PHAssetResourceRequestOptions()
+    optionen.isNetworkAccessAllowed = true
+    PHAssetResourceManager.default().writeData(for: quelle, toFile: datei, options: optionen) {
+      fehler in
+      guard fehler == nil else {
+        fertig(nil)
+        return
+      }
+      fertig(jpegFassung(datei, art: quelle.uniformTypeIdentifier)?.path)
+    }
+  }
+
+  /// [datei] als JPEG: ein JPEG, wie es ist; sonst (HEIC) über ImageIO
+  /// gewandelt, mit allen Angaben der Quelle (EXIF, GPS, XMP) und ihrer
+  /// Gain Map, in Qualität 0,9. Die Quelle wird danach gelöscht. `nil`,
+  /// wenn es sich nicht wandeln lässt.
+  static func jpegFassung(_ datei: URL, art: String) -> URL? {
+    if UTType(art)?.conforms(to: .jpeg) == true { return datei }
+    let ziel = datei.deletingLastPathComponent().appendingPathComponent(
+      "\(datei.deletingPathExtension().lastPathComponent)-jpeg.jpg")
+    guard alsJpeg(datei, nach: ziel) else { return nil }
+    try? FileManager.default.removeItem(at: datei)
+    return ziel
+  }
+
+  static func alsJpeg(_ quelle: URL, nach ziel: URL) -> Bool {
+    guard
+      let bild = CGImageSourceCreateWithURL(quelle as CFURL, nil),
+      CGImageSourceGetCount(bild) > 0,
+      let aus = CGImageDestinationCreateWithURL(
+        ziel as CFURL, UTType.jpeg.identifier as CFString, 1, nil)
+    else { return false }
+    let optionen: [CFString: Any] = [
+      kCGImageDestinationLossyCompressionQuality: 0.9,
+      kCGImageDestinationPreserveGainMap: true,
+    ]
+    // Übernimmt die Angaben der Quelle; [optionen] ändern nur das Kodieren.
+    CGImageDestinationAddImageFromSource(aus, bild, 0, optionen as CFDictionary)
+    guard CGImageDestinationFinalize(aus) else {
+      try? FileManager.default.removeItem(at: ziel)
+      return false
+    }
+    return true
   }
 
   static func aufraeumen() {

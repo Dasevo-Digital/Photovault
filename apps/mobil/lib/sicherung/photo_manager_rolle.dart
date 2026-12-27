@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:photo_manager/photo_manager.dart';
@@ -19,8 +20,10 @@ import 'kamerarolle.dart';
 /// **Bearbeitete Fotos (#271).** Unter iOS bleibt das Original einer
 /// Bearbeitung in der Fotos-App unverändert; bis 3.50.3 kam die
 /// Bearbeitung deshalb nie auf den Server. Hat ein Foto Anpassungen, geht
-/// die bearbeitete Fassung als dritter Teil mit (`bearbeitet`, ein JPEG –
-/// so rendert photo_manager sie); der Server legt sie über das Original.
+/// die bearbeitete Fassung als dritter Teil mit (`bearbeitet`, ein JPEG);
+/// der Server legt sie über das Original. Sie kommt wie die Serien über
+/// den eigenen Kanal, mit ihren Aufnahmedaten (#704, siehe
+/// [bearbeitungLaden]).
 ///
 /// **Serien (#314).** Von einer Serie liefert das Plugin nur das Titelbild.
 /// Die übrigen Bilder kommen über einen eigenen Kanal dazu
@@ -241,7 +244,11 @@ class PhotoManagerRolle implements Kamerarolle {
     if (a.type == AssetType.image &&
         Platform.isIOS &&
         await a.darwin.hasAdjustments) {
-      final bearbeitet = await _lade(a, b, original: false);
+      final bearbeitet = await bearbeitungLaden(
+        kanal: () =>
+            _zusatzkanal.invokeMethod<String>('bearbeitung', {'kennung': a.id}),
+        rueckfall: () => _lade(a, b, original: false),
+      );
       if (bearbeitet != null && bearbeitet.path != original.path) {
         dateien.add(
           Rollendatei(
@@ -256,6 +263,28 @@ class PhotoManagerRolle implements Kamerarolle {
       }
     }
     return dateien;
+  }
+
+  /// Die Bearbeitung eines Fotos aus der Fotos-App (#704): zuerst über
+  /// den eigenen Kanal ([kanal], `Zusatzfotos.bearbeitung`), so wie Fotos
+  /// sie ablegt – als JPEG mit Aufnahmezeit, Ort, Kamera und HDR. Nur wenn
+  /// das nichts bringt, wie bisher über photo_manager ([rueckfall]): Das
+  /// rendert die Bearbeitung neu als JPEG in Qualität 1.0, ohne diese
+  /// Angaben und um ein Mehrfaches grösser.
+  @visibleForTesting
+  static Future<File?> bearbeitungLaden({
+    required Future<String?> Function() kanal,
+    required Future<File?> Function() rueckfall,
+  }) async {
+    try {
+      final pfad = await kanal();
+      if (pfad != null) return File(pfad);
+    } on PlatformException catch (f) {
+      debugPrint('Bearbeitung nicht über den eigenen Kanal: $f');
+    } on MissingPluginException {
+      // Ohne den Kanal (in Tests, in einer fremden Engine).
+    }
+    return rueckfall();
   }
 
   @override
