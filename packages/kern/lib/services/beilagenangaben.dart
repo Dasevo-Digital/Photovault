@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:drift/drift.dart' show BooleanExpressionOperators;
 import 'package:uuid/uuid.dart';
 
 import '../db/database.dart';
@@ -23,6 +24,7 @@ class Beilagenangaben {
     this.aufgenommenAm,
     this.datierung,
     this.alben = const [],
+    this.albumOrdner = const {},
     this.favorit = false,
     this.urheber,
     this.rechte,
@@ -39,6 +41,11 @@ class Beilagenangaben {
   final DateTime? aufgenommenAm;
   final AufnahmeDatierung? datierung;
   final List<String> alben;
+
+  /// In welchem Albenordner ein Album aus [alben] steht, wenn es neu
+  /// angelegt wird (#661): Lightroom ordnet Sammlungen in Sammlungssätze.
+  /// Ein Album, das es schon gibt, bleibt, wo es ist.
+  final Map<String, String> albumOrdner;
   final bool favorit;
 
   /// `dc:creator` und `dc:rights` (#542).
@@ -61,6 +68,7 @@ class Beilagenangaben {
     'aufgenommenAm': ?aufgenommenAm?.toUtc().toIso8601String(),
     'datierung': ?datierung?.alsJson(),
     if (alben.isNotEmpty) 'alben': alben,
+    if (albumOrdner.isNotEmpty) 'albumOrdner': albumOrdner,
     if (favorit) 'favorit': true,
     'urheber': ?urheber,
     'rechte': ?rechte,
@@ -69,14 +77,19 @@ class Beilagenangaben {
   /// Als Text für den Upload. Passt er nicht, fehlen Beschreibung und
   /// Schlagwörter: Das Urteil ist der Teil, den niemand neu vergeben will.
   /// Passt es dann noch nicht, fehlen auch Urheber und Rechte (#542) – die
-  /// trägt die Datei meist selbst, und sonst füllt sie die Vorlage.
+  /// trägt die Datei meist selbst, und sonst füllt sie die Vorlage. Zuletzt
+  /// fallen die Albenordner weg (#661): Die Alben selbst kommen dann noch.
   String alsText() {
     if (alben.toSet().length > hoechstensAlben) {
       throw const FormatException('pv_umzug_angaben_zu_gross');
     }
     final ganz = jsonEncode(alsMap());
     if (utf8.encode(ganz).length <= hoechstensBytes) return ganz;
-    for (final mitUrheber in [true, false]) {
+    for (final (mitUrheber, mitOrdnern) in [
+      (true, true),
+      (false, true),
+      (false, false),
+    ]) {
       final gekuerzt = jsonEncode(
         Beilagenangaben(
           sterne: sterne,
@@ -87,6 +100,7 @@ class Beilagenangaben {
           aufgenommenAm: aufgenommenAm,
           datierung: datierung,
           alben: alben,
+          albumOrdner: mitOrdnern ? albumOrdner : const {},
           favorit: favorit,
           urheber: mitUrheber ? urheber : null,
           rechte: mitUrheber ? rechte : null,
@@ -113,6 +127,16 @@ class Beilagenangaben {
     if (alben.length > hoechstensAlben) {
       throw const FormatException('pv_umzug_angaben_zu_gross');
     }
+    // Nur für Alben dieser Beilage, und mit einem Namen, wie ihn auch ein
+    // Album haben darf.
+    final ordner = <String, String>{
+      if (j['albumOrdner'] case final Map m)
+        for (final e in m.entries)
+          if (e.key case final String album when alben.contains(album.trim()))
+            if (e.value case final String o
+                when o.trim().isNotEmpty && o.length <= 200)
+              album.trim(): o.trim(),
+    };
     double? zahl(Object? v, double grenze) =>
         v is num && v.abs() <= grenze ? v.toDouble() : null;
     String? text(Object? v) => v is String && v.isNotEmpty ? v : null;
@@ -138,6 +162,7 @@ class Beilagenangaben {
           : null,
       datierung: _datierung(j['datierung']),
       alben: alben,
+      albumOrdner: ordner,
       favorit: j['favorit'] == true,
       urheber: urheber.urheber,
       rechte: urheber.rechte,
@@ -217,6 +242,16 @@ class Beilagenangaben {
             );
       if (vorhanden.isEmpty) {
         await db.fuehreAus(AlbumAnlegen(albumId, name, DateTime.now()));
+        if (albumOrdner[name] case final ordner?) {
+          await db.fuehreAus(
+            AlbenEinordnen({
+              albumId: (
+                ordnerId: await _umzugsordner(db, ordner),
+                position: null,
+              ),
+            }),
+          );
+        }
       }
       await db.fuehreAus(AlbumFuellen(albumId, [id]));
     }
@@ -228,6 +263,26 @@ class Beilagenangaben {
       }
     }
   }
+}
+
+/// Der Albenordner [name] – der vorhandene gleichen Namens oder ein neuer.
+/// Die Kennung hängt am Namen wie die eines Umzugsalbums: Zwei Geräte, die
+/// denselben Katalog übernehmen, legen denselben Ordner an.
+Future<String> _umzugsordner(AppDatabase db, String name) async {
+  final id = const Uuid().v5(
+    Namespace.url.value,
+    'photovault-umzugsordner/$name',
+  );
+  final vorhanden = await (db.select(
+    db.albumOrdner,
+  )..where((t) => t.name.equals(name) | t.id.equals(id))).get();
+  if (vorhanden.isNotEmpty) {
+    return (vorhanden.where((o) => o.name == name).firstOrNull ??
+            vorhanden.first)
+        .id;
+  }
+  await db.fuehreAus(AlbumOrdnerAnlegen(id, name, DateTime.now()));
+  return id;
 }
 
 AufnahmeDatierung? _datierung(Object? j) {

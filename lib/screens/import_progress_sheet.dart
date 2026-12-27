@@ -1,3 +1,4 @@
+import '../services/lightroom_katalog.dart' show lesbarerOrdner;
 import '../services/umzugsquelle.dart';
 import 'dart:async';
 
@@ -76,25 +77,37 @@ Future<void> showImportSheet(BuildContext context, LibraryState library) async {
     List<String> paths;
     if (mode == _ImportMode.umzug) {
       final t = AppTexte.of(context);
-      final zip = await showDialog<bool>(
+      final art = await showDialog<_Umzugsart>(
         context: context,
         builder: (c) => AlertDialog(
           title: Text(t.umzugTitel),
           content: Text(t.umzugQuellenHinweis),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(c, false),
+              onPressed: () => Navigator.pop(c, _Umzugsart.lightroom),
+              child: Text(t.umzugLightroom),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(c, _Umzugsart.ordner),
               child: Text(t.umzugOrdner),
             ),
             FilledButton(
-              onPressed: () => Navigator.pop(c, true),
+              onPressed: () => Navigator.pop(c, _Umzugsart.archive),
               child: Text(t.umzugArchive),
             ),
           ],
         ),
       );
-      if (zip == null || !context.mounted) return;
-      if (zip) {
+      if (art == null || !context.mounted) return;
+      if (art == _Umzugsart.lightroom) {
+        final lightroom = await _leseLightroom(context);
+        if (lightroom == null) return;
+        quelle = lightroom;
+        if (lightroom.dateien.isEmpty) {
+          if (context.mounted) melde.hinweis(t.umzugLightroomLeer);
+          return;
+        }
+      } else if (art == _Umzugsart.archive) {
         final dateien = await FilePicker.pickFiles(
           type: FileType.custom,
           allowedExtensions: ['zip'],
@@ -102,7 +115,7 @@ Future<void> showImportSheet(BuildContext context, LibraryState library) async {
         final pfade = dateien.map((f) => f.path).whereType<String>().toList();
         if (pfade.isEmpty) return;
         if (!context.mounted) return;
-        quelle = await _leseUmzugsquelle(
+        quelle = await _leseUmzugsquelle<Umzugsquelle>(
           context,
           (abbruch, fortschritt) => Umzugsquelle.archive(
             pfade,
@@ -116,7 +129,7 @@ Future<void> showImportSheet(BuildContext context, LibraryState library) async {
         );
         if (pfad == null) return;
         if (!context.mounted) return;
-        quelle = await _leseUmzugsquelle(
+        quelle = await _leseUmzugsquelle<Umzugsquelle>(
           context,
           (abbruch, fortschritt) => Umzugsquelle.ordner(
             pfad,
@@ -203,12 +216,15 @@ Future<void> showImportSheet(BuildContext context, LibraryState library) async {
   } on Object catch (fehler) {
     if (context.mounted) {
       final t = AppTexte.of(context);
-      melde.warnung(
-        fehler is FormatException &&
-                fehler.message == 'pv_umzug_metadaten_budget'
-            ? t.umzugBudgetFehler
-            : t.umzugQuellenFehler,
-      );
+      melde.warnung(switch (fehler) {
+        FormatException(message: 'pv_umzug_metadaten_budget') =>
+          t.umzugBudgetFehler,
+        FormatException(message: 'pv_lightroom_geoeffnet') =>
+          t.umzugLightroomGeoeffnet,
+        FormatException(message: 'pv_lightroom_katalog') =>
+          t.umzugLightroomKeinKatalog,
+        _ => t.umzugQuellenFehler,
+      });
     }
   } finally {
     await quelle?.schliesse();
@@ -217,10 +233,86 @@ Future<void> showImportSheet(BuildContext context, LibraryState library) async {
 
 enum _ImportMode { files, folder, camera, quittungen, umzug }
 
-Future<Umzugsquelle> _leseUmzugsquelle(
+enum _Umzugsart { ordner, archive, lightroom }
+
+/// Ein Lightroom-Katalog als Umzugsquelle (#661): wählen, lesen, die
+/// Stammordner wiederfinden, die Dateien zuordnen. `null`, wenn jemand
+/// unterwegs abbricht.
+Future<Umzugsquelle?> _leseLightroom(BuildContext context) async {
+  final t = AppTexte.of(context);
+  final gewaehlt = await FilePicker.pickFiles(
+    type: FileType.custom,
+    allowedExtensions: ['lrcat'],
+  );
+  final pfad = gewaehlt.map((f) => f.path).whereType<String>().firstOrNull;
+  if (pfad == null || !context.mounted) return null;
+  final katalog = await _leseUmzugsquelle(
+    context,
+    (abbruch, fortschritt) => Umzugsquelle.leseLightroom(
+      pfad,
+      abbruch: abbruch,
+      fortschritt: fortschritt,
+    ),
+    text: (t, n) =>
+        n == 0 ? t.umzugLightroomLesen : t.umzugLightroomFotosGelesen(n),
+  );
+  final jeWurzel = <int, int>{};
+  for (final f in katalog.fotos) {
+    jeWurzel[f.wurzel] = (jeWurzel[f.wurzel] ?? 0) + 1;
+  }
+  final wurzeln = <int, String>{};
+  for (final w in katalog.wurzeln) {
+    final anzahl = jeWurzel[w.id] ?? 0;
+    if (anzahl == 0) continue;
+    var ort = await w.vermuteterOrt(pfad);
+    // Liegt er nicht mehr am alten Ort – ein anderer Rechner, ein anderes
+    // Laufwerk –, sagt der Nutzer, wo. Unter macOS gibt erst diese Wahl
+    // der App den Ordner überhaupt frei.
+    while (ort == null) {
+      if (!context.mounted) return null;
+      final waehlen = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: Text(t.umzugLightroomOrdnerFehlt(w.name)),
+          content: Text(t.umzugLightroomOrdnerFrage(anzahl, w.absolut)),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: Text(t.umzugLightroomUeberspringen),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(c, true),
+              child: Text(t.umzugLightroomOrdnerWaehlen),
+            ),
+          ],
+        ),
+      );
+      if (waehlen == null) return null;
+      if (!waehlen) break;
+      final neu = await FilePicker.getDirectoryPath(dialogTitle: w.name);
+      if (neu != null && await lesbarerOrdner(neu)) ort = neu;
+    }
+    if (ort != null) wurzeln[w.id] = ort;
+  }
+  if (!context.mounted) return null;
+  return _leseUmzugsquelle(
+    context,
+    (abbruch, fortschritt) => Umzugsquelle.ausLightroom(
+      katalog,
+      wurzeln,
+      abbruch: abbruch,
+      fortschritt: fortschritt,
+    ),
+    text: (t, n) =>
+        n == 0 ? t.umzugQuelleLesen : t.umzugLightroomFotosGelesen(n),
+  );
+}
+
+Future<T> _leseUmzugsquelle<T>(
   BuildContext context,
-  Future<Umzugsquelle> Function(Umzugsabbruch, void Function(int)) lesen,
-) async {
+  Future<T> Function(Umzugsabbruch, void Function(int)) lesen, {
+  String Function(AppTexte t, int n)? text,
+}) async {
   final abbruch = Umzugsabbruch();
   final fortschritt = ValueNotifier<int>(0);
   final navigator = Navigator.of(context, rootNavigator: true);
@@ -238,9 +330,10 @@ Future<Umzugsquelle> _leseUmzugsquelle(
               child: ValueListenableBuilder<int>(
                 valueListenable: fortschritt,
                 builder: (c, n, _) => Text(
-                  n == 0
-                      ? AppTexte.of(c).umzugQuelleLesen
-                      : AppTexte.of(c).umzugQuelleDateien(n),
+                  text?.call(AppTexte.of(c), n) ??
+                      (n == 0
+                          ? AppTexte.of(c).umzugQuelleLesen
+                          : AppTexte.of(c).umzugQuelleDateien(n)),
                 ),
               ),
             ),

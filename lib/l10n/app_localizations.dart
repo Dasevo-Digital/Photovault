@@ -18811,7 +18811,7 @@ abstract class AppTexte {
   /// No description provided for @umzugQuellenHinweis.
   ///
   /// In de, this message translates to:
-  /// **'Takeout-ZIP-Archive oder einen exportierten Ordner mit Fotos und JSON-/XMP-Beilagen wählen. Lightroom-Metadaten werden aus XMP übernommen.'**
+  /// **'Takeout-ZIP-Archive, einen exportierten Ordner mit Fotos und JSON-/XMP-Beilagen oder einen Katalog von Lightroom Classic wählen. Aus dem Katalog kommen auch Sammlungen und Ablehnungen; beende Lightroom vorher.'**
   String get umzugQuellenHinweis;
 
   /// No description provided for @umzugOrdner.
@@ -18873,6 +18873,150 @@ abstract class AppTexte {
   /// In de, this message translates to:
   /// **'{n} Dateien gefunden …'**
   String umzugQuelleDateien(int n);
+
+  /// No description provided for @umzugLightroom.
+  ///
+  /// In de, this message translates to:
+  /// **'Lightroom-Katalog wählen'**
+  String get umzugLightroom;
+
+  /// No description provided for @umzugLightroomLesen.
+  ///
+  /// In de, this message translates to:
+  /// **'Lightroom-Katalog wird kopiert und gelesen …'**
+  String get umzugLightroomLesen;
+
+  /// No description provided for @umzugLightroomFotosGelesen.
+  ///
+  /// In de, this message translates to:
+  /// **'{n} Fotos gelesen …'**
+  String umzugLightroomFotosGelesen(int n);
+
+  /// No description provided for @umzugLightroomGeoeffnet.
+  ///
+  /// In de, this message translates to:
+  /// **'Lightroom hat den Katalog gerade geöffnet. Beende Lightroom Classic und versuche es erneut.'**
+  String get umzugLightroomGeoeffnet;
+
+  /// No description provided for @umzugLightroomKeinKatalog.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Datei ist kein lesbarer Katalog von Lightroom Classic.'**
+  String get umzugLightroomKeinKatalog;
+
+  /// No description provided for @umzugLightroomLeer.
+  ///
+  /// In de, this message translates to:
+  /// **'Zu keinem Foto des Katalogs wurde eine Datei gefunden.'**
+  String get umzugLightroomLeer;
+
+  /// No description provided for @umzugLightroomOrdnerFehlt.
+  ///
+  /// In de, this message translates to:
+  /// **'Ordner „{name}“ nicht gefunden'**
+  String umzugLightroomOrdnerFehlt(String name);
+
+  /// No description provided for @umzugLightroomOrdnerFrage.
+  ///
+  /// In de, this message translates to:
+  /// **'Im Katalog liegen {anzahl} Fotos unter {pfad}. Dort ist der Ordner nicht zu lesen. Wähle, wo er jetzt liegt, oder überspringe seine Fotos.'**
+  String umzugLightroomOrdnerFrage(int anzahl, String pfad);
+
+  /// No description provided for @umzugLightroomOrdnerWaehlen.
+  ///
+  /// In de, this message translates to:
+  /// **'Ordner wählen'**
+  String get umzugLightroomOrdnerWaehlen;
+
+  /// No description provided for @umzugLightroomUeberspringen.
+  ///
+  /// In de, this message translates to:
+  /// **'Überspringen'**
+  String get umzugLightroomUeberspringen;
+
+  /// No description provided for @umzugLightroomPlanHinweis.
+  ///
+  /// In de, this message translates to:
+  /// **'Aus dem Katalog kommen Sterne, Farbmarken, Schlagwörter, Beschreibung, Ort und die Sammlungen als Alben, Sammlungssätze als Albenordner. In Lightroom abgelehnte Fotos sind nicht vorgewählt. Bereits vorhandene Aufnahmen werden als Dubletten quittiert.'**
+  String get umzugLightroomPlanHinweis;
+
+  /// No description provided for @umzugLightroomBilanz.
+  ///
+  /// In de, this message translates to:
+  /// **'Katalog: {fotos} Fotos, {gefunden} Dateien gefunden, {fehlen} fehlen.'**
+  String umzugLightroomBilanz(int fotos, int gefunden, int fehlen);
+
+  /// No description provided for @umzugLightroomNichtUnterstuetzt.
+  ///
+  /// In de, this message translates to:
+  /// **'{n} Dateien in einem Format, das die Bibliothek nicht aufnimmt.'**
+  String umzugLightroomNichtUnterstuetzt(int n);
+
+  /// No description provided for @umzugLightroomOhneDatei.
+  ///
+  /// In de, this message translates to:
+  /// **'{n} Katalogeinträge ohne Datei übersprungen.'**
+  String umzugLightroomOhneDatei(int n);
+
+  /// No description provided for @umzugLightroomKopien.
+  ///
+  /// In de, this message translates to:
+  /// **'{n} virtuelle Kopien: Ihre Sammlungen kommen ans Foto, ihre eigene Bewertung und Entwicklung nicht.'**
+  String umzugLightroomKopien(int n);
+
+  /// No description provided for @umzugLightroomNichtUebernommen.
+  ///
+  /// In de, this message translates to:
+  /// **'Nicht übernommen: {intelligente} intelligente Sammlungen sowie {sonstige} Bücher, Diashows, Drucke und Webgalerien.'**
+  String umzugLightroomNichtUebernommen(int intelligente, int sonstige);
+
+  /// No description provided for @umzugLightroomFarben.
+  ///
+  /// In de, this message translates to:
+  /// **'Farbmarken ohne Gegenstück, nicht übernommen: {liste}'**
+  String umzugLightroomFarben(String liste);
+
+  /// No description provided for @umzugLightroomUebersprungen.
+  ///
+  /// In de, this message translates to:
+  /// **'Übersprungene Ordner: {liste}'**
+  String umzugLightroomUebersprungen(String liste);
+
+  /// No description provided for @umzugLightroomSammlungen.
+  ///
+  /// In de, this message translates to:
+  /// **'{n} Sammlungen und Einzelheiten'**
+  String umzugLightroomSammlungen(int n);
+
+  /// No description provided for @umzugLightroomSammlung.
+  ///
+  /// In de, this message translates to:
+  /// **'{name}: {gefunden} von {imKatalog} Fotos'**
+  String umzugLightroomSammlung(String name, int gefunden, int imKatalog);
+
+  /// No description provided for @umzugLightroomMarkiertSchalter.
+  ///
+  /// In de, this message translates to:
+  /// **'Markierte Fotos als Favoriten übernehmen'**
+  String get umzugLightroomMarkiertSchalter;
+
+  /// No description provided for @umzugLightroomMarkiertHinweis.
+  ///
+  /// In de, this message translates to:
+  /// **'{n} Fotos tragen in Lightroom die Flagge „Markiert“.'**
+  String umzugLightroomMarkiertHinweis(int n);
+
+  /// No description provided for @umzugLightroomAbgelehnt.
+  ///
+  /// In de, this message translates to:
+  /// **'In Lightroom abgelehnt – nicht vorgewählt'**
+  String get umzugLightroomAbgelehnt;
+
+  /// No description provided for @umzugLightroomMarkiert.
+  ///
+  /// In de, this message translates to:
+  /// **'In Lightroom markiert'**
+  String get umzugLightroomMarkiert;
 
   /// No description provided for @katalogTitel.
   ///

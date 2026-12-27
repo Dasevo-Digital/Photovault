@@ -63,6 +63,10 @@ class _ImportPlanScreenState extends State<ImportPlanScreen> {
   var _erledigt = 0;
   var _lauf = 0;
   var _bestaetigt = false;
+
+  /// Ob die in Lightroom markierten Fotos Favoriten werden (#661). Wie bei
+  /// den Ordnervorschlägen ist nichts vorab gewählt.
+  var _markiertAlsFavorit = false;
   var _serverAlt = false;
   var _fehlgeschlagen = false;
 
@@ -123,7 +127,11 @@ class _ImportPlanScreenState extends State<ImportPlanScreen> {
         for (final e in plan.eintraege) {
           switch (e.art) {
             case ImportPlanArt.neu:
-              _waehle(e.pfad, true);
+              // In Lightroom Abgelehntes kommt nur, wer es anhakt (#661).
+              _waehle(
+                e.pfad,
+                !(widget.umzug?.abgewaehlt.contains(e.pfad) ?? false),
+              );
             case ImportPlanArt.vorhanden || ImportPlanArt.doppelt:
               _dubletten++;
             case ImportPlanArt.format || ImportPlanArt.fehler:
@@ -148,15 +156,22 @@ class _ImportPlanScreenState extends State<ImportPlanScreen> {
         return;
       }
       if (widget.umzug case final quelle?) {
+        Beilagenangaben beilage(String pfad) {
+          final b =
+              (_mitAngaben.contains(pfad) ? quelle.beilagen[pfad] : null) ??
+              const Beilagenangaben();
+          if (!_markiertAlsFavorit ||
+              !quelle.markiert.contains(pfad) ||
+              (quelle.beilagen.containsKey(pfad) &&
+                  !_mitAngaben.contains(pfad))) {
+            return b;
+          }
+          return Beilagenangaben.aus({...b.alsMap(), 'favorit': true}) ?? b;
+        }
+
         plan = ImportPlan(
           eintraege: [
-            for (final e in plan.eintraege)
-              e.mitBeilage(
-                (_mitAngaben.contains(e.pfad)
-                        ? quelle.beilagen[e.pfad]
-                        : null) ??
-                    const Beilagenangaben(),
-              ),
+            for (final e in plan.eintraege) e.mitBeilage(beilage(e.pfad)),
           ],
           regelstand: plan.regelstand,
           am: plan.am,
@@ -216,6 +231,71 @@ class _ImportPlanScreenState extends State<ImportPlanScreen> {
       ausgelassen: plan.ausgelassen,
       ordnervorschlaege: plan.ordnervorschlaege,
     );
+  }
+
+  /// Was der Lightroom-Katalog brachte (#661): die Bilanz, darunter
+  /// aufklappbar die Zahlen je Sammlung und was nicht mitkommt. Zugeklappt,
+  /// damit für die Dateien Platz bleibt – ein Katalog kann Hunderte
+  /// Sammlungen haben; gebaut wird nur, was zu sehen ist.
+  List<Widget> _lightroom(
+    AppTexte t,
+    Umzugsquelle quelle,
+    LightroomUebersicht lr,
+  ) {
+    final zeilen = [
+      if (lr.uebersprungeneOrdner.isNotEmpty)
+        t.umzugLightroomUebersprungen(lr.uebersprungeneOrdner.join(', ')),
+      if (lr.nichtUnterstuetzt > 0)
+        t.umzugLightroomNichtUnterstuetzt(lr.nichtUnterstuetzt),
+      if (lr.ohneDatei > 0) t.umzugLightroomOhneDatei(lr.ohneDatei),
+      if (lr.kopien > 0) t.umzugLightroomKopien(lr.kopien),
+      if (lr.intelligente + lr.sonstige > 0)
+        t.umzugLightroomNichtUebernommen(lr.intelligente, lr.sonstige),
+      if (lr.unbekannteFarben.isNotEmpty)
+        t.umzugLightroomFarben(
+          [for (final e in lr.unbekannteFarben.entries) '${e.key} (${e.value})']
+              .join(', '),
+        ),
+      for (final s in lr.sammlungen)
+        t.umzugLightroomSammlung(
+          s.ordner == null ? s.album : '${s.ordner} › ${s.album}',
+          s.gefunden,
+          s.imKatalog,
+        ),
+    ];
+    return [
+      const SizedBox(height: 8),
+      Text(t.umzugLightroomBilanz(lr.fotos, lr.gefunden, lr.fehlen)),
+      if (zeilen.isNotEmpty)
+        ExpansionTile(
+          tilePadding: EdgeInsets.zero,
+          childrenPadding: EdgeInsets.zero,
+          expandedCrossAxisAlignment: CrossAxisAlignment.start,
+          title: Text(t.umzugLightroomSammlungen(lr.sammlungen.length)),
+          children: [
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 200),
+              child: ListView.builder(
+                shrinkWrap: true,
+                itemCount: zeilen.length,
+                itemBuilder: (context, i) => Text(zeilen[i]),
+              ),
+            ),
+          ],
+        ),
+      if (quelle.markiert.isNotEmpty)
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          value: _markiertAlsFavorit,
+          onChanged: _bestaetigt
+              ? null
+              : (v) => setState(() => _markiertAlsFavorit = v),
+          title: Text(t.umzugLightroomMarkiertSchalter),
+          subtitle: Text(
+            t.umzugLightroomMarkiertHinweis(quelle.markiert.length),
+          ),
+        ),
+    ];
   }
 
   Widget _ordnervorschlag(AppTexte t, Ordnervorschlag v) {
@@ -289,8 +369,13 @@ class _ImportPlanScreenState extends State<ImportPlanScreen> {
                 Text(
                   widget.umzug == null
                       ? t.importPlanHinweis
+                      : widget.umzug?.lightroom != null
+                      ? t.umzugLightroomPlanHinweis
                       : t.umzugPlanHinweis,
                 ),
+                if (widget.umzug case final quelle?
+                    when quelle.lightroom != null && plan != null)
+                  ..._lightroom(t, quelle, quelle.lightroom!),
                 if (plan != null) ...[
                   const SizedBox(height: 8),
                   Text(
@@ -414,6 +499,12 @@ class _ImportPlanScreenState extends State<ImportPlanScreen> {
                                       '${metadata.breite}, ${metadata.laenge}',
                                     ),
                                 ],
+                                if (widget.umzug?.abgewaehlt.contains(e.pfad) ??
+                                    false)
+                                  t.umzugLightroomAbgelehnt,
+                                if (widget.umzug?.markiert.contains(e.pfad) ??
+                                    false)
+                                  t.umzugLightroomMarkiert,
                                 if (widget.umzug?.fehler.contains(e.pfad) ??
                                     false)
                                   t.umzugBeilageFehler,

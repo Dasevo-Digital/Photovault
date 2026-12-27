@@ -10,8 +10,11 @@ import 'package:kern/services/import_service.dart';
 import 'package:path/path.dart' as p;
 
 import 'begrenzter_ausgabestrom.dart';
+import 'lightroom_katalog.dart';
 import 'xmp_reader.dart';
 import 'package:kern/services/pruefsumme.dart';
+
+export 'lightroom_katalog.dart' show LightroomKatalog, LightroomWurzel;
 
 class UmzugAbgebrochen implements Exception {
   const UmzugAbgebrochen();
@@ -65,12 +68,32 @@ Future<void> _umzugsworker(_Umzugsauftrag a) async {
 }
 
 class Umzugsquelle {
-  Umzugsquelle._(this.dateien, this.beilagen, this.fehler, this._temp);
+  Umzugsquelle._(
+    this.dateien,
+    this.beilagen,
+    this.fehler,
+    this._temp, {
+    this.lightroom,
+    this.markiert = const {},
+    this.abgewaehlt = const {},
+  });
   final List<String> dateien;
   final Map<String, Beilagenangaben> beilagen;
   final Set<String> fehler;
   final Map<String, List<String>> konflikte = {};
   final Directory? _temp;
+
+  /// Was der Plan über einen Lightroom-Katalog sagt (#661); `null` bei
+  /// jeder anderen Quelle.
+  final LightroomUebersicht? lightroom;
+
+  /// In Lightroom mit der Flagge markiert. Ob das Favoriten werden,
+  /// entscheidet der Plan.
+  final Set<String> markiert;
+
+  /// Im Plan nicht vorgewählt: in Lightroom abgelehnt. Wer sie doch will,
+  /// hakt sie an.
+  final Set<String> abgewaehlt;
 
   /// Takeout wiederholt dieselbe Datei für jedes Album. Nur die erste
   /// Kopie wird importiert; ihre Albumzuordnungen bleiben vollständig.
@@ -86,6 +109,7 @@ class Umzugsquelle {
     for (final pfade in gruppen.values.where((p) => p.length > 1)) {
       final scalar = <String, Object?>{};
       final alben = <String>{}, tags = <String>{};
+      final ordner = <String, String>{};
       var konflikt = pfade.any(fehler.contains);
       var favorit = false;
       for (final pfad in pfade) {
@@ -93,9 +117,25 @@ class Umzugsquelle {
         alben.addAll((j['alben'] as List?)?.cast<String>() ?? []);
         tags.addAll((j['schlagwoerter'] as List?)?.cast<String>() ?? []);
         favorit |= j['favorit'] == true;
+        // Dasselbe Album in zwei Ordnern wäre ein Widerspruch (#661).
+        for (final e in ((j['albumOrdner'] as Map?) ?? const {}).entries) {
+          final album = e.key as String, o = e.value as String;
+          if (ordner[album] case final alt? when alt != o) konflikt = true;
+          ordner[album] = o;
+        }
         for (final e in j.entries) {
-          if ({'alben', 'schlagwoerter', 'favorit'}.contains(e.key)) continue;
-          if (scalar.containsKey(e.key) && scalar[e.key] != e.value) {
+          if ({
+            'alben',
+            'albumOrdner',
+            'schlagwoerter',
+            'favorit',
+          }.contains(e.key)) {
+            continue;
+          }
+          // Inhalt vergleichen, nicht die Ausprägung: Zwei gleiche
+          // Datierungen sind zwei Abbildungen.
+          if (scalar.containsKey(e.key) &&
+              jsonEncode(scalar[e.key]) != jsonEncode(e.value)) {
             konflikt = true;
           }
           scalar[e.key] = e.value;
@@ -106,6 +146,7 @@ class Umzugsquelle {
         wert = Beilagenangaben.aus({
           ...scalar,
           'alben': alben.toList(),
+          'albumOrdner': ordner,
           'schlagwoerter': tags.toList(),
           'favorit': favorit,
         });
@@ -191,6 +232,161 @@ class Umzugsquelle {
       await temp.delete(recursive: true);
       rethrow;
     }
+  }
+
+  /// Liest den Lightroom-Katalog [katalog] (#661) – aus einer Kopie in
+  /// einem eigenen Arbeitsordner, die danach wieder verschwindet. Das
+  /// Original wird nur kopiert, nie geöffnet.
+  ///
+  /// Läuft Lightroom noch (`.lock` neben dem Katalog) oder liegt ein
+  /// Journal daneben, das SQLite erst zurückspielen müsste, kommt
+  /// `FormatException('pv_lightroom_geoeffnet')`: Eine Kopie mitten aus
+  /// einem Schreibvorgang wäre kein Katalog, sondern ein Zufall.
+  static Future<LightroomKatalog> leseLightroom(
+    String katalog, {
+    Umzugsabbruch? abbruch,
+    void Function(int)? fortschritt,
+  }) async {
+    for (final neben in ['$katalog.lock', '$katalog-journal']) {
+      if (FileSystemEntity.typeSync(neben, followLinks: false) !=
+          FileSystemEntityType.notFound) {
+        throw const FormatException('pv_lightroom_geoeffnet');
+      }
+    }
+    if (abbruch?._abgebrochen ?? false) throw const UmzugAbgebrochen();
+    final temp = await Directory.systemTemp.createTemp('pv_lightroom_');
+    try {
+      if (!Platform.isWindows) {
+        final rechte = await Process.run('chmod', ['700', temp.path]);
+        if (rechte.exitCode != 0) {
+          throw const FileSystemException('pv_umzug_rechte');
+        }
+      }
+      final kopie = p.join(temp.path, 'katalog.lrcat');
+      await File(katalog).copy(kopie);
+      // Was Lightroom schon festgeschrieben, aber noch nicht in den Katalog
+      // übertragen hat, steht im WAL daneben.
+      final wal = File('$katalog-wal');
+      if (await wal.exists()) await wal.copy('$kopie-wal');
+      return await _imIsolat(
+        (melde) =>
+            LightroomKatalog.lies(kopie, original: katalog, fortschritt: melde),
+        abbruch,
+        fortschritt,
+      );
+    } finally {
+      await temp.delete(recursive: true);
+    }
+  }
+
+  /// Ordnet die Fotos aus [katalog] ihren Dateien zu (#661). [wurzeln]
+  /// sagt je Stammordner, wo er hier liegt; fehlt einer, fehlen seine
+  /// Fotos im Plan und zählen als fehlend.
+  static Future<Umzugsquelle> ausLightroom(
+    LightroomKatalog katalog,
+    Map<int, String> wurzeln, {
+    Umzugsabbruch? abbruch,
+    void Function(int)? fortschritt,
+  }) => _imIsolat(
+    (melde) => _ordneLightroomZu(katalog, wurzeln, melde),
+    abbruch,
+    fortschritt,
+  );
+
+  static Umzugsquelle _ordneLightroomZu(
+    LightroomKatalog k,
+    Map<int, String> wurzeln,
+    void Function(int) melde,
+  ) {
+    final sammlung = {for (final s in k.sammlungen) s.id: s};
+    final dateien = <String>[];
+    final beilagen = <String, Beilagenangaben>{};
+    final fehler = <String>{}, markiert = <String>{}, abgewaehlt = <String>{};
+    final gefundenJe = <int, int>{};
+    final gesehen = <String>{};
+    var fehlen = 0, nichtUnterstuetzt = 0, n = 0;
+    for (final f in k.fotos) {
+      if (++n % 1000 == 0) melde(n);
+      final wurzel = wurzeln[f.wurzel];
+      final pfad = wurzel == null ? null : p.joinAll([wurzel, ...f.teile]);
+      if (pfad == null ||
+          FileSystemEntity.typeSync(pfad) != FileSystemEntityType.file) {
+        fehlen++;
+        continue;
+      }
+      if (!gesehen.add(pfad)) continue;
+      if (!unterstuetztesFormat(pfad)) {
+        nichtUnterstuetzt++;
+        continue;
+      }
+      dateien.add(pfad);
+      final alben = <String>[], ordner = <String, String>{};
+      for (final id in f.sammlungen) {
+        final s = sammlung[id];
+        if (s == null) continue;
+        gefundenJe[id] = (gefundenJe[id] ?? 0) + 1;
+        alben.add(s.album);
+        if (s.ordner case final o?) ordner[s.album] = o;
+      }
+      if (f.markiert) markiert.add(pfad);
+      if (f.abgelehnt) abgewaehlt.add(pfad);
+      try {
+        // Durch dieselbe Prüfung wie beim Hochladen: Was der Server
+        // verwürfe, soll schon der Plan als Fehler zeigen.
+        final beilage = Beilagenangaben.aus(
+          Beilagenangaben(
+            sterne: f.sterne,
+            abgelehnt: f.abgelehnt,
+            farbe: f.farbe,
+            beschreibung: f.beschreibung,
+            schlagwoerter: f.schlagwoerter,
+            breite: f.breite,
+            laenge: f.laenge,
+            alben: alben,
+            albumOrdner: ordner,
+          ).alsMap(),
+        );
+        if (beilage != null) {
+          beilage.alsText();
+          beilagen[pfad] = beilage;
+        }
+      } on FormatException {
+        fehler.add(pfad);
+      }
+    }
+    final benutzt = {for (final f in k.fotos) f.wurzel};
+    return Umzugsquelle._(
+      dateien,
+      beilagen,
+      fehler,
+      null,
+      markiert: markiert,
+      abgewaehlt: abgewaehlt,
+      lightroom: LightroomUebersicht(
+        fotos: k.fotos.length,
+        gefunden: dateien.length,
+        fehlen: fehlen,
+        nichtUnterstuetzt: nichtUnterstuetzt,
+        ohneDatei: k.ohneDatei,
+        kopien: k.virtuelleKopien,
+        intelligente: k.intelligenteSammlungen,
+        sonstige: k.sonstigeSammlungen,
+        unbekannteFarben: k.unbekannteFarben,
+        uebersprungeneOrdner: [
+          for (final w in k.wurzeln)
+            if (benutzt.contains(w.id) && wurzeln[w.id] == null) w.name,
+        ],
+        sammlungen: [
+          for (final s in k.sammlungen)
+            (
+              album: s.album,
+              ordner: s.ordner,
+              imKatalog: s.fotos,
+              gefunden: gefundenJe[s.id] ?? 0,
+            ),
+        ],
+      ),
+    );
   }
 
   static Future<Umzugsquelle> _worker(
@@ -417,6 +613,113 @@ class Umzugsquelle {
     }
     return Umzugsquelle._(medien, beilagen, fehler, temp)
       ..konflikte.addAll(konflikte);
+  }
+}
+
+/// Was der Plan über einen Lightroom-Katalog zeigt (#661).
+class LightroomUebersicht {
+  const LightroomUebersicht({
+    required this.fotos,
+    required this.gefunden,
+    required this.fehlen,
+    required this.sammlungen,
+    this.nichtUnterstuetzt = 0,
+    this.ohneDatei = 0,
+    this.kopien = 0,
+    this.intelligente = 0,
+    this.sonstige = 0,
+    this.unbekannteFarben = const {},
+    this.uebersprungeneOrdner = const [],
+  });
+
+  /// Fotos mit Datei im Katalog, gefundene und fehlende Dateien.
+  final int fotos, gefunden, fehlen;
+
+  /// Dateien in einem Format, das die Bibliothek nicht aufnimmt.
+  final int nichtUnterstuetzt;
+
+  /// Katalogeinträge ohne brauchbaren Datei-Eintrag.
+  final int ohneDatei;
+  final int kopien, intelligente, sonstige;
+  final Map<String, int> unbekannteFarben;
+
+  /// Stammordner, die nicht zu finden waren und übersprungen wurden.
+  final List<String> uebersprungeneOrdner;
+
+  /// Je Sammlung: das Album, sein Ordner, die Fotos im Katalog und davon
+  /// die mit gefundener Datei.
+  final List<({String album, String? ordner, int imKatalog, int gefunden})>
+  sammlungen;
+}
+
+class _Arbeitsauftrag {
+  const _Arbeitsauftrag(this.arbeit, this.port);
+  final Object? Function(void Function(int) melde) arbeit;
+  final SendPort port;
+}
+
+void _arbeitsworker(_Arbeitsauftrag a) {
+  try {
+    final ergebnis = a.arbeit((n) => a.port.send(['fortschritt', n]));
+    Isolate.exit(a.port, ['fertig', ergebnis]);
+  } on Object catch (e, st) {
+    Isolate.exit(a.port, ['fehler', e, st.toString()]);
+  }
+}
+
+/// [arbeit] in einem eigenen Isolat, das [abbruch] beendet – wie das Lesen
+/// eines Exports: Ein Katalog mit 100.000 Fotos hielte sonst die
+/// Oberfläche an.
+Future<T> _imIsolat<T>(
+  T Function(void Function(int) melde) arbeit,
+  Umzugsabbruch? abbruch,
+  void Function(int)? fortschritt,
+) async {
+  if (abbruch?._abgebrochen ?? false) throw const UmzugAbgebrochen();
+  final port = ReceivePort();
+  final fertig = Completer<T>();
+  final beendet = Completer<void>();
+  Isolate? worker;
+  void stoppen() => worker?.kill(priority: Isolate.immediate);
+  final abo = port.listen((dynamic msg) {
+    if (msg == null) {
+      if (!fertig.isCompleted) {
+        fertig.completeError(
+          (abbruch?._abgebrochen ?? false)
+              ? const UmzugAbgebrochen()
+              : StateError('pv_umzug_worker'),
+        );
+      }
+      if (!beendet.isCompleted) beendet.complete();
+    } else if (msg is List && msg.first == 'fortschritt') {
+      if (!(abbruch?._abgebrochen ?? false)) fortschritt?.call(msg[1] as int);
+    } else if (!fertig.isCompleted && msg is List) {
+      if (abbruch?._abgebrochen ?? false) {
+        fertig.completeError(const UmzugAbgebrochen());
+      } else if (msg.first == 'fertig') {
+        fertig.complete(msg[1] as T);
+      } else {
+        fertig.completeError(
+          msg[1] as Object,
+          StackTrace.fromString(msg[2] as String),
+        );
+      }
+    }
+  });
+  abbruch?._zuhoerer.add(stoppen);
+  try {
+    worker = await Isolate.spawn(
+      _arbeitsworker,
+      _Arbeitsauftrag(arbeit, port.sendPort),
+      onExit: port.sendPort,
+    );
+    if (abbruch?._abgebrochen ?? false) stoppen();
+    return await fertig.future;
+  } finally {
+    abbruch?._zuhoerer.remove(stoppen);
+    if (worker != null) await beendet.future;
+    await abo.cancel();
+    port.close();
   }
 }
 

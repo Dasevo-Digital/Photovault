@@ -8204,7 +8204,7 @@
   "quittungZielWaehlen": "Anderen Sicherungsordner prüfen",
   "quittungKopienPruefen": "Sicherungskopien prüfen",
   "umzugTitel": "Fotosammlung übernehmen",
-  "umzugQuellenHinweis": "Takeout-ZIP-Archive oder einen exportierten Ordner mit Fotos und JSON-/XMP-Beilagen wählen. Lightroom-Metadaten werden aus XMP übernommen.",
+  "umzugQuellenHinweis": "Takeout-ZIP-Archive, einen exportierten Ordner mit Fotos und JSON-/XMP-Beilagen oder einen Katalog von Lightroom Classic wählen. Aus dem Katalog kommen auch Sammlungen und Ablehnungen; beende Lightroom vorher.",
   "umzugOrdner": "Exportordner wählen",
   "umzugArchive": "ZIP-Archive wählen",
   "umzugQuellenFehler": "Der Export konnte nicht sicher gelesen werden. Prüfe die Archive oder wähle einen entpackten Exportordner.",
@@ -8243,6 +8243,139 @@
       }
     }
   },
+  "umzugLightroom": "Lightroom-Katalog wählen",
+  "umzugLightroomLesen": "Lightroom-Katalog wird kopiert und gelesen …",
+  "umzugLightroomFotosGelesen": "{n} Fotos gelesen …",
+  "@umzugLightroomFotosGelesen": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "umzugLightroomGeoeffnet": "Lightroom hat den Katalog gerade geöffnet. Beende Lightroom Classic und versuche es erneut.",
+  "umzugLightroomKeinKatalog": "Die Datei ist kein lesbarer Katalog von Lightroom Classic.",
+  "umzugLightroomLeer": "Zu keinem Foto des Katalogs wurde eine Datei gefunden.",
+  "umzugLightroomOrdnerFehlt": "Ordner „{name}“ nicht gefunden",
+  "@umzugLightroomOrdnerFehlt": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "umzugLightroomOrdnerFrage": "Im Katalog liegen {anzahl} Fotos unter {pfad}. Dort ist der Ordner nicht zu lesen. Wähle, wo er jetzt liegt, oder überspringe seine Fotos.",
+  "@umzugLightroomOrdnerFrage": {
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      },
+      "pfad": {
+        "type": "String"
+      }
+    }
+  },
+  "umzugLightroomOrdnerWaehlen": "Ordner wählen",
+  "umzugLightroomUeberspringen": "Überspringen",
+  "umzugLightroomPlanHinweis": "Aus dem Katalog kommen Sterne, Farbmarken, Schlagwörter, Beschreibung, Ort und die Sammlungen als Alben, Sammlungssätze als Albenordner. In Lightroom abgelehnte Fotos sind nicht vorgewählt. Bereits vorhandene Aufnahmen werden als Dubletten quittiert.",
+  "umzugLightroomBilanz": "Katalog: {fotos} Fotos, {gefunden} Dateien gefunden, {fehlen} fehlen.",
+  "@umzugLightroomBilanz": {
+    "placeholders": {
+      "fotos": {
+        "type": "int"
+      },
+      "gefunden": {
+        "type": "int"
+      },
+      "fehlen": {
+        "type": "int"
+      }
+    }
+  },
+  "umzugLightroomNichtUnterstuetzt": "{n} Dateien in einem Format, das die Bibliothek nicht aufnimmt.",
+  "@umzugLightroomNichtUnterstuetzt": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "umzugLightroomOhneDatei": "{n} Katalogeinträge ohne Datei übersprungen.",
+  "@umzugLightroomOhneDatei": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "umzugLightroomKopien": "{n} virtuelle Kopien: Ihre Sammlungen kommen ans Foto, ihre eigene Bewertung und Entwicklung nicht.",
+  "@umzugLightroomKopien": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "umzugLightroomNichtUebernommen": "Nicht übernommen: {intelligente} intelligente Sammlungen sowie {sonstige} Bücher, Diashows, Drucke und Webgalerien.",
+  "@umzugLightroomNichtUebernommen": {
+    "placeholders": {
+      "intelligente": {
+        "type": "int"
+      },
+      "sonstige": {
+        "type": "int"
+      }
+    }
+  },
+  "umzugLightroomFarben": "Farbmarken ohne Gegenstück, nicht übernommen: {liste}",
+  "@umzugLightroomFarben": {
+    "placeholders": {
+      "liste": {
+        "type": "String"
+      }
+    }
+  },
+  "umzugLightroomUebersprungen": "Übersprungene Ordner: {liste}",
+  "@umzugLightroomUebersprungen": {
+    "placeholders": {
+      "liste": {
+        "type": "String"
+      }
+    }
+  },
+  "umzugLightroomSammlungen": "{n} Sammlungen und Einzelheiten",
+  "@umzugLightroomSammlungen": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "umzugLightroomSammlung": "{name}: {gefunden} von {imKatalog} Fotos",
+  "@umzugLightroomSammlung": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "gefunden": {
+        "type": "int"
+      },
+      "imKatalog": {
+        "type": "int"
+      }
+    }
+  },
+  "umzugLightroomMarkiertSchalter": "Markierte Fotos als Favoriten übernehmen",
+  "umzugLightroomMarkiertHinweis": "{n} Fotos tragen in Lightroom die Flagge „Markiert“.",
+  "@umzugLightroomMarkiertHinweis": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "umzugLightroomAbgelehnt": "In Lightroom abgelehnt – nicht vorgewählt",
+  "umzugLightroomMarkiert": "In Lightroom markiert",
   "katalogTitel": "Vorhandene Fotoordner",
   "katalogText": "Originale bleiben an ihrem bisherigen Ort. Photo Vault verwaltet den Katalog und Vorschauen.",
   "katalogOrdnerHinzufuegen": "Ordner katalogisieren",

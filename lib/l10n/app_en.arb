@@ -6044,7 +6044,7 @@
   "quittungZielWaehlen": "Check another backup folder",
   "quittungKopienPruefen": "Verify backup copies",
   "umzugTitel": "Migrate photo collection",
-  "umzugQuellenHinweis": "Choose Takeout ZIP archives or an exported folder with photos and JSON/XMP sidecars. Lightroom metadata is read from XMP.",
+  "umzugQuellenHinweis": "Choose Takeout ZIP archives, an exported folder with photos and JSON/XMP sidecars, or a Lightroom Classic catalog. The catalog also brings collections and rejections; quit Lightroom first.",
   "umzugOrdner": "Choose export folder",
   "umzugArchive": "Choose ZIP archives",
   "umzugQuellenFehler": "The export could not be read safely. Check the archives or choose an extracted export folder.",
@@ -6083,6 +6083,139 @@
       }
     }
   },
+  "umzugLightroom": "Choose Lightroom catalog",
+  "umzugLightroomLesen": "Copying and reading the Lightroom catalog …",
+  "umzugLightroomFotosGelesen": "{n} photos read …",
+  "@umzugLightroomFotosGelesen": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "umzugLightroomGeoeffnet": "Lightroom has the catalog open right now. Quit Lightroom Classic and try again.",
+  "umzugLightroomKeinKatalog": "The file is not a readable Lightroom Classic catalog.",
+  "umzugLightroomLeer": "No file was found for any photo in the catalog.",
+  "umzugLightroomOrdnerFehlt": "Folder “{name}” not found",
+  "@umzugLightroomOrdnerFehlt": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "umzugLightroomOrdnerFrage": "The catalog has {anzahl} photos under {pfad}. The folder can't be read there. Choose where it is now, or skip its photos.",
+  "@umzugLightroomOrdnerFrage": {
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      },
+      "pfad": {
+        "type": "String"
+      }
+    }
+  },
+  "umzugLightroomOrdnerWaehlen": "Choose folder",
+  "umzugLightroomUeberspringen": "Skip",
+  "umzugLightroomPlanHinweis": "From the catalog come ratings, colour labels, keywords, caption, location and the collections as albums, collection sets as album folders. Photos rejected in Lightroom are not preselected. Existing photos are recorded as duplicates.",
+  "umzugLightroomBilanz": "Catalog: {fotos} photos, {gefunden} files found, {fehlen} missing.",
+  "@umzugLightroomBilanz": {
+    "placeholders": {
+      "fotos": {
+        "type": "int"
+      },
+      "gefunden": {
+        "type": "int"
+      },
+      "fehlen": {
+        "type": "int"
+      }
+    }
+  },
+  "umzugLightroomNichtUnterstuetzt": "{n} files in a format the library doesn't accept.",
+  "@umzugLightroomNichtUnterstuetzt": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "umzugLightroomOhneDatei": "{n} catalog entries without a file skipped.",
+  "@umzugLightroomOhneDatei": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "umzugLightroomKopien": "{n} virtual copies: their collections go to the photo, their own rating and develop settings don't.",
+  "@umzugLightroomKopien": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "umzugLightroomNichtUebernommen": "Not imported: {intelligente} smart collections and {sonstige} books, slideshows, prints and web galleries.",
+  "@umzugLightroomNichtUebernommen": {
+    "placeholders": {
+      "intelligente": {
+        "type": "int"
+      },
+      "sonstige": {
+        "type": "int"
+      }
+    }
+  },
+  "umzugLightroomFarben": "Colour labels without a match, not imported: {liste}",
+  "@umzugLightroomFarben": {
+    "placeholders": {
+      "liste": {
+        "type": "String"
+      }
+    }
+  },
+  "umzugLightroomUebersprungen": "Skipped folders: {liste}",
+  "@umzugLightroomUebersprungen": {
+    "placeholders": {
+      "liste": {
+        "type": "String"
+      }
+    }
+  },
+  "umzugLightroomSammlungen": "{n} collections and details",
+  "@umzugLightroomSammlungen": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "umzugLightroomSammlung": "{name}: {gefunden} of {imKatalog} photos",
+  "@umzugLightroomSammlung": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "gefunden": {
+        "type": "int"
+      },
+      "imKatalog": {
+        "type": "int"
+      }
+    }
+  },
+  "umzugLightroomMarkiertSchalter": "Import flagged photos as favourites",
+  "umzugLightroomMarkiertHinweis": "{n} photos carry the “Flagged” pick flag in Lightroom.",
+  "@umzugLightroomMarkiertHinweis": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "umzugLightroomAbgelehnt": "Rejected in Lightroom – not preselected",
+  "umzugLightroomMarkiert": "Flagged in Lightroom",
   "katalogTitel": "Existing photo folders",
   "katalogText": "Originals stay where they are. Photo Vault manages the catalog and previews.",
   "katalogOrdnerHinzufuegen": "Catalog folder",

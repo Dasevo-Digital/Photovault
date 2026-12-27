@@ -12569,7 +12569,7 @@ class AppTexteDe extends AppTexte {
 
   @override
   String get umzugQuellenHinweis =>
-      'Takeout-ZIP-Archive oder einen exportierten Ordner mit Fotos und JSON-/XMP-Beilagen wählen. Lightroom-Metadaten werden aus XMP übernommen.';
+      'Takeout-ZIP-Archive, einen exportierten Ordner mit Fotos und JSON-/XMP-Beilagen oder einen Katalog von Lightroom Classic wählen. Aus dem Katalog kommen auch Sammlungen und Ablehnungen; beende Lightroom vorher.';
 
   @override
   String get umzugOrdner => 'Exportordner wählen';
@@ -12611,6 +12611,111 @@ class AppTexteDe extends AppTexte {
   String umzugQuelleDateien(int n) {
     return '$n Dateien gefunden …';
   }
+
+  @override
+  String get umzugLightroom => 'Lightroom-Katalog wählen';
+
+  @override
+  String get umzugLightroomLesen =>
+      'Lightroom-Katalog wird kopiert und gelesen …';
+
+  @override
+  String umzugLightroomFotosGelesen(int n) {
+    return '$n Fotos gelesen …';
+  }
+
+  @override
+  String get umzugLightroomGeoeffnet =>
+      'Lightroom hat den Katalog gerade geöffnet. Beende Lightroom Classic und versuche es erneut.';
+
+  @override
+  String get umzugLightroomKeinKatalog =>
+      'Die Datei ist kein lesbarer Katalog von Lightroom Classic.';
+
+  @override
+  String get umzugLightroomLeer =>
+      'Zu keinem Foto des Katalogs wurde eine Datei gefunden.';
+
+  @override
+  String umzugLightroomOrdnerFehlt(String name) {
+    return 'Ordner „$name“ nicht gefunden';
+  }
+
+  @override
+  String umzugLightroomOrdnerFrage(int anzahl, String pfad) {
+    return 'Im Katalog liegen $anzahl Fotos unter $pfad. Dort ist der Ordner nicht zu lesen. Wähle, wo er jetzt liegt, oder überspringe seine Fotos.';
+  }
+
+  @override
+  String get umzugLightroomOrdnerWaehlen => 'Ordner wählen';
+
+  @override
+  String get umzugLightroomUeberspringen => 'Überspringen';
+
+  @override
+  String get umzugLightroomPlanHinweis =>
+      'Aus dem Katalog kommen Sterne, Farbmarken, Schlagwörter, Beschreibung, Ort und die Sammlungen als Alben, Sammlungssätze als Albenordner. In Lightroom abgelehnte Fotos sind nicht vorgewählt. Bereits vorhandene Aufnahmen werden als Dubletten quittiert.';
+
+  @override
+  String umzugLightroomBilanz(int fotos, int gefunden, int fehlen) {
+    return 'Katalog: $fotos Fotos, $gefunden Dateien gefunden, $fehlen fehlen.';
+  }
+
+  @override
+  String umzugLightroomNichtUnterstuetzt(int n) {
+    return '$n Dateien in einem Format, das die Bibliothek nicht aufnimmt.';
+  }
+
+  @override
+  String umzugLightroomOhneDatei(int n) {
+    return '$n Katalogeinträge ohne Datei übersprungen.';
+  }
+
+  @override
+  String umzugLightroomKopien(int n) {
+    return '$n virtuelle Kopien: Ihre Sammlungen kommen ans Foto, ihre eigene Bewertung und Entwicklung nicht.';
+  }
+
+  @override
+  String umzugLightroomNichtUebernommen(int intelligente, int sonstige) {
+    return 'Nicht übernommen: $intelligente intelligente Sammlungen sowie $sonstige Bücher, Diashows, Drucke und Webgalerien.';
+  }
+
+  @override
+  String umzugLightroomFarben(String liste) {
+    return 'Farbmarken ohne Gegenstück, nicht übernommen: $liste';
+  }
+
+  @override
+  String umzugLightroomUebersprungen(String liste) {
+    return 'Übersprungene Ordner: $liste';
+  }
+
+  @override
+  String umzugLightroomSammlungen(int n) {
+    return '$n Sammlungen und Einzelheiten';
+  }
+
+  @override
+  String umzugLightroomSammlung(String name, int gefunden, int imKatalog) {
+    return '$name: $gefunden von $imKatalog Fotos';
+  }
+
+  @override
+  String get umzugLightroomMarkiertSchalter =>
+      'Markierte Fotos als Favoriten übernehmen';
+
+  @override
+  String umzugLightroomMarkiertHinweis(int n) {
+    return '$n Fotos tragen in Lightroom die Flagge „Markiert“.';
+  }
+
+  @override
+  String get umzugLightroomAbgelehnt =>
+      'In Lightroom abgelehnt – nicht vorgewählt';
+
+  @override
+  String get umzugLightroomMarkiert => 'In Lightroom markiert';
 
   @override
   String get katalogTitel => 'Vorhandene Fotoordner';
