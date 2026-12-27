@@ -163,6 +163,25 @@ class Rueckblickapi {
     });
   }
 
+  /// `GET /api/v1/jahresrueckblick/tag/<JJJJ-MM-TT>` → die Aufnahmen des
+  /// Tages, die der „Tag mit den meisten Aufnahmen“ zählt (#692):
+  /// [aufnahmenDesTages] im Kern, also dieselbe Menge und derselbe
+  /// Zeitbegriff wie `hoehepunkte.staerksterTag`, nach Datum.
+  Future<Response> jahresrueckblickTag(Request anfrage, String tag) async {
+    final m = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$').firstMatch(tag);
+    final t = m == null
+        ? null
+        : DateTime(int.parse(m[1]!), int.parse(m[2]!), int.parse(m[3]!));
+    // 2026-02-31 wäre sonst still der 3. März.
+    if (t == null || _tag(t) != tag || t.year < 1800 || t.year > 2200) {
+      return _json({'fehler': 'tag'}, status: 400);
+    }
+    return _json({
+      'tag': tag,
+      'aufnahmen': _zeilen(await aufnahmenDesTages(await _db(anfrage), t)),
+    });
+  }
+
   /// Die Höhepunkte (#686); was nicht belegt ist, steht als `null` da.
   static Map<String, Object?> _hoehepunkte(
     Jahreshoehepunkte h,

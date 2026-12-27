@@ -415,6 +415,8 @@ Handler baueApi({
     ..get('/api/v1/erinnerungen', api.erinnerungen)
     ..get('/api/v1/rueckblick', rueckblick.rueckblick)
     ..get('/api/v1/jahresrueckblick/<jahr>', rueckblick.jahresrueckblick)
+    // Die Aufnahmen des „Tags mit den meisten Aufnahmen“ (#692).
+    ..get('/api/v1/jahresrueckblick/tag/<tag>', rueckblick.jahresrueckblickTag)
     // Die Karte „Dein Jahr“ zum Jahresende (#684).
     ..get('/api/v1/jahresende', rueckblick.jahresende)
     ..get('/api/v1/kalender', rueckblick.jahre)

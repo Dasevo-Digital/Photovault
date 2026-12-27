@@ -255,6 +255,56 @@ void main() {
     expect([for (final a in karte.vorschau) a.id], ['a', 'd', 'c', 'b']);
   });
 
+  test('der stärkste Tag: Zahl und Liste aus derselben Menge (#692)', () async {
+    Future<void> datiert(
+      String id,
+      DateTime dateidatum,
+      String genauigkeit,
+      DateTime von,
+      DateTime bis,
+    ) => db
+        .into(db.assets)
+        .insert(
+          AssetsCompanion.insert(
+            id: id,
+            originalFileName: '$id.jpg',
+            relativePath: '$id.jpg',
+            checksum: id,
+            type: 'IMAGE',
+            fileCreatedAt: dateidatum,
+            importedAt: dateidatum,
+            datumVon: Value(von),
+            datumBis: Value(bis),
+            datumGenauigkeit: Value(genauigkeit),
+          ),
+        );
+    // Ein Scan, auf den 2. Mai datiert, mit dem Dateidatum des Scannens;
+    // ein Foto vom selben Tag, aber nur auf Mai datiert; eins mit
+    // geratenem Datum; eins archiviert.
+    await datiert(
+      'scan',
+      DateTime(2019, 8, 1, 12),
+      'tag',
+      DateTime.utc(2026, 5, 2),
+      DateTime.utc(2026, 5, 3),
+    );
+    await datiert(
+      'mai',
+      DateTime(2026, 5, 2, 9),
+      'monat',
+      DateTime.utc(2026, 5),
+      DateTime.utc(2026, 6),
+    );
+    await aufnahme('geraten2', DateTime(2026, 5, 2, 15), geraten: true);
+    await aufnahme('archiv', DateTime(2026, 5, 2, 16), archiviert: true);
+
+    final rekord = (await jahresinhalt(db, 2026)).hoehepunkte.staerksterTag!;
+    expect(rekord, (tag: DateTime(2026, 5, 2), fotos: 3, videos: 1));
+    final liste = await aufnahmenDesTages(db, rekord.tag);
+    expect([for (final a in liste) a.id], ['scan', 'd', 'e', 'f']);
+    expect(liste.length, rekord.fotos + rekord.videos);
+  });
+
   test('die Karte zum Jahresende: Zahlen wie die Seite, Vorschau', () async {
     final seite = await jahresinhalt(db, 2026);
     final karte = (await jahreskarte(db, 2026))!;

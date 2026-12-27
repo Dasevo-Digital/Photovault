@@ -12,18 +12,17 @@ import 'package:kern/services/collage.dart';
 import 'package:kern/services/jahresrueckblick.dart';
 import 'package:kern/services/laendernamen.dart';
 import 'package:kern/services/rueckblickseite.dart';
-import 'package:kern/services/search_filters.dart';
 import '../state/library_state.dart';
 import '../theme/app_spacing.dart';
 import '../widgets/asset_thumbnail_tile.dart';
 import '../widgets/diashow_export.dart';
 import '../widgets/fotobuch_export.dart';
+import '../widgets/month_grouped_asset_grid.dart';
 import '../widgets/profilbild.dart';
 import '../widgets/selection_action_bar.dart' show oeffneCollageseite;
 import 'asset_viewer_screen.dart';
 import 'person_detail_screen.dart';
 import 'reise_detail_screen.dart';
-import 'search_screen.dart';
 
 typedef _Inhalt = Jahresinhalt;
 
@@ -291,12 +290,9 @@ class _JahresrueckblickScreenState extends State<JahresrueckblickScreen>
           klein: t.jahresrueckblickAufnahmen(tag.fotos + tag.videos),
           beiTippen: () => Navigator.of(context).push(
             MaterialPageRoute(
-              builder: (_) => SearchScreen(
+              builder: (_) => JahresrueckblickTagScreen(
                 library: widget.library,
-                startFilter: SearchFilters(
-                  startDate: tag.tag,
-                  endDate: tag.tag,
-                ),
+                tag: tag.tag,
                 titel: DateFormat.yMMMMd(sprache).format(tag.tag),
               ),
             ),
@@ -683,4 +679,68 @@ class _JahresrueckblickScreenState extends State<JahresrueckblickScreen>
     final f = DateFormat.yMMMd(Localizations.localeOf(context).toString());
     return '${f.format(von)} – ${f.format(bis)}';
   }
+}
+
+/// Die Aufnahmen des Tages mit den meisten (#686) – genau die, die die
+/// Karte zählt ([aufnahmenDesTages], #692).
+///
+/// Vorher ging hier die Suche mit diesem Tag als Zeitraum auf. Die nimmt
+/// jede Datierung, die den Tag überlappt, und geratene Daten: Fotos, die
+/// nur auf „1985“ oder „Juli“ datiert sind, standen dann an jedem Tag
+/// dieses Zeitraums, und die Liste war viel länger als die Zahl.
+class JahresrueckblickTagScreen extends StatefulWidget {
+  final LibraryState library;
+  final DateTime tag;
+  final String titel;
+
+  const JahresrueckblickTagScreen({
+    super.key,
+    required this.library,
+    required this.tag,
+    required this.titel,
+  });
+
+  @override
+  State<JahresrueckblickTagScreen> createState() =>
+      _JahresrueckblickTagScreenState();
+}
+
+class _JahresrueckblickTagScreenState extends State<JahresrueckblickTagScreen> {
+  late final Future<List<AssetData>> _aufnahmen = aufnahmenDesTages(
+    widget.library.db,
+    widget.tag,
+  );
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text(widget.titel)),
+    body: FutureBuilder<List<AssetData>>(
+      future: _aufnahmen,
+      builder: (context, schnappschuss) {
+        final aufnahmen = schnappschuss.data;
+        if (aufnahmen == null) {
+          return schnappschuss.hasError
+              ? Center(child: Text(teilenTexte(context).erinnerungenLadeFehler))
+              : const Center(child: CircularProgressIndicator());
+        }
+        return MonthGroupedAssetGrid(
+          assets: [for (final a in aufnahmen) Rasterzeile.aus(a)],
+          paths: widget.library.paths,
+          // Ein Tag braucht keine Monatsüberschrift; der Titel nennt ihn.
+          gliedern: false,
+          onTap: (z) => Navigator.of(context, rootNavigator: true).push(
+            MaterialPageRoute(
+              builder: (_) => AssetViewerScreen(
+                assets: aufnahmen,
+                initialIndex: aufnahmen.indexWhere((a) => a.id == z.id),
+                paths: widget.library.paths,
+                db: widget.library.db,
+                library: widget.library,
+              ),
+            ),
+          ),
+        );
+      },
+    ),
+  );
 }

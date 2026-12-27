@@ -418,6 +418,24 @@ Future<Jahresinhalt> jahresinhalt(AppDatabase db, int jahr) async {
   );
 }
 
+/// Die Aufnahmen eines Tages im Jahresrückblick, nach Datum – für den
+/// „Tag mit den meisten Aufnahmen“ (#686). Dieselbe Menge, aus der
+/// [jahresinhalt] den Rekord zählt (gleiche Abfrage, gleicher
+/// Erinnerungsfilter, ohne Archiv), und dieselbe Regel ([aufnahmenAmTag]):
+/// Die Zahl auf der Karte ist die Länge dieser Liste (#692).
+Future<List<AssetData>> aufnahmenDesTages(AppDatabase db, DateTime tag) async {
+  final t = DateTime(tag.year, tag.month, tag.day);
+  final ids = aufnahmenAmTag(
+    await db.jahresaufnahmenImZeitraum(t, t, erinnerung: true),
+    t,
+  );
+  final nachId = {
+    for (final a in await db.assetsByIds(ids))
+      if (!a.isLocked && !a.isTrashed && !a.isArchived) a.id: a,
+  };
+  return [for (final id in ids) ?nachId[id]];
+}
+
 /// Die Karte „Dein Jahr“ zum Jahresende (#684): die Zahlen und ein paar
 /// Vorschaubilder – ohne Höhepunkte, Personen und Reisen.
 typedef Jahreskarte = ({

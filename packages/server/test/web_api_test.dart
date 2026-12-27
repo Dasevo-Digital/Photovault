@@ -2944,6 +2944,31 @@ void main() {
         [3, c],
       ],
     );
+    // Die Liste hinter dem stärksten Tag: dieselben Aufnahmen, die er
+    // zählt (#692), nach Datum.
+    final tag = await jsonAus(
+      await frag(
+        'GET',
+        '/api/v1/jahresrueckblick/tag/2026-03-04',
+        token: erikaToken,
+      ),
+    );
+    expect(tag['tag'], '2026-03-04');
+    expect(
+      [for (final x in (tag['aufnahmen']! as List).cast<Map>()) x['id']],
+      [b, c],
+    );
+    for (final falsch in ['2026-02-31', '2026-3-4', 'gestern']) {
+      expect(
+        (await frag(
+          'GET',
+          '/api/v1/jahresrueckblick/tag/$falsch',
+          token: erikaToken,
+        )).statusCode,
+        400,
+        reason: falsch,
+      );
+    }
     // Ein Jahr ohne früheres: keine Höhepunkte ohne Grundlage.
     final frueh = await jsonAus(
       await frag('GET', '/api/v1/jahresrueckblick/2025', token: erikaToken),

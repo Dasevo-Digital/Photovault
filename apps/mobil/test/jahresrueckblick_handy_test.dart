@@ -23,6 +23,7 @@ import 'package:photo_vault_mobil/seiten/diashow.dart' show diashowWachHalten;
 import 'package:photo_vault_mobil/seiten/erstelltes_video.dart';
 import 'package:photo_vault_mobil/seiten/jahresfilm.dart';
 import 'package:photo_vault_mobil/seiten/personen.dart';
+import 'package:photo_vault_mobil/seiten/raster.dart' show AufnahmenRaster;
 import 'package:photo_vault_mobil/seiten/rueckblick.dart';
 import 'package:photo_vault_mobil/sitzung.dart';
 import 'package:teilen_ui/collage.dart';
@@ -184,6 +185,53 @@ void main() {
       await tester.tap(find.text('Am häufigsten im Bild'));
       await tester.pumpAndSettle();
       expect(find.byType(PersonSeite), findsOneWidget);
+    });
+
+    testWidgets('der stärkste Tag zeigt genau die Aufnahmen, die er zählt '
+        '(#692)', (tester) async {
+      await einrichten(tester);
+      await aufnahme('a', DateTime(2026, 3, 4, 10));
+      await aufnahme('b', DateTime(2026, 3, 4, 11));
+      await aufnahme('anderer', DateTime(2026, 3, 5, 11));
+      // Ein Scan, auf den 4. März datiert: Das Dateidatum ist ein anderes,
+      // gezählt und gezeigt wird er nach seiner Datierung.
+      await db.insertAsset(
+        AssetsCompanion.insert(
+          id: 'scan',
+          originalFileName: 'scan.jpg',
+          relativePath: 'originals/scan.jpg',
+          checksum: 'pruef-scan',
+          type: 'IMAGE',
+          fileCreatedAt: DateTime(2019, 8, 1, 12),
+          importedAt: DateTime(2026),
+          datumVon: Value(DateTime.utc(2026, 3, 4)),
+          datumBis: Value(DateTime.utc(2026, 3, 5)),
+          datumGenauigkeit: const Value('tag'),
+        ),
+      );
+      // Geraten: weder in der Zahl noch in der Liste.
+      await db.insertAsset(
+        AssetsCompanion.insert(
+          id: 'geraten',
+          originalFileName: 'geraten.jpg',
+          relativePath: 'originals/geraten.jpg',
+          checksum: 'pruef-geraten',
+          type: 'IMAGE',
+          fileCreatedAt: DateTime(2026, 3, 4, 12),
+          importedAt: DateTime(2026),
+          datumGeschaetzt: const Value(true),
+        ),
+      );
+      await zeige(tester, 2026);
+      expect(find.text('Mittwoch, 4. März'), findsOneWidget);
+      expect(find.text('3 Fotos'), findsOneWidget);
+
+      await tester.tap(find.text('Tag mit den meisten Aufnahmen'));
+      await tester.pumpAndSettle();
+      final raster = tester.widget<AufnahmenRaster>(
+        find.byType(AufnahmenRaster),
+      );
+      expect([for (final z in raster.zeilen) z.id], ['scan', 'a', 'b']);
     });
 
     testWidgets('nichts belegt: keine Karten, kein Abschnitt', (tester) async {

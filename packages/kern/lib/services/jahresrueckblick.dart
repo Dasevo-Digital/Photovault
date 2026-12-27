@@ -310,15 +310,21 @@ List<String> jahresvorschau(
 /// Der Tag mit den meisten Aufnahmen.
 typedef Tagesrekord = ({DateTime tag, int fotos, int videos});
 
+/// Ob der Tag einer Aufnahme bekannt ist: kein geratenes Datum, keine
+/// Datierung nur auf Monat oder Jahr. Nur solche zählt [staerksterTag],
+/// und nur solche zeigt die Liste dieses Tages ([aufnahmenAmTag]).
+bool tagBekannt(Jahresaufnahme a) =>
+    !a.datumGeraten && !a.monatOffen && !a.tagOffen;
+
 /// Der Tag des Jahres mit den meisten Aufnahmen (Fotos und Videos) – bei
-/// Gleichstand der frühere. Nur Aufnahmen, deren Tag bekannt ist: kein
-/// geratenes Datum, keine Datierung nur auf Monat oder Jahr. `null`, wenn
-/// kein Tag mehr als eine Aufnahme hat – dann gibt es keinen Rekord.
+/// Gleichstand der frühere. Nur Aufnahmen, deren Tag bekannt ist
+/// ([tagBekannt]). `null`, wenn kein Tag mehr als eine Aufnahme hat – dann
+/// gibt es keinen Rekord.
 Tagesrekord? staerksterTag(Iterable<Jahresaufnahme> aufnahmen) {
   final jeTag = <DateTime, ({int fotos, int videos})>{};
   for (final a in aufnahmen) {
-    if (a.datumGeraten || a.monatOffen || a.tagOffen) continue;
-    final tag = DateTime(a.wann.year, a.wann.month, a.wann.day);
+    if (!tagBekannt(a)) continue;
+    final tag = _tag(a.wann);
     final z = jeTag[tag] ?? (fotos: 0, videos: 0);
     jeTag[tag] = a.video
         ? (fotos: z.fotos, videos: z.videos + 1)
@@ -333,6 +339,23 @@ Tagesrekord? staerksterTag(Iterable<Jahresaufnahme> aufnahmen) {
   }
   if (bester == null || bester.fotos + bester.videos < 2) return null;
   return bester;
+}
+
+/// Die Aufnahmen an [tag], nach Datum – genau die, die [staerksterTag]
+/// für diesen Tag zählt (#692): derselbe Zeitbegriff ([Jahresaufnahme.wann],
+/// also die Datierung vor dem Dateidatum) und dieselbe Regel
+/// ([tagBekannt]). Rechner, Handy und Web zeigten vorher je eine andere
+/// Menge: nach Dateidatum, mit allem, was den Tag überlappt, oder mit
+/// geratenen Daten.
+List<String> aufnahmenAmTag(Iterable<Jahresaufnahme> aufnahmen, DateTime tag) {
+  final gesucht = _tag(tag);
+  return [
+    for (final a in [
+      for (final a in aufnahmen)
+        if (tagBekannt(a) && _tag(a.wann) == gesucht) a,
+    ]..sort(_nachDatum))
+      a.id,
+  ];
 }
 
 /// Ein Ort, wie er an einer Aufnahme steht: das Land (englisch, wie in

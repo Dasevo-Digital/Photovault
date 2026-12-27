@@ -207,11 +207,15 @@ void main() {
         kalender,
         startsWith('async function zeigeKalender(jahr, monat, tag)'),
       );
-      // Nur, was sicher an diesem Tag aufgenommen ist – wie im Kern.
+      // Genau die Aufnahmen, die der Höhepunkt zählt: Der Server rechnet
+      // sie mit der Regel des Kerns (#692), der Browser filtert nicht
+      // selbst nach.
       expect(
         kalender,
-        contains("(!a.datierung || a.datierung.genauigkeit === 'tag')"),
+        contains(r'api(`/api/v1/jahresrueckblick/tag/${schluessel}`)'),
       );
+      expect(kalender, contains('zeigeListe({ aufnahmen: d.aufnahmen }, '));
+      expect(kalender, isNot(contains('genauigkeit')));
     });
 
     test('die Texte gibt es auf Englisch', () {

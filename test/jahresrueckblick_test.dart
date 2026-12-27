@@ -222,6 +222,27 @@ void main() {
       expect(r, (tag: DateTime(2025, 5, 1), fotos: 1, videos: 1));
     });
 
+    test('die Liste des Tages ist die Menge, die er zählt (#692)', () {
+      final alle = [
+        aufnahme('spaet', DateTime(2025, 7, 1, 18)),
+        aufnahme('frueh', DateTime(2025, 7, 1, 9), video: true),
+        // Auf den 1. Juli datiert, das Dateidatum ist ein anderes: Hier
+        // zählt die Datierung, [wann] ist ihr Tag.
+        aufnahme('scan', DateTime(2025, 7, 1)),
+        aufnahme('geraten', DateTime(2025, 7, 1, 12), geraten: true),
+        aufnahme('juli', DateTime(2025, 7, 1), tagOffen: true),
+        aufnahme('jahr', DateTime(2025, 7, 1), monatOffen: true),
+        aufnahme('anderer', DateTime(2025, 7, 2, 9)),
+      ];
+      final rekord = staerksterTag(alle)!;
+      expect(rekord, (tag: DateTime(2025, 7, 1), fotos: 2, videos: 1));
+      final liste = aufnahmenAmTag(alle, rekord.tag);
+      expect(liste, ['scan', 'frueh', 'spaet'], reason: 'nach Datum');
+      expect(liste.length, rekord.fotos + rekord.videos);
+      expect(aufnahmenAmTag(alle, DateTime(2025, 7, 2, 15)), ['anderer']);
+      expect(aufnahmenAmTag(alle, DateTime(2025, 7, 3)), isEmpty);
+    });
+
     test('ohne Tag mit zwei Aufnahmen gibt es keinen Rekord', () {
       expect(
         staerksterTag([

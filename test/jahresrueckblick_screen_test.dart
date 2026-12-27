@@ -11,11 +11,11 @@ import 'package:kern/db/database.dart';
 import 'package:kern/services/collage.dart';
 import 'package:photo_vault/l10n/app_localizations.dart';
 import 'package:photo_vault/screens/jahresrueckblick_screen.dart';
-import 'package:photo_vault/screens/search_screen.dart';
 import 'package:kern/services/storage_paths.dart';
 import 'package:photo_vault/state/library_state.dart';
 import 'package:kern/services/rueckblickseite.dart';
 import 'package:photo_vault/widgets/diashow_export.dart';
+import 'package:photo_vault/widgets/month_grouped_asset_grid.dart';
 import 'package:teilen_ui/collage.dart';
 
 /// Der Jahresrückblick am Bildschirm: Zahlen, Personen, Jahreswechsel,
@@ -204,6 +204,24 @@ void main() {
       land: 'Germany',
       ort: 'Hamburg',
     );
+    // Nur auf März 2025 datiert: überlappt den 1. März, zählt aber nicht
+    // als Aufnahme dieses Tages (#692).
+    await db
+        .into(db.assets)
+        .insert(
+          AssetsCompanion.insert(
+            id: 'maerz',
+            originalFileName: 'maerz.jpg',
+            relativePath: 'originals/maerz.jpg',
+            checksum: 'pruef-maerz',
+            type: 'IMAGE',
+            fileCreatedAt: DateTime(2025, 3, 1, 8),
+            importedAt: DateTime(2026),
+            datumVon: Value(DateTime.utc(2025, 3)),
+            datumBis: Value(DateTime.utc(2025, 4)),
+            datumGenauigkeit: const Value('monat'),
+          ),
+        );
     await oeffne(tester, 2025);
 
     expect(find.text('Höhepunkte'), findsOneWidget);
@@ -233,9 +251,9 @@ void main() {
       find.descendant(of: vorjahr, matching: find.text('Im Vergleich zu 2024')),
       findsOneWidget,
     );
-    // Drei Fotos statt einem, an zwei Tagen statt an einem.
+    // Vier Fotos statt einem, an zwei Tagen statt an einem.
     expect(
-      find.descendant(of: vorjahr, matching: find.text('+2')),
+      find.descendant(of: vorjahr, matching: find.text('+3')),
       findsOneWidget,
     );
     expect(
@@ -250,12 +268,19 @@ void main() {
     expect(find.byKey(const ValueKey(('hoehepunkt', 'person'))), findsNothing);
     expect(find.byKey(const ValueKey(('hoehepunkt', 'reise'))), findsNothing);
 
+    // Der Tag zeigt genau die beiden Aufnahmen, die er zählt.
     await tester.tap(tag);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
-    final suche = tester.widget<SearchScreen>(find.byType(SearchScreen));
-    expect(suche.startFilter?.startDate, DateTime(2025, 3, 1));
-    expect(suche.startFilter?.endDate, DateTime(2025, 3, 1));
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pumpAndSettle();
+    final seite = tester.widget<JahresrueckblickTagScreen>(
+      find.byType(JahresrueckblickTagScreen),
+    );
+    expect(seite.tag, DateTime(2025, 3, 1));
+    expect(find.text('1. März 2025'), findsOneWidget);
+    final raster = tester.widget<MonthGroupedAssetGrid>(
+      find.byType(MonthGroupedAssetGrid),
+    );
+    expect([for (final z in raster.assets) z.id], ['a', 'b']);
     await abbauen(tester);
   });
 

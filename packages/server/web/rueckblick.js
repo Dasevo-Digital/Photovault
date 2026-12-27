@@ -385,18 +385,21 @@ function rbHoehepunkte(jahr, d) {
 
 async function zeigeKalender(jahr, monat, tag) {
   markiereNav('kalender');
+  const j0 = Number(jahr), m0 = Number(monat), t0 = Number(tag);
+  if (Number.isInteger(j0) && Number.isInteger(m0) && m0 >= 1 && m0 <= 12 && Number.isInteger(t0) && t0 >= 1 && t0 <= 31) {
+    // Ein Tag (#686, „Tag mit den meisten Aufnahmen“): genau die
+    // Aufnahmen, die der Höhepunkt zählt – der Server rechnet sie mit
+    // derselben Regel (#692): Datierung vor Dateidatum, ohne geratene
+    // Daten, ohne Datierung nur auf Monat oder Jahr, ohne Archiv.
+    const schluessel = `${String(j0).padStart(4, '0')}-${String(m0).padStart(2, '0')}-${String(t0).padStart(2, '0')}`;
+    const d = await api(`/api/v1/jahresrueckblick/tag/${schluessel}`);
+    zeigeBereich(['raster']);
+    zeigeListe({ aufnahmen: d.aufnahmen }, datumLang.format(new Date(j0, m0 - 1, t0)));
+    return;
+  }
   if (jahr && monat) {
     const d = await api(`/api/v1/kalender/${encodeURIComponent(jahr)}/${encodeURIComponent(monat)}`);
     zeigeBereich(['raster']);
-    const t0 = Number(tag);
-    if (Number.isInteger(t0) && t0 >= 1 && t0 <= 31) {
-      // Ein Tag (#686, „Tag mit den meisten Aufnahmen“): was sicher an
-      // diesem Tag aufgenommen ist – ohne Datierung nur auf Monat oder Jahr.
-      const schluessel = `${d.jahr}-${String(d.monat).padStart(2, '0')}-${String(t0).padStart(2, '0')}`;
-      const aufnahmen = d.aufnahmen.filter((a) => a.aufgenommen.slice(0, 10) === schluessel && (!a.datierung || a.datierung.genauigkeit === 'tag'));
-      zeigeListe({ aufnahmen }, datumLang.format(new Date(d.jahr, d.monat - 1, t0)));
-      return;
-    }
     zeigeListe({ aufnahmen: d.aufnahmen }, `${monatLang.format(new Date(d.jahr, d.monat - 1, 1))} ${d.jahr}`);
     return;
   }

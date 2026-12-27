@@ -4,7 +4,8 @@ import 'package:kern/db/database.dart';
 import 'package:kern/db/rasterzeile.dart';
 import 'package:kern/services/jahresrueckblick.dart' show Jahreszahlen;
 import 'package:kern/services/laendernamen.dart';
-import 'package:kern/services/rueckblickseite.dart' show Jahreshoehepunkte;
+import 'package:kern/services/rueckblickseite.dart'
+    show Jahreshoehepunkte, aufnahmenDesTages;
 import 'package:zierbild/bibliothek_eintraege.dart';
 
 import '../bilder.dart';
@@ -283,7 +284,9 @@ class _Hoehepunkt extends StatelessWidget {
 }
 
 /// Die Aufnahmen des Tages mit den meisten – wie ein Monat im Kalender,
-/// nur enger.
+/// nur enger. Genau die, die die Karte zählt ([aufnahmenDesTages], #692):
+/// nach dem angezeigten Datum, nicht nach dem Dateidatum, und ohne
+/// geratene oder nur auf Monat oder Jahr datierte Aufnahmen.
 class _Tag extends StatelessWidget {
   const _Tag({required this.sitzung, required this.tag});
 
@@ -293,10 +296,7 @@ class _Tag extends StatelessWidget {
   @override
   Widget build(BuildContext context) => EinmalGeladen<List<AssetData>>(
     schluessel: tag,
-    lade: () async => [
-      for (final a in await sitzung.db.aufnahmenImMonat(tag.year, tag.month))
-        if (DateUtils.isSameDay(a.fileCreatedAt.toLocal(), tag)) a,
-    ],
+    lade: () => aufnahmenDesTages(sitzung.db, tag),
     builder: (context, s) {
       final a = s.data;
       if (a == null) return const Center(child: CircularProgressIndicator());
