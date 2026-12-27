@@ -158,11 +158,16 @@ final class Uebertragung: ObservableObject {
   /// Was „Erneut versuchen“ noch einmal probiert.
   var offen: [Anhang] { fehlschlaege.filter(\.nochmal).map(\.anhang) }
 
+  /// Die Sitzung des Wegs, über den es gerade geht – im Heimnetz die der
+  /// Heimadresse (#699). [wiederhole] wählt ihn neu aus der Verbindung, wie
+  /// die App sie ablegte ([gelesen]), und der Sitzung von aussen
+  /// ([aussen]).
   private var sitzung: URLSession
+  private let aussen: URLSession
+  private var gelesen: GemeinsameVerbindung?
   private let merkliste: UserDefaults
   private let stueck: Int
   private let zeitfaktor: Double
-  private var verbindung: GemeinsameVerbindung?
 
   /// Wie lange vor dem zweiten, dritten … Versuch einer Datei gewartet
   /// wird, in Sekunden – wie `TusHochladen.wiederholungsabstaende` in der
@@ -182,6 +187,7 @@ final class Uebertragung: ObservableObject {
     zeitfaktor: Double = 1
   ) {
     self.sitzung = sitzung
+    self.aussen = sitzung
     self.merkliste = merkliste
     self.stueck = stueck
     self.zeitfaktor = zeitfaktor
@@ -193,10 +199,8 @@ final class Uebertragung: ObservableObject {
       hinweis = Texte.anmelden
       return
     }
-    // Im Heimnetz direkt zum Server (#699).
-    let (v, weg) = await gelesen.gewaehlt(aussen: sitzung)
-    sitzung = weg
-    self.verbindung = v
+    self.gelesen = gelesen
+    let v = await waehleWeg(gelesen)
     let passend = anhaenge.compactMap { a -> Anhang? in
       // Das Original zuerst: HEIC vor JPEG, das Video vor einem Standbild.
       let typ = a.registeredTypeIdentifiers.first { id in
@@ -213,15 +217,25 @@ final class Uebertragung: ObservableObject {
     await uebertrage(passend, v)
   }
 
+  /// Im Heimnetz direkt zum Server, sonst über die Adresse von aussen
+  /// (#699).
+  private func waehleWeg(_ gelesen: GemeinsameVerbindung) async -> GemeinsameVerbindung {
+    let (v, weg) = await gelesen.gewaehlt(aussen: aussen)
+    sitzung = weg
+    return v
+  }
+
   /// Versucht noch einmal, was nicht endgültig scheiterte – an der Stelle,
-  /// die der Server schon hat.
+  /// die der Server schon hat. Der Weg wird neu gewählt: Nach dem Verlassen
+  /// des WLANs ginge es sonst immer wieder an die Heimadresse.
   func wiederhole() async {
-    guard let v = verbindung, !laeuft, !abbrechen else { return }
+    guard let gelesen, !laeuft, !abbrechen else { return }
     let liste = offen
     guard !liste.isEmpty else { return }
     fehlschlaege.removeAll { $0.nochmal }
     laeuft = true
     defer { laeuft = false }
+    let v = await waehleWeg(gelesen)
     await uebertrage(liste, v)
   }
 
@@ -357,7 +371,10 @@ final class Uebertragung: ObservableObject {
     let name = datei.lastPathComponent
     let werte = try FileManager.default.attributesOfItem(atPath: datei.path)
     let groesse = (werte[.size] as? NSNumber)?.intValue ?? 0
-    let schluessel = v.server + " " + summe
+    // Unter der Adresse von aussen, auch über die Heimadresse: Es ist
+    // derselbe Upload (`Location` ist ein Pfad), und nach einem Wechsel
+    // des Wegs geht es dort weiter.
+    let schluessel = (gelesen?.server ?? v.server) + " " + summe
     var ort: String?
     var versatz = 0
     if let alt = gemerkt(schluessel) {
