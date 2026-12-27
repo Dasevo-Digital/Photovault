@@ -3,6 +3,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -41,8 +42,16 @@ Rasterzeile _zeile(String id) => Rasterzeile(
 
 /// Die Fotomediathek zum Schein: merkt, was abgelegt wurde.
 class _Ablage extends Geraeteablage {
+  _Ablage({this.livePhotos = false});
+
   final gespeichert = <String>[];
   final kennungen = <String>{};
+
+  /// Was jeweils mitkam (#706).
+  final angaben = <String, Geraeteangaben>{};
+
+  @override
+  final bool livePhotos;
 
   @override
   Future<bool> zugriff() async => true;
@@ -51,8 +60,10 @@ class _Ablage extends Geraeteablage {
   Future<({String id, DateTime geaendert})?> speichere(
     File f,
     Rasterzeile z,
+    Geraeteangaben angaben,
   ) async {
     gespeichert.add(z.id);
+    this.angaben[z.id] = angaben;
     kennungen.add('lokal-${z.id}');
     return (id: 'lokal-${z.id}', geaendert: DateTime(2026, 1, 1));
   }
@@ -115,7 +126,11 @@ void main() {
     addTearDown(() => Auswahlleiste.teilen = vorher);
   }
 
-  Future<AppTexte> blatt(WidgetTester tester, List<String> ids) async {
+  Future<AppTexte> blatt(
+    WidgetTester tester,
+    List<String> ids, {
+    List<Rasterzeile>? zeilen,
+  }) async {
     tester.view.physicalSize = const Size(2400, 1600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -128,7 +143,7 @@ void main() {
           body: const SizedBox.expand(),
           bottomSheet: Auswahlleiste(
             sitzung: sitzung,
-            zeilen: [for (final id in ids) _zeile(id)],
+            zeilen: zeilen ?? [for (final id in ids) _zeile(id)],
             aufheben: () {},
           ),
         ),
@@ -272,5 +287,152 @@ void main() {
       find.text('${t.auswahlGespeichert(1)} ${t.auswahlSchonAufDemGeraet(1)}'),
       findsOneWidget,
     );
+  });
+
+  group('#706: Live Photos, Datum und Ort', () {
+    Rasterzeile zeile({
+      String id = 'foto',
+      String type = 'IMAGE',
+      String? partner,
+      double? lat,
+      double? lon,
+      bool gesperrt = false,
+      AufnahmeDatierung? datierung,
+      DateTime? zeit,
+    }) => Rasterzeile(
+      id: id,
+      type: type,
+      originalFileName: type == 'VIDEO' ? '$id.mov' : '$id.jpg',
+      relativePath: type == 'VIDEO' ? 'originals/$id.mov' : 'originals/$id.jpg',
+      thumbnailRelativePath: null,
+      fileCreatedAt:
+          zeit ??
+          (datierung != null
+              ? kalenderAnker(datierung.von)
+              : DateTime(2024, 7, 3, 18, 45)),
+      datierung: datierung,
+      durationSeconds: null,
+      isFavorite: false,
+      isStackCover: false,
+      stackId: null,
+      stackSize: null,
+      linkedAssetId: partner,
+      rating: 0,
+      colorLabel: null,
+      widthPx: null,
+      heightPx: null,
+      latitude: lat,
+      longitude: lon,
+      cameraMake: null,
+      isLocked: gesperrt,
+    );
+
+    test('das angezeigte Datum geht mit, eine Datierung mittags', () {
+      expect(
+        Geraeteangaben.fuer(zeile()).aufgenommen,
+        DateTime(2024, 7, 3, 18, 45),
+      );
+      // Ein Scan, am Rechner auf Juni 1987 datiert: der erste Tag, mittags
+      // – um Mitternacht rutschte er westlich der Zone auf den 31. Mai.
+      expect(
+        Geraeteangaben.fuer(
+          zeile(datierung: AufnahmeDatierung.monat(1987, 6)),
+        ).aufgenommen,
+        DateTime(1987, 6, 1, 12),
+      );
+    });
+
+    test('der Ort nur, wenn es einen gibt und nichts gesperrt ist', () {
+      expect(Geraeteangaben.fuer(zeile(lat: 47.5, lon: 9.7)).ort, (
+        breite: 47.5,
+        laenge: 9.7,
+      ));
+      expect(Geraeteangaben.fuer(zeile()).ort, isNull);
+      expect(
+        Geraeteangaben.fuer(zeile(lat: 47.5, lon: 9.7, gesperrt: true)).ort,
+        isNull,
+      );
+    });
+
+    Future<void> mitLivePhoto(WidgetTester tester) async {
+      await aufbauen(tester, da: ['foto']);
+      await sitzung.db.insertAsset(
+        AssetsCompanion.insert(
+          id: 'foto',
+          originalFileName: 'foto.jpg',
+          relativePath: 'originals/foto.jpg',
+          checksum: 'pruef-foto',
+          type: 'IMAGE',
+          fileCreatedAt: DateTime(2024, 7, 3, 18, 45),
+          importedAt: DateTime(2026),
+          linkedAssetId: const Value('video'),
+        ),
+      );
+      await sitzung.db.insertAsset(
+        AssetsCompanion.insert(
+          id: 'video',
+          originalFileName: 'video.mov',
+          relativePath: 'originals/video.mov',
+          checksum: 'pruef-video',
+          type: 'VIDEO',
+          fileCreatedAt: DateTime(2024, 7, 3, 18, 45),
+          importedAt: DateTime(2026),
+          linkedAssetId: const Value('foto'),
+        ),
+      );
+      await tester.runAsync(() async {
+        await sitzung.paths.absolute('originals/video.mov').writeAsBytes([
+          7,
+          8,
+          9,
+        ]);
+      });
+    }
+
+    testWidgets('unter iOS kommt der Bewegungsteil mit', (tester) async {
+      await mitLivePhoto(tester);
+      final ablage = _Ablage(livePhotos: true);
+      final vorher = Auswahlleiste.ablage;
+      Auswahlleiste.ablage = ablage;
+      addTearDown(() => Auswahlleiste.ablage = vorher);
+
+      final t = await blatt(
+        tester,
+        const [],
+        zeilen: [zeile(partner: 'video', lat: 47.5, lon: 9.7)],
+      );
+      await tippe(tester, find.text(t.auswahlHerunterladen));
+      await bis(tester, () => find.byType(SnackBar).evaluate().isNotEmpty);
+      final a = ablage.angaben['foto']!;
+      expect(
+        a.bewegung?.path,
+        sitzung.paths.absolute('originals/video.mov').path,
+      );
+      expect(a.aufgenommen, DateTime(2024, 7, 3, 18, 45));
+      expect(a.ort, (breite: 47.5, laenge: 9.7));
+      expect(find.text(t.auswahlGespeichert(1)), findsOneWidget);
+    });
+
+    testWidgets('ohne Live Photos (Android) wird das Video nicht geladen', (
+      tester,
+    ) async {
+      await mitLivePhoto(tester);
+      final geholt = <String>[];
+      holen = (r) async => geholt.add(r);
+      final ablage = _Ablage();
+      final vorher = Auswahlleiste.ablage;
+      Auswahlleiste.ablage = ablage;
+      addTearDown(() => Auswahlleiste.ablage = vorher);
+
+      final t = await blatt(
+        tester,
+        const [],
+        zeilen: [zeile(partner: 'video')],
+      );
+      await tippe(tester, find.text(t.auswahlHerunterladen));
+      await bis(tester, () => find.byType(SnackBar).evaluate().isNotEmpty);
+      expect(ablage.angaben['foto']!.bewegung, isNull);
+      expect(geholt, isEmpty);
+    });
   });
 }

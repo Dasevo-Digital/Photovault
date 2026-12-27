@@ -436,6 +436,7 @@ class _Ablage extends Geraeteablage {
   Future<({String id, DateTime geaendert})?> speichere(
     File f,
     Rasterzeile z,
+    Geraeteangaben angaben,
   ) async {
     gespeichert.add(f.readAsBytesSync());
     return (id: 'lokal-${z.id}', geaendert: DateTime(2026));

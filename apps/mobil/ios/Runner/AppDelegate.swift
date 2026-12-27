@@ -52,6 +52,10 @@ import workmanager_apple
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "Fernseher") {
       Fernseherkanal.richteEin(registrar)
     }
+    // Ort und Datum für „Aufs Gerät“ (lib/seiten/auswahl.dart, #706).
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "Geraeteablage") {
+      Geraeteablagekanal.richteEin(registrar)
+    }
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "Zusatzfotos") {
       Zusatzfotokanal.richteEin(registrar)
     }

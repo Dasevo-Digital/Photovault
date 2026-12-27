@@ -1,9 +1,11 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:kern/db/database.dart';
 import 'package:kern/db/rasterzeile.dart';
 import 'package:kern/services/collage.dart';
+import 'package:path/path.dart' as p;
 import 'package:photo_manager/photo_manager.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:teilen_ui/geteilte_alben.dart';
@@ -348,7 +350,14 @@ class _AuswahlleisteState extends State<Auswahlleiste> {
             sitzung,
             offen,
             jeDatei: (z, f) async {
-              final neu = await ablage.speichere(f, z);
+              final bewegung = ablage.livePhotos
+                  ? await _bewegungsteil(z)
+                  : null;
+              final neu = await ablage.speichere(
+                f,
+                z,
+                Geraeteangaben.fuer(z, bewegung: bewegung),
+              );
               if (neu != null) d?.merkeAufsTelefon(neu.id, neu.geaendert, z.id);
             },
           );
@@ -366,6 +375,19 @@ class _AuswahlleisteState extends State<Auswahlleiste> {
       ),
     );
     if (l.fehlgeschlagen == 0) aufheben();
+  }
+
+  /// Das Video zu einem Live Photo (#706), sonst `null`. Lässt es sich
+  /// nicht laden, scheitert die Aufnahme – ein zweiter Versuch bringt sie
+  /// dann samt Bewegung, statt sie jetzt still als Standbild abzulegen.
+  Future<File?> _bewegungsteil(Rasterzeile z) async {
+    final partner = z.linkedAssetId;
+    if (z.type == 'VIDEO' || partner == null) return null;
+    final v = await _db.assetById(partner);
+    if (v == null || v.type != 'VIDEO' || v.isTrashed || v.isLocked) {
+      return null;
+    }
+    return sitzung.paths.bereit(v.relativePath);
   }
 
   Future<void> _papierkorb(BuildContext context) async {
@@ -827,26 +849,142 @@ class _AlbumNameDialogState extends State<_AlbumNameDialog> {
   }
 }
 
+/// Was „Aufs Gerät“ zu einer Aufnahme mitgibt (#706): den Bewegungsteil
+/// eines Live Photos, das Datum, unter dem Photo Vault sie zeigt, und
+/// ihren Ort.
+///
+/// **Warum.** Vorher ging nur die Hauptdatei hinüber. Live Photos kamen
+/// als Standbild an, und was in Photo Vault gesetzt ist – Aufnahmezeit,
+/// Datierung, Ort –, steht nur in der Datenbank: Ein Scan ohne EXIF stand
+/// in der Fotos-App beim heutigen Tag und ohne Ort.
+@immutable
+class Geraeteangaben {
+  const Geraeteangaben({this.bewegung, this.aufgenommen, this.ort});
+
+  /// Aus der Zeile [z]: das angezeigte Datum (bei einer Datierung ihr
+  /// erster Tag, mittags – dann rutscht es in keiner Zeitzone auf den Tag
+  /// davor) und der Ort, sofern einer hinterlegt und die Aufnahme nicht
+  /// gesperrt ist.
+  factory Geraeteangaben.fuer(Rasterzeile z, {File? bewegung}) {
+    final d = z.fileCreatedAt;
+    final lat = z.latitude, lon = z.longitude;
+    return Geraeteangaben(
+      bewegung: bewegung,
+      aufgenommen: z.datierung == null
+          ? d
+          : DateTime(d.year, d.month, d.day, 12),
+      ort: !z.isLocked && z.verortet && lat != null && lon != null
+          ? (breite: lat, laenge: lon)
+          : null,
+    );
+  }
+
+  /// Das Video eines Live Photos; `null` für alles andere und unter
+  /// Android, das keine Live Photos kennt.
+  final File? bewegung;
+
+  /// Das Aufnahmedatum für die Fotomediathek.
+  final DateTime? aufgenommen;
+
+  final ({double breite, double laenge})? ort;
+}
+
 /// Die Fotomediathek des Telefons für „Aufs Gerät“.
 class Geraeteablage {
   const Geraeteablage();
+
+  /// Ort und Datum nach dem Ablegen setzen – nur iOS, siehe
+  /// `ios/Runner/Geraeteablage.swift`.
+  static const _kanal = MethodChannel('de.dasevo.photovault/geraeteablage');
 
   /// Ob die App dort ablegen darf; fragt, wenn nötig.
   Future<bool> zugriff() async =>
       (await PhotoManager.requestPermissionExtend()).hasAccess;
 
-  /// Legt [f] als Aufnahme [z] ab; gibt die Kennung dort und ihren
-  /// Zeitpunkt der letzten Änderung zurück.
+  /// Ob ein Live Photo samt Bewegungsteil ankommt – nur die Fotomediathek
+  /// von iOS kennt sie. Sonst lohnt es nicht, das Video zu laden.
+  bool get livePhotos => Platform.isIOS;
+
+  /// Legt [f] als Aufnahme [z] ab, mit den [angaben]; gibt die Kennung
+  /// dort und ihren Zeitpunkt der letzten Änderung zurück.
+  ///
+  /// Scheitert nur das Setzen von Ort oder Datum, liegt die Aufnahme
+  /// trotzdem dort und zählt als abgelegt: Ein zweiter Versuch legte sie
+  /// sonst doppelt an.
   Future<({String id, DateTime geaendert})?> speichere(
     File f,
     Rasterzeile z,
+    Geraeteangaben angaben,
   ) async {
-    final e = z.type == 'VIDEO'
-        ? await PhotoManager.editor.saveVideo(f, title: z.originalFileName)
+    final video = z.type == 'VIDEO';
+    final ort = angaben.ort;
+    final datum = angaben.aufgenommen;
+    if (!Platform.isIOS) {
+      // Android nimmt Ort und Datum (DATE_TAKEN) beim Ablegen an.
+      final e = video
+          ? await PhotoManager.editor.saveVideo(
+              f,
+              title: z.originalFileName,
+              creationDate: datum,
+              latitude: ort?.breite,
+              longitude: ort?.laenge,
+            )
+          : await PhotoManager.editor.saveImageWithPath(
+              f.path,
+              title: z.originalFileName,
+              creationDate: datum,
+              latitude: ort?.breite,
+              longitude: ort?.laenge,
+            );
+      return (id: e.id, geaendert: e.modifiedDateTime);
+    }
+    // Unter iOS nimmt photo_manager keinen Ort an (es bindet CoreLocation
+    // nicht mehr ein) und beim Live Photo auch kein Datum: das setzt der
+    // Kanal danach.
+    AssetEntity? e;
+    var datumOffen = false;
+    final bewegung = angaben.bewegung;
+    if (bewegung != null && !video) {
+      try {
+        e = await PhotoManager.editor.darwin.saveLivePhoto(
+          imageFile: f,
+          videoFile: bewegung,
+          title: p.basenameWithoutExtension(z.originalFileName),
+        );
+        datumOffen = true;
+      } on Object catch (x) {
+        // Bild und Video gehören für iOS nicht zusammen (die Kennung in
+        // beiden fehlt oder weicht ab): dann als Standbild.
+        debugPrint('Live Photo ${z.id}: $x');
+      }
+    }
+    var abgelegt = e ??= video
+        ? await PhotoManager.editor.saveVideo(
+            f,
+            title: z.originalFileName,
+            creationDate: datum,
+          )
         : await PhotoManager.editor.saveImageWithPath(
             f.path,
             title: z.originalFileName,
+            creationDate: datum,
           );
-    return (id: e.id, geaendert: e.modifiedDateTime);
+    if (ort != null || (datumOffen && datum != null)) {
+      try {
+        await _kanal.invokeMethod<void>('ergaenze', {
+          'kennung': abgelegt.id,
+          if (datumOffen && datum != null)
+            'datum': datum.millisecondsSinceEpoch,
+          if (ort != null) 'breite': ort.breite,
+          if (ort != null) 'laenge': ort.laenge,
+        });
+        // Die Änderung zählt in der Fotomediathek als Bearbeitung; mit dem
+        // alten Stand hielte die Sicherung das Foto für geändert.
+        abgelegt = await AssetEntity.fromId(abgelegt.id) ?? abgelegt;
+      } on Object catch (x) {
+        debugPrint('Ort und Datum ${z.id}: $x');
+      }
+    }
+    return (id: abgelegt.id, geaendert: abgelegt.modifiedDateTime);
   }
 }
