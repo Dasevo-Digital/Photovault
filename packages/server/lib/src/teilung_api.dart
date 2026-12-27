@@ -1155,7 +1155,9 @@ class Teilungsapi {
   /// da), `schonDa` (schon übernommen), `verborgen` (liegt gesperrt oder
   /// im Papierkorb), `wartet` (die Fassung ohne Ort eines Videos entsteht
   /// noch – später noch einmal), `fehlt` (die Freigabe zeigt sie nicht),
-  /// `voll` (der Speicher reicht nicht; danach kommt nichts mehr) oder
+  /// `voll` (der Speicher reicht nicht oder – dann mit `code`
+  /// [kontingentVollCode] – die Grenze des Kontos; danach kommt nichts
+  /// mehr) oder
   /// `fehler`. [pruefe] gibt für eine Aufnahme, die die Freigabe nicht
   /// zeigt, `null`.
   Future<Response> _uebernimm(
@@ -1167,11 +1169,18 @@ class Teilungsapi {
     if (speicher?.voll ?? false) {
       return _json({'fehler': 'Der Speicher ist voll.'}, status: 507);
     }
-    final ziel = await bibliotheken.fuer(kontoVon(r).id);
+    final konto = kontoVon(r).id;
+    final ziel = await bibliotheken.fuer(konto);
     final ergebnisse = <Map<String, Object?>>[];
     var neu = 0;
     for (final id in ids) {
-      final e = await _uebernimmEine(ziel.bibliothek, quelle, id, pruefe);
+      final e = await _uebernimmEine(
+        ziel.bibliothek,
+        konto,
+        quelle,
+        id,
+        pruefe,
+      );
       ergebnisse.add({'quelle': id, ...e});
       if (e['ausgang'] == 'imported') neu++;
       if (e['ausgang'] == 'voll') break;
@@ -1182,6 +1191,7 @@ class Teilungsapi {
 
   Future<Map<String, Object?>> _uebernimmEine(
     Bibliothek b,
+    String konto,
     Kontobereich quelle,
     String id,
     Future<_Uebernahme?> Function(AssetData a) pruefe,
@@ -1214,6 +1224,12 @@ class Teilungsapi {
       return {'ausgang': antwort.statusCode == 202 ? 'wartet' : 'fehler'};
     }
     final laenge = antwort.contentLength;
+    // Die Kopie zählt zur Grenze des übernehmenden Kontos (#698).
+    if (belegungen case final bel?
+        when !await bel.passt(konto, laenge ?? a.fileSizeBytes)) {
+      await antwort.read().drain<void>();
+      return {'ausgang': 'voll', 'code': kontingentVollCode};
+    }
     final platz = speicher?.sageZu(laenge ?? a.fileSizeBytes);
     if (speicher != null && platz == null) {
       await antwort.read().drain<void>();
@@ -1252,6 +1268,7 @@ class Teilungsapi {
       final aufnahme = ergebnis.assetId;
       if (ergebnis.outcome == ImportOutcome.imported && aufnahme != null) {
         importiert = true;
+        belegungen?.wachse(konto, await datei.length());
         await uebernimmAngaben(
           b.db,
           aufnahme,

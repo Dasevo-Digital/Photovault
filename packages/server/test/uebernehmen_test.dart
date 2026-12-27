@@ -6,6 +6,7 @@ import 'package:image/image.dart' as img;
 import 'package:kern/db/database.dart';
 import 'package:kern/services/herkunft.dart';
 import 'package:photo_vault_server/photo_vault_server.dart';
+import 'package:photo_vault_server/src/belegung.dart';
 import 'package:shelf/shelf.dart';
 import 'package:test/test.dart';
 
@@ -264,6 +265,20 @@ void main() {
       await b.pfade.absolute(kopie.relativePath).readAsBytes(),
     )!;
     expect(exif.gpsIfd.isEmpty, isFalse);
+  });
+
+  test('die Kopie zählt zur Grenze von Max (#698)', () async {
+    final id = await ladeHoch(erikaToken, 'see.jpg', jpegMitOrt(150));
+    await teilePartner(mitOrt: false);
+    konten.setzeKontingent(max.id, 1);
+    final abgelehnt = (await uebernimm(partnerweg(), [id])).single;
+    expect(abgelehnt['ausgang'], 'voll');
+    expect(abgelehnt['code'], kontingentVollCode);
+    expect(await (await beiMax()).db.allAssetsForIntegrityCheck(), isEmpty);
+
+    konten.setzeKontingent(max.id, null);
+    final e = (await uebernimm(partnerweg(), [id])).single;
+    expect(e['ausgang'], 'imported');
   });
 
   test('was Max schon selbst hat, bleibt seins', () async {
