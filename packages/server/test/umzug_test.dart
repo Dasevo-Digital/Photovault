@@ -341,7 +341,7 @@ void main() {
       final ids = {erika.id, '11111111-1111-4111-8111-111111111111'};
 
       // Frisch und die Bibliothek leer: Er läuft noch.
-      expect(await bibliotheken.raeumeUmzuegeAuf(konten: ids), 2);
+      expect(await bibliotheken.raeumeUmzuegeAuf(gibtEs: ids.contains), 2);
       expect(ohneKonto.existsSync(), isFalse);
       expect(eingangOhneUmzug.existsSync(), isFalse);
       expect(zwischen().existsSync(), isTrue);
@@ -349,7 +349,7 @@ void main() {
       // Einen Monat ohne Änderung: weg.
       expect(
         await bibliotheken.raeumeUmzuegeAuf(
-          konten: ids,
+          gibtEs: ids.contains,
           jetzt: DateTime.now().add(const Duration(days: 31)),
         ),
         1,
@@ -359,7 +359,7 @@ void main() {
       // Ein Foto vom Telefon: Der Umzug wird nie mehr fertig.
       await ladeEinenHoch();
       await legeFotoAn();
-      expect(await bibliotheken.raeumeUmzuegeAuf(konten: ids), 1);
+      expect(await bibliotheken.raeumeUmzuegeAuf(gibtEs: ids.contains), 1);
       expect(zwischen().existsSync(), isFalse);
       expect(
         Directory('${bibliotheken.wurzel.path}/${erika.id}').existsSync(),

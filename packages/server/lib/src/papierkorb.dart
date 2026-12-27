@@ -142,7 +142,7 @@ class Papierkorbablauf {
     // Und Umzüge, die nie mehr fertig werden (#702).
     try {
       await bibliotheken.raeumeUmzuegeAuf(
-        konten: {for (final k in alle) k.id},
+        gibtEs: (id) => konten.konto(id) != null,
         jetzt: _uhr(),
       );
     } catch (e) {

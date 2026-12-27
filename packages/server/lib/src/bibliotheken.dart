@@ -390,8 +390,13 @@ class Bibliotheken {
   /// Foto, und ab da lehnte der Server `beginnen` und `abschliessen` ab –
   /// ein halber Umzug mit hunderten Gigabyte liess sich weder fertig
   /// machen noch entfernen.
+  ///
+  /// Ob es ein Konto gibt, fragt [gibtEs] erst unter der Sperre des Umzugs:
+  /// Ein Durchgang dauert Minuten, und ein Konto, das in der Zeit angelegt
+  /// wird und gleich umzieht, stünde in einer vorher gelesenen Liste noch
+  /// nicht.
   Future<int> raeumeUmzuegeAuf({
-    required Set<String> konten,
+    required bool Function(String kontoId) gibtEs,
     DateTime? jetzt,
   }) async {
     final grenze = (jetzt ?? DateTime.now()).subtract(umzugFrist);
@@ -406,7 +411,7 @@ class Bibliotheken {
       for (final id in ids) {
         final verworfen = await imUmzug(id, () async {
           final String grund;
-          if (!konten.contains(id)) {
+          if (!gibtEs(id)) {
             grund = 'das Konto gibt es nicht mehr';
           } else if (identical(ort, eingang)) {
             // Ein Eingang ohne Zwischenordner gehört zu keinem Umzug, der
