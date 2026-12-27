@@ -12634,6 +12634,11 @@ class AppTexteEn extends AppTexte {
   }
 
   @override
+  String umzugLightroomBegleiter(int n) {
+    return '$n JPEG files are kept by Lightroom as one photo with their raw file. They come along as files of their own with the same details and, as usual, are stacked with their raw file if that is turned on.';
+  }
+
+  @override
   String umzugLightroomKopien(int n) {
     return '$n virtual copies: their collections go to the photo, their own rating and develop settings don\'t.';
   }

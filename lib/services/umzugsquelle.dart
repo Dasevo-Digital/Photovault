@@ -323,32 +323,43 @@ class Umzugsquelle {
     final fehler = <String>{}, markiert = <String>{}, abgewaehlt = <String>{};
     final gefundenJe = <int, int>{};
     final gesehen = <String>{};
-    var fehlen = 0, nichtUnterstuetzt = 0, n = 0;
+    var fehlen = 0, nichtUnterstuetzt = 0, begleiter = 0, n = 0;
     final treffer = <(LightroomFoto, String)>[];
-    for (final f in k.fotos) {
-      if (++n % 1000 == 0) melde(n);
-      final wurzel = wurzeln[f.wurzel];
-      final pfad = wurzel == null ? null : p.joinAll([wurzel, ...f.teile]);
-      if (pfad == null ||
-          FileSystemEntity.typeSync(pfad) != FileSystemEntityType.file) {
-        fehlen++;
-        continue;
+    // Die Begleitbilder (RAW+JPEG als ein Foto) nach allen Hauptdateien:
+    // Führt der Katalog dasselbe JPEG auch als eigenes Foto, gelten dessen
+    // Angaben.
+    for (final begleitend in [false, true]) {
+      for (final f in k.fotos) {
+        if (!begleitend && ++n % 1000 == 0) melde(n);
+        final wurzel = wurzeln[f.wurzel];
+        for (final teile in begleitend ? f.dateien.skip(1) : [f.teile]) {
+          final pfad = wurzel == null ? null : p.joinAll([wurzel, ...teile]);
+          if (pfad == null ||
+              FileSystemEntity.typeSync(pfad) != FileSystemEntityType.file) {
+            fehlen++;
+            continue;
+          }
+          if (!gesehen.add(pfad)) continue;
+          if (!unterstuetztesFormat(pfad)) {
+            nichtUnterstuetzt++;
+            continue;
+          }
+          dateien.add(pfad);
+          treffer.add((f, pfad));
+          if (begleitend) begleiter++;
+        }
       }
-      if (!gesehen.add(pfad)) continue;
-      if (!unterstuetztesFormat(pfad)) {
-        nichtUnterstuetzt++;
-        continue;
-      }
-      dateien.add(pfad);
-      treffer.add((f, pfad));
     }
     final stapel = _lightroomStapel(k, treffer);
+    // Je Foto einmal, auch wenn es mit seinem JPEG zwei Dateien hat.
+    final gezaehlt = <int>{};
     for (final (f, pfad) in treffer) {
       final alben = <String>[], ordner = <String, String>{};
+      final zaehlen = gezaehlt.add(f.id);
       for (final id in f.sammlungen) {
         final s = sammlung[id];
         if (s == null) continue;
-        gefundenJe[id] = (gefundenJe[id] ?? 0) + 1;
+        if (zaehlen) gefundenJe[id] = (gefundenJe[id] ?? 0) + 1;
         alben.add(s.album);
         if (s.ordner case final o?) ordner[s.album] = o;
       }
@@ -392,6 +403,7 @@ class Umzugsquelle {
         gefunden: dateien.length,
         fehlen: fehlen,
         nichtUnterstuetzt: nichtUnterstuetzt,
+        begleiter: begleiter,
         ohneDatei: k.ohneDatei,
         kopien: k.virtuelleKopien,
         stapel: {for (final s in stapel.values) s.id}.length,
@@ -424,17 +436,23 @@ class Umzugsquelle {
     LightroomKatalog k,
     List<(LightroomFoto, String)> treffer,
   ) {
-    final jeStapel = <int, List<(int, String)>>{};
+    final jeStapel = <int, List<(int, int, String, int)>>{};
     for (final (f, pfad) in treffer) {
       if (f.stapel case final s?) {
-        jeStapel.putIfAbsent(s, () => []).add((f.stapelRang, pfad));
+        // Das JPEG eines RAW+JPEG liegt mit im Stapel, vor seiner
+        // Rohdatei: Auch der Formatstapel zeigt das fertige Bild oben.
+        final roh = p.basename(pfad) == f.teile.last ? 1 : 0;
+        jeStapel.putIfAbsent(s, () => []).add((f.stapelRang, roh, pfad, f.id));
       }
     }
     final ergebnis = <String, Stapelangabe>{};
     for (final e in jeStapel.entries) {
-      if (e.value.length < 2) continue;
+      // Ein RAW mit seinem JPEG allein ist kein Stapel aus Lightroom; die
+      // beiden stapelt der Import wie sonst.
+      if ({for (final r in e.value) r.$4}.length < 2) continue;
+      e.value.sort((a, b) => a.$1 != b.$1 ? a.$1 - b.$1 : a.$2 - b.$2);
       final reihe = [
-        for (final (rang, pfad) in e.value..sort((a, b) => a.$1 - b.$1))
+        for (final (rang, _, pfad, _) in e.value)
           if (_summeOderNull(pfad) case final summe?) (rang, pfad, summe),
       ];
       if ({for (final r in reihe) r.$3}.length < 2) continue;
@@ -700,6 +718,7 @@ class LightroomUebersicht {
     required this.fehlen,
     required this.sammlungen,
     this.nichtUnterstuetzt = 0,
+    this.begleiter = 0,
     this.ohneDatei = 0,
     this.kopien = 0,
     this.intelligente = 0,
@@ -714,6 +733,11 @@ class LightroomUebersicht {
 
   /// Dateien in einem Format, das die Bibliothek nicht aufnimmt.
   final int nichtUnterstuetzt;
+
+  /// Gefundene Begleitbilder: JPEGs, die Lightroom mit ihrer Rohdatei als
+  /// ein Foto führt. Sie zählen unter [gefunden] mit, fehlende unter
+  /// [fehlen].
+  final int begleiter;
 
   /// Katalogeinträge ohne brauchbaren Datei-Eintrag.
   final int ohneDatei;

@@ -8348,6 +8348,14 @@
       }
     }
   },
+  "umzugLightroomBegleiter": "{n} JPEG-Dateien führt Lightroom mit ihrer Rohdatei als ein Foto. Sie kommen als eigene Dateien mit denselben Angaben mit und werden wie sonst mit ihrer Rohdatei gestapelt, wenn das eingestellt ist.",
+  "@umzugLightroomBegleiter": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
   "umzugLightroomKopien": "{n} virtuelle Kopien: Ihre Sammlungen kommen ans Foto, ihre eigene Bewertung und Entwicklung nicht.",
   "@umzugLightroomKopien": {
     "placeholders": {

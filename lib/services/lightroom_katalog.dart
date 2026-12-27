@@ -192,6 +192,7 @@ class LightroomFoto {
     required this.id,
     required this.wurzel,
     required this.teile,
+    this.begleiter = const [],
     this.sterne,
     this.farbe,
     this.abgelehnt = false,
@@ -211,6 +212,17 @@ class LightroomFoto {
 
   /// Der Weg unter dem Stammordner, Stück für Stück, mit dem Dateinamen.
   final List<String> teile;
+
+  /// Die Namen der Begleitbilder im selben Ordner ([lightroomBegleiter]):
+  /// das JPEG neben einer Rohdatei, wenn Lightroom beide als ein Foto
+  /// führt.
+  final List<String> begleiter;
+
+  /// [teile] und je Begleitbild der Weg dorthin.
+  List<List<String>> get dateien => [
+    teile,
+    for (final b in begleiter) [...teile.take(teile.length - 1), b],
+  ];
 
   /// 1 bis 5; `null` = unbewertet.
   final int? sterne;
@@ -345,15 +357,22 @@ class _Leser {
         : teilnamen
         ? "COALESCE(NULLIF(idx_filename, ''), $zusammengesetzt)"
         : 'idx_filename';
-    final dateien = <int, (int, List<String>)>{};
+    final dateien = <int, (int, List<String>, List<String>)>{};
     for (final r in db.select(
-      'SELECT id_local, folder, $name AS name FROM AgLibraryFile',
+      'SELECT id_local, folder, $name AS name, '
+      '${spalte('AgLibraryFile', 'baseName')} AS grund, '
+      '${spalte('AgLibraryFile', 'sidecarExtensions')} AS neben '
+      'FROM AgLibraryFile',
     )) {
       final id = _ganz(r['id_local']), o = _ganz(r['folder']);
       final n = _pfadteil(r['name']);
       final wo = o == null ? null : ordner[o];
       if (id == null || wo == null || n == null || !_sichererName(n)) continue;
-      dateien[id] = (wo.$1, [...wo.$2, n]);
+      dateien[id] = (
+        wo.$1,
+        [...wo.$2, n],
+        lightroomBegleiter(n, _pfadteil(r['grund']), r['neben']),
+      );
     }
 
     // Erst die Originale, dann die Kopien: Eine Kopie gehört zum Foto ihres
@@ -400,6 +419,7 @@ class _Leser {
       bilder[id] = _Rohfoto(
         datei.$1,
         datei.$2,
+        begleiter: datei.$3,
         sterne: sterne > 0 ? sterne : null,
         farbe: farbe,
         abgelehnt: pick == -1,
@@ -443,6 +463,7 @@ class _Leser {
             id: e.key,
             wurzel: e.value.wurzel,
             teile: e.value.teile,
+            begleiter: e.value.begleiter,
             sterne: e.value.sterne,
             farbe: e.value.farbe,
             abgelehnt: e.value.abgelehnt,
@@ -691,13 +712,14 @@ class _Rohfoto {
   _Rohfoto(
     this.wurzel,
     this.teile, {
+    this.begleiter = const [],
     this.sterne,
     this.farbe,
     this.abgelehnt = false,
     this.markiert = false,
   });
   final int wurzel;
-  final List<String> teile;
+  final List<String> teile, begleiter;
   final int? sterne;
   final String? farbe;
   final bool abgelehnt, markiert;
@@ -707,6 +729,31 @@ class _Rohfoto {
   final sammlungen = <int>{};
   int? stapel;
   int stapelRang = 0;
+}
+
+/// Endungen der Begleitdateien, die Bilder sind.
+const _begleitbilder = {'jpg', 'jpeg', 'jpe', 'heic', 'heif'};
+
+/// Die Begleitbilder der Datei [name] (#661) aus
+/// `AgLibraryFile.sidecarExtensions`, etwa `JPG` oder `JPG,xmp`.
+///
+/// Ist „JPEG-Dateien neben Rohdateien als separate Fotos behandeln“ aus,
+/// führt Lightroom RAW und JPEG als ein Foto; das JPEG steht nur hier. Der
+/// Name ist der Grundname [grund] (sonst [name] ohne Endung) mit der
+/// Endung, wie Lightroom sie schreibt. Das XMP ist kein Bild.
+List<String> lightroomBegleiter(String name, String? grund, Object? neben) {
+  if (neben is! String || neben.isEmpty) return const [];
+  final punkt = name.lastIndexOf('.');
+  final stamm = grund ?? (punkt > 0 ? name.substring(0, punkt) : name);
+  // Gross und klein sind unter macOS und Windows dieselbe Datei.
+  final gesehen = {name.toLowerCase()};
+  return [
+    for (final endung in neben.split(',').map((e) => e.trim()))
+      if (_begleitbilder.contains(endung.toLowerCase()))
+        if ('$stamm.$endung' case final b
+            when _sichererName(b) && gesehen.add(b.toLowerCase()))
+          b,
+  ];
 }
 
 /// Die Farbe der Bibliothek zum Text einer Farbmarke. Lightroom speichert

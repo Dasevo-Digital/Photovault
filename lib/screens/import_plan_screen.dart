@@ -249,6 +249,7 @@ class _ImportPlanScreenState extends State<ImportPlanScreen> {
         t.umzugLightroomNichtUnterstuetzt(lr.nichtUnterstuetzt),
       if (lr.ohneDatei > 0) t.umzugLightroomOhneDatei(lr.ohneDatei),
       if (lr.stapel > 0) t.umzugLightroomStapel(lr.stapel),
+      if (lr.begleiter > 0) t.umzugLightroomBegleiter(lr.begleiter),
       if (lr.kopien > 0) t.umzugLightroomKopien(lr.kopien),
       if (lr.intelligente + lr.sonstige > 0)
         t.umzugLightroomNichtUebernommen(lr.intelligente, lr.sonstige),

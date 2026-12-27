@@ -257,6 +257,108 @@ void main() {
     expect(q.beilagen[pfad('2019/Rom/b.jpg')]!.abgelehnt, isTrue);
   });
 
+  // #661: Ist „JPEG neben Rohdateien als separate Fotos behandeln“ aus,
+  // führt Lightroom RAW und JPEG als ein Foto, das JPEG nur in
+  // `sidecarExtensions`. Es fiel still weg.
+  group('RAW+JPEG als ein Foto', () {
+    late String ordner;
+    setUp(() async {
+      ordner = p.join(fotos, '2022');
+      await Directory(ordner).create();
+      for (final (name, bytes) in [
+        ('IMG_5.CR2', [41]),
+        ('IMG_5.JPG', [42]),
+        ('IMG_6.NEF', [43]),
+        ('IMG_6.xmp', [44]),
+      ]) {
+        await File(p.join(ordner, name)).writeAsBytes(bytes);
+      }
+      roh.sqlite3.open(katalog)
+        ..execute('''
+          INSERT INTO AgLibraryFolder (id_local, id_global, pathFromRoot, rootFolder) VALUES
+            (6, 'o6', '2022/', 1);
+          INSERT INTO AgLibraryFile (id_local, id_global, baseName, extension, folder, idx_filename, sidecarExtensions) VALUES
+            (9, 'f9', 'IMG_5', 'CR2', 6, 'IMG_5.CR2', 'JPG,xmp'),
+            (10, 'f10', 'IMG_6', 'NEF', 6, 'IMG_6.NEF', 'xmp,JPG');
+          INSERT INTO Adobe_images (id_local, id_global, rootFile, rating, pick, colorLabels) VALUES
+            (20, 'i20', 9, 3, 1, 'Green'), (21, 'i21', 10, 2, -1, '');
+          INSERT INTO AgLibraryCollectionImage (collection, image) VALUES (23, 20);
+        ''')
+        ..close();
+    });
+
+    test(
+      'das JPEG kommt mit denselben Angaben mit und zählt in der Bilanz',
+      () async {
+        final k = await Umzugsquelle.leseLightroom(katalog);
+        final je = {for (final f in k.fotos) f.id: f};
+        expect(je[20]!.begleiter, ['IMG_5.JPG']);
+        expect(je[21]!.begleiter, [
+          'IMG_6.JPG',
+        ], reason: 'das XMP ist kein Bild');
+        expect(je[10]!.begleiter, isEmpty);
+
+        final q = await Umzugsquelle.ausLightroom(k, {1: fotos});
+        final raw = p.join(ordner, 'IMG_5.CR2'),
+            jpg = p.join(ordner, 'IMG_5.JPG');
+        expect(q.dateien, containsAll([raw, jpg, p.join(ordner, 'IMG_6.NEF')]));
+        expect(q.dateien.where((d) => d.endsWith('.xmp')), isEmpty);
+        expect(q.beilagen[jpg]!.alsMap(), q.beilagen[raw]!.alsMap());
+        expect(q.beilagen[jpg]!.sterne, 3);
+        expect(q.beilagen[jpg]!.farbe, 'green');
+        expect(q.beilagen[jpg]!.alben, ['Best']);
+        expect(q.markiert, containsAll([raw, jpg]));
+        expect(q.abgewaehlt, contains(p.join(ordner, 'IMG_6.NEF')));
+
+        final lr = q.lightroom!;
+        expect(lr.fotos, 7);
+        expect(lr.gefunden, 6, reason: 'drei wie bisher, zwei RAW, ein JPEG');
+        expect(lr.begleiter, 1);
+        expect(lr.fehlen, 2, reason: 'fehlt.jpg und das JPEG zu IMG_6');
+        // Je Foto einmal: c.jpg und das Paar.
+        final best = lr.sammlungen.firstWhere((s) => s.album == 'Best');
+        expect((best.gefunden, best.imKatalog), (2, 2));
+      },
+    );
+
+    test('in einem Stapel liegt das JPEG vor seiner Rohdatei; das Paar '
+        'allein ist kein Stapel', () async {
+      await File(p.join(ordner, 'IMG_7.CR2')).writeAsBytes([45]);
+      await File(p.join(ordner, 'IMG_7.JPG')).writeAsBytes([46]);
+      // 40: das Paar IMG_5 über c.jpg. 41: IMG_6, darunter fehlt.jpg.
+      // 42: das Paar IMG_7 über film.xyz, das nicht mitkommt.
+      roh.sqlite3.open(katalog)
+        ..execute('''
+          INSERT INTO AgLibraryFile (id_local, id_global, baseName, extension, folder, idx_filename, sidecarExtensions) VALUES
+            (11, 'f11', 'IMG_7', 'CR2', 6, 'IMG_7.CR2', 'JPG');
+          INSERT INTO Adobe_images (id_local, id_global, rootFile, rating, pick, colorLabels) VALUES
+            (22, 'i22', 11, 0, 0, '');
+          CREATE TABLE AgLibraryFolderStackImage (id_local INTEGER PRIMARY KEY, collapsed INTEGER NOT NULL DEFAULT 0, image INTEGER NOT NULL DEFAULT 0, position NOT NULL DEFAULT '', stack INTEGER NOT NULL DEFAULT 0);
+          INSERT INTO AgLibraryFolderStackImage (image, position, stack) VALUES
+            (20, '1', 40), (12, '2', 40),
+            (21, '1', 41), (13, '2', 41),
+            (22, '1', 42), (16, '2', 42);
+        ''')
+        ..close();
+      final k = await Umzugsquelle.leseLightroom(katalog);
+      final q = await Umzugsquelle.ausLightroom(k, {1: fotos});
+      String summe(String name) => sha256
+          .convert(File(p.join(ordner, name)).readAsBytesSync())
+          .toString();
+      final raw = q.beilagen[p.join(ordner, 'IMG_5.CR2')]!.stapel!;
+      final jpg = q.beilagen[p.join(ordner, 'IMG_5.JPG')]!.stapel!;
+      final c = q.beilagen[p.join(fotos, '2020', 'c.jpg')]!.stapel!;
+      expect({raw.id, jpg.id, c.id}, hasLength(1));
+      expect(raw.titel, summe('IMG_5.JPG'));
+      expect(raw.mitglieder, contains(summe('IMG_5.JPG')));
+      expect(q.beilagen[p.join(ordner, 'IMG_6.NEF')]!.stapel, isNull);
+      // Zwei Dateien, aber nur ein Foto aus Lightroom.
+      expect(q.beilagen[p.join(ordner, 'IMG_7.CR2')]?.stapel, isNull);
+      expect(q.beilagen[p.join(ordner, 'IMG_7.JPG')]?.stapel, isNull);
+      expect(q.lightroom!.stapel, 1);
+    });
+  });
+
   // #661: Der Dateiname wurde getrimmt. ` IMG_1.jpg` und `IMG_1.jpg` im
   // selben Ordner waren dann eine Datei, und die mit Leerzeichen fehlte.
   test('Dateinamen bleiben, wie sie im Katalog stehen', () async {

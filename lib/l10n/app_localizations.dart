@@ -19012,6 +19012,12 @@ abstract class AppTexte {
   /// **'{n} Katalogeinträge ohne Datei übersprungen.'**
   String umzugLightroomOhneDatei(int n);
 
+  /// No description provided for @umzugLightroomBegleiter.
+  ///
+  /// In de, this message translates to:
+  /// **'{n} JPEG-Dateien führt Lightroom mit ihrer Rohdatei als ein Foto. Sie kommen als eigene Dateien mit denselben Angaben mit und werden wie sonst mit ihrer Rohdatei gestapelt, wenn das eingestellt ist.'**
+  String umzugLightroomBegleiter(int n);
+
   /// No description provided for @umzugLightroomKopien.
   ///
   /// In de, this message translates to:

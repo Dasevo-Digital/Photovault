@@ -12708,6 +12708,11 @@ class AppTexteDe extends AppTexte {
   }
 
   @override
+  String umzugLightroomBegleiter(int n) {
+    return '$n JPEG-Dateien führt Lightroom mit ihrer Rohdatei als ein Foto. Sie kommen als eigene Dateien mit denselben Angaben mit und werden wie sonst mit ihrer Rohdatei gestapelt, wenn das eingestellt ist.';
+  }
+
+  @override
   String umzugLightroomKopien(int n) {
     return '$n virtuelle Kopien: Ihre Sammlungen kommen ans Foto, ihre eigene Bewertung und Entwicklung nicht.';
   }
