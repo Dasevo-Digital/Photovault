@@ -211,8 +211,11 @@ final class Sofortauswahl {
       return nil
     }
     r.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
+    // Wie `netzPasst` der App (#705): Ein Hotspot ist teuer, ein Netz im
+    // Datensparmodus eingeschränkt.
     r.allowsCellularAccess = !einstellungen.nurWlan
     r.allowsExpensiveNetworkAccess = !einstellungen.nurWlan
+    r.allowsConstrainedNetworkAccess = !einstellungen.nurWlan
     return r
   }
 }

@@ -1,6 +1,5 @@
 import ExtensionFoundation
 import Foundation
-import Network
 import OSLog
 import Photos
 
@@ -144,7 +143,7 @@ final class Sofortlauf {
     try auswahl.merkeNeue()
     // Die Aufträge selbst lassen sich vor iOS 27 nicht aufs WLAN festlegen;
     // die Angaben in `ziel` sind nur eine Bitte an das System.
-    if auswahl.einstellungen.nurWlan && Self.imMobilfunk() { return }
+    if auswahl.einstellungen.nurWlan && Netzpruefung.teuer() == true { return }
 
     let (dateien, erledigt) = auswahl.naechste(frei: freiePlaetze())
     if !dateien.isEmpty {
@@ -162,21 +161,5 @@ final class Sofortlauf {
     let belegt = Set(
       (auftraege(.process) + auftraege(.retry) + auftraege(.acknowledge)).map(\.localIdentifier))
     return max(0, PHAssetResourceUploadJob.jobLimit - belegt.count)
-  }
-
-  /// Ob das Telefon gerade über Mobilfunk im Netz ist. Ein Hotspot gilt als
-  /// WLAN, wie in `netzPasst` der App.
-  private static func imMobilfunk() -> Bool {
-    let antwort = DispatchSemaphore(value: 0)
-    let beobachter = NWPathMonitor()
-    var mobil = false
-    beobachter.pathUpdateHandler = { pfad in
-      mobil = pfad.usesInterfaceType(.cellular) && !pfad.usesInterfaceType(.wifi)
-      antwort.signal()
-    }
-    beobachter.start(queue: DispatchQueue(label: "de.dasevo.photovault.netz"))
-    _ = antwort.wait(timeout: .now() + 2)
-    beobachter.cancel()
-    return mobil
   }
 }

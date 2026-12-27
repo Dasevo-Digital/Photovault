@@ -2,6 +2,7 @@ package de.dasevo.photovault
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.net.ConnectivityManager
 import android.net.Uri
 import android.os.PowerManager
 import android.os.SystemClock
@@ -23,6 +24,20 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        // „Nur im WLAN“ (#705, lib/sicherung/netz.dart): Der Hotspot eines
+        // anderen Telefons hängt per WLAN an, Android kennt ihn aber als
+        // getaktet. In der Engine von WorkManager fehlt der Kanal; dort hält
+        // die Bedingung UNMETERED an.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "de.dasevo.photovault/netz")
+            .setMethodCallHandler { aufruf, antwort ->
+                if (aufruf.method == "teuer") {
+                    antwort.success(
+                        getSystemService(ConnectivityManager::class.java)?.isActiveNetworkMetered,
+                    )
+                } else {
+                    antwort.notImplemented()
+                }
+            }
         // Neue Fotos gleich sichern (lib/sicherung/sofort.dart).
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "de.dasevo.photovault/gemeinsam")
             .setMethodCallHandler { aufruf, antwort ->

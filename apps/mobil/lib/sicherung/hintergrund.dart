@@ -12,6 +12,7 @@ import 'package:workmanager/workmanager.dart';
 import '../l10n/app_localizations.dart';
 import '../sitzung.dart';
 import 'lauf.dart';
+import 'netz.dart';
 import 'photo_manager_rolle.dart';
 import 'sofort.dart' show Sofortstand;
 import 'stand.dart';
@@ -177,14 +178,17 @@ StreamSubscription<Object?>? beobachteNetz(
 );
 
 /// Ob gerade gesichert werden darf: mit „nur im WLAN“ nicht über das
-/// Mobilfunknetz (ein Hotspot zählt als WLAN – das weiss das Telefon
-/// nicht).
-Future<bool> netzPasst(Sicherungseinstellungen e) async {
-  final art = await Connectivity().checkConnectivity();
-  if (art.contains(ConnectivityResult.none) || art.isEmpty) return false;
-  if (!e.nurWlan) return true;
-  return art.contains(ConnectivityResult.wifi) ||
-      art.contains(ConnectivityResult.ethernet);
+/// Mobilfunknetz, auch nicht über den persönlichen Hotspot eines anderen
+/// Telefons oder ein WLAN im Datensparmodus (#705). Beides hängt per WLAN
+/// an; das System kennzeichnet es aber als teuer (siehe
+/// [netzlageDesTelefons]). [netz] ist für Tests ersetzbar.
+Future<bool> netzPasst(
+  Sicherungseinstellungen e, {
+  Future<Netzlage> Function() netz = netzlageDesTelefons,
+}) async {
+  final lage = await netz();
+  if (lage == Netzlage.keins) return false;
+  return !e.nurWlan || lage == Netzlage.frei;
 }
 
 /// Plant (oder streicht) die Aufgabe nach [e].

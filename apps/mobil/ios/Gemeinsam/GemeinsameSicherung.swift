@@ -1,4 +1,5 @@
 import Foundation
+import Network
 
 /// Was die Erweiterung `Sofortsicherung` aus den Einstellungen der App
 /// braucht. Die App schreibt es, sobald sich etwas ändert; kein Eintrag
@@ -64,5 +65,37 @@ struct Sofortbericht: Codable {
   @discardableResult
   static func schreibe(_ b: Sofortbericht?) -> Bool {
     GemeinsamerSpeicher.schreibe(konto, b.flatMap { try? JSONEncoder().encode($0) })
+  }
+}
+
+/// Ob „Nur im WLAN“ das Netz zulässt (#705), für App und Erweiterung
+/// gleich. Die Art der Schnittstelle allein genügt nicht: Der persönliche
+/// Hotspot eines anderen Telefons hängt per WLAN an, geht aber über dessen
+/// Mobilfunk. iOS kennzeichnet ihn als teuer (`isExpensive`), ein Netz im
+/// Datensparmodus als `isConstrained`.
+enum Netzpruefung {
+  /// `true` bei Mobilfunk, Hotspot oder Datensparmodus; `nil`, wenn iOS
+  /// binnen [frist] Sekunden keinen Pfad meldet. Blockiert so lange, also
+  /// nicht auf dem Hauptthread rufen.
+  static func teuer(frist: TimeInterval = 2) -> Bool? {
+    let antwort = DispatchSemaphore(value: 0)
+    let beobachter = NWPathMonitor()
+    let schloss = NSLock()
+    var teuer: Bool?
+    beobachter.pathUpdateHandler = { pfad in
+      schloss.lock()
+      defer { schloss.unlock() }
+      guard teuer == nil else { return }
+      teuer =
+        pfad.isExpensive || pfad.isConstrained
+        || (pfad.usesInterfaceType(.cellular) && !pfad.usesInterfaceType(.wifi))
+      antwort.signal()
+    }
+    beobachter.start(queue: DispatchQueue(label: "de.dasevo.photovault.netz"))
+    _ = antwort.wait(timeout: .now() + frist)
+    beobachter.cancel()
+    schloss.lock()
+    defer { schloss.unlock() }
+    return teuer
   }
 }

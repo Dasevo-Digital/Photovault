@@ -7,7 +7,6 @@ import 'app_sperre.dart';
 import 'dart:async';
 import 'dart:io';
 
-import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:kern/abgleich/abgleich.dart';
@@ -38,6 +37,7 @@ import 'seiten/erstelltes_video.dart' show raeumeErstellteVideosAuf;
 import 'seiten/strecke.dart' show verwirfStrecke;
 import 'sicherung/dienst.dart';
 import 'sicherung/gedaechtnis.dart';
+import 'sicherung/netz.dart';
 import 'sicherung/photo_manager_rolle.dart';
 
 enum Sitzungszustand { laedt, abgemeldet, bereit, fehler }
@@ -458,14 +458,12 @@ class Sitzung extends ChangeNotifier {
   Future<void>? _offlinePflege;
 
   /// Ob das Telefon gerade im WLAN (oder über Ethernet) hängt – für Tests
-  /// ersetzbar.
+  /// ersetzbar. Der Hotspot eines anderen Telefons und ein WLAN im
+  /// Datensparmodus zählen nicht (#705, siehe [netzlageDesTelefons]).
   Future<bool> Function() imWlan = _imWlan;
 
-  static Future<bool> _imWlan() async {
-    final art = await Connectivity().checkConnectivity();
-    return art.contains(ConnectivityResult.wifi) ||
-        art.contains(ConnectivityResult.ethernet);
-  }
+  static Future<bool> _imWlan() async =>
+      await netzlageDesTelefons() == Netzlage.frei;
 
   /// Ob die Pflege angeheftete Alben jetzt nachladen darf: nur im WLAN
   /// (#220). Die Pflege läuft alle 15 Minuten von selbst, und neue

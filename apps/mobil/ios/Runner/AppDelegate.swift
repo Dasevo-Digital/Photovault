@@ -18,6 +18,9 @@ import workmanager_apple
       if let registrar = registry.registrar(forPlugin: "Zusatzfotos") {
         Zusatzfotokanal.richteEin(registrar)
       }
+      if let registrar = registry.registrar(forPlugin: "Netz") {
+        Netzkanal.richteEin(registrar)
+      }
     }
     Abdeckung.richteEin()
     // Das Widget „Vor x Jahren“ (#467): Den Zustand der App-Sperre sagt
@@ -50,6 +53,9 @@ import workmanager_apple
     }
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "Zusatzfotos") {
       Zusatzfotokanal.richteEin(registrar)
+    }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "Netz") {
+      Netzkanal.richteEin(registrar)
     }
     // Die Verbindung für Widget und Teilen-Erweiterung (lib/gemeinsam.dart).
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "Gemeinsam") {
@@ -180,6 +186,28 @@ enum Zusatzfotokanal {
         default:
           melde(FlutterMethodNotImplemented)
         }
+      }
+    }
+  }
+}
+
+/// Ob das Netz teuer ist (#705, lib/sicherung/netz.dart), in der App und
+/// in der Engine der Hintergrundaufgabe.
+enum Netzkanal {
+  private static let reihe = DispatchQueue(
+    label: "de.dasevo.photovault.netzkanal", qos: .utility)
+
+  static func richteEin(_ registrar: FlutterPluginRegistrar) {
+    let kanal = FlutterMethodChannel(
+      name: "de.dasevo.photovault/netz", binaryMessenger: registrar.messenger())
+    kanal.setMethodCallHandler { aufruf, antwort in
+      guard aufruf.method == "teuer" else {
+        antwort(FlutterMethodNotImplemented)
+        return
+      }
+      reihe.async {
+        let teuer = Netzpruefung.teuer()
+        DispatchQueue.main.async { antwort(teuer) }
       }
     }
   }
