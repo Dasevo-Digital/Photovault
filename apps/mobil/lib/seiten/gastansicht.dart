@@ -72,6 +72,9 @@ Future<void> starteGastansicht(
   );
   if (ja != true) return;
   beimStart?.call();
+  // Ein Hinweis mit Knopf bleibt stehen, bis man ihn wegtippt, und wanderte
+  // mit in die Gastansicht – samt dem Weg zur Fotokammer.
+  bote.clearSnackBars();
   await navigator.push(
     PageRouteBuilder<void>(
       transitionDuration: const Duration(milliseconds: 180),
@@ -119,11 +122,13 @@ class _GastrahmenState extends State<Gastrahmen> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    widget.sitzung.gastansichten.value++;
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    widget.sitzung.gastansichten.value--;
     super.dispose();
   }
 

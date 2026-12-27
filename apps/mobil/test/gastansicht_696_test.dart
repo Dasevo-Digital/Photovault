@@ -1,15 +1,23 @@
 // #696: Gastansicht – nur die gewählten Fotos, keine Knöpfe zum Teilen,
 // Löschen oder für die Angaben, Verlassen nur mit der Gerätesperre.
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:kern/abgleich/abgleich.dart';
+import 'package:kern/abgleich/verbindung.dart';
+import 'package:kern/db/database.dart';
 import 'package:kern/db/rasterzeile.dart';
 import 'package:kern/services/storage_paths.dart';
 import 'package:photo_vault_mobil/app_sperre.dart';
 import 'package:photo_vault_mobil/l10n/app_localizations.dart';
 import 'package:photo_vault_mobil/seiten/betrachter.dart';
 import 'package:photo_vault_mobil/seiten/gastansicht.dart';
+import 'package:photo_vault_mobil/seiten/start.dart';
 import 'package:photo_vault_mobil/sitzung.dart';
 import 'package:photo_view/photo_view_gallery.dart';
 
@@ -45,7 +53,13 @@ void main() {
   late bool antwort;
   late bool geraetHatSperre;
 
-  Future<AppTexte> oeffne(WidgetTester tester, {int anzahl = 3}) async {
+  /// Mit [start] die ganze App ab der Startseite; die Gastansicht beginnt
+  /// dann über [starte] mit dem Kontext darin.
+  Future<AppTexte> oeffne(
+    WidgetTester tester, {
+    int anzahl = 3,
+    bool start = false,
+  }) async {
     final ordner = Directory.systemTemp.createTempSync('pv_gast_696_');
     addTearDown(() => ordner.deleteSync(recursive: true));
     final db = testkopie();
@@ -75,23 +89,33 @@ void main() {
         locale: const Locale('de'),
         localizationsDelegates: AppTexte.localizationsDelegates,
         supportedLocales: AppTexte.supportedLocales,
-        home: Scaffold(
-          body: Builder(
-            builder: (context) => TextButton(
-              onPressed: () => starteGastansicht(context, sitzung, [
-                for (var i = 0; i < anzahl; i++) _zeile('g$i'),
-              ]),
-              child: const Text('zeigen'),
-            ),
-          ),
-        ),
+        home: start
+            ? Start(sitzung: sitzung)
+            : Scaffold(
+                body: Builder(
+                  builder: (context) => TextButton(
+                    onPressed: () => starteGastansicht(context, sitzung, [
+                      for (var i = 0; i < anzahl; i++) _zeile('g$i'),
+                    ]),
+                    child: const Text('zeigen'),
+                  ),
+                ),
+              ),
       ),
     );
-    return AppTexte.of(tester.element(find.text('zeigen')));
+    return AppTexte.of(tester.element(find.byType(start ? Start : TextButton)));
   }
 
   Future<void> starte(WidgetTester tester, AppTexte t) async {
-    await tester.tap(find.text('zeigen'));
+    if (find.byType(Start).evaluate().isEmpty) {
+      await tester.tap(find.text('zeigen'));
+    } else {
+      unawaited(
+        starteGastansicht(tester.element(find.byType(Start)), sitzung, [
+          _zeile('g0'),
+        ]),
+      );
+    }
     await tester.pumpAndSettle();
     await tester.tap(find.text(t.gastStarten));
     await tester.pumpAndSettle();
@@ -199,6 +223,117 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(Betrachter), findsNothing);
     await ende(tester);
+  });
+
+  group('nichts darüber', () {
+    const widgetkanal = MethodChannel('de.dasevo.photovault/widgetziel');
+    final boten =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    late List<String> abgeholt;
+    Map<String, Object?>? gemerkt;
+
+    setUp(() {
+      abgeholt = [];
+      gemerkt = null;
+      boten.setMockMethodCallHandler(widgetkanal, (c) async {
+        abgeholt.add(c.method);
+        final z = gemerkt;
+        gemerkt = null;
+        return z;
+      });
+    });
+    tearDown(() => boten.setMockMethodCallHandler(widgetkanal, null));
+
+    // Das Widget gibt es nur am Telefon.
+    final amTelefon = TargetPlatformVariant.only(TargetPlatform.iOS);
+
+    /// Wie die App, wenn unter iOS ein Tipp aufs Widget kommt.
+    Future<void> tippAufsWidget(WidgetTester tester) async {
+      gemerkt = {'id': 'frei'};
+      await boten.handlePlatformMessage(
+        widgetkanal.name,
+        widgetkanal.codec.encodeMethodCall(const MethodCall('neu')),
+        (_) {},
+      );
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> bisGeladen(WidgetTester tester) async {
+      for (var i = 0; i < 5; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('ein Tipp aufs Widget wartet, bis sie endet', (tester) async {
+      final t = await oeffne(tester, start: true);
+      await sitzung.db.insertAsset(
+        AssetsCompanion.insert(
+          id: 'frei',
+          originalFileName: 'frei.jpg',
+          relativePath: 'originals/frei.jpg',
+          checksum: 'pruef-frei',
+          type: 'IMAGE',
+          fileCreatedAt: DateTime(2024, 5, 1),
+          importedAt: DateTime(2026),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(abgeholt, ['offen'], reason: 'beim Start');
+      await starte(tester, t);
+      expect(sitzung.inGastansicht, isTrue);
+
+      await tippAufsWidget(tester);
+      await bisGeladen(tester);
+      expect(abgeholt, ['offen'], reason: 'nativ gemerkt, nicht abgeholt');
+      final gast = tester.widget<Betrachter>(find.byType(Betrachter));
+      expect(gast.gast, isTrue);
+
+      antwort = true;
+      await tester.tap(find.byTooltip(t.gastBeenden));
+      await tester.pumpAndSettle();
+      expect(sitzung.inGastansicht, isFalse);
+      await bisGeladen(tester);
+      expect(abgeholt, ['offen', 'offen']);
+      final b = tester.widget<Betrachter>(find.byType(Betrachter));
+      expect([for (final z in b.zeilen) z.id], ['frei']);
+      expect(b.gast, isFalse);
+      await ende(tester);
+    }, variant: amTelefon);
+
+    testWidgets('keine Hinweise mit einem Weg hinaus', (tester) async {
+      final t = await oeffne(tester, start: true);
+      sitzung.abgleich = Abgleich(
+        sitzung.db,
+        Serververbindung(
+          Uri.parse('https://fotos.example/'),
+          't',
+          client: MockClient((_) async => http.Response('', 503)),
+        ),
+      );
+      void neueFaelle() {
+        sitzung.letzteNeueFaelle = 2;
+        sitzung.neueFaelle.value++;
+      }
+
+      // Davor stand einer da; er bleibt nicht stehen.
+      neueFaelle();
+      await tester.pumpAndSettle();
+      expect(find.text(t.syncAnsehen), findsOneWidget);
+      await starte(tester, t);
+      expect(find.byType(SnackBarAction), findsNothing);
+
+      neueFaelle();
+      sitzung.kammerErinnerung.value = (anzahl: 4, tage: 5);
+      await tester.pumpAndSettle();
+      expect(find.byType(SnackBarAction), findsNothing);
+      expect(find.text(t.kammerWartet(4, 5)), findsNothing);
+      expect(find.byType(Betrachter), findsOneWidget);
+      await ende(tester);
+    }, variant: amTelefon);
   });
 
   test('die App-Sperre der Sitzung prüft, sonst eine eigene', () {

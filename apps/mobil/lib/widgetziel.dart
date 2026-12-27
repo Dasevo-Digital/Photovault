@@ -80,7 +80,8 @@ abstract final class Widgetkanal {
 /// Öffnet [ziel] im Betrachter: ein eigenes Foto aus der Kopie, eines aus
 /// einem geteilten Album vom Server. Was nicht (mehr) zu sehen ist –
 /// gesperrt, im Papierkorb, noch nicht abgeglichen –, öffnet nichts; die
-/// App steht dann einfach offen.
+/// App steht dann einfach offen. Ebenso, wenn inzwischen die Gastansicht
+/// begonnen hat (#696).
 Future<void> oeffneWidgetziel(
   BuildContext context,
   Sitzung sitzung,
@@ -90,7 +91,9 @@ Future<void> oeffneWidgetziel(
   final geteilt = ziel.geteilt;
   if (geteilt == null) {
     final a = await sitzung.db.assetById(ziel.aufnahme);
-    if (a == null || a.isLocked || a.isTrashed) return;
+    if (a == null || a.isLocked || a.isTrashed || sitzung.inGastansicht) {
+      return;
+    }
     await navigator.push(
       betrachterWeg(
         Betrachter(sitzung: sitzung, zeilen: [Rasterzeile.aus(a)], start: 0),
@@ -115,7 +118,7 @@ Future<void> oeffneWidgetziel(
       if (x is Map) GeteilteAufnahme.aus(x.cast<String, Object?>()),
   ];
   final start = aufnahmen.indexWhere((x) => x.id == ziel.aufnahme);
-  if (start < 0) return;
+  if (start < 0 || sitzung.inGastansicht) return;
   final album = GeteiltesAlbum.aus({
     ...kopf.cast<String, Object?>(),
     'anzahl': aufnahmen.length,

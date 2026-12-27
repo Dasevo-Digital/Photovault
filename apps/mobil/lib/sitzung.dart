@@ -895,6 +895,16 @@ class Sitzung extends ChangeNotifier {
   /// Die App-Sperre dieses Geräts (#376); `null` in Tests ohne sie.
   AppSperre? appSperre;
 
+  /// Wie viele Gastansichten gerade offen sind (#696); der Gastrahmen
+  /// zählt sich selbst. Solange eine offen ist, legt die App nichts
+  /// darüber: kein Foto aus dem Widget, keinen Hinweis unten, der zur
+  /// Fotokammer oder zu den Abgleichsfällen führt. Sie liegen alle auf
+  /// demselben Navigator, und darüber wären Leiste, Infoblatt, Teilen und
+  /// Löschen wieder erreichbar.
+  final gastansichten = ValueNotifier<int>(0);
+
+  bool get inGastansicht => gastansichten.value > 0;
+
   /// Welche Fassung der Server ist (`/api/v1/zustand`), für die Kontoseite.
   String? serverfassung;
 

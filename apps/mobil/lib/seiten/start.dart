@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:abgleich_ui/abgleichsuebersicht.dart';
 import 'package:flutter/material.dart';
 import 'package:kern/abgleich/speicher.dart';
@@ -55,16 +57,25 @@ class _StartState extends State<Start> {
     _lebenslauf;
     widget.sitzung.neueFaelle.addListener(_neueFaelle);
     widget.sitzung.kammerErinnerung.addListener(_kammerErinnern);
+    widget.sitzung.gastansichten.addListener(_nachGastansicht);
     // Ein Tipp auf das Widget „Fotos aus …“ (#701).
     Widgetkanal.beiNeuem(_widgetziel);
     _widgetziel();
+  }
+
+  /// Was in der Gastansicht aufs Widget getippt wurde, wartet bis danach
+  /// (#696).
+  void _nachGastansicht() {
+    if (!widget.sitzung.inGastansicht) unawaited(_widgetziel());
   }
 
   var _oeffnetZiel = false;
 
   /// Öffnet das Foto, auf das im Widget getippt wurde.
   Future<void> _widgetziel() async {
-    if (_oeffnetZiel) return;
+    // Über der Gastansicht wäre der volle Betrachter offen (#696); das Ziel
+    // bleibt gemerkt, bis sie endet.
+    if (_oeffnetZiel || widget.sitzung.inGastansicht) return;
     _oeffnetZiel = true;
     try {
       final z = await Widgetkanal.offenes();
@@ -80,16 +91,24 @@ class _StartState extends State<Start> {
   void _kammerErinnern() {
     final e = widget.sitzung.kammerErinnerung.value;
     final d = widget.sitzung.fotokammer;
-    if (!mounted || e == null || d == null) return;
+    // Nicht in der Gastansicht (#696): Der Knopf führte aus ihr heraus.
+    if (!mounted || e == null || d == null || widget.sitzung.inGastansicht) {
+      return;
+    }
     final t = AppTexte.of(context);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(t.kammerWartet(e.anzahl, e.tage)),
         action: SnackBarAction(
           label: t.kammerTitel,
-          onPressed: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(builder: (_) => FotokammerSeite(dienst: d)),
-          ),
+          onPressed: () {
+            if (widget.sitzung.inGastansicht) return;
+            Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => FotokammerSeite(dienst: d),
+              ),
+            );
+          },
         ),
       ),
     );
@@ -98,18 +117,23 @@ class _StartState extends State<Start> {
   /// Sagt, dass der Server eine Änderung nicht angenommen hat (#340).
   void _neueFaelle() {
     final a = widget.sitzung.abgleich;
-    if (!mounted || a == null) return;
+    // Der Punkt an der Bibliothek bleibt; in der Gastansicht kein Hinweis
+    // (#696).
+    if (!mounted || a == null || widget.sitzung.inGastansicht) return;
     final t = AppTexte.of(context);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(t.syncNichtUebernommen(widget.sitzung.letzteNeueFaelle)),
         action: SnackBarAction(
           label: t.syncAnsehen,
-          onPressed: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => Abgleichsuebersicht(abgleich: a),
-            ),
-          ),
+          onPressed: () {
+            if (widget.sitzung.inGastansicht) return;
+            Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => Abgleichsuebersicht(abgleich: a),
+              ),
+            );
+          },
         ),
       ),
     );
@@ -125,6 +149,7 @@ class _StartState extends State<Start> {
   void dispose() {
     widget.sitzung.neueFaelle.removeListener(_neueFaelle);
     widget.sitzung.kammerErinnerung.removeListener(_kammerErinnern);
+    widget.sitzung.gastansichten.removeListener(_nachGastansicht);
     Widgetkanal.beiNeuem(null);
     _lebenslauf.dispose();
     _zeitleisteNachOben.dispose();
