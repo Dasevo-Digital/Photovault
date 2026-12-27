@@ -284,6 +284,9 @@ class _ZeitleisteState extends State<Zeitleiste> {
                               (_, Wartegrund.serverVoll) => Text(
                                 t.sicherungServerVoll,
                               ),
+                              (_, Wartegrund.kontingentVoll) => Text(
+                                t.sicherungKontingentVoll,
+                              ),
                               (_, Wartegrund.server) => Text(
                                 t.sicherungServerWeg,
                               ),

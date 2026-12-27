@@ -198,6 +198,7 @@ class Sicherungsdienst extends ChangeNotifier {
           ? null
           : switch (_stand.letzterLauf?.abbruch) {
               Laufabbruch.serverVoll => Wartegrund.serverVoll,
+              Laufabbruch.kontingentVoll => Wartegrund.kontingentVoll,
               Laufabbruch.serverWeg => Wartegrund.server,
               null => null,
             });
@@ -495,6 +496,7 @@ class Sicherungsdienst extends ChangeNotifier {
       Wartegrund.netz => Sicherungsantwort.wartetNetz,
       Wartegrund.hintergrund => Sicherungsantwort.imHintergrund,
       Wartegrund.serverVoll => Sicherungsantwort.serverVoll,
+      Wartegrund.kontingentVoll => Sicherungsantwort.kontingentVoll,
       Wartegrund.server => Sicherungsantwort.serverWeg,
       null when fehler != null => Sicherungsantwort.fehler,
       // Kein neuer Bericht: Es lief schon einer, der den Tipp mitnimmt.
@@ -604,6 +606,7 @@ class Sicherungsdienst extends ChangeNotifier {
       wartet = switch (bericht.abbruch) {
         _ when netzWeg => e.nurWlan ? Wartegrund.wlan : Wartegrund.netz,
         Laufabbruch.serverVoll => Wartegrund.serverVoll,
+        Laufabbruch.kontingentVoll => Wartegrund.kontingentVoll,
         // Fehlt das Netz des Telefons, liegt es nicht am Server.
         Laufabbruch.serverWeg when !await _netzPasst(netz) =>
           e.nurWlan ? Wartegrund.wlan : Wartegrund.netz,
@@ -636,6 +639,7 @@ class Sicherungsdienst extends ChangeNotifier {
         if (_nochmal &&
             wartet != Wartegrund.hintergrund &&
             wartet != Wartegrund.serverVoll &&
+            wartet != Wartegrund.kontingentVoll &&
             wartet != Wartegrund.server) {
           _nochmal = false;
           unawaited(sichere());
@@ -732,6 +736,9 @@ enum Wartegrund {
   /// Der Server hat keinen Platz mehr (#531).
   serverVoll,
 
+  /// Das Konto hat seine Speichergrenze erreicht (#698).
+  kontingentVoll,
+
   /// Der Server ist nicht zu erreichen oder nicht bereit (#531).
   server,
 }
@@ -758,6 +765,9 @@ enum Sicherungsantwort {
 
   /// Der Server ist voll; der Lauf hörte auf (#531).
   serverVoll,
+
+  /// Das Konto hat seine Grenze erreicht; der Lauf hörte auf (#698).
+  kontingentVoll,
 
   /// Der Server war nicht zu erreichen oder nicht bereit (#531).
   serverWeg,

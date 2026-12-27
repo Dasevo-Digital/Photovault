@@ -139,6 +139,36 @@
     }
   },
   "speicherVoll": "Der Speicher des Servers ist voll. Neue Fotos nimmt er erst wieder an, wenn Platz frei ist.",
+  "kontingentStand": "Dein Konto: {belegt} von {grenze} belegt",
+  "@kontingentStand": {
+    "placeholders": {
+      "belegt": {
+        "type": "String"
+      },
+      "grenze": {
+        "type": "String"
+      }
+    }
+  },
+  "kontingentKnapp": "Dein Konto ist fast voll: {belegt} von {grenze} belegt.",
+  "@kontingentKnapp": {
+    "placeholders": {
+      "belegt": {
+        "type": "String"
+      },
+      "grenze": {
+        "type": "String"
+      }
+    }
+  },
+  "kontingentVoll": "Dein Konto hat seine Speichergrenze erreicht ({grenze}). Neue Fotos nimmt der Server erst wieder an, wenn Platz frei ist.",
+  "@kontingentVoll": {
+    "placeholders": {
+      "grenze": {
+        "type": "String"
+      }
+    }
+  },
   "kontoSendet": "{n, plural, =1{1 Änderung geht zum Server} other{{n} Änderungen gehen zum Server}}",
   "@kontoSendet": {
     "placeholders": {
@@ -271,6 +301,25 @@
       }
     }
   },
+  "kontoBelegt": "{groesse} belegt",
+  "@kontoBelegt": {
+    "placeholders": {
+      "groesse": {
+        "type": "String"
+      }
+    }
+  },
+  "kontoBelegtVon": "{belegt} von {grenze} belegt",
+  "@kontoBelegtVon": {
+    "placeholders": {
+      "belegt": {
+        "type": "String"
+      },
+      "grenze": {
+        "type": "String"
+      }
+    }
+  },
   "kontoMitTotp": "mit TOTP",
   "kontoOhneTotp": "ohne TOTP",
   "kontoGesperrt": "gesperrt nach Fehlversuchen",
@@ -348,6 +397,7 @@
   "sicherungWartetNetz": "Wartet auf eine Verbindung",
   "sicherungImHintergrund": "Die Sicherung läuft gerade im Hintergrund.",
   "sicherungServerVoll": "Der Server ist voll – die Sicherung macht weiter, sobald dort wieder Platz ist.",
+  "sicherungKontingentVoll": "Dein Konto hat seine Speichergrenze auf dem Server erreicht – die Sicherung macht weiter, sobald Platz frei ist. Den Papierkorb leeren oder den Verwalter fragen.",
   "sicherungServerWeg": "Der Server ist gerade nicht zu erreichen – die Sicherung versucht es später wieder.",
   "sicherungNochNicht": "Noch nicht gesichert",
   "sicherungStand": "{sicher} von {gesamt} gesichert",

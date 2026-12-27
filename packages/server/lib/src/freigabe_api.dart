@@ -20,6 +20,7 @@ import 'albumsicht.dart';
 import 'absender.dart';
 import 'anmeldung_api.dart';
 import 'bibliothek.dart';
+import 'belegung.dart';
 import 'bibliotheken.dart';
 import 'dateiantwort.dart';
 import 'freigaben.dart';
@@ -72,6 +73,7 @@ class Freigabeapi {
     this.beitraege,
     Gastpruefung? pruefung,
     this.speicher,
+    this.belegungen,
     this.ohneOrtAusliefern,
     this.hoechstensBeitrag = 2 * 1024 * 1024 * 1024,
     this.hoechstensOffeneBytes = Gastbeitraege.hoechstensOffeneBytes,
@@ -102,6 +104,10 @@ class Freigabeapi {
 
   /// Bei vollem Speicher nehmen auch Freigaben nichts mehr an.
   final Speicherwaechter? speicher;
+
+  /// Was Gäste schicken, zählt beim Besitzer der Freigabe – auch gegen
+  /// seine Grenze (#698).
+  final Belegungen? belegungen;
 
   /// Die Auslieferung ohne Ort (`dateiAus` in api.dart) – für das Original
   /// eines Fotos in einer Privatzone (#542). Fehlt sie, gibt es ein
@@ -742,6 +748,11 @@ class Freigabeapi {
     if (laenge <= 0 || laenge > hoechstensBeitrag) {
       return _json({'fehler': 'Datei zu gross'}, status: 413);
     }
+    // Vor dem Zählen unten: Dazwischen darf nichts warten, sonst kämen
+    // gleichzeitige Uploads an den Grenzen vorbei.
+    if (belegungen case final b? when !await b.passt(f.konto, laenge)) {
+      return _json({'fehler': 'Der Speicher ist voll.'}, status: 507);
+    }
     final adresse = absender.von(r);
     // Erst, was nur warten heisst (503, die Seite versucht es wieder) …
     if ((_laufendJeAbsender[adresse] ?? 0) >= gleichzeitigJeAbsender ||
@@ -791,6 +802,7 @@ class Freigabeapi {
         return _json({'fehler': 'unvollständig'}, status: 400);
       }
       angekommen = true;
+      belegungen?.wachse(f.konto, laenge);
     } on TimeoutException {
       await _raeumeWeg(b, eintrag.id);
       return _json(

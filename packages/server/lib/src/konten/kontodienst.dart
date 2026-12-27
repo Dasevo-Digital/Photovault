@@ -32,6 +32,7 @@ class Konto {
     required this.hatTotp,
     required this.angelegt,
     this.gesperrtBis,
+    this.kontingent,
   });
 
   final String id;
@@ -44,6 +45,11 @@ class Konto {
   /// Nach zu vielen Fehlversuchen gesperrt bis dann.
   final DateTime? gesperrtBis;
 
+  /// Wie viel die Bibliothek des Kontos höchstens belegen darf, in Bytes
+  /// (#698); `null` ohne Grenze. Der Papierkorb zählt mit, Beiträge
+  /// anderer zu seinen Alben auch.
+  final int? kontingent;
+
   static Konto _aus(Row z) => Konto(
     id: z['id'] as String,
     name: z['name'] as String,
@@ -54,6 +60,7 @@ class Konto {
     gesperrtBis: z['gesperrt_bis'] == null
         ? null
         : DateTime.fromMillisecondsSinceEpoch(z['gesperrt_bis'] as int),
+    kontingent: z['kontingent'] as int?,
   );
 }
 
@@ -525,6 +532,17 @@ class Kontodienst {
   void entferne(String kontoId) {
     _vorgaenge.removeWhere((_, v) => v.konto == kontoId);
     _db.execute('DELETE FROM konten WHERE id = ?', [kontoId]);
+  }
+
+  /// Setzt die Grenze von [kontoId] in Bytes (#698); `null` hebt sie auf.
+  void setzeKontingent(String kontoId, int? bytes) {
+    if (bytes != null && bytes <= 0) {
+      throw ArgumentError('Die Grenze muss grösser als null sein.');
+    }
+    _db.execute('UPDATE konten SET kontingent = ? WHERE id = ?', [
+      bytes,
+      kontoId,
+    ]);
   }
 
   /// Hebt jede Sperre von [kontoId] auf, in jedem Netz.

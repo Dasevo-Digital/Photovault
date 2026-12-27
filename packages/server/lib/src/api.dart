@@ -54,6 +54,7 @@ import 'papierkorb.dart';
 import 'absender.dart';
 import 'anmeldung_api.dart';
 import 'apischluessel_api.dart';
+import 'belegung.dart';
 import 'beschreibung_api.dart';
 import 'bibliothek.dart';
 import 'bibliotheken.dart';
@@ -149,6 +150,7 @@ Handler baueApi({
   // Freigabedienst; das Aufräumen der Fassungen braucht es (#497).
   bibliotheken.lebendeZeichen ??= konten.freigaben.zeichenVon;
   bibliotheken.speicher ??= speicher;
+  final belegungen = belegungenVon(bibliotheken, konten);
   final freigabe = Freigabeapi(
     dienst: konten.freigaben,
     bibliotheken: bibliotheken,
@@ -159,6 +161,7 @@ Handler baueApi({
     beitraege: konten.beitraege,
     pruefung: gastpruefung,
     speicher: speicher,
+    belegungen: belegungen,
     ohneOrtAusliefern: api.dateiAus,
   );
   final teilung = Teilungsapi(
@@ -166,6 +169,7 @@ Handler baueApi({
     bibliotheken: bibliotheken,
     datei: api.dateiAus,
     speicher: speicher,
+    belegungen: belegungen,
   );
   final nachlass = Nachlassapi(konten);
   // Videos auf den Fernseher (#542), siehe [Fernsehadressen].
@@ -201,6 +205,20 @@ Handler baueApi({
   /// Bei vollem Speicher keine neuen Daten (siehe [Speicherwaechter]).
   Handler wennPlatz(Handler h) =>
       (r) => speicher?.voll ?? false ? _speicherVoll() : h(r);
+
+  /// Über der Grenze des Kontos keine neuen Uploads (#698). Die Länge
+  /// steht im Kopf [laenge]; was angenommen ist (201), zählt gleich mit –
+  /// auch gleichzeitige Uploads sehen es so.
+  Handler wennKontingent(Handler h, String laenge) => (r) async {
+    final konto = kontoVon(r).id;
+    final bytes = int.tryParse(r.headers[laenge] ?? '') ?? 0;
+    if (!await belegungen.passt(konto, bytes)) {
+      return _json(kontingentVoll(), status: 507);
+    }
+    final antwort = await h(r);
+    if (antwort.statusCode == 201) belegungen.wachse(konto, bytes);
+    return antwort;
+  };
 
   final r = Router()
     // Wer die Adresse im Browser öffnet, sah bisher nur „nicht angemeldet“
@@ -250,6 +268,7 @@ Handler baueApi({
     ..post('/api/v1/konten/<id>/entsperren', kontenapi.entsperren)
     ..delete('/api/v1/konten/<id>', kontenapi.entfernen)
     ..delete('/api/v1/konten/<id>/umzug', kontenapi.umzugVerwerfen)
+    ..post('/api/v1/konten/<id>/kontingent', kontenapi.kontingent)
     ..post('/api/v1/anmelden', anmeldung.anmelden)
     ..get(
       '/app',
@@ -343,6 +362,7 @@ Handler baueApi({
     ..post('/api/v1/anmelden/oidc/einloesen', anmeldung.oidcEinloesen)
     ..post('/api/v1/abmelden', anmeldung.abmelden)
     ..get('/api/v1/konto', anmeldung.konto)
+    ..get('/api/v1/konto/belegung', kontenapi.eigeneBelegung)
     ..post('/api/v1/konto/passwort', anmeldung.passwort)
     ..post('/api/v1/konto/loeschen', kontenapi.selbstLoeschen)
     ..post('/api/v1/konto/wiederherstellungscodes', anmeldung.codes)
@@ -563,10 +583,16 @@ Handler baueApi({
       '/api/v1/umzug/hochladen/<id>',
       (Request r, String id) => umzug.hochladen(r).verwerfen(r, id),
     )
-    ..get(
-      '/api/v1/speicher',
-      (Request _) => _json(speicher?.alsJson() ?? const {'stufe': 'unbekannt'}),
-    )
+    ..get('/api/v1/speicher', (Request r) async {
+      final konto = kontoVon(r).id;
+      return _json({
+        ...speicher?.alsJson() ?? const {'stufe': 'unbekannt'},
+        // Mit Grenze auch der Stand des Kontos (#698): Die Handy-Sicherung
+        // hält davor an und sagt, warum.
+        if (belegungen.grenzeVon(konto) != null)
+          'konto': (await belegungen.stand(konto)).alsJson(),
+      });
+    })
     ..get(
       '/api/v1/sicherung',
       (Request r) => _nurVerwalter(r, () async {
@@ -756,7 +782,10 @@ Handler baueApi({
     ..put(
       '/api/v1/sofort',
       wennPlatz(
-        (Request r) async => (await bereich(r)).hochladen.inEinemStueck(r),
+        wennKontingent(
+          (Request r) async => (await bereich(r)).hochladen.inEinemStueck(r),
+          'content-length',
+        ),
       ),
     )
     ..add(
@@ -766,7 +795,12 @@ Handler baueApi({
     )
     ..post(
       '/api/v1/hochladen',
-      wennPlatz((Request r) async => (await bereich(r)).hochladen.anlegen(r)),
+      wennPlatz(
+        wennKontingent(
+          (Request r) async => (await bereich(r)).hochladen.anlegen(r),
+          'upload-length',
+        ),
+      ),
     )
     ..head(
       '/api/v1/hochladen/<id>',
@@ -986,6 +1020,8 @@ class _Api {
           'kommentare': 1,
           // 2: einen begonnenen Umzug verwerfen (#702).
           'umzug': 2,
+          // Belegung je Konto und eine Grenze (#698).
+          'kontingent': 1,
           'beschriftungen': 1,
           // Alben, die sich selbst füllen (#298).
           'albumregeln': 1,
@@ -2505,6 +2541,8 @@ class _Api {
       teilungen: teilungen,
       ids: alle ? null : (ids! as List).cast<String>(),
     );
+    // Der Platz ist gleich wieder frei, auch unter einer Grenze (#698).
+    if (weg.isNotEmpty) bibliotheken.belegungen?.vergiss(konto);
     return _json({
       'geloescht': weg.length,
       'stand': await bereich.bibliothek.protokoll.stand(),

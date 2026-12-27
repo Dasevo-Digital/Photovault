@@ -316,6 +316,7 @@ class Sicherungsseite extends StatelessWidget {
       Wartegrund.netz => t.sicherungWartetNetz,
       Wartegrund.hintergrund => t.sicherungImHintergrund,
       Wartegrund.serverVoll => t.sicherungServerVoll,
+      Wartegrund.kontingentVoll => t.sicherungKontingentVoll,
       Wartegrund.server => t.sicherungServerWeg,
       null => null,
     };
@@ -678,6 +679,8 @@ Future<void> jetztSichern(
       sag(t.sicherungImHintergrund);
     case Sicherungsantwort.serverVoll:
       sag(t.sicherungServerVoll);
+    case Sicherungsantwort.kontingentVoll:
+      sag(t.sicherungKontingentVoll);
     case Sicherungsantwort.serverWeg:
       sag(t.sicherungServerWeg);
     case Sicherungsantwort.laeuft:

@@ -11,6 +11,7 @@ import 'package:kern/services/reverse_geocoder.dart';
 import 'package:path/path.dart' as p;
 
 import 'auswertungsdienst.dart';
+import 'belegung.dart';
 import 'bibliothek.dart';
 import 'fassungen_aufraeumen.dart';
 import 'rechnen.dart';
@@ -116,6 +117,10 @@ class Bibliotheken {
   /// Sagt den Uploads der Konten Platz zu (#534); `baueApi` setzt ihn,
   /// wenn er fehlt. Gilt für Bereiche, die danach geöffnet werden.
   Speicherwaechter? speicher;
+
+  /// Was jedes Konto belegt, und seine Grenze (#698) – `belegungenVon`
+  /// legt sie beim ersten Gebrauch an.
+  Belegungen? belegungen;
 
   final _offen = <String, Future<Kontobereich>>{};
 
@@ -267,6 +272,10 @@ class Bibliotheken {
       protokoll('Eingang eines Umzugs nicht aufgeräumt: $e');
     }
   }
+
+  /// Der Ordner der Bibliothek von [kontoId] (`bibliotheken/<Konto>`).
+  Directory kontoordner(String kontoId) =>
+      Directory(p.join(wurzel.path, _pruefe(kontoId)));
 
   /// Der Zwischenordner eines Umzugs (`bibliotheken/<Konto>.umzug`, siehe
   /// `Umzugsdienst`): Dateien und Datenbank, bis `abschliessen` ihn gegen
@@ -472,6 +481,7 @@ class Bibliotheken {
       await eingangKonto.delete(recursive: true);
     }
     await verwirfUmzug(kontoId, grund: 'das Konto wurde entfernt');
+    belegungen?.vergiss(kontoId);
     final ordner = Directory(p.join(wurzel.path, kontoId));
     if (!await ordner.exists()) return null;
     final stempel = DateTime.now()

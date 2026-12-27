@@ -104,6 +104,36 @@
     }
   },
   "speicherVoll": "The server storage is full. It accepts new photos again once space is freed.",
+  "kontingentStand": "Your account: {belegt} of {grenze} used",
+  "@kontingentStand": {
+    "placeholders": {
+      "belegt": {
+        "type": "String"
+      },
+      "grenze": {
+        "type": "String"
+      }
+    }
+  },
+  "kontingentKnapp": "Your account is almost full: {belegt} of {grenze} used.",
+  "@kontingentKnapp": {
+    "placeholders": {
+      "belegt": {
+        "type": "String"
+      },
+      "grenze": {
+        "type": "String"
+      }
+    }
+  },
+  "kontingentVoll": "Your account has reached its storage limit ({grenze}). The server accepts new photos again once space is freed.",
+  "@kontingentVoll": {
+    "placeholders": {
+      "grenze": {
+        "type": "String"
+      }
+    }
+  },
   "kontoSendet": "{n, plural, =1{1 change going to the server} other{{n} changes going to the server}}",
   "kontoAbmelden": "Sign out",
   "kontoAbmeldenHinweis": "Deletes the copy on this device; everything stays on the server.",
@@ -222,6 +252,25 @@
       }
     }
   },
+  "kontoBelegt": "{groesse} used",
+  "@kontoBelegt": {
+    "placeholders": {
+      "groesse": {
+        "type": "String"
+      }
+    }
+  },
+  "kontoBelegtVon": "{belegt} of {grenze} used",
+  "@kontoBelegtVon": {
+    "placeholders": {
+      "belegt": {
+        "type": "String"
+      },
+      "grenze": {
+        "type": "String"
+      }
+    }
+  },
   "kontoMitTotp": "with TOTP",
   "kontoOhneTotp": "without TOTP",
   "kontoGesperrt": "locked after failed attempts",
@@ -292,6 +341,7 @@
   "sicherungWartetNetz": "Waiting for a connection",
   "sicherungImHintergrund": "The backup is running in the background.",
   "sicherungServerVoll": "The server is full – the backup will continue once there is space again.",
+  "sicherungKontingentVoll": "Your account has reached its storage limit on the server – the backup will continue once there is space. Empty the trash or ask the administrator.",
   "sicherungServerWeg": "The server can't be reached right now – the backup will try again later.",
   "sicherungNochNicht": "Not backed up yet",
   "sicherungStand": "{sicher} of {gesamt} backed up",

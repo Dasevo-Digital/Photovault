@@ -100,6 +100,23 @@ class ServerGruppe extends StatelessWidget {
                   : null,
             ),
           ),
+        // Die Grenze des eigenen Kontos (#698).
+        if (library.serverspeicher?.konto
+            case Kontobelegung(:final grenze?) && final k)
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.xs),
+            child: Text(
+              k.voll
+                  ? t.serverKontingentVoll(groessentext(grenze))
+                  : t.serverKontingentStand(
+                      groessentext(k.belegt),
+                      groessentext(grenze),
+                    ),
+              style: k.knapp || k.voll
+                  ? TextStyle(color: Theme.of(context).colorScheme.error)
+                  : null,
+            ),
+          ),
         if (z != null && z.faelle > 0) ...[
           const SizedBox(height: AppSpacing.sm),
           Text(

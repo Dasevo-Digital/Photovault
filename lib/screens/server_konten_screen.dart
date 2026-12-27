@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:kern/abgleich/anmeldung.dart';
 import 'package:kern/abgleich/konten.dart';
 import 'package:kern/abgleich/verbindung.dart';
+import 'package:kern/services/groessentext.dart';
 
 import '../l10n/app_localizations.dart';
 import '../services/meldungsdienst.dart';
@@ -90,6 +91,15 @@ class _ServerKontenScreenState extends State<ServerKontenScreen> {
         t.serverKontoGeraete(k.geraete),
         k.totp ? t.serverKontoMitTotp : t.serverKontoOhneTotp,
         if (k.gesperrt) t.serverKontoGesperrt,
+        // Was die Bibliothek belegt (#698).
+        if (k.belegung case final b?)
+          switch (b.grenze) {
+            final g? => t.serverKontoBelegtVon(
+              groessentext(b.belegt),
+              groessentext(g),
+            ),
+            null => t.serverKontoBelegt(groessentext(b.belegt)),
+          },
       ].join(' · '),
     ),
     trailing: k.du

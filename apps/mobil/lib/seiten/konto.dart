@@ -109,6 +109,25 @@ class Konto extends StatelessWidget {
                             ),
                     ),
                   ),
+                // Die Grenze des eigenen Kontos (#698).
+                if (sitzung.serverspeicher?.konto case final k?
+                    when k.grenze != null)
+                  ListTile(
+                    leading: Icon(
+                      Icons.pie_chart_outline,
+                      color: k.knapp || k.voll
+                          ? Theme.of(context).colorScheme.error
+                          : null,
+                    ),
+                    title: Text(
+                      k.voll
+                          ? t.kontingentVoll(groessentext(k.grenze!))
+                          : t.kontingentStand(
+                              groessentext(k.belegt),
+                              groessentext(k.grenze!),
+                            ),
+                    ),
+                  ),
               ],
               if (sitzung.serversicherung case final sv? when sv.stufe != 'aus')
                 ListTile(

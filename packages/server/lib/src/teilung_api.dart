@@ -18,6 +18,7 @@ import 'albumregeln.dart';
 import 'albumteilungen.dart';
 import 'anmeldung_api.dart';
 import 'bibliothek.dart';
+import 'belegung.dart';
 import 'bibliotheken.dart';
 import 'gastbeitraege.dart';
 import 'konten/kontodienst.dart';
@@ -106,6 +107,7 @@ class Teilungsapi {
     required this.bibliotheken,
     required this.datei,
     this.speicher,
+    this.belegungen,
     this.hoechstensBeitrag = 2 * 1024 * 1024 * 1024,
     this.leerlauf = uploadLeerlauf,
   });
@@ -114,6 +116,10 @@ class Teilungsapi {
   final Bibliotheken bibliotheken;
   final Aufnahmedatei datei;
   final Speicherwaechter? speicher;
+
+  /// Ein Beitrag zählt beim Besitzer des Albums – auch gegen seine Grenze
+  /// (#698).
+  final Belegungen? belegungen;
   final int hoechstensBeitrag;
 
   /// Wie lange ein Beitrag ohne neues Stück stehen darf ([schreibeUpload]).
@@ -658,6 +664,10 @@ class Teilungsapi {
     if (laenge <= 0 || laenge > hoechstensBeitrag) {
       return _json({'fehler': 'Datei zu gross'}, status: 413);
     }
+    final besitzer = g.teilung.besitzer;
+    if (belegungen case final b? when !await b.passt(besitzer, laenge)) {
+      return _json(kontingentVoll(fremd: true), status: 507);
+    }
     // Ob diese Datei mit allem, was gerade ankommt, noch passt – nicht nur
     // nach dem Stand der letzten Messung. Zugesagt wird mit dem Gelesenen
     // (Speicherwaechter.sageZu, #483).
@@ -715,6 +725,7 @@ class Teilungsapi {
       var aufnahme = ergebnis.assetId;
       if (ergebnis.outcome == ImportOutcome.imported && aufnahme != null) {
         importiert = true;
+        belegungen?.wachse(besitzer, laenge);
         final ich = kontoVon(r);
         _dienst.vermerkeBeitrag(
           besitzer: g.teilung.besitzer,

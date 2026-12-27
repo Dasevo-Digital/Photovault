@@ -5,6 +5,7 @@ import 'package:shelf/shelf.dart';
 
 import 'absender.dart';
 import 'anmeldung_api.dart';
+import 'belegung.dart';
 import 'bibliotheken.dart';
 import 'konten/kontodienst.dart';
 
@@ -34,10 +35,13 @@ class Kontenapi {
       ? null
       : _json({'fehler': 'Nur für Verwalter.'}, status: 403);
 
+  Belegungen get _belegungen => belegungenVon(bibliotheken, konten);
+
   Map<String, Object?> _alsJson(
     Konto k,
     Request anfrage, {
     Umzugsrest? umzug,
+    Kontostand? belegung,
   }) => {
     'id': k.id,
     'name': k.name,
@@ -48,6 +52,10 @@ class Kontenapi {
     'geraete': konten.geraete(k.id).length,
     'angelegt': k.angelegt.toUtc().toIso8601String(),
     'du': k.id == kontoVon(anfrage).id,
+    // Bytes; fehlt ohne Grenze (#698).
+    'kontingent': ?k.kontingent,
+    // Was die Bibliothek belegt, nach Art (#698) – siehe [Kontostand].
+    if (belegung != null) 'belegung': belegung.alsJson(),
     // Ein Umzug, der auf dem Server liegt (#702) – verwerfen mit
     // `DELETE /api/v1/konten/<id>/umzug`.
     if (umzug != null)
@@ -63,13 +71,66 @@ class Kontenapi {
     final umzuege = {
       for (final u in await bibliotheken.umzugsreste()) u.kontoId: u,
     };
+    final alle = konten.alle();
+    final belegungen = <String, Kontostand>{};
+    for (final k in alle) {
+      try {
+        belegungen[k.id] = await _belegungen.stand(k.id);
+      } catch (e) {
+        // Ohne Zahl, aber die Liste kommt.
+        protokoll('Belegung von „${k.name}“ nicht gemessen: $e');
+      }
+    }
     return _json({
       'konten': [
-        for (final k in konten.alle())
-          _alsJson(k, anfrage, umzug: umzuege[k.id]),
+        for (final k in alle)
+          _alsJson(
+            k,
+            anfrage,
+            umzug: umzuege[k.id],
+            belegung: belegungen[k.id],
+          ),
       ],
     });
   }
+
+  /// `{bytes}` – die Grenze eines Kontos (#698), auch des eigenen; `null`
+  /// oder 0 hebt sie auf. → 200 mit dem Konto samt [Kontostand].
+  Future<Response> kontingent(Request anfrage, String id) async {
+    if (_nurVerwalter(anfrage) case final nein?) return nein;
+    final k = konten.konto(id);
+    if (k == null) {
+      return _json({'fehler': 'Kein solches Konto.'}, status: 404);
+    }
+    final koerper = await _koerper(anfrage);
+    final bytes = koerper?['bytes'];
+    if (koerper == null ||
+        !koerper.containsKey('bytes') ||
+        (bytes != null && (bytes is! int || bytes < 0))) {
+      return _json({'fehler': 'bytes fehlt oder ist keine Zahl'}, status: 400);
+    }
+    final grenze = bytes == 0 ? null : bytes as int?;
+    konten.setzeKontingent(k.id, grenze);
+    protokoll(
+      grenze == null
+          ? 'Grenze von „${k.name}“ aufgehoben von „${kontoVon(anfrage).name}“'
+          : 'Grenze von „${k.name}“ auf '
+                '${(grenze / 1073741824).toStringAsFixed(1)} GB gesetzt von '
+                '„${kontoVon(anfrage).name}“',
+    );
+    return _json(
+      _alsJson(
+        konten.konto(k.id)!,
+        anfrage,
+        belegung: await _belegungen.stand(k.id),
+      ),
+    );
+  }
+
+  /// `GET /api/v1/konto/belegung` – was die eigene Bibliothek belegt, für
+  /// jedes Konto (#698); siehe [Kontostand.alsJson].
+  Future<Response> eigeneBelegung(Request anfrage) async =>
+      _json((await _belegungen.stand(kontoVon(anfrage).id)).alsJson());
 
   /// Verwirft den Umzug eines Kontos, der auf dem Server liegt (#702) –
   /// auch den eigenen. Die Bibliothek des Kontos bleibt, wie sie ist.

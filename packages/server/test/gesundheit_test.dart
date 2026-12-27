@@ -421,6 +421,21 @@ void main() {
       },
     );
 
+    test('ein Konto nahe seiner Grenze: Warnung mit Konto (#698)', () async {
+      File('${bibliotheken.wurzel.path}/${erika.id}/library/originals/a.jpg')
+        ..createSync(recursive: true)
+        ..writeAsBytesSync(List.filled(950, 1));
+      konten.setzeKontingent(erika.id, 1000);
+      final meldungen = Gesundheitsmeldungen(
+        Gesundheit(konten: konten, bibliotheken: bibliotheken),
+        Melder(Meldeziel(adresse('/haken'))),
+      );
+      await meldungen.pruefe();
+      final m = jsonDecode(eingang.single.text) as Map;
+      expect(m['ereignis'], 'kontingente.warnung');
+      expect(m['text'], allOf(contains('„erika“'), contains('Grenze')));
+    });
+
     test('eine Anfrage auf einen Nachlass ruft den Melder', () async {
       final angefragt = <String>[];
       konten.nachlass.beiAnfrage = (e, besitzer, kontakt) =>

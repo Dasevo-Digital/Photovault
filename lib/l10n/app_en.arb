@@ -5222,6 +5222,25 @@
     }
   },
   "serverSpeicherVoll": "The server storage is full. It accepts new photos again once space is freed.",
+  "serverKontingentStand": "Your account: {belegt} of {grenze} used",
+  "@serverKontingentStand": {
+    "placeholders": {
+      "belegt": {
+        "type": "String"
+      },
+      "grenze": {
+        "type": "String"
+      }
+    }
+  },
+  "serverKontingentVoll": "Your account has reached its storage limit ({grenze}). The server accepts new photos again once space is freed.",
+  "@serverKontingentVoll": {
+    "placeholders": {
+      "grenze": {
+        "type": "String"
+      }
+    }
+  },
   "serverErstesTitel": "Create the first account",
   "serverErstesText": "This server has no account yet. The first one will be created with the name “{name}” and the password you just entered. It becomes the administrator and can add more accounts later.",
   "@serverErstesText": {
@@ -5264,6 +5283,25 @@
     "placeholders": {
       "n": {
         "type": "int"
+      }
+    }
+  },
+  "serverKontoBelegt": "{groesse} used",
+  "@serverKontoBelegt": {
+    "placeholders": {
+      "groesse": {
+        "type": "String"
+      }
+    }
+  },
+  "serverKontoBelegtVon": "{belegt} of {grenze} used",
+  "@serverKontoBelegtVon": {
+    "placeholders": {
+      "belegt": {
+        "type": "String"
+      },
+      "grenze": {
+        "type": "String"
       }
     }
   },

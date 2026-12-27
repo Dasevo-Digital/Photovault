@@ -577,6 +577,24 @@ abstract class AppTexte {
   /// **'Der Speicher des Servers ist voll. Neue Fotos nimmt er erst wieder an, wenn Platz frei ist.'**
   String get speicherVoll;
 
+  /// No description provided for @kontingentStand.
+  ///
+  /// In de, this message translates to:
+  /// **'Dein Konto: {belegt} von {grenze} belegt'**
+  String kontingentStand(String belegt, String grenze);
+
+  /// No description provided for @kontingentKnapp.
+  ///
+  /// In de, this message translates to:
+  /// **'Dein Konto ist fast voll: {belegt} von {grenze} belegt.'**
+  String kontingentKnapp(String belegt, String grenze);
+
+  /// No description provided for @kontingentVoll.
+  ///
+  /// In de, this message translates to:
+  /// **'Dein Konto hat seine Speichergrenze erreicht ({grenze}). Neue Fotos nimmt der Server erst wieder an, wenn Platz frei ist.'**
+  String kontingentVoll(String grenze);
+
   /// No description provided for @kontoSendet.
   ///
   /// In de, this message translates to:
@@ -913,6 +931,18 @@ abstract class AppTexte {
   /// **'{n, plural, =0{kein Gerät} =1{1 Gerät} other{{n} Geräte}}'**
   String kontoGeraete(int n);
 
+  /// No description provided for @kontoBelegt.
+  ///
+  /// In de, this message translates to:
+  /// **'{groesse} belegt'**
+  String kontoBelegt(String groesse);
+
+  /// No description provided for @kontoBelegtVon.
+  ///
+  /// In de, this message translates to:
+  /// **'{belegt} von {grenze} belegt'**
+  String kontoBelegtVon(String belegt, String grenze);
+
   /// No description provided for @kontoMitTotp.
   ///
   /// In de, this message translates to:
@@ -1164,6 +1194,12 @@ abstract class AppTexte {
   /// In de, this message translates to:
   /// **'Der Server ist voll – die Sicherung macht weiter, sobald dort wieder Platz ist.'**
   String get sicherungServerVoll;
+
+  /// No description provided for @sicherungKontingentVoll.
+  ///
+  /// In de, this message translates to:
+  /// **'Dein Konto hat seine Speichergrenze auf dem Server erreicht – die Sicherung macht weiter, sobald Platz frei ist. Den Papierkorb leeren oder den Verwalter fragen.'**
+  String get sicherungKontingentVoll;
 
   /// No description provided for @sicherungServerWeg.
   ///

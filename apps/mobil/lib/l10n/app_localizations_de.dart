@@ -319,6 +319,21 @@ class AppTexteDe extends AppTexte {
       'Der Speicher des Servers ist voll. Neue Fotos nimmt er erst wieder an, wenn Platz frei ist.';
 
   @override
+  String kontingentStand(String belegt, String grenze) {
+    return 'Dein Konto: $belegt von $grenze belegt';
+  }
+
+  @override
+  String kontingentKnapp(String belegt, String grenze) {
+    return 'Dein Konto ist fast voll: $belegt von $grenze belegt.';
+  }
+
+  @override
+  String kontingentVoll(String grenze) {
+    return 'Dein Konto hat seine Speichergrenze erreicht ($grenze). Neue Fotos nimmt der Server erst wieder an, wenn Platz frei ist.';
+  }
+
+  @override
   String kontoSendet(int n) {
     String _temp0 = intl.Intl.pluralLogic(
       n,
@@ -534,6 +549,16 @@ class AppTexteDe extends AppTexte {
   }
 
   @override
+  String kontoBelegt(String groesse) {
+    return '$groesse belegt';
+  }
+
+  @override
+  String kontoBelegtVon(String belegt, String grenze) {
+    return '$belegt von $grenze belegt';
+  }
+
+  @override
   String get kontoMitTotp => 'mit TOTP';
 
   @override
@@ -691,6 +716,10 @@ class AppTexteDe extends AppTexte {
   @override
   String get sicherungServerVoll =>
       'Der Server ist voll – die Sicherung macht weiter, sobald dort wieder Platz ist.';
+
+  @override
+  String get sicherungKontingentVoll =>
+      'Dein Konto hat seine Speichergrenze auf dem Server erreicht – die Sicherung macht weiter, sobald Platz frei ist. Den Papierkorb leeren oder den Verwalter fragen.';
 
   @override
   String get sicherungServerWeg =>

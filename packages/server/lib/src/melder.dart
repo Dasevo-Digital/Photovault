@@ -174,6 +174,7 @@ class Gesundheitsmeldungen {
     'aussensicherung',
     'bibliotheken',
     'umzuege',
+    'kontingente',
   ];
 
   final _gemeldet = <String, Gesundheitsstufe>{};
@@ -239,11 +240,17 @@ class Gesundheitsmeldungen {
     'aussensicherung': 'Sicherung ausser Haus',
     'bibliotheken': 'Bibliotheken',
     'umzuege': 'Umzüge',
+    'kontingente': 'Speichergrenzen',
   };
 
   static String _gb(Object? bytes) => bytes is int
       ? '${(bytes / 1000 / 1000 / 1000).toStringAsFixed(1)} GB'
       : '?';
+
+  /// Wie die Weboberfläche Grenzen zeigt und setzt (#698): 1 GB sind
+  /// 1024³ Bytes.
+  static String _gib(Object? bytes) =>
+      bytes is int ? '${(bytes / 1073741824).toStringAsFixed(1)} GB' : '?';
 
   static String _text(String name, Map<String, Object?> b) {
     final stufe = '${b['stufe']}';
@@ -290,6 +297,16 @@ class Gesundheitsmeldungen {
               'Ein abgebrochener Umzug von „${r['konto']}“ belegt '
                   '${_gb(r['bytes'])}${r['zuletzt'] == null ? '' : ', zuletzt geändert ${'${r['zuletzt']}'.substring(0, 10)}'}. '
                   'Verwerfen: Weboberfläche → Verwaltung.',
+        ].join('\n');
+      case 'kontingente':
+        final knapp = (b['knapp'] as List?) ?? const [];
+        return [
+          for (final k in knapp.whereType<Map>())
+            '„${k['konto']}“ belegt ${_gib(k['belegt'])} von '
+                '${_gib(k['grenze'])}'
+                '${k['anteil'] is num ? ' (${((k['anteil'] as num) * 100).round()} %)' : ''}'
+                '${k['voll'] == true ? ' – neue Uploads werden abgelehnt' : ''}. '
+                'Grenze ändern: Weboberfläche → Verwaltung.',
         ].join('\n');
     }
     return stufe;

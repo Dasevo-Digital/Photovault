@@ -3,7 +3,8 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 
 /// Wie viel in einem Ordner liegt und wann sich darin zuletzt etwas
-/// änderte – für liegengebliebene Umzüge (#702).
+/// änderte – für liegengebliebene Umzüge (#702) und die Belegung je Konto
+/// (#698).
 class Ordnermass {
   const Ordnermass({this.bytes = 0, this.dateien = 0, this.zuletzt});
 

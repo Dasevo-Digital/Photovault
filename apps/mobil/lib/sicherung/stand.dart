@@ -655,4 +655,8 @@ enum Laufabbruch {
   /// Der Server antwortet nicht oder ist nicht bereit (keine Verbindung,
   /// 429, 502–504) – auch nach den Wiederholungen.
   serverWeg,
+
+  /// Das Konto hat seine Speichergrenze erreicht (507 mit
+  /// `pv_kontingent_voll`, #698) – der Server hätte noch Platz.
+  kontingentVoll,
 }

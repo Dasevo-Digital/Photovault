@@ -44,7 +44,7 @@ class Serverdatenbank {
     db.execute('ROLLBACK');
   }
 
-  static const schema = 17;
+  static const schema = 18;
 
   void _bereite() {
     db.execute('PRAGMA journal_mode = WAL');
@@ -487,6 +487,26 @@ class Serverdatenbank {
           db.execute('ALTER TABLE albumteilungen ADD COLUMN frei_ab INTEGER');
         }
         db.execute('PRAGMA user_version = 17');
+        db.execute('COMMIT');
+      } on Object {
+        db.execute('ROLLBACK');
+        rethrow;
+      }
+    }
+    if (stand < 18) {
+      // Eine Grenze je Konto (#698), in Bytes. NULL heisst keine – so
+      // bleibt jedes bestehende Konto, wie es war. Nur, was fehlt – wie
+      // Schritt 12.
+      final spalten = db
+          .select('PRAGMA table_info(konten)')
+          .map((r) => r['name'])
+          .toSet();
+      db.execute('BEGIN');
+      try {
+        if (!spalten.contains('kontingent')) {
+          db.execute('ALTER TABLE konten ADD COLUMN kontingent INTEGER');
+        }
+        db.execute('PRAGMA user_version = 18');
         db.execute('COMMIT');
       } on Object {
         db.execute('ROLLBACK');

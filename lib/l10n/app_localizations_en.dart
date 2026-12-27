@@ -10973,6 +10973,16 @@ class AppTexteEn extends AppTexte {
       'The server storage is full. It accepts new photos again once space is freed.';
 
   @override
+  String serverKontingentStand(String belegt, String grenze) {
+    return 'Your account: $belegt of $grenze used';
+  }
+
+  @override
+  String serverKontingentVoll(String grenze) {
+    return 'Your account has reached its storage limit ($grenze). The server accepts new photos again once space is freed.';
+  }
+
+  @override
   String get serverErstesTitel => 'Create the first account';
 
   @override
@@ -11039,6 +11049,16 @@ class AppTexteEn extends AppTexte {
       zero: 'no device',
     );
     return '$_temp0';
+  }
+
+  @override
+  String serverKontoBelegt(String groesse) {
+    return '$groesse used';
+  }
+
+  @override
+  String serverKontoBelegtVon(String belegt, String grenze) {
+    return '$belegt of $grenze used';
   }
 
   @override

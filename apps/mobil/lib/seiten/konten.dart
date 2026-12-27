@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:kern/abgleich/anmeldung.dart';
 import 'package:kern/abgleich/konten.dart';
 import 'package:kern/abgleich/verbindung.dart';
+import 'package:kern/services/groessentext.dart';
 
 import '../l10n/app_localizations.dart';
 import '../einfuegbares_menue.dart';
@@ -88,6 +89,15 @@ class _KontenState extends State<Konten> {
                         t.kontoGeraete(k.geraete),
                         k.totp ? t.kontoMitTotp : t.kontoOhneTotp,
                         if (k.gesperrt) t.kontoGesperrt,
+                        // Was die Bibliothek belegt (#698).
+                        if (k.belegung case final b?)
+                          switch (b.grenze) {
+                            final g? => t.kontoBelegtVon(
+                              groessentext(b.belegt),
+                              groessentext(g),
+                            ),
+                            null => t.kontoBelegt(groessentext(b.belegt)),
+                          },
                       ].join(' · '),
                     ),
                     onTap: k.du ? null : () => _aktionen(k),

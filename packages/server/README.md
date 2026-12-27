@@ -94,6 +94,21 @@ nicht mehr passt, wird mit 507 abgewiesen. Ein Upload, der 60 Sekunden
 lang nichts schickt, endet mit 408; ein tus-Upload macht danach an der
 Stelle weiter, an der er stand.
 
+**Belegung je Konto und Grenze:** Die Kontoverwaltung (Weboberfläche →
+Verwaltung, Rechner und Telefon unter Konten) zeigt, was die Bibliothek
+jedes Kontos belegt, getrennt nach Originalen, Fassungen und Papierkorb;
+die Summe ist der Ordner `bibliotheken/<Konto>`. Gemessen wird höchstens
+stündlich und im Takt des Papierkorbs, dazwischen zählen angenommene
+Uploads mit. Ein Verwalter kann je Konto eine Grenze in GB setzen. Der
+Papierkorb zählt mit, Beiträge anderer zu den geteilten Alben und Dateien
+von Gästen auch – beim Besitzer. Darüber antworten Hochladen, Sofort und
+Beiträge mit 507 und `code: pv_kontingent_voll`; die Handy-Sicherung hält
+an und nennt den Grund, ältere Apps halten an wie bei vollem Server. Vor
+einem Nein wird neu gemessen, so gibt ein geleerter Papierkorb den Platz
+gleich frei. Ab 90 % warnt die Gesundheit (`kontingente`), und das Konto
+sieht es in den Apps und unter Konto im Browser. Der Umzug einer ganzen
+Bibliothek vom Rechner prüft die Grenze nicht.
+
 **Modelle:** dieselben Dateien wie in der App. Am einfachsten den Inhalt
 des Modellordners der App (Einstellungen → KI-Modelle) nach `PV_MODELLE`
 kopieren. Fehlt ein Modell, überspringt der Server die Auswertung, die es
@@ -385,6 +400,7 @@ schlimmste; bei `fehler` antwortet der Server mit 503, sonst mit 200:
 | `aussensicherung` | acht Tage ohne Erfolg | letzter Lauf gescheitert |
 | `bibliotheken` | – | eine Bibliothek lässt sich nicht öffnen |
 | `umzuege` | ein Umzug vom Rechner liegt seit einem Tag unverändert (mit Konto, Grösse und letzter Änderung) | – |
+| `kontingente` | ein Konto belegt 90 % seiner Grenze oder mehr (mit Konto, Belegung und Grenze) | – |
 | `warteschlangen` | – | – (nur Auskunft: Auswertung, Videofassungen, Prüfung von Gastdateien) |
 
 Gründe und Kontonamen stehen nur in der Antwort für Verwalter. Das
@@ -933,7 +949,7 @@ Wege der Anmeldung.
 | Anfrage | |
 |---|---|
 | `GET /zustand` | Lebenszeichen; ob TOTP Pflicht und OIDC eingerichtet ist |
-| `GET /gesundheit` | aus dem Heimnetz ohne Token, sonst Verwalter: `{stufe, zeit, bereiche: {speicher, datenbank, sicherung, aussensicherung, bibliotheken, umzuege, warteschlangen}}`; 503 bei `fehler` (siehe „Gesundheit und Benachrichtigungen“) |
+| `GET /gesundheit` | aus dem Heimnetz ohne Token, sonst Verwalter: `{stufe, zeit, bereiche: {speicher, datenbank, sicherung, aussensicherung, bibliotheken, umzuege, kontingente, warteschlangen}}`; 503 bei `fehler` (siehe „Gesundheit und Benachrichtigungen“) |
 | `POST /anmelden` | `{name, passwort, geraet}` → `{token}` oder `{schritt: totp \| totp_einrichten, vorgang, …}` |
 | `POST /einrichten` | wie `/anmelden`, legt aber zuerst das erste Konto an – nur aus dem Heimnetz (von aussen immer 403, auch mit Konten) und nur ohne Konto (sonst 409); `zustand` meldet dann `einrichten: true` |
 | `POST /anmelden/totp` | `{vorgang, code}` – Code oder Wiederherstellungscode → `{token, geraet}` |
@@ -941,6 +957,7 @@ Wege der Anmeldung.
 | `POST /anmelden/oidc/einloesen` | `{code, pruefer}` → `{token}` (Verknüpfen: mit Token → `{verknuepft}`) |
 | `POST /abmelden` | dieses Gerät abmelden |
 | `GET /konto` | Name, TOTP, Passwort ja/nein, übrige Wiederherstellungscodes, OIDC |
+| `GET /konto/belegung` | was die eigene Bibliothek belegt: `{originale, fassungen, papierkorb, sonstiges, gesamt, belegt, gemessen, grenze?, anteil?, stufe}` |
 | `POST /konto/loeschen` | `{passwort, code?}` (ohne Passwort: `{name}`) – das eigene Konto löschen |
 | `POST /konto/passwort` | `{alt, neu, code, andereAbmelden?}` |
 | `POST /konto/wiederherstellungscodes` | `{passwort, code}` → zehn neue |
@@ -949,6 +966,7 @@ Wege der Anmeldung.
 | `GET /konto/schluessel`, `POST /konto/schluessel`, `DELETE /konto/schluessel/<id>` | API-Schlüssel (siehe [docs/api-schluessel.md](../../docs/api-schluessel.md)) |
 | `GET /konten`, `POST /konten` | Verwalter: alle Konten; `{name, passwort, verwalter?}` legt eines an |
 | `POST /konten/<id>/passwort\|totp-zuruecksetzen\|entsperren`, `DELETE /konten/<id>` | Verwalter: für ein anderes Konto – `{neu}` meldet dessen Geräte ab; Entfernen legt die Bibliothek beiseite |
+| `POST /konten/<id>/kontingent` | Verwalter: `{bytes}` setzt die Grenze eines Kontos (auch des eigenen), `null` oder 0 hebt sie auf; die Kontenliste nennt `kontingent` und `belegung` wie `GET /konto/belegung` |
 | `DELETE /konten/<id>/umzug` | Verwalter: verwirft den begonnenen Umzug eines Kontos (auch des eigenen) → `{verworfen, bytes}`; die Kontenliste nennt ihn als `umzug: {bytes, dateien, zuletzt}` |
 | `GET /abgleich/stand` | wie weit das Protokoll reicht |
 | `GET /abgleich/aenderungen?nach=N&warten=25` | geänderte Zeilen seit N (Long-Poll) |
@@ -989,7 +1007,7 @@ Wege der Anmeldung.
 | `GET /auswertung` | ob ausgewertet wird, Stufe und Fortschritt; der Beschleuniger und seine Gegenproben |
 | `GET /sicherung` | Verwalter: `{stufe: aus \| nichtEingerichtet \| zielFehlt \| fehler \| veraltet \| ok, ziel, laeuft, naechster, letzterErfolg, konten: [{konto, dateien, neu, fehlgeschlagen}]}` |
 | `POST /sicherung/einrichten`, `/sicherung/ziel`, `/sicherung/jetzt` | Verwalter: `{passphrase}` einmalig; neues Ziel annehmen; sofort sichern |
-| `GET /speicher` | `{stufe: ausreichend \| knapp \| voll \| unbekannt, gesamt, frei, belegt}` – bei `voll` antworten Hochladen und Umzug mit 507 |
+| `GET /speicher` | `{stufe: ausreichend \| knapp \| voll \| unbekannt, gesamt, frei, belegt}` – bei `voll` antworten Hochladen und Umzug mit 507; hat das Konto eine Grenze, dazu `konto` wie `GET /konto/belegung` |
 | `POST /rechnen/auftraege` | `{arten, teile?, anzahl?}` → `{auftraege: [{id, art, aufnahme, datei, teile?, deutsch?}], gueltig}` – Arbeit für einen Rechner (Rechenhilfe) |
 | `POST /rechnen/ergebnis` | `{auftrag, ergebnis}` – trägt ein; 409, wenn der Auftrag abgelaufen oder fremd ist, 400 bei unbrauchbaren Werten |
 | `POST /rechnen/zurueck` | `{auftrag, auslassen?}` – ohne Ergebnis zurück; mit `auslassen` rechnet es der Server |

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:kern/protokoll.dart';
 import 'package:path/path.dart' as p;
 import 'package:shelf/shelf.dart';
 
@@ -9,6 +10,7 @@ import 'absender.dart';
 import 'anmeldung_api.dart'
     show anfrageAusDerOberflaeche, cookieWert, webCookie;
 import 'aussensicherung.dart';
+import 'belegung.dart';
 import 'bibliotheken.dart';
 import 'konten/kontodienst.dart';
 import 'sicherung.dart';
@@ -54,7 +56,7 @@ class Gesundheit {
   static var _probe = 0;
 
   /// Was nur ein Verwalter sieht: Gründe und Namen der Konten.
-  static const _vertraulich = {'fehler', 'reste'};
+  static const _vertraulich = {'fehler', 'reste', 'knapp'};
 
   static Gesundheitsstufe _schlimmste(Iterable<Gesundheitsstufe> s) =>
       s.fold(Gesundheitsstufe.ok, (a, b) => b.index > a.index ? b : a);
@@ -70,6 +72,7 @@ class Gesundheit {
       'aussensicherung': await _aussensicherung(),
       'bibliotheken': _bibliotheken(),
       'umzuege': await _umzuege(),
+      'kontingente': await _kontingente(),
       'warteschlangen': await _warteschlangen(),
     };
     return {
@@ -217,6 +220,39 @@ class Gesundheit {
               'liegt': liegt(r),
             },
         ],
+    };
+  }
+
+  /// Konten mit Grenze (#698): eine Warnung, sobald eines
+  /// [Belegungen.warnAb] davon belegt – der Verwalter erfährt es, bevor
+  /// die Sicherung eines Telefons anhält.
+  Future<Map<String, Object?>> _kontingente() async {
+    final belegungen = belegungenVon(bibliotheken, konten);
+    var mitGrenze = 0;
+    final knapp = <Map<String, Object?>>[];
+    for (final k in konten.alle()) {
+      if (k.kontingent == null) continue;
+      mitGrenze++;
+      try {
+        final s = await belegungen.stand(k.id);
+        if (s.knapp || s.voll) {
+          knapp.add({
+            'konto': k.name,
+            'belegt': s.belegt,
+            'grenze': s.grenze,
+            'anteil': s.alsJson()['anteil'],
+            'voll': s.voll,
+          });
+        }
+      } catch (e) {
+        protokoll('Belegung von „${k.name}“ nicht gemessen: $e');
+      }
+    }
+    return {
+      'stufe': knapp.isEmpty ? Gesundheitsstufe.ok : Gesundheitsstufe.warnung,
+      'mitGrenze': mitGrenze,
+      'anzahl': knapp.length,
+      if (knapp.isNotEmpty) 'knapp': knapp,
     };
   }
 

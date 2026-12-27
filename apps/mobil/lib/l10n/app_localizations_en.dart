@@ -317,6 +317,21 @@ class AppTexteEn extends AppTexte {
       'The server storage is full. It accepts new photos again once space is freed.';
 
   @override
+  String kontingentStand(String belegt, String grenze) {
+    return 'Your account: $belegt of $grenze used';
+  }
+
+  @override
+  String kontingentKnapp(String belegt, String grenze) {
+    return 'Your account is almost full: $belegt of $grenze used.';
+  }
+
+  @override
+  String kontingentVoll(String grenze) {
+    return 'Your account has reached its storage limit ($grenze). The server accepts new photos again once space is freed.';
+  }
+
+  @override
   String kontoSendet(int n) {
     String _temp0 = intl.Intl.pluralLogic(
       n,
@@ -530,6 +545,16 @@ class AppTexteEn extends AppTexte {
   }
 
   @override
+  String kontoBelegt(String groesse) {
+    return '$groesse used';
+  }
+
+  @override
+  String kontoBelegtVon(String belegt, String grenze) {
+    return '$belegt of $grenze used';
+  }
+
+  @override
   String get kontoMitTotp => 'with TOTP';
 
   @override
@@ -687,6 +712,10 @@ class AppTexteEn extends AppTexte {
   @override
   String get sicherungServerVoll =>
       'The server is full – the backup will continue once there is space again.';
+
+  @override
+  String get sicherungKontingentVoll =>
+      'Your account has reached its storage limit on the server – the backup will continue once there is space. Empty the trash or ask the administrator.';
 
   @override
   String get sicherungServerWeg =>

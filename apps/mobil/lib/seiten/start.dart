@@ -1,5 +1,6 @@
 import 'package:abgleich_ui/abgleichsuebersicht.dart';
 import 'package:flutter/material.dart';
+import 'package:kern/abgleich/speicher.dart';
 import 'package:kern/services/groessentext.dart';
 import 'package:zierbild/bibliothek_eintraege.dart';
 
@@ -171,13 +172,24 @@ class _StartState extends State<Start> {
                   : !z.erreichbar && !z.ungeklaert
                   ? t.offline(z.ausstehend)
                   : null;
+              final konto = sp?.konto;
               final speicher = sp == null
                   ? null
                   : sp.voll
                   ? t.speicherVoll
                   : sp.knapp
                   ? t.speicherKnapp(groessentext(sp.frei ?? 0))
-                  : null;
+                  // Die Grenze des eigenen Kontos (#698).
+                  : switch (konto) {
+                      Kontobelegung(:final grenze?, voll: true) =>
+                        t.kontingentVoll(groessentext(grenze)),
+                      Kontobelegung(:final grenze?, knapp: true) =>
+                        t.kontingentKnapp(
+                          groessentext(konto.belegt),
+                          groessentext(grenze),
+                        ),
+                      _ => null,
+                    };
               final sicherung = s.serversicherung?.warnt ?? false
                   ? t.serverSicherungWarnung
                   : null;

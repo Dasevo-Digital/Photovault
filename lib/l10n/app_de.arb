@@ -7121,6 +7121,25 @@
     }
   },
   "serverSpeicherVoll": "Der Speicher des Servers ist voll. Neue Fotos nimmt er erst wieder an, wenn Platz frei ist.",
+  "serverKontingentStand": "Dein Konto: {belegt} von {grenze} belegt",
+  "@serverKontingentStand": {
+    "placeholders": {
+      "belegt": {
+        "type": "String"
+      },
+      "grenze": {
+        "type": "String"
+      }
+    }
+  },
+  "serverKontingentVoll": "Dein Konto hat seine Speichergrenze erreicht ({grenze}). Neue Fotos nimmt der Server erst wieder an, wenn Platz frei ist.",
+  "@serverKontingentVoll": {
+    "placeholders": {
+      "grenze": {
+        "type": "String"
+      }
+    }
+  },
   "serverErstesTitel": "Erstes Konto anlegen",
   "serverErstesText": "Dieser Server hat noch kein Konto. Mit dem Namen „{name}“ und dem Passwort von eben wird das erste angelegt. Es wird Verwalter und kann später weitere Konten anlegen.",
   "@serverErstesText": {
@@ -7163,6 +7182,25 @@
     "placeholders": {
       "n": {
         "type": "int"
+      }
+    }
+  },
+  "serverKontoBelegt": "{groesse} belegt",
+  "@serverKontoBelegt": {
+    "placeholders": {
+      "groesse": {
+        "type": "String"
+      }
+    }
+  },
+  "serverKontoBelegtVon": "{belegt} von {grenze} belegt",
+  "@serverKontoBelegtVon": {
+    "placeholders": {
+      "belegt": {
+        "type": "String"
+      },
+      "grenze": {
+        "type": "String"
       }
     }
   },

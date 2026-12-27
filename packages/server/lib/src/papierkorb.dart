@@ -110,6 +110,8 @@ class Papierkorbablauf {
         );
         await db.setLastTrashPurgeAt(jetzt);
         if (weg.isNotEmpty) {
+          // Unter einer Grenze ist der Platz gleich wieder frei (#698).
+          bibliotheken.belegungen?.vergiss(k.id);
           protokoll(
             'Papierkorb von ${k.name}: '
             '${weg.length == 1 ? 'eine Aufnahme' : '${weg.length} Aufnahmen'} '
@@ -119,6 +121,15 @@ class Papierkorbablauf {
         }
       } catch (e) {
         protokoll('Papierkorb von ${k.name} nicht geleert: $e');
+      }
+    }
+    // Was jedes Konto belegt (#698), nach dem Leeren: neu gemessen, wenn
+    // die Messung zu alt ist – dann wartet die Kontenliste nicht darauf.
+    for (final k in alle) {
+      try {
+        await bibliotheken.belegungen?.stand(k.id);
+      } catch (e) {
+        protokoll('Belegung von ${k.name} nicht gemessen: $e');
       }
     }
     // Im selben Takt: Bibliotheken selbst gelöschter Konten nach ihrer

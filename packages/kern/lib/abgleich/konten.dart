@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'speicher.dart';
 import 'verbindung.dart';
 
 /// Ein Konto auf dem Server, wie ein Verwalter es sieht.
@@ -12,6 +13,7 @@ class Kontoeintrag {
     required this.gesperrt,
     required this.geraete,
     required this.du,
+    this.belegung,
   });
 
   factory Kontoeintrag.ausJson(Map<String, Object?> j) => Kontoeintrag(
@@ -22,6 +24,10 @@ class Kontoeintrag {
     gesperrt: j['gesperrt'] == true,
     geraete: (j['geraete'] as num?)?.toInt() ?? 0,
     du: j['du'] == true,
+    belegung: switch (j['belegung']) {
+      final Map<Object?, Object?> b => Kontobelegung.ausJson(b.cast()),
+      _ => null,
+    },
   );
 
   final String id;
@@ -37,6 +43,10 @@ class Kontoeintrag {
 
   /// Das eigene Konto – das ändert jeder für sich, nicht hier.
   final bool du;
+
+  /// Was die Bibliothek belegt, und die Grenze (#698); `null` von einem
+  /// älteren Server.
+  final Kontobelegung? belegung;
 }
 
 /// Die Konten des Servers verwalten (siehe dort `Kontenapi`) – nur für

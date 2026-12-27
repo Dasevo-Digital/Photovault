@@ -552,7 +552,8 @@ async function hlVersuch(e, fortschritt, warten, regelstand) {
       'Upload-Metadata': metadaten,
     }), warten);
     if (angelegt.status === 415) return { ausgang: 'abgelehnt', grund: (await angelegt.text()).trim() || t('Format nicht unterstützt') };
-    if (angelegt.status === 507) return { ausgang: 'abgelehnt', grund: t('Kein Platz auf dem Server'), nochmal: true };
+    // Die Grenze des Kontos (#698) ist kein voller Server.
+    if (angelegt.status === 507) return { ausgang: 'abgelehnt', grund: (await angelegt.text()).includes('pv_kontingent_voll') ? t('Die Speichergrenze deines Kontos ist erreicht') : t('Kein Platz auf dem Server'), nochmal: true };
     // Grösser, als der Server annimmt – kein Platzmangel. Die Grenze schickt er mit.
     if (angelegt.status === 413) {
       const grenze = Number(angelegt.headers.get('Tus-Max-Size')) || 0;

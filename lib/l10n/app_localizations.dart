@@ -16687,6 +16687,18 @@ abstract class AppTexte {
   /// **'Der Speicher des Servers ist voll. Neue Fotos nimmt er erst wieder an, wenn Platz frei ist.'**
   String get serverSpeicherVoll;
 
+  /// No description provided for @serverKontingentStand.
+  ///
+  /// In de, this message translates to:
+  /// **'Dein Konto: {belegt} von {grenze} belegt'**
+  String serverKontingentStand(String belegt, String grenze);
+
+  /// No description provided for @serverKontingentVoll.
+  ///
+  /// In de, this message translates to:
+  /// **'Dein Konto hat seine Speichergrenze erreicht ({grenze}). Neue Fotos nimmt der Server erst wieder an, wenn Platz frei ist.'**
+  String serverKontingentVoll(String grenze);
+
   /// No description provided for @serverErstesTitel.
   ///
   /// In de, this message translates to:
@@ -16788,6 +16800,18 @@ abstract class AppTexte {
   /// In de, this message translates to:
   /// **'{n, plural, =0{kein Gerät} =1{1 Gerät} other{{n} Geräte}}'**
   String serverKontoGeraete(int n);
+
+  /// No description provided for @serverKontoBelegt.
+  ///
+  /// In de, this message translates to:
+  /// **'{groesse} belegt'**
+  String serverKontoBelegt(String groesse);
+
+  /// No description provided for @serverKontoBelegtVon.
+  ///
+  /// In de, this message translates to:
+  /// **'{belegt} von {grenze} belegt'**
+  String serverKontoBelegtVon(String belegt, String grenze);
 
   /// No description provided for @serverKontoMitTotp.
   ///

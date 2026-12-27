@@ -4578,6 +4578,13 @@ async function zeigeKonto() {
     : t('Noch {n} Codes übrig.', { n: k.wiederherstellungscodes ?? 0 });
   $('codes-fehler').textContent = '';
   zeigeFassung($('konto-fassung'));
+  // Was die eigene Bibliothek belegt, und die Grenze (#698).
+  api('/api/v1/konto/belegung').then((b) => {
+    const p = $('konto-belegung');
+    p.textContent = `${t('Auf dem Server')}: ${belegungText(b)}${b.stufe === 'voll' ? ` – ${t('Die Grenze ist erreicht; neue Fotos nimmt der Server erst wieder an, wenn Platz frei ist.')}` : b.stufe === 'knapp' ? ` – ${t('Bald voll – den Papierkorb leeren schafft Platz.')}` : ''}`;
+    p.classList.toggle('fehler', b.stufe !== 'ausreichend');
+    p.hidden = false;
+  }).catch(() => { $('konto-belegung').hidden = true; });
   $('verwaltung').hidden = !k.verwalter;
   if (k.verwalter) ladeImmich();
   if (k.verwalter) zeigeVerwaltung().catch((x) => { $('server-stand').replaceChildren(el('li', null, x.message)); });
@@ -5040,6 +5047,25 @@ function sicherungsfehlerText(fehler) {
 }
 // Gelungen, mit Hinweis (SIC-057). Ein unbekannter Code bleibt weg.
 const sicherungsHinweise = { pv_probe_stichprobe_zu_gross: 'Stichprobe übersprungen – kein Original passt in das Prüfbudget von 128 MB.' };
+// Was ein Konto belegt (#698): die Summe, mit Grenze ihr Anteil, dazu die
+// Arten – „Papierkorb“ zeigt, was Leeren freigäbe.
+function belegungText(b) {
+  const summe = b.grenze
+    ? t('{belegt} von {grenze} belegt ({anteil} %)', { belegt: gb(b.belegt), grenze: gb(b.grenze), anteil: Math.round((b.anteil || 0) * 100) })
+    : t('{belegt} belegt', { belegt: gb(b.belegt) });
+  return `${summe} – ${t('Originale {originale}, Fassungen {fassungen}, Papierkorb {papierkorb}', { originale: gb(b.originale), fassungen: gb(b.fassungen), papierkorb: gb(b.papierkorb) })}`;
+}
+// Die Grenze eines Kontos in GB (#698); leer hebt sie auf.
+async function setzeGrenze(k) {
+  const vorher = k.kontingent ? String(Math.round(k.kontingent / 107374182.4) / 10) : '';
+  const ein = prompt(t('Grenze für „{name}“ in GB – leer für keine. Der Papierkorb zählt mit, Beiträge anderer zu seinen Alben auch.', { name: k.name }), vorher);
+  if (ein === null) return;
+  const text = ein.trim().replace(',', '.');
+  const zahl = Number(text);
+  if (text !== '' && !(zahl > 0)) { alert(t('Bitte eine Zahl größer als null eingeben.')); return; }
+  try { await api(`/api/v1/konten/${encodeURIComponent(k.id)}/kontingent`, { methode: 'POST', json: { bytes: text === '' ? null : Math.round(zahl * 1073741824) } }); } catch (x) { alert(x.message); }
+  zeigeVerwaltung().catch((x) => meldung(x.message));
+}
 async function zeigeVerwaltung() {
   const ul = $('server-stand');
   ul.replaceChildren();
@@ -5072,6 +5098,10 @@ async function zeigeVerwaltung() {
     // TOTP zurücksetzen – das eigene ändert jeder unter „Konto“.
     if (!k.du) { const b = el('button', null, t('Passwort neu setzen …')); b.type = 'button'; b.addEventListener('click', () => oeffneKontopasswort(k)); kn.append(b); }
     if (!k.du && k.totp) { const b = el('button', null, t('TOTP zurücksetzen')); b.type = 'button'; b.addEventListener('click', () => setzeTotpZurueck(k)); kn.append(b); }
+    // Was die Bibliothek belegt, und eine Grenze (#698) – auch für das
+    // eigene Konto.
+    if (k.belegung) li.append(el('span', k.belegung.stufe === 'ausreichend' ? null : 'fehler', ` · ${belegungText(k.belegung)}`));
+    { const b = el('button', null, k.kontingent ? t('Grenze ändern …') : t('Grenze setzen …')); b.type = 'button'; b.addEventListener('click', () => setzeGrenze(k)); kn.append(b); }
     if (!k.du) { const b = el('button', null, t('Entfernen')); b.type = 'button'; b.addEventListener('click', async () => { if (!confirm(t('„{name}“ entfernen? Die Bibliothek bleibt auf dem Server liegen.', { name: k.name }))) return; try { await api(`/api/v1/konten/${encodeURIComponent(k.id)}`, { methode: 'DELETE' }); } catch (x) { alert(x.message); } zeigeVerwaltung().catch((x) => meldung(x.message)); }); kn.append(b); }
     // Ein Umzug vom Rechner, der auf dem Server liegt (#702): Abgebrochen
     // belegte er sonst unsichtbar bis zu einer ganzen Bibliothek.

@@ -252,8 +252,10 @@ class Sicherungslauf {
       // Ohne Netz geht es beim nächsten Lauf weiter. Ob das Telefon kein
       // Netz hat oder nur der Server fehlt, weiss der Aufrufer.
       abbruch = Laufabbruch.serverWeg;
-    } on _ServerVoll {
-      abbruch = Laufabbruch.serverVoll;
+    } on _ServerVoll catch (v) {
+      abbruch = v.kontingent
+          ? Laufabbruch.kontingentVoll
+          : Laufabbruch.serverVoll;
     } on _ServerWeg {
       abbruch = Laufabbruch.serverWeg;
     } finally {
@@ -286,11 +288,14 @@ class Sicherungslauf {
       throw const _ServerWeg();
     } on Serverfehler catch (f) {
       if (f.abgemeldet) rethrow;
-      if (f.status == 507) throw const _ServerVoll();
+      if (f.status == 507) {
+        throw _ServerVoll(kontingent: Serverspeicher.kontingentVoll(f));
+      }
       if (_serverWeg(f)) throw const _ServerWeg();
       return;
     }
     if (s?.voll ?? false) throw const _ServerVoll();
+    if (s?.konto?.voll ?? false) throw const _ServerVoll(kontingent: true);
   }
 
   /// Ob der Server (oder ein Proxy davor) nur gerade nicht kann: zu viele
@@ -309,7 +314,9 @@ class Sicherungslauf {
     bool Function()? halt,
   ) async {
     if (f.abgemeldet) throw f;
-    if (f.status == 507) throw const _ServerVoll();
+    if (f.status == 507) {
+      throw _ServerVoll(kontingent: Serverspeicher.kontingentVoll(f));
+    }
     if (!TusHochladen.voruebergehend(f)) throw f;
     final warten = versuch < wiederholung.length
         ? TusHochladen.wartezeit(f, wiederholung[versuch])
@@ -625,9 +632,12 @@ class Sicherungslauf {
 
 enum _Erfolg { hochgeladen, vorhanden, fehlgeschlagen, abgelehnt }
 
-/// Der Server ist voll (507, oder er sagt es vorher selbst).
+/// Der Server ist voll (507, oder er sagt es vorher selbst) – oder mit
+/// [kontingent] nur das Konto (#698).
 class _ServerVoll implements Exception {
-  const _ServerVoll();
+  const _ServerVoll({this.kontingent = false});
+
+  final bool kontingent;
 }
 
 /// Der Server ist nicht zu erreichen oder nicht bereit (429, 502–504),
