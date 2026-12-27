@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -178,6 +179,92 @@ class Serververbindung {
     if (inhalt != null) r.bodyBytes = inhalt;
     return http.Response.fromStream(await _http.send(r));
   });
+
+  /// Ein Stück eines Uploads (tus `PATCH`, #708): [inhalt] geht als Strom,
+  /// und die Frist hängt am Fortschritt statt an der Gesamtdauer. Geht
+  /// länger als [stille] nichts mehr hinaus, bricht die Anfrage ab; ist der
+  /// ganze Körper unterwegs, hat der Server noch [antwortFrist] für seine
+  /// Antwort (beim letzten Stück samt Import). Mit der festen Frist von
+  /// [anfrage] kam unter rund 0,9 Mbit/s kein Stück von 32 MB mehr durch.
+  ///
+  /// [gesendet] bekommt, wie viele Bytes des Körpers schon hinausgingen
+  /// (bis auf den Puffer des Systems). Fehler der Verbindung und der Abbruch
+  /// werden zu [KeineVerbindung].
+  Future<http.Response> sendeStueck(
+    String methode,
+    String pfad, {
+    required Uint8List inhalt,
+    Map<String, String> kopf = const {},
+    void Function(int gesendet)? gesendet,
+    Duration stille = const Duration(minutes: 2),
+    Duration antwortFrist = const Duration(minutes: 5),
+  }) async {
+    final abbruch = Completer<void>();
+    void brichAb() {
+      if (!abbruch.isCompleted) abbruch.complete();
+    }
+
+    var uhr = Timer(stille, brichAb);
+    void stelle(Duration frist) {
+      uhr.cancel();
+      uhr = Timer(frist, brichAb);
+    }
+
+    const teil = 64 * 1024;
+    Iterable<Uint8List> teile() sync* {
+      for (var i = 0; i < inhalt.length; i += teil) {
+        final ende = i + teil < inhalt.length ? i + teil : inhalt.length;
+        yield Uint8List.sublistView(inhalt, i, ende);
+      }
+    }
+
+    Future<http.Response> senden() async {
+      final r =
+          http.AbortableStreamedRequest(
+              methode,
+              adresse(pfad),
+              abortTrigger: abbruch.future,
+            )
+            ..headers.addAll({..._kopf, ...kopf})
+            ..contentLength = inhalt.length;
+      var unterwegs = 0;
+      unawaited(
+        Stream.fromIterable(teile())
+            .map<List<int>>((t) {
+              unterwegs += t.length;
+              stelle(unterwegs >= inhalt.length ? antwortFrist : stille);
+              gesendet?.call(unterwegs);
+              return t;
+            })
+            .pipe(r.sink)
+            .catchError((Object e) => r.sink.addError(e)),
+      );
+      final antwort = await _http.send(r);
+      stelle(antwortFrist);
+      return http.Response.fromStream(antwort);
+    }
+
+    try {
+      // Ein Client, der nicht abbrechen kann, wird nach der Frist
+      // zumindest nicht länger abgewartet.
+      return await Future.any([
+        senden(),
+        abbruch.future.then<http.Response>(
+          (_) => throw TimeoutException('Upload stockt', stille),
+        ),
+      ]);
+    } on SocketException catch (e) {
+      brichAb();
+      throw KeineVerbindung(e);
+    } on TimeoutException catch (e) {
+      throw KeineVerbindung(e);
+    } on http.ClientException catch (e) {
+      brichAb();
+      throw KeineVerbindung(e);
+    } finally {
+      uhr.cancel();
+    }
+  }
 
   /// Wie lange ein Download ohne neue Bytes sein darf, ehe er als
   /// abgerissen gilt. Eine Gesamtfrist passte nicht: Ein grosses Video

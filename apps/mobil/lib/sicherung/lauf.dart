@@ -58,8 +58,13 @@ class Sicherungslauf {
   /// Wer läuft (`app`, `hintergrund`) – für die Sperre.
   final String wer;
 
-  /// Grösse der Stücke beim Hochladen (siehe [TusHochladen]).
+  /// Grösse der Stücke beim Hochladen (siehe [TusHochladen]): die
+  /// grösste. Bei langsamem Upload werden sie kleiner (#708).
   final int stueck;
+
+  /// Eins für den ganzen Lauf: Die Grösse der Stücke, die es an der
+  /// Geschwindigkeit misst, gilt so auch für die nächste Datei.
+  late final _tus = TusHochladen(verbindung, stueck: stueck);
 
   /// Wie viele Einträge auf einmal geprüft werden …
   final int gruppe;
@@ -474,7 +479,7 @@ class Sicherungslauf {
         final Map<String, String> kopf;
         try {
           kopf = await _beharrlich(
-            () => TusHochladen(verbindung, stueck: stueck).lade(
+            () => _tus.lade(
               f.datei,
               'api/v1/hochladen',
               {

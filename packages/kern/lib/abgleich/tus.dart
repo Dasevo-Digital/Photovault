@@ -11,13 +11,56 @@ import 'verbindung.dart';
 /// Bricht die Verbindung ab, fragt der Client nach, wie viel angekommen
 /// ist (`HEAD`), und macht dort weiter.
 class TusHochladen {
-  TusHochladen(this.verbindung, {this.stueck = 32 * 1024 * 1024});
+  TusHochladen(
+    this.verbindung, {
+    this.stueck = 32 * 1024 * 1024,
+    this.kleinstesStueck = 4 * 1024 * 1024,
+    this.stueckDauer = const Duration(seconds: 60),
+    this.stille = const Duration(minutes: 2),
+    this.antwortFrist = const Duration(minutes: 5),
+    this.warte = _warte,
+  }) : _groesse = stueck;
 
   final Serververbindung verbindung;
 
   /// Wie gross ein Stück höchstens ist – kleiner als das, was ein Proxy
   /// durchlässt (siehe README des Servers: nginx mit 64 MB).
   final int stueck;
+
+  /// Bei langsamem Upload werden die Stücke kleiner (#708), aber nicht
+  /// kleiner als das (oder [stueck], wenn das kleiner ist): So lange soll
+  /// ein Stück etwa brauchen ([stueckDauer]). Ein puffernder Proxy (nginx
+  /// mit `proxy_request_buffering`) verwirft ein abgebrochenes Stück ganz;
+  /// über 0,5 Mbit/s brauchte eines von 32 MB fast neun Minuten.
+  final int kleinstesStueck;
+  final Duration stueckDauer;
+
+  /// Wie lange ein Stück ohne Fortschritt hinausgehen darf und wie lange
+  /// der Server danach für seine Antwort hat (siehe
+  /// [Serververbindung.sendeStueck]).
+  final Duration stille;
+  final Duration antwortFrist;
+
+  /// Wartet nach einem Abbruch vor dem nächsten Versuch (für Tests
+  /// ersetzbar).
+  final Future<void> Function(Duration) warte;
+  static Future<void> _warte(Duration d) => Future<void>.delayed(d);
+
+  /// Die Grösse des nächsten Stücks. Gilt über eine Datei hinaus: Wer
+  /// dieselbe Instanz für mehrere Dateien nimmt, fängt nicht jedes Mal mit
+  /// [stueck] an.
+  int _groesse;
+
+  /// Die Grösse des nächsten Stücks, nachdem eines mit [bytes] [dauer]
+  /// gebraucht hat: so viel, wie in [stueckDauer] hinausgeht, zwischen
+  /// [kleinstesStueck] und [stueck].
+  int naechstesStueck(int bytes, Duration dauer) {
+    final unten = min(kleinstesStueck, stueck);
+    if (dauer <= Duration.zero) return stueck;
+    final ziel = bytes * stueckDauer.inMicroseconds / dauer.inMicroseconds;
+    if (ziel >= stueck) return stueck;
+    return max(unten, ziel.floor());
+  }
 
   static const _tus = {'tus-resumable': '1.0.0'};
 
@@ -92,11 +135,12 @@ class TusHochladen {
     try {
       while (true) {
         if (abbrechen?.call() ?? false) throw const Abgebrochen();
-        final n = min(stueck, laenge - versatz);
+        final n = min(_groesse, laenge - versatz);
         await roh.setPosition(versatz);
         final bytes = await roh.read(n);
+        final uhr = Stopwatch()..start();
         try {
-          final r = await verbindung.anfrage(
+          final r = await verbindung.sendeStueck(
             'PATCH',
             ort,
             kopf: {
@@ -105,6 +149,8 @@ class TusHochladen {
               'content-type': 'application/offset+octet-stream',
             },
             inhalt: bytes,
+            stille: stille,
+            antwortFrist: antwortFrist,
           );
           if (r.statusCode == 409) {
             // Ohne Stand: Der Upload ist fertig, ein anderer Lauf hat ihn
@@ -121,14 +167,26 @@ class TusHochladen {
           fehlversuche = 0;
           fortschritt?.call(versatz, laenge);
           if (versatz >= laenge) return r.headers;
+          _groesse = naechstesStueck(n, uhr.elapsed);
         } on KeineVerbindung {
           if (++fehlversuche > 5) rethrow;
-          await Future<void>.delayed(Duration(seconds: 1 << fehlversuche));
+          // Ein abgebrochenes Stück ist hinter einem puffernden Proxy ganz
+          // verloren: das nächste kleiner.
+          _groesse = max(min(kleinstesStueck, stueck), _groesse ~/ 2);
+          await warte(Duration(seconds: 1 << fehlversuche));
           final s = await verbindung.anfrage('HEAD', ort, kopf: _tus);
           if (s.statusCode != 200) {
             throw Serverfehler.aus(s.statusCode, s.body, s.headers);
           }
+          final vorher = versatz;
           versatz = int.parse(s.headers['upload-offset']!);
+          // Kam trotz Abbruch etwas an, geht es voran (#708): Nur Abbrüche
+          // ohne jeden Fortschritt zählen. Vorher beendeten sechs Abbrüche
+          // den ganzen Lauf, auch wenn jeder ein Stück weiterkam.
+          if (versatz > vorher) {
+            fehlversuche = 0;
+            fortschritt?.call(versatz, laenge);
+          }
           // Das letzte Stück kam an, nur die Antwort nicht: Das Ergebnis
           // des Imports steht im Stand.
           if (versatz >= laenge) return await _ergebnis(ort);
