@@ -6644,6 +6644,23 @@
       }
     }
   },
+  "bearbNegativ": "Negativ umkehren",
+  "bearbNegativFarbe": "Farbe",
+  "bearbNegativSchwarzweiss": "Schwarzweiß",
+  "bearbNegativMaskeAuto": "Filmmaske automatisch bestimmen",
+  "bearbNegativPipette": "Filmmaske mit der Pipette vom Filmrand nehmen",
+  "bearbNegativPipetteHinweis": "Auf den unbelichteten Filmrand tippen",
+  "bearbNegativSchwarz": "Schwarz",
+  "bearbNegativWeiss": "Weiß",
+  "bearbNegativAnwenden": "Umkehren",
+  "bearbNegativFehler": "Negativ umkehren fehlgeschlagen: {grund}",
+  "@bearbNegativFehler": {
+    "placeholders": {
+      "grund": {
+        "type": "String"
+      }
+    }
+  },
   "auswRueckFavorit": "{anzahl, plural, =1{1 Foto} other{{anzahl} Fotos}} als Favorit markiert",
   "@auswRueckFavorit": {
     "placeholders": {

@@ -15727,6 +15727,66 @@ abstract class AppTexte {
   /// **'Einfärben fehlgeschlagen: {grund}'**
   String bearbKolorierenFehler(String grund);
 
+  /// No description provided for @bearbNegativ.
+  ///
+  /// In de, this message translates to:
+  /// **'Negativ umkehren'**
+  String get bearbNegativ;
+
+  /// No description provided for @bearbNegativFarbe.
+  ///
+  /// In de, this message translates to:
+  /// **'Farbe'**
+  String get bearbNegativFarbe;
+
+  /// No description provided for @bearbNegativSchwarzweiss.
+  ///
+  /// In de, this message translates to:
+  /// **'Schwarzweiß'**
+  String get bearbNegativSchwarzweiss;
+
+  /// No description provided for @bearbNegativMaskeAuto.
+  ///
+  /// In de, this message translates to:
+  /// **'Filmmaske automatisch bestimmen'**
+  String get bearbNegativMaskeAuto;
+
+  /// No description provided for @bearbNegativPipette.
+  ///
+  /// In de, this message translates to:
+  /// **'Filmmaske mit der Pipette vom Filmrand nehmen'**
+  String get bearbNegativPipette;
+
+  /// No description provided for @bearbNegativPipetteHinweis.
+  ///
+  /// In de, this message translates to:
+  /// **'Auf den unbelichteten Filmrand tippen'**
+  String get bearbNegativPipetteHinweis;
+
+  /// No description provided for @bearbNegativSchwarz.
+  ///
+  /// In de, this message translates to:
+  /// **'Schwarz'**
+  String get bearbNegativSchwarz;
+
+  /// No description provided for @bearbNegativWeiss.
+  ///
+  /// In de, this message translates to:
+  /// **'Weiß'**
+  String get bearbNegativWeiss;
+
+  /// No description provided for @bearbNegativAnwenden.
+  ///
+  /// In de, this message translates to:
+  /// **'Umkehren'**
+  String get bearbNegativAnwenden;
+
+  /// No description provided for @bearbNegativFehler.
+  ///
+  /// In de, this message translates to:
+  /// **'Negativ umkehren fehlgeschlagen: {grund}'**
+  String bearbNegativFehler(String grund);
+
   /// No description provided for @auswRueckFavorit.
   ///
   /// In de, this message translates to:

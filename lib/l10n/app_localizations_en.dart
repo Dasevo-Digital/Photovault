@@ -10252,6 +10252,38 @@ class AppTexteEn extends AppTexte {
   }
 
   @override
+  String get bearbNegativ => 'Invert negative';
+
+  @override
+  String get bearbNegativFarbe => 'Colour';
+
+  @override
+  String get bearbNegativSchwarzweiss => 'Black & white';
+
+  @override
+  String get bearbNegativMaskeAuto => 'Detect film mask automatically';
+
+  @override
+  String get bearbNegativPipette => 'Pick the film mask from the film edge';
+
+  @override
+  String get bearbNegativPipetteHinweis => 'Tap the unexposed film edge';
+
+  @override
+  String get bearbNegativSchwarz => 'Black';
+
+  @override
+  String get bearbNegativWeiss => 'White';
+
+  @override
+  String get bearbNegativAnwenden => 'Invert';
+
+  @override
+  String bearbNegativFehler(String grund) {
+    return 'Inverting the negative failed: $grund';
+  }
+
+  @override
   String auswRueckFavorit(int anzahl) {
     String _temp0 = intl.Intl.pluralLogic(
       anzahl,

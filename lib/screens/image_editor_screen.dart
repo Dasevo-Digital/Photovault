@@ -25,6 +25,7 @@ import 'package:kern/services/import_service.dart';
 import 'package:kern/services/storage_paths.dart';
 import '../theme/app_spacing.dart';
 import '../services/meldungsdienst.dart';
+import 'negativ_werkzeug.dart';
 
 /// Ergebnis einer Bildbearbeitungs-Operation in einem Hintergrund-Isolate
 /// (siehe [_ImageEditorScreenState]): die neu encodierten JPEG-Bytes plus
@@ -299,6 +300,10 @@ class _ImageEditorScreenState extends State<ImageEditorScreen> {
   List<List<Offset>> _radierStriche = [];
   bool _radieren = false;
   Rect? _cropRect; // In lokalen Koordinaten des angezeigten (skalierten) Bilds.
+
+  /// Ob das Werkzeug „Negativ“ offen ist (#667). Es bringt Bild und Leiste
+  /// selbst mit, siehe [NegativWerkzeug].
+  bool _negativ = false;
   double? _displayScale; // Bild-Pixel * _displayScale = angezeigte Koordinaten.
 
   @override
@@ -1038,6 +1043,11 @@ class _ImageEditorScreenState extends State<ImageEditorScreen> {
           _kolorieren,
           aus: !_kolorierenMoeglich,
         ),
+        _toolButton(
+          Icons.invert_colors,
+          t.bearbNegativ,
+          () => setState(() => _negativ = true),
+        ),
         _toolButton(Icons.rotate_left, t.bearbLinksDrehen, _rotateLeft),
         _toolButton(Icons.rotate_right, t.bearbRechtsDrehen, _rotateRight),
         _toolButton(Icons.flip, t.bearbHorizontalSpiegeln, _flipHorizontal),
@@ -1137,7 +1147,11 @@ class _ImageEditorScreenState extends State<ImageEditorScreen> {
             IconButton(
               icon: const Icon(Icons.check),
               tooltip: AppTexte.of(context).allgSpeichern,
-              onPressed: _currentBytes == null || _processing || !_geaendert
+              onPressed:
+                  _currentBytes == null ||
+                      _processing ||
+                      _negativ ||
+                      !_geaendert
                   ? null
                   : _save,
             ),
@@ -1152,6 +1166,18 @@ class _ImageEditorScreenState extends State<ImageEditorScreen> {
                   _error!,
                   style: const TextStyle(color: Colors.white70),
                 ),
+              )
+            : _negativ
+            ? NegativWerkzeug(
+                bytes: _currentBytes!,
+                fertig: (r) => setState(() {
+                  _currentBytes = r.bytes;
+                  _currentWidth = r.width;
+                  _currentHeight = r.height;
+                  _geaendert = true;
+                  _negativ = false;
+                }),
+                abbrechen: () => setState(() => _negativ = false),
               )
             : Column(
                 children: [

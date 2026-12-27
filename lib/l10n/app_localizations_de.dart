@@ -10308,6 +10308,40 @@ class AppTexteDe extends AppTexte {
   }
 
   @override
+  String get bearbNegativ => 'Negativ umkehren';
+
+  @override
+  String get bearbNegativFarbe => 'Farbe';
+
+  @override
+  String get bearbNegativSchwarzweiss => 'Schwarzweiß';
+
+  @override
+  String get bearbNegativMaskeAuto => 'Filmmaske automatisch bestimmen';
+
+  @override
+  String get bearbNegativPipette =>
+      'Filmmaske mit der Pipette vom Filmrand nehmen';
+
+  @override
+  String get bearbNegativPipetteHinweis =>
+      'Auf den unbelichteten Filmrand tippen';
+
+  @override
+  String get bearbNegativSchwarz => 'Schwarz';
+
+  @override
+  String get bearbNegativWeiss => 'Weiß';
+
+  @override
+  String get bearbNegativAnwenden => 'Umkehren';
+
+  @override
+  String bearbNegativFehler(String grund) {
+    return 'Negativ umkehren fehlgeschlagen: $grund';
+  }
+
+  @override
   String auswRueckFavorit(int anzahl) {
     String _temp0 = intl.Intl.pluralLogic(
       anzahl,
