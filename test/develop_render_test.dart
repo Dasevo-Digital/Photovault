@@ -589,11 +589,13 @@ void main() {
     /// Die Werkzeuge selbst laufen hier nicht; an ihrer Stelle zählt eine
     /// Attrappe die Umwandlungen und liefert ein graues Bild.
     late List<({String datei, int kante, bool objektiv})> umwandlungen;
+    late List<bool> verlustfreiGefragt;
     late Uint8List? Function() liefert;
     late Basisbilder vorher;
 
     setUp(() {
       umwandlungen = [];
+      verlustfreiGefragt = [];
       final grau = img.Image(width: 64, height: 48);
       img.fill(grau, color: img.ColorRgb8(128, 128, 128));
       final jpeg = Uint8List.fromList(img.encodeJpg(grau));
@@ -601,7 +603,13 @@ void main() {
       vorher = DevelopRender.basisbilder;
       DevelopRender.basisbilder = Basisbilder(
         wandle:
-            (datei, {required maxDimension, required objektivkorrektur}) async {
+            (
+              datei, {
+              required maxDimension,
+              required objektivkorrektur,
+              required verlustfrei,
+            }) async {
+              verlustfreiGefragt.add(verlustfrei);
               umwandlungen.add((
                 datei: p.basename(datei.path),
                 kante: maxDimension,
@@ -679,6 +687,18 @@ void main() {
         }
         expect(umwandlungen, hasLength(6));
         expect(DevelopRender.basisbilder.anzahl, lessThanOrEqualTo(3));
+      },
+    );
+
+    test(
+      'gespeichert wird aus einem verlustfreien Ausgangsbild (#681)',
+      () async {
+        // Die Vorschau bleibt beim schnellen JPEG; ab der Kante des
+        // Speicherns (4096) fragt der Render nach einem PNG.
+        final raw = legeRaw('aufnahme.arw');
+        await rendere(raw);
+        await rendere(raw, kante: 4096);
+        expect(verlustfreiGefragt, [false, true]);
       },
     );
 

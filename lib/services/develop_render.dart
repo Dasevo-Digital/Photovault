@@ -80,15 +80,35 @@ class DevelopRender {
   /// Entwickeln-Bildschirms, für den sie gehalten werden.
   static void vergissBasisbilder() => _basisbilder.leeren();
 
+  /// Bis zu dieser Zielkante ist ein Render eine Vorschau: das gezeigte
+  /// Bild (1600), das Vorher-Bild, der Zuschnittdialog. Darüber wird
+  /// gespeichert (4096), exportiert oder restauriert, und das
+  /// Ausgangsbild kommt verlustfrei (#681).
+  static const vorschauHoechstens = 2048;
+
+  /// Die Formatumwandlung für [Basisbilder]. [verlustfrei] fragt zuerst
+  /// nach einem PNG; kommt keins, ein JPEG in Qualität 100 statt 90.
   static Future<Uint8List?> _wandle(
     File datei, {
     required int maxDimension,
     required bool objektivkorrektur,
-  }) => NativeImageConverter.convertToJpegBytes(
-    datei,
-    maxDimension: maxDimension,
-    objektivkorrektur: objektivkorrektur,
-  );
+    required bool verlustfrei,
+  }) async {
+    if (verlustfrei) {
+      final png = await NativeImageConverter.verlustfreiesZwischenbild(
+        datei,
+        maxDimension: maxDimension,
+        objektivkorrektur: objektivkorrektur,
+      );
+      if (png != null) return png;
+    }
+    return NativeImageConverter.convertToJpegBytes(
+      datei,
+      maxDimension: maxDimension,
+      quality: verlustfrei ? 1.0 : 0.9,
+      objektivkorrektur: objektivkorrektur,
+    );
+  }
 
   /// Rendert [datei] und gibt JPEG-Bytes zurück, oder `null`, wenn schon
   /// das Bild nicht zu lesen war. HEIC und RAW gehen erst durch die
@@ -97,7 +117,9 @@ class DevelopRender {
   ///
   /// Die Umwandlung geschieht je Datei, Objektivschalter und Kante nur
   /// einmal (siehe [Basisbilder]); jede weitere Regleränderung rechnet nur
-  /// noch den Shader.
+  /// noch den Shader. Über [vorschauHoechstens] kommt das Ausgangsbild
+  /// verlustfrei (#681): Bis 3.89 wurde auch aus einem JPEG in Qualität 90
+  /// gespeichert, und starkes Aufhellen zog dessen Blöcke heraus.
   static Future<Uint8List?> rendere(
     File datei, {
     required DevelopAdjustments adjustments,
@@ -118,6 +140,7 @@ class DevelopRender {
                 maxDimension,
               ),
               objektivkorrektur: adjustments.lensCorrectionEnabled,
+              verlustfrei: maxDimension > vorschauHoechstens,
             )
           : await datei.readAsBytes();
     } catch (e) {
@@ -154,6 +177,7 @@ typedef Bildwandler =
       File datei, {
       required int maxDimension,
       required bool objektivkorrektur,
+      required bool verlustfrei,
     });
 
 /// Die neutralen Ausgangsbilder von RAW und HEIC für [DevelopRender] –
@@ -168,8 +192,8 @@ typedef Bildwandler =
 ///
 /// **Was den Schlüssel bildet.** Die Datei samt Grösse und Änderungszeit
 /// (ein ersetztes Original ist ein anderes Bild), die Kante (gespeichert
-/// wird grösser als gezeigt) und der Objektivschalter (die Korrektur
-/// entzerrt schon beim Wandeln). Eine Umwandlung, die noch läuft, wird
+/// wird grösser als gezeigt), der Objektivschalter (die Korrektur
+/// entzerrt schon beim Wandeln) und ob verlustfrei (#681). Eine Umwandlung, die noch läuft, wird
 /// geteilt statt ein zweites Mal gestartet.
 ///
 /// **Wie lange.** Für eine Sitzung im Entwickeln-Bildschirm: Vorschau,
@@ -197,6 +221,7 @@ class Basisbilder {
     File datei, {
     required int maxDimension,
     required bool objektivkorrektur,
+    bool verlustfrei = false,
   }) async {
     final stand = await datei.stat();
     final schluessel = [
@@ -205,6 +230,7 @@ class Basisbilder {
       stand.modified.microsecondsSinceEpoch,
       maxDimension,
       objektivkorrektur,
+      verlustfrei,
     ].join('|');
     // Zwischen dem Nachsehen und dem Eintragen liegt kein `await`: Ein
     // zweiter Aufruf findet die laufende Umwandlung schon vor.
@@ -217,6 +243,7 @@ class Basisbilder {
       datei,
       maxDimension: maxDimension,
       objektivkorrektur: objektivkorrektur,
+      verlustfrei: verlustfrei,
     );
     _bilder[schluessel] = neu;
     while (_bilder.length > plaetze) {

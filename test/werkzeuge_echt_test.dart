@@ -88,6 +88,30 @@ void main() {
       expect(rechts.g, greaterThan(80));
       expect(rechts.r, lessThan(120));
     }, skip: !vorlage.existsSync() ? 'Vorlage fehlt' : null);
+
+    // #681: Gespeichert wird aus einem verlustfreien Ausgangsbild. Ob das
+    // heif-dec dieser Maschine (Flatpak, Windows-Paket) PNG schreibt, sagt
+    // nur der Aufruf selbst; ohne libpng fiele es auf JPEG 100 zurück.
+    test('heif-dec schreibt selbst PNG (#681)', () async {
+      final werkzeug = await hole('heif-dec');
+      if (werkzeug == null) return;
+      final heic = File(p.join(temp.path, 'foto.heic'))
+        ..writeAsBytesSync(vorlage.readAsBytesSync());
+      final png = p.join(temp.path, 'aus.png');
+
+      final r = await Process.run(werkzeug, [heic.path, png]);
+
+      expect(r.exitCode, 0, reason: '${r.stderr}');
+      final bytes = File(png).readAsBytesSync();
+      expect(img.findFormatForData(bytes), img.ImageFormat.png);
+
+      final zwischen = await DesktopImageTools.verlustfreiesZwischenbild(
+        heic,
+        maxDimension: 600,
+      );
+      expect(img.findFormatForData(zwischen!), img.ImageFormat.png);
+      expect(img.decodeImage(zwischen)!.width, 600);
+    }, skip: !vorlage.existsSync() ? 'Vorlage fehlt' : null);
   });
 
   group('AVIF', () {

@@ -474,6 +474,52 @@ class DesktopImageTools {
     int maxDimension = 2048,
     int quality = 90,
     bool objektivkorrektur = true,
+  }) => _wandle(
+    datei,
+    maxDimension: maxDimension,
+    quality: quality,
+    objektivkorrektur: objektivkorrektur,
+    verlustfrei: false,
+  );
+
+  /// Wie [convertToJpeg], aber ohne verlustbehaftete Stufe: das Ergebnis
+  /// als PNG (#681). Für das Ausgangsbild, aus dem der Entwickeln-
+  /// Bildschirm unter Linux und Windows speichert (`DevelopRender`).
+  ///
+  /// **Warum.** Bis 3.89 entstand das gespeicherte Ergebnis aus einem JPEG
+  /// in Qualität 90 mit halbierten Farbauflösungen. Starkes Aufhellen
+  /// oder Anheben der Schatten zog dessen Blöcke und Abrisse sichtbar
+  /// heraus; am Mac rechnet Core Image auf den Rohdaten.
+  ///
+  /// **Woher die Stufen kommen.** `dcraw_emu` schreibt ohnehin ein TIFF,
+  /// verlustfrei. `heif-dec` schreibt PNG, wenn es mit libpng gebaut ist
+  /// (Flatpak und Windows-Paket bringen libpng mit); kann es das nicht,
+  /// schreibt es ein JPEG in Qualität 100. Verkleinert wird wie sonst über
+  /// libvips oder Dart, kodiert dann als PNG.
+  ///
+  /// Gerechnet wird weiter in acht Bit je Kanal: Der Shader bekommt sein
+  /// Bild vom Dekoder der Oberfläche, und der liefert acht.
+  static Future<Uint8List?> verlustfreiesZwischenbild(
+    File datei, {
+    int maxDimension = 2048,
+    bool objektivkorrektur = true,
+  }) => _wandle(
+    datei,
+    maxDimension: maxDimension,
+    quality: 100,
+    objektivkorrektur: objektivkorrektur,
+    verlustfrei: true,
+  );
+
+  /// Die Umwandlung hinter [convertToJpeg] und
+  /// [verlustfreiesZwischenbild]. [verlustfrei] kodiert am Ende PNG statt
+  /// JPEG und fragt heif-dec nach PNG.
+  static Future<Uint8List?> _wandle(
+    File datei, {
+    required int maxDimension,
+    required int quality,
+    required bool objektivkorrektur,
+    required bool verlustfrei,
   }) async {
     // **Die Bytes schlagen den Namen** (#523). Das Telefon schickte ein
     // HEIC unter dem Namen `IMG_6549.DNG`; nach der Endung ging es an
@@ -491,13 +537,16 @@ class DesktopImageTools {
     // Original, der Datenschutzexport brach bei jedem gewöhnlichen Foto
     // ab. Steckt hinter der Endung etwas anderes, versuchen es danach die
     // Werkzeuge.
-    if (endung == '.jxl') return _jxl(datei, maxDimension, quality);
+    if (endung == '.jxl') {
+      return _jxl(datei, maxDimension, quality, png: verlustfrei);
+    }
     if (vipsEndungen.contains(endung)) {
       final schnell = await _mitVips(
         datei.path,
         maxDimension,
         quality,
         drehen: true,
+        png: verlustfrei,
       );
       if (schnell != null) return schnell;
     }
@@ -510,6 +559,7 @@ class DesktopImageTools {
             maxDimension,
             quality,
             drehen: true,
+            png: verlustfrei,
           ),
         );
         if (direkt != null) return direkt;
@@ -545,6 +595,7 @@ class DesktopImageTools {
               ausrichtung: jpegExifLage(eingebettet) == null
                   ? kopf.ausrichtung
                   : null,
+              png: verlustfrei,
             ),
           );
           if (r != null) return r;
@@ -564,23 +615,21 @@ class DesktopImageTools {
       if (libheifEndungen.contains(endung)) {
         final werkzeug = await aufruf('heif-dec');
         if (werkzeug == null) return null;
-        final r = await _laufe(werkzeug, [datei.path, ziel]);
-        if (r == null || r.exitCode != 0) return null;
-        // Enthält die Datei mehrere Bilder (Serienaufnahmen, Live Photos),
-        // schreibt heif-dec nicht "out.jpg", sondern "out-1.jpg" usw.
-        // Dann das erste davon nehmen, statt an der fehlenden out.jpg zu
-        // scheitern.
-        if (!await File(ziel).exists()) {
-          final erstes =
-              temp
-                  .listSync()
-                  .whereType<File>()
-                  .where((f) => p.basename(f.path).startsWith('out-'))
-                  .toList()
-                ..sort((a, b) => a.path.compareTo(b.path));
-          if (erstes.isEmpty) return null;
-          await erstes.first.rename(ziel);
-        }
+        // Verlustfrei zuerst als PNG; kann heif-dec das nicht, als JPEG in
+        // Qualität 100 (#681). Gelesen wird beides nach dem Inhalt, der
+        // Name der Zwischendatei spielt danach keine Rolle mehr.
+        final gelungen =
+            (verlustfrei &&
+                await _heifDec(werkzeug, datei, temp, 'out.png', ziel: ziel)) ||
+            await _heifDec(
+              werkzeug,
+              datei,
+              temp,
+              'out.jpg',
+              ziel: ziel,
+              optionen: verlustfrei ? const ['-q', '100'] : const [],
+            );
+        if (!gelungen) return null;
       } else {
         final werkzeug = await aufruf('dcraw_emu');
         if (werkzeug == null) return null;
@@ -616,6 +665,7 @@ class DesktopImageTools {
           maxDimension,
           quality,
           drehen: false,
+          png: verlustfrei,
         );
         if (schnell != null) return schnell;
       }
@@ -629,6 +679,7 @@ class DesktopImageTools {
           maxDimension,
           quality,
           korrekturQuelle: korrekturQuelle,
+          png: verlustfrei,
         ),
       );
     } catch (_) {
@@ -639,6 +690,38 @@ class DesktopImageTools {
         await temp?.delete(recursive: true);
       } catch (_) {}
     }
+  }
+
+  /// Lässt heif-dec [datei] nach [name] in [temp] auspacken und legt das
+  /// Ergebnis unter [ziel] ab. `false`, wenn es scheitert oder nichts
+  /// schreibt.
+  ///
+  /// Enthält die Datei mehrere Bilder (Serienaufnahmen, Live Photos),
+  /// schreibt heif-dec nicht "out.jpg", sondern "out-1.jpg" usw. Dann
+  /// das erste davon nehmen, statt an der fehlenden out.jpg zu scheitern.
+  static Future<bool> _heifDec(
+    String werkzeug,
+    File datei,
+    Directory temp,
+    String name, {
+    required String ziel,
+    List<String> optionen = const [],
+  }) async {
+    final aus = p.join(temp.path, name);
+    final r = await _laufe(werkzeug, [...optionen, datei.path, aus]);
+    if (r == null || r.exitCode != 0) return false;
+    if (!await File(aus).exists()) {
+      final stamm = '${p.basenameWithoutExtension(name)}-';
+      final endung = p.extension(name);
+      final erstes = temp.listSync().whereType<File>().where((f) {
+        final n = p.basename(f.path);
+        return n.startsWith(stamm) && n.endsWith(endung);
+      }).toList()..sort((a, b) => a.path.compareTo(b.path));
+      if (erstes.isEmpty) return false;
+      await erstes.first.rename(aus);
+    }
+    if (aus != ziel) await File(aus).rename(ziel);
+    return true;
   }
 
   /// Das Format, das die ersten Bytes von [datei] behaupten, als Endung –
@@ -665,13 +748,15 @@ class DesktopImageTools {
   static Future<Uint8List?> _jxl(
     File datei,
     int maxDimension,
-    int quality,
-  ) async {
+    int quality, {
+    bool png = false,
+  }) async {
     final schnell = await _mitVips(
       datei.path,
       maxDimension,
       quality,
       drehen: true,
+      png: png,
     );
     if (schnell != null) return schnell;
     final werkzeug = await aufruf('djxl');
@@ -679,21 +764,27 @@ class DesktopImageTools {
     Directory? temp;
     try {
       temp = await Directory.systemTemp.createTemp('pv_jxl_');
-      final png = p.join(temp.path, 'out.png');
-      final r = await _laufe(werkzeug, [datei.path, png]);
-      if (r == null || r.exitCode != 0 || !await File(png).exists()) {
+      final ausgepackt = p.join(temp.path, 'out.png');
+      final r = await _laufe(werkzeug, [datei.path, ausgepackt]);
+      if (r == null || r.exitCode != 0 || !await File(ausgepackt).exists()) {
         return null;
       }
       final ueberVips = await _mitVips(
-        png,
+        ausgepackt,
         maxDimension,
         quality,
         drehen: false,
+        png: png,
       );
       if (ueberVips != null) return ueberVips;
       return await berechne(
         _skaliereUndKodiere,
-        _SkalierAuftrag(await File(png).readAsBytes(), maxDimension, quality),
+        _SkalierAuftrag(
+          await File(ausgepackt).readAsBytes(),
+          maxDimension,
+          quality,
+          png: png,
+        ),
       );
     } catch (_) {
       return null;
@@ -737,19 +828,21 @@ class DesktopImageTools {
   /// `keep=icc`. heif-dec reicht das EXIF einer HEIC samt Ort weiter;
   /// wer gewandelte Bytes bekommt, verlässt sich darauf, dass nichts davon
   /// mitkommt. [drehen] wendet die Lage aus dem EXIF an; die Bilder von
-  /// heif-dec und dcraw_emu liegen schon richtig.
+  /// heif-dec und dcraw_emu liegen schon richtig. Mit [png] verlustfrei
+  /// als PNG statt als JPEG in [quality] (#681).
   static Future<Uint8List?> _mitVips(
     String quelle,
     int maxDimension,
     int quality, {
     required bool drehen,
+    bool png = false,
   }) async {
     final werkzeug = await aufruf('vipsthumbnail');
     if (werkzeug == null) return null;
     Directory? temp;
     try {
       temp = await Directory.systemTemp.createTemp('pv_vips_');
-      final ziel = p.join(temp.path, 'aus.jpg');
+      final ziel = p.join(temp.path, png ? 'aus.png' : 'aus.jpg');
       final kante = math.min(maxDimension, _vipsOhneGrenze);
       final r = await _laufe(werkzeug, [
         quelle,
@@ -759,7 +852,8 @@ class DesktopImageTools {
         if (maxDimension < _vipsOhneGrenze) '--linear',
         if (!drehen) '--no-rotate',
         '-o',
-        '$ziel[Q=$quality,keep=icc]',
+        // Schnell gepackt: Das PNG lebt nur bis zum nächsten Dekodieren.
+        png ? '$ziel[compression=1,keep=icc]' : '$ziel[Q=$quality,keep=icc]',
       ]);
       if (r == null || r.exitCode != 0) return null;
       final aus = File(ziel);
@@ -1106,6 +1200,9 @@ class _SkalierAuftrag {
   /// Eine Lage von aussen (1 bis 8) – für das JPEG in einer Rohdatei, das
   /// so liegt wie der Sensor und dessen Lage im Kopf der Rohdatei steht.
   final int? ausrichtung;
+
+  /// PNG statt JPEG in [quality] (#681).
+  final bool png;
   const _SkalierAuftrag(
     this.bytes,
     this.maxDimension,
@@ -1113,11 +1210,12 @@ class _SkalierAuftrag {
     this.korrekturQuelle,
     this.drehen = false,
     this.ausrichtung,
+    this.png = false,
   });
 }
 
 /// Top-Level-Funktion für [berechne] – verkleinert auf die längste Kante
-/// und kodiert als JPEG.
+/// und kodiert als JPEG, mit [_SkalierAuftrag.png] als PNG.
 Uint8List? _skaliereUndKodiere(_SkalierAuftrag a) {
   final gelesen = img.decodeImage(a.bytes);
   if (gelesen == null) return null;
@@ -1157,5 +1255,14 @@ Uint8List? _skaliereUndKodiere(_SkalierAuftrag a) {
   // davon mitkommt. heif-dec etwa reicht das EXIF einer HEIC weiter.
   ausgabe.exif = img.ExifData();
   ausgabe.iccProfile ??= profil;
+  if (a.png) {
+    // Schnell gepackt wie bei libvips; acht Bit genügen dem Dekoder, der
+    // es danach liest (siehe verlustfreiesZwischenbild).
+    final achtBit = ausgabe.bitsPerChannel > 8
+        ? ausgabe.convert(format: img.Format.uint8)
+        : ausgabe;
+    achtBit.iccProfile ??= ausgabe.iccProfile;
+    return Uint8List.fromList(img.encodePng(achtBit, level: 1));
+  }
   return Uint8List.fromList(img.encodeJpg(ausgabe, quality: a.quality));
 }

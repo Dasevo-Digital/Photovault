@@ -418,6 +418,23 @@ class NativeImageConverter {
     }
   }
 
+  /// Wie [convertToJpegBytes], aber verlustfrei als PNG – nur über die
+  /// Werkzeuge unter Linux und Windows, siehe
+  /// [DesktopImageTools.verlustfreiesZwischenbild] (#681). Unter macOS
+  /// `null`: Dort rechnet Core Image aus dem Original.
+  static Future<Uint8List?> verlustfreiesZwischenbild(
+    File file, {
+    int maxDimension = 2048,
+    bool objektivkorrektur = true,
+  }) async {
+    if (!_ueberWerkzeuge) return null;
+    return DesktopImageTools.verlustfreiesZwischenbild(
+      file,
+      maxDimension: maxDimension,
+      objektivkorrektur: objektivkorrektur,
+    );
+  }
+
   /// Rendert eine Bilddatei mit nicht-destruktiven Entwicklungs-Anpassungen
   /// (siehe DevelopScreen) zu JPEG-Bytes. Für RAW-Dateien über
   /// CIRAWFilter-Eigenschaften, für alle anderen Formate über eine
