@@ -14,6 +14,7 @@ import '../sitzung.dart';
 import 'ansichtsleiste.dart';
 import 'erinnerungen.dart';
 import 'jahresende.dart';
+import 'listenvorrat.dart';
 import 'raster.dart';
 import 'sicherung.dart';
 
@@ -56,11 +57,15 @@ class _ZeitleisteState extends State<Zeitleiste> {
   late var _gliederung = sitzung.gliederung;
   late var _spalten = sitzung.listenspalten.alsText();
 
-  // Die Angaben, die die Liste über die Rasterzeile hinaus zeigt – für
-  // genau die Liste, für die sie geholt wurden.
-  Map<String, Listenangaben> _angaben = const {};
-  List<Rasterzeile>? _angabenFuer;
-  List<Rasterzeile>? _angabenHolt;
+  // Die Angaben, die die Liste über die Rasterzeile hinaus zeigt – nur für
+  // die Zeilen, die sie gerade zeigt (#653).
+  late final _vorrat = Listenvorrat((ids) => sitzung.db.listenangaben(ids));
+
+  // Die Kameramodelle für die Gliederung nach Kamera – für genau die
+  // Liste, für die sie geholt wurden.
+  Map<String, String> _kameras = const {};
+  List<Rasterzeile>? _kamerasFuer;
+  List<Rasterzeile>? _kamerasHolt;
 
   void _sitzungGeaendert() {
     final s = sitzung;
@@ -83,16 +88,18 @@ class _ZeitleisteState extends State<Zeitleiste> {
     });
   }
 
-  void _holeAngaben(List<Rasterzeile> zeilen) {
-    if (identical(zeilen, _angabenFuer) || identical(zeilen, _angabenHolt)) {
+  /// Nach Kamera braucht die Liste das Modell jeder Zeile: eine schmale
+  /// Abfrage nur dieser Spalte, einmal je Liste (#653).
+  void _holeKameras(List<Rasterzeile> zeilen) {
+    if (identical(zeilen, _kamerasFuer) || identical(zeilen, _kamerasHolt)) {
       return;
     }
-    _angabenHolt = zeilen;
-    sitzung.db.listenangaben([for (final z in zeilen) z.id]).then((a) {
-      if (!mounted || !identical(_angabenHolt, zeilen)) return;
+    _kamerasHolt = zeilen;
+    sitzung.db.kameramodelle().then((k) {
+      if (!mounted || !identical(_kamerasHolt, zeilen)) return;
       setState(() {
-        _angaben = a;
-        _angabenFuer = zeilen;
+        _kameras = k;
+        _kamerasFuer = zeilen;
       });
     });
   }
@@ -102,9 +109,7 @@ class _ZeitleisteState extends State<Zeitleiste> {
   List<Rasterzeile> _nachKamera(List<Rasterzeile> zeilen) {
     final gruppen = <String, List<Rasterzeile>>{};
     for (final z in zeilen) {
-      final k =
-          kamerabezeichnungAus(z.cameraMake, _angaben[z.id]?.kameramodell) ??
-          '';
+      final k = kamerabezeichnungAus(z.cameraMake, _kameras[z.id]) ?? '';
       gruppen.putIfAbsent(k, () => []).add(z);
     }
     final schluessel = gruppen.keys.toList()
@@ -117,7 +122,7 @@ class _ZeitleisteState extends State<Zeitleiste> {
   }
 
   List<Rasterzeile>? _kameraVon;
-  Map<String, Listenangaben>? _kameraMit;
+  Map<String, String>? _kameraMit;
   List<Rasterzeile> _kameraListe = const [];
 
   /// Die Zeilen vom Server, dazwischen die nur auf dem Telefon und die der
@@ -164,6 +169,7 @@ class _ZeitleisteState extends State<Zeitleiste> {
   @override
   void dispose() {
     sitzung.removeListener(_sitzungGeaendert);
+    _vorrat.dispose();
     super.dispose();
   }
 
@@ -196,13 +202,14 @@ class _ZeitleisteState extends State<Zeitleiste> {
           final nachDatum = nachAufnahmedatum(_sortierung);
           final gliederung = nachDatum ? _gliederung : ListenGruppierung.keine;
           if (_alsListe) {
-            _holeAngaben(server);
+            _vorrat.neueListe(server);
             if (gliederung == ListenGruppierung.kamera) {
+              _holeKameras(server);
               if (!identical(_kameraVon, zeilen) ||
-                  !identical(_kameraMit, _angaben)) {
+                  !identical(_kameraMit, _kameras)) {
                 _kameraListe = _nachKamera(zeilen);
                 _kameraVon = zeilen;
-                _kameraMit = _angaben;
+                _kameraMit = _kameras;
               }
               zeilen = _kameraListe;
             }
@@ -239,7 +246,8 @@ class _ZeitleisteState extends State<Zeitleiste> {
                     nachOben: widget.nachOben,
                     liste: _alsListe
                         ? Listenansicht(
-                            angaben: _angaben,
+                            angaben: _vorrat,
+                            kameras: _kameras,
                             gliederung: gliederung,
                             spalten: sitzung.listenspalten,
                           )

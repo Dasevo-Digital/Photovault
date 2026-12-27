@@ -69,4 +69,23 @@ extension ListenangabenAbfrage on AppDatabase {
     }
     return aus;
   }
+
+  /// Das Kameramodell jeder Aufnahme, die eines hat – für die Gliederung
+  /// „Kamera“ der Liste (#653), die es für alle Zeilen braucht, nicht nur
+  /// für die sichtbaren.
+  ///
+  /// Eine schmale Abfrage über die ganze Tabelle statt [listenangaben] für
+  /// alle Kennungen: eine Spalte statt elf und keine Stücke zu 500
+  /// Platzhaltern.
+  Future<Map<String, String>> kameramodelle() async {
+    final zeilen = await customSelect(
+      'SELECT id, camera_model FROM assets '
+      "WHERE camera_model IS NOT NULL AND camera_model != ''",
+      readsFrom: {assets},
+    ).get();
+    return {
+      for (final z in zeilen)
+        z.read<String>('id'): z.read<String>('camera_model'),
+    };
+  }
 }

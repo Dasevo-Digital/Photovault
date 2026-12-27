@@ -25,6 +25,7 @@ import '../sitzung.dart';
 import 'auswahl.dart';
 import 'betrachter.dart';
 import 'geteilt_handy.dart';
+import 'listenvorrat.dart';
 import 'markieren.dart';
 
 /// Aufnahmen als Raster – auf Wunsch nach Monaten und Tagen gegliedert,
@@ -43,11 +44,17 @@ class Listenansicht {
     required this.angaben,
     required this.gliederung,
     required this.spalten,
+    this.kameras = const {},
   });
 
-  final Map<String, Listenangaben> angaben;
+  /// Die Angaben je Zeile, geholt erst für die, die zu sehen sind (#653).
+  final Listenvorrat angaben;
   final ListenGruppierung gliederung;
   final Listenspaltenwahl spalten;
+
+  /// Das Kameramodell aller Zeilen – nur für die Gliederung nach Kamera,
+  /// die es für jede braucht (`kameramodelle` im Kern).
+  final Map<String, String> kameras;
 }
 
 class AufnahmenRaster extends StatefulWidget {
@@ -1129,9 +1136,9 @@ class _AufnahmenRasterState extends State<AufnahmenRaster> {
       zeilen.length,
       l.gliederung,
       sprache,
-      // Nur die Köpfe nach Kamera hängen an den Angaben; eine Map
+      // Nur die Köpfe nach Kamera hängen an den Modellen; eine Map
       // vergleicht sich über ihre Identität, wie die Zeitleiste sie hält.
-      l.gliederung == ListenGruppierung.kamera ? l.angaben : null,
+      l.gliederung == ListenGruppierung.kamera ? l.kameras : null,
     );
     if (identical(zeilen, _listeFuer) && schluessel == _listeSchluessel) {
       return _listeCache;
@@ -1166,7 +1173,7 @@ class _AufnahmenRasterState extends State<AufnahmenRaster> {
       ListenGruppierung.kamera => listenEintraege(
         zeilen,
         kopf: (z) =>
-            kamerabezeichnungAus(z.cameraMake, l.angaben[z.id]?.kameramodell) ??
+            kamerabezeichnungAus(z.cameraMake, l.kameras[z.id]) ??
             t.listeOhneKamera,
       ),
       ListenGruppierung.keine => listenEintraege(zeilen),
@@ -1180,7 +1187,7 @@ class _AufnahmenRasterState extends State<AufnahmenRaster> {
   /// gewählten Spalten – schmal wie im Browser auf dem Telefon.
   Widget _listenzeile(int i, Listenansicht l, double hoehe) {
     final z = widget.zeilen[i];
-    final a = l.angaben[z.id] ?? const Listenangaben();
+    final a = l.angaben.fuer(z.id) ?? const Listenangaben();
     final t = AppTexte.of(context);
     final farben = Theme.of(context).colorScheme;
     final sprache = Localizations.localeOf(context).toLanguageTag();
@@ -1414,7 +1421,12 @@ class _AufnahmenRasterState extends State<AufnahmenRaster> {
                       overflow: TextOverflow.ellipsis,
                     ),
                   )
-                : _listenzeile(e.index, l, zeilenHoehe);
+                // Zeichnet neu, sobald ihre Angaben da sind (#653).
+                : ListenableBuilder(
+                    listenable: l.angaben,
+                    builder: (context, _) =>
+                        _listenzeile(e.index, l, zeilenHoehe),
+                  );
           },
         ),
       );

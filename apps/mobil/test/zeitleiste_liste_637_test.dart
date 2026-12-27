@@ -13,6 +13,7 @@ import 'package:kern/services/listenspalten.dart';
 import 'package:kern/services/storage_paths.dart';
 import 'package:photo_vault_mobil/l10n/app_localizations.dart';
 import 'package:photo_vault_mobil/lokal/ungesichert.dart';
+import 'package:photo_vault_mobil/seiten/listenvorrat.dart';
 import 'package:photo_vault_mobil/seiten/raster.dart';
 import 'package:photo_vault_mobil/seiten/zeitleiste.dart';
 import 'package:photo_vault_mobil/sicherung/dienst.dart';
@@ -132,7 +133,8 @@ void main() {
       ..db = db
       ..paths = pfade;
     final zeilen = _dreiMonate(1000);
-    final angaben = <String, Listenangaben>{};
+    final angaben = Listenvorrat.fest(const <String, Listenangaben>{});
+    addTearDown(angaben.dispose);
     late StateSetter neu;
     await tester.pumpWidget(
       MaterialApp(
