@@ -710,6 +710,16 @@ class AppTexteDe extends AppTexte {
   }
 
   @override
+  String sicherungRest(String zeit) {
+    return 'noch $zeit';
+  }
+
+  @override
+  String sicherungDateiHochgeladen(String datei, String prozent) {
+    return '$datei: $prozent hochgeladen';
+  }
+
+  @override
   String sicherungZuletzt(String zeit) {
     return 'Zuletzt: $zeit';
   }

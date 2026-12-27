@@ -4,6 +4,7 @@ import 'dart:ui';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/widgets.dart';
+import 'package:intl/intl.dart';
 import 'package:kern/abgleich/verbindung.dart';
 import 'package:kern/abgleich/verbindungsdatei.dart';
 import 'package:photo_manager/photo_manager.dart';
@@ -16,6 +17,7 @@ import 'netz.dart';
 import 'photo_manager_rolle.dart';
 import 'sofort.dart' show Sofortstand;
 import 'stand.dart';
+import 'tempo.dart';
 
 /// Die Sicherung, wenn die App nicht offen ist.
 ///
@@ -51,6 +53,10 @@ const _uebergabe = 'de.dasevo.photovault.sicherung.weiter';
 /// Die kurze Auffrischung unter iOS (siehe oben).
 const kurzaufgabe = 'de.dasevo.photovault.sicherung.kurz';
 
+/// Die Benachrichtigung des Vordergrunddiensts unter Android. Den Stand
+/// darin zeigt `Sicherungsmeldung.kt` (#710); die Nummer steht dort auch.
+const _benachrichtigung = 7100;
+
 var _gestoppt = false;
 
 @pragma('vm:entry-point')
@@ -75,6 +81,9 @@ void sicherungImHintergrund() {
       await sichereImHintergrund(
         abbrechen: () => _gestoppt || DateTime.now().isAfter(frist),
         kurz: aufgabe == kurzaufgabe,
+        meldung: Platform.isAndroid && daten?['uebergabe'] == true
+            ? _meldeInBenachrichtigung()
+            : null,
       );
     } catch (e) {
       debugPrint('Sicherung im Hintergrund: $e');
@@ -96,6 +105,7 @@ void sicherungImHintergrund() {
 Future<Laufbericht?> sichereImHintergrund({
   required bool Function() abbrechen,
   bool kurz = false,
+  void Function(Fortschritt)? meldung,
 }) async {
   final ordner = await Sitzung.vorgabeOrdner();
   final v = await Verbindungsdatei.lies(ordner);
@@ -141,7 +151,7 @@ Future<Laufbericht?> sichereImHintergrund({
     // Prozess hinterlässt sie für zwei Minuten; so lange wird gewartet.
     for (var versuch = 0; ; versuch++) {
       try {
-        return await lauf.laufe(abbrechen: halt);
+        return await lauf.laufe(abbrechen: halt, meldung: meldung);
       } on Gesperrt {
         if (versuch >= 30 || halt()) return null;
         await Future<void>.delayed(const Duration(seconds: 5));
@@ -260,14 +270,62 @@ Future<void> uebergib(Sicherungseinstellungen e) async {
     sicherungsaufgabe,
     constraints: _bedingungen(e),
     existingWorkPolicy: ExistingWorkPolicy.keep,
+    // Daran erkennt die Aufgabe, dass sie ihren Stand in der
+    // Benachrichtigung zeigt (#710).
+    inputData: const {'uebergabe': true},
     foregroundServiceConfig: ForegroundServiceConfig(
       notificationTitle: t.sicherungBenachrichtigungTitel,
       notificationText: t.sicherungBenachrichtigungText,
       notificationChannelId: 'sicherung',
       notificationChannelName: t.sicherungKanal,
+      notificationId: _benachrichtigung,
       foregroundServiceType: ForegroundServiceType.dataSync,
     ),
   );
+}
+
+/// Reicht den Stand des Laufs an die Benachrichtigung (#710): über den
+/// Fortschritt von WorkManager, den `Sicherungsmeldung.kt` liest. Höchstens
+/// alle zwei Sekunden – jede Meldung schreibt in die Datenbank von
+/// WorkManager.
+void Function(Fortschritt) _meldeInBenachrichtigung() {
+  final sprache = _sprache();
+  final t = lookupAppTexte(sprache);
+  var zuletzt = DateTime.fromMillisecondsSinceEpoch(0);
+  return (f) {
+    final jetzt = DateTime.now();
+    if (jetzt.difference(zuletzt) < const Duration(seconds: 2)) return;
+    zuletzt = jetzt;
+    unawaited(
+      Workmanager()
+          .reportProgress(benachrichtigungsstand(t, f, sprache.languageCode))
+          .catchError((Object _) {}),
+    );
+  };
+}
+
+/// Was die Benachrichtigung zeigt: oben der Gesamtstand, darunter die
+/// Datei mit Prozent und Geschwindigkeit, und als Balken die Datei
+/// (`prozent`, -1 ohne Datei).
+@visibleForTesting
+Map<String, Object> benachrichtigungsstand(
+  AppTexte t,
+  Fortschritt f,
+  String sprache,
+) {
+  final datei = f.datei, anteil = f.anteil, tempo = f.tempo;
+  return {
+    'titel': t.sicherungStand(f.sicher, f.gesamt),
+    'text': datei == null
+        ? t.sicherungBenachrichtigungText
+        : [
+            t.sicherungLaedt(datei),
+            if (anteil != null)
+              NumberFormat.percentPattern(sprache).format(anteil),
+            if (tempo != null) tempoText(tempo, sprache),
+          ].join(' · '),
+    'prozent': anteil == null ? -1 : (anteil * 100).floor(),
+  };
 }
 
 Locale _sprache() {

@@ -369,6 +369,27 @@
       }
     }
   },
+  "sicherungRest": "noch {zeit}",
+  "@sicherungRest": {
+    "description": "Restzeit der Datei, die gerade hochgeht, z. B. „noch 3 min“ (#710).",
+    "placeholders": {
+      "zeit": {
+        "type": "String"
+      }
+    }
+  },
+  "sicherungDateiHochgeladen": "{datei}: {prozent} hochgeladen",
+  "@sicherungDateiHochgeladen": {
+    "description": "Für Bildschirmleser: wie weit die Datei ist, die gerade hochgeht (#710).",
+    "placeholders": {
+      "datei": {
+        "type": "String"
+      },
+      "prozent": {
+        "type": "String"
+      }
+    }
+  },
   "sicherungZuletzt": "Zuletzt: {zeit}",
   "@sicherungZuletzt": {
     "placeholders": {

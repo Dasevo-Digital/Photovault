@@ -19,6 +19,7 @@ class TusHochladen {
     this.stille = const Duration(minutes: 2),
     this.antwortFrist = const Duration(minutes: 5),
     this.warte = _warte,
+    this.meldeTakt = const Duration(milliseconds: 250),
   }) : _groesse = stueck;
 
   final Serververbindung verbindung;
@@ -40,6 +41,11 @@ class TusHochladen {
   /// [Serververbindung.sendeStueck]).
   final Duration stille;
   final Duration antwortFrist;
+
+  /// Wie oft `fortschritt` innerhalb eines Stücks höchstens kommt (#710):
+  /// Vorher kam er erst nach jedem Stück, bei einem grossen Video über
+  /// langsames Netz also minutenlang nicht.
+  final Duration meldeTakt;
 
   /// Wartet nach einem Abbruch vor dem nächsten Versuch (für Tests
   /// ersetzbar).
@@ -75,6 +81,9 @@ class TusHochladen {
   ///
   /// [abbrechen] wird vor jedem Stück gefragt; sagt es ja, endet [lade] mit
   /// [Abgebrochen]. Der Upload bleibt dann auf dem Server liegen.
+  ///
+  /// [fortschritt] kommt nach jedem Stück mit dem Stand des Servers und
+  /// dazwischen höchstens alle [meldeTakt] mit dem, was schon hinausging.
   Future<Map<String, String>> lade(
     File datei,
     String pfad,
@@ -131,6 +140,8 @@ class TusHochladen {
       angelegt?.call(ort);
     }
     var fehlversuche = 0;
+    final takt = Stopwatch()..start();
+    var gemeldet = Duration.zero;
     final roh = await datei.open();
     try {
       while (true) {
@@ -151,6 +162,14 @@ class TusHochladen {
             inhalt: bytes,
             stille: stille,
             antwortFrist: antwortFrist,
+            gesendet: fortschritt == null
+                ? null
+                : (g) {
+                    // Das Ende des Stücks meldet die Antwort des Servers.
+                    if (g >= n || takt.elapsed - gemeldet < meldeTakt) return;
+                    gemeldet = takt.elapsed;
+                    fortschritt(versatz + g, laenge);
+                  },
           );
           if (r.statusCode == 409) {
             // Ohne Stand: Der Upload ist fertig, ein anderer Lauf hat ihn
@@ -165,6 +184,7 @@ class TusHochladen {
           }
           versatz = int.parse(r.headers['upload-offset']!);
           fehlversuche = 0;
+          gemeldet = takt.elapsed;
           fortschritt?.call(versatz, laenge);
           if (versatz >= laenge) return r.headers;
           _groesse = naechstesStueck(n, uhr.elapsed);

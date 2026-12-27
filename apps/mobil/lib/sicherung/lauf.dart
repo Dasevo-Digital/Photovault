@@ -10,6 +10,7 @@ import 'package:kern/abgleich/verbindung.dart';
 
 import 'kamerarolle.dart';
 import 'stand.dart';
+import 'tempo.dart';
 
 /// Ein Durchgang der Sicherung: was in der Kamerarolle noch nicht sicher
 /// ist, zum Server.
@@ -49,6 +50,7 @@ class Sicherungslauf {
     @visibleForTesting this.pruefTakt = const Duration(seconds: 1),
     @visibleForTesting this.wiederholung = TusHochladen.wiederholungsabstaende,
     this.laengstesWarten = const Duration(minutes: 2),
+    @visibleForTesting this.uhr,
   });
 
   final Kamerarolle rolle;
@@ -104,6 +106,12 @@ class Sicherungslauf {
   /// nicht, sondern hört auf; der nächste Lauf versucht es wieder.
   final Duration laengstesWarten;
 
+  /// Die Uhr für die Geschwindigkeit im [Fortschritt] (für Tests).
+  final DateTime Function()? uhr;
+
+  /// Seit wann die Sperre beim Hochladen zuletzt verlängert wurde.
+  final _gesperrt = Stopwatch()..start();
+
   /// Wann es zuletzt voranging (siehe [stillstand]).
   DateTime _voran = DateTime.now();
   void _geht() => _voran = DateTime.now();
@@ -134,18 +142,25 @@ class Sicherungslauf {
     var vollstaendig = false;
     Laufabbruch? abbruch;
     var offen = <Rolleneintrag>[];
-    void melde({String? datei, int? bytes, int? von}) => meldung?.call(
-      Fortschritt(
-        gesamt: gesamt,
-        sicher: sicher,
-        hochgeladen: hochgeladen,
-        vorhanden: vorhanden,
-        fehlgeschlagen: fehlgeschlagen,
-        datei: datei,
-        bytes: bytes,
-        von: von,
-      ),
-    );
+    final tempo = Uploadtempo(uhr: uhr);
+    void melde({String? datei, int? bytes, int? von}) {
+      if (meldung == null) return;
+      if (datei != null && bytes != null) tempo.melde(datei, bytes);
+      meldung(
+        Fortschritt(
+          gesamt: gesamt,
+          sicher: sicher,
+          hochgeladen: hochgeladen,
+          vorhanden: vorhanden,
+          fehlgeschlagen: fehlgeschlagen,
+          datei: datei,
+          bytes: bytes,
+          von: von,
+          tempo: datei == null ? null : tempo.bytesJeSekunde,
+        ),
+      );
+    }
+
     try {
       final e = stand.einstellungen;
       final eintraege = await rolle.eintraege(videos: e.videos);
@@ -501,9 +516,14 @@ class Sicherungslauf {
               angelegt: (ort) => stand.merkeOrt(x.id, f.teil, summe, ort),
               abbrechen: abbrechen,
               fortschritt: (bytes, von) {
-                // Ein grosses Video braucht länger als die Sperre gilt.
+                // Ein grosses Video braucht länger als die Sperre gilt. Der
+                // Fortschritt kommt jetzt auch innerhalb eines Stücks (#710),
+                // mehrmals je Sekunde; die Sperre genügt alle zehn.
                 _geht();
-                stand.sperre(wer);
+                if (_gesperrt.elapsed > const Duration(seconds: 10)) {
+                  stand.sperre(wer);
+                  _gesperrt.reset();
+                }
                 melde(datei: f.name, bytes: bytes, von: von);
               },
             ),
@@ -644,6 +664,7 @@ class Fortschritt {
     this.datei,
     this.bytes,
     this.von,
+    this.tempo,
   });
 
   /// Einträge in den gewählten Alben.
@@ -664,4 +685,23 @@ class Fortschritt {
   final String? datei;
   final int? bytes;
   final int? von;
+
+  /// Wie schnell der Upload gerade geht, in Bytes je Sekunde (gleitender
+  /// Mittelwert, siehe [Uploadtempo]); `null`, solange es nichts zu messen
+  /// gibt (#710).
+  final double? tempo;
+
+  /// Wie weit die [datei] ist, 0 bis 1; `null` ohne Datei.
+  double? get anteil {
+    final b = bytes, v = von;
+    if (datei == null || b == null || v == null || v <= 0) return null;
+    return (b / v).clamp(0.0, 1.0);
+  }
+
+  /// Wie lange der Rest der [datei] beim jetzigen [tempo] noch braucht.
+  Duration? get rest {
+    final b = bytes, v = von;
+    if (datei == null || b == null || v == null) return null;
+    return restzeit(b, v, tempo);
+  }
 }

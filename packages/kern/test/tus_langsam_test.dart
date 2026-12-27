@@ -175,6 +175,38 @@ void main() {
     expect(server.stuecke.every((s) => s >= 64 * 1024), isTrue);
   });
 
+  test(
+    '#710 der Fortschritt kommt auch innerhalb eines Stücks, gedrosselt',
+    () async {
+      const stueck = 1024 * 1024;
+      final server = _LangsamerServer(takt: const Duration(milliseconds: 20));
+      final tus = TusHochladen(
+        verbindung(server),
+        stueck: stueck,
+        kleinstesStueck: stueck,
+        meldeTakt: const Duration(milliseconds: 60),
+      );
+      final stellen = <int>[];
+      await tus.lade(
+        datei(stueck),
+        'api/v1/hochladen',
+        {},
+        fortschritt: (erledigt, gesamt) {
+          expect(gesamt, stueck);
+          stellen.add(erledigt);
+        },
+      );
+      // 16 Teile in gut 320 ms, gemeldet höchstens alle 60 ms: einige
+      // Zwischenstände, aber nicht jeder Teil.
+      final zwischen = stellen.where((s) => s < stueck).toList();
+      expect(zwischen.length, inInclusiveRange(2, 8));
+      expect(stellen.last, stueck);
+      for (var i = 1; i < stellen.length; i++) {
+        expect(stellen[i], greaterThan(stellen[i - 1]));
+      }
+    },
+  );
+
   test('#708 naechstesStueck: so viel, wie in der Stückdauer hinausgeht', () {
     final tus = TusHochladen(
       Serververbindung(Uri.parse('http://server/'), 'token'),

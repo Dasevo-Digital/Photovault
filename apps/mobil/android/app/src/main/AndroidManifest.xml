@@ -23,9 +23,11 @@
     <!-- Klartext zulassen: Ein Server im Heimnetz oder im VPN spricht oft
          ohne TLS. Android kann das nicht auf das eigene Netz begrenzen;
          das tut die App selbst (ohneTlsErlaubt im Kern), wie unter iOS. -->
+    <!-- Eigene Application: Sie zeigt den Stand der Sicherung in der
+         Benachrichtigung des Vordergrunddiensts (Sicherungsmeldung.kt, #710). -->
     <application
         android:label="@string/app_name"
-        android:name="${applicationName}"
+        android:name=".PhotoVaultApp"
         android:icon="@mipmap/ic_launcher"
         android:fullBackupContent="@xml/backup_regeln"
         android:dataExtractionRules="@xml/datenuebertragung"

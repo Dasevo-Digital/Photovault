@@ -1189,6 +1189,18 @@ abstract class AppTexte {
   /// **'Lädt {datei} hoch'**
   String sicherungLaedt(String datei);
 
+  /// Restzeit der Datei, die gerade hochgeht, z. B. „noch 3 min“ (#710).
+  ///
+  /// In de, this message translates to:
+  /// **'noch {zeit}'**
+  String sicherungRest(String zeit);
+
+  /// Für Bildschirmleser: wie weit die Datei ist, die gerade hochgeht (#710).
+  ///
+  /// In de, this message translates to:
+  /// **'{datei}: {prozent} hochgeladen'**
+  String sicherungDateiHochgeladen(String datei, String prozent);
+
   /// No description provided for @sicherungZuletzt.
   ///
   /// In de, this message translates to:

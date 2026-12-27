@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -9,8 +10,10 @@ import 'package:photo_manager/photo_manager.dart';
 import '../fehlertext.dart';
 import '../l10n/app_localizations.dart';
 import '../sicherung/dienst.dart';
+import '../sicherung/lauf.dart' show Fortschritt;
 import '../sicherung/photo_manager_rolle.dart';
 import '../sicherung/sofort.dart';
+import '../sicherung/tempo.dart';
 
 /// Kamerarolle sichern: ein- und ausschalten, sehen, wie weit es ist, und
 /// was mitgeht.
@@ -296,6 +299,21 @@ class Sicherungsseite extends StatelessWidget {
     };
   }
 
+  /// „Lädt IMG_0001.MOV hoch · 2,4 MB/s · noch 3 min“ (#710).
+  static String _laedtText(
+    AppTexte t,
+    Fortschritt f,
+    String datei,
+    String sprache,
+  ) {
+    final tempo = f.tempo, rest = f.rest;
+    return [
+      t.sicherungLaedt(datei),
+      if (tempo != null) tempoText(tempo, sprache),
+      if (rest != null) t.sicherungRest(dauerText(rest)),
+    ].join(' · ');
+  }
+
   List<Widget> _stand(BuildContext context, AppTexte t) {
     final f = dienst.fortschritt;
     final b = dienst.letzterLauf;
@@ -313,12 +331,21 @@ class Sicherungsseite extends StatelessWidget {
       null => null,
     };
     final fehler = dienst.fehler;
+    final datei = f?.datei;
+    final anteil = f?.anteil;
     return [
       ListTile(
+        // Wie weit die Datei ist, die gerade hochgeht (#710); der Balken
+        // darunter zeigt immer den Gesamtstand.
         leading: dienst.laeuft
-            ? const SizedBox.square(
-                dimension: 24,
-                child: CircularProgressIndicator(strokeWidth: 2.5),
+            ? Dateikreis(
+                anteil: anteil,
+                semantik: datei == null || anteil == null
+                    ? null
+                    : t.sicherungDateiHochgeladen(
+                        datei,
+                        NumberFormat.percentPattern(sprache).format(anteil),
+                      ),
               )
             : Icon(
                 gesamt != null && sicher == gesamt
@@ -331,8 +358,8 @@ class Sicherungsseite extends StatelessWidget {
               : t.sicherungStand(sicher ?? 0, gesamt),
         ),
         subtitle: Text(
-          f?.datei != null
-              ? t.sicherungLaedt(f!.datei!)
+          f != null && datei != null
+              ? _laedtText(t, f, datei, sprache)
               : warte ??
                     (b == null
                         ? t.sicherungNochNicht
@@ -344,11 +371,7 @@ class Sicherungsseite extends StatelessWidget {
       if (gesamt != null && gesamt > 0)
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: LinearProgressIndicator(
-            value: f?.von != null && f!.von! > 0
-                ? f.bytes! / f.von!
-                : (sicher ?? 0) / gesamt,
-          ),
+          child: LinearProgressIndicator(value: (sicher ?? 0) / gesamt),
         ),
       if (dienst.sofort != Sofortstand.aus)
         ListTile(
@@ -397,6 +420,72 @@ class Sicherungsseite extends StatelessWidget {
       ),
     ];
   }
+}
+
+/// Wie weit die Datei ist, die gerade hochgeht (#710): ein Kreis, der sich
+/// im Uhrzeigersinn füllt. Ohne [anteil] (beim Bereitstellen, beim Rechnen
+/// der Prüfsummen) dreht sich der Kreis wie bisher.
+class Dateikreis extends StatelessWidget {
+  const Dateikreis({super.key, this.anteil, this.semantik});
+
+  /// 0 bis 1.
+  final double? anteil;
+
+  /// Was ein Bildschirmleser sagt, etwa „IMG_0001.MOV: 42 % hochgeladen“.
+  final String? semantik;
+
+  @override
+  Widget build(BuildContext context) {
+    final a = anteil;
+    if (a == null) {
+      return const SizedBox.square(
+        dimension: 24,
+        child: CircularProgressIndicator(strokeWidth: 2.5),
+      );
+    }
+    return Semantics(
+      label: semantik,
+      child: SizedBox.square(
+        dimension: 24,
+        child: CustomPaint(
+          painter: _Kreisfuellung(a, Theme.of(context).colorScheme.primary),
+        ),
+      ),
+    );
+  }
+}
+
+class _Kreisfuellung extends CustomPainter {
+  _Kreisfuellung(this.anteil, this.farbe);
+
+  final double anteil;
+  final Color farbe;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const rand = 2.0;
+    final kreis = (Offset.zero & size).deflate(rand / 2);
+    canvas
+      ..drawOval(kreis, Paint()..color = farbe.withValues(alpha: 0.15))
+      ..drawArc(
+        kreis,
+        -math.pi / 2,
+        2 * math.pi * anteil.clamp(0.0, 1.0),
+        true,
+        Paint()..color = farbe,
+      )
+      ..drawOval(
+        kreis,
+        Paint()
+          ..color = farbe
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = rand,
+      );
+  }
+
+  @override
+  bool shouldRepaint(_Kreisfuellung alt) =>
+      alt.anteil != anteil || alt.farbe != farbe;
 }
 
 /// Welche Alben mitgehen – „Alle Fotos“ oder eine Auswahl. Mit
