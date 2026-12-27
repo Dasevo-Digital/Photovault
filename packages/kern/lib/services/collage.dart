@@ -331,6 +331,10 @@ Uint8List mitAufnahmezeit(Uint8List jpeg, DateTime zeit) {
 
 /// Der Dateiname einer neuen Collage: der Tag ihres jüngsten Fotos und
 /// eine Zahl, damit zwei Collagen desselben Tags sich nicht treffen.
+///
+/// **Am Namen erkennt der Jahresrückblick eine Collage** und lässt sie
+/// aus Zahlen und Auswahl (#693, `_keineCollage` in aktivitaeten.dart).
+/// Wer ihn ändert, ändert dort das Muster mit.
 String collageDateiname(DateTime zeit) {
   final t = zeit.toLocal();
   String zwei(int n) => n.toString().padLeft(2, '0');

@@ -2561,6 +2561,10 @@ void main() {
     )!;
     expect((klein.width, klein.height), (900, 600), reason: 'Querformat');
 
+    Future<Map<String, Object?>> rueckblick() async => jsonAus(
+      await frag('GET', '/api/v1/jahresrueckblick/2026', token: erikaToken),
+    );
+    final vorher = await rueckblick();
     final r = await collage({'ids': ids, 'vorlage': 'monate', 'jahr': 2026});
     expect(r.statusCode, 201);
     final neu = (await db.assetById(
@@ -2568,6 +2572,11 @@ void main() {
     ))!;
     expect(neu.fileCreatedAt, DateTime(2026, 12, 31, 12));
     expect((neu.widthPx, neu.heightPx), (3600, 2400));
+    // Im eigenen Jahresrückblick zählt sie nicht mit (#693).
+    final nachher = await rueckblick();
+    for (final feld in ['fotos', 'tage', 'jeMonat', 'monatsbeste']) {
+      expect(nachher[feld], vorher[feld], reason: feld);
+    }
 
     for (final falsch in const [
       {'jahr': '2026'},

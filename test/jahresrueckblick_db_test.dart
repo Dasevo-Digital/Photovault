@@ -2,6 +2,7 @@ import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kern/db/database.dart';
+import 'package:kern/services/collage.dart';
 import 'package:kern/services/erinnerungsfilter.dart';
 import 'package:kern/services/rueckblickseite.dart';
 
@@ -304,6 +305,70 @@ void main() {
     expect([for (final a in liste) a.id], ['scan', 'd', 'e', 'f']);
     expect(liste.length, rekord.fotos + rekord.videos);
   });
+
+  test(
+    'Collagen der App zählen nicht und werden kein Monatsbestes (#693)',
+    () async {
+      final vorher = await jahresinhalt(db, 2026);
+      final karteVorher = (await jahreskarte(db, 2026))!;
+      Future<void> collage(String id, DateTime zeit) => db
+          .into(db.assets)
+          .insert(
+            AssetsCompanion.insert(
+              id: id,
+              originalFileName: collageDateiname(zeit),
+              relativePath: '$id.jpg',
+              checksum: id,
+              type: 'IMAGE',
+              fileCreatedAt: zeit,
+              importedAt: zeit,
+              isFavorite: const Value(true),
+            ),
+          );
+      // Die Jahrescollage am 31.12. – ein Favorit ohne andere Dezemberfotos,
+      // sonst Dezember-Bestes – und eine gewöhnliche am stärksten Tag, beide
+      // mit Person Q darauf.
+      await collage('jahrescollage', jahrescollageZeit(2026));
+      await collage('collage', DateTime(2026, 5, 2, 13));
+      await gesicht('f9', 'jahrescollage', 'q');
+      await gesicht('f10', 'collage', 'q');
+
+      final i = await jahresinhalt(db, 2026);
+      expect(i.zahlen.fotos, vorher.zahlen.fotos);
+      expect(i.zahlen.tage, vorher.zahlen.tage);
+      expect(i.zahlen.jeMonat, vorher.zahlen.jeMonat);
+      expect(i.hoehepunkte.staerksterTag, vorher.hoehepunkte.staerksterTag);
+      expect(
+        [for (final b in i.monatsbeste) b.foto.id],
+        [for (final b in vorher.monatsbeste) b.foto.id],
+      );
+      expect(
+        [for (final k in i.film) k.monat],
+        [for (final k in vorher.film) k.monat],
+      );
+      expect(
+        [for (final a in i.auswahl) a.id],
+        [for (final a in vorher.auswahl) a.id],
+      );
+      expect(
+        {for (final p in i.personen) p.person.id: p.anzahl},
+        {for (final p in vorher.personen) p.person.id: p.anzahl},
+      );
+      final karte = (await jahreskarte(db, 2026))!;
+      expect(karte.zahlen.fotos, karteVorher.zahlen.fotos);
+      expect(
+        [for (final a in karte.vorschau) a.id],
+        [for (final a in karteVorher.vorschau) a.id],
+      );
+
+      // Ein Foto, das nur so ähnlich heisst, ist keine Collage der App.
+      await aufnahme('Collage vom Urlaub', DateTime(2026, 8, 8, 12));
+      expect(
+        (await jahresinhalt(db, 2026)).zahlen.fotos,
+        vorher.zahlen.fotos + 1,
+      );
+    },
+  );
 
   test('die Karte zum Jahresende: Zahlen wie die Seite, Vorschau', () async {
     final seite = await jahresinhalt(db, 2026);

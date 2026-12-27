@@ -185,13 +185,27 @@ extension AktivitaetenAbfragen on AppDatabase {
     ).get()).map(Rasterzeile.ausZeile).toList();
   }
 
+  /// Ob eine Aufnahme keine Collage dieser App ist – erkannt an ihrem
+  /// Namen, den `collageDateiname` (collage.dart) vergibt: „Collage
+  /// JJJJ-MM-TT 12345.jpg“. Ein eigenes Merkmal am Asset bräuchte einen
+  /// Schemaschritt; der Name steht seit der ersten Collage (#301) so da und
+  /// übersteht Sicherung und Wiederherstellung.
+  ///
+  /// Für den Jahresrückblick (#693): Eine Collage zeigt Fotos, die schon
+  /// zählen. Mitgezählt erhöhte jede Fassung die Zahlen des Jahres, und die
+  /// Jahrescollage am 31.12. konnte selbst Monatsbestes werden – Kapitel im
+  /// Film, Vorschau der Karte, Feld der nächsten Collage.
+  Expression<bool> _keineCollage($AssetsTable t) =>
+      t.originalFileName.like('Collage ____-__-__ %.jpg').not();
+
   /// Die Personen, die zwischen [von] und [bis] am häufigsten auf Fotos
   /// sind, mit der Zahl der Aufnahmen – für den Jahresrückblick.
   ///
   /// Gezählt werden Aufnahmen, nicht Gesichter: Wer auf einem Gruppenbild
   /// zweimal erkannt wurde, war trotzdem nur einmal dabei. Gezählt wird,
   /// was die Zeitleiste zeigt ([_inZeitleiste]): Ein archiviertes Foto
-  /// zählt so wenig mit wie in den Zahlen des Jahres (#691).
+  /// zählt so wenig mit wie in den Zahlen des Jahres (#691), eine Collage
+  /// ebenso wenig ([_keineCollage]).
   Future<List<({PersonData person, int anzahl})>> personenImZeitraum(
     DateTime von,
     DateTime bis, {
@@ -209,7 +223,8 @@ extension AktivitaetenAbfragen on AppDatabase {
                 assets.isTrashed.equals(false) &
                 assets.isLocked.equals(false) &
                 _imZeitraum(assets, von, bis) &
-                _inZeitleiste(assets),
+                _inZeitleiste(assets) &
+                _keineCollage(assets),
           )
           ..groupBy([faces.personId])
           ..orderBy([OrderingTerm.desc(anzahl)])
@@ -272,6 +287,10 @@ extension AktivitaetenAbfragen on AppDatabase {
   /// als Monatsbestes stünde über die Collage sonst wieder in der
   /// Zeitleiste, und die Zahl des Jahres wiche vom Kalender ab
   /// ([assetCountsByYear]).
+  ///
+  /// **Ohne die Collagen der App** ([_keineCollage], #693): Sie zeigen Fotos,
+  /// die schon zählen. Darin – und nur darin – weicht die Zahl vom Kalender
+  /// ab, der die Collage in der Zeitleiste zeigt.
   Future<List<Jahresaufnahme>> jahresaufnahmenImZeitraum(
     DateTime von,
     DateTime bis, {
@@ -300,7 +319,8 @@ extension AktivitaetenAbfragen on AppDatabase {
             a.isTrashed.equals(false) &
             a.isLocked.equals(false) &
             _imZeitraum(a, von, bis) &
-            _inZeitleiste(a),
+            _inZeitleiste(a) &
+            _keineCollage(a),
       );
     return [
       for (final z in await abfrage.get())
