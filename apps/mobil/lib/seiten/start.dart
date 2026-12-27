@@ -69,21 +69,36 @@ class _StartState extends State<Start> {
     if (!widget.sitzung.inGastansicht) unawaited(_widgetziel());
   }
 
-  var _oeffnetZiel = false;
+  /// Solange die Frage nach dem gemerkten Foto läuft – nicht, solange es
+  /// offen ist: Sonst blieb ein zweiter Tipp nativ gemerkt und öffnete
+  /// sich erst Stunden später beim nächsten Zurückkommen.
+  var _holtZiel = false;
+
+  /// Ein Tipp kam, während die Frage lief: gleich danach noch einmal.
+  var _nochmalHolen = false;
 
   /// Öffnet das Foto, auf das im Widget getippt wurde.
   Future<void> _widgetziel() async {
     // Über der Gastansicht wäre der volle Betrachter offen (#696); das Ziel
     // bleibt gemerkt, bis sie endet.
-    if (_oeffnetZiel || widget.sitzung.inGastansicht) return;
-    _oeffnetZiel = true;
-    try {
-      final z = await Widgetkanal.offenes();
-      if (z == null || !mounted) return;
-      await oeffneWidgetziel(context, widget.sitzung, z);
-    } finally {
-      _oeffnetZiel = false;
+    if (widget.sitzung.inGastansicht) return;
+    if (_holtZiel) {
+      _nochmalHolen = true;
+      return;
     }
+    _holtZiel = true;
+    final Widgetziel? z;
+    try {
+      z = await Widgetkanal.offenes();
+    } finally {
+      _holtZiel = false;
+    }
+    if (_nochmalHolen && mounted) {
+      _nochmalHolen = false;
+      unawaited(_widgetziel());
+    }
+    if (z == null || !mounted) return;
+    await oeffneWidgetziel(context, widget.sitzung, z);
   }
 
   /// Fotos, die seit Tagen in der Kammer liegen, fallen sonst nicht auf

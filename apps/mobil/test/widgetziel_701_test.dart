@@ -13,6 +13,7 @@ import 'package:kern/services/storage_paths.dart';
 import 'package:photo_vault_mobil/gemeinsam.dart';
 import 'package:photo_vault_mobil/l10n/app_localizations.dart';
 import 'package:photo_vault_mobil/seiten/betrachter.dart';
+import 'package:photo_vault_mobil/seiten/start.dart';
 import 'package:photo_vault_mobil/sitzung.dart';
 import 'package:photo_vault_mobil/widgetziel.dart';
 
@@ -97,7 +98,11 @@ void main() {
       final pfade = (await tester.runAsync(
         () => StoragePaths.forTesting(ordner),
       ))!;
-      for (final (id, gesperrt) in [('frei', false), ('zu', true)]) {
+      for (final (id, gesperrt) in [
+        ('frei', false),
+        ('zu', true),
+        ('zwei', false),
+      ]) {
         await db.insertAsset(
           AssetsCompanion.insert(
             id: id,
@@ -157,6 +162,110 @@ void main() {
         expect(find.byType(Betrachter), findsNothing, reason: id);
       }
       await ende(tester);
+    });
+
+    group('auf der Startseite', () {
+      late List<String> abgeholt;
+      late List<Object?> antworten;
+
+      /// Die App mit der Startseite; [antworten] sind der Reihe nach, was
+      /// `offen` sagt (eine Future wartet), danach nichts.
+      Future<void> starte(WidgetTester tester) async {
+        final (sitzung, _) = await baue(tester);
+        abgeholt = [];
+        boten.setMockMethodCallHandler(_widgetkanal, (c) async {
+          abgeholt.add(c.method);
+          if (antworten.isEmpty) return null;
+          final a = antworten.removeAt(0);
+          return a is Future ? await a : a;
+        });
+        await tester.pumpWidget(
+          MaterialApp(
+            locale: const Locale('de'),
+            localizationsDelegates: AppTexte.localizationsDelegates,
+            supportedLocales: AppTexte.supportedLocales,
+            home: Start(sitzung: sitzung),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      /// Wie die App, wenn unter iOS ein Tipp aufs Widget kommt.
+      Future<void> neu(WidgetTester tester) async {
+        await boten.handlePlatformMessage(
+          _widgetkanal.name,
+          _widgetkanal.codec.encodeMethodCall(const MethodCall('neu')),
+          (_) {},
+        );
+        await tester.pump();
+      }
+
+      Future<void> bisGeladen(WidgetTester tester) async {
+        for (var i = 0; i < 5; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 20)),
+          );
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        await tester.pumpAndSettle();
+      }
+
+      List<List<String>> offene(WidgetTester tester) => [
+        for (final b in tester.widgetList<Betrachter>(
+          find.byType(Betrachter, skipOffstage: false),
+        ))
+          [for (final z in b.zeilen) z.id],
+      ];
+
+      testWidgets('ein zweiter Tipp öffnet sein Foto, auch wenn das erste '
+          'noch offen ist', (tester) async {
+        antworten = [null];
+        await starte(tester);
+        expect(abgeholt, ['offen']);
+
+        antworten = [
+          {'id': 'frei'},
+        ];
+        await neu(tester);
+        await bisGeladen(tester);
+        expect(offene(tester), [
+          ['frei'],
+        ]);
+
+        antworten = [
+          {'id': 'zwei'},
+        ];
+        await neu(tester);
+        await bisGeladen(tester);
+        expect(abgeholt, ['offen', 'offen', 'offen']);
+        expect(offene(tester), [
+          ['frei'],
+          ['zwei'],
+        ]);
+        await ende(tester);
+      }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+      testWidgets('ein Tipp, während die Frage noch läuft, wird gleich danach '
+          'abgeholt', (tester) async {
+        final erste = Completer<Object?>();
+        antworten = [erste.future];
+        await starte(tester);
+        expect(abgeholt, ['offen']);
+
+        // Die Szene merkt sich das Foto erst nach der ersten Frage.
+        antworten = [
+          {'id': 'frei'},
+        ];
+        await neu(tester);
+        expect(abgeholt, ['offen'], reason: 'die erste läuft noch');
+        erste.complete(null);
+        await bisGeladen(tester);
+        expect(abgeholt, ['offen', 'offen']);
+        expect(offene(tester), [
+          ['frei'],
+        ]);
+        await ende(tester);
+      }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
     });
   });
 }
