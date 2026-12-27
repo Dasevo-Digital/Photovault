@@ -660,6 +660,13 @@ class ExportService {
   }
 }
 
+/// So viele Pixel darf ein Export haben, in dem [verdeckeGesichter]
+/// Gesichter und Kennzeichen verwischt – dieselbe Grenze wie bei der
+/// Farbumrechnung ([farbumrechnungHoechstensPixel]) und beim Wasserzeichen.
+/// Dekodiert wird im eigenen Isolat; bei 120 MP hält das Bild in drei
+/// Kanälen rund 360 MB, wie bei den beiden anderen Wegen.
+const verdeckenHoechstensPixel = farbumrechnungHoechstensPixel;
+
 /// Rechtecke von Textzeilen, die Form und Inhalt eines europäischen
 /// Kennzeichens haben. Das ist bewusst konservativ: mindestens ein Buchstabe
 /// und eine Ziffer, höchstens zwölf sichtbare Zeichen und ein deutlich
@@ -690,10 +697,16 @@ List<(double, double, double, double)> kennzeichenBoxen(String? ocrBoxen) {
 /// Verwischt bekannte Gesichtsbereiche in einem bereits nach JPEG
 /// gerenderten Export. Die Rechtecke sind normiert und bleiben daher auch
 /// nach einer Größenänderung gültig.
+///
+/// Bis zu derselben Grösse wie Farbumrechnung und Wasserzeichen
+/// ([verdeckenHoechstensPixel], #678). Bis 3.89 galt hier die Vorgabe von
+/// [JpegIcc.masse], 32 MP: Seit #505 ging ein Export in voller Auflösung
+/// einer 45-MP-Kamera oder ein Panorama ohne Verdecken durch und
+/// scheiterte mit Verdecken an `pv_jpeg_masse`.
 Uint8List verdeckeGesichter(
   ({Uint8List bytes, List<(double, double, double, double)> boxen}) args,
 ) {
-  JpegIcc.masse(args.bytes);
+  JpegIcc.masse(args.bytes, maxPixel: verdeckenHoechstensPixel);
   final profil = JpegIcc.lesen(args.bytes);
   final image = img.decodeImage(args.bytes);
   if (image == null) return args.bytes;

@@ -460,7 +460,8 @@ typedef WasserzeichenAuftrag = ({
 /// gut 60 Millionen Pixel, ein zusammengefügtes Panorama höchstens 50
 /// Millionen bei bis zu 30000 Pixeln an der langen Seite
 /// (`zusammenfuegen/panorama.dart`). Darüber hinaus hält die Grenze Bomben
-/// ab – wie beim Verdecken von Gesichtern, nur weiter.
+/// ab. Farbumrechnung und das Verdecken von Gesichtern im Export nehmen
+/// dieselbe (#505, #678).
 const wasserzeichenHoechstensFotoPixel = 120000000;
 
 /// [WasserzeichenAuftrag.jpeg] mit eingerechnetem Zeichen, wieder als
