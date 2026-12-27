@@ -33,20 +33,51 @@ class Heimnetzweg {
 }
 
 /// Der Port fürs Heimnetz nimmt nur Verbindungen aus dem eigenen Netz an:
-/// von einer privaten Adresse, Loopback oder Link-Local. Wer ihn aus
-/// Versehen nach aussen freigibt, gibt dort nichts preis; von aussen ist
+/// von einer privaten Adresse, Loopback oder Link-Local; von aussen ist
 /// der Weg über den Reverse Proxy.
+///
+/// Auf die Quelladresse allein ist dabei kein Verlass: Leitet Docker den
+/// Port über `docker-proxy` weiter (IPv6, Docker Desktop, rootless), sieht
+/// der Server jede Verbindung vom Gateway des Netzes, auch eine von
+/// aussen. Deshalb gilt an diesem Port zweierlei (#699):
+/// - Köpfe eines Proxys (`X-Forwarded-For`, `Forwarded`, `X-Real-IP`, …)
+///   fallen weg. Davor steht nie ein Proxy, und ein Gerät im Netz könnte
+///   sich sonst mit `PV_PROXY=privat` jede Adresse geben – an der Bremse
+///   für Anmeldeversuche vorbei.
+/// - Was der Server nur dem Heimnetz erlaubt (das erste Konto einrichten,
+///   die Gesundheit ohne Anmeldung), gibt es hier nie; die Anfrage trägt
+///   dafür [heimnetzportKennung] ([Absender.ausDemHeimnetz]). Die Geräte
+///   brauchen das nicht: Sie kommen mit ihrem Token.
 Middleware get nurAusDemHeimnetz =>
     (innerer) => (anfrage) {
       final info = anfrage.context['shelf.io.connection_info'];
       if (info is HttpConnectionInfo && imEigenenNetz(info.remoteAddress)) {
-        return innerer(anfrage);
+        return innerer(
+          anfrage.change(
+            headers: {for (final k in proxykoepfe) k: null},
+            context: {heimnetzportKennung: true},
+          ),
+        );
       }
       return Response.forbidden(
         'Nur aus dem Heimnetz.',
         headers: {'content-type': 'text/plain; charset=utf-8'},
       );
     };
+
+/// Steht im Kontext einer Anfrage, die über den Port fürs Heimnetz kam.
+const heimnetzportKennung = 'pv.heimnetzport';
+
+/// Was ein Proxy über den Absender sagt – am Port fürs Heimnetz ohne
+/// Geltung.
+const proxykoepfe = {
+  'forwarded',
+  'x-forwarded-for',
+  'x-forwarded-host',
+  'x-forwarded-proto',
+  'x-forwarded-port',
+  'x-real-ip',
+};
 
 /// Das selbst ausgestellte Zertifikat für den Port im Heimnetz: ECDSA mit
 /// P-256 und SHA-256, ausgestellt auf den Host der Heimadresse.

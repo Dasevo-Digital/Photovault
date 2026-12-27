@@ -3,6 +3,8 @@ import 'dart:typed_data';
 
 import 'package:shelf/shelf.dart';
 
+import 'heimnetz.dart' show heimnetzportKennung;
+
 /// Von welcher Adresse eine Anfrage kommt – auch hinter einem Reverse
 /// Proxy.
 ///
@@ -50,6 +52,9 @@ class Absender {
   /// Proxy sähe jede Anfrage aus wie aus dem Heimnetz – auch die von
   /// aussen.
   bool ausDemHeimnetz(Request anfrage) {
+    // Am Port fürs Heimnetz ist die Quelladresse hinter docker-proxy nicht
+    // verlässlich (siehe nurAusDemHeimnetz, #699).
+    if (anfrage.context[heimnetzportKennung] == true) return false;
     final info = anfrage.context['shelf.io.connection_info'];
     final direkt = info is HttpConnectionInfo
         ? info.remoteAddress.address

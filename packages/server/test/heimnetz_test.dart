@@ -219,6 +219,41 @@ void main() {
     },
   );
 
+  test('am Port fürs Heimnetz gelten keine Proxy-Köpfe und keine Rechte '
+      'des Heimnetzes', () async {
+    // Hinter docker-proxy kommt jede Verbindung vom Gateway, auch eine von
+    // aussen; und PV_PROXY=privat glaubte sonst jedem Gerät im Netz.
+    final absender = Absender(const ['privat']);
+    late Request drinnen;
+    final h = nurAusDemHeimnetz((r) {
+      drinnen = r;
+      return Response.ok('drin');
+    });
+    final r = Request(
+      'GET',
+      Uri.parse('https://nas.example:8791/api/v1/zustand'),
+      headers: {
+        'x-forwarded-for': '203.0.113.9',
+        'forwarded': 'for=203.0.113.9',
+        'x-real-ip': '203.0.113.9',
+      },
+      context: {'shelf.io.connection_info': _Verbindung('fd00:17::1')},
+    );
+    expect((await h(r)).statusCode, 200);
+    expect(drinnen.headers.keys, isNot(contains('x-forwarded-for')));
+    expect(drinnen.headers.keys, isNot(contains('forwarded')));
+    expect(drinnen.headers.keys, isNot(contains('x-real-ip')));
+    expect(absender.von(drinnen), 'fd00:17::1');
+    expect(absender.ausDemHeimnetz(drinnen), isFalse);
+    // Am Hauptport bleibt es, wie es war.
+    final direkt = Request(
+      'GET',
+      Uri.parse('http://127.0.0.1:8790/api/v1/zustand'),
+      context: {'shelf.io.connection_info': _Verbindung('fd00::20')},
+    );
+    expect(absender.ausDemHeimnetz(direkt), isTrue);
+  });
+
   test('PV_HEIMADRESSE: Name oder Adresse, nur https, eigener Port', () {
     Einstellungen mit(Map<String, String> u) =>
         Einstellungen.ausUmgebung({'PV_DATEN': ordner.path, ...u});

@@ -13,8 +13,9 @@ services:
     ports:
       - "127.0.0.1:8790:8790"
       # Mit PV_HEIMADRESSE: der Weg übers Heimnetz (TLS, nur aus dem
-      # eigenen Netz).
-      #- "8791:8791"
+      # eigenen Netz). Nur an die Adresse im Heimnetz binden, nicht an
+      # alle – sonst kommt IPv6 über docker-proxy (siehe README, Heimnetz).
+      #- "<Adresse im Heimnetz>:8791:8791"
     env_file: photo-vault.env
     volumes:
       - photo-vault-daten:/daten

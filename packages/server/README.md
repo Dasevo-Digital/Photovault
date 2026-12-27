@@ -293,9 +293,15 @@ Der Server hört dann zusätzlich auf `PV_HEIMNETZ_PORT` (Vorgabe 8791,
 alle Adressen) mit TLS und einem selbst ausgestellten Zertifikat, das er
 in `PV_DATEN/heimnetz.zertifikat` ablegt und selbst erneuert. Dieser Port
 antwortet nur Verbindungen aus dem eigenen Netz. Den Proxy braucht es dafür
-nicht; im Docker-Bild gehört der Port nach aussen weitergeleitet
-(`-p 8791:8791`; mit einem anderen Port draussen steht er in
-`PV_HEIMADRESSE`).
+nicht; im Docker-Bild gehört der Port nach aussen weitergeleitet, und zwar
+nur an die Adresse des Rechners im Heimnetz (`-p <Adresse im Heimnetz>:8791:8791`;
+mit einem anderen Port draussen steht er in `PV_HEIMADRESSE`). Mit
+`-p 8791:8791` nimmt Docker auch IPv6 an und reicht solche Verbindungen
+über `docker-proxy` weiter; der Server sieht sie dann alle vom Gateway des
+Docker-Netzes, auch die von aussen. Darum gelten an diesem Port weder
+Köpfe eines Proxys noch die Rechte des Heimnetzes (das erste Konto
+einrichten, die Gesundheit ohne Anmeldung) – er ist nur für Geräte mit
+Token. Den Port nie im Router freigeben.
 
 Die Geräte lernen Adresse und Fingerabdruck des Zertifikats über die
 Adresse von aussen (`GET /api/v1/heimnetz`). Bei jedem Netzwechsel und vor
