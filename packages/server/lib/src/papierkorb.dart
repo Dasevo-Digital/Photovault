@@ -75,6 +75,19 @@ class Papierkorbablauf {
     for (final k in alle) {
       try {
         final bereich = await bibliotheken.fuer(k.id);
+        // Halbe Uploads, die nicht mehr weitergehen (#703) – bis 3.89 nur
+        // beim Start, also manchmal monatelang nicht.
+        try {
+          final n = await bereich.hochladen.raeumeAuf(jetzt: _uhr());
+          if (n > 0) {
+            protokoll(
+              '${n == 1 ? 'Ein liegengebliebener Upload' : '$n liegengebliebene Uploads'} '
+              'von ${k.name} weggeräumt',
+            );
+          }
+        } catch (e) {
+          protokoll('Uploads von ${k.name} nicht aufgeräumt: $e');
+        }
         final db = bereich.bibliothek.db;
         final frist = await db.trashSettingsRow();
         if (frist == null || !frist.autoDeleteEnabled) continue;

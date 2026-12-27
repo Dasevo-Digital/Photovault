@@ -575,7 +575,11 @@ darktable-Bearbeitung darin geht an `/api/v1/darktable`. Ein entpackter
 Google-Takeout-Ordner bringt Aufnahmezeit, Ort, Beschreibung, Favorit und
 Album mit, nach denselben Regeln wie der Umzug am Rechner. Bei 429 und 5xx
 oder ohne Verbindung wartet der Browser wie die App (2, 5, 10, 20, 30 s);
-was danach noch scheitert, lädt „Erneut versuchen“ gezielt neu. „Jetzt
+was danach noch scheitert, lädt „Erneut versuchen“ gezielt neu – dort
+weiter, wo der Server steht, statt von vorn. Wird das Hochladen geschlossen
+oder neu begonnen, gibt der Browser die halben Uploads auf; was sonst liegen
+bleibt (Fenster zu, Telefon ohne Netz), räumt der Server nach zwei Tagen
+ohne neues Stück weg, bei knappem Speicher nach zwölf Stunden. „Jetzt
 ansehen“ zeigt die Fotos des Laufs (`#/hochgeladen`), „In ein Album legen …“
 legt sie zusammen ab.
 

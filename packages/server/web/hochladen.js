@@ -470,22 +470,67 @@ async function hlRegelnAusStand(ort) {
 
 // Ging die letzte Antwort verloren, weiss der Server das Ergebnis noch –
 // oder er importiert gerade. Höchstens eine Minute warten, wie die App.
-async function hlNachfragen(ort) {
+// Mit dem Ergebnis ist der Upload des Eintrags [e] erledigt (#703).
+async function hlNachfragen(ort, e) {
   const bis = Date.now() + 60000;
   for (;;) {
     const r = await hlBeharrlich(() => hlFrage(ort, 'GET', {}));
-    if (r.status === 404) return { ausgang: 'neuanfang', pause: 1 };
+    if (r.status === 404) { e.ort = null; return { ausgang: 'neuanfang', pause: 1 }; }
     if (!r.ok) return { ausgang: 'abgelehnt', grund: t('Fehler {n}', { n: r.status }), nochmal: true };
     const j = await r.json();
-    if (j.ergebnis) return hlErgebnis(j.ergebnis.ausgang, j.ergebnis.aufnahme, j.ergebnis.kammer, j.ergebnis.fehler, j.ergebnis.regeln);
+    if (j.ergebnis) {
+      e.ort = null;
+      return hlErgebnis(j.ergebnis.ausgang, j.ergebnis.aufnahme, j.ergebnis.kammer, j.ergebnis.fehler, j.ergebnis.regeln);
+    }
     if (Date.now() > bis || hl.abbrechen) return { ausgang: 'abgelehnt', grund: t('Der Server hat nicht rechtzeitig geantwortet'), nochmal: true };
     await hlWarte(2);
+  }
+}
+
+// Gibt einen Upload auf dem Server auf, ohne auf die Antwort zu warten.
+function hlVerwirf(ort) {
+  hlFrage(ort, 'DELETE', {}).catch(() => {});
+}
+
+// Ein früherer Versuch derselben Datei, der auf dem Server liegen blieb
+// (#703): wie weit er ist – oder null, wenn er nicht mehr taugt; dann geht
+// er weg. Bis 3.89 legte „Erneut versuchen“ einen neuen Upload ab Byte 0 an,
+// und der halbe alte blieb im Eingang des Servers liegen.
+async function hlFortsetzen(e, metadaten, warten) {
+  const { ort } = e;
+  if (!ort) return null;
+  e.ort = null;
+  // Anders angekündigt (eine neue Vorschau, die Fotokammer): neu anlegen.
+  if (e.ortMeta !== metadaten) { hlVerwirf(ort); return null; }
+  let stand;
+  try {
+    stand = await hlBeharrlich(() => hlFrage(ort, 'HEAD', {}), warten);
+  } catch (x) {
+    if (x.message === 'nicht angemeldet') throw x;
+    return null;
+  }
+  if (!stand.ok || Number(stand.headers.get('Upload-Length')) !== e.datei.size) {
+    if (stand.status !== 404 && stand.status !== 410) hlVerwirf(ort);
+    return null;
+  }
+  e.ort = ort;
+  return Number(stand.headers.get('Upload-Offset') || 0);
+}
+
+// Die Uploads, die ein Eintrag sich für „Erneut versuchen“ gemerkt hat und
+// die nun niemand mehr fortsetzt (#703).
+function hlVerwirfGemerkte() {
+  for (const e of [...hl.fehler.map((f) => f.eintrag), ...hl.offen]) {
+    if (e.ort) hlVerwirf(e.ort);
+    e.ort = null;
   }
 }
 
 // Ein Versuch für eine Datei, vom Anlegen bis zum Ergebnis des Imports.
 // `neuanfang`: Der Server hat den Upload verworfen (#316) – noch einmal von
 // vorn. [regelstand]: der des Plans, den die Vorschau zeigte (#528).
+// Endet er ohne Ergebnis des Servers, behält der Eintrag den Upload (e.ort),
+// und der nächste Versuch macht dort weiter, wo der Server steht (#703).
 async function hlVersuch(e, fortschritt, warten, regelstand) {
   const { datei } = e;
   const meta = { filename: datei.name, geaendert: datei.lastModified || Date.now() };
@@ -493,23 +538,34 @@ async function hlVersuch(e, fortschritt, warten, regelstand) {
   else if (regelstand) meta.regelstand = regelstand;
   if (e.sha256) meta.sha256 = e.sha256;
   if (e.angaben) meta.xmp = e.angaben;
-  const angelegt = await hlBeharrlich(() => hlFrage('/api/v1/hochladen', 'POST', {
-    'Upload-Length': String(datei.size),
-    'Upload-Metadata': hlMeta(meta),
-  }), warten);
-  if (angelegt.status === 415) return { ausgang: 'abgelehnt', grund: (await angelegt.text()).trim() || t('Format nicht unterstützt') };
-  if (angelegt.status === 507) return { ausgang: 'abgelehnt', grund: t('Kein Platz auf dem Server'), nochmal: true };
-  // Grösser, als der Server annimmt – kein Platzmangel. Die Grenze schickt er mit.
-  if (angelegt.status === 413) {
-    const grenze = Number(angelegt.headers.get('Tus-Max-Size')) || 0;
-    return { ausgang: 'abgelehnt', grund: grenze ? t('Datei zu gross ({groesse}, höchstens {grenze})', { groesse: groesse(datei.size), grenze: groesse(grenze) }) : t('Datei zu gross ({groesse})', { groesse: groesse(datei.size) }) };
+  const metadaten = hlMeta(meta);
+  let ort = null;
+  let versatz = await hlFortsetzen(e, metadaten, warten);
+  if (versatz !== null) {
+    ort = e.ort;
+    if (datei.size > 0 && versatz >= datei.size) return hlNachfragen(ort, e);
+    fortschritt(datei.size ? versatz / datei.size : 1);
+  } else {
+    versatz = 0;
+    const angelegt = await hlBeharrlich(() => hlFrage('/api/v1/hochladen', 'POST', {
+      'Upload-Length': String(datei.size),
+      'Upload-Metadata': metadaten,
+    }), warten);
+    if (angelegt.status === 415) return { ausgang: 'abgelehnt', grund: (await angelegt.text()).trim() || t('Format nicht unterstützt') };
+    if (angelegt.status === 507) return { ausgang: 'abgelehnt', grund: t('Kein Platz auf dem Server'), nochmal: true };
+    // Grösser, als der Server annimmt – kein Platzmangel. Die Grenze schickt er mit.
+    if (angelegt.status === 413) {
+      const grenze = Number(angelegt.headers.get('Tus-Max-Size')) || 0;
+      return { ausgang: 'abgelehnt', grund: grenze ? t('Datei zu gross ({groesse}, höchstens {grenze})', { groesse: groesse(datei.size), grenze: groesse(grenze) }) : t('Datei zu gross ({groesse})', { groesse: groesse(datei.size) }) };
+    }
+    if (angelegt.status !== 201) return { ausgang: 'abgelehnt', grund: t('Fehler {n}', { n: angelegt.status }), nochmal: true };
+    ort = angelegt.headers.get('Location');
+    e.ort = ort;
+    e.ortMeta = metadaten;
   }
-  if (angelegt.status !== 201) return { ausgang: 'abgelehnt', grund: t('Fehler {n}', { n: angelegt.status }), nochmal: true };
-  const ort = angelegt.headers.get('Location');
-  let versatz = 0;
   let pannen = 0;
   for (;;) {
-    if (hl.abbrechen) { try { await hlFrage(ort, 'DELETE', {}); } catch (_) { /* egal */ } return { ausgang: 'abgebrochen' }; }
+    if (hl.abbrechen) { e.ort = null; try { await hlFrage(ort, 'DELETE', {}); } catch (_) { /* egal */ } return { ausgang: 'abgebrochen' }; }
     let r = null;
     try {
       r = await hlFrage(ort, 'PATCH', {
@@ -520,9 +576,10 @@ async function hlVersuch(e, fortschritt, warten, regelstand) {
       if (x.message === 'nicht angemeldet') throw x;
     }
     if (r && r.status === 503 && (await r.clone().text()).trim() === 'pv_import_voruebergehend') {
+      e.ort = null;
       return { ausgang: 'neuanfang', pause: hlPause(r, 1) };
     }
-    if (r && r.status === 404) return { ausgang: 'neuanfang', pause: 1 };
+    if (r && r.status === 404) { e.ort = null; return { ausgang: 'neuanfang', pause: 1 }; }
     if (!r || HL_VORUEBERGEHEND.has(r.status)) {
       // Die Verbindung riss ab oder der Server war kurz weg: warten, dann
       // nachfragen, wie weit er ist, und dort weiter.
@@ -531,18 +588,18 @@ async function hlVersuch(e, fortschritt, warten, regelstand) {
       warten(s);
       await hlWarte(s);
       const stand = await hlBeharrlich(() => hlFrage(ort, 'HEAD', {}), warten);
-      if (stand.status === 404) return { ausgang: 'neuanfang', pause: 1 };
+      if (stand.status === 404) { e.ort = null; return { ausgang: 'neuanfang', pause: 1 }; }
       if (!stand.ok) return { ausgang: 'abgelehnt', grund: t('Fehler {n}', { n: stand.status }), nochmal: true };
       versatz = Number(stand.headers.get('Upload-Offset') || 0);
-      if (datei.size > 0 && versatz >= datei.size) return hlNachfragen(ort);
+      if (datei.size > 0 && versatz >= datei.size) return hlNachfragen(ort, e);
       continue;
     }
     if (r.status === 409) {
       // Ein anderer Stand als gedacht – oder schon fertig importiert.
       const ist = r.headers.get('Upload-Offset');
-      if (ist === null) return hlNachfragen(ort);
+      if (ist === null) return hlNachfragen(ort, e);
       versatz = Number(ist);
-      if (versatz >= datei.size) return hlNachfragen(ort);
+      if (versatz >= datei.size) return hlNachfragen(ort, e);
       continue;
     }
     if (r.status === 507) return { ausgang: 'abgelehnt', grund: t('Kein Platz auf dem Server'), nochmal: true };
@@ -552,6 +609,7 @@ async function hlVersuch(e, fortschritt, warten, regelstand) {
     fortschritt(datei.size ? versatz / datei.size : 1);
     const ausgang = r.headers.get('Pv-Ausgang');
     if (ausgang) {
+      e.ort = null;
       const fehler = r.headers.get('Pv-Fehler');
       let grund = null;
       try { grund = fehler ? decodeURIComponent(fehler) : null; } catch (_) { grund = fehler; }
@@ -559,7 +617,7 @@ async function hlVersuch(e, fortschritt, warten, regelstand) {
       if (erg.ausgang === 'neu' && meta.regelstand && !erg.regeln) erg.regeln = await hlRegelnAusStand(ort);
       return erg;
     }
-    if (versatz >= datei.size) return hlNachfragen(ort);
+    if (versatz >= datei.size) return hlNachfragen(ort, e);
   }
 }
 
@@ -1163,6 +1221,7 @@ async function ladeHoch(eintraege) {
 }
 
 function hlZuruecksetzen() {
+  hlVerwirfGemerkte();
   Object.assign(hl, { neu: 0, da: 0, kammer: 0, uebersprungen: 0, fehler: [], offen: [], ids: [], beleg: new Map(), gesamt: 0, fertig: 0, ohneBeilage: false, ohneDarktable: false });
   $('hochladen-fehler').replaceChildren();
   $('hochladen-stand').hidden = true;

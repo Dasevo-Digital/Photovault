@@ -161,6 +161,49 @@ void main() {
     expect(format, isNot(contains('nochmal')));
   });
 
+  test('„Erneut versuchen“ setzt fort, statt bei Byte 0 neu anzulegen, und '
+      'was keiner mehr fortsetzt, geht weg (#703)', () {
+    final versuch = funktion(hochladen, 'hlVersuch');
+    // Erst nachsehen, ob der Upload des letzten Versuchs noch da ist.
+    expect(
+      versuch,
+      contains('let versatz = await hlFortsetzen(e, metadaten, warten);'),
+    );
+    expect(
+      versuch.indexOf('hlFortsetzen('),
+      lessThan(versuch.indexOf("'POST'")),
+    );
+    expect(versuch, contains('e.ort = ort;'));
+    expect(versuch, contains('e.ortMeta = metadaten;'));
+    // Mit einem Ergebnis des Servers, nach einem Neuanfang oder Abbruch ist
+    // er erledigt.
+    expect(
+      RegExp(r'e\.ort = null;').allMatches(versuch).length,
+      greaterThanOrEqualTo(4),
+    );
+    expect(versuch, isNot(contains('hlNachfragen(ort)')));
+    expect(funktion(hochladen, 'hlNachfragen'), contains('e.ort = null;'));
+    final fortsetzen = funktion(hochladen, 'hlFortsetzen');
+    expect(fortsetzen, contains("hlFrage(ort, 'HEAD', {})"));
+    expect(fortsetzen, contains("stand.headers.get('Upload-Length')"));
+    expect(fortsetzen, contains("stand.headers.get('Upload-Offset')"));
+    // Anders angekündigt: der alte geht weg.
+    expect(
+      fortsetzen,
+      contains('if (e.ortMeta !== metadaten) { hlVerwirf(ort);'),
+    );
+    expect(
+      funktion(hochladen, 'hlVerwirf'),
+      contains("hlFrage(ort, 'DELETE', {})"),
+    );
+    // Schliessen oder eine neue Auswahl: Niemand setzt die gemerkten fort.
+    expect(
+      funktion(hochladen, 'hlZuruecksetzen'),
+      contains('hlVerwirfGemerkte();'),
+    );
+    expect(funktion(hochladen, 'hlVerwirfGemerkte'), contains('...hl.offen'));
+  });
+
   test('danach: erneut versuchen, ansehen, in ein Album legen', () {
     for (final id in [
       'hochladen-nochmal',

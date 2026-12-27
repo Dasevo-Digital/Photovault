@@ -305,6 +305,7 @@ class Hochladen {
       'angelegt': DateTime.now().toUtc().toIso8601String(),
     };
     var angekommen = false;
+    _inArbeit.add(id);
     try {
       await eingang.create(recursive: true);
       // Die Angaben zuerst: Nach einem Absturz findet [raeumeAuf] den Rest
@@ -358,6 +359,7 @@ class Hochladen {
       });
     } finally {
       await _loesche(id);
+      _inArbeit.remove(id);
       platz?.gib(geschrieben: angekommen);
     }
   }
@@ -809,13 +811,6 @@ class Hochladen {
     }
   }
 
-  /// Räumt Uploads weg, die seit [alter] nicht weitergingen, und Angaben
-  /// zu fertigen, die so lange niemand abgefragt hat.
-  ///
-  /// Zählt die letzte Änderung an Angaben **oder** Teil: Die Angaben
-  /// schreibt nur das Anlegen und der Abschluss. Eine Sicherung, die ein
-  /// grosses Video über Tage in Hintergrundläufen fortsetzt, wäre sonst
-  /// eine Woche nach dem Anlegen mitten im Hochladen verworfen worden.
   /// Höchstens so lang ist die Kopfzeile `Pv-Regeln`.
   static const regelkopfHoechstens = 1024;
 
@@ -859,7 +854,9 @@ class Hochladen {
   /// Regeln während der Prüfung ändern.
   Future<Map<String, Object?>> plane(List<Auszug> dateien) async {
     final b = bibliothek!;
-    final ordner = Directory(p.join(eingang.path, const Uuid().v4()));
+    final kennung = const Uuid().v4();
+    final ordner = Directory(p.join(eingang.path, kennung));
+    _inArbeit.add(kennung);
     await ordner.create(recursive: true);
     try {
       // Je Datei ihr Pfad – `null`, wenn sie sich nicht anlegen liess, etwa
@@ -920,31 +917,90 @@ class Hochladen {
         ],
       };
     } finally {
-      await ordner.delete(recursive: true);
+      try {
+        await ordner.delete(recursive: true);
+      } finally {
+        _inArbeit.remove(kennung);
+      }
     }
   }
 
-  Future<int> raeumeAuf({Duration alter = const Duration(days: 7)}) async {
+  /// So lange darf ein Upload stehen, ohne dass ein Byte dazukommt, bevor
+  /// [raeumeAuf] ihn verwirft (#703). Bis 3.89 waren es sieben Tage, und
+  /// geprüft wurde nur beim Start: Im Browser abgebrochene Videos lagen als
+  /// halbe Dateien im Eingang, und bei fast voller Platte fand jeder neue
+  /// Versuch noch weniger Platz.
+  static const restFrist = Duration(days: 2);
+
+  /// So lange, wenn der Speicher knapp oder voll ist.
+  static const restFristKnapp = Duration(hours: 12);
+
+  /// Ordner im Eingang, an denen gerade gearbeitet wird (ein Plan, ein
+  /// Foto in einem Stück): Die lässt [raeumeAuf] liegen.
+  final _inArbeit = <String>{};
+
+  /// Räumt Uploads weg, die seit [alter] nicht weitergingen (sonst
+  /// [restFrist], bei knappem Speicher [restFristKnapp]), Angaben zu
+  /// fertigen, die so lange niemand abgefragt hat, und Ordner von Importen,
+  /// die ein Neustart abgebrochen hat. Läuft beim Öffnen der Bibliothek und
+  /// im Takt des Papierkorbs; was gerade läuft, bleibt.
+  ///
+  /// Zählt die letzte Änderung an Angaben **oder** Teil: Die Angaben
+  /// schreibt nur das Anlegen und der Abschluss. Eine Sicherung, die ein
+  /// grosses Video über Tage in Hintergrundläufen fortsetzt, würde sonst
+  /// mitten im Hochladen verworfen.
+  Future<int> raeumeAuf({Duration? alter, DateTime? jetzt}) async {
     if (!await eingang.exists()) return 0;
+    final frist =
+        alter ??
+        switch (speicher?.stufe) {
+          Speicherstufe.knapp || Speicherstufe.voll => restFristKnapp,
+          _ => restFrist,
+        };
     var weg = 0;
-    final grenze = DateTime.now().subtract(alter);
+    final grenze = (jetzt ?? DateTime.now()).subtract(frist);
+    bool laeuft(String id) =>
+        _importierend.contains(id) ||
+        _inArbeit.contains(id) ||
+        _laeufe.containsKey(id);
+    Future<bool> alt(File f) async {
+      try {
+        return !(await f.lastModified()).isAfter(grenze);
+      } on FileSystemException {
+        return false;
+      }
+    }
+
     await for (final e in eingang.list()) {
       // Der Ordner eines Imports, den ein Neustart abgebrochen hat.
       if (e is Directory) {
         final id = p.basename(e.path);
-        if (_kennungMuster.hasMatch(id) && !_importierend.contains(id)) {
-          await e.delete(recursive: true);
-          weg++;
+        if (_kennungMuster.hasMatch(id) && !laeuft(id)) {
+          try {
+            await e.delete(recursive: true);
+            weg++;
+          } on FileSystemException {
+            // Inzwischen fort.
+          }
         }
         continue;
       }
-      if (e is! File || !e.path.endsWith('.json')) continue;
-      final id = p.basenameWithoutExtension(e.path);
-      if ((await e.lastModified()).isAfter(grenze)) continue;
-      final teil = _teil(id);
-      if (await teil.exists() && (await teil.lastModified()).isAfter(grenze)) {
+      if (e is! File) continue;
+      final name = p.basename(e.path);
+      final String id;
+      if (name.endsWith('.json')) {
+        id = p.basenameWithoutExtension(name);
+        if (!await alt(e)) continue;
+        final teil = _teil(id);
+        if (await teil.exists() && !await alt(teil)) continue;
+      } else if (name.endsWith('.teil')) {
+        // Ein Teil ohne Angaben: Der Server fiel zwischen beiden aus.
+        id = p.basenameWithoutExtension(name);
+        if (await _angaben(id).exists() || !await alt(e)) continue;
+      } else {
         continue;
       }
+      if (!_kennungMuster.hasMatch(id) || laeuft(id)) continue;
       await _loesche(id);
       weg++;
     }
