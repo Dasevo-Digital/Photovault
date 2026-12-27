@@ -157,6 +157,52 @@ void main() {
     expect(aufrufe.map((c) => c.method), ['beginne']);
   });
 
+  test('#707 endet der Lauf vor der Antwort von iOS, bleibt nichts '
+      'hängen', () async {
+    final antwort = Completer<bool>();
+    bote.setMockMethodCallHandler(_kanal, (c) async {
+      aufrufe.add(c);
+      return c.method == 'beginne' && !antwort.isCompleted
+          ? antwort.future
+          : (c.method == 'beginne' ? annehmen : null);
+    });
+    final w = Weiterlaufen(kanal: _kanal);
+    final erstes = w.beginne();
+    await w.ende();
+    antwort.complete(true);
+    await erstes;
+    expect(w.aktiv, isFalse, reason: 'der Lauf ist längst vorbei');
+    expect(aufrufe.map((c) => c.method), ['beginne', 'ende', 'ende']);
+
+    // Der nächste Lauf bekommt wieder eine Aufgabe.
+    await w.beginne();
+    expect(w.aktiv, isTrue);
+    expect(aufrufe.last.method, 'beginne');
+  });
+
+  test('#707 die späte Antwort beendet nicht die Aufgabe des nächsten '
+      'Laufs', () async {
+    final antworten = <Completer<bool>>[];
+    bote.setMockMethodCallHandler(_kanal, (c) async {
+      aufrufe.add(c);
+      if (c.method != 'beginne') return null;
+      final a = Completer<bool>();
+      antworten.add(a);
+      return a.future;
+    });
+    final w = Weiterlaufen(kanal: _kanal);
+    final erstes = w.beginne();
+    await w.ende();
+    final zweites = w.beginne();
+    await Future<void>.delayed(Duration.zero);
+    antworten[0].complete(true);
+    await erstes;
+    antworten[1].complete(true);
+    await zweites;
+    expect(w.aktiv, isTrue);
+    expect(aufrufe.map((c) => c.method), ['beginne', 'ende', 'beginne']);
+  });
+
   test('#707 ohne den Kanal (andere Plattform) kein Fehler', () async {
     final w = Weiterlaufen(kanal: const MethodChannel('test/gibt-es-nicht'));
     await w.beginne();
@@ -219,6 +265,37 @@ void main() {
 
       await d.zurueckInDerApp();
       expect(aufrufe.map((c) => c.method), contains('zurueck'));
+    });
+
+    test('„Jetzt sichern“, während ein anderer Lauf die Sperre hält: '
+        'das nächste Mal gibt es wieder eine Aufgabe', () async {
+      final antwort = Completer<bool>();
+      bote.setMockMethodCallHandler(_kanal, (c) async {
+        aufrufe.add(c);
+        if (c.method != 'beginne') return null;
+        return antwort.isCompleted ? true : antwort.future;
+      });
+      final rolle = _Rolle()..erste.complete();
+      final d = await dienst(rolle);
+      final andere = Sicherungsstand.oeffne(ordner);
+      addTearDown(andere.schliesse);
+      expect(andere.sperre('hintergrund'), isTrue);
+
+      await d.sichereJetzt();
+      expect(d.wartet, Wartegrund.hintergrund);
+      expect(aufrufe.map((c) => c.method), ['beginne', 'ende']);
+      antwort.complete(true);
+      await bis(() => aufrufe.length == 3);
+      expect(aufrufe.last.method, 'ende');
+
+      andere.gibFrei('hintergrund');
+      await d.sichereJetzt();
+      expect(
+        aufrufe.where((c) => c.method == 'beginne'),
+        hasLength(2),
+        reason: 'der zweite Lauf reicht wieder ein',
+      );
+      expect(rolle.angefragt, hasLength(5));
     });
 
     test('ein Lauf, den die App selbst beginnt, reicht nichts ein', () async {

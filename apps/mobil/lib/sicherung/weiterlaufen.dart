@@ -49,18 +49,43 @@ class Weiterlaufen {
   var _gemeldet = DateTime.fromMillisecondsSinceEpoch(0);
   Fortschritt? _letzter;
 
+  /// Zählt jedes [ende]. Endet ein Lauf, bevor iOS auf [beginne]
+  /// geantwortet hat – etwa weil er gleich [Gesperrt] warf –, darf die
+  /// späte Antwort [aktiv] nicht mehr setzen: Sonst kehrte jedes weitere
+  /// [beginne] sofort zurück, und bis zum Ende des Prozesses lief keine
+  /// Sicherung mehr ausserhalb der App weiter.
+  var _runde = 0;
+
+  /// Wie viele [beginne] auf die Antwort von iOS warten.
+  var _fragen = 0;
+
   AppTexte get _texte => lookupAppTexte(telefonsprache());
 
   /// Ein vom Nutzer angestossener Lauf beginnt.
   Future<void> beginne() async {
     if (_aktiv) return;
     final t = _texte;
-    _aktiv =
-        await _rufe<bool>('beginne', {
-          'titel': t.sicherungBenachrichtigungTitel,
-          'untertitel': t.sicherungBenachrichtigungText,
-        }) ??
-        false;
+    final runde = _runde;
+    _fragen++;
+    final bool angenommen;
+    try {
+      angenommen =
+          await _rufe<bool>('beginne', {
+            'titel': t.sicherungBenachrichtigungTitel,
+            'untertitel': t.sicherungBenachrichtigungText,
+          }) ??
+          false;
+    } finally {
+      _fragen--;
+    }
+    if (runde != _runde) {
+      // Schon vorbei: Was iOS eben angenommen hat, wieder beenden – nur
+      // nicht, wenn schon der nächste Lauf darum bittet; dessen Aufgabe
+      // ginge sonst mit.
+      if (angenommen && !_aktiv && _fragen == 0) await _rufe<void>('ende');
+      return;
+    }
+    _aktiv = angenommen;
     final f = _letzter;
     if (_aktiv && f != null) _sende(f);
   }
@@ -108,6 +133,7 @@ class Weiterlaufen {
 
   /// Der Lauf ist zu Ende.
   Future<void> ende() async {
+    _runde++;
     _aktiv = false;
     _letzter = null;
     await _rufe<void>('ende');
