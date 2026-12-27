@@ -42,17 +42,17 @@ struct GemeinsameVerbindung: Codable {
   /// und nur mit dieser Sitzung, die kein anderes Zertifikat annimmt. So
   /// bekommt ein fremdes Gerät unter derselben Adresse in einem fremden
   /// WLAN nie ein Token.
+  ///
+  /// Die Sitzung für die Heimadresse gehört [Heimsitzungen]; der Aufrufer
+  /// gibt sie nicht frei.
   func gewaehlt(aussen: URLSession = .shared, frist: TimeInterval = 1) async -> (
     GemeinsameVerbindung, URLSession
   ) {
     guard let heim, let fingerabdruck, let basis = URL(string: heim), basis.scheme == "https",
       let host = basis.host
     else { return (self, aussen) }
-    let pruefung = Heimnetzpruefung(
+    let sitzung = Heimsitzungen.sitzung(
       host: host, port: basis.port ?? 443, fingerabdruck: fingerabdruck.lowercased())
-    let konfiguration = URLSessionConfiguration.ephemeral
-    konfiguration.connectionProxyDictionary = [:]
-    let sitzung = URLSession(configuration: konfiguration, delegate: pruefung, delegateQueue: nil)
     let zuHause = GemeinsameVerbindung(server: heim, token: token)
     guard var probe = zuHause.anfrage("api/v1/zustand") else { return (self, aussen) }
     probe.setValue(nil, forHTTPHeaderField: "Authorization")
@@ -62,7 +62,6 @@ struct GemeinsameVerbindung: Codable {
     {
       return (zuHause, sitzung)
     }
-    sitzung.invalidateAndCancel()
     return (self, aussen)
   }
 
@@ -75,6 +74,36 @@ struct GemeinsameVerbindung: Codable {
     r.httpMethod = methode
     r.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
     return r
+  }
+}
+
+/// Je Heimadresse und Fingerabdruck eine Sitzung, solange der Prozess
+/// lebt (#699).
+///
+/// Eine URLSession hält ihren Delegate, bis jemand sie invalidiert. Das
+/// Widget legte bei jedem Neuladen im Heimnetz eine neue an, und keiner gab
+/// sie frei – eine Erweiterung hat aber wenig Speicher. Freigeben müsste
+/// jeder Aufrufer selbst und dürfte es erst, wenn keine Anfrage mehr
+/// kommt; eine Anfrage an eine invalidierte Sitzung beendet den Prozess.
+/// So bleibt es bei einer je Ziel, und ihre Verbindungen werden auch beim
+/// nächsten Mal wieder genutzt.
+enum Heimsitzungen {
+  private static let schloss = NSLock()
+  private static var sitzungen: [String: URLSession] = [:]
+
+  static func sitzung(host: String, port: Int, fingerabdruck: String) -> URLSession {
+    let schluessel = "\(host.lowercased()):\(port) \(fingerabdruck)"
+    schloss.lock()
+    defer { schloss.unlock() }
+    if let s = sitzungen[schluessel] { return s }
+    let konfiguration = URLSessionConfiguration.ephemeral
+    konfiguration.connectionProxyDictionary = [:]
+    let s = URLSession(
+      configuration: konfiguration,
+      delegate: Heimnetzpruefung(host: host, port: port, fingerabdruck: fingerabdruck),
+      delegateQueue: nil)
+    sitzungen[schluessel] = s
+    return s
   }
 }
 
