@@ -1,3 +1,4 @@
+import BackgroundTasks
 import Flutter
 import UIKit
 import WidgetKit
@@ -56,6 +57,11 @@ import workmanager_apple
     }
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "Netz") {
       Netzkanal.richteEin(registrar)
+    }
+    // Nur hier, nicht in der Engine der Hintergrundaufgabe: Weiterlaufen
+    // begleitet einen Lauf der offenen App.
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "Weiterlaufen") {
+      Weiterlaufkanal.richteEin(registrar)
     }
     // Die Verbindung für Widget und Teilen-Erweiterung (lib/gemeinsam.dart).
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "Gemeinsam") {
@@ -217,6 +223,175 @@ enum Netzkanal {
         DispatchQueue.main.async { antwort(teuer) }
       }
     }
+  }
+}
+
+/// Eine Sicherung, die der Nutzer angestossen hat, läuft ausserhalb der
+/// App weiter (#707, lib/sicherung/weiterlaufen.dart).
+///
+/// Ab iOS 26 über eine BGContinuedProcessingTask: Das System zeigt ihren
+/// Stand, auch auf dem gesperrten Bildschirm, und lässt die App laufen,
+/// bis die Sicherung fertig ist, der Nutzer sie dort beendet oder es die
+/// Zeit braucht. Sonst, und solange die Aufgabe nicht begonnen hat, die
+/// kurze Hintergrundzeit jeder App (beginBackgroundTask). Endet die Zeit,
+/// hört der Lauf auf („abgelaufen“); der nächste macht dort weiter.
+///
+/// Alles auf dem Hauptthread.
+enum Weiterlaufkanal {
+  private struct Stand {
+    let erledigt: Int64
+    let gesamt: Int64
+    let titel: String
+    let untertitel: String
+  }
+
+  private static var kanal: FlutterMethodChannel?
+  /// Die Aufgabe, sobald das System sie begonnen hat.
+  private static var aufgabe: BGTask?
+  /// Eingereicht, aber noch nicht begonnen.
+  private static var eingereicht: String?
+  private static var stand: Stand?
+  private static var frist = UIBackgroundTaskIdentifier.invalid
+
+  static func richteEin(_ registrar: FlutterPluginRegistrar) {
+    let k = FlutterMethodChannel(
+      name: "de.dasevo.photovault/weiterlaufen", binaryMessenger: registrar.messenger())
+    kanal = k
+    k.setMethodCallHandler { aufruf, antwort in
+      let w = aufruf.arguments as? [String: Any] ?? [:]
+      switch aufruf.method {
+      case "beginne":
+        antwort(
+          beginne(
+            titel: w["titel"] as? String ?? "", untertitel: w["untertitel"] as? String ?? ""))
+      case "melde":
+        melde(
+          Stand(
+            erledigt: (w["erledigt"] as? NSNumber)?.int64Value ?? 0,
+            gesamt: (w["gesamt"] as? NSNumber)?.int64Value ?? 0,
+            titel: w["titel"] as? String ?? "",
+            untertitel: w["untertitel"] as? String ?? ""))
+        antwort(nil)
+      case "verlassen":
+        // Die Aufgabe des Systems hält die App ohnehin wach.
+        if aufgabe == nil { nimmFrist() }
+        antwort(nil)
+      case "zurueck":
+        endeFrist()
+        antwort(nil)
+      case "ende":
+        ende()
+        antwort(nil)
+      default:
+        antwort(FlutterMethodNotImplemented)
+      }
+    }
+  }
+
+  /// Reicht die Aufgabe ein; `false` vor iOS 26 oder wenn das System sie
+  /// gerade nicht annimmt.
+  private static func beginne(titel: String, untertitel: String) -> Bool {
+    guard #available(iOS 26.0, *) else { return false }
+    if aufgabe != nil || eingereicht != nil { return true }
+    guard let app = Bundle.main.bundleIdentifier else { return false }
+    // Die Kennung muss mit der der App beginnen und zum Muster in
+    // BGTaskSchedulerPermittedIdentifiers passen (Info.plist); je Lauf
+    // eine eigene, denn zweimal anmelden beendet die App.
+    let kennung = "\(app).sicherung.\(UUID().uuidString)"
+    let angemeldet = BGTaskScheduler.shared.register(forTaskWithIdentifier: kennung, using: .main) {
+      gestartet($0, kennung: kennung)
+    }
+    guard angemeldet else { return false }
+    let anfrage = BGContinuedProcessingTaskRequest(
+      identifier: kennung, title: titel, subtitle: untertitel)
+    // Gleich oder gar nicht: Aus der Warteschlange begänne sie womöglich
+    // erst, wenn der Lauf längst vorbei ist.
+    anfrage.strategy = .fail
+    do {
+      try BGTaskScheduler.shared.submit(anfrage)
+    } catch {
+      NSLog("Weiterlaufen: nicht eingereicht: %@", error.localizedDescription)
+      return false
+    }
+    eingereicht = kennung
+    return true
+  }
+
+  @available(iOS 26.0, *)
+  private static func gestartet(_ task: BGTask, kennung: String) {
+    // Der Lauf ist schon vorbei.
+    guard eingereicht == kennung, let task = task as? BGContinuedProcessingTask else {
+      task.setTaskCompleted(success: true)
+      return
+    }
+    eingereicht = nil
+    aufgabe = task
+    task.expirationHandler = {
+      DispatchQueue.main.async { abgelaufen(task) }
+    }
+    if let s = stand {
+      zeige(s, in: task)
+    } else {
+      task.progress.totalUnitCount = 1
+      task.progress.completedUnitCount = 0
+    }
+    endeFrist()
+  }
+
+  /// Das System braucht die Zeit, oder der Nutzer hat die Sicherung in
+  /// der Anzeige beendet.
+  private static func abgelaufen(_ task: BGTask) {
+    guard aufgabe === task else { return }
+    aufgabe = nil
+    // Ein paar Sekunden, damit der Lauf aufhört und den Stand schreibt.
+    nimmFrist()
+    kanal?.invokeMethod("abgelaufen", arguments: nil)
+    task.setTaskCompleted(success: false)
+  }
+
+  private static func melde(_ s: Stand) {
+    stand = s
+    if #available(iOS 26.0, *), let task = aufgabe as? BGContinuedProcessingTask {
+      zeige(s, in: task)
+    }
+  }
+
+  @available(iOS 26.0, *)
+  private static func zeige(_ s: Stand, in task: BGContinuedProcessingTask) {
+    // Der Fortschritt muss weiterrücken, sonst hält iOS die Aufgabe für
+    // hängengeblieben; Dart meldet ihn in Tausendsteln je Eintrag.
+    task.progress.totalUnitCount = max(s.gesamt, 1)
+    task.progress.completedUnitCount = min(s.erledigt, max(s.gesamt, 1))
+    task.updateTitle(s.titel, subtitle: s.untertitel)
+  }
+
+  private static func ende() {
+    if let kennung = eingereicht {
+      BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: kennung)
+      eingereicht = nil
+    }
+    if let task = aufgabe {
+      aufgabe = nil
+      task.setTaskCompleted(success: true)
+    }
+    stand = nil
+    endeFrist()
+  }
+
+  private static func nimmFrist() {
+    guard frist == .invalid else { return }
+    frist = UIApplication.shared.beginBackgroundTask(withName: "Sicherung") {
+      // Gleich vorbei: Der Lauf soll aufhören, der nächste macht an
+      // derselben Stelle weiter.
+      kanal?.invokeMethod("abgelaufen", arguments: nil)
+      endeFrist()
+    }
+  }
+
+  private static func endeFrist() {
+    guard frist != .invalid else { return }
+    UIApplication.shared.endBackgroundTask(frist)
+    frist = .invalid
   }
 }
 

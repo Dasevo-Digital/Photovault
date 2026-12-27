@@ -1201,6 +1201,12 @@ abstract class AppTexte {
   /// **'{datei}: {prozent} hochgeladen'**
   String sicherungDateiHochgeladen(String datei, String prozent);
 
+  /// Unter dem Stand, während eine Sicherung läuft: Die Seite hält das Display wach (#707).
+  ///
+  /// In de, this message translates to:
+  /// **'Solange diese Seite offen ist, bleibt das Display an.'**
+  String get sicherungDisplayAn;
+
   /// No description provided for @sicherungZuletzt.
   ///
   /// In de, this message translates to:

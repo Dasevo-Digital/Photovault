@@ -66,6 +66,10 @@
 	<array>
 		<string>de.dasevo.photovault.sicherung</string>
 		<string>de.dasevo.photovault.sicherung.kurz</string>
+		<!-- Eine vom Nutzer angestossene Sicherung läuft ausserhalb der App
+		     weiter (BGContinuedProcessingTask ab iOS 26, #707). Die Kennung
+		     muss mit der der App beginnen; je Lauf eine eigene. -->
+		<string>$(PRODUCT_BUNDLE_IDENTIFIER).sicherung.*</string>
 	</array>
 	<!-- Für den gemeinsamen Schlüsselbund mit Widget und Teilen-Erweiterung
 	     (ios/Gemeinsam/GemeinsameVerbindung.swift). -->

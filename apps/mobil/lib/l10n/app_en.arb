@@ -298,6 +298,7 @@
   "sicherungLaedt": "Uploading {datei}",
   "sicherungRest": "{zeit} left",
   "sicherungDateiHochgeladen": "{datei}: {prozent} uploaded",
+  "sicherungDisplayAn": "The screen stays on while this page is open.",
   "sicherungZuletzt": "Last run: {zeit}",
   "sicherungFehler": "The server stopped the backup. It will continue with the next run.",
   "sicherungProbleme": "{n, plural, =1{1 item could not be backed up} other{{n} items could not be backed up}}",

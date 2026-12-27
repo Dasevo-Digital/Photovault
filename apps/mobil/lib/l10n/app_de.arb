@@ -390,6 +390,10 @@
       }
     }
   },
+  "sicherungDisplayAn": "Solange diese Seite offen ist, bleibt das Display an.",
+  "@sicherungDisplayAn": {
+    "description": "Unter dem Stand, während eine Sicherung läuft: Die Seite hält das Display wach (#707)."
+  },
   "sicherungZuletzt": "Zuletzt: {zeit}",
   "@sicherungZuletzt": {
     "placeholders": {

@@ -20,6 +20,7 @@ import 'sofort.dart';
 import 'stand.dart';
 import 'telefonloeschung.dart';
 import 'uebernahme.dart';
+import 'weiterlaufen.dart';
 
 /// Ob die App die Fotos lesen darf.
 enum Zugriff { unbekannt, erlaubt, teilweise, verweigert }
@@ -29,7 +30,8 @@ enum Zugriff { unbekannt, erlaubt, teilweise, verweigert }
 ///
 /// Läuft beim Start, beim Zurückkehren in die App und wenn neue Fotos
 /// dazukommen. Geht die App unter Android mit offener Arbeit in den
-/// Hintergrund, übernimmt ein Vordergrunddienst ([imHintergrund]).
+/// Hintergrund, übernimmt ein Vordergrunddienst ([imHintergrund]); unter
+/// iOS läuft ein vom Nutzer angestossener Lauf weiter ([Weiterlaufen]).
 class Sicherungsdienst extends ChangeNotifier {
   Sicherungsdienst({
     required Directory ordner,
@@ -40,11 +42,17 @@ class Sicherungsdienst extends ChangeNotifier {
     @visibleForTesting Future<bool> Function(Sicherungseinstellungen e)? netz,
     @visibleForTesting
     Future<List<Telefonalbum>> Function(List<String> alben)? telefonalben,
+    @visibleForTesting Weiterlaufen? weiterlaufen,
   }) : _stand = Sicherungsstand.oeffne(ordner),
        _verbindung = Serververbindung(server, token),
        _rolle = rolle ?? ((alben) => PhotoManagerRolle(alben: alben)),
        _netzPasst = netz ?? netzPasst,
-       _telefonalben = telefonalben ?? PhotoManagerRolle.albenMitEintraegen;
+       _telefonalben = telefonalben ?? PhotoManagerRolle.albenMitEintraegen,
+       _weiter = weiterlaufen ?? (Platform.isIOS ? Weiterlaufen() : null) {
+    // Die Zeit des Systems ist um, oder der Nutzer hat die Sicherung in
+    // dessen Anzeige beendet (#707).
+    _weiter?.beiAblauf = () => _abbruch = true;
+  }
 
   final Sicherungsstand _stand;
   final Serververbindung _verbindung;
@@ -54,6 +62,9 @@ class Sicherungsdienst extends ChangeNotifier {
   final Kamerarolle Function(List<String> alben) _rolle;
   final Future<bool> Function(Sicherungseinstellungen e) _netzPasst;
   final Future<List<Telefonalbum>> Function(List<String> alben) _telefonalben;
+
+  /// Unter iOS: weitersichern ausserhalb der App (#707); sonst `null`.
+  final Weiterlaufen? _weiter;
 
   /// Wie oft ein laufender Lauf nachsieht, ob das Netz noch passt.
   @visibleForTesting
@@ -292,7 +303,7 @@ class Sicherungsdienst extends ChangeNotifier {
     }
     await setze(einstellungen.mit(an: true));
     _beobachte();
-    unawaited(sichere());
+    unawaited(sichere(vomNutzer: true));
     return true;
   }
 
@@ -434,7 +445,7 @@ class Sicherungsdienst extends ChangeNotifier {
   void versucheFehlerErneut() {
     _stand.vergissFehler();
     notifyListeners();
-    unawaited(sichere());
+    unawaited(sichere(vomNutzer: true));
   }
 
   /// „Jetzt sichern“ von Hand (#204): anders als [sichere] still nie.
@@ -460,7 +471,11 @@ class Sicherungsdienst extends ChangeNotifier {
   /// [mobil] sichert dieses eine Mal auch ohne WLAN.
   Future<Sicherungsantwort> sichereJetzt({bool mobil = false}) async {
     if (!einstellungen.an) return Sicherungsantwort.aus;
-    if (_laeuft) return Sicherungsantwort.laeuft;
+    if (_laeuft) {
+      // Der Tipp gilt auch dem Lauf, der schon arbeitet (#707).
+      unawaited(_weiter?.beginne());
+      return Sicherungsantwort.laeuft;
+    }
     if (zugriff != Zugriff.erlaubt && zugriff != Zugriff.teilweise) {
       zugriff = _zugriffAus(
         await PhotoManager.requestPermissionExtend(requestOption: _option),
@@ -473,7 +488,7 @@ class Sicherungsdienst extends ChangeNotifier {
     }
     _stand.vergissVoruebergehendeFehler();
     final vorher = _stand.letzterLauf?.ende;
-    await sichere(mobil: mobil);
+    await sichere(mobil: mobil, vomNutzer: true);
     return switch (wartet) {
       Wartegrund.wlan => Sicherungsantwort.wartetWlan,
       Wartegrund.netz => Sicherungsantwort.wartetNetz,
@@ -493,6 +508,7 @@ class Sicherungsdienst extends ChangeNotifier {
   /// stehen, bis jemand den Schalter noch einmal antippte; [sichere] fragt
   /// nur bei eingeschalteter Sicherung nach.
   Future<void> zurueckInDerApp() async {
+    unawaited(_weiter?.zurueck());
     if (!einstellungen.an &&
         (zugriff == Zugriff.verweigert || zugriff == Zugriff.teilweise)) {
       try {
@@ -514,18 +530,24 @@ class Sicherungsdienst extends ChangeNotifier {
   /// passt und nicht schon einer läuft. [mobil] lässt „Nur im WLAN“ dieses
   /// eine Mal aus (siehe [sichereJetzt]).
   ///
+  /// [vomNutzer]: Er hat ihn angestossen („Jetzt sichern“, Einschalten).
+  /// Unter iOS läuft so ein Lauf auch ausserhalb der App weiter
+  /// ([Weiterlaufen], #707) – das System erlaubt das nur auf einen Wunsch
+  /// des Nutzers hin, nicht für jeden Lauf, den die App selbst beginnt.
+  ///
   /// **Kommt ein Anstoss, während schon einer läuft** – eine neue Meldung
   /// der Fotomediathek, die Rückkehr in die App –, folgt danach gleich ein
   /// weiterer Lauf. Vorher fiel er weg: Der laufende kannte nur die Fotos
   /// von seinem Beginn, und wer drei Fotos nacheinander aus Nachrichten
   /// speicherte, fand das zweite und dritte erst nach dem nächsten Öffnen
   /// der App oder in der Nacht auf dem Server.
-  Future<void> sichere({bool mobil = false}) async {
+  Future<void> sichere({bool mobil = false, bool vomNutzer = false}) async {
     final e = einstellungen;
     if (_beendet || !e.an) return;
     unawaited(_ladeSofortbericht());
     if (_laeuft) {
       _nochmal = true;
+      if (vomNutzer) unawaited(_weiter?.beginne());
       return;
     }
     if (zugriff != Zugriff.erlaubt && zugriff != Zugriff.teilweise) {
@@ -553,6 +575,7 @@ class Sicherungsdienst extends ChangeNotifier {
     wartet = null;
     fehler = null;
     notifyListeners();
+    if (vomNutzer) unawaited(_weiter?.beginne());
     // WorkManager hält an, wenn das Netz nicht mehr passt, die offene App
     // nicht: Sie lud nach dem Verlassen des WLANs über Mobilfunk weiter.
     var netzWeg = false;
@@ -600,6 +623,7 @@ class Sicherungsdienst extends ChangeNotifier {
     } finally {
       netzwaechter.cancel();
       kuendigeNetz(wechsel);
+      unawaited(_weiter?.ende());
       _laeuft = false;
       fortschritt = null;
       if (_beendet) {
@@ -624,6 +648,7 @@ class Sicherungsdienst extends ChangeNotifier {
 
   void _melde(Fortschritt f) {
     fortschritt = f;
+    _weiter?.melde(f);
     // Höchstens fünfmal je Sekunde neu zeichnen – die Stücke eines
     // Videos kommen schneller.
     final jetzt = DateTime.now();
@@ -634,9 +659,14 @@ class Sicherungsdienst extends ChangeNotifier {
   }
 
   /// Die App geht in den Hintergrund: unter Android an den
-  /// Vordergrunddienst übergeben, wenn noch etwas offen ist.
+  /// Vordergrunddienst übergeben, wenn noch etwas offen ist; unter iOS
+  /// weiterlaufen, solange das System es erlaubt (#707).
   Future<void> imHintergrund() async {
-    if (!Platform.isAndroid || !_laeuft) return;
+    if (!_laeuft) return;
+    if (!Platform.isAndroid) {
+      await _weiter?.verlassen();
+      return;
+    }
     _abbruch = true;
     await uebergib(einstellungen);
   }

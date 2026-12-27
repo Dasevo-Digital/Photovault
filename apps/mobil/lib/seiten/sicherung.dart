@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -6,6 +7,7 @@ import 'package:intl/intl.dart';
 import 'package:kern/abgleich/verbindung.dart';
 import 'package:kern/db/database.dart';
 import 'package:photo_manager/photo_manager.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../fehlertext.dart';
 import '../l10n/app_localizations.dart';
@@ -373,6 +375,18 @@ class Sicherungsseite extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: LinearProgressIndicator(value: (sicher ?? 0) / gesamt),
         ),
+      // Wer bei der ersten grossen Sicherung zusieht, legt das Telefon oft
+      // hin; nach der automatischen Sperre hielt iOS sie an (#707).
+      if (dienst.laeuft && gesamt != null && (sicher ?? 0) < gesamt)
+        DisplayAn(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: Text(
+              t.sicherungDisplayAn,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+        ),
       if (dienst.sofort != Sofortstand.aus)
         ListTile(
           leading: const Icon(Icons.bolt_outlined),
@@ -420,6 +434,41 @@ class Sicherungsseite extends StatelessWidget {
       ),
     ];
   }
+}
+
+/// Hält das Display wach, solange [child] zu sehen ist (#707).
+class DisplayAn extends StatefulWidget {
+  const DisplayAn({super.key, required this.child});
+
+  final Widget child;
+
+  /// Schaltet das Wachhalten; in Tests ersetzbar.
+  @visibleForTesting
+  static Future<void> Function(bool an) schalte = (an) =>
+      WakelockPlus.toggle(enable: an);
+
+  @override
+  State<DisplayAn> createState() => _DisplayAnState();
+}
+
+class _DisplayAnState extends State<DisplayAn> {
+  void _schalte(bool an) =>
+      unawaited(DisplayAn.schalte(an).catchError((Object _) {}));
+
+  @override
+  void initState() {
+    super.initState();
+    _schalte(true);
+  }
+
+  @override
+  void dispose() {
+    _schalte(false);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 /// Wie weit die Datei ist, die gerade hochgeht (#710): ein Kreis, der sich

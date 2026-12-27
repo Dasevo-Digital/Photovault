@@ -716,6 +716,10 @@ class AppTexteEn extends AppTexte {
   }
 
   @override
+  String get sicherungDisplayAn =>
+      'The screen stays on while this page is open.';
+
+  @override
   String sicherungZuletzt(String zeit) {
     return 'Last run: $zeit';
   }

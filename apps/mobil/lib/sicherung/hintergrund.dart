@@ -264,7 +264,7 @@ Future<Sicherungseinstellungen?> _einstellungen() async {
 /// einmalige Aufgabe als Vordergrunddienst macht weiter.
 Future<void> uebergib(Sicherungseinstellungen e) async {
   if (!Platform.isAndroid || !e.an) return;
-  final t = lookupAppTexte(_sprache());
+  final t = lookupAppTexte(telefonsprache());
   await Workmanager().registerOneOffTask(
     _uebergabe,
     sicherungsaufgabe,
@@ -289,7 +289,7 @@ Future<void> uebergib(Sicherungseinstellungen e) async {
 /// alle zwei Sekunden – jede Meldung schreibt in die Datenbank von
 /// WorkManager.
 void Function(Fortschritt) _meldeInBenachrichtigung() {
-  final sprache = _sprache();
+  final sprache = telefonsprache();
   final t = lookupAppTexte(sprache);
   var zuletzt = DateTime.fromMillisecondsSinceEpoch(0);
   return (f) {
@@ -306,8 +306,8 @@ void Function(Fortschritt) _meldeInBenachrichtigung() {
 
 /// Was die Benachrichtigung zeigt: oben der Gesamtstand, darunter die
 /// Datei mit Prozent und Geschwindigkeit, und als Balken die Datei
-/// (`prozent`, -1 ohne Datei).
-@visibleForTesting
+/// (`prozent`, -1 ohne Datei). Unter iOS dasselbe in der Anzeige des
+/// Systems (`Weiterlaufen`, #707).
 Map<String, Object> benachrichtigungsstand(
   AppTexte t,
   Fortschritt f,
@@ -328,7 +328,9 @@ Map<String, Object> benachrichtigungsstand(
   };
 }
 
-Locale _sprache() {
+/// Die Sprache des Telefons, wenn die App sie kennt, sonst Deutsch – für
+/// Texte ohne Oberfläche (Benachrichtigungen, Anzeigen des Systems).
+Locale telefonsprache() {
   final l = PlatformDispatcher.instance.locale;
   return AppTexte.supportedLocales.any((s) => s.languageCode == l.languageCode)
       ? Locale(l.languageCode)
