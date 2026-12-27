@@ -52,6 +52,10 @@ void main() {
     // die Namen fremder Ordner mit deutschen und englischen Monaten
     // („Juli 1998 Gardasee“). Angezeigt wird nur, was er herausliest.
     'packages/kern/lib/services/ordnernamen.dart',
+    // Ebenso die Farbmarken aus einem Lightroom-Katalog (#661): Lightroom
+    // speichert den Namen aus dem Farbmarkensatz, deutsch oder englisch
+    // („grün“, „green“). Verglichen wird damit, angezeigt wird nichts.
+    'lib/services/lightroom_katalog.dart',
     // Die Ländernamen sind der deutsche Teil eines zweisprachigen
     // Verzeichnisses, keine Beschriftung: Sie stehen dort neben ihrem
     // englischen Gegenstück, und welcher von beiden erscheint, entscheidet

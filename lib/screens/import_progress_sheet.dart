@@ -216,13 +216,10 @@ Future<void> showImportSheet(BuildContext context, LibraryState library) async {
   } on Object catch (fehler) {
     if (context.mounted) {
       final t = AppTexte.of(context);
-      melde.warnung(switch (fehler) {
-        FormatException(message: 'pv_umzug_metadaten_budget') =>
-          t.umzugBudgetFehler,
-        FormatException(message: 'pv_lightroom_geoeffnet') =>
-          t.umzugLightroomGeoeffnet,
-        FormatException(message: 'pv_lightroom_katalog') =>
-          t.umzugLightroomKeinKatalog,
+      melde.warnung(switch (fehler is FormatException ? fehler.message : null) {
+        'pv_umzug_metadaten_budget' => t.umzugBudgetFehler,
+        'pv_lightroom_geoeffnet' => t.umzugLightroomGeoeffnet,
+        'pv_lightroom_katalog' => t.umzugLightroomKeinKatalog,
         _ => t.umzugQuellenFehler,
       });
     }
