@@ -6630,7 +6630,7 @@
   "ausrKeinModell": "This needs face detection. Download it under Settings → Models.",
   "entwMaskeSchaerfe": "Blur ← → Sharpness",
   "zweitLeer": "Select a photo in the main window.",
-  "zweitTitel": "Photo Vault – Culling",
+  "zweitfensterTitel": "Photo Vault – Culling",
   "viewerZweitfensterOeffnen": "Show on second screen (Z)",
   "viewerZweitfensterSchliessen": "Close second screen (Z)",
   "kuerzelZweitfenster": "Open or close the second window or screen",

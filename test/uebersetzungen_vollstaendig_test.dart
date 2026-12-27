@@ -111,4 +111,29 @@ void main() {
     expect(de['@@locale'], 'de');
     expect(en['@@locale'], 'en');
   });
+
+  // jsonDecode behält bei doppelten Schlüsseln still den letzten: Seit #511
+  // trug die Vergleichsansicht der zweiten Bibliothek den Fenstertitel der
+  // Sichtung, weil beide `zweitTitel` hiessen.
+  test('kein Schlüssel steht zweimal in einer Datei', () {
+    final dateien = [
+      'lib/l10n/app_de.arb',
+      'lib/l10n/app_en.arb',
+      'apps/mobil/lib/l10n/app_de.arb',
+      'apps/mobil/lib/l10n/app_en.arb',
+      for (final d in Directory('packages').listSync())
+        if (Directory('${d.path}/lib/l10n').existsSync())
+          for (final f in Directory('${d.path}/lib/l10n').listSync())
+            if (f.path.endsWith('.arb')) f.path,
+    ];
+    final zeile = RegExp(r'^  "([^"]+)"\s*:', multiLine: true);
+    for (final pfad in dateien) {
+      final gesehen = <String>{};
+      final doppelt = <String>{
+        for (final m in zeile.allMatches(File(pfad).readAsStringSync()))
+          if (!gesehen.add(m.group(1)!)) m.group(1)!,
+      };
+      expect(doppelt, isEmpty, reason: '$pfad: ${doppelt.join(', ')}');
+    }
+  });
 }

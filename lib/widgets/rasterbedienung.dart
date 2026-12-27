@@ -108,7 +108,7 @@ mixin Rasterbedienung<T extends StatefulWidget, Z extends Object> on State<T>
   /// aktive Kachel, sonst das erste Foto.
   Future<void> _zweitfensterUmschalten() async {
     final z = Zweitfenster.instanz;
-    await z.umschalten(titel: AppTexte.of(context).zweitTitel);
+    await z.umschalten(titel: AppTexte.of(context).zweitfensterTitel);
     if (!mounted || !z.offen) return;
     if (_aktiveKachel == null && rasterAssets.isNotEmpty) {
       setState(() => aktiveKachel = rasterKennung(rasterAssets.first));

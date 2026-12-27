@@ -6734,7 +6734,7 @@ abstract class AppTexte {
   /// No description provided for @zweitTitel.
   ///
   /// In de, this message translates to:
-  /// **'Photo Vault – Sichtung'**
+  /// **'Zweite Bibliothek vergleichen'**
   String get zweitTitel;
 
   /// No description provided for @allgErneutVersuchen.
@@ -20823,6 +20823,12 @@ abstract class AppTexte {
   /// In de, this message translates to:
   /// **'Wähle im Hauptfenster ein Foto aus.'**
   String get zweitLeer;
+
+  /// No description provided for @zweitfensterTitel.
+  ///
+  /// In de, this message translates to:
+  /// **'Photo Vault – Sichtung'**
+  String get zweitfensterTitel;
 
   /// No description provided for @viewerZweitfensterOeffnen.
   ///

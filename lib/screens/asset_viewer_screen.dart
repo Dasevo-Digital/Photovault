@@ -377,7 +377,7 @@ class _AssetViewerScreenState extends State<AssetViewerScreen>
 
   Future<void> _zweitfensterUmschalten() async {
     final z = Zweitfenster.instanz;
-    await z.umschalten(titel: AppTexte.of(context).zweitTitel);
+    await z.umschalten(titel: AppTexte.of(context).zweitfensterTitel);
     _zweitfensterNachfuehren();
   }
 
