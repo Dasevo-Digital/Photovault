@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:kern/db/database.dart';
 import 'package:kern/db/rasterzeile.dart';
-import 'package:kern/services/jahresrueckblick.dart' show Jahreszahlen;
+import 'package:kern/services/jahresrueckblick.dart'
+    show Jahreszahlen, Zahlenteil, vorjahresunterschiede, vorjahreszeile;
 import 'package:kern/services/laendernamen.dart';
 import 'package:kern/services/rueckblickseite.dart'
     show Jahreshoehepunkte, aufnahmenDesTages;
@@ -12,6 +13,7 @@ import '../bilder.dart';
 import '../einmal_geladen.dart';
 import '../l10n/app_localizations.dart';
 import '../sitzung.dart';
+import 'jahresende.dart' show zahlenzeileText, zahlwort;
 import 'personen.dart';
 import 'raster.dart';
 import 'reisen.dart';
@@ -99,29 +101,18 @@ class Hoehepunktkarten extends StatelessWidget {
                   : null,
             );
           }(),
+        // Je Fotos, Videos und Tage der Unterschied, wie am Rechner und im
+        // Web (#695): „+2 Fotos · −1 Tag“.
         if (h.vorjahr case final v?)
-          () {
-            final mehr = zahlen.fotos - v.fotos;
-            final damals = [
-              if (v.fotos > 0) t.jrFotosAnzahl(v.fotos),
-              if (v.videos > 0) t.jrVideosAnzahl(v.videos),
-              t.jrTageAnzahl(v.tage),
-            ].join(' · ');
-            return _Hoehepunkt(
-              symbol: Icon(switch (mehr) {
-                > 0 => Icons.trending_up_rounded,
-                < 0 => Icons.trending_down_rounded,
-                _ => Icons.trending_flat_rounded,
-              }),
-              titel: t.jrVergleich(v.jahr),
-              wert: switch (mehr) {
-                > 0 => t.jrMehrFotos(mehr),
-                < 0 => t.jrWenigerFotos(-mehr),
-                _ => t.jrGleichVieleFotos,
-              },
-              text: '${v.jahr}: $damals',
-            );
-          }(),
+          _Hoehepunkt(
+            symbol: const Icon(Icons.compare_arrows_rounded),
+            titel: t.jrVergleich(v.jahr),
+            wert: [
+              for (final u in vorjahresunterschiede(zahlen, v))
+                _unterschied(t, u),
+            ].join(' · '),
+            text: '${v.jahr}: ${zahlenzeileText(t, vorjahreszeile(v))}',
+          ),
         if (h.person case final p?)
           _Hoehepunkt(
             symbol: ClipOval(
@@ -169,6 +160,16 @@ class Hoehepunktkarten extends StatelessWidget {
       ],
     );
   }
+}
+
+/// „+2 Fotos“, „−1 Tag“, „±0 Videos“ – mit einem echten Minuszeichen.
+String _unterschied(AppTexte t, Zahlenteil u) {
+  final zeichen = u.anzahl > 0
+      ? '+'
+      : u.anzahl < 0
+      ? '\u2212'
+      : '±';
+  return '$zeichen${zahlwort(t, u.art, u.anzahl.abs())}';
 }
 
 void _oeffne(BuildContext context, String titel, Widget inhalt) =>

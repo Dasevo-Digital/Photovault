@@ -4,7 +4,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:kern/db/database.dart';
 import 'package:kern/services/jahresende.dart';
-import 'package:kern/services/jahresrueckblick.dart' show Jahreszahlen;
+import 'package:kern/services/jahresrueckblick.dart'
+    show Jahreszahl, Jahreszahlen, Zahlenteil, jahreszahlenzeile;
 import 'package:kern/services/neuester_stand.dart';
 import 'package:kern/services/rueckblickseite.dart';
 import 'package:path/path.dart' as p;
@@ -29,14 +30,22 @@ Future<JahresendeMerker> jahresendeMerkerDesGeraets() async => JahresendeMerker(
 
 /// Die Zahlen eines Jahres in einer Zeile – „1.234 Fotos · 56 Videos ·
 /// 187 Tage · 5 Länder“. Dieselbe Zeile steht auf der Karte zum
-/// Jahresende und auf der Schlusskarte des Jahresfilms (#685); was null
-/// ist, fehlt.
-String jahreszahlenZeile(AppTexte t, Jahreszahlen z) => [
-  if (z.fotos > 0) t.jrFotosAnzahl(z.fotos),
-  if (z.videos > 0) t.jrVideosAnzahl(z.videos),
-  if (z.tage > 0) t.jrTageAnzahl(z.tage),
-  if (z.laender.isNotEmpty) t.jrLaenderAnzahl(z.laender.length),
-].join(' · ');
+/// Jahresende und auf der Schlusskarte des Jahresfilms (#685); was darin
+/// steht, regelt der Kern für alle Oberflächen ([jahreszahlenzeile], #695).
+String jahreszahlenZeile(AppTexte t, Jahreszahlen z) =>
+    zahlenzeileText(t, jahreszahlenzeile(z));
+
+/// Eine Zahlenzeile des Kerns in Worten.
+String zahlenzeileText(AppTexte t, List<Zahlenteil> teile) =>
+    [for (final z in teile) zahlwort(t, z.art, z.anzahl)].join(' · ');
+
+/// „1 Foto“, „1.234 Fotos“, „5 Länder“.
+String zahlwort(AppTexte t, Jahreszahl art, int n) => switch (art) {
+  Jahreszahl.fotos => t.jrFotosAnzahl(n),
+  Jahreszahl.videos => t.jrVideosAnzahl(n),
+  Jahreszahl.tage => t.jrTageAnzahl(n),
+  Jahreszahl.laender => t.jrLaenderAnzahl(n),
+};
 
 /// **Die Karte „Dein Jahr 2026“ oben in der Zeitleiste (#684).**
 ///

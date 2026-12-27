@@ -5,6 +5,7 @@ import 'package:kern/db/rasterzeile.dart';
 import 'package:kern/services/laendernamen.dart';
 import 'package:kern/services/feiertage.dart';
 import 'package:kern/services/jahresende.dart';
+import 'package:kern/services/jahresrueckblick.dart';
 import 'package:kern/services/rueckblickseite.dart';
 import 'package:shelf/shelf.dart';
 
@@ -40,6 +41,13 @@ class Rueckblickapi {
 
   static List<Map<String, Object?>> _zeilen(Iterable<AssetData> a) => [
     for (final x in a) zeileAlsJson(Rasterzeile.aus(x)),
+  ];
+
+  /// Eine Zahlenzeile des Kerns (#695): `[{"art": "fotos", "anzahl": 12},
+  /// …]`. Die Weboberfläche setzt nur noch die Wörter ein – was in der
+  /// Zeile steht, ist dieselbe Regel wie am Rechner und auf dem Telefon.
+  static List<Map<String, Object?>> _zeile(List<Zahlenteil> teile) => [
+    for (final z in teile) {'art': z.art.name, 'anzahl': z.anzahl},
   ];
 
   static String _tag(DateTime d) =>
@@ -132,6 +140,8 @@ class Rueckblickapi {
       'orte': z.orte.length,
       'jeMonat': z.jeMonat,
       'staerksterMonat': z.staerksterMonat,
+      // Für die Schlusskarte des Jahresfilms (#695).
+      'zahlenzeile': _zeile(jahreszahlenzeile(z)),
       'auswahl': _zeilen(i.auswahl),
       'personen': [
         for (final p in i.personen)
@@ -151,7 +161,7 @@ class Rueckblickapi {
             'bis': r.bis.toIso8601String(),
           },
       ],
-      'hoehepunkte': _hoehepunkte(i.hoehepunkte, sprache),
+      'hoehepunkte': _hoehepunkte(i.hoehepunkte, z, sprache),
       'film': [
         for (final k in i.film)
           {'monat': k.monat, 'aufnahmen': _zeilen(k.fotos)},
@@ -183,8 +193,11 @@ class Rueckblickapi {
   }
 
   /// Die Höhepunkte (#686); was nicht belegt ist, steht als `null` da.
+  /// Beim Vorjahr dazu sein Unterschied je Fotos, Videos und Tage zu [z]
+  /// und seine Zahlenzeile (#695).
   static Map<String, Object?> _hoehepunkte(
     Jahreshoehepunkte h,
+    Jahreszahlen z,
     String sprache,
   ) => {
     'staerksterTag': switch (h.staerksterTag) {
@@ -215,6 +228,8 @@ class Rueckblickapi {
         'fotos': v.fotos,
         'videos': v.videos,
         'tage': v.tage,
+        'unterschiede': _zeile(vorjahresunterschiede(z, v)),
+        'zahlenzeile': _zeile(vorjahreszeile(v)),
       },
     },
     'person': switch (h.person) {
@@ -258,6 +273,8 @@ class Rueckblickapi {
       'tage': z.tage,
       'laender': z.laender.length,
       'orte': z.orte.length,
+      // Die Zeile der Karte, wie am Rechner und auf dem Telefon (#695).
+      'zahlenzeile': _zeile(jahreszahlenzeile(z)),
       'vorschau': _zeilen(k.vorschau),
     });
   }

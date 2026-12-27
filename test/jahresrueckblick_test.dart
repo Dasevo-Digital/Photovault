@@ -366,6 +366,69 @@ void main() {
       );
     });
 
+    test(
+      'die Zahlenzeile: Fotos, Videos, Tage, Länder – ohne Nullen (#695)',
+      () {
+        final z = jahreszahlen([
+          aufnahme('a', DateTime(2025, 3, 1, 9), land: 'DE', ort: 'Goslar'),
+          aufnahme('b', DateTime(2025, 7, 4), video: true, land: 'IT'),
+        ]);
+        expect(jahreszahlenzeile(z), [
+          (art: Jahreszahl.fotos, anzahl: 1),
+          (art: Jahreszahl.videos, anzahl: 1),
+          (art: Jahreszahl.tage, anzahl: 2),
+          (art: Jahreszahl.laender, anzahl: 2),
+        ], reason: 'Orte nennt die Seite, nicht die Zeile');
+        // Nur Videos: kein „0 Fotos“.
+        expect(
+          jahreszahlenzeile(
+            jahreszahlen([aufnahme('v', DateTime(2025, 5, 5), video: true)]),
+          ),
+          [
+            (art: Jahreszahl.videos, anzahl: 1),
+            (art: Jahreszahl.tage, anzahl: 1),
+          ],
+        );
+        expect(jahreszahlenzeile(jahreszahlen(const [])), isEmpty);
+      },
+    );
+
+    test('der Vergleich: je Fotos, Videos und Tage der Unterschied (#695)', () {
+      // Das Beispiel aus dem Fehlerbericht: 300 Fotos weniger, 500 Videos
+      // mehr – eine Zahl allein sagte je nach Oberfläche „weniger“ oder
+      // „mehr“.
+      final jetzt = Jahreszahlen(
+        fotos: 700,
+        videos: 600,
+        tage: 120,
+        laender: const {},
+        orte: const {},
+        jeMonat: List.filled(12, 0),
+      );
+      const vorher = (jahr: 2025, fotos: 1000, videos: 100, tage: 120);
+      expect(vorjahresunterschiede(jetzt, vorher), [
+        (art: Jahreszahl.fotos, anzahl: -300),
+        (art: Jahreszahl.videos, anzahl: 500),
+        (art: Jahreszahl.tage, anzahl: 0),
+      ]);
+      expect(vorjahreszeile(vorher), [
+        (art: Jahreszahl.fotos, anzahl: 1000),
+        (art: Jahreszahl.videos, anzahl: 100),
+        (art: Jahreszahl.tage, anzahl: 120),
+      ]);
+      // Ohne Videos in beiden Jahren keine Zeile dafür.
+      expect(
+        [
+          for (final u in vorjahresunterschiede(
+            jahreszahlen([aufnahme('a', DateTime(2026, 1, 1))]),
+            (jahr: 2025, fotos: 3, videos: 0, tage: 2),
+          ))
+            u.art,
+        ],
+        [Jahreszahl.fotos, Jahreszahl.tage],
+      );
+    });
+
     test('Vorjahr nur, wenn es dort Aufnahmen gab', () {
       expect(vorjahresvergleich(2026, jahreszahlen(const [])), isNull);
       expect(

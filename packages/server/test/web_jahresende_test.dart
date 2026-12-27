@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:kern/services/collage.dart';
 import 'package:kern/services/jahresende.dart';
+import 'package:kern/services/jahresrueckblick.dart' show Jahreszahl;
 import 'package:test/test.dart';
 
 /// Der Jahresrückblick zum Jahresende in der Weboberfläche (#684–#687) –
@@ -151,9 +152,28 @@ void main() {
       expect(css, contains('main#inhalt #jahresende h2'));
     });
 
+    test('die Zahlenzeile kommt vom Server, wie am Rechner und am Telefon '
+        '(#695)', () {
+      expect(
+        funktion(app, 'zeigeJahresende'),
+        contains('jahreszahlenText(d.zahlenzeile)'),
+      );
+      final text = funktion(app, 'jahreszahlenText');
+      expect(text, startsWith('function jahreszahlenText(zeile)'));
+      // Keine eigene Auswahl mehr, keine Orte.
+      expect(text, isNot(contains('orte')));
+      for (final art in Jahreszahl.values) {
+        expect(
+          funktion(app, 'jahreszahlWort'),
+          contains("case '${art.name}':"),
+          reason: art.name,
+        );
+      }
+    });
+
     test('die Texte gibt es auf Englisch', () {
       final deutsch = {
-        ...texteIn(funktion(app, 'jahreszahlenText')),
+        ...texteIn(funktion(app, 'jahreszahlWort')),
         ...texteIn(funktion(app, 'zeigeJahresende')),
       };
       expect(deutsch, contains('Karte „Dein Jahr {jahr}“ ausblenden'));
@@ -183,6 +203,10 @@ void main() {
       expect(h, contains(r'ziel: `#/personen/${encodeURIComponent(p.id)}`'));
       expect(h, contains(r'ziel: `#/reisen/${encodeURIComponent(r.id)}`'));
       expect(h, contains(r'ziel: `#/jahresrueckblick/${v.jahr}`'));
+      // Der Vergleich nach dem Massstab des Kerns (#695), nicht in Prozent.
+      expect(h, contains('(v.unterschiede || []).map((u) =>'));
+      expect(h, contains(r'`${v.jahr}: ${jahreszahlenText(v.zahlenzeile)}`'));
+      expect(h, isNot(contains("t('{p} %")));
       // Orte in einem neuen Land stehen schon mit dem Land da.
       expect(
         h,
@@ -292,14 +316,9 @@ void main() {
           "const filmMonat = new Intl.DateTimeFormat(GEBIET, { month: 'long' });",
         ),
       );
-      // Die Schlusskarte mit denselben Zahlen wie die Seite.
-      expect(
-        film,
-        contains(
-          'jahreszahlenText({ fotos: d.fotos, tage: d.tage, laender: '
-          'd.laender.length })',
-        ),
-      );
+      // Die Schlusskarte mit derselben Zeile wie die Karte, aus dem Kern
+      // (#695) – vorher ohne die Videos.
+      expect(film, contains('jahreszahlenText(d.zahlenzeile) || null'));
       // Aus der eigenen Bibliothek, nicht aus der zuletzt offenen Liste.
       expect(
         film,

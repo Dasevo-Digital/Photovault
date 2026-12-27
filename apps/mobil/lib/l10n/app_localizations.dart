@@ -4171,24 +4171,6 @@ abstract class AppTexte {
   /// **'Im Vergleich zu {jahr}'**
   String jrVergleich(Object jahr);
 
-  /// No description provided for @jrMehrFotos.
-  ///
-  /// In de, this message translates to:
-  /// **'{n, plural, =1{1 Foto mehr} other{{n} Fotos mehr}}'**
-  String jrMehrFotos(int n);
-
-  /// No description provided for @jrWenigerFotos.
-  ///
-  /// In de, this message translates to:
-  /// **'{n, plural, =1{1 Foto weniger} other{{n} Fotos weniger}}'**
-  String jrWenigerFotos(int n);
-
-  /// No description provided for @jrGleichVieleFotos.
-  ///
-  /// In de, this message translates to:
-  /// **'Genauso viele Fotos'**
-  String get jrGleichVieleFotos;
-
   /// No description provided for @jrHaeufigsteImBild.
   ///
   /// In de, this message translates to:

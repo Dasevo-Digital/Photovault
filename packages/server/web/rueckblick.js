@@ -321,7 +321,7 @@ function rbHoehepunkte(jahr, d) {
     karten.push(rbHoehepunkt({
       art: t('Tag mit den meisten Aufnahmen'),
       wert: tagMonat.format(tag),
-      mehr: jahreszahlenText({ fotos: s.fotos, videos: s.videos }),
+      mehr: jahreszahlenText([{ art: 'fotos', anzahl: s.fotos }, { art: 'videos', anzahl: s.videos }].filter((z) => z.anzahl > 0)),
       ziel: `#/kalender/${tag.getFullYear()}/${tag.getMonth() + 1}/${tag.getDate()}`,
       zeichen: 'kalender',
     }));
@@ -369,13 +369,16 @@ function rbHoehepunkte(jahr, d) {
     }));
   }
   if (h.vorjahr) {
+    // Je Fotos, Videos und Tage der Unterschied, wie am Rechner und auf
+    // dem Telefon (#695): „+2 Fotos · −1 Tag“. Vorher in Prozent aller
+    // Aufnahmen – 300 Fotos weniger und 500 Videos mehr hiessen dann
+    // „… % mehr“, am Telefon „300 Fotos weniger“.
     const v = h.vorjahr;
-    const jetzt = d.fotos + d.videos, vorher = v.fotos + v.videos;
-    const p = vorher > 0 ? Math.round(((jetzt - vorher) / vorher) * 100) : 0;
+    const zeichen = (n) => (n > 0 ? '+' : n < 0 ? '\u2212' : '±');
     karten.push(rbHoehepunkt({
       art: t('Im Vergleich zu {jahr}', { jahr: v.jahr }),
-      wert: p > 0 ? t('{p} % mehr Aufnahmen', { p: zahl.format(p) }) : p < 0 ? t('{p} % weniger Aufnahmen', { p: zahl.format(-p) }) : t('Etwa gleich viele Aufnahmen'),
-      mehr: `${v.jahr}: ${jahreszahlenText({ fotos: v.fotos, videos: v.videos, tage: v.tage })}`,
+      wert: (v.unterschiede || []).map((u) => `${zeichen(u.anzahl)}${jahreszahlWort(u.art, Math.abs(u.anzahl))}`).join(' · '),
+      mehr: `${v.jahr}: ${jahreszahlenText(v.zahlenzeile)}`,
       ziel: `#/jahresrueckblick/${v.jahr}`,
       zeichen: 'statistik',
     }));

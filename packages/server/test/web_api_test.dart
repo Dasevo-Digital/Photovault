@@ -2927,7 +2927,26 @@ void main() {
         {'ort': 'Tokyo', 'land': 'Japan', 'tag': '2026-03-04'},
       ],
     });
-    expect(h['vorjahr'], {'jahr': 2025, 'fotos': 2, 'videos': 0, 'tage': 2});
+    expect(h['vorjahr'], {
+      'jahr': 2025,
+      'fotos': 2,
+      'videos': 0,
+      'tage': 2,
+      // Die Regel des Kerns, wie am Rechner und auf dem Telefon (#695).
+      'unterschiede': [
+        {'art': 'fotos', 'anzahl': 1},
+        {'art': 'tage', 'anzahl': 0},
+      ],
+      'zahlenzeile': [
+        {'art': 'fotos', 'anzahl': 2},
+        {'art': 'tage', 'anzahl': 2},
+      ],
+    });
+    expect(j['zahlenzeile'], [
+      {'art': 'fotos', 'anzahl': 3},
+      {'art': 'tage', 'anzahl': 2},
+      {'art': 'laender', 'anzahl': 2},
+    ]);
     expect(h['person'], isNull);
     expect(h['reise'], isNull);
     expect(
@@ -2999,6 +3018,7 @@ void main() {
     expect(karte['videos'], 0);
     expect(karte['tage'], 2);
     expect(karte['laender'], 2);
+    expect(karte['zahlenzeile'], j['zahlenzeile'], reason: 'wie die Seite');
     expect(
       [for (final x in (karte['vorschau']! as List).cast<Map>()) x['id']],
       [a, b, c],

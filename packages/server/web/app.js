@@ -1298,17 +1298,24 @@ function jahresendeWegklicken(jahr) {
   try { localStorage.setItem(JAHRESENDE_MERKER, JSON.stringify({ weggeklickt: jahre })); } catch (_) { /* privat */ }
 }
 
-// „1.234 Fotos · 187 Tage · 5 Länder“ – auf der Karte zum Jahresende, in
-// den Höhepunkten und auf der Schlusskarte des Jahresfilms. Was null ist,
-// fehlt.
-function jahreszahlenText({ fotos = 0, videos = 0, tage = 0, laender = 0, orte = 0 }) {
-  const teile = [];
-  if (fotos > 0) teile.push(fotos === 1 ? t('1 Foto') : t('{n} Fotos', { n: zahl.format(fotos) }));
-  if (videos > 0) teile.push(videos === 1 ? t('1 Video') : t('{n} Videos', { n: zahl.format(videos) }));
-  if (tage > 0) teile.push(tage === 1 ? t('1 Tag') : t('{n} Tage', { n: zahl.format(tage) }));
-  if (laender > 0) teile.push(laender === 1 ? t('1 Land') : t('{n} Länder', { n: zahl.format(laender) }));
-  if (orte > 0) teile.push(orte === 1 ? t('1 Ort') : t('{n} Orte', { n: zahl.format(orte) }));
-  return teile.join(' · ');
+// „1 Foto“, „1.234 Fotos“, „5 Länder“ – eine Zahl der Zahlenzeile mit
+// ihrem Wort.
+function jahreszahlWort(art, n) {
+  switch (art) {
+    case 'fotos': return n === 1 ? t('1 Foto') : t('{n} Fotos', { n: zahl.format(n) });
+    case 'videos': return n === 1 ? t('1 Video') : t('{n} Videos', { n: zahl.format(n) });
+    case 'tage': return n === 1 ? t('1 Tag') : t('{n} Tage', { n: zahl.format(n) });
+    case 'laender': return n === 1 ? t('1 Land') : t('{n} Länder', { n: zahl.format(n) });
+    default: return zahl.format(n);
+  }
+}
+
+// „1.234 Fotos · 56 Videos · 187 Tage · 5 Länder“ – auf der Karte zum
+// Jahresende, auf der Schlusskarte des Jahresfilms und beim Vorjahr. Was in
+// der Zeile steht, legt der Kern fest (`zahlenzeile` vom Server, #695):
+// dieselbe Zeile wie am Rechner und auf dem Telefon.
+function jahreszahlenText(zeile) {
+  return (zeile || []).map((z) => jahreszahlWort(z.art, z.anzahl)).join(' · ');
 }
 
 async function zeigeJahresende() {
@@ -1334,7 +1341,7 @@ async function zeigeJahresende() {
   const ansehen = el('a', 'jahresende-ansehen', t('Ansehen'));
   ansehen.href = ziel;
   ansehen.setAttribute('aria-label', t('Jahresrückblick {jahr} ansehen', { jahr }));
-  text.append(titel, el('p', 'jahresende-zahlen', jahreszahlenText(d)), ansehen);
+  text.append(titel, el('p', 'jahresende-zahlen', jahreszahlenText(d.zahlenzeile)), ansehen);
   const teile = [text];
   if (d.vorschau && d.vorschau.length) {
     // Die Bilder führen auch dorthin – für die Maus. Tastatur und
@@ -7978,7 +7985,7 @@ function oeffneJahresfilm(jahr, d) {
   oeffneDiavideoDialog({
     fotos,
     kapitel,
-    schluss: { titel: String(jahr), untertitel: jahreszahlenText({ fotos: d.fotos, tage: d.tage, laender: d.laender.length }) || null },
+    schluss: { titel: String(jahr), untertitel: jahreszahlenText(d.zahlenzeile) || null },
     // Aus der eigenen Bibliothek – nicht aus der Liste, die zuletzt offen war.
     adresse: (a) => bildUrl(a.id, 'ansicht', a.stand),
     datei: t('Jahresfilm {jahr}', { jahr }),

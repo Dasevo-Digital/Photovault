@@ -173,8 +173,9 @@ void main() {
       expect(find.text('Japan'), findsOneWidget);
       expect(find.text('Neue Orte: Leipzig'), findsOneWidget);
 
+      // Je Fotos, Videos und Tage, wie am Rechner und im Web (#695).
       expect(find.text('Im Vergleich zu 2025'), findsOneWidget);
-      expect(find.text('2 Fotos mehr'), findsOneWidget);
+      expect(find.text('+2 Fotos · +1 Video · +1 Tag'), findsOneWidget);
       expect(find.text('2025: 1 Foto · 1 Tag'), findsOneWidget);
 
       expect(find.text('Am häufigsten im Bild'), findsOneWidget);
@@ -255,7 +256,7 @@ void main() {
       await aufnahme('jetzt', DateTime(2026, 5, 1, 12));
       await zeige(tester, 2026);
       expect(find.text('Höhepunkte'), findsOneWidget);
-      expect(find.text('1 Foto weniger'), findsOneWidget);
+      expect(find.text('\u22121 Foto · \u22121 Tag'), findsOneWidget);
       expect(find.text('Tag mit den meisten Aufnahmen'), findsNothing);
       expect(find.text('Zum ersten Mal in'), findsNothing);
     });

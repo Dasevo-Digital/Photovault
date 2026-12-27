@@ -28,13 +28,22 @@ typedef _Inhalt = Jahresinhalt;
 
 /// Die Zahlen eines Jahres in einer Zeile – „1.234 Fotos · 187 Tage ·
 /// 5 Länder“, dieselben wie oben auf der Seite. So steht es auf der Karte
-/// zum Jahresende (#684) und auf der Schlusskarte des Jahresfilms (#685).
-String jahreskennzahlen(AppTexte t, Jahreszahlen z) => [
-  t.jahresendeFotos(z.fotos),
-  if (z.videos > 0) t.jahresendeVideos(z.videos),
-  t.jahresendeTage(z.tage),
-  if (z.laender.isNotEmpty) t.jahresendeLaender(z.laender.length),
-].join(' · ');
+/// zum Jahresende (#684) und auf der Schlusskarte des Jahresfilms (#685);
+/// was darin steht, regelt der Kern für alle Oberflächen
+/// ([jahreszahlenzeile], #695).
+String jahreskennzahlen(AppTexte t, Jahreszahlen z) =>
+    zahlenzeileText(t, jahreszahlenzeile(z));
+
+/// Eine [zahlenzeile] in Worten.
+String zahlenzeileText(AppTexte t, List<Zahlenteil> teile) =>
+    [for (final z in teile) _zahlwort(t, z.art, z.anzahl)].join(' · ');
+
+String _zahlwort(AppTexte t, Jahreszahl art, int n) => switch (art) {
+  Jahreszahl.fotos => t.jahresendeFotos(n),
+  Jahreszahl.videos => t.jahresendeVideos(n),
+  Jahreszahl.tage => t.jahresendeTage(n),
+  Jahreszahl.laender => t.jahresendeLaender(n),
+};
 
 /// **Ein Jahr in Zahlen und Bildern** – siehe [jahresauswahl].
 class JahresrueckblickScreen extends StatefulWidget {
@@ -380,7 +389,8 @@ class _JahresrueckblickScreenState extends State<JahresrueckblickScreen>
   }
 
   /// Der Vergleich zum Vorjahr: was dazugekommen oder weggefallen ist,
-  /// darunter die Zahlen von damals.
+  /// darunter die Zahlen von damals – beides nach der Regel des Kerns
+  /// ([vorjahresunterschiede], [vorjahreszeile]; #695).
   Widget _vorjahr(
     BuildContext context,
     AppTexte t,
@@ -395,16 +405,18 @@ class _JahresrueckblickScreenState extends State<JahresrueckblickScreen>
         ? '\u2212${zahl.format(-d)}'
         : '±0';
     final werte = [
-      (unterschied(z.fotos - v.fotos), t.jahresrueckblickFotos),
-      if (z.videos > 0 || v.videos > 0)
-        (unterschied(z.videos - v.videos), t.jahresrueckblickVideos),
-      (unterschied(z.tage - v.tage), t.jahresrueckblickTage),
+      for (final u in vorjahresunterschiede(z, v))
+        (
+          unterschied(u.anzahl),
+          switch (u.art) {
+            Jahreszahl.fotos => t.jahresrueckblickFotos,
+            Jahreszahl.videos => t.jahresrueckblickVideos,
+            Jahreszahl.tage => t.jahresrueckblickTage,
+            Jahreszahl.laender => t.jahresrueckblickLaender,
+          },
+        ),
     ];
-    final damals = [
-      t.jahresendeFotos(v.fotos),
-      if (v.videos > 0) t.jahresendeVideos(v.videos),
-      t.jahresendeTage(v.tage),
-    ].join(' · ');
+    final damals = zahlenzeileText(t, vorjahreszeile(v));
     return _hoehepunkt(
       context,
       schluessel: 'vorjahr',

@@ -435,6 +435,66 @@ Erstbesuche? zumErstenMal(
 /// Ein Jahr im Vergleich: die Zahlen des Vorjahres.
 typedef Vorjahr = ({int jahr, int fotos, int videos, int tage});
 
+// ---------------------------------------------------------------------------
+// Zahlenzeile und Vorjahresvergleich (#695) – eine Regel für alle Oberflächen
+// ---------------------------------------------------------------------------
+
+/// Was eine Zahlenzeile nennt. Der Name geht so an die Weboberfläche.
+enum Jahreszahl { fotos, videos, tage, laender }
+
+/// Ein Teil der Zahlenzeile: was, und wie viele – im Vorjahresvergleich
+/// der Unterschied, der auch null oder negativ sein kann.
+typedef Zahlenteil = ({Jahreszahl art, int anzahl});
+
+/// **Die Zahlenzeile** – „1.234 Fotos · 56 Videos · 187 Tage · 5 Länder“:
+/// Fotos, Videos, Tage und Länder in dieser Folge; was null ist, fehlt.
+/// Orte nicht, die nennt die Seite selbst.
+///
+/// Dieselbe Zeile auf der Karte „Dein Jahr“, der Schlusskarte des
+/// Jahresfilms und (ohne Länder) für das Vorjahr in seinem Vergleich – am
+/// Rechner, auf dem Telefon und im Web (#695). Vorher stellte jede
+/// Oberfläche sie selbst zusammen: Das Web liess auf der Schlusskarte die
+/// Videos weg und nannte auf der Karte die Orte, der Rechner schrieb
+/// „0 Fotos“.
+List<Zahlenteil> zahlenzeile({
+  required int fotos,
+  required int videos,
+  required int tage,
+  int laender = 0,
+}) => [
+  if (fotos > 0) (art: Jahreszahl.fotos, anzahl: fotos),
+  if (videos > 0) (art: Jahreszahl.videos, anzahl: videos),
+  if (tage > 0) (art: Jahreszahl.tage, anzahl: tage),
+  if (laender > 0) (art: Jahreszahl.laender, anzahl: laender),
+];
+
+/// Die [zahlenzeile] eines Jahres.
+List<Zahlenteil> jahreszahlenzeile(Jahreszahlen z) => zahlenzeile(
+  fotos: z.fotos,
+  videos: z.videos,
+  tage: z.tage,
+  laender: z.laender.length,
+);
+
+/// Die [zahlenzeile] des Vorjahres, ohne Länder.
+List<Zahlenteil> vorjahreszeile(Vorjahr v) =>
+    zahlenzeile(fotos: v.fotos, videos: v.videos, tage: v.tage);
+
+/// **Der Vergleich mit dem Vorjahr** (#695): je Fotos, Videos und Tage der
+/// Unterschied ([Zahlenteil.anzahl], positiv heisst mehr) – Videos nur,
+/// wenn eines der beiden Jahre welche hat.
+///
+/// Ein Massstab für Rechner, Telefon und Web. Vorher rechnete das Web in
+/// Prozent aller Aufnahmen und das Telefon nur mit den Fotos: Ein Jahr mit
+/// 300 Fotos weniger und 500 Videos mehr hiess dort „300 Fotos weniger“,
+/// im Web „… % mehr Aufnahmen“.
+List<Zahlenteil> vorjahresunterschiede(Jahreszahlen jahr, Vorjahr vorjahr) => [
+  (art: Jahreszahl.fotos, anzahl: jahr.fotos - vorjahr.fotos),
+  if (jahr.videos > 0 || vorjahr.videos > 0)
+    (art: Jahreszahl.videos, anzahl: jahr.videos - vorjahr.videos),
+  (art: Jahreszahl.tage, anzahl: jahr.tage - vorjahr.tage),
+];
+
 /// Die Zahlen des Vorjahres für den Vergleich – `null`, wenn es dort keine
 /// Aufnahmen gab: „+1.200 Fotos gegenüber 2025“ von null aus sagt nichts.
 Vorjahr? vorjahresvergleich(int jahr, Jahreszahlen vorjahr) =>
