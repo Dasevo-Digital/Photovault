@@ -28,7 +28,9 @@ import 'package:sqlite3/sqlite3.dart' as roh;
 /// einer virtuellen Kopie) an `Adobe_images`; Schlagwörter über
 /// `AgLibraryKeyword`/`AgLibraryKeywordImage`; Sammlungen über
 /// `AgLibraryCollection` (`creationId`, `parent`, `systemOnly`) und
-/// `AgLibraryCollectionImage`; die Beschreibung aus `AgLibraryIPTC.caption`.
+/// `AgLibraryCollectionImage`; die Beschreibung aus `AgLibraryIPTC.caption`;
+/// Stapel aus `AgLibraryFolderStackImage` (`stack`, `image`, `position`,
+/// die kleinste Position oben).
 /// Den Ort nimmt der Umzug aus dem XMP, das der Katalog je Foto führt
 /// (`Adobe_AdditionalMetadata.xmp`), denn dessen Form legt die XMP-Norm
 /// fest. Fehlt eine Spalte, die nicht unbedingt nötig ist, fehlt nur ihre
@@ -45,6 +47,7 @@ class LightroomKatalog {
     this.intelligenteSammlungen = 0,
     this.sonstigeSammlungen = 0,
     this.unbekannteFarben = const {},
+    this.stapel = 0,
   });
 
   /// Wo das Original liegt – für Stammordner, die Lightroom relativ zum
@@ -78,6 +81,9 @@ class LightroomKatalog {
   /// Farbmarken, deren Text keiner der fünf Farben entspricht (Lightroom
   /// erlaubt eigene Namen), mit ihrer Häufigkeit.
   final Map<String, int> unbekannteFarben;
+
+  /// Stapel mit mindestens zwei Fotos.
+  final int stapel;
 
   /// Höchstens so viele Fotos – dieselbe Grenze wie beim übrigen Umzug.
   static const hoechstensFotos = 200000;
@@ -173,6 +179,8 @@ class LightroomFoto {
     this.breite,
     this.laenge,
     this.sammlungen = const [],
+    this.stapel,
+    this.stapelRang = 0,
   });
 
   /// `Adobe_images.id_local` des Originals.
@@ -197,6 +205,10 @@ class LightroomFoto {
 
   /// Kennungen aus [LightroomKatalog.sammlungen].
   final List<int> sammlungen;
+
+  /// Der Stapel, in dem das Foto liegt, und sein Platz darin (0 = oben).
+  final int? stapel;
+  final int stapelRang;
 }
 
 /// Eine gewöhnliche Sammlung, die ein Album wird.
@@ -397,6 +409,7 @@ class _Leser {
     }
     _orte(bilder);
     final sammlungen = _sammlungen(bilder, zuFoto);
+    final stapel = _stapel(bilder, zuFoto);
 
     return LightroomKatalog(
       pfad: original,
@@ -417,6 +430,8 @@ class _Leser {
             breite: e.value.breite,
             laenge: e.value.laenge,
             sammlungen: e.value.sammlungen.toList(),
+            stapel: e.value.stapel,
+            stapelRang: e.value.stapelRang,
           ),
       ],
       sammlungen: sammlungen.liste,
@@ -425,7 +440,45 @@ class _Leser {
       intelligenteSammlungen: sammlungen.intelligente,
       sonstigeSammlungen: sammlungen.sonstige,
       unbekannteFarben: unbekannt,
+      stapel: stapel,
     );
+  }
+
+  /// Ordnet die Fotos ihren Stapeln zu und gibt zurück, wie viele es sind.
+  /// Eine virtuelle Kopie stapelt Lightroom mit ihrem Original; hier ist sie
+  /// dasselbe Foto, und ein Stapel aus nur einem fällt weg.
+  int _stapel(Map<int, _Rohfoto> bilder, int? Function(Object?) zuFoto) {
+    if (!hat('AgLibraryFolderStackImage', ['stack', 'image', 'position'])) {
+      return 0;
+    }
+    final jeStapel = <int, List<(double, int)>>{};
+    for (final r in db.select(
+      'SELECT stack, image, position FROM AgLibraryFolderStackImage',
+    )) {
+      final stapel = _ganz(r['stack']), foto = zuFoto(r['image']);
+      if (stapel == null || stapel <= 0 || foto == null) continue;
+      final platz = _zahl(r['position']);
+      jeStapel.putIfAbsent(stapel, () => []).add((
+        platz != null && platz.isFinite ? platz : double.infinity,
+        foto,
+      ));
+    }
+    var anzahl = 0;
+    for (final e in jeStapel.entries) {
+      final reihe = e.value..sort((a, b) => a.$1.compareTo(b.$1));
+      final fotos = <int>{
+        for (final (_, f) in reihe)
+          if (bilder[f]!.stapel == null) f,
+      }.toList();
+      if (fotos.length < 2) continue;
+      anzahl++;
+      for (var i = 0; i < fotos.length; i++) {
+        bilder[fotos[i]]!
+          ..stapel = e.key
+          ..stapelRang = i;
+      }
+    }
+    return anzahl;
   }
 
   /// Schlagwörter wie in einem Export aus Lightroom: das vergebene selbst
@@ -630,6 +683,8 @@ class _Rohfoto {
   String? beschreibung;
   double? breite, laenge;
   final sammlungen = <int>{};
+  int? stapel;
+  int stapelRang = 0;
 }
 
 /// Die Farbe der Bibliothek zum Text einer Farbmarke. Lightroom speichert

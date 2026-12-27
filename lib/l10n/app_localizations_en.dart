@@ -12579,7 +12579,7 @@ class AppTexteEn extends AppTexte {
 
   @override
   String get umzugLightroomPlanHinweis =>
-      'From the catalog come ratings, colour labels, keywords, caption, location and the collections as albums, collection sets as album folders. Photos rejected in Lightroom are not preselected. Existing photos are recorded as duplicates.';
+      'From the catalog come ratings, colour labels, keywords, caption, location and the collections as albums, collection sets as album folders; stacks stay stacks. Photos rejected in Lightroom are not preselected. Existing photos are recorded as duplicates.';
 
   @override
   String umzugLightroomBilanz(int fotos, int gefunden, int fehlen) {
@@ -12599,6 +12599,11 @@ class AppTexteEn extends AppTexte {
   @override
   String umzugLightroomKopien(int n) {
     return '$n virtual copies: their collections go to the photo, their own rating and develop settings don\'t.';
+  }
+
+  @override
+  String umzugLightroomStapel(int n) {
+    return '$n stacks are stacked again, with Lightroom\'s top photo on top.';
   }
 
   @override

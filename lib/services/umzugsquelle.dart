@@ -4,10 +4,12 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:archive/archive_io.dart';
+import 'package:crypto/crypto.dart';
 import 'package:kern/services/beilagenangaben.dart';
 import 'package:kern/services/import_plan.dart';
 import 'package:kern/services/import_service.dart';
 import 'package:path/path.dart' as p;
+import 'package:uuid/uuid.dart';
 
 import 'begrenzter_ausgabestrom.dart';
 import 'lightroom_katalog.dart';
@@ -305,6 +307,7 @@ class Umzugsquelle {
     final gefundenJe = <int, int>{};
     final gesehen = <String>{};
     var fehlen = 0, nichtUnterstuetzt = 0, n = 0;
+    final treffer = <(LightroomFoto, String)>[];
     for (final f in k.fotos) {
       if (++n % 1000 == 0) melde(n);
       final wurzel = wurzeln[f.wurzel];
@@ -320,6 +323,10 @@ class Umzugsquelle {
         continue;
       }
       dateien.add(pfad);
+      treffer.add((f, pfad));
+    }
+    final stapel = _lightroomStapel(k, treffer);
+    for (final (f, pfad) in treffer) {
       final alben = <String>[], ordner = <String, String>{};
       for (final id in f.sammlungen) {
         final s = sammlung[id];
@@ -344,6 +351,7 @@ class Umzugsquelle {
             laenge: f.laenge,
             alben: alben,
             albumOrdner: ordner,
+            stapel: stapel[pfad],
           ).alsMap(),
         );
         if (beilage != null) {
@@ -369,6 +377,7 @@ class Umzugsquelle {
         nichtUnterstuetzt: nichtUnterstuetzt,
         ohneDatei: k.ohneDatei,
         kopien: k.virtuelleKopien,
+        stapel: {for (final s in stapel.values) s.id}.length,
         intelligente: k.intelligenteSammlungen,
         sonstige: k.sonstigeSammlungen,
         unbekannteFarben: k.unbekannteFarben,
@@ -387,6 +396,56 @@ class Umzugsquelle {
         ],
       ),
     );
+  }
+
+  /// Die Stapel des Katalogs (#661), soweit mindestens zwei ihrer Fotos
+  /// gefunden wurden: je Datei die Angabe für ihre Beilage. Die Prüfsummen
+  /// sind, woran ein Foto die übrigen in der Bibliothek wiederfindet – der
+  /// Weg auf diesem Rechner gilt dort nicht. Gerechnet nur für gestapelte
+  /// Dateien.
+  static Map<String, Stapelangabe> _lightroomStapel(
+    LightroomKatalog k,
+    List<(LightroomFoto, String)> treffer,
+  ) {
+    final jeStapel = <int, List<(int, String)>>{};
+    for (final (f, pfad) in treffer) {
+      if (f.stapel case final s?) {
+        jeStapel.putIfAbsent(s, () => []).add((f.stapelRang, pfad));
+      }
+    }
+    final ergebnis = <String, Stapelangabe>{};
+    for (final e in jeStapel.entries) {
+      if (e.value.length < 2) continue;
+      final reihe = [
+        for (final (rang, pfad) in e.value..sort((a, b) => a.$1 - b.$1))
+          if (_summeOderNull(pfad) case final summe?) (rang, pfad, summe),
+      ];
+      if ({for (final r in reihe) r.$3}.length < 2) continue;
+      // Für alle Fotos des Stapels dieselbe Kennung, für jeden Katalog eine
+      // eigene.
+      final id = const Uuid().v5(
+        Namespace.url.value,
+        'photovault-lightroomstapel/${k.pfad}/${e.key}',
+      );
+      final titel = reihe.first.$3;
+      for (final (rang, pfad, summe) in reihe) {
+        // Die nächsten Nachbarn: Kommen die Fotos der Reihe nach, findet
+        // jedes eines, das schon da ist.
+        final nachbarn = [
+          for (final r in reihe)
+            if (r.$3 != summe && r.$3 != titel) r,
+        ]..sort((a, b) => (a.$1 - rang).abs() - (b.$1 - rang).abs());
+        ergebnis[pfad] = Stapelangabe(
+          id: id,
+          titel: titel,
+          mitglieder: [
+            if (titel != summe) titel,
+            for (final r in nachbarn) r.$3,
+          ].take(Stapelangabe.hoechstensMitglieder).toList(),
+        );
+      }
+    }
+    return ergebnis;
   }
 
   static Future<Umzugsquelle> _worker(
@@ -630,6 +689,7 @@ class LightroomUebersicht {
     this.sonstige = 0,
     this.unbekannteFarben = const {},
     this.uebersprungeneOrdner = const [],
+    this.stapel = 0,
   });
 
   /// Fotos mit Datei im Katalog, gefundene und fehlende Dateien.
@@ -643,6 +703,9 @@ class LightroomUebersicht {
   final int kopien, intelligente, sonstige;
   final Map<String, int> unbekannteFarben;
 
+  /// Stapel, von denen mindestens zwei Fotos gefunden wurden.
+  final int stapel;
+
   /// Stammordner, die nicht zu finden waren und übersprungen wurden.
   final List<String> uebersprungeneOrdner;
 
@@ -650,6 +713,36 @@ class LightroomUebersicht {
   /// die mit gefundener Datei.
   final List<({String album, String? ordner, int imKatalog, int gefunden})>
   sammlungen;
+}
+
+/// SHA-256 der Datei wie beim Import, stückweise und synchron (im Isolat
+/// des Umzugs); `null`, wenn sie sich nicht lesen lässt.
+String? _summeOderNull(String pfad) {
+  final ergebnis = _Ergebnis();
+  final eingabe = sha256.startChunkedConversion(ergebnis);
+  try {
+    final datei = File(pfad).openSync();
+    try {
+      for (var b = datei.readSync(1 << 20); b.isNotEmpty;) {
+        eingabe.add(b);
+        b = datei.readSync(1 << 20);
+      }
+    } finally {
+      datei.closeSync();
+    }
+  } on FileSystemException {
+    return null;
+  }
+  eingabe.close();
+  return ergebnis.wert?.toString();
+}
+
+class _Ergebnis implements Sink<Digest> {
+  Digest? wert;
+  @override
+  void add(Digest d) => wert = d;
+  @override
+  void close() {}
 }
 
 class _Arbeitsauftrag {

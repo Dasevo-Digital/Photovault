@@ -8277,7 +8277,7 @@
   },
   "umzugLightroomOrdnerWaehlen": "Ordner wählen",
   "umzugLightroomUeberspringen": "Überspringen",
-  "umzugLightroomPlanHinweis": "Aus dem Katalog kommen Sterne, Farbmarken, Schlagwörter, Beschreibung, Ort und die Sammlungen als Alben, Sammlungssätze als Albenordner. In Lightroom abgelehnte Fotos sind nicht vorgewählt. Bereits vorhandene Aufnahmen werden als Dubletten quittiert.",
+  "umzugLightroomPlanHinweis": "Aus dem Katalog kommen Sterne, Farbmarken, Schlagwörter, Beschreibung, Ort und die Sammlungen als Alben, Sammlungssätze als Albenordner; Stapel bleiben Stapel. In Lightroom abgelehnte Fotos sind nicht vorgewählt. Bereits vorhandene Aufnahmen werden als Dubletten quittiert.",
   "umzugLightroomBilanz": "Katalog: {fotos} Fotos, {gefunden} Dateien gefunden, {fehlen} fehlen.",
   "@umzugLightroomBilanz": {
     "placeholders": {
@@ -8310,6 +8310,14 @@
   },
   "umzugLightroomKopien": "{n} virtuelle Kopien: Ihre Sammlungen kommen ans Foto, ihre eigene Bewertung und Entwicklung nicht.",
   "@umzugLightroomKopien": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "umzugLightroomStapel": "{n} Stapel werden wieder gestapelt, oben liegt das oberste Foto aus Lightroom.",
+  "@umzugLightroomStapel": {
     "placeholders": {
       "n": {
         "type": "int"

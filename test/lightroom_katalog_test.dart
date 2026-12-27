@@ -400,6 +400,120 @@ void main() {
       expect(a.isFavorite, isFalse);
     });
 
+    // Die Fotos kommen einzeln an, auf dem Server womöglich in anderer
+    // Reihenfolge: Das Ergebnis darf davon nicht abhängen.
+    for (final rueckwaerts in [false, true]) {
+      test('Stapel bleiben Stapel, oben das oberste '
+          '(${rueckwaerts ? 'unten zuerst' : 'oben zuerst'})', () async {
+        roh.sqlite3.open(katalog)
+          ..execute('''
+            CREATE TABLE AgLibraryFolderStack (id_local INTEGER PRIMARY KEY, id_global UNIQUE NOT NULL, collapsed INTEGER NOT NULL DEFAULT 0, text NOT NULL DEFAULT '');
+            CREATE TABLE AgLibraryFolderStackImage (id_local INTEGER PRIMARY KEY, collapsed INTEGER NOT NULL DEFAULT 0, image INTEGER NOT NULL DEFAULT 0, position NOT NULL DEFAULT '', stack INTEGER NOT NULL DEFAULT 0);
+            INSERT INTO AgLibraryFolderStack (id_local, id_global) VALUES (30, 's30'), (31, 's31'), (32, 's32');
+            INSERT INTO AgLibraryFolderStackImage (image, position, stack) VALUES
+              (10, '2', 30), (14, '3', 30), (12, '1', 30),
+              (11, '1', 31), (13, '2', 31),
+              (16, '1', 0);
+          ''')
+          ..close();
+        final k = await Umzugsquelle.leseLightroom(katalog);
+        // 31 hat zwei Fotos im Katalog, aber nur eine Datei.
+        expect(k.stapel, 2);
+        final q = await Umzugsquelle.ausLightroom(k, {1: fotos});
+        expect(q.lightroom!.stapel, 1);
+        String pfad(String s) => p.joinAll([fotos, ...s.split('/')]);
+        final sa = q.beilagen[pfad('2019/Rom/a.jpg')]!.stapel!;
+        final sc = q.beilagen[pfad('2020/c.jpg')]!.stapel!;
+        expect(sa.id, sc.id);
+        expect(sa.titel, sc.titel);
+        // c.jpg liegt oben und nennt a.jpg, a.jpg nennt das Titelbild.
+        expect(sc.mitglieder, hasLength(1));
+        expect(sc.mitglieder.single, isNot(sc.titel));
+        expect(sa.mitglieder, [sc.titel]);
+        expect(q.beilagen[pfad('2019/Rom/b.jpg')]!.stapel, isNull);
+        expect(
+          Beilagenangaben.ausText(
+            q.beilagen[pfad('2019/Rom/a.jpg')]!.alsText(),
+          )!.stapel!.alsMap(),
+          sa.alsMap(),
+        );
+
+        final dienst = ImportPlanDienst(db, importe);
+        final plan = await dienst.erstelle(q.dateien);
+        var neu = plan.eintraege.where((e) => e.art == ImportPlanArt.neu);
+        if (rueckwaerts) neu = neu.toList().reversed;
+        for (final e in neu) {
+          final b = q.beilagen[e.pfad] ?? const Beilagenangaben();
+          await importe.importFile(
+            e.pfad,
+            erwarteteAngaben: e.angaben,
+            beiEintrag: (id) => dienst.uebernehme(plan, e.mitBeilage(b), id),
+          );
+        }
+        final je = {
+          for (final x in await db.select(db.assets).get())
+            x.originalFileName: x,
+        };
+        final a = je['a.jpg']!, c = je['c.jpg']!;
+        expect(c.stackId, sc.id);
+        expect(a.stackId, sc.id);
+        expect(c.isStackCover, isTrue);
+        expect(a.isStackCover, isFalse);
+        expect(c.stackSize, 2);
+        expect(je['b.jpg']!.stackId, isNull);
+        // Was a.jpg in Lightroom trug, trägt jetzt das Titelbild – wie bei
+        // jedem Stapeln; sonst verschwände es aus seinen Alben.
+        expect(c.rating, 4);
+        Future<Set<String>> albenVon(String id) async {
+          final namen = {
+            for (final x in await db.select(db.albums).get()) x.id: x.name,
+          };
+          return {
+            for (final z in await (db.select(
+              db.albumAssets,
+            )..where((t) => t.assetId.equals(id))).get())
+              namen[z.albumId]!,
+          };
+        }
+
+        expect(await albenVon(c.id), {'Best', 'Rom', 'Best (Reisen)'});
+        expect(await albenVon(a.id), isEmpty);
+      });
+    }
+
+    test('wer schon in einem anderen Stapel liegt, bleibt dort', () async {
+      final ids = <String>[];
+      for (final (name, bytes) in [
+        ('x.jpg', [21]),
+        ('y.jpg', [22]),
+        ('z.jpg', [23]),
+      ]) {
+        final f = File(p.join(temp.path, name));
+        await f.writeAsBytes(bytes);
+        ids.add((await importe.importFile(f.path)).assetId!);
+      }
+      await db.fuehreAus(
+        SerieBilden('11111111-1111-1111-1111-111111111111', [
+          ids[0],
+          ids[1],
+        ], ids[0]),
+      );
+      final summen = {
+        for (final x in await db.select(db.assets).get()) x.id: x.checksum,
+      };
+      final s = Stapelangabe(
+        id: '22222222-2222-2222-2222-222222222222',
+        titel: summen[ids[2]],
+        mitglieder: [summen[ids[1]]!],
+      );
+      await Beilagenangaben(stapel: s).wendeAn(db, ids[2]);
+      expect((await db.assetById(ids[2]))!.stackId, isNull);
+      expect(
+        (await db.assetById(ids[1]))!.stackId,
+        '11111111-1111-1111-1111-111111111111',
+      );
+    });
+
     test('ein bestehendes Album bleibt in seinem Ordner', () async {
       await db.fuehreAus(AlbumAnlegen('alt', 'Rom', DateTime(2026)));
       const b = Beilagenangaben(
@@ -423,6 +537,35 @@ void main() {
       expect(alben['Zweites'], alben['Neu']);
       expect((await db.select(db.albumOrdner).get()).length, 1);
     });
+  });
+
+  test('Stapelangaben werden geprüft', () {
+    final summe = 'a' * 64;
+    expect(Stapelangabe.aus({'id': 'kein-uuid', 'titel': summe}), isNull);
+    expect(
+      Stapelangabe.aus({
+        'id': '22222222-2222-2222-2222-222222222222',
+        'mitglieder': ['zu kurz', 5],
+      }),
+      isNull,
+    );
+    final viele = Stapelangabe.aus({
+      'id': '22222222-2222-2222-2222-222222222222',
+      'titel': 'b' * 64,
+      'mitglieder': [
+        for (var i = 0; i < 30; i++) i.toRadixString(16).padLeft(64, '0'),
+      ],
+    })!;
+    expect(viele.mitglieder.length, Stapelangabe.hoechstensMitglieder);
+    // Fehlt der Platz, gehen Beschreibung, Urheber und Ordner vor dem Stapel.
+    final b = Beilagenangaben(
+      beschreibung: 'x' * 3000,
+      urheber: 'u' * 900,
+      stapel: viele,
+    );
+    final zurueck = Beilagenangaben.ausText(b.alsText())!;
+    expect(zurueck.beschreibung, isNull);
+    expect(zurueck.stapel!.alsMap(), viele.alsMap());
   });
 
   test('Albenordner fallen beim Hochladen zuletzt weg', () {

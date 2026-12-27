@@ -12654,7 +12654,7 @@ class AppTexteDe extends AppTexte {
 
   @override
   String get umzugLightroomPlanHinweis =>
-      'Aus dem Katalog kommen Sterne, Farbmarken, Schlagwörter, Beschreibung, Ort und die Sammlungen als Alben, Sammlungssätze als Albenordner. In Lightroom abgelehnte Fotos sind nicht vorgewählt. Bereits vorhandene Aufnahmen werden als Dubletten quittiert.';
+      'Aus dem Katalog kommen Sterne, Farbmarken, Schlagwörter, Beschreibung, Ort und die Sammlungen als Alben, Sammlungssätze als Albenordner; Stapel bleiben Stapel. In Lightroom abgelehnte Fotos sind nicht vorgewählt. Bereits vorhandene Aufnahmen werden als Dubletten quittiert.';
 
   @override
   String umzugLightroomBilanz(int fotos, int gefunden, int fehlen) {
@@ -12674,6 +12674,11 @@ class AppTexteDe extends AppTexte {
   @override
   String umzugLightroomKopien(int n) {
     return '$n virtuelle Kopien: Ihre Sammlungen kommen ans Foto, ihre eigene Bewertung und Entwicklung nicht.';
+  }
+
+  @override
+  String umzugLightroomStapel(int n) {
+    return '$n Stapel werden wieder gestapelt, oben liegt das oberste Foto aus Lightroom.';
   }
 
   @override

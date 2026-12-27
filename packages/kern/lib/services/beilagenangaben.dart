@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'package:drift/drift.dart' show BooleanExpressionOperators;
+import 'package:drift/drift.dart' show BooleanExpressionOperators, Variable;
 import 'package:uuid/uuid.dart';
 
 import '../db/database.dart';
@@ -26,6 +26,7 @@ class Beilagenangaben {
     this.alben = const [],
     this.albumOrdner = const {},
     this.favorit = false,
+    this.stapel,
     this.urheber,
     this.rechte,
   });
@@ -47,6 +48,9 @@ class Beilagenangaben {
   /// Ein Album, das es schon gibt, bleibt, wo es ist.
   final Map<String, String> albumOrdner;
   final bool favorit;
+
+  /// Ein Stapel aus Lightroom (#661), zu dem das Foto gehört.
+  final Stapelangabe? stapel;
 
   /// `dc:creator` und `dc:rights` (#542).
   final String? urheber;
@@ -70,6 +74,7 @@ class Beilagenangaben {
     if (alben.isNotEmpty) 'alben': alben,
     if (albumOrdner.isNotEmpty) 'albumOrdner': albumOrdner,
     if (favorit) 'favorit': true,
+    'stapel': ?stapel?.alsMap(),
     'urheber': ?urheber,
     'rechte': ?rechte,
   };
@@ -78,17 +83,19 @@ class Beilagenangaben {
   /// Schlagwörter: Das Urteil ist der Teil, den niemand neu vergeben will.
   /// Passt es dann noch nicht, fehlen auch Urheber und Rechte (#542) – die
   /// trägt die Datei meist selbst, und sonst füllt sie die Vorlage. Zuletzt
-  /// fallen die Albenordner weg (#661): Die Alben selbst kommen dann noch.
+  /// fallen die Albenordner weg (#661): Die Alben selbst kommen dann noch,
+  /// und ganz zuletzt der Stapel.
   String alsText() {
     if (alben.toSet().length > hoechstensAlben) {
       throw const FormatException('pv_umzug_angaben_zu_gross');
     }
     final ganz = jsonEncode(alsMap());
     if (utf8.encode(ganz).length <= hoechstensBytes) return ganz;
-    for (final (mitUrheber, mitOrdnern) in [
-      (true, true),
-      (false, true),
-      (false, false),
+    for (final (mitUrheber, mitOrdnern, mitStapel) in [
+      (true, true, true),
+      (false, true, true),
+      (false, false, true),
+      (false, false, false),
     ]) {
       final gekuerzt = jsonEncode(
         Beilagenangaben(
@@ -102,6 +109,7 @@ class Beilagenangaben {
           alben: alben,
           albumOrdner: mitOrdnern ? albumOrdner : const {},
           favorit: favorit,
+          stapel: mitStapel ? stapel : null,
           urheber: mitUrheber ? urheber : null,
           rechte: mitUrheber ? rechte : null,
         ).alsMap(),
@@ -164,6 +172,7 @@ class Beilagenangaben {
       alben: alben,
       albumOrdner: ordner,
       favorit: j['favorit'] == true,
+      stapel: Stapelangabe.aus(j['stapel']),
       urheber: urheber.urheber,
       rechte: urheber.rechte,
     );
@@ -191,6 +200,7 @@ class Beilagenangaben {
     String id, {
     bool mitSternen = true,
   }) async {
+    final aufnahme = id;
     // Beim Import ist die Datei womöglich gerade hinter ihr JPEG gerückt.
     // Dann ergänzt die Beilage die Hauptversion, statt ihre Angaben zu
     // ersetzen – wie beim Stapeln selbst, sonst hinge das Ergebnis davon ab,
@@ -261,6 +271,110 @@ class Beilagenangaben {
       if (a != null && a.latitude == null) {
         await db.fuehreAus(OrtSetzen([id], breite, laenge));
       }
+    }
+    // Zuletzt: Bis hier trägt die Aufnahme ihre eigenen Angaben, und das
+    // Stapeln bringt sie aufs Titelbild wie jedes Stapeln.
+    if (stapel case final s?) await s._stapele(db, aufnahme);
+  }
+}
+
+/// Ein Stapel aus Lightroom (#661): [id] ist für alle Fotos des Stapels
+/// dieselbe, [mitglieder] sind die Prüfsummen der übrigen, [titel] die des
+/// obersten – auch beim obersten selbst. Die Fotos kommen einzeln an, in beliebiger Reihenfolge und
+/// womöglich auf dem Server – darum sucht jedes beim Ankommen, wer vom
+/// Stapel schon da ist, statt dass einer am Ende alles zusammenstellt.
+class Stapelangabe {
+  const Stapelangabe({
+    required this.id,
+    this.titel,
+    this.mitglieder = const [],
+  });
+
+  final String id;
+  final String? titel;
+  final List<String> mitglieder;
+
+  /// So viele Mitglieder nennt eine Beilage höchstens: Das Titelbild und
+  /// die nächsten Nachbarn genügen, damit jedes Foto eines findet, das
+  /// schon da ist.
+  static const hoechstensMitglieder = 16;
+
+  static final _summe = RegExp(r'^[0-9a-f]{64}$');
+  static final _kennung = RegExp(r'^[0-9a-f-]{36}$');
+
+  Map<String, Object?> alsMap() => {
+    'id': id,
+    'titel': ?titel,
+    'mitglieder': mitglieder,
+  };
+
+  static Stapelangabe? aus(Object? j) {
+    if (j is! Map) return null;
+    final id = j['id'], titel = j['titel'], m = j['mitglieder'];
+    if (id is! String || !_kennung.hasMatch(id)) return null;
+    final mitglieder = m is List
+        ? {
+            for (final s in m)
+              if (s is String && _summe.hasMatch(s)) s,
+          }.take(hoechstensMitglieder).toList()
+        : <String>[];
+    final t = titel is String && _summe.hasMatch(titel) ? titel : null;
+    if (mitglieder.isEmpty && t == null) return null;
+    return Stapelangabe(id: id, titel: t, mitglieder: mitglieder);
+  }
+
+  /// Nimmt [id] in den Stapel auf, mit dem, was von ihm schon da ist.
+  /// Wer in einem anderen Stapel liegt – RAW und JPEG, eine Serie –,
+  /// bleibt dort; ein Stapel im Stapel gibt es nicht.
+  Future<void> _stapele(AppDatabase db, String id) async {
+    final ich = await db.assetById(id);
+    if (ich == null || (ich.stackId != null && ich.stackId != this.id)) return;
+    final summen = {?titel, ...mitglieder}..remove(ich.checksum);
+    final gefunden = summen.isEmpty
+        ? const <AssetData>[]
+        : await db
+              .customSelect(
+                'SELECT id FROM assets WHERE checksum IN '
+                '(${List.filled(summen.length, '?').join(', ')})',
+                variables: [for (final s in summen) Variable<String>(s)],
+                readsFrom: {db.assets},
+              )
+              .get()
+              .then(
+                (zeilen) async => [
+                  for (final z in zeilen)
+                    ?await db.assetById(z.read<String>('id')),
+                ],
+              );
+    final bekannt = <String, AssetData>{
+      for (final a in await db.assetsInStack(this.id)) a.id: a,
+      ich.id: ich,
+      for (final a in gefunden)
+        if (!a.isTrashed &&
+            !a.isLocked &&
+            (a.stackId == null || a.stackId == this.id))
+          a.id: a,
+    };
+    if (bekannt.length < 2) return;
+    final alle = bekannt.values;
+    final oben =
+        alle.where((a) => titel != null && a.checksum == titel).firstOrNull ??
+        alle.where((a) => a.stackId == this.id && a.isStackCover).firstOrNull ??
+        ich;
+    // Sichtbar war, was in keinem Stapel lag, und das Titelbild dieses
+    // Stapels. Ihre Angaben ziehen aufs neue Titelbild um – sonst
+    // verschwände ein Foto aus seinem Album.
+    final sichtbar = [
+      for (final a in alle)
+        if (a.id != oben.id && (a.stackId == null || a.isStackCover)) a,
+    ];
+    final ids = bekannt.keys.toList();
+    if (sichtbar.isEmpty) {
+      await db.fuehreAus(SerieBilden(this.id, ids, oben.id));
+    }
+    for (final a in sichtbar) {
+      await db.fuehreAus(SerieBilden(this.id, ids, a.id));
+      await db.fuehreAus(VariantenHauptbildSetzen(this.id, oben.id));
     }
   }
 }

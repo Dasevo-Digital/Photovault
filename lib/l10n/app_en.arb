@@ -6117,7 +6117,7 @@
   },
   "umzugLightroomOrdnerWaehlen": "Choose folder",
   "umzugLightroomUeberspringen": "Skip",
-  "umzugLightroomPlanHinweis": "From the catalog come ratings, colour labels, keywords, caption, location and the collections as albums, collection sets as album folders. Photos rejected in Lightroom are not preselected. Existing photos are recorded as duplicates.",
+  "umzugLightroomPlanHinweis": "From the catalog come ratings, colour labels, keywords, caption, location and the collections as albums, collection sets as album folders; stacks stay stacks. Photos rejected in Lightroom are not preselected. Existing photos are recorded as duplicates.",
   "umzugLightroomBilanz": "Catalog: {fotos} photos, {gefunden} files found, {fehlen} missing.",
   "@umzugLightroomBilanz": {
     "placeholders": {
@@ -6150,6 +6150,14 @@
   },
   "umzugLightroomKopien": "{n} virtual copies: their collections go to the photo, their own rating and develop settings don't.",
   "@umzugLightroomKopien": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "umzugLightroomStapel": "{n} stacks are stacked again, with Lightroom's top photo on top.",
+  "@umzugLightroomStapel": {
     "placeholders": {
       "n": {
         "type": "int"
