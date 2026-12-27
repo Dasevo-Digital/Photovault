@@ -453,7 +453,8 @@ extension SpurenAbfragen on AppDatabase {
                     : _fotosVonPersonen(personen)) &
                 t.isTrashed.equals(false) &
                 t.isLocked.equals(false) &
-                _isPrimaryGridEntry(t) &
+                // Ohne Archiv wie der übrige Rückblick (#718).
+                _inZeitleiste(t) &
                 bedingung,
           )
           ..orderBy([(t) => OrderingTerm.desc(t.fileCreatedAt)])
@@ -479,7 +480,7 @@ extension SpurenAbfragen on AppDatabase {
         _fotosVonPersonen([personId]) &
         assets.isTrashed.equals(false) &
         assets.isLocked.equals(false) &
-        _isPrimaryGridEntry(assets) &
+        _inZeitleiste(assets) &
         await erinnerungsBedingung();
     final erste = assets.fileCreatedAt.min(),
         letzte = assets.fileCreatedAt.max();

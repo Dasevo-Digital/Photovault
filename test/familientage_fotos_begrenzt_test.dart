@@ -28,8 +28,13 @@ void main() {
 
   // ---- Der frühere Weg ----------------------------------------------------
 
-  Future<List<AssetData>> alleVon(List<String> ids) async =>
-      db.filtereErinnerungsaufnahmen(await db.assetsFuerPersonen(ids));
+  // Seit #718 ohne Archiviertes, wie der übrige Rückblick.
+  Future<List<AssetData>> alleVon(List<String> ids) async => [
+    for (final a in await db.filtereErinnerungsaufnahmen(
+      await db.assetsFuerPersonen(ids),
+    ))
+      if (!a.isArchived) a,
+  ];
 
   Future<List<String>> frueherGeburtstag(
     String id,
@@ -244,6 +249,7 @@ void main() {
                 )
               : await frueherVon(ids, hoechstens);
           expect(neu, vorher, reason: '$heute ${f.tag.art} $ids $hoechstens');
+          expect(f.fotos.where((a) => a.isArchived), isEmpty);
           expect(neu.length, lessThanOrEqualTo(hoechstens));
           gesehen.add(f.tag.art);
           if (ids.length == 2 && hoechstens == 500) {
