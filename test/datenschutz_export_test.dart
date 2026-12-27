@@ -1,5 +1,6 @@
 import 'package:photo_vault/services/library_location.dart';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:drift/native.dart';
 import 'package:flutter/services.dart';
@@ -100,6 +101,55 @@ void main() {
           ),
         ),
       );
+    });
+  });
+
+  // #678: Der Radius war bei 40 gedeckelt (sigma ≈ 27 px). Ein Gesicht in
+  // voller Auflösung einer grossen Kamera behielt Augen, Nase und Mund.
+  group('Verwischen wächst mit dem Ausschnitt (#678)', () {
+    test('ein Gesicht von 2500 px ist danach glatt', () {
+      // Acht Felder über den Ausschnitt, so gross wie Augen oder Mund.
+      final vorher = _schachbrett(2500, 2500, felder: 8);
+      final streuungVorher = _streuungInDerMitte(vorher);
+      final nachher = verwischterAusschnitt(vorher.clone());
+
+      expect((nachher.width, nachher.height), (2500, 2500));
+      expect(streuungVorher, greaterThan(100));
+      expect(
+        _streuungInDerMitte(nachher) / streuungVorher,
+        lessThan(0.1),
+        reason: 'Mit sigma 27 px blieben über 90 % der Streuung.',
+      );
+      expect(
+        _groessterSprung(nachher),
+        lessThan(3),
+        reason: 'Keine harten Übergänge mehr zwischen Nachbarpixeln.',
+      );
+    }, timeout: const Timeout(Duration(minutes: 1)));
+
+    test('kleine Ausschnitte werden nicht schwächer verdeckt als bisher', () {
+      for (final (breite, hoehe) in const [
+        (24, 24),
+        (40, 60),
+        (64, 64),
+        (65, 65),
+        (100, 80),
+        (60, 120),
+        (300, 300),
+      ]) {
+        final vorher = _schachbrett(breite, hoehe, felder: 8);
+        final bisher = img.gaussianBlur(
+          vorher.clone(),
+          radius: (breite ~/ 10).clamp(8, 40),
+        );
+        final jetzt = verwischterAusschnitt(vorher.clone());
+        expect((jetzt.width, jetzt.height), (breite, hoehe));
+        expect(
+          _streuungInDerMitte(jetzt),
+          lessThanOrEqualTo(_streuungInDerMitte(bisher) + 0.5),
+          reason: '$breite × $hoehe',
+        );
+      }
     });
   });
 
@@ -270,6 +320,47 @@ void main() {
       },
     );
   });
+}
+
+/// Schwarz-weisses Schachbrett mit [felder] Feldern je Richtung.
+img.Image _schachbrett(int breite, int hoehe, {required int felder}) {
+  final bild = img.Image(width: breite, height: hoehe);
+  for (var y = 0; y < hoehe; y++) {
+    for (var x = 0; x < breite; x++) {
+      final hell = (x * felder ~/ breite + y * felder ~/ hoehe).isEven;
+      final wert = hell ? 255 : 0;
+      bild.setPixelRgb(x, y, wert, wert, wert);
+    }
+  }
+  return bild;
+}
+
+/// Standardabweichung des Rotkanals in der mittleren Hälfte von [bild]
+/// (die Ränder verwischen gegen den Rand und zählen nicht).
+double _streuungInDerMitte(img.Image bild) {
+  var summe = 0.0, quadrate = 0.0, n = 0;
+  final schritt = bild.width > 400 ? 5 : 1;
+  for (var y = bild.height ~/ 4; y < 3 * bild.height ~/ 4; y += schritt) {
+    for (var x = bild.width ~/ 4; x < 3 * bild.width ~/ 4; x += schritt) {
+      final r = bild.getPixel(x, y).r.toDouble();
+      summe += r;
+      quadrate += r * r;
+      n++;
+    }
+  }
+  final mittel = summe / n;
+  return math.sqrt(math.max(0, quadrate / n - mittel * mittel));
+}
+
+/// Grösster Helligkeitssprung zwischen waagrechten Nachbarn in der Mitte.
+double _groessterSprung(img.Image bild) {
+  var groesster = 0.0;
+  final y = bild.height ~/ 2;
+  for (var x = bild.width ~/ 4; x < 3 * bild.width ~/ 4; x++) {
+    final d = (bild.getPixel(x + 1, y).r - bild.getPixel(x, y).r).abs();
+    if (d > groesster) groesster = d.toDouble();
+  }
+  return groesster;
 }
 
 /// [jpeg] mit anderen Massen im ersten Bildrahmen (SOF) – für die Prüfung

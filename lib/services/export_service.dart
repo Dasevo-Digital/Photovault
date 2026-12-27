@@ -733,12 +733,51 @@ Uint8List verdeckeGesichter(
       width: right - x,
       height: bottom - y,
     );
-    img.gaussianBlur(crop, radius: (crop.width ~/ 10).clamp(8, 40));
-    img.compositeImage(image, crop, dstX: x, dstY: y);
+    img.compositeImage(image, verwischterAusschnitt(crop), dstX: x, dstY: y);
   }
   image.iccProfile = null;
   return JpegIcc.schreiben(
     Uint8List.fromList(img.encodeJpg(image, quality: 90)),
     profil,
+  );
+}
+
+/// Auf so viele Pixel (längere Seite) rechnet [verwischterAusschnitt] einen
+/// grösseren Ausschnitt herunter, bevor es ihn verwischt.
+const verwischenArbeitsgroesse = 64;
+
+/// [ausschnitt] so verwischt, dass die Stärke mit seiner Grösse wächst
+/// (#678): verkleinert auf [verwischenArbeitsgroesse], dort mit Radius 8
+/// verwischt und wieder auf die alte Grösse gebracht.
+///
+/// Vorher wurde in voller Grösse mit `(breite ~/ 10).clamp(8, 40)`
+/// verwischt. Das ergibt in image 4.x höchstens sigma ≈ 27 px, und ein
+/// Gesicht von 2500 px Breite blieb erkennbar. Jetzt ist sigma 1/12 der
+/// längeren Seite. Bisher war es zwischen 80 und 400 px 1/15 der Breite,
+/// darunter etwas mehr, darüber immer weniger; Ausschnitte bis 64 px
+/// werden wie bisher in voller Grösse mit Radius 8 verwischt. Schwächer
+/// verdeckt wird also keiner.
+img.Image verwischterAusschnitt(img.Image ausschnitt) {
+  // Die Kopie trägt die EXIF-Angaben des Bilds; eine Ausrichtung darin
+  // würde copyResize den Ausschnitt drehen lassen.
+  ausschnitt.exif = img.ExifData();
+  final breite = ausschnitt.width, hoehe = ausschnitt.height;
+  final laengere = breite > hoehe ? breite : hoehe;
+  if (laengere <= verwischenArbeitsgroesse) {
+    return img.gaussianBlur(ausschnitt, radius: 8);
+  }
+  final faktor = verwischenArbeitsgroesse / laengere;
+  final klein = img.copyResize(
+    ausschnitt,
+    width: (breite * faktor).round().clamp(1, verwischenArbeitsgroesse),
+    height: (hoehe * faktor).round().clamp(1, verwischenArbeitsgroesse),
+    interpolation: img.Interpolation.average,
+  );
+  img.gaussianBlur(klein, radius: 8);
+  return img.copyResize(
+    klein,
+    width: breite,
+    height: hoehe,
+    interpolation: img.Interpolation.linear,
   );
 }
