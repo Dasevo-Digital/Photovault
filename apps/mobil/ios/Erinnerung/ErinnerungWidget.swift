@@ -130,10 +130,13 @@ private struct Liste: Decodable {
 /// verschlossene Zeitkapseln (#612) und Personen ohne Namen.
 enum Quellen {
   static func alle() async -> [Fotoquelle] {
-    guard let v = GemeinsameVerbindung.lies(), !GemeinsameAppSperre.an else { return [.jahre] }
-    async let alben = hole(v, "api/v1/alben")
-    async let geteilt = hole(v, "api/v1/geteilt")
-    async let personen = hole(v, "api/v1/personen")
+    guard let gelesen = GemeinsameVerbindung.lies(), !GemeinsameAppSperre.an else { return [.jahre] }
+    // Im Heimnetz direkt zum Server (#699), wie beim Laden des Fotos –
+    // sonst blieb die Liste dort leer, wo die Adresse von aussen nicht geht.
+    let (v, sitzung) = await gelesen.gewaehlt()
+    async let alben = hole(v, sitzung, "api/v1/alben")
+    async let geteilt = hole(v, sitzung, "api/v1/geteilt")
+    async let personen = hole(v, sitzung, "api/v1/personen")
     var liste = [Fotoquelle.jahre]
     for a in await alben?.alben ?? [] where (a.anzahl ?? 0) > 0 {
       liste.append(Fotoquelle(id: "album:\(a.id)", name: a.name ?? "", unterzeile: Texte.album))
@@ -174,9 +177,11 @@ enum Quellen {
 
   static func vergiss() { UserDefaults.standard.removeObject(forKey: schluessel) }
 
-  private static func hole(_ v: GemeinsameVerbindung, _ pfad: String) async -> Liste? {
+  private static func hole(
+    _ v: GemeinsameVerbindung, _ sitzung: URLSession, _ pfad: String
+  ) async -> Liste? {
     guard let r = v.anfrage(pfad),
-      let (daten, antwort) = try? await URLSession.shared.data(for: r),
+      let (daten, antwort) = try? await sitzung.data(for: r),
       (antwort as? HTTPURLResponse)?.statusCode == 200
     else { return nil }
     return try? JSONDecoder().decode(Liste.self, from: daten)
