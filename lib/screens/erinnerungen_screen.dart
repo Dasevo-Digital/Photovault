@@ -40,7 +40,11 @@ class _ErinnerungenScreenState extends State<ErinnerungenScreen>
   @override
   AppDatabase get erinnerungsDb => widget.library.db;
   @override
-  void erinnerungenNeuLaden() => _neuLaden();
+  Future<void> erinnerungenNeuLaden() {
+    _neuLaden();
+    return _stand;
+  }
+
   final _heute = DateUtils.dateOnly(DateTime.now());
   late Future<_Stand> _stand = _laden();
 

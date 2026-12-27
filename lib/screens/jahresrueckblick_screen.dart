@@ -69,7 +69,11 @@ class _JahresrueckblickScreenState extends State<JahresrueckblickScreen>
   @override
   AppDatabase get erinnerungsDb => widget.library.db;
   @override
-  void erinnerungenNeuLaden() => _wechsle(_jahr);
+  Future<void> erinnerungenNeuLaden() {
+    _wechsle(_jahr);
+    return _inhalt;
+  }
+
   late int _jahr = widget.jahr;
   late Future<_Inhalt> _inhalt = _laden(_jahr);
 

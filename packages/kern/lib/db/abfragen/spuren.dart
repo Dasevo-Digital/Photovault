@@ -422,6 +422,100 @@ extension SpurenAbfragen on AppDatabase {
         .get();
   }
 
+  /// Die neuesten Fotos von [personIds] nach den Regeln der Erinnerungen
+  /// ([erinnerungsBedingung]) – höchstens [hoechstens], neueste zuerst. Mit
+  /// [alleZugleich] nur die, auf denen alle Personen sind.
+  ///
+  /// **Mit `LIMIT`** (#679): Die Familientage holten dafür alle Fotos der
+  /// Personen als volle Zeilen und nahmen davon zwölf, bei einem Paar
+  /// dreimal (je Person und zusammen). Bei einer Person mit Tausenden
+  /// Fotos war das bei jedem Laden des Rückblicks ein Vielfaches dessen,
+  /// was gezeigt wird.
+  Future<List<AssetData>> erinnerungsfotosVon(
+    List<String> personIds, {
+    required int hoechstens,
+    bool alleZugleich = false,
+  }) async {
+    final personen = personIds.toSet();
+    if (personen.isEmpty || hoechstens <= 0) return const [];
+    final bedingung = await erinnerungsBedingung();
+    final aufAllen = selectOnly(faces)
+      ..addColumns([faces.assetId])
+      ..where(faces.personId.isIn(personen))
+      ..groupBy([
+        faces.assetId,
+      ], having: faces.personId.count(distinct: true).equals(personen.length));
+    return (select(assets)
+          ..where(
+            (t) =>
+                (alleZugleich
+                    ? t.id.isInQuery(aufAllen)
+                    : _fotosVonPersonen(personen)) &
+                t.isTrashed.equals(false) &
+                t.isLocked.equals(false) &
+                _isPrimaryGridEntry(t) &
+                bedingung,
+          )
+          ..orderBy([(t) => OrderingTerm.desc(t.fileCreatedAt)])
+          ..limit(hoechstens))
+        .get();
+  }
+
+  /// Wann [personId] an einem ihrer Geburtstage fotografiert wurde –
+  /// Kennung und Aufnahmezeit, neueste zuerst, nach den Regeln der
+  /// Erinnerungen (#272). Wer am 29. Februar geboren ist, feiert in den
+  /// übrigen Jahren am 28.
+  ///
+  /// **Nur die Geburtstage, nur zwei Spalten** (#679): Vorher lasen die
+  /// Familientage alle Fotos der Person als volle Zeilen und suchten die
+  /// Geburtstage in Dart heraus. Jetzt fragt die Datenbank je Jahr
+  /// zwischen dem ersten und dem letzten Foto der Person nach dem einen
+  /// Tag (Ortszeit, wie `fileCreatedAt` in Dart gelesen wird).
+  Future<List<({String id, DateTime wann})>> geburtstagsaufnahmen(
+    String personId,
+    DateTime geburtsdatum,
+  ) async {
+    final basis =
+        _fotosVonPersonen([personId]) &
+        assets.isTrashed.equals(false) &
+        assets.isLocked.equals(false) &
+        _isPrimaryGridEntry(assets) &
+        await erinnerungsBedingung();
+    final erste = assets.fileCreatedAt.min(),
+        letzte = assets.fileCreatedAt.max();
+    final grenzen =
+        await (selectOnly(assets)
+              ..addColumns([erste, letzte])
+              ..where(basis))
+            .getSingle();
+    final von = grenzen.read(erste), bis = grenzen.read(letzte);
+    if (von == null || bis == null) return const [];
+    final monat = geburtsdatum.month, tag = geburtsdatum.day;
+    final tage = <Expression<bool>>[
+      // Mehr als zwei Jahrhunderte sind ein falsches Datum, kein Leben.
+      for (var j = math.max(von.year, bis.year - 200); j <= bis.year; j++)
+        if (monat == 2 && tag == 29 && DateTime(j, 2, 29).month != 2)
+          _amTag(DateTime(j, 2, 28))
+        else
+          _amTag(DateTime(j, monat, tag)),
+    ];
+    final abfrage = selectOnly(assets)
+      ..addColumns([assets.id, assets.fileCreatedAt])
+      ..where(basis & Expression.or(tage))
+      ..orderBy([OrderingTerm.desc(assets.fileCreatedAt)]);
+    return [
+      for (final z in await abfrage.get())
+        (id: z.read(assets.id)!, wann: z.read(assets.fileCreatedAt)!),
+    ];
+  }
+
+  /// Ob `file_created_at` auf den Kalendertag [tag] (Ortszeit) fällt.
+  Expression<bool> _amTag(DateTime tag) =>
+      assets.fileCreatedAt.isBiggerOrEqualValue(tag) &
+      assets.fileCreatedAt.isSmallerThanValue(
+        DateTime(tag.year, tag.month, tag.day + 1),
+      );
+
   /// Verortete Fotos einer Personengruppe, samt der Personen darauf.
   ///
   /// Für die Familienkarte: Ein Foto kann mehrere Verwandte zeigen, und

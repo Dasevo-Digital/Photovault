@@ -50,7 +50,11 @@ class _RueckblickState extends State<Rueckblick>
   @override
   AppDatabase get erinnerungsDb => widget.sitzung.db;
   @override
-  void erinnerungenNeuLaden() => _neu();
+  Future<void> erinnerungenNeuLaden() {
+    _neu();
+    return _stand;
+  }
+
   DateTime get _heute {
     final h = widget.heute ?? DateTime.now();
     return DateTime(h.year, h.month, h.day);
@@ -460,7 +464,11 @@ class _JahresrueckblickState extends State<Jahresrueckblick>
   @override
   AppDatabase get erinnerungsDb => widget.sitzung.db;
   @override
-  void erinnerungenNeuLaden() => _wechsle(_jahr);
+  Future<void> erinnerungenNeuLaden() {
+    _wechsle(_jahr);
+    return _inhalt;
+  }
+
   late int _jahr = widget.jahr;
   late Future<Jahresinhalt> _inhalt = jahresinhalt(widget.sitzung.db, _jahr);
 

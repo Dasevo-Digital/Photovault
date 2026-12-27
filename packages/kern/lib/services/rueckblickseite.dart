@@ -102,60 +102,46 @@ Future<List<FamilientagMitFotos>> familientageMitFotos(
 /// Bildern soll die anderen Jahre nicht verdrängen. Wer am 29. Februar
 /// geboren ist, feiert in den übrigen Jahren am 28. Gibt es keine solchen
 /// Fotos, bleibt es bei den neuesten.
+///
+/// Volle Zeilen nur für die gezeigten Fotos (#679): Die Geburtstage fragt
+/// [AppDatabase.geburtstagsaufnahmen] schlank ab, die neuesten
+/// [AppDatabase.erinnerungsfotosVon] mit `LIMIT`.
 Future<List<AssetData>> _vonGeburtstagen(
   AppDatabase db,
   String personId,
   DateTime geburtsdatum,
   int hoechstens,
 ) async {
-  final alle = await db.filtereErinnerungsaufnahmen(
-    await db.assetsFuerPersonen([personId]),
-  );
-  bool amGeburtstag(DateTime d) {
-    if (d.month != geburtsdatum.month) return false;
-    if (d.day == geburtsdatum.day) return true;
-    final schaltjahr = DateTime(d.year, 2, 29).month == 2;
-    return geburtsdatum.month == 2 &&
-        geburtsdatum.day == 29 &&
-        d.day == 28 &&
-        !schaltjahr;
+  final jeJahr = <int, List<String>>{};
+  for (final a in await db.geburtstagsaufnahmen(personId, geburtsdatum)) {
+    final liste = jeJahr.putIfAbsent(a.wann.year, () => []);
+    if (liste.length < 3) liste.add(a.id);
   }
-
-  final jeJahr = <int, List<AssetData>>{};
-  for (final a in alle) {
-    if (!amGeburtstag(a.fileCreatedAt)) continue;
-    final liste = jeJahr.putIfAbsent(a.fileCreatedAt.year, () => []);
-    if (liste.length < 3) liste.add(a);
+  if (jeJahr.isEmpty) {
+    return db.erinnerungsfotosVon([personId], hoechstens: hoechstens);
   }
-  if (jeJahr.isEmpty) return alle.take(hoechstens).toList();
   final jahre = jeJahr.keys.toList()..sort((a, b) => b.compareTo(a));
-  return [for (final j in jahre) ...jeJahr[j]!].take(hoechstens).toList();
+  final ids = [for (final j in jahre) ...jeJahr[j]!].take(hoechstens).toList();
+  final nachId = {for (final a in await db.assetsByIds(ids)) a.id: a};
+  return [for (final id in ids) ?nachId[id]];
 }
 
+/// Die neuesten Fotos der Personen [ids] – bei einem Paar zuerst die, auf
+/// denen beide sind. Beides mit `LIMIT` (#679).
 Future<List<AssetData>> _fotosVon(
   AppDatabase db,
   List<String> ids,
   int hoechstens,
 ) async {
-  if (ids.length == 1) {
-    return (await db.filtereErinnerungsaufnahmen(
-      await db.assetsFuerPersonen(ids),
-    )).take(hoechstens).toList();
+  if (ids.length > 1) {
+    final gemeinsam = await db.erinnerungsfotosVon(
+      ids,
+      hoechstens: hoechstens,
+      alleZugleich: true,
+    );
+    if (gemeinsam.isNotEmpty) return gemeinsam;
   }
-  final je = [
-    for (final id in ids) await db.assetsFuerPersonen([id]),
-  ];
-  final beiAllen = je.skip(1).fold({
-    for (final a in je.first) a.id,
-  }, (s, liste) => s.intersection({for (final a in liste) a.id}));
-  final alle = await db.filtereErinnerungsaufnahmen(
-    await db.assetsFuerPersonen(ids),
-  );
-  final gemeinsam = [
-    for (final a in alle)
-      if (beiAllen.contains(a.id)) a,
-  ];
-  return (gemeinsam.isNotEmpty ? gemeinsam : alle).take(hoechstens).toList();
+  return db.erinnerungsfotosVon(ids, hoechstens: hoechstens);
 }
 
 // ---------------------------------------------------------------------------
