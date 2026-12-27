@@ -197,6 +197,33 @@ void main() {
     expect(stand['dateien'], isEmpty);
   });
 
+  test('ein Umzug zählt zur Grenze des Kontos (#719)', () async {
+    await v.schicke('api/v1/umzug/beginnen', const {});
+    final erste = File('${rechnerOrdner.path}/originals/2025/01/a1.jpg');
+    final kopf = await TusHochladen(v).lade(erste, 'api/v1/umzug/hochladen', {
+      'pfad': 'originals/2025/01/a1.jpg',
+      'sha256': (await sha256.bind(erste.openRead()).first).toString(),
+    });
+    expect(kopf['pv-ausgang'], 'imported');
+    // Neu gemessen zählt, was der Umzug schon hochgeladen hat – er liegt
+    // neben dem Kontoordner.
+    final belegungen = bibliotheken.belegungen!..vergiss(erika.id);
+    final stand = await belegungen.stand(erika.id, frist: Duration.zero);
+    expect(stand.belegt, greaterThanOrEqualTo(await erste.length()));
+    konten.setzeKontingent(erika.id, stand.belegt + 1);
+    final zweite = File('${rechnerOrdner.path}/originals/2025/01/a2.jpg');
+    await expectLater(
+      TusHochladen(v).lade(zweite, 'api/v1/umzug/hochladen', {
+        'pfad': 'originals/2025/01/a2.jpg',
+      }),
+      throwsA(
+        isA<Serverfehler>()
+            .having((f) => f.status, 'status', 507)
+            .having((f) => f.text, 'text', contains('pv_kontingent_voll')),
+      ),
+    );
+  });
+
   group('ein abgebrochener Umzug (#702)', () {
     Future<void> ladeEinenHoch() async {
       await v.schicke('api/v1/umzug/beginnen', const {});

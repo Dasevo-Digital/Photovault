@@ -581,7 +581,13 @@ Handler baueApi({
     )
     ..post(
       '/api/v1/umzug/hochladen',
-      wennPlatz((Request r) => umzug.hochladen(r).anlegen(r)),
+      // Auch ein Umzug zählt zur Grenze des Kontos (#719).
+      wennPlatz(
+        wennKontingent(
+          (Request r) => umzug.hochladen(r).anlegen(r),
+          'upload-length',
+        ),
+      ),
     )
     ..head(
       '/api/v1/umzug/hochladen/<id>',

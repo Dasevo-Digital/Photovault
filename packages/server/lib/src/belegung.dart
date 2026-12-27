@@ -239,11 +239,26 @@ class Belegungen {
         protokoll('Papierkorb von $kontoId für die Belegung nicht gelesen: $e');
       }
     }
-    final b = await Belegung.messe(
+    var b = await Belegung.messe(
       ordner,
       imPapierkorb: imPapierkorb,
       jetzt: _uhr(),
     );
+    // Ein laufender Umzug liegt neben dem Kontoordner und gehört zum Konto
+    // (#719): Sonst fiele, was er schon hochgeladen hat, bei jeder neuen
+    // Messung aus der Grenze heraus.
+    final umzug = bibliotheken.umzugsordner(kontoId);
+    if (await umzug.exists()) {
+      final u = await vermesse(umzug);
+      b = Belegung(
+        originale: b.originale,
+        fassungen: b.fassungen,
+        papierkorb: b.papierkorb,
+        sonstiges: b.sonstiges + u.bytes,
+        dateien: b.dateien + u.dateien,
+        gemessen: b.gemessen,
+      );
+    }
     _gemessen[kontoId] = b;
     // Was während der Messung ankam, sieht sie vielleicht nicht.
     final rest = (_seither[kontoId] ?? 0) - vorher;
