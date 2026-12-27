@@ -48,6 +48,14 @@
 	<!-- „Aufs Gerät“ aus der Auswahl legt Aufnahmen in die Mediathek. -->
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Photo Vault legt ausgewählte Aufnahmen in deine Fotomediathek.</string>
+	<!-- Bei „Ausgewählte Fotos“ fragt iOS sonst nach jedem Start beim ersten
+	     Zugriff auf die Mediathek erneut nach der Auswahl (#709). Die App
+	     bietet „Auswahl ändern“ selbst an (PhotoManager.presentLimited).
+	     Die Erweiterungen brauchen den Schlüssel nicht: Die Sofortsicherung
+	     läuft ohne Oberfläche, die Teilen-Erweiterung liest die Mediathek
+	     nicht. -->
+	<key>PHPhotoLibraryPreventAutomaticLimitedAccessAlert</key>
+	<true/>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>fetch</string>
