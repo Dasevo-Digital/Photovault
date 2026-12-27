@@ -38,6 +38,7 @@ import '../services/histogram.dart';
 import '../services/hochskalieren.dart' show hochskalierfaktor;
 import 'package:kern/services/modell_halter.dart';
 import '../services/native_image_converter.dart';
+import '../services/pixelansicht.dart';
 import '../services/restore_queue_service.dart';
 import '../services/restore_service.dart' show Restaurierungslauf;
 import '../services/segmentation_service.dart';
@@ -64,6 +65,7 @@ part 'entwickeln/verlauf_und_vorgaben.dart';
 part 'entwickeln/masken.dart';
 part 'entwickeln/bedienfelder.dart';
 part 'entwickeln/varianten.dart';
+part 'entwickeln/pixelansicht.dart';
 
 /// Welche Art von Maske gerade erstellt/bearbeitet wird – KI-Auswahl (SAM-
 /// Punkt-Prompts, siehe SegmentationService) oder eine der drei editierbaren
@@ -255,6 +257,21 @@ abstract class _EntwickelnBasis extends State<DevelopScreen> {
   /// Ob die Lupe über der Vorschau liegt. Wie die Beschneidungswarnung ein
   /// Blick beim Arbeiten, nicht gespeichert.
   bool _lupe = false;
+
+  /// Einpassen, 100 % oder 200 % (#662) – ebenfalls nur ein Blick.
+  Ansichtsmass _ansicht = Ansichtsmass.einpassen;
+
+  /// Die Mitte des Ausschnitts in der Anzeige (0..1).
+  Offset _pixelMitte = const Offset(0.5, 0.5);
+
+  /// Der zuletzt gerechnete Ausschnitt und wofür er gerechnet ist.
+  Uint8List? _ausschnittBytes;
+  Pixelausschnitt? _ausschnitt;
+
+  /// Die Fläche, in der der Ausschnitt steht, in Punkten der Oberfläche.
+  Size? _sichtfeld;
+  bool _ausschnittRechnet = false;
+  bool _ausschnittNochmal = false;
 
   // --- Live-Vorschau per GPU-Shader ------------------------------------
   // Während des Regler-Ziehens rechnet der Shader sofort auf der
@@ -457,6 +474,7 @@ abstract class _EntwickelnBasis extends State<DevelopScreen> {
   Future<void> _liveNativ();
   void _scheduleRerender();
   void _merkeSchritt();
+  Future<void> _ausschnittRechnen();
   bool get _shaderMoeglich;
   void _selectMask(DevelopMaskData mask);
   void _selectGlobalAdjustments();
@@ -499,7 +517,13 @@ abstract class _EntwickelnBasis extends State<DevelopScreen> {
 /// Der Bildschirm selbst: Lebenszyklus und Aufbau. Felder stehen in
 /// [_EntwickelnBasis], die Abläufe nach Themen in den Mixins unter entwickeln/.
 class _DevelopScreenState extends _EntwickelnBasis
-    with _Vorschau, _Verlauf, _Masken, _Bedienfelder, _Varianten {
+    with
+        _Vorschau,
+        _Verlauf,
+        _Masken,
+        _Bedienfelder,
+        _Varianten,
+        _Pixelansicht {
   @override
   void initState() {
     super.initState();
@@ -735,11 +759,15 @@ class _DevelopScreenState extends _EntwickelnBasis
             tooltip: AppTexte.of(context).entwTrennstrich,
             onPressed: _trennstrichUmschalten,
           ),
+          _ansichtsschalter(),
           IconButton(
             icon: Icon(_lupe ? Icons.zoom_in : Icons.zoom_in_outlined),
             color: _lupe ? Colors.amber : Colors.white70,
             tooltip: AppTexte.of(context).entwLupe,
-            onPressed: () => setState(() => _lupe = !_lupe),
+            // In Pixelgrösse gibt es nichts mehr zu vergrössern.
+            onPressed: _ansicht == Ansichtsmass.einpassen
+                ? () => setState(() => _lupe = !_lupe)
+                : null,
           ),
           IconButton(
             icon: Icon(
@@ -806,6 +834,8 @@ class _DevelopScreenState extends _EntwickelnBasis
                           ? _buildMaskEditor()
                           : _weissPipette
                           ? _buildWeissPipette()
+                          : _ansicht != Ansichtsmass.einpassen
+                          ? _buildPixelansicht()
                           : Lupenbereich(
                               aktiv: _lupe,
                               child: GestureDetector(

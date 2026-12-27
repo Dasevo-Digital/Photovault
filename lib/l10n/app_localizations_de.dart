@@ -10035,6 +10035,27 @@ class AppTexteDe extends AppTexte {
   String get entwLupe => 'Lupe (dreifach)';
 
   @override
+  String get entwAnsicht =>
+      'Ansicht: einpassen, 100 % oder 200 % des gespeicherten Bildes';
+
+  @override
+  String get entwAnsichtEinpassen => 'Einpassen';
+
+  @override
+  String get entwAnsicht100 => '100 %';
+
+  @override
+  String get entwAnsicht200 => '200 %';
+
+  @override
+  String get entwAnsichtHinweis =>
+      'Ziehen verschiebt den Ausschnitt · Doppelklick passt ein';
+
+  @override
+  String get entwAnsichtOhneMasse =>
+      'Pixelansicht nicht möglich: Die Bildgrösse ist nicht bekannt';
+
+  @override
   String get diashowAlsVideo => 'Als Video speichern';
 
   @override

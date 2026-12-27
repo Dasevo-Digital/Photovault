@@ -15373,6 +15373,42 @@ abstract class AppTexte {
   /// **'Lupe (dreifach)'**
   String get entwLupe;
 
+  /// No description provided for @entwAnsicht.
+  ///
+  /// In de, this message translates to:
+  /// **'Ansicht: einpassen, 100 % oder 200 % des gespeicherten Bildes'**
+  String get entwAnsicht;
+
+  /// No description provided for @entwAnsichtEinpassen.
+  ///
+  /// In de, this message translates to:
+  /// **'Einpassen'**
+  String get entwAnsichtEinpassen;
+
+  /// No description provided for @entwAnsicht100.
+  ///
+  /// In de, this message translates to:
+  /// **'100 %'**
+  String get entwAnsicht100;
+
+  /// No description provided for @entwAnsicht200.
+  ///
+  /// In de, this message translates to:
+  /// **'200 %'**
+  String get entwAnsicht200;
+
+  /// No description provided for @entwAnsichtHinweis.
+  ///
+  /// In de, this message translates to:
+  /// **'Ziehen verschiebt den Ausschnitt · Doppelklick passt ein'**
+  String get entwAnsichtHinweis;
+
+  /// No description provided for @entwAnsichtOhneMasse.
+  ///
+  /// In de, this message translates to:
+  /// **'Pixelansicht nicht möglich: Die Bildgrösse ist nicht bekannt'**
+  String get entwAnsichtOhneMasse;
+
   /// No description provided for @diashowAlsVideo.
   ///
   /// In de, this message translates to:

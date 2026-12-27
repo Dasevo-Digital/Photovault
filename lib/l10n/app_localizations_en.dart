@@ -9979,6 +9979,26 @@ class AppTexteEn extends AppTexte {
   String get entwLupe => 'Loupe (3×)';
 
   @override
+  String get entwAnsicht => 'View: fit, 100 % or 200 % of the saved image';
+
+  @override
+  String get entwAnsichtEinpassen => 'Fit';
+
+  @override
+  String get entwAnsicht100 => '100 %';
+
+  @override
+  String get entwAnsicht200 => '200 %';
+
+  @override
+  String get entwAnsichtHinweis =>
+      'Drag to move the detail · Double-click to fit';
+
+  @override
+  String get entwAnsichtOhneMasse =>
+      'Pixel view unavailable: the image size is unknown';
+
+  @override
   String get diashowAlsVideo => 'Save as video';
 
   @override

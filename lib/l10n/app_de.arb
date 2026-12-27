@@ -6523,6 +6523,12 @@
     }
   },
   "entwLupe": "Lupe (dreifach)",
+  "entwAnsicht": "Ansicht: einpassen, 100 % oder 200 % des gespeicherten Bildes",
+  "entwAnsichtEinpassen": "Einpassen",
+  "entwAnsicht100": "100 %",
+  "entwAnsicht200": "200 %",
+  "entwAnsichtHinweis": "Ziehen verschiebt den Ausschnitt · Doppelklick passt ein",
+  "entwAnsichtOhneMasse": "Pixelansicht nicht möglich: Die Bildgrösse ist nicht bekannt",
   "diashowAlsVideo": "Als Video speichern",
   "diashowSpeichern": "Diashow als Video speichern",
   "diashowWirdErstellt": "Video wird erstellt …",

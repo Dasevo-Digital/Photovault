@@ -390,6 +390,8 @@ mixin _Vorschau on _EntwickelnBasis {
       unawaited(_recomputeHistogram());
       // Ein neuer Zuschnitt braucht auch ein neues Vorher-Bild.
       unawaited(_vorherZuschneiden());
+      // Und die Ansicht in Pixelgrösse den neuen Stand (#662).
+      unawaited(_ausschnittRechnen());
     }
   }
 

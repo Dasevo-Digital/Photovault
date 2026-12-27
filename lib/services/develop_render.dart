@@ -120,13 +120,20 @@ class DevelopRender {
   /// noch den Shader. Über [vorschauHoechstens] kommt das Ausgangsbild
   /// verlustfrei (#681): Bis 3.89 wurde auch aus einem JPEG in Qualität 90
   /// gespeichert, und starkes Aufhellen zog dessen Blöcke heraus.
+  ///
+  /// [ausschnittAus]: ein Ausschnitt aus dem Bild, das mit diesem Zuschnitt
+  /// und dieser Kante gespeichert würde (#662). Das Ausgangsbild ist dann
+  /// dasselbe wie beim Speichern – sonst rechnete die Ansicht in echter
+  /// Pixelgrösse aus einem anderen, und jede Verschiebung wandelte neu.
   static Future<Uint8List?> rendere(
     File datei, {
     required DevelopAdjustments adjustments,
     List<MaskAdjustmentLayer> masks = const [],
     int maxDimension = 2048,
     int quality = 90,
+    ({Bildzuschnitt zuschnitt, int kante})? ausschnittAus,
   }) async {
+    final bezugKante = ausschnittAus?.kante ?? maxDimension;
     final Uint8List? bytes;
     try {
       bytes =
@@ -136,11 +143,11 @@ class DevelopRender {
               // [maxDimension] gilt dem Ausschnitt (#656); die Umwandlung
               // kennt die Masse noch nicht und lässt genug Punkte übrig.
               maxDimension: quellkanteFuerZuschnitt(
-                adjustments.zuschnitt,
-                maxDimension,
+                ausschnittAus?.zuschnitt ?? adjustments.zuschnitt,
+                bezugKante,
               ),
               objektivkorrektur: adjustments.lensCorrectionEnabled,
-              verlustfrei: maxDimension > vorschauHoechstens,
+              verlustfrei: bezugKante > vorschauHoechstens,
             )
           : await datei.readAsBytes();
     } catch (e) {

@@ -447,7 +447,8 @@ mixin _Verlauf on _EntwickelnBasis {
       sourceFile,
       adjustments: adjustments,
       masks: maskLayers,
-      maxDimension: 4096,
+      // Dieselbe Kante, auf die sich 100 % bezieht (#662).
+      maxDimension: entwicklungSpeicherkante,
       quality: 0.92,
     );
     if (bytes == null) {

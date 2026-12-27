@@ -10,6 +10,7 @@ export 'package:kern/services/bildwerkzeuge.dart'
     show VideoThumbnailResult, heicAndRawExtensions;
 
 import 'package:kern/services/bildwerkzeuge.dart';
+import 'package:kern/services/bildzuschnitt.dart';
 import 'package:kern/services/dateikennung.dart';
 import 'bilddekodierung.dart' show verkleinertesJpeg;
 import 'package:kern/services/entwicklungswerte.dart';
@@ -452,12 +453,19 @@ class NativeImageConverter {
   /// Schritt das fertige JPEG der Core-Image-Seite: Ein halber Ausschnitt
   /// kam mit der halben Zielkante heraus, und über 40 MP scheiterte das
   /// Entrauschen.
+  ///
+  /// [ausschnittAus]: Der Render ist ein Ausschnitt aus dem Bild, das mit
+  /// diesem Zuschnitt und dieser Kante gespeichert würde – die Ansicht in
+  /// echter Pixelgrösse (#662). Core Image braucht das nicht, es rechnet
+  /// ohnehin aus dem Original; der Weg über den Shader wandelt RAW und
+  /// HEIC dann so wie beim Speichern.
   static Future<Uint8List?> developImage(
     File file, {
     required DevelopAdjustments adjustments,
     List<MaskAdjustmentLayer> masks = const [],
     int maxDimension = 2048,
     double quality = 0.9,
+    ({Bildzuschnitt zuschnitt, int kante})? ausschnittAus,
   }) async {
     // Ausserhalb von macOS gibt es kein Core Image. Dort rechnet derselbe
     // Shader, der auch die Live-Vorschau zeichnet – siehe DevelopRender.
@@ -470,6 +478,7 @@ class NativeImageConverter {
         masks: masks,
         maxDimension: maxDimension,
         quality: (quality * 100).round().clamp(1, 100),
+        ausschnittAus: ausschnittAus,
       );
     }
     if (!await isSupported()) return null;

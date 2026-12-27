@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 import 'package:photo_vault/services/library_location.dart';
 
 import 'package:drift/drift.dart' show Value;
@@ -305,6 +306,113 @@ void main() {
       });
     }
   });
+  group('Ansicht in Pixelgrösse (#662)', () {
+    /// Was der Bildschirm über den Kanal rechnen lässt. Die Antwort ist
+    /// ein graues JPEG in der verlangten Kante, wie Core Image es liefert.
+    late List<Map<Object?, Object?>> renders;
+
+    setUp(() async {
+      DevelopRender.istMassgeblichFuerTests = false;
+      renders = [];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(
+            const MethodChannel('photo_vault/image_convert'),
+            (aufruf) async {
+              switch (aufruf.method) {
+                case 'lensCorrectionStatus':
+                  return 'keinRaw';
+                case 'ping':
+                  return true;
+                case 'developImage':
+                  final a = aufruf.arguments as Map<Object?, Object?>;
+                  renders.add(a);
+                  final kante = (a['maxDimension']! as int).clamp(1, 1600);
+                  return img.encodeJpg(
+                    img.Image(width: kante, height: (kante * 0.75).round()),
+                  );
+              }
+              return null;
+            },
+          );
+      await db.updateThumbnailInfo('a1', widthPx: 6000, heightPx: 4000);
+      foto = (await db.assetById('a1'))!;
+    });
+    tearDown(() => DevelopRender.istMassgeblichFuerTests = null);
+
+    Future<void> waehle(WidgetTester tester, String eintrag) async {
+      await tester.tap(find.byKey(const ValueKey('ansichtsschalter')));
+      await takte(tester, 10);
+      await tester.tap(find.text(eintrag).last);
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await takte(tester, 20);
+    }
+
+    testWidgets('100 % rechnet nur den sichtbaren Ausschnitt', (tester) async {
+      await zeige(tester);
+      renders.clear();
+      await waehle(tester, '100 %');
+
+      expect(find.byKey(const ValueKey('pixelansicht')), findsOneWidget);
+      final ausschnitt = renders.lastWhere(
+        (r) => r.containsKey('zuschnittBreite'),
+      );
+      // Ein Stück aus der Mitte, gerechnet wie beim Speichern.
+      expect(ausschnitt['zuschnittBreite']! as double, lessThan(0.5));
+      expect(ausschnitt['quality'], 0.92);
+      // Die lange Seite des Ausschnitts, in gespeicherten Punkten: Das
+      // ganze Bild wird mit 4096 statt 6000 Punkten gespeichert.
+      final lang = math.max(
+        (ausschnitt['zuschnittBreite']! as double) * 6000,
+        (ausschnitt['zuschnittHoehe']! as double) * 4000,
+      );
+      expect(
+        ausschnitt['maxDimension'],
+        closeTo(lang * 4096 / 6000, 1.5),
+        reason: 'ein Punkt des Bildschirms je gespeichertem Punkt',
+      );
+      await abbauen(tester);
+    });
+
+    testWidgets('200 % zeigt halb so viel, Ziehen verschiebt', (tester) async {
+      await zeige(tester);
+      await waehle(tester, '100 %');
+      final bei100 = renders.last['maxDimension']! as int;
+      await waehle(tester, '200 %');
+      final bei200 = renders.last;
+      expect(bei200['maxDimension'], closeTo(bei100 / 2, 1));
+
+      final links = bei200['zuschnittLinks']! as double;
+      await tester.drag(
+        find.byKey(const ValueKey('pixelansicht')),
+        const Offset(-200, 0),
+      );
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await takte(tester, 20);
+      expect(
+        renders.last['zuschnittLinks']! as double,
+        greaterThan(links),
+        reason: 'nach links gezogen heisst: weiter rechts im Bild',
+      );
+      await abbauen(tester);
+    });
+
+    testWidgets('Doppelklick passt wieder ein', (tester) async {
+      await zeige(tester);
+      await waehle(tester, '100 %');
+      final ansicht = find.byKey(const ValueKey('pixelansicht'));
+      await tester.tap(ansicht);
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tap(ansicht);
+      await takte(tester, 20);
+      expect(ansicht, findsNothing);
+      await abbauen(tester);
+    });
+  });
+
   group('Mehrere Masken', () {
     /// **Nur die gewählte Maske wurde gespeichert.** Die Regler zeigen eine
     /// Maske zur Zeit. Wer an der ersten drehte und zur zweiten wechselte,
