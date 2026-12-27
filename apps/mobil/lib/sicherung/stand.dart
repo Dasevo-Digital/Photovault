@@ -151,6 +151,24 @@ class Sicherungsstand {
     [jsonEncode(e.alsJson())],
   );
 
+  /// Was „Speicher freigeben“ zuletzt behalten sollte (#697, siehe
+  /// `Freigabewahl`); `null`, solange nie gewählt.
+  Map<String, Object?>? get freigabewahl {
+    final z = _db.select(
+      "SELECT wert FROM einstellung WHERE schluessel = 'freigabe'",
+    );
+    if (z.isEmpty) return null;
+    return (jsonDecode(z.first['wert'] as String) as Map)
+        .cast<String, Object?>();
+  }
+
+  set freigabewahl(Map<String, Object?>? w) => w == null
+      ? _db.execute("DELETE FROM einstellung WHERE schluessel = 'freigabe'")
+      : _db.execute(
+          "INSERT OR REPLACE INTO einstellung VALUES ('freigabe', ?)",
+          [jsonEncode(w)],
+        );
+
   // --- Was erledigt ist ----------------------------------------------------
 
   /// Die Kennungen, die mit diesem Änderungsstand schon sicher sind (mit

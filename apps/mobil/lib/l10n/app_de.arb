@@ -616,6 +616,38 @@
   },
   "sicherungFreigebenText": "Nur Aufnahmen, die unverändert und sicher auf dem Server liegen. Das Gerät fragt gleich noch einmal nach.",
   "sicherungFreigebenLoeschen": "Löschen",
+  "sicherungFreigebenAlter": "Älter als",
+  "sicherungFreigebenAlter30Tage": "30 Tage",
+  "sicherungFreigebenAlter3Monate": "3 Monate",
+  "sicherungFreigebenAlter1Jahr": "1 Jahr",
+  "sicherungFreigebenAlterAlle": "Alle",
+  "sicherungFreigebenArt": "Aufnahmen",
+  "sicherungFreigebenFotos": "Fotos",
+  "sicherungFreigebenVideos": "Videos",
+  "sicherungFreigebenBeides": "Beides",
+  "sicherungFreigebenFavoriten": "Favoriten behalten",
+  "sicherungFreigebenFavoritenHinweis": "Auf dem Gerät oder in Photo Vault als Favorit markiert",
+  "sicherungFreigebenAlben": "Diese Alben behalten",
+  "sicherungFreigebenKeineAlben": "Keine Alben auf dem Gerät",
+  "sicherungFreigebenAlbenFehler": "Die Alben ließen sich nicht lesen – so wird nichts gelöscht. {grund}",
+  "@sicherungFreigebenAlbenFehler": {
+    "placeholders": {
+      "grund": {
+        "type": "String"
+      }
+    }
+  },
+  "sicherungFreigebenVorschau": "{n, plural, =0{Nichts ausgewählt} =1{1 Aufnahme, etwa {groesse}} other{{n} Aufnahmen, etwa {groesse}}}",
+  "@sicherungFreigebenVorschau": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "groesse": {
+        "type": "String"
+      }
+    }
+  },
   "sicherungFreigegeben": "{n, plural, =0{Nichts gelöscht} =1{1 Aufnahme vom Gerät gelöscht} other{{n} Aufnahmen vom Gerät gelöscht}}",
   "@sicherungFreigegeben": {
     "placeholders": {

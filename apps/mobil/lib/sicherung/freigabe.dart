@@ -2,6 +2,7 @@ import 'package:kern/abgleich/verbindung.dart';
 import 'package:kern/db/database.dart';
 
 import 'kamerarolle.dart';
+import 'photo_manager_rolle.dart';
 import 'stand.dart';
 
 /// Speicher auf dem Telefon freigeben (Issue #129): löscht dort, was
@@ -24,12 +25,17 @@ import 'stand.dart';
 /// Eine Serie bleibt ganz auf dem Telefon (#314). In der Fotos-App ist sie
 /// ein einziges Bild, und was iOS mit den übrigen Bildern macht, wenn das
 /// Titelbild geht, sagt es nicht zu.
+///
+/// Erst danach wählt der Nutzer aus, was davon gehen soll
+/// ([Freigabewahl], #697) – die Auswahl nimmt nur weg, fügt nie hinzu.
 class Speicherfreigabe {
   const Speicherfreigabe({
     required this.stand,
     required this.rolle,
     required this.db,
     required this.verbindung,
+    this.telefonalben = PhotoManagerRolle.albenMitEintraegen,
+    this.albenliste = _albenDesTelefons,
   });
 
   final Sicherungsstand stand;
@@ -39,6 +45,11 @@ class Speicherfreigabe {
   /// Der Server, der bestätigt, was er noch hat.
   final Serververbindung verbindung;
 
+  /// Die Einträge bestimmter Telefonalben und die Alben zur Wahl – für
+  /// „diese Alben behalten“ (#697).
+  final Future<List<Telefonalbum>> Function(List<String> alben) telefonalben;
+  final Future<List<({String id, String name})>> Function() albenliste;
+
   /// So viele Kennungen je Anfrage (der Server nimmt bis zu 5000).
   static const _stueck = 1000;
 
@@ -46,25 +57,63 @@ class Speicherfreigabe {
   ///
   /// Wirft [KeineVerbindung] oder [Serverfehler], wenn der Server nicht
   /// bestätigen kann – dann bleibt alles auf dem Telefon.
-  Future<List<String>> kandidaten() async {
+  Future<List<String>> kandidaten() async => [
+    for (final k in await kandidatenMitAngaben()) k.lokal,
+  ];
+
+  /// Wie [kandidaten], je Aufnahme mit Datum, Art, Favorit und Grösse –
+  /// für das Blatt davor (#697). Dieselben Bedingungen in derselben Folge.
+  Future<List<Freigabekandidat>> kandidatenMitAngaben() async {
     final gesichert = stand.gesichertMitAufnahme();
     if (gesichert.isEmpty) return const [];
-    final aufDemTelefon = <String, String>{};
+    final aufDemTelefon = <String, ({String aufnahme, Rolleneintrag e})>{};
     for (final e in await rolle.eintraege(videos: true)) {
       final g = gesichert[e.id];
       if (g != null &&
           e.serie == null &&
           g.geaendert == e.geaendert.millisecondsSinceEpoch &&
           !(await e.bearbeitetesVideo?.call() ?? false)) {
-        aufDemTelefon[e.id] = g.aufnahme;
+        aufDemTelefon[e.id] = (aufnahme: g.aufnahme, e: e);
       }
     }
-    final inDerKopie = await db.vorhandeneAufnahmen(aufDemTelefon.values);
+    final inDerKopie = await db.vorhandeneAufnahmen([
+      for (final x in aufDemTelefon.values) x.aufnahme,
+    ]);
     final amServer = await _amServer(inDerKopie);
-    return [
-      for (final MapEntry(key: lokal, value: aufnahme) in aufDemTelefon.entries)
-        if (amServer.contains(aufnahme)) lokal,
+    final bleiben = [
+      for (final MapEntry(key: lokal, value: x) in aufDemTelefon.entries)
+        if (amServer.contains(x.aufnahme))
+          (lokal: lokal, aufnahme: x.aufnahme, e: x.e),
     ];
+    // Grösse und Favorit aus der Kopie – beim Live Photo mit dem Video.
+    final aufnahmen = <String, AssetData>{
+      for (final a in await db.assetsByIds([
+        for (final x in bleiben) x.aufnahme,
+      ]))
+        a.id: a,
+    };
+    final partner = <String, AssetData>{
+      for (final a in await db.assetsByIds([
+        for (final a in aufnahmen.values) ?a.linkedAssetId,
+      ]))
+        a.id: a,
+    };
+    final aus = <Freigabekandidat>[];
+    for (final (:lokal, :aufnahme, :e) in bleiben) {
+      final a = aufnahmen[aufnahme];
+      final p = partner[a?.linkedAssetId];
+      aus.add(
+        Freigabekandidat(
+          lokal: lokal,
+          aufnahme: aufnahme,
+          aufgenommen: e.aufgenommen,
+          video: e.video,
+          favorit: e.favorit || (a?.isFavorite ?? false),
+          bytes: (a?.fileSizeBytes ?? 0) + (p?.fileSizeBytes ?? 0),
+        ),
+      );
+    }
+    return aus;
   }
 
   /// Welche von [ids] der Server als vorhanden meldet. `aufnahmen/liste`
@@ -89,8 +138,157 @@ class Speicherfreigabe {
     return da;
   }
 
+  /// Was zuletzt behalten werden sollte (#697).
+  Freigabewahl get wahl => Freigabewahl.ausJson(stand.freigabewahl);
+
+  void merke(Freigabewahl w) => stand.freigabewahl = w.alsJson();
+
+  /// Die Kennungen auf dem Telefon, die in einem der Alben [alben] liegen.
+  Future<Set<String>> inAlben(Iterable<String> alben) async {
+    if (alben.isEmpty) return const {};
+    return {for (final a in await telefonalben(alben.toList())) ...a.eintraege};
+  }
+
   /// Löscht [ids] vom Telefon; das System fragt dabei selbst noch einmal.
   /// Gibt zurück, wie viele wirklich gingen.
   Future<int> gib(List<String> ids) =>
       ids.isEmpty ? Future.value(0) : rolle.loesche(ids);
 }
+
+/// Eine Aufnahme auf dem Telefon, die sicher auf dem Server liegt – mit
+/// dem, wonach das Blatt vor dem Löschen auswählt (#697).
+class Freigabekandidat {
+  const Freigabekandidat({
+    required this.lokal,
+    required this.aufnahme,
+    required this.aufgenommen,
+    required this.video,
+    this.favorit = false,
+    this.bytes = 0,
+  });
+
+  /// Die Kennung auf dem Telefon.
+  final String lokal;
+
+  /// Die Kennung in der Bibliothek.
+  final String aufnahme;
+
+  /// Wann sie laut Telefon aufgenommen wurde.
+  final DateTime aufgenommen;
+
+  final bool video;
+
+  /// Favorit auf dem Telefon oder in Photo Vault.
+  final bool favorit;
+
+  /// Wie viel Platz sie belegt, laut Bibliothek (beim Live Photo Bild und
+  /// Video); 0, wenn unbekannt.
+  final int bytes;
+}
+
+/// Ab welchem Alter „Speicher freigeben“ löscht (#697).
+enum Freigabealter { tage30, monate3, jahr1, alle }
+
+/// Welche Art von Aufnahmen „Speicher freigeben“ löscht.
+enum Freigabeart { fotos, videos, beides }
+
+/// Was „Speicher freigeben“ behält (#697): neuere Aufnahmen, eine Art,
+/// Favoriten und die Aufnahmen bestimmter Telefonalben. Wird gemerkt.
+///
+/// **Warum.** Vorher gab es nur alles oder nichts. Wer das Telefon als
+/// Hauptkamera nutzt, will die letzten Wochen und die Favoriten zum
+/// Zeigen behalten und nur alte Videos loswerden.
+class Freigabewahl {
+  const Freigabewahl({
+    this.alter = Freigabealter.alle,
+    this.art = Freigabeart.beides,
+    this.favoritenBehalten = false,
+    this.albenBehalten = const {},
+  });
+
+  factory Freigabewahl.ausJson(Map<String, Object?>? j) {
+    if (j == null) return const Freigabewahl();
+    T wert<T extends Enum>(List<T> werte, Object? name, T vorgabe) =>
+        werte.where((w) => w.name == name).firstOrNull ?? vorgabe;
+    return Freigabewahl(
+      alter: wert(Freigabealter.values, j['alter'], Freigabealter.alle),
+      art: wert(Freigabeart.values, j['art'], Freigabeart.beides),
+      favoritenBehalten: j['favoriten'] == true,
+      albenBehalten: {...?(j['alben'] as List?)?.whereType<String>()},
+    );
+  }
+
+  final Freigabealter alter;
+  final Freigabeart art;
+  final bool favoritenBehalten;
+
+  /// Die Kennungen der Telefonalben, deren Aufnahmen bleiben.
+  final Set<String> albenBehalten;
+
+  Map<String, Object?> alsJson() => {
+    'alter': alter.name,
+    'art': art.name,
+    'favoriten': favoritenBehalten,
+    'alben': [...albenBehalten],
+  };
+
+  Freigabewahl mit({
+    Freigabealter? alter,
+    Freigabeart? art,
+    bool? favoritenBehalten,
+    Set<String>? albenBehalten,
+  }) => Freigabewahl(
+    alter: alter ?? this.alter,
+    art: art ?? this.art,
+    favoritenBehalten: favoritenBehalten ?? this.favoritenBehalten,
+    albenBehalten: albenBehalten ?? this.albenBehalten,
+  );
+
+  /// Was jünger ist als dieser Zeitpunkt, bleibt; `null` bei „alle“.
+  DateTime? stichtag(DateTime jetzt) => switch (alter) {
+    Freigabealter.tage30 => jetzt.subtract(const Duration(days: 30)),
+    Freigabealter.monate3 => DateTime(
+      jetzt.year,
+      jetzt.month - 3,
+      jetzt.day,
+      jetzt.hour,
+      jetzt.minute,
+    ),
+    Freigabealter.jahr1 => DateTime(
+      jetzt.year - 1,
+      jetzt.month,
+      jetzt.day,
+      jetzt.hour,
+      jetzt.minute,
+    ),
+    Freigabealter.alle => null,
+  };
+
+  /// Was von [kandidaten] weg darf. [inAlben] sind die Kennungen der
+  /// Aufnahmen in den behaltenen Alben.
+  List<Freigabekandidat> waehle(
+    Iterable<Freigabekandidat> kandidaten, {
+    required Set<String> inAlben,
+    required DateTime jetzt,
+  }) {
+    final bis = stichtag(jetzt);
+    return [
+      for (final k in kandidaten)
+        if ((bis == null || k.aufgenommen.isBefore(bis)) &&
+            switch (art) {
+              Freigabeart.fotos => !k.video,
+              Freigabeart.videos => k.video,
+              Freigabeart.beides => true,
+            } &&
+            !(favoritenBehalten && k.favorit) &&
+            !inAlben.contains(k.lokal))
+          k,
+    ];
+  }
+}
+
+/// Die Alben der Fotos-App zur Wahl, ohne „Alle Fotos“.
+Future<List<({String id, String name})>> _albenDesTelefons() async => [
+  for (final a in await PhotoManagerRolle.albenZurAuswahl())
+    if (!a.isAll) (id: a.id, name: a.name),
+];

@@ -12,10 +12,12 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import '../fehlertext.dart';
 import '../l10n/app_localizations.dart';
 import '../sicherung/dienst.dart';
+import '../sicherung/freigabe.dart';
 import '../sicherung/lauf.dart' show Fortschritt;
 import '../sicherung/photo_manager_rolle.dart';
 import '../sicherung/sofort.dart';
 import '../sicherung/tempo.dart';
+import 'freigabeblatt.dart';
 
 /// Kamerarolle sichern: ein- und ausschalten, sehen, wie weit es ist, und
 /// was mitgeht.
@@ -33,9 +35,9 @@ class Sicherungsseite extends StatelessWidget {
     final bote = ScaffoldMessenger.of(context);
     bote.showSnackBar(SnackBar(content: Text(t.sicherungFreigebenSucht)));
     final f = dienst.freigabe(db);
-    final List<String> ids;
+    final List<Freigabekandidat> kandidaten;
     try {
-      ids = await f.kandidaten();
+      kandidaten = await f.kandidatenMitAngaben();
     } on Exception catch (fehler) {
       // Ohne Bestätigung des Servers bleibt alles auf dem Telefon (#425).
       bote
@@ -51,28 +53,13 @@ class Sicherungsseite extends StatelessWidget {
     }
     bote.hideCurrentSnackBar();
     if (!context.mounted) return;
-    if (ids.isEmpty) {
+    if (kandidaten.isEmpty) {
       bote.showSnackBar(SnackBar(content: Text(t.sicherungFreigebenNichts)));
       return;
     }
-    final ja = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(t.sicherungFreigebenTitel(ids.length)),
-        content: Text(t.sicherungFreigebenText),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(t.abbrechen),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(t.sicherungFreigebenLoeschen),
-          ),
-        ],
-      ),
-    );
-    if (ja != true) return;
+    // Was davon gehen soll: älter als …, Favoriten und Alben behalten (#697).
+    final ids = await waehleFreigabe(context, f, kandidaten);
+    if (ids == null || ids.isEmpty) return;
     final n = await f.gib(ids);
     bote.showSnackBar(SnackBar(content: Text(t.sicherungFreigegeben(n))));
   }

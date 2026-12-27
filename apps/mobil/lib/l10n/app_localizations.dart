@@ -1645,6 +1645,96 @@ abstract class AppTexte {
   /// **'Löschen'**
   String get sicherungFreigebenLoeschen;
 
+  /// No description provided for @sicherungFreigebenAlter.
+  ///
+  /// In de, this message translates to:
+  /// **'Älter als'**
+  String get sicherungFreigebenAlter;
+
+  /// No description provided for @sicherungFreigebenAlter30Tage.
+  ///
+  /// In de, this message translates to:
+  /// **'30 Tage'**
+  String get sicherungFreigebenAlter30Tage;
+
+  /// No description provided for @sicherungFreigebenAlter3Monate.
+  ///
+  /// In de, this message translates to:
+  /// **'3 Monate'**
+  String get sicherungFreigebenAlter3Monate;
+
+  /// No description provided for @sicherungFreigebenAlter1Jahr.
+  ///
+  /// In de, this message translates to:
+  /// **'1 Jahr'**
+  String get sicherungFreigebenAlter1Jahr;
+
+  /// No description provided for @sicherungFreigebenAlterAlle.
+  ///
+  /// In de, this message translates to:
+  /// **'Alle'**
+  String get sicherungFreigebenAlterAlle;
+
+  /// No description provided for @sicherungFreigebenArt.
+  ///
+  /// In de, this message translates to:
+  /// **'Aufnahmen'**
+  String get sicherungFreigebenArt;
+
+  /// No description provided for @sicherungFreigebenFotos.
+  ///
+  /// In de, this message translates to:
+  /// **'Fotos'**
+  String get sicherungFreigebenFotos;
+
+  /// No description provided for @sicherungFreigebenVideos.
+  ///
+  /// In de, this message translates to:
+  /// **'Videos'**
+  String get sicherungFreigebenVideos;
+
+  /// No description provided for @sicherungFreigebenBeides.
+  ///
+  /// In de, this message translates to:
+  /// **'Beides'**
+  String get sicherungFreigebenBeides;
+
+  /// No description provided for @sicherungFreigebenFavoriten.
+  ///
+  /// In de, this message translates to:
+  /// **'Favoriten behalten'**
+  String get sicherungFreigebenFavoriten;
+
+  /// No description provided for @sicherungFreigebenFavoritenHinweis.
+  ///
+  /// In de, this message translates to:
+  /// **'Auf dem Gerät oder in Photo Vault als Favorit markiert'**
+  String get sicherungFreigebenFavoritenHinweis;
+
+  /// No description provided for @sicherungFreigebenAlben.
+  ///
+  /// In de, this message translates to:
+  /// **'Diese Alben behalten'**
+  String get sicherungFreigebenAlben;
+
+  /// No description provided for @sicherungFreigebenKeineAlben.
+  ///
+  /// In de, this message translates to:
+  /// **'Keine Alben auf dem Gerät'**
+  String get sicherungFreigebenKeineAlben;
+
+  /// No description provided for @sicherungFreigebenAlbenFehler.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Alben ließen sich nicht lesen – so wird nichts gelöscht. {grund}'**
+  String sicherungFreigebenAlbenFehler(String grund);
+
+  /// No description provided for @sicherungFreigebenVorschau.
+  ///
+  /// In de, this message translates to:
+  /// **'{n, plural, =0{Nichts ausgewählt} =1{1 Aufnahme, etwa {groesse}} other{{n} Aufnahmen, etwa {groesse}}}'**
+  String sicherungFreigebenVorschau(int n, String groesse);
+
   /// No description provided for @sicherungFreigegeben.
   ///
   /// In de, this message translates to:

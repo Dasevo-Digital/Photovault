@@ -443,6 +443,83 @@ void main() {
     },
   );
 
+  test(
+    'Speicher freigeben: Grösse, Favorit und die gemerkte Wahl (#697)',
+    () async {
+      rolle.foto('g697a', server.jpeg('FREI_697A.JPG', 86));
+      rolle.foto('g697b', server.jpeg('FREI_697B.JPG', 245));
+      await lauf().laufe();
+      final amServer = {for (final a in await aufServer()) a['name']: a['id']};
+      final db = AppDatabase(NativeDatabase.memory());
+      addTearDown(db.close);
+      Future<void> aufnahme(
+        String id,
+        String name, {
+        String type = 'IMAGE',
+        int bytes = 0,
+        bool favorit = false,
+        String? partner,
+      }) => db.insertAsset(
+        AssetsCompanion.insert(
+          id: id,
+          originalFileName: name,
+          relativePath: 'originals/$name',
+          checksum: 'pruef-$name',
+          type: type,
+          fileCreatedAt: DateTime(2025),
+          importedAt: DateTime(2026),
+          fileSizeBytes: Value(bytes),
+          isFavorite: Value(favorit),
+          linkedAssetId: Value(partner),
+        ),
+      );
+      // Ein Live Photo, in Photo Vault ein Favorit: Bild und Video zählen.
+      await aufnahme(
+        amServer['FREI_697A.JPG']! as String,
+        'FREI_697A.JPG',
+        bytes: 3000,
+        favorit: true,
+        partner: 'film697',
+      );
+      await aufnahme('film697', 'FREI_697A.MOV', type: 'VIDEO', bytes: 5000);
+      await aufnahme(
+        amServer['FREI_697B.JPG']! as String,
+        'FREI_697B.JPG',
+        bytes: 700,
+      );
+      final f = Speicherfreigabe(
+        stand: stand,
+        rolle: rolle,
+        db: db,
+        verbindung: telefon,
+      );
+      final k = {for (final x in await f.kandidatenMitAngaben()) x.lokal: x};
+      expect(k.keys, unorderedEquals(['g697a', 'g697b']));
+      expect(k['g697a']!.bytes, 8000);
+      expect(k['g697a']!.favorit, isTrue);
+      expect(k['g697b']!.bytes, 700);
+      expect(k['g697b']!.favorit, isFalse);
+      expect(k['g697b']!.aufgenommen, DateTime(2025, 6, 1, 12));
+
+      // Vor dem ersten Mal: alles, wie bisher.
+      expect(f.wahl.alter, Freigabealter.alle);
+      expect(f.wahl.art, Freigabeart.beides);
+      f.merke(
+        const Freigabewahl(
+          alter: Freigabealter.jahr1,
+          art: Freigabeart.videos,
+          favoritenBehalten: true,
+          albenBehalten: {'album-1'},
+        ),
+      );
+      final w = f.wahl;
+      expect(w.alter, Freigabealter.jahr1);
+      expect(w.art, Freigabeart.videos);
+      expect(w.favoritenBehalten, isTrue);
+      expect(w.albenBehalten, {'album-1'});
+    },
+  );
+
   Future<AppDatabase> kopieMit(Iterable<Map> aufnahmen) async {
     final db = AppDatabase(NativeDatabase.memory());
     addTearDown(db.close);

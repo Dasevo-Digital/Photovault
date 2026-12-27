@@ -1089,6 +1089,63 @@ class AppTexteDe extends AppTexte {
   String get sicherungFreigebenLoeschen => 'Löschen';
 
   @override
+  String get sicherungFreigebenAlter => 'Älter als';
+
+  @override
+  String get sicherungFreigebenAlter30Tage => '30 Tage';
+
+  @override
+  String get sicherungFreigebenAlter3Monate => '3 Monate';
+
+  @override
+  String get sicherungFreigebenAlter1Jahr => '1 Jahr';
+
+  @override
+  String get sicherungFreigebenAlterAlle => 'Alle';
+
+  @override
+  String get sicherungFreigebenArt => 'Aufnahmen';
+
+  @override
+  String get sicherungFreigebenFotos => 'Fotos';
+
+  @override
+  String get sicherungFreigebenVideos => 'Videos';
+
+  @override
+  String get sicherungFreigebenBeides => 'Beides';
+
+  @override
+  String get sicherungFreigebenFavoriten => 'Favoriten behalten';
+
+  @override
+  String get sicherungFreigebenFavoritenHinweis =>
+      'Auf dem Gerät oder in Photo Vault als Favorit markiert';
+
+  @override
+  String get sicherungFreigebenAlben => 'Diese Alben behalten';
+
+  @override
+  String get sicherungFreigebenKeineAlben => 'Keine Alben auf dem Gerät';
+
+  @override
+  String sicherungFreigebenAlbenFehler(String grund) {
+    return 'Die Alben ließen sich nicht lesen – so wird nichts gelöscht. $grund';
+  }
+
+  @override
+  String sicherungFreigebenVorschau(int n, String groesse) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n Aufnahmen, etwa $groesse',
+      one: '1 Aufnahme, etwa $groesse',
+      zero: 'Nichts ausgewählt',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String sicherungFreigegeben(int n) {
     String _temp0 = intl.Intl.pluralLogic(
       n,

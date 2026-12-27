@@ -405,6 +405,7 @@ class Sicherungsdienst extends ChangeNotifier {
     rolle: _rolle(einstellungen.alben),
     db: db,
     verbindung: _verbindung,
+    telefonalben: _telefonalben,
   );
 
   /// Räumt die Kopien weg, die photo_manager ausserhalb eines Laufs
