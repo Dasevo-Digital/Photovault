@@ -309,7 +309,7 @@ class _Leser {
         'FROM AgLibraryRootFolder ORDER BY id_local',
       ))
         if (_ganz(r['id_local']) case final id?)
-          if (_text(r['absolutePath']) case final absolut?)
+          if (_pfadteil(r['absolutePath']) case final absolut?)
             LightroomWurzel(
               id: id,
               name:
@@ -318,7 +318,7 @@ class _Leser {
                       .split(RegExp(r'[/\\]'))
                       .lastWhere((s) => s.isNotEmpty, orElse: () => absolut),
               absolut: absolut,
-              relativ: _text(r['rel']),
+              relativ: _pfadteil(r['rel']),
             ),
     ];
     final wurzelIds = {for (final w in wurzeln) w.id};
@@ -350,7 +350,7 @@ class _Leser {
       'SELECT id_local, folder, $name AS name FROM AgLibraryFile',
     )) {
       final id = _ganz(r['id_local']), o = _ganz(r['folder']);
-      final n = _text(r['name']);
+      final n = _pfadteil(r['name']);
       final wo = o == null ? null : ordner[o];
       if (id == null || wo == null || n == null || !_sichererName(n)) continue;
       dateien[id] = (wo.$1, [...wo.$2, n]);
@@ -822,6 +822,12 @@ String? _text(Object? v) {
   final t = v.trim();
   return t.isEmpty ? null : t;
 }
+
+/// Ein Datei- oder Ordnername, ein Pfad: wie er im Katalog steht, nur
+/// nicht leer. Getrimmt wären ` IMG_1.jpg` und `IMG_1.jpg` im selben
+/// Ordner eine Datei (#661): Die eine bekäme die Angaben der anderen, die
+/// andere fehlte.
+String? _pfadteil(Object? v) => v is String && v.isNotEmpty ? v : null;
 
 String _kuerze(String s) => s.length <= 200 ? s : s.substring(0, 200).trim();
 

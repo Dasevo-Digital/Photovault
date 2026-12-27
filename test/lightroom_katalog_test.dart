@@ -257,6 +257,34 @@ void main() {
     expect(q.beilagen[pfad('2019/Rom/b.jpg')]!.abgelehnt, isTrue);
   });
 
+  // #661: Der Dateiname wurde getrimmt. ` IMG_1.jpg` und `IMG_1.jpg` im
+  // selben Ordner waren dann eine Datei, und die mit Leerzeichen fehlte.
+  test('Dateinamen bleiben, wie sie im Katalog stehen', () async {
+    final ordner = p.join(fotos, '2021');
+    await Directory(ordner).create();
+    await File(p.join(ordner, ' IMG_1.jpg')).writeAsBytes([31]);
+    await File(p.join(ordner, 'IMG_1.jpg')).writeAsBytes([32]);
+    roh.sqlite3.open(katalog)
+      ..execute('''
+        INSERT INTO AgLibraryFolder (id_local, id_global, pathFromRoot, rootFolder) VALUES
+          (5, 'o5', '2021/', 1);
+        INSERT INTO AgLibraryFile (id_local, id_global, baseName, extension, folder, idx_filename) VALUES
+          (7, 'f7', ' IMG_1', 'jpg', 5, ' IMG_1.jpg'),
+          (8, 'f8', 'IMG_1', 'jpg', 5, 'IMG_1.jpg');
+        INSERT INTO Adobe_images (id_local, id_global, rootFile, rating, pick, colorLabels) VALUES
+          (18, 'i18', 7, 1, 0, ''), (19, 'i19', 8, 5, 0, '');
+      ''')
+      ..close();
+    final k = await Umzugsquelle.leseLightroom(katalog);
+    final je = {for (final f in k.fotos) f.id: f};
+    expect(je[18]!.teile, ['2021', ' IMG_1.jpg']);
+    expect(je[19]!.teile, ['2021', 'IMG_1.jpg']);
+    final q = await Umzugsquelle.ausLightroom(k, {1: fotos});
+    expect(q.beilagen[p.join(ordner, ' IMG_1.jpg')]!.sterne, 1);
+    expect(q.beilagen[p.join(ordner, 'IMG_1.jpg')]!.sterne, 5);
+    expect(q.lightroom!.fehlen, 1, reason: 'nur fehlt.jpg wie bisher');
+  });
+
   test('findet einen verschobenen Stammordner neben dem Katalog', () async {
     final k = await Umzugsquelle.leseLightroom(katalog);
     final w = k.wurzeln.single;
