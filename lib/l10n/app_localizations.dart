@@ -18928,6 +18928,30 @@ abstract class AppTexte {
   /// **'Lightroom hat den Katalog gerade geöffnet. Beende Lightroom Classic und versuche es erneut.'**
   String get umzugLightroomGeoeffnet;
 
+  /// No description provided for @umzugLightroomKeinZugriff.
+  ///
+  /// In de, this message translates to:
+  /// **'Photo Vault darf die Dateien neben dem Katalog nicht lesen. Ohne sie wäre der Katalog womöglich unvollständig. Prüfe die Zugriffsrechte im Ordner des Katalogs und versuche es erneut.'**
+  String get umzugLightroomKeinZugriff;
+
+  /// No description provided for @umzugLightroomFreigabeTitel.
+  ///
+  /// In de, this message translates to:
+  /// **'Ordner des Katalogs freigeben'**
+  String get umzugLightroomFreigabeTitel;
+
+  /// No description provided for @umzugLightroomFreigabeText.
+  ///
+  /// In de, this message translates to:
+  /// **'Lightroom legt neben dem Katalog Dateien ab, die dazugehören, etwa Änderungen, die noch nicht im Katalog stehen. Damit Photo Vault sie mitlesen kann, gib den Ordner {ordner} frei.\n\nDer folgende Dialog zeigt den Ordner schon. Bestätige ihn direkt mit „Öffnen“.'**
+  String umzugLightroomFreigabeText(String ordner);
+
+  /// No description provided for @umzugLightroomFreigeben.
+  ///
+  /// In de, this message translates to:
+  /// **'Ordner freigeben …'**
+  String get umzugLightroomFreigeben;
+
   /// No description provided for @umzugLightroomKeinKatalog.
   ///
   /// In de, this message translates to:

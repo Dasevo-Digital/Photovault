@@ -244,16 +244,28 @@ class Umzugsquelle {
   /// Journal daneben, das SQLite erst zurückspielen müsste, kommt
   /// `FormatException('pv_lightroom_geoeffnet')`: Eine Kopie mitten aus
   /// einem Schreibvorgang wäre kein Katalog, sondern ein Zufall.
+  ///
+  /// Lässt sich nicht feststellen, ob Sperre, Journal oder WAL daneben
+  /// liegen, oder nicht lesen, was daliegt, kommt
+  /// `FormatException('pv_lightroom_zugriff')`. Unter macOS gibt die
+  /// Dateiwahl nur den Katalog selbst frei; ohne das WAL fehlten
+  /// festgeschriebene Änderungen, ohne die Sperre ginge ein offener Katalog
+  /// durch.
   static Future<LightroomKatalog> leseLightroom(
     String katalog, {
     Umzugsabbruch? abbruch,
     void Function(int)? fortschritt,
   }) async {
-    for (final neben in ['$katalog.lock', '$katalog-journal']) {
-      if (FileSystemEntity.typeSync(neben, followLinks: false) !=
-          FileSystemEntityType.notFound) {
-        throw const FormatException('pv_lightroom_geoeffnet');
-      }
+    final nachbarn = {
+      for (final endung in ['.lock', '-journal', '-wal'])
+        endung: lightroomNebendatei('$katalog$endung'),
+    };
+    if (nachbarn.values.contains(Nebendatei.unklar)) {
+      throw const FormatException('pv_lightroom_zugriff');
+    }
+    if (nachbarn['.lock'] == Nebendatei.vorhanden ||
+        nachbarn['-journal'] == Nebendatei.vorhanden) {
+      throw const FormatException('pv_lightroom_geoeffnet');
     }
     if (abbruch?._abgebrochen ?? false) throw const UmzugAbgebrochen();
     final temp = await Directory.systemTemp.createTemp('pv_lightroom_');
@@ -265,11 +277,16 @@ class Umzugsquelle {
         }
       }
       final kopie = p.join(temp.path, 'katalog.lrcat');
-      await File(katalog).copy(kopie);
-      // Was Lightroom schon festgeschrieben, aber noch nicht in den Katalog
-      // übertragen hat, steht im WAL daneben.
-      final wal = File('$katalog-wal');
-      if (await wal.exists()) await wal.copy('$kopie-wal');
+      try {
+        await File(katalog).copy(kopie);
+        // Was Lightroom schon festgeschrieben, aber noch nicht in den
+        // Katalog übertragen hat, steht im WAL daneben.
+        if (nachbarn['-wal'] == Nebendatei.vorhanden) {
+          await File('$katalog-wal').copy('$kopie-wal');
+        }
+      } on PathAccessException {
+        throw const FormatException('pv_lightroom_zugriff');
+      }
       return await _imIsolat(
         (melde) =>
             LightroomKatalog.lies(kopie, original: katalog, fortschritt: melde),

@@ -310,6 +310,89 @@ void main() {
     );
   });
 
+  // #661: Unter macOS gibt die Dateiwahl nur den Katalog frei. `typeSync`
+  // meldet ein gesperrtes WAL wie ein fehlendes, und ein lesbares, aber
+  // gesperrtes WAL scheiterte beim Kopieren mit der allgemeinen Meldung.
+  group('Dateien neben dem Katalog (#661)', () {
+    Future<void> sperre(String pfad) async {
+      await Process.run('chmod', ['000', pfad]);
+      addTearDown(() => Process.run('chmod', ['700', pfad]));
+    }
+
+    // Als root wirkt chmod nicht; dann gibt es nichts zu prüfen.
+    Future<bool> wirktChmod() async {
+      final probe = File(p.join(temp.path, 'probe'))..writeAsStringSync('x');
+      await sperre(probe.path);
+      try {
+        probe.readAsStringSync();
+        return false;
+      } on FileSystemException {
+        return true;
+      }
+    }
+
+    test('unterscheidet „nicht da“ von „nicht zu sehen“', () async {
+      if (!await wirktChmod()) return;
+      final zu = Directory(p.join(temp.path, 'zu'))..createSync();
+      File(p.join(zu.path, 'k.lrcat-wal')).writeAsStringSync('');
+      expect(lightroomNebendatei('$katalog-wal'), Nebendatei.fehlt);
+      expect(lightroomNebendatei(katalog), Nebendatei.vorhanden);
+      await Process.run('chmod', ['000', zu.path]);
+      try {
+        expect(
+          FileSystemEntity.typeSync(p.join(zu.path, 'k.lrcat-wal')),
+          FileSystemEntityType.notFound,
+          reason: 'So sah ein gesperrtes WAL bisher aus.',
+        );
+        expect(
+          lightroomNebendatei(p.join(zu.path, 'k.lrcat-wal')),
+          Nebendatei.unklar,
+        );
+      } finally {
+        // Sonst lässt sich der Ordner beim Aufräumen nicht leeren.
+        await Process.run('chmod', ['700', zu.path]);
+      }
+    }, skip: Platform.isWindows);
+
+    test('ein WAL, das sich nicht lesen lässt, ist ein eigener Fehler, '
+        'kein Lesen ohne WAL', () async {
+      if (!await wirktChmod()) return;
+      final offen = roh.sqlite3.open(katalog);
+      addTearDown(offen.close);
+      offen.execute('PRAGMA journal_mode = WAL');
+      offen.execute('PRAGMA wal_autocheckpoint = 0');
+      offen.execute('UPDATE Adobe_images SET rating = 5 WHERE id_local = 12');
+      await sperre('$katalog-wal');
+      await expectLater(
+        Umzugsquelle.leseLightroom(katalog),
+        throwsA(
+          isA<FormatException>().having(
+            (e) => e.message,
+            'Grund',
+            'pv_lightroom_zugriff',
+          ),
+        ),
+      );
+    }, skip: Platform.isWindows);
+
+    test('eine Sperre, die sich nicht lesen lässt, heisst trotzdem: '
+        'Lightroom hat den Katalog offen', () async {
+      if (!await wirktChmod()) return;
+      await File('$katalog.lock').writeAsString('');
+      await sperre('$katalog.lock');
+      await expectLater(
+        Umzugsquelle.leseLightroom(katalog),
+        throwsA(
+          isA<FormatException>().having(
+            (e) => e.message,
+            'Grund',
+            'pv_lightroom_geoeffnet',
+          ),
+        ),
+      );
+    }, skip: Platform.isWindows);
+  });
+
   test('verweigert Dateien, die kein Katalog sind', () async {
     final keine = p.join(temp.path, 'keiner.lrcat');
     await File(keine).writeAsString('kein SQLite');

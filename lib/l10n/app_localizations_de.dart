@@ -12650,6 +12650,21 @@ class AppTexteDe extends AppTexte {
       'Lightroom hat den Katalog gerade geöffnet. Beende Lightroom Classic und versuche es erneut.';
 
   @override
+  String get umzugLightroomKeinZugriff =>
+      'Photo Vault darf die Dateien neben dem Katalog nicht lesen. Ohne sie wäre der Katalog womöglich unvollständig. Prüfe die Zugriffsrechte im Ordner des Katalogs und versuche es erneut.';
+
+  @override
+  String get umzugLightroomFreigabeTitel => 'Ordner des Katalogs freigeben';
+
+  @override
+  String umzugLightroomFreigabeText(String ordner) {
+    return 'Lightroom legt neben dem Katalog Dateien ab, die dazugehören, etwa Änderungen, die noch nicht im Katalog stehen. Damit Photo Vault sie mitlesen kann, gib den Ordner $ordner frei.\n\nDer folgende Dialog zeigt den Ordner schon. Bestätige ihn direkt mit „Öffnen“.';
+  }
+
+  @override
+  String get umzugLightroomFreigeben => 'Ordner freigeben …';
+
+  @override
   String get umzugLightroomKeinKatalog =>
       'Die Datei ist kein lesbarer Katalog von Lightroom Classic.';
 

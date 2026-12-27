@@ -8283,6 +8283,17 @@
     }
   },
   "umzugLightroomGeoeffnet": "Lightroom hat den Katalog gerade geöffnet. Beende Lightroom Classic und versuche es erneut.",
+  "umzugLightroomKeinZugriff": "Photo Vault darf die Dateien neben dem Katalog nicht lesen. Ohne sie wäre der Katalog womöglich unvollständig. Prüfe die Zugriffsrechte im Ordner des Katalogs und versuche es erneut.",
+  "umzugLightroomFreigabeTitel": "Ordner des Katalogs freigeben",
+  "umzugLightroomFreigabeText": "Lightroom legt neben dem Katalog Dateien ab, die dazugehören, etwa Änderungen, die noch nicht im Katalog stehen. Damit Photo Vault sie mitlesen kann, gib den Ordner {ordner} frei.\n\nDer folgende Dialog zeigt den Ordner schon. Bestätige ihn direkt mit „Öffnen“.",
+  "@umzugLightroomFreigabeText": {
+    "placeholders": {
+      "ordner": {
+        "type": "String"
+      }
+    }
+  },
+  "umzugLightroomFreigeben": "Ordner freigeben …",
   "umzugLightroomKeinKatalog": "Die Datei ist kein lesbarer Katalog von Lightroom Classic.",
   "umzugLightroomLeer": "Zu keinem Foto des Katalogs wurde eine Datei gefunden.",
   "umzugLightroomOrdnerFehlt": "Ordner „{name}“ nicht gefunden",

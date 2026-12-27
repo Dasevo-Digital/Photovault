@@ -6099,6 +6099,17 @@
     }
   },
   "umzugLightroomGeoeffnet": "Lightroom has the catalog open right now. Quit Lightroom Classic and try again.",
+  "umzugLightroomKeinZugriff": "Photo Vault is not allowed to read the files next to the catalog. Without them the catalog might be incomplete. Check the permissions of the catalog's folder and try again.",
+  "umzugLightroomFreigabeTitel": "Grant access to the catalog's folder",
+  "umzugLightroomFreigabeText": "Lightroom keeps files next to the catalog that belong to it, such as changes not yet written into the catalog. So that Photo Vault can read them too, grant access to the folder {ordner}.\n\nThe next dialog already shows that folder. Just confirm it with “Open”.",
+  "@umzugLightroomFreigabeText": {
+    "placeholders": {
+      "ordner": {
+        "type": "String"
+      }
+    }
+  },
+  "umzugLightroomFreigeben": "Grant access to folder …",
   "umzugLightroomKeinKatalog": "The file is not a readable Lightroom Classic catalog.",
   "umzugLightroomLeer": "No file was found for any photo in the catalog.",
   "umzugLightroomOrdnerFehlt": "Folder “{name}” not found",

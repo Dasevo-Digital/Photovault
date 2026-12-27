@@ -164,6 +164,28 @@ Future<bool> lesbarerOrdner(String pfad) async {
   }
 }
 
+/// Was neben dem Katalog liegt: Sperre, Journal oder WAL.
+enum Nebendatei { vorhanden, fehlt, unklar }
+
+/// Ob [pfad] da ist (#661). `typeSync` meldet einen verweigerten Zugriff
+/// wie eine fehlende Datei; in der Sandbox von macOS sieht ein WAL, das die
+/// Dateiwahl nicht freigegeben hat, deshalb aus wie keines. Erst das Öffnen
+/// unterscheidet „nicht da“ von „nicht erlaubt“ ([Nebendatei.unklar]).
+Nebendatei lightroomNebendatei(String pfad) {
+  if (FileSystemEntity.typeSync(pfad, followLinks: false) !=
+      FileSystemEntityType.notFound) {
+    return Nebendatei.vorhanden;
+  }
+  try {
+    File(pfad).openSync().closeSync();
+    return Nebendatei.vorhanden;
+  } on PathNotFoundException {
+    return Nebendatei.fehlt;
+  } on FileSystemException {
+    return Nebendatei.unklar;
+  }
+}
+
 /// Ein Foto des Katalogs mit dem, was der Umzug von ihm übernimmt.
 class LightroomFoto {
   const LightroomFoto({

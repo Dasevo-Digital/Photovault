@@ -12575,6 +12575,22 @@ class AppTexteEn extends AppTexte {
       'Lightroom has the catalog open right now. Quit Lightroom Classic and try again.';
 
   @override
+  String get umzugLightroomKeinZugriff =>
+      'Photo Vault is not allowed to read the files next to the catalog. Without them the catalog might be incomplete. Check the permissions of the catalog\'s folder and try again.';
+
+  @override
+  String get umzugLightroomFreigabeTitel =>
+      'Grant access to the catalog\'s folder';
+
+  @override
+  String umzugLightroomFreigabeText(String ordner) {
+    return 'Lightroom keeps files next to the catalog that belong to it, such as changes not yet written into the catalog. So that Photo Vault can read them too, grant access to the folder $ordner.\n\nThe next dialog already shows that folder. Just confirm it with “Open”.';
+  }
+
+  @override
+  String get umzugLightroomFreigeben => 'Grant access to folder …';
+
+  @override
   String get umzugLightroomKeinKatalog =>
       'The file is not a readable Lightroom Classic catalog.';
 

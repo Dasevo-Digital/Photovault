@@ -219,6 +219,7 @@ Future<void> showImportSheet(BuildContext context, LibraryState library) async {
       melde.warnung(switch (fehler is FormatException ? fehler.message : null) {
         'pv_umzug_metadaten_budget' => t.umzugBudgetFehler,
         'pv_lightroom_geoeffnet' => t.umzugLightroomGeoeffnet,
+        'pv_lightroom_zugriff' => t.umzugLightroomKeinZugriff,
         'pv_lightroom_katalog' => t.umzugLightroomKeinKatalog,
         _ => t.umzugQuellenFehler,
       });
@@ -243,6 +244,9 @@ Future<Umzugsquelle?> _leseLightroom(BuildContext context) async {
   );
   final pfad = gewaehlt.map((f) => f.path).whereType<String>().firstOrNull;
   if (pfad == null || !context.mounted) return null;
+  if (!await _katalogordnerFreigeben(context, pfad) || !context.mounted) {
+    return null;
+  }
   final katalog = await _leseUmzugsquelle(
     context,
     (abbruch, fortschritt) => Umzugsquelle.leseLightroom(
@@ -303,6 +307,46 @@ Future<Umzugsquelle?> _leseLightroom(BuildContext context) async {
     text: (t, n) =>
         n == 0 ? t.umzugQuelleLesen : t.umzugLightroomFotosGelesen(n),
   );
+}
+
+/// Holt den Zugriff auf den Ordner des Katalogs [katalog] (#661). Unter
+/// macOS gibt die Dateiwahl nur die gewählte Datei frei, nicht das WAL und
+/// die Sperre daneben; erst die Ordnerwahl auf genau diesem Ordner tut es.
+/// Lässt sich der Ordner schon lesen (Linux, Windows), fragt sie nichts.
+/// `false`, wenn jemand abbricht.
+Future<bool> _katalogordnerFreigeben(
+  BuildContext context,
+  String katalog,
+) async {
+  final ordner = p.dirname(katalog);
+  while (!await lesbarerOrdner(ordner)) {
+    if (!context.mounted) return false;
+    final t = AppTexte.of(context);
+    final weiter = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(t.umzugLightroomFreigabeTitel),
+        content: Text(t.umzugLightroomFreigabeText(ordner)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: Text(t.allgAbbrechen),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: Text(t.umzugLightroomFreigeben),
+          ),
+        ],
+      ),
+    );
+    if (weiter != true) return false;
+    final gewaehlt = await FilePicker.getDirectoryPath(
+      dialogTitle: t.umzugLightroomFreigabeTitel,
+      initialDirectory: ordner,
+    );
+    if (gewaehlt == null) return false;
+  }
+  return true;
 }
 
 Future<T> _leseUmzugsquelle<T>(
