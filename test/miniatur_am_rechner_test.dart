@@ -10,6 +10,9 @@ import 'package:kern/services/dateikopf.dart';
 import 'package:kern/services/import_service.dart';
 import 'package:kern/services/platform/desktop_image_tools.dart';
 import 'package:kern/services/storage_paths.dart';
+import 'package:photo_vault/services/native_image_converter.dart';
+import 'package:farbverwaltung/farbverwaltung.dart';
+import 'package:kern/services/jpeg_icc.dart';
 import 'package:path/path.dart' as p;
 
 /// Der echte Wandler der Rechner unter Linux und Windows, der sich merkt,
@@ -179,6 +182,142 @@ void main() {
     expect([r.width, r.height], [1000, 1600]);
     final m = miniatur(r);
     expect([m.breite, m.hoehe, m.oben], [250, miniaturKante, 'rot']);
+  });
+
+  /// **Ohne libvips verkleinert der Dekoder der Oberfläche** (#683). Unter
+  /// Linux und Windows fehlt `vipsthumbnail` im Paket, und der Wandler
+  /// dekodierte in Dart wieder das ganze Original. Der Dekoder liest ein
+  /// JPEG gleich verkleinert; die Miniatur muss so aussehen wie die aus
+  /// Dart.
+  ///
+  /// Im Prüfstand gibt es keinen nativen Kanal: Was der Dekoderweg nicht
+  /// liefert, kommt hier als `null` zurück. Ein Ergebnis von
+  /// [AppBildwerkzeuge] belegt also, dass er es war.
+  group('ohne libvips über den Dekoder (#683)', () {
+    setUp(() => AppBildwerkzeuge.jpegUeberDekoderFuerTests = true);
+    tearDown(() => AppBildwerkzeuge.jpegUeberDekoderFuerTests = null);
+
+    /// Wie [foto], das Farbprofil aber so in Teilen abgelegt, wie Kameras
+    /// es schreiben (`package:image` lässt Nummer und Anzahl weg).
+    File kamerafoto(String name, int lage) {
+      final roh = foto(name, lage);
+      final bild = img.decodeJpg(roh.readAsBytesSync())!..iccProfile = null;
+      return roh..writeAsBytesSync(
+        JpegIcc.schreiben(
+          Uint8List.fromList(img.encodeJpg(bild, quality: 90)),
+          profil,
+        ),
+      );
+    }
+
+    for (final (lage, oben, unten) in [
+      (1, 'rot', 'rot'),
+      (6, 'rot', 'blau'),
+      (8, 'blau', 'rot'),
+    ]) {
+      test('Lage $lage: gleich gross, gleich gedreht, mit Profil', () async {
+        final datei = kamerafoto('dekoder$lage.jpg', lage);
+        final direkt = await const AppBildwerkzeuge().convertToJpegBytes(
+          datei,
+          maxDimension: miniaturKante,
+          quality: 0.8,
+        );
+        expect(direkt, isNotNull, reason: 'der Dekoderweg');
+
+        final neu = await ImportService(
+          db,
+          paths,
+          bildwerkzeuge: const AppBildwerkzeuge(),
+        ).generateThumbnailAndPreview(datei, 'neu$lage', '.jpg');
+        final bisher = await ImportService(
+          db,
+          paths,
+          bildwerkzeuge: const KeineBildwerkzeuge(),
+        ).generateThumbnailAndPreview(datei, 'bisher$lage', '.jpg');
+
+        final roh = paths
+            .absolute(neu.thumbnailRelativePath!)
+            .readAsBytesSync();
+        expect(roh, direkt, reason: 'der Import nahm den Dekoderweg');
+        expect([neu.width, neu.height], [bisher.width, bisher.height]);
+        final a = miniatur(neu), b = miniatur(bisher);
+        expect([a.breite, a.hoehe], [b.breite, b.hoehe]);
+        if (lage != 1) expect([a.oben, a.unten], [oben, unten]);
+        expect([a.oben, a.unten], [b.oben, b.unten]);
+        expect(JpegIcc.lesen(roh), profil, reason: 'sonst andere Farben');
+        expect(a.ort, isFalse, reason: 'den Ort trägt die DB');
+      });
+    }
+
+    test(
+      'die Punkte kommen ohne Umrechnung, das Profil gilt für sie',
+      () async {
+        // Rechnete der Dekoder in sRGB um, gehörte das Profil des Originals
+        // nicht mehr zur Miniatur. Ein echtes Display-P3-Profil und ein
+        // Farbton, den sRGB anders schreibt, zeigen es.
+        final p3 = Farbengine.standard(Standardfarbraum.displayP3);
+        final bild = img.Image(width: 1600, height: 1200)
+          ..clear(img.ColorRgb8(200, 100, 50));
+        final datei = File(p.join(ordner.path, 'ton.jpg'))
+          ..writeAsBytesSync(
+            JpegIcc.schreiben(
+              Uint8List.fromList(img.encodeJpg(bild, quality: 95)),
+              p3,
+            ),
+          );
+
+        final jpeg = await const AppBildwerkzeuge().convertToJpegBytes(
+          datei,
+          maxDimension: miniaturKante,
+          quality: 0.8,
+        );
+
+        final m = img.decodeJpg(jpeg!)!;
+        expect((m.width, m.height), (miniaturKante, 300));
+        final px = m.getPixel(200, 150);
+        expect(px.r, closeTo(200, 4));
+        expect(px.g, closeTo(100, 4));
+        expect(px.b, closeTo(50, 4));
+        expect(JpegIcc.lesen(jpeg), p3);
+      },
+    );
+
+    test('ist libvips da, nimmt der Dekoder es ihm nicht ab', () async {
+      final vips = File(p.join(ordner.path, 'vipsthumbnail'))
+        ..writeAsStringSync('#!/bin/sh\necho gefragt >> "\$0.log"\nexit 1\n');
+      Process.runSync('chmod', ['+x', vips.path]);
+      DesktopImageTools.stelleWerkzeuge({'vipsthumbnail': vips.path});
+
+      final r = await const AppBildwerkzeuge().convertToJpegBytes(
+        kamerafoto('vips.jpg', 1),
+        maxDimension: miniaturKante,
+      );
+
+      // Im Prüfstand ohne Kanal kommt danach nichts – der Dekoder kam
+      // nicht dran.
+      expect(r, isNull);
+      expect(File('${vips.path}.log').existsSync(), isFalse);
+    }, testOn: '!windows');
+
+    test('was kein JPEG ist, nimmt den bisherigen Weg', () async {
+      final png = File(p.join(ordner.path, 'bild.png'))
+        ..writeAsBytesSync(img.encodePng(img.Image(width: 800, height: 600)));
+      final r = await const AppBildwerkzeuge().convertToJpegBytes(
+        png,
+        maxDimension: miniaturKante,
+      );
+      expect(r, isNull, reason: 'im Prüfstand ohne Kanal');
+    });
+
+    test('ein kleines JPEG wird nicht vergrössert', () async {
+      final klein = File(p.join(ordner.path, 'klein.jpg'))
+        ..writeAsBytesSync(img.encodeJpg(img.Image(width: 300, height: 200)));
+      final r = await const AppBildwerkzeuge().convertToJpegBytes(
+        klein,
+        maxDimension: miniaturKante,
+      );
+      expect(r, isNull, reason: 'nicht über den Dekoder');
+    });
   });
 
   test('am Server bleibt es beim Ansichtsbild (#379)', () async {

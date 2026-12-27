@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/widgets.dart';
 import 'package:image/image.dart' as img;
 import 'package:kern/services/asset_display_path.dart' show istDirektAnzeigbar;
+import 'package:kern/services/jpeg_icc.dart';
 
 /// Die Obergrenze, in der ein Foto zur Anzeige dekodiert wird.
 ///
@@ -361,6 +362,61 @@ Future<Uint8List> verkleinertAufKante(
     // Ein Format, das Flutter nicht kennt: Dann bleibt es beim bisherigen
     // Weg, und der scheitert, wo er immer gescheitert ist.
     return bytes;
+  } finally {
+    bild?.dispose();
+    codec?.dispose();
+    kopf?.dispose();
+    puffer?.dispose();
+  }
+}
+
+/// Ein JPEG [bytes] als kleineres JPEG, an der längeren Seite höchstens
+/// [kante] Punkte, verkleinert schon beim Dekodieren (#683). `null`, wenn
+/// es nicht kleiner werden muss oder Flutter es nicht lesen kann.
+///
+/// **Wofür.** Unter Linux und Windows ohne libvips machte Dart die
+/// Miniatur eines JPEG beim Import aus dem ganzen Original: gut eine
+/// Sekunde bei 45 Megapixeln. Der Dekoder der Oberfläche liest ein JPEG
+/// gleich in einem Achtel, Viertel oder der Hälfte der Grösse (DCT-
+/// Skalierung) und verkleinert nur den Rest.
+///
+/// **Was gleich bleibt wie bei der Miniatur aus Dart.** Die Lage aus dem
+/// EXIF wendet der Dekoder selbst an. Die Punkte kommen ohne Umrechnung
+/// heraus, wie sie in der Datei stehen; deshalb geht das Farbprofil des
+/// Originals mit, und sonst nichts – kein EXIF, kein Ort.
+Future<Uint8List?> verkleinertesJpeg(
+  Uint8List bytes, {
+  required int kante,
+  int qualitaet = 80,
+}) async {
+  ui.ImmutableBuffer? puffer;
+  ui.ImageDescriptor? kopf;
+  ui.Codec? codec;
+  ui.Image? bild;
+  try {
+    puffer = await ui.ImmutableBuffer.fromUint8List(bytes);
+    kopf = await ui.ImageDescriptor.encoded(puffer);
+    if (kopf.width <= kante && kopf.height <= kante) return null;
+    // Die Masse im Kopf sind schon nach der Lage gedreht.
+    final quer = kopf.width >= kopf.height;
+    codec = await kopf.instantiateCodec(
+      targetWidth: quer ? kante : null,
+      targetHeight: quer ? null : kante,
+    );
+    bild = (await codec.getNextFrame()).image;
+    final roh = await bild.toByteData(format: ui.ImageByteFormat.rawRgba);
+    if (roh == null) return null;
+    final jpeg = await compute(_kodiereJpeg, (
+      rgba: roh.buffer.asUint8List(),
+      breite: bild.width,
+      hoehe: bild.height,
+      qualitaet: qualitaet,
+    ));
+    return JpegIcc.schreiben(jpeg, JpegIcc.lesen(bytes));
+  } catch (_) {
+    // Auch ein Farbprofil, das sich nicht sauber lesen lässt: Dann nimmt
+    // der Aufrufer den bisherigen Weg.
+    return null;
   } finally {
     bild?.dispose();
     codec?.dispose();

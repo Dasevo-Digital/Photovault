@@ -10,6 +10,8 @@ export 'package:kern/services/bildwerkzeuge.dart'
     show VideoThumbnailResult, heicAndRawExtensions;
 
 import 'package:kern/services/bildwerkzeuge.dart';
+import 'package:kern/services/dateikennung.dart';
+import 'bilddekodierung.dart' show verkleinertesJpeg;
 import 'package:kern/services/entwicklungswerte.dart';
 import 'develop_render.dart';
 import 'package:kern/services/exif_camera.dart';
@@ -759,18 +761,66 @@ videobearbeitungErsatz;
 class AppBildwerkzeuge implements Bildwerkzeuge {
   const AppBildwerkzeuge();
 
+  /// Erzwingt im Test, ob ein JPEG ohne libvips über den Dekoder der
+  /// Oberfläche verkleinert wird ([verkleinertesJpeg]); `null` folgt der
+  /// Plattform: überall ausser macOS.
+  @visibleForTesting
+  static bool? jpegUeberDekoderFuerTests;
+
   @override
   Future<Uint8List?> convertToJpegBytes(
     File file, {
     int? maxDimension = 2048,
     double quality = 0.9,
     bool objektivkorrektur = true,
-  }) => NativeImageConverter.convertToJpegBytes(
-    file,
-    maxDimension: maxDimension,
-    quality: quality,
-    objektivkorrektur: objektivkorrektur,
-  );
+  }) async {
+    if (maxDimension != null &&
+        (jpegUeberDekoderFuerTests ?? !Platform.isMacOS)) {
+      final schnell = await _jpegUeberDekoder(file, maxDimension, quality);
+      if (schnell != null) return schnell;
+    }
+    return NativeImageConverter.convertToJpegBytes(
+      file,
+      maxDimension: maxDimension,
+      quality: quality,
+      objektivkorrektur: objektivkorrektur,
+    );
+  }
+
+  /// **Ein JPEG ohne libvips verkleinert der Dekoder der Oberfläche**
+  /// (#683). Seit #675 macht der Wandler beim Import die Miniatur eines
+  /// JPEG; unter Linux und Windows heisst das `vipsthumbnail`, und das
+  /// liegt weder im Flatpak noch im Windows-Paket. Ohne es dekodierte
+  /// Dart wieder das ganze Original, etwas langsamer als vorher. Ist
+  /// libvips da, bleibt es dabei: Es verkleinert im linearen Licht.
+  /// `null` heisst: der bisherige Weg.
+  static Future<Uint8List?> _jpegUeberDekoder(
+    File file,
+    int maxDimension,
+    double quality,
+  ) async {
+    try {
+      if (await DesktopImageTools.aufruf('vipsthumbnail') != null) return null;
+      // Erst der Kopf: Ein RAW oder Video ganz zu lesen, nur um zu sehen,
+      // dass es kein JPEG ist, kostete mehr als alles hier spart.
+      final griff = await file.open();
+      final List<int> kopf;
+      try {
+        kopf = await griff.read(kennungBytes);
+      } finally {
+        await griff.close();
+      }
+      if (kennungAus(kopf) != '.jpg') return null;
+      final bytes = await file.readAsBytes();
+      return await verkleinertesJpeg(
+        bytes,
+        kante: maxDimension,
+        qualitaet: (quality * 100).round().clamp(1, 100),
+      );
+    } on FileSystemException {
+      return null;
+    }
+  }
 
   @override
   Future<VideoThumbnailResult?> generateVideoThumbnail(
