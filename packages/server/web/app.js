@@ -6612,6 +6612,8 @@ function oeffne(i) {
   $('weg').setAttribute('aria-label', $('weg').title);
   $('holen').hidden = !korb;
   $('teilen').hidden = !teilenMoeglich;
+  // Eine eigene Kopie, die bleibt, wenn die Freigabe endet (#700).
+  $('uebernehmen').hidden = !fremd || korb;
   $('live').hidden = !(a.art !== 'video' && a.partner);
   $('fernseher').hidden = !fernsehbar(a);
   if (fernsehbar(a)) bereiteFernsehenVor(a);
@@ -7298,6 +7300,11 @@ async function zeigeAngaben() {
   // Urheber und Rechte (#542), nur zum Lesen: aus der Datei, ihrer Beilage
   // oder der Vorlage der Bibliothek.
   if (d.urheber || d.rechte) teile.push(reihe('©', d.urheber || d.rechte, d.urheber ? d.rechte : null));
+  // Aus einer Freigabe übernommen (#700).
+  if (d.herkunft) {
+    const h = d.herkunft;
+    teile.push(reihe('⊕', h.album ? t('Aus dem Album „{album}“ von {name}', { album: h.album, name: h.name }) : t('Aus der Bibliothek von {name}', { name: h.name }), t('Übernommen am {tag}', { tag: listenDatum.format(new Date(h.am)) })));
+  }
   const ortKnopf = el('button', 'marke', d.ort ? t('Ort ändern') : t('Ort setzen'));
   ortKnopf.type = 'button';
   ortKnopf.addEventListener('click', async () => { if (await eingabenFreigeben()) ortDialog([a], Boolean(d.ort), zeigeAngaben); });
@@ -7431,7 +7438,7 @@ function ordneKnoepfe() {
   // und der Tipp auf × traf den Papierkorb.
   const spalten = innerWidth <= 520 ? Math.max(1, Math.floor((innerWidth - 62) / 44)) : 99;
   let i = 0;
-  for (const id of ['favorit', 'gefaellt', 'kommentare-knopf', 'laden', 'teilen', 'info', 'gesichter-knopf', 'aufziehen-knopf', 'gesichtsmenue-knopf', 'bearbeiten', 'diashow-knopf', 'fernseher', 'weg', 'holen', 'live']) {
+  for (const id of ['favorit', 'gefaellt', 'kommentare-knopf', 'laden', 'uebernehmen', 'teilen', 'info', 'gesichter-knopf', 'aufziehen-knopf', 'gesichtsmenue-knopf', 'bearbeiten', 'diashow-knopf', 'fernseher', 'weg', 'holen', 'live']) {
     if ($(id).hidden) continue;
     $(id).style.setProperty('--platz', String(i % spalten));
     $(id).style.setProperty('--reihe', String(Math.floor(i / spalten)));
@@ -7441,6 +7448,34 @@ function ordneKnoepfe() {
 window.addEventListener('resize', () => { if (offen >= 0) ordneKnoepfe(); });
 
 $('teilen').addEventListener('click', () => { const a = liste && liste.aufnahmen[offen]; if (a) teile([a]); });
+
+// Ein Foto aus der Partnerfreigabe oder einem geteilten Album in die eigene
+// Bibliothek übernehmen (#700): Der Server kopiert das Original samt
+// Aufnahmezeit und Beschreibung, den Ort nur mit Ortsfreigabe.
+$('uebernehmen').addEventListener('click', async () => {
+  const a = liste && liste.aufnahmen[offen];
+  const basis = a && (fremdeAufnahmen.get(a.id) || liste.fremd);
+  if (!basis || !basis.endsWith('/aufnahmen')) return;
+  const knopf = $('uebernehmen');
+  knopf.disabled = true;
+  try {
+    const d = await api(`${basis.slice(0, -'/aufnahmen'.length)}/uebernehmen`, { methode: 'POST', json: { aufnahmen: [a.id] } });
+    const ausgang = d.ergebnisse && d.ergebnisse[0] && d.ergebnisse[0].ausgang;
+    meldung({
+      imported: t('In deine Bibliothek übernommen'),
+      duplicateSkipped: t('Liegt schon in deiner Bibliothek'),
+      schonDa: t('Liegt schon in deiner Bibliothek'),
+      verborgen: t('Liegt schon in deiner Bibliothek – im Papierkorb oder gesperrt'),
+      wartet: t('Das Video wird noch vorbereitet – bitte gleich noch einmal'),
+      voll: t('Der Speicher des Servers ist voll.'),
+    }[ausgang] || t('Übernehmen ging nicht.'));
+    if (ausgang === 'imported') zeitleiste.leeren();
+  } catch (x) {
+    meldung(x.status === 507 ? t('Der Speicher des Servers ist voll.') : x.message);
+  } finally {
+    knopf.disabled = false;
+  }
+});
 
 // Aus dem Betrachter in den Papierkorb – und, im Papierkorb, zurück.
 async function nimmAusListe(a, art) {

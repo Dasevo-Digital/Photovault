@@ -797,6 +797,33 @@
   "aktArtBootsfahrt": "Bootsfahrt",
   "aktArtSonstiges": "Sonstiges",
   "angabenTitel": "Angaben",
+  "angabenHerkunftPartner": "Aus der Bibliothek von {name}",
+  "@angabenHerkunftPartner": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "angabenHerkunftAlbum": "Aus dem Album „{album}“ von {name}",
+  "@angabenHerkunftAlbum": {
+    "placeholders": {
+      "album": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "angabenHerkunftAm": "Übernommen am {tag}",
+  "@angabenHerkunftAm": {
+    "placeholders": {
+      "tag": {
+        "type": "String"
+      }
+    }
+  },
   "angabenDatumGeschaetzt": "Datum geschätzt",
   "angabenBearbeitet": "bearbeitet",
   "angabenStandortBekannt": "Standort bekannt",

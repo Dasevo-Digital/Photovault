@@ -4468,6 +4468,21 @@ class AppTexteEn extends AppTexte {
   String get infoTitel => 'Info';
 
   @override
+  String infoHerkunftPartner(String name) {
+    return 'From the library of $name';
+  }
+
+  @override
+  String infoHerkunftAlbum(String album, String name) {
+    return 'From the album “$album” by $name';
+  }
+
+  @override
+  String infoHerkunftAm(String tag) {
+    return 'Saved to your library on $tag';
+  }
+
+  @override
   String get infoGesperrtNurLesen =>
       'In the locked folder, details can only be viewed. To edit them, take the photo out of the locked folder first.';
 

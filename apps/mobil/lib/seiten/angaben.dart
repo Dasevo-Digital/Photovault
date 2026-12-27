@@ -4,6 +4,7 @@ import 'package:kern/db/database.dart';
 import 'package:kern/db/rasterzeile.dart';
 import 'package:kern/services/asset_format.dart' show assetFormatLabel;
 import 'package:kern/services/aufnahmeangaben.dart';
+import 'package:kern/services/herkunft.dart';
 import 'package:kern/services/laendernamen.dart';
 import 'package:kern/services/namensdatum.dart';
 
@@ -367,6 +368,19 @@ class _AngabenlisteState extends State<Angabenliste> {
             symbol: Icons.copyright_outlined,
             haupt: Text(erste),
             neben: a.urheber == null ? null : a.rechte,
+          ),
+        // Aus einer Freigabe übernommen (#700).
+        if (Herkunft.aus(a.herkunft) case final h?)
+          _Reihe(
+            symbol: Icons.library_add_check_outlined,
+            haupt: Text(
+              h.albumName == null
+                  ? t.angabenHerkunftPartner(h.name)
+                  : t.angabenHerkunftAlbum(h.albumName!, h.name),
+            ),
+            neben: t.angabenHerkunftAm(
+              datumMittel(sprache).format(h.am.toLocal()),
+            ),
           ),
         _Reihe(
           symbol: Icons.place_outlined,

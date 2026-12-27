@@ -97,6 +97,11 @@ class Assets extends Table {
   /// „keine Angabe“; so stand es bis Schema 104 für alles.
   TextColumn get urheber => text().nullable()();
   TextColumn get rechte => text().nullable()();
+
+  /// Woher eine Aufnahme stammt, die aus der Partnerfreigabe oder einem
+  /// geteilten Album übernommen wurde (#700) – als JSON, siehe `Herkunft`.
+  /// `null`: nicht übernommen.
+  TextColumn get herkunft => text().nullable()();
   IntColumn get widthPx => integer().nullable()();
   IntColumn get heightPx => integer().nullable()();
   RealColumn get durationSeconds => real().nullable()();

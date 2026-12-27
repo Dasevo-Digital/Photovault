@@ -1310,6 +1310,21 @@ class AppTexteDe extends AppTexte {
   String get angabenTitel => 'Angaben';
 
   @override
+  String angabenHerkunftPartner(String name) {
+    return 'Aus der Bibliothek von $name';
+  }
+
+  @override
+  String angabenHerkunftAlbum(String album, String name) {
+    return 'Aus dem Album „$album“ von $name';
+  }
+
+  @override
+  String angabenHerkunftAm(String tag) {
+    return 'Übernommen am $tag';
+  }
+
+  @override
   String get angabenDatumGeschaetzt => 'Datum geschätzt';
 
   @override

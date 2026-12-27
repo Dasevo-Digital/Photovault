@@ -122,6 +122,19 @@ Future<({String stand, List<Partnerfoto>? fotos})> holePartnerfotos(
   return (stand: stand, fotos: alle);
 }
 
+/// [fotos] ohne die, die schon aus ihrer Quelle übernommen sind (#700) –
+/// [uebernommen] wie `uebernommeneQuellen` aus der Kopie.
+List<Partnerfoto> ohneUebernommene(
+  List<Partnerfoto> fotos,
+  Set<String> uebernommen,
+) => uebernommen.isEmpty
+    ? fotos
+    : [
+        for (final f in fotos)
+          if (!uebernommen.contains('${f.bibliothek.partner}:${f.aufnahme.id}'))
+            f,
+      ];
+
 /// Reiht [partner] zwischen [zeilen], beide nach Datum absteigend.
 /// Liefert die Zeilen und dazu, welche von Partnern sind.
 ({List<Rasterzeile> zeilen, Map<String, Partnerfoto> partner})

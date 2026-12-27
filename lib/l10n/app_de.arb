@@ -2618,6 +2618,33 @@
   },
   "infoKeineUnbenannten": "Keine unbenannten Gesichter auf diesem Foto gefunden – falls noch keine Gesichtserkennung gelaufen ist, siehe Werkzeuge → Gesichter scannen.",
   "infoTitel": "Info",
+  "infoHerkunftPartner": "Aus der Bibliothek von {name}",
+  "@infoHerkunftPartner": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "infoHerkunftAlbum": "Aus dem Album „{album}“ von {name}",
+  "@infoHerkunftAlbum": {
+    "placeholders": {
+      "album": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "infoHerkunftAm": "Übernommen am {tag}",
+  "@infoHerkunftAm": {
+    "placeholders": {
+      "tag": {
+        "type": "String"
+      }
+    }
+  },
   "infoGesperrtNurLesen": "Im gesperrten Ordner lassen sich die Angaben nur ansehen. Zum Bearbeiten das Foto zuerst aus dem gesperrten Ordner nehmen.",
   "infoVideoStandbild": "Die Beschreibung beruht auf einem Standbild aus der ersten Sekunde. Bildsuche, Schlagwörter und Gesichter werten bei Videos ab 10 Sekunden zusätzlich bis zu fünf Standbilder aus dem ganzen Film aus.",
   "infoBeschreibungHinzufuegen": "Beschreibung hinzufügen",

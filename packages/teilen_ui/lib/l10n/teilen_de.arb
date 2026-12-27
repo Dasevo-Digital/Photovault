@@ -74,6 +74,42 @@
   },
   "geteiltOffline": "Der Server ist gerade nicht zu erreichen.",
   "geteiltLeer": "Das Album ist leer.",
+  "uebernehmen": "In meine Bibliothek übernehmen",
+  "uebernehmenAlle": "Alle in meine Bibliothek übernehmen",
+  "uebernehmenLaeuft": "Wird in deine Bibliothek übernommen …",
+  "uebernommen": "{n, plural, =1{In deine Bibliothek übernommen} other{{n} in deine Bibliothek übernommen}}",
+  "@uebernommen": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "uebernommenSchonDa": "{n, plural, =1{Lag schon in deiner Bibliothek} other{{n} lagen schon in deiner Bibliothek}}",
+  "@uebernommenSchonDa": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "uebernehmenWartet": "{n, plural, =1{Ein Video wird noch vorbereitet – bitte gleich noch einmal} other{{n} Videos werden noch vorbereitet – bitte gleich noch einmal}}",
+  "@uebernehmenWartet": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "uebernehmenVoll": "Der Speicher ist voll.",
+  "uebernehmenFehler": "{n, plural, =1{Eins ging nicht} other{{n} gingen nicht}}",
+  "@uebernehmenFehler": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
   "geteiltEntfernen": "Aus dem Album entfernen",
   "geteiltEntfernenFrage": "Deinen Beitrag „{name}“ aus dem Album entfernen? Liegt er in keinem anderen Album, kommt er in den Papierkorb des Besitzers.",
   "@geteiltEntfernenFrage": {

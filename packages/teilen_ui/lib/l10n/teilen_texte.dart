@@ -212,6 +212,54 @@ abstract class TeilenTexte {
   /// **'Das Album ist leer.'**
   String get geteiltLeer;
 
+  /// No description provided for @uebernehmen.
+  ///
+  /// In de, this message translates to:
+  /// **'In meine Bibliothek übernehmen'**
+  String get uebernehmen;
+
+  /// No description provided for @uebernehmenAlle.
+  ///
+  /// In de, this message translates to:
+  /// **'Alle in meine Bibliothek übernehmen'**
+  String get uebernehmenAlle;
+
+  /// No description provided for @uebernehmenLaeuft.
+  ///
+  /// In de, this message translates to:
+  /// **'Wird in deine Bibliothek übernommen …'**
+  String get uebernehmenLaeuft;
+
+  /// No description provided for @uebernommen.
+  ///
+  /// In de, this message translates to:
+  /// **'{n, plural, =1{In deine Bibliothek übernommen} other{{n} in deine Bibliothek übernommen}}'**
+  String uebernommen(int n);
+
+  /// No description provided for @uebernommenSchonDa.
+  ///
+  /// In de, this message translates to:
+  /// **'{n, plural, =1{Lag schon in deiner Bibliothek} other{{n} lagen schon in deiner Bibliothek}}'**
+  String uebernommenSchonDa(int n);
+
+  /// No description provided for @uebernehmenWartet.
+  ///
+  /// In de, this message translates to:
+  /// **'{n, plural, =1{Ein Video wird noch vorbereitet – bitte gleich noch einmal} other{{n} Videos werden noch vorbereitet – bitte gleich noch einmal}}'**
+  String uebernehmenWartet(int n);
+
+  /// No description provided for @uebernehmenVoll.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Speicher ist voll.'**
+  String get uebernehmenVoll;
+
+  /// No description provided for @uebernehmenFehler.
+  ///
+  /// In de, this message translates to:
+  /// **'{n, plural, =1{Eins ging nicht} other{{n} gingen nicht}}'**
+  String uebernehmenFehler(int n);
+
   /// No description provided for @geteiltEntfernen.
   ///
   /// In de, this message translates to:

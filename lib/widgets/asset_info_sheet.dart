@@ -21,6 +21,7 @@ import 'package:kern/services/search_filters.dart';
 import '../screens/serienvergleich_screen.dart';
 import 'package:kern/services/reverse_geocoder.dart';
 import 'package:kern/services/asset_format.dart';
+import 'package:kern/services/herkunft.dart';
 import '../services/bearbeitung_zuruecknehmen.dart';
 import '../services/export_service.dart';
 import 'eigene_orte.dart';
@@ -1231,6 +1232,19 @@ class _AssetInfoSheetState extends State<AssetInfoSheet> {
                           icon: Icons.copyright_outlined,
                           title: erste,
                           subtitle: asset.urheber == null ? null : asset.rechte,
+                        ),
+                      // Aus einer Freigabe übernommen (#700).
+                      if (Herkunft.aus(asset.herkunft) case final h?)
+                        _IconDetailRow(
+                          icon: Icons.library_add_check_outlined,
+                          title: h.albumName == null
+                              ? AppTexte.of(context).infoHerkunftPartner(h.name)
+                              : AppTexte.of(
+                                  context,
+                                ).infoHerkunftAlbum(h.albumName!, h.name),
+                          subtitle: AppTexte.of(context).infoHerkunftAm(
+                            DateFormat.yMd(sprache).format(h.am.toLocal()),
+                          ),
                         ),
                       // Ein geerbter Ort steht hier mit anderem Zeichen und
                       // sagt es in der Unterzeile: Er ist eine begruendete

@@ -89,6 +89,62 @@ class TeilenTexteDe extends TeilenTexte {
   String get geteiltLeer => 'Das Album ist leer.';
 
   @override
+  String get uebernehmen => 'In meine Bibliothek übernehmen';
+
+  @override
+  String get uebernehmenAlle => 'Alle in meine Bibliothek übernehmen';
+
+  @override
+  String get uebernehmenLaeuft => 'Wird in deine Bibliothek übernommen …';
+
+  @override
+  String uebernommen(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n in deine Bibliothek übernommen',
+      one: 'In deine Bibliothek übernommen',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String uebernommenSchonDa(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n lagen schon in deiner Bibliothek',
+      one: 'Lag schon in deiner Bibliothek',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String uebernehmenWartet(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n Videos werden noch vorbereitet – bitte gleich noch einmal',
+      one: 'Ein Video wird noch vorbereitet – bitte gleich noch einmal',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get uebernehmenVoll => 'Der Speicher ist voll.';
+
+  @override
+  String uebernehmenFehler(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n gingen nicht',
+      one: 'Eins ging nicht',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get geteiltEntfernen => 'Aus dem Album entfernen';
 
   @override

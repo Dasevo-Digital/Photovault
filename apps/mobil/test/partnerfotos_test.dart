@@ -124,4 +124,21 @@ void main() {
     );
     expect(m.partner.keys, contains('partner:erika:p1'));
   });
+
+  test('schon Übernommenes steht nicht doppelt da (#700)', () {
+    final erika = GeteiltesAlbum.partner({'konto': 'erika', 'name': 'Erika'});
+    final max = GeteiltesAlbum.partner({'konto': 'max', 'name': 'Max'});
+    final fotos = [
+      Partnerfoto.aus(erika, zeile('p1', '2024-02-01T00:00:00.000')),
+      Partnerfoto.aus(erika, zeile('p2', '2024-03-01T00:00:00.000')),
+      Partnerfoto.aus(max, zeile('p1', '2024-04-01T00:00:00.000')),
+    ];
+    expect(ohneUebernommene(fotos, const {}), same(fotos));
+    expect(
+      [
+        for (final f in ohneUebernommene(fotos, {'erika:p1'})) f.kennung,
+      ],
+      ['partner:erika:p2', 'partner:max:p1'],
+    );
+  });
 }

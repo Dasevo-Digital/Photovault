@@ -1307,6 +1307,21 @@ class AppTexteEn extends AppTexte {
   String get angabenTitel => 'Details';
 
   @override
+  String angabenHerkunftPartner(String name) {
+    return 'From the library of $name';
+  }
+
+  @override
+  String angabenHerkunftAlbum(String album, String name) {
+    return 'From the album “$album” by $name';
+  }
+
+  @override
+  String angabenHerkunftAm(String tag) {
+    return 'Saved to your library on $tag';
+  }
+
+  @override
   String get angabenDatumGeschaetzt => 'Date estimated';
 
   @override

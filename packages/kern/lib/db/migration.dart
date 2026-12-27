@@ -1811,6 +1811,17 @@ END''',
         );
       }
     }
+    if (from < 106) {
+      // Aus einer Freigabe übernommen (#700). `NULL` ist, was bis 105 für
+      // alles galt: selbst importiert.
+      await _addColumnIfMissing(
+        m,
+        assets,
+        assets.herkunft,
+        'assets',
+        'herkunft',
+      );
+    }
   }
 
   /// Die Tabellen, deren Spalte `temperature` eine Farbtemperatur trägt.

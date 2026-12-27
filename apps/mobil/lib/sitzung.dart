@@ -12,6 +12,7 @@ import 'package:http/http.dart' as http;
 import 'package:kern/abgleich/abgleich.dart';
 import 'package:kern/abgleich/dateibeschaffung.dart';
 import 'package:kern/abgleich/heimnetz.dart';
+import 'package:kern/services/herkunft.dart' show uebernommeneQuellen;
 import 'package:kern/abgleich/kachelumleitung.dart';
 import 'package:kern/abgleich/sicherung.dart';
 import 'package:kern/abgleich/speicher.dart';
@@ -172,8 +173,13 @@ class Sitzung extends ChangeNotifier {
   /// (#299) – vom Server, nicht aus der Kopie.
   final partnerfotos = ValueNotifier<List<Partnerfoto>>(const []);
   String? _partnerstand;
+  List<Partnerfoto> _allePartnerfotos = const [];
 
   /// Holt [partnerfotos] neu; ohne Netz bleibt, was da ist.
+  ///
+  /// Was dieses Konto schon in seine Bibliothek übernommen hat (#700),
+  /// steht als eigenes Foto in der Zeitleiste und fällt hier heraus –
+  /// auch, wenn sich die Liste des Partners nicht geändert hat.
   Future<void> ladePartnerfotos() async {
     final a = abgleich;
     if (a == null) return;
@@ -181,7 +187,11 @@ class Sitzung extends ChangeNotifier {
       final neu = await holePartnerfotos(a.verbindung, bekannt: _partnerstand);
       if (!identical(abgleich, a)) return;
       _partnerstand = neu.stand;
-      if (neu.fotos case final f?) partnerfotos.value = f;
+      if (neu.fotos case final f?) _allePartnerfotos = f;
+      partnerfotos.value = ohneUebernommene(
+        _allePartnerfotos,
+        await uebernommeneQuellen(a.db),
+      );
     } on Object {
       // Kein Netz oder ein älterer Server.
     }
@@ -1145,6 +1155,7 @@ class Sitzung extends ChangeNotifier {
     // Die neue Sitzung wartet nicht auf die Abfrage der alten (#382).
     _fassungLauf = null;
     partnerfotos.value = const [];
+    _allePartnerfotos = const [];
     _partnerstand = null;
     _speicherUhr?.cancel();
     _speicherUhr = null;

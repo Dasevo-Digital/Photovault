@@ -14,6 +14,7 @@ import 'package:path/path.dart' as p;
 import 'aktivitaet.dart';
 import 'l10n/teilen_texte.dart';
 import 'regeln.dart';
+import 'uebernehmen.dart';
 
 export 'aktivitaet.dart';
 export 'collage.dart';
@@ -247,6 +248,9 @@ class GeteiltesAlbum {
   String get _basis => partner == null
       ? 'api/v1/geteilt/${_k(id)}'
       : 'api/v1/partner/von/${_k(partner!)}';
+
+  /// Wohin „In meine Bibliothek übernehmen“ geht (#700).
+  String get uebernehmenPfad => '$_basis/uebernehmen';
 
   String datei(String aufnahme, String art, [String? stand]) =>
       '$_basis/aufnahmen/${_k(aufnahme)}/$art'
@@ -783,6 +787,17 @@ class _GeteiltesAlbumSeiteState extends State<GeteiltesAlbumSeite> {
             ),
           PopupMenuButton<void>(
             itemBuilder: (_) => [
+              // Das ganze Album in die eigene Bibliothek (#700).
+              if (a != null && a.isNotEmpty)
+                PopupMenuItem<void>(
+                  onTap: () => uebernimmMitMeldung(
+                    context,
+                    widget.zugang.verbindung,
+                    _album,
+                    [for (final x in a) x.id],
+                  ),
+                  child: Text(t.uebernehmenAlle),
+                ),
               PopupMenuItem<void>(
                 onTap: _verlassen,
                 child: Text(t.geteiltVerlassen),
@@ -1066,6 +1081,17 @@ class _GeteilterBetrachterState extends State<GeteilterBetrachter> {
               ),
             ),
           ],
+          // Eine eigene Kopie, die bleibt, wenn die Freigabe endet (#700).
+          IconButton(
+            tooltip: t.uebernehmen,
+            icon: const Icon(Icons.library_add_outlined),
+            onPressed: () => uebernimmMitMeldung(
+              context,
+              widget.zugang.verbindung,
+              widget.album,
+              [a.id],
+            ),
+          ),
           if (a.eigene)
             IconButton(
               tooltip: t.geteiltEntfernen,

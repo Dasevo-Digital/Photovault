@@ -76,7 +76,8 @@ void main() {
           .data
           .values
           .single,
-      105,
+      // Der neueste Stand: Die Migration läuft bis zum Ende durch.
+      db.schemaVersion,
     );
     Future<Set<String>> spalten(String tabelle) async => {
       for (final z

@@ -277,6 +277,17 @@ class $AssetsTable extends Assets with TableInfo<$AssetsTable, AssetData> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _herkunftMeta = const VerificationMeta(
+    'herkunft',
+  );
+  @override
+  late final GeneratedColumn<String> herkunft = GeneratedColumn<String>(
+    'herkunft',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _widthPxMeta = const VerificationMeta(
     'widthPx',
   );
@@ -904,6 +915,7 @@ class $AssetsTable extends Assets with TableInfo<$AssetsTable, AssetData> {
     description,
     urheber,
     rechte,
+    herkunft,
     widthPx,
     heightPx,
     durationSeconds,
@@ -1150,6 +1162,12 @@ class $AssetsTable extends Assets with TableInfo<$AssetsTable, AssetData> {
       context.handle(
         _rechteMeta,
         rechte.isAcceptableOrUnknown(data['rechte']!, _rechteMeta),
+      );
+    }
+    if (data.containsKey('herkunft')) {
+      context.handle(
+        _herkunftMeta,
+        herkunft.isAcceptableOrUnknown(data['herkunft']!, _herkunftMeta),
       );
     }
     if (data.containsKey('width_px')) {
@@ -1640,6 +1658,10 @@ class $AssetsTable extends Assets with TableInfo<$AssetsTable, AssetData> {
         DriftSqlType.string,
         data['${effectivePrefix}rechte'],
       ),
+      herkunft: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}herkunft'],
+      ),
       widthPx: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}width_px'],
@@ -1939,6 +1961,11 @@ class AssetData extends DataClass implements Insertable<AssetData> {
   /// „keine Angabe“; so stand es bis Schema 104 für alles.
   final String? urheber;
   final String? rechte;
+
+  /// Woher eine Aufnahme stammt, die aus der Partnerfreigabe oder einem
+  /// geteilten Album übernommen wurde (#700) – als JSON, siehe `Herkunft`.
+  /// `null`: nicht übernommen.
+  final String? herkunft;
   final int? widthPx;
   final int? heightPx;
   final double? durationSeconds;
@@ -2221,6 +2248,7 @@ class AssetData extends DataClass implements Insertable<AssetData> {
     this.description,
     this.urheber,
     this.rechte,
+    this.herkunft,
     this.widthPx,
     this.heightPx,
     this.durationSeconds,
@@ -2319,6 +2347,9 @@ class AssetData extends DataClass implements Insertable<AssetData> {
     }
     if (!nullToAbsent || rechte != null) {
       map['rechte'] = Variable<String>(rechte);
+    }
+    if (!nullToAbsent || herkunft != null) {
+      map['herkunft'] = Variable<String>(herkunft);
     }
     if (!nullToAbsent || widthPx != null) {
       map['width_px'] = Variable<int>(widthPx);
@@ -2488,6 +2519,9 @@ class AssetData extends DataClass implements Insertable<AssetData> {
       rechte: rechte == null && nullToAbsent
           ? const Value.absent()
           : Value(rechte),
+      herkunft: herkunft == null && nullToAbsent
+          ? const Value.absent()
+          : Value(herkunft),
       widthPx: widthPx == null && nullToAbsent
           ? const Value.absent()
           : Value(widthPx),
@@ -2646,6 +2680,7 @@ class AssetData extends DataClass implements Insertable<AssetData> {
       description: serializer.fromJson<String?>(json['description']),
       urheber: serializer.fromJson<String?>(json['urheber']),
       rechte: serializer.fromJson<String?>(json['rechte']),
+      herkunft: serializer.fromJson<String?>(json['herkunft']),
       widthPx: serializer.fromJson<int?>(json['widthPx']),
       heightPx: serializer.fromJson<int?>(json['heightPx']),
       durationSeconds: serializer.fromJson<double?>(json['durationSeconds']),
@@ -2735,6 +2770,7 @@ class AssetData extends DataClass implements Insertable<AssetData> {
       'description': serializer.toJson<String?>(description),
       'urheber': serializer.toJson<String?>(urheber),
       'rechte': serializer.toJson<String?>(rechte),
+      'herkunft': serializer.toJson<String?>(herkunft),
       'widthPx': serializer.toJson<int?>(widthPx),
       'heightPx': serializer.toJson<int?>(heightPx),
       'durationSeconds': serializer.toJson<double?>(durationSeconds),
@@ -2812,6 +2848,7 @@ class AssetData extends DataClass implements Insertable<AssetData> {
     Value<String?> description = const Value.absent(),
     Value<String?> urheber = const Value.absent(),
     Value<String?> rechte = const Value.absent(),
+    Value<String?> herkunft = const Value.absent(),
     Value<int?> widthPx = const Value.absent(),
     Value<int?> heightPx = const Value.absent(),
     Value<double?> durationSeconds = const Value.absent(),
@@ -2898,6 +2935,7 @@ class AssetData extends DataClass implements Insertable<AssetData> {
     description: description.present ? description.value : this.description,
     urheber: urheber.present ? urheber.value : this.urheber,
     rechte: rechte.present ? rechte.value : this.rechte,
+    herkunft: herkunft.present ? herkunft.value : this.herkunft,
     widthPx: widthPx.present ? widthPx.value : this.widthPx,
     heightPx: heightPx.present ? heightPx.value : this.heightPx,
     durationSeconds: durationSeconds.present
@@ -3028,6 +3066,7 @@ class AssetData extends DataClass implements Insertable<AssetData> {
           : this.description,
       urheber: data.urheber.present ? data.urheber.value : this.urheber,
       rechte: data.rechte.present ? data.rechte.value : this.rechte,
+      herkunft: data.herkunft.present ? data.herkunft.value : this.herkunft,
       widthPx: data.widthPx.present ? data.widthPx.value : this.widthPx,
       heightPx: data.heightPx.present ? data.heightPx.value : this.heightPx,
       durationSeconds: data.durationSeconds.present
@@ -3173,6 +3212,7 @@ class AssetData extends DataClass implements Insertable<AssetData> {
           ..write('description: $description, ')
           ..write('urheber: $urheber, ')
           ..write('rechte: $rechte, ')
+          ..write('herkunft: $herkunft, ')
           ..write('widthPx: $widthPx, ')
           ..write('heightPx: $heightPx, ')
           ..write('durationSeconds: $durationSeconds, ')
@@ -3252,6 +3292,7 @@ class AssetData extends DataClass implements Insertable<AssetData> {
     description,
     urheber,
     rechte,
+    herkunft,
     widthPx,
     heightPx,
     durationSeconds,
@@ -3330,6 +3371,7 @@ class AssetData extends DataClass implements Insertable<AssetData> {
           other.description == this.description &&
           other.urheber == this.urheber &&
           other.rechte == this.rechte &&
+          other.herkunft == this.herkunft &&
           other.widthPx == this.widthPx &&
           other.heightPx == this.heightPx &&
           other.durationSeconds == this.durationSeconds &&
@@ -3406,6 +3448,7 @@ class AssetsCompanion extends UpdateCompanion<AssetData> {
   final Value<String?> description;
   final Value<String?> urheber;
   final Value<String?> rechte;
+  final Value<String?> herkunft;
   final Value<int?> widthPx;
   final Value<int?> heightPx;
   final Value<double?> durationSeconds;
@@ -3481,6 +3524,7 @@ class AssetsCompanion extends UpdateCompanion<AssetData> {
     this.description = const Value.absent(),
     this.urheber = const Value.absent(),
     this.rechte = const Value.absent(),
+    this.herkunft = const Value.absent(),
     this.widthPx = const Value.absent(),
     this.heightPx = const Value.absent(),
     this.durationSeconds = const Value.absent(),
@@ -3557,6 +3601,7 @@ class AssetsCompanion extends UpdateCompanion<AssetData> {
     this.description = const Value.absent(),
     this.urheber = const Value.absent(),
     this.rechte = const Value.absent(),
+    this.herkunft = const Value.absent(),
     this.widthPx = const Value.absent(),
     this.heightPx = const Value.absent(),
     this.durationSeconds = const Value.absent(),
@@ -3639,6 +3684,7 @@ class AssetsCompanion extends UpdateCompanion<AssetData> {
     Expression<String>? description,
     Expression<String>? urheber,
     Expression<String>? rechte,
+    Expression<String>? herkunft,
     Expression<int>? widthPx,
     Expression<int>? heightPx,
     Expression<double>? durationSeconds,
@@ -3720,6 +3766,7 @@ class AssetsCompanion extends UpdateCompanion<AssetData> {
       if (description != null) 'description': description,
       if (urheber != null) 'urheber': urheber,
       if (rechte != null) 'rechte': rechte,
+      if (herkunft != null) 'herkunft': herkunft,
       if (widthPx != null) 'width_px': widthPx,
       if (heightPx != null) 'height_px': heightPx,
       if (durationSeconds != null) 'duration_seconds': durationSeconds,
@@ -3800,6 +3847,7 @@ class AssetsCompanion extends UpdateCompanion<AssetData> {
     Value<String?>? description,
     Value<String?>? urheber,
     Value<String?>? rechte,
+    Value<String?>? herkunft,
     Value<int?>? widthPx,
     Value<int?>? heightPx,
     Value<double?>? durationSeconds,
@@ -3878,6 +3926,7 @@ class AssetsCompanion extends UpdateCompanion<AssetData> {
       description: description ?? this.description,
       urheber: urheber ?? this.urheber,
       rechte: rechte ?? this.rechte,
+      herkunft: herkunft ?? this.herkunft,
       widthPx: widthPx ?? this.widthPx,
       heightPx: heightPx ?? this.heightPx,
       durationSeconds: durationSeconds ?? this.durationSeconds,
@@ -4013,6 +4062,9 @@ class AssetsCompanion extends UpdateCompanion<AssetData> {
     }
     if (rechte.present) {
       map['rechte'] = Variable<String>(rechte.value);
+    }
+    if (herkunft.present) {
+      map['herkunft'] = Variable<String>(herkunft.value);
     }
     if (widthPx.present) {
       map['width_px'] = Variable<int>(widthPx.value);
@@ -4198,6 +4250,7 @@ class AssetsCompanion extends UpdateCompanion<AssetData> {
           ..write('description: $description, ')
           ..write('urheber: $urheber, ')
           ..write('rechte: $rechte, ')
+          ..write('herkunft: $herkunft, ')
           ..write('widthPx: $widthPx, ')
           ..write('heightPx: $heightPx, ')
           ..write('durationSeconds: $durationSeconds, ')
@@ -31474,6 +31527,7 @@ typedef $$AssetsTableCreateCompanionBuilder =
       Value<String?> description,
       Value<String?> urheber,
       Value<String?> rechte,
+      Value<String?> herkunft,
       Value<int?> widthPx,
       Value<int?> heightPx,
       Value<double?> durationSeconds,
@@ -31551,6 +31605,7 @@ typedef $$AssetsTableUpdateCompanionBuilder =
       Value<String?> description,
       Value<String?> urheber,
       Value<String?> rechte,
+      Value<String?> herkunft,
       Value<int?> widthPx,
       Value<int?> heightPx,
       Value<double?> durationSeconds,
@@ -31755,6 +31810,11 @@ class $$AssetsTableFilterComposer
 
   ColumnFilters<String> get rechte => $composableBuilder(
     column: $table.rechte,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get herkunft => $composableBuilder(
+    column: $table.herkunft,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -32160,6 +32220,11 @@ class $$AssetsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get herkunft => $composableBuilder(
+    column: $table.herkunft,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get widthPx => $composableBuilder(
     column: $table.widthPx,
     builder: (column) => ColumnOrderings(column),
@@ -32519,6 +32584,9 @@ class $$AssetsTableAnnotationComposer
   GeneratedColumn<String> get rechte =>
       $composableBuilder(column: $table.rechte, builder: (column) => column);
 
+  GeneratedColumn<String> get herkunft =>
+      $composableBuilder(column: $table.herkunft, builder: (column) => column);
+
   GeneratedColumn<int> get widthPx =>
       $composableBuilder(column: $table.widthPx, builder: (column) => column);
 
@@ -32814,6 +32882,7 @@ class $$AssetsTableTableManager
                 Value<String?> description = const Value.absent(),
                 Value<String?> urheber = const Value.absent(),
                 Value<String?> rechte = const Value.absent(),
+                Value<String?> herkunft = const Value.absent(),
                 Value<int?> widthPx = const Value.absent(),
                 Value<int?> heightPx = const Value.absent(),
                 Value<double?> durationSeconds = const Value.absent(),
@@ -32889,6 +32958,7 @@ class $$AssetsTableTableManager
                 description: description,
                 urheber: urheber,
                 rechte: rechte,
+                herkunft: herkunft,
                 widthPx: widthPx,
                 heightPx: heightPx,
                 durationSeconds: durationSeconds,
@@ -32966,6 +33036,7 @@ class $$AssetsTableTableManager
                 Value<String?> description = const Value.absent(),
                 Value<String?> urheber = const Value.absent(),
                 Value<String?> rechte = const Value.absent(),
+                Value<String?> herkunft = const Value.absent(),
                 Value<int?> widthPx = const Value.absent(),
                 Value<int?> heightPx = const Value.absent(),
                 Value<double?> durationSeconds = const Value.absent(),
@@ -33041,6 +33112,7 @@ class $$AssetsTableTableManager
                 description: description,
                 urheber: urheber,
                 rechte: rechte,
+                herkunft: herkunft,
                 widthPx: widthPx,
                 heightPx: heightPx,
                 durationSeconds: durationSeconds,

@@ -16,6 +16,7 @@ import 'package:kern/services/asset_format.dart'
     show assetFormatLabel, bildendung;
 import 'package:kern/services/asset_display_path.dart';
 import 'package:kern/services/aufnahmeangaben.dart';
+import 'package:kern/services/herkunft.dart';
 import 'package:kern/services/bibliothekseinstellungen.dart';
 import 'package:kern/services/cube_lut.dart';
 import 'package:kern/services/datumsvorschlag.dart';
@@ -472,6 +473,17 @@ Handler baueApi({
     ..get(
       '/api/v1/partner/von/<konto>/aufnahmen/<aufnahme>/<art>',
       teilung.partnerDatei,
+    )
+    // In die eigene Bibliothek übernehmen (#700).
+    ..post(
+      '/api/v1/partner/von/<konto>/uebernehmen',
+      wennPlatz(
+        (Request r) => teilung.partnerUebernehmen(r, r.params['konto']!),
+      ),
+    )
+    ..post(
+      '/api/v1/geteilt/<id>/uebernehmen',
+      wennPlatz((Request r) => teilung.geteiltUebernehmen(r, r.params['id']!)),
     )
     ..post(
       '/api/v1/alben/<id>/kontobeitraege/gesehen',
@@ -1811,6 +1823,14 @@ class _Api {
       // Urheber und Rechte (#542), aus der Datei oder der Vorlage.
       'urheber': a.urheber,
       'rechte': a.rechte,
+      // Woher eine übernommene Aufnahme stammt (#700).
+      if (Herkunft.aus(a.herkunft) case final h?)
+        'herkunft': {
+          'art': h.art,
+          'name': h.name,
+          'album': ?h.albumName,
+          'am': h.am.toUtc().toIso8601String(),
+        },
       if (a.latitude != null && a.longitude != null)
         'ort': {
           'breite': a.latitude,

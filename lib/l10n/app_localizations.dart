@@ -7317,6 +7317,24 @@ abstract class AppTexte {
   /// **'Info'**
   String get infoTitel;
 
+  /// No description provided for @infoHerkunftPartner.
+  ///
+  /// In de, this message translates to:
+  /// **'Aus der Bibliothek von {name}'**
+  String infoHerkunftPartner(String name);
+
+  /// No description provided for @infoHerkunftAlbum.
+  ///
+  /// In de, this message translates to:
+  /// **'Aus dem Album „{album}“ von {name}'**
+  String infoHerkunftAlbum(String album, String name);
+
+  /// No description provided for @infoHerkunftAm.
+  ///
+  /// In de, this message translates to:
+  /// **'Übernommen am {tag}'**
+  String infoHerkunftAm(String tag);
+
   /// No description provided for @infoGesperrtNurLesen.
   ///
   /// In de, this message translates to:

@@ -10,6 +10,7 @@ import 'package:kern/db/database.dart';
 import 'package:kern/db/rasterzeile.dart';
 import 'package:kern/protokoll.dart';
 import 'package:kern/services/eigene_orte.dart';
+import 'package:kern/services/herkunft.dart';
 import 'package:kern/services/import_service.dart' show ImportOutcome;
 import 'package:path/path.dart' as p;
 import 'package:shelf/shelf.dart';
@@ -1048,6 +1049,261 @@ class Teilungsapi {
     return Response(204);
   }
 
+  /// Höchstens so viele Aufnahmen übernimmt eine Anfrage (#700); die Apps
+  /// schicken grössere Mengen in Teilen.
+  static const uebernehmenHoechstens = 50;
+
+  /// Fotos aus der Bibliothek von [konto] in die eigene übernehmen (#700):
+  /// `{aufnahmen: [kennung, …]}` → siehe [_uebernimm]. Nur, was die
+  /// Freigabe zeigt; ohne Ortsfreigabe und aus einer Privatzone ohne Ort.
+  Future<Response> partnerUebernehmen(Request r, String konto) async {
+    final ich = kontoVon(r);
+    final f = _dienst.partnerfreigabe(konto, ich.id);
+    if (f == null) return _json({'fehler': 'unbekannt'}, status: 404);
+    final ids = await _uebernahmeliste(r);
+    if (ids == null) {
+      return _json({'fehler': 'aufnahmen fehlen'}, status: 400);
+    }
+    final bereich = await bibliotheken.fuer(konto);
+    final db = bereich.bibliothek.db;
+    final zonen = await privatzonenFuer(f, db);
+    final name = konten.konto(konto)?.name ?? konto;
+    return _uebernimm(r, bereich, ids, (a) async {
+      if (!await _partnerZeigt(f, db, [a.id])) return null;
+      return (
+        ohneOrt: !f.mitOrt || await db.inPrivatzone(a, zonen: zonen),
+        herkunft: Herkunft(
+          art: Herkunft.partner,
+          konto: konto,
+          name: name,
+          aufnahme: a.id,
+          am: DateTime.now(),
+        ),
+      );
+    });
+  }
+
+  /// Fotos aus einem geteilten Album in die eigene Bibliothek übernehmen
+  /// (#700) – wie [partnerUebernehmen], nur was gerade im Album liegt.
+  Future<Response> geteiltUebernehmen(Request r, String id) async {
+    final g = await _geteilt(r, id);
+    if (g == null) return _json({'fehler': 'unbekannt'}, status: 404);
+    final ids = await _uebernahmeliste(r);
+    if (ids == null) {
+      return _json({'fehler': 'aufnahmen fehlen'}, status: 400);
+    }
+    final db = g.bereich.bibliothek.db;
+    final drin = {
+      for (final z in await (db.select(
+        db.albumAssets,
+      )..where((t) => t.albumId.equals(g.album.id))).get())
+        z.assetId,
+    };
+    final besitzer = g.teilung.besitzer;
+    final name = konten.konto(besitzer)?.name ?? besitzer;
+    return _uebernimm(r, g.bereich, ids, (a) async {
+      if (!drin.contains(a.id)) return null;
+      return (
+        ohneOrt: !g.teilung.mitOrt || await db.inPrivatzone(a),
+        herkunft: Herkunft(
+          art: Herkunft.geteiltesAlbum,
+          konto: besitzer,
+          name: name,
+          aufnahme: a.id,
+          album: id,
+          albumName: g.album.name,
+          am: DateTime.now(),
+        ),
+      );
+    });
+  }
+
+  /// Die Kennungen aus `{aufnahmen: [...]}`; `null`, wenn keine Liste
+  /// von höchstens [uebernehmenHoechstens] Kennungen.
+  Future<List<String>?> _uebernahmeliste(Request r) async {
+    final Object? k;
+    try {
+      k = jsonDecode(await r.readAsString());
+    } on FormatException {
+      return null;
+    }
+    final liste = k is Map ? k['aufnahmen'] : null;
+    if (liste is! List ||
+        liste.isEmpty ||
+        liste.length > uebernehmenHoechstens) {
+      return null;
+    }
+    final ids = <String>[];
+    for (final w in liste) {
+      if (w is! String || w.isEmpty || w.length > 200) return null;
+      ids.add(w);
+    }
+    return ids.toSet().toList();
+  }
+
+  /// Übernimmt [ids] aus der Bibliothek in [quelle] in die des Kontos der
+  /// Anfrage (#700): das Original – ohne Ort, wo [pruefe] es sagt –, dazu
+  /// Aufnahmezeit, Beschreibung, Urheber und Rechte und, wenn erlaubt, den
+  /// Ort ([uebernimmAngaben]). Eingelesen wird es wie jede Datei; was dort
+  /// mit derselben Prüfsumme schon liegt oder schon aus derselben Quelle
+  /// übernommen wurde, kommt nicht noch einmal. Die Kopie gehört danach
+  /// dem Konto der Anfrage und zählt zu seinem Speicher: Sie bleibt, wenn
+  /// die Freigabe endet oder der andere sein Original löscht.
+  ///
+  /// → 200 `{ergebnisse: [{quelle, aufnahme?, ausgang}]}`, `ausgang` je
+  /// Aufnahme: `imported`, `duplicateSkipped` (dieselbe Datei lag schon
+  /// da), `schonDa` (schon übernommen), `verborgen` (liegt gesperrt oder
+  /// im Papierkorb), `wartet` (die Fassung ohne Ort eines Videos entsteht
+  /// noch – später noch einmal), `fehlt` (die Freigabe zeigt sie nicht),
+  /// `voll` (der Speicher reicht nicht; danach kommt nichts mehr) oder
+  /// `fehler`. [pruefe] gibt für eine Aufnahme, die die Freigabe nicht
+  /// zeigt, `null`.
+  Future<Response> _uebernimm(
+    Request r,
+    Kontobereich quelle,
+    List<String> ids,
+    Future<_Uebernahme?> Function(AssetData a) pruefe,
+  ) async {
+    if (speicher?.voll ?? false) {
+      return _json({'fehler': 'Der Speicher ist voll.'}, status: 507);
+    }
+    final ziel = await bibliotheken.fuer(kontoVon(r).id);
+    final ergebnisse = <Map<String, Object?>>[];
+    var neu = 0;
+    for (final id in ids) {
+      final e = await _uebernimmEine(ziel.bibliothek, quelle, id, pruefe);
+      ergebnisse.add({'quelle': id, ...e});
+      if (e['ausgang'] == 'imported') neu++;
+      if (e['ausgang'] == 'voll') break;
+    }
+    if (neu > 0) ziel.auswertung.anstossen();
+    return _json({'ergebnisse': ergebnisse});
+  }
+
+  Future<Map<String, Object?>> _uebernimmEine(
+    Bibliothek b,
+    Kontobereich quelle,
+    String id,
+    Future<_Uebernahme?> Function(AssetData a) pruefe,
+  ) async {
+    final a = await quelle.bibliothek.db.assetById(id);
+    if (a == null || a.isLocked || a.isTrashed) return {'ausgang': 'fehlt'};
+    final w = await pruefe(a);
+    if (w == null) return {'ausgang': 'fehlt'};
+    if (await uebernommeneAufnahme(
+          b.db,
+          konto: w.herkunft.konto,
+          aufnahme: a.id,
+        )
+        case final schon?) {
+      return await b.verborgen(schon)
+          ? {'ausgang': 'verborgen'}
+          : {'aufnahme': schon, 'ausgang': 'schonDa'};
+    }
+    // Dieselbe Auslieferung wie für den Empfänger im Browser: ohne Ort
+    // die Fassung ohne Ortsangaben, sonst das Original.
+    final antwort = await datei(
+      Request('GET', Uri.parse('http://intern/uebernehmen')),
+      quelle,
+      a,
+      'original',
+      ohneOrt: w.ohneOrt,
+    );
+    if (antwort.statusCode != 200) {
+      await antwort.read().drain<void>();
+      return {'ausgang': antwort.statusCode == 202 ? 'wartet' : 'fehler'};
+    }
+    final laenge = antwort.contentLength;
+    final platz = speicher?.sageZu(laenge ?? a.fileSizeBytes);
+    if (speicher != null && platz == null) {
+      await antwort.read().drain<void>();
+      return {'ausgang': 'voll'};
+    }
+    var importiert = false;
+    Directory? ordner;
+    try {
+      // Ein Rest nach einem Absturz geht wie bei den Beiträgen beim
+      // nächsten Öffnen der Bibliothek.
+      ordner = await (await Directory(
+        p.join(b.ordner.path, 'kontobeitraege'),
+      ).create(recursive: true)).createTemp('uebernahme_');
+      final datei = File(
+        p.join(ordner.path, _uebernahmename(a, antwort, w.ohneOrt)),
+      );
+      if (laenge == null) {
+        await antwort.read().pipe(datei.openWrite());
+      } else {
+        try {
+          final geschrieben = await schreibeUpload(
+            antwort.read(),
+            datei,
+            laenge: laenge,
+            platz: platz,
+            leerlauf: leerlauf,
+          );
+          if (geschrieben != laenge) return {'ausgang': 'fehler'};
+        } on SpeicherVoll {
+          return {'ausgang': 'voll'};
+        } on TimeoutException {
+          return {'ausgang': 'fehler'};
+        }
+      }
+      final ergebnis = await b.importe.importFile(datei.path);
+      final aufnahme = ergebnis.assetId;
+      if (ergebnis.outcome == ImportOutcome.imported && aufnahme != null) {
+        importiert = true;
+        await uebernimmAngaben(
+          b.db,
+          aufnahme,
+          a,
+          mitOrt: !w.ohneOrt,
+          herkunft: w.herkunft,
+        );
+        try {
+          await b.nachbearbeitung.neueAufnahme(aufnahme);
+        } catch (f) {
+          protokoll('Nachbearbeitung einer Übernahme gescheitert: $f');
+        }
+        return {'aufnahme': aufnahme, 'ausgang': 'imported'};
+      }
+      if (ergebnis.outcome == ImportOutcome.duplicateSkipped) {
+        final da = await b.kennungFuer(
+          (await sha256.bind(datei.openRead()).first).toString(),
+        );
+        if (da == null) return {'ausgang': 'fehler'};
+        return await b.verborgen(da)
+            ? {'ausgang': 'verborgen'}
+            : {'aufnahme': da, 'ausgang': 'duplicateSkipped'};
+      }
+      protokoll('Übernahme von $id gescheitert: ${ergebnis.error}');
+      return {'ausgang': 'fehler'};
+    } finally {
+      await ordner?.delete(recursive: true);
+      platz?.gib(geschrieben: importiert);
+    }
+  }
+
+  /// Der Name, unter dem die übernommene Datei eingelesen wird: der des
+  /// Originals – ohne Ort mit der Endung der Fassung, die kam (ein HEIC
+  /// kommt dann als JPEG, ein Video als MP4).
+  static String _uebernahmename(AssetData a, Response antwort, bool ohneOrt) {
+    final name = Gastbeitraege.bereinigt(a.originalFileName);
+    if (!ohneOrt) return name;
+    final typ = antwort.headers['content-type'] ?? '';
+    final endung = typ.startsWith('image/jpeg')
+        ? '.jpg'
+        : typ.startsWith('video/mp4')
+        ? '.mp4'
+        : null;
+    final bisher = p.extension(name).toLowerCase();
+    if (endung == null ||
+        bisher == endung ||
+        (endung == '.jpg' && bisher == '.jpeg')) {
+      return name;
+    }
+    return '${p.basenameWithoutExtension(name)}$endung';
+  }
+
   /// Will die Bibliothek von [konto] nicht mehr sehen.
   Response partnerVerlassen(Request r, String konto) {
     _dienst.partnerEntfernen(konto, kontoVon(r).id);
@@ -1117,21 +1373,8 @@ class Teilungsapi {
     final db = bereich.bibliothek.db;
     final a = await db.assetById(aufnahme);
     if (a == null || a.isLocked || a.isTrashed) return Response.notFound(null);
-    if (f.eingeschraenkt) {
-      final b = freigabeBedingung(ab: f.ab, personen: f.personen);
-      final kandidaten = [a.id, ?a.linkedAssetId];
-      final drin = await db
-          .customSelect(
-            'SELECT 1 FROM assets WHERE id IN '
-            '(${List.filled(kandidaten.length, '?').join(', ')}) '
-            'AND $rasterSichtbar${b.sql} LIMIT 1',
-            variables: [
-              for (final k in kandidaten) Variable<String>(k),
-              ...b.werte,
-            ],
-          )
-          .getSingleOrNull();
-      if (drin == null) return Response.notFound(null);
+    if (!await _partnerZeigt(f, db, [a.id, ?a.linkedAssetId])) {
+      return Response.notFound(null);
     }
     return datei(
       r,
@@ -1144,6 +1387,33 @@ class Teilungsapi {
     );
   }
 }
+
+/// Ob die Partnerfreigabe [f] eine der [kandidaten] zeigt – bei einer
+/// eingeschränkten nur, was ihre Bedingung trifft.
+Future<bool> _partnerZeigt(
+  Partnerfreigabe f,
+  AppDatabase db,
+  List<String> kandidaten,
+) async {
+  if (!f.eingeschraenkt) return true;
+  final b = freigabeBedingung(ab: f.ab, personen: f.personen);
+  final drin = await db
+      .customSelect(
+        'SELECT 1 FROM assets WHERE id IN '
+        '(${List.filled(kandidaten.length, '?').join(', ')}) '
+        'AND $rasterSichtbar${b.sql} LIMIT 1',
+        variables: [
+          for (final k in kandidaten) Variable<String>(k),
+          ...b.werte,
+        ],
+      )
+      .getSingleOrNull();
+  return drin != null;
+}
+
+/// Was das Übernehmen (#700) über eine Aufnahme der Quelle wissen muss:
+/// ob sie ohne Ort kommt, und woher sie stammt.
+typedef _Uebernahme = ({bool ohneOrt, Herkunft herkunft});
 
 /// Eine Tageszahl als `JJJJ-MM-TT`, wie sie Browser und Apps schicken.
 String? _tag(DateTime? t) => t == null

@@ -4497,6 +4497,21 @@ class AppTexteDe extends AppTexte {
   String get infoTitel => 'Info';
 
   @override
+  String infoHerkunftPartner(String name) {
+    return 'Aus der Bibliothek von $name';
+  }
+
+  @override
+  String infoHerkunftAlbum(String album, String name) {
+    return 'Aus dem Album „$album“ von $name';
+  }
+
+  @override
+  String infoHerkunftAm(String tag) {
+    return 'Übernommen am $tag';
+  }
+
+  @override
   String get infoGesperrtNurLesen =>
       'Im gesperrten Ordner lassen sich die Angaben nur ansehen. Zum Bearbeiten das Foto zuerst aus dem gesperrten Ordner nehmen.';
 
