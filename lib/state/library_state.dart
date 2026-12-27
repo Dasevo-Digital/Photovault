@@ -93,6 +93,7 @@ import 'package:kern/abgleich/spuren_nachreichen.dart';
 import 'package:kern/abgleich/abgleich.dart';
 import 'package:kern/abgleich/kachelumleitung.dart' show serverLiefertKacheln;
 import 'package:kern/abgleich/dateibeschaffung.dart';
+import 'package:kern/abgleich/heimnetz.dart';
 import 'package:kern/abgleich/rechenhilfe.dart';
 import 'package:kern/abgleich/sicherung.dart';
 import 'package:kern/abgleich/speicher.dart';
@@ -983,6 +984,7 @@ class LibraryState extends ChangeNotifier {
     _referenzAbgleich = null;
     _modellFreigabeTimer?.cancel();
     _speicherUhr?.cancel();
+    _heimnetzUhr?.cancel();
     Future<void> mitFrist(String was, Future<void> Function() schritt) async {
       try {
         await schritt().timeout(const Duration(seconds: 3));
@@ -1312,9 +1314,50 @@ class LibraryState extends ChangeNotifier {
   /// Hintergrund füllt sich der Vorrat an Miniaturen.
   var _spurenGeprueft = false;
 
+  /// Der Weg zum Server im Heimnetz (#699): Antwortet er dort, geht alles
+  /// direkt zu ihm statt über die Adresse von aussen.
+  Heimnetz? heimnetz;
+  StreamSubscription<bool>? _heimnetzAbo;
+  Timer? _heimnetzUhr;
+  var _heimnetzGelernt = false;
+
+  /// Ob die Anfragen gerade über das Heimnetz gehen; `null`, solange der
+  /// Server keine Heimadresse meldet.
+  bool? get imHeimnetz {
+    final h = heimnetz;
+    return h == null || h.heim == null ? null : h.imHeimnetz;
+  }
+
+  /// Fragt den Server nach seiner Heimadresse und merkt sie sich in
+  /// `verbindung.json`.
+  Future<void> _lerneHeimnetz(Serververbindung s) async {
+    final h = heimnetz;
+    try {
+      if (h == null || !await h.lerne(s)) return;
+      final v = verbindung;
+      if (v == null || !identical(heimnetz, h)) return;
+      verbindung = await v
+          .mitHeimadresse(h.heim)
+          .schreibe(await LibraryLocation.currentRoot());
+      notifyListeners();
+    } on Object catch (e) {
+      _heimnetzGelernt = false;
+      debugPrint('Heimadresse nicht gelernt: $e');
+    }
+  }
+
   Future<void> _verbinde() async {
     final v = verbindung!;
-    final s = Serververbindung(v.server, v.token);
+    final heim = heimnetz = Heimnetz(v.heimadresse);
+    _heimnetzAbo = heim.wechsel.listen((_) => notifyListeners());
+    if (v.heimadresse != null) unawaited(heim.pruefe());
+    // Ein Rechner erfährt keinen Netzwechsel; er sieht alle fünf Minuten
+    // nach und sonst, wenn eine der beiden Adressen nicht antwortet.
+    _heimnetzUhr = Timer.periodic(
+      const Duration(minutes: 5),
+      (_) => unawaited(heim.pruefe()),
+    );
+    final s = Serververbindung(v.server, v.token, heimnetz: heim);
     try {
       s.clientFassung = (await PackageInfo.fromPlatform()).version;
     } on Object {
@@ -1347,6 +1390,10 @@ class LibraryState extends ChangeNotifier {
       if (z.erreichbar && !_karteGeprueft) {
         _karteGeprueft = true;
         unawaited(_pruefeKarte(s));
+      }
+      if (z.erreichbar && !_heimnetzGelernt) {
+        _heimnetzGelernt = true;
+        unawaited(_lerneHeimnetz(s));
       }
       if (z.erreichbar && !z.schemaAnders) {
         // Spuren, die bis 3.37 nur hier angelegt wurden, dem Server
@@ -5544,6 +5591,9 @@ class LibraryState extends ChangeNotifier {
     // widget tree was disposed" auf (drei Tests).
     _vorratsDb?.einbettungsvorratLeeren();
     _speicherUhr?.cancel();
+    _heimnetzUhr?.cancel();
+    unawaited(_heimnetzAbo?.cancel());
+    heimnetz?.schliesse();
     unawaited(_abgleichsAbo?.cancel());
     for (final abo in _vorratAbos) {
       unawaited(abo.cancel());

@@ -290,6 +290,12 @@ class AppTexteEn extends AppTexte {
   String get kontoAbgeglichen => 'In sync';
 
   @override
+  String get kontoImHeimnetz => 'Connected via the home network';
+
+  @override
+  String get kontoVonAussen => 'Connected from outside';
+
+  @override
   String serverSicherungStand(String wann) {
     return 'Server backup: last $wann';
   }

@@ -158,7 +158,7 @@ final class Uebertragung: ObservableObject {
   /// Was „Erneut versuchen“ noch einmal probiert.
   var offen: [Anhang] { fehlschlaege.filter(\.nochmal).map(\.anhang) }
 
-  private let sitzung: URLSession
+  private var sitzung: URLSession
   private let merkliste: UserDefaults
   private let stueck: Int
   private let zeitfaktor: Double
@@ -189,10 +189,13 @@ final class Uebertragung: ObservableObject {
 
   func starte(_ anhaenge: [NSItemProvider], verbindung: GemeinsameVerbindung? = GemeinsameVerbindung.lies()) async {
     defer { laeuft = false }
-    guard let v = verbindung else {
+    guard let gelesen = verbindung else {
       hinweis = Texte.anmelden
       return
     }
+    // Im Heimnetz direkt zum Server (#699).
+    let (v, weg) = await gelesen.gewaehlt(aussen: sitzung)
+    sitzung = weg
     self.verbindung = v
     let passend = anhaenge.compactMap { a -> Anhang? in
       // Das Original zuerst: HEIC vor JPEG, das Video vor einem Standbild.

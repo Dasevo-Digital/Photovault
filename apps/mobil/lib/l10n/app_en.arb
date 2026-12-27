@@ -74,6 +74,8 @@
   "kontoKontoGeraet": "Account {konto} · device {geraet}",
   "kontoVerbindet": "Connecting …",
   "kontoAbgeglichen": "In sync",
+  "kontoImHeimnetz": "Connected via the home network",
+  "kontoVonAussen": "Connected from outside",
   "serverSicherungStand": "Server backup: last {wann}",
   "@serverSicherungStand": {
     "placeholders": {

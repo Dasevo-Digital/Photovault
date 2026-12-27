@@ -12,6 +12,9 @@ services:
     restart: unless-stopped
     ports:
       - "127.0.0.1:8790:8790"
+      # Mit PV_HEIMADRESSE: der Weg übers Heimnetz (TLS, nur aus dem
+      # eigenen Netz).
+      #- "8791:8791"
     env_file: photo-vault.env
     volumes:
       - photo-vault-daten:/daten

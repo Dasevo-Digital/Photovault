@@ -244,7 +244,7 @@ struct Erinnerungsanbieter: AppIntentTimelineProvider {
   }
 
   private func lade(_ quelle: Fotoquelle, groesse: CGSize) async -> Erinnerungseintrag {
-    guard let v = GemeinsameVerbindung.lies() else {
+    guard let gelesen = GemeinsameVerbindung.lies() else {
       Ablage.leere()
       return Erinnerungseintrag(date: .now, bild: nil, titel: "Photo Vault", unterzeile: Texte.anmelden)
     }
@@ -252,9 +252,11 @@ struct Erinnerungsanbieter: AppIntentTimelineProvider {
       Ablage.leere()
       return .mitSperre
     }
+    // Im Heimnetz direkt zum Server (#699).
+    let (v, sitzung) = await gelesen.gewaehlt()
     let wahl: Wahl
     do {
-      wahl = try await waehle(v, quelle)
+      wahl = try await waehle(v, sitzung, quelle)
     } catch Ladefehler.leer(let text) {
       return Erinnerungseintrag(date: .now, bild: nil, titel: text, unterzeile: nil)
     } catch {
@@ -264,7 +266,7 @@ struct Erinnerungsanbieter: AppIntentTimelineProvider {
     let pfad =
       wahl.geteilt.map { "api/v1/geteilt/\(Self.kodiert($0))/aufnahmen/\(Self.kodiert(wahl.foto.id))" }
       ?? "api/v1/aufnahmen/\(Self.kodiert(wahl.foto.id))"
-    guard let bild = await ladeBild(v, pfad, groesse: groesse) else {
+    guard let bild = await ladeBild(v, sitzung, pfad, groesse: groesse) else {
       return Ablage.letztes(quelle.id)
         ?? Erinnerungseintrag(date: .now, bild: nil, titel: "Photo Vault", unterzeile: Texte.keinServer)
     }
@@ -283,7 +285,9 @@ struct Erinnerungsanbieter: AppIntentTimelineProvider {
 
   /// Ein Foto der Quelle: alle drei Stunden ein anderes, aber nicht bei
   /// jedem Neuzeichnen.
-  private func waehle(_ v: GemeinsameVerbindung, _ quelle: Fotoquelle) async throws -> Wahl {
+  private func waehle(
+    _ v: GemeinsameVerbindung, _ sitzung: URLSession, _ quelle: Fotoquelle
+  ) async throws -> Wahl {
     let stunde = Calendar.current.ordinality(of: .hour, in: .year, for: .now) ?? 0
     let fach = stunde / Int(Self.wechsel / 3600)
     func an<T>(_ liste: [T]) -> T {
@@ -292,32 +296,34 @@ struct Erinnerungsanbieter: AppIntentTimelineProvider {
     }
     switch quelle.art {
     case .jahre:
-      let e: Erinnerungen = try await hole(v, "api/v1/erinnerungen")
+      let e: Erinnerungen = try await hole(v, sitzung, "api/v1/erinnerungen")
       let fotos = e.gruppen.flatMap { g in g.aufnahmen.filter { $0.art == "bild" }.map { (g.jahreHer, $0) } }
       guard !fotos.isEmpty else { throw Ladefehler.leer(Texte.keineErinnerung) }
       let (jahre, foto) = an(fotos)
       return Wahl(foto: foto, titel: Texte.vorJahren(jahre))
     case .album(let id):
-      let i: Inhalt = try await hole(v, "api/v1/alben/\(Self.kodiert(id))")
+      let i: Inhalt = try await hole(v, sitzung, "api/v1/alben/\(Self.kodiert(id))")
       let fotos = i.aufnahmen.filter { $0.art == "bild" }
       guard !fotos.isEmpty else { throw Ladefehler.leer(i.album?.name ?? quelle.name) }
       return Wahl(foto: an(fotos), titel: i.album?.name ?? quelle.name)
     case .geteilt(let id):
-      let i: Inhalt = try await hole(v, "api/v1/geteilt/\(Self.kodiert(id))")
+      let i: Inhalt = try await hole(v, sitzung, "api/v1/geteilt/\(Self.kodiert(id))")
       let fotos = i.aufnahmen.filter { $0.art == "bild" }
       guard !fotos.isEmpty else { throw Ladefehler.leer(i.album?.name ?? quelle.name) }
       return Wahl(foto: an(fotos), titel: i.album?.name ?? quelle.name, geteilt: id)
     case .person(let id):
-      let i: Inhalt = try await hole(v, "api/v1/personen/\(Self.kodiert(id))")
+      let i: Inhalt = try await hole(v, sitzung, "api/v1/personen/\(Self.kodiert(id))")
       let fotos = i.aufnahmen.filter { $0.art == "bild" }
       guard !fotos.isEmpty else { throw Ladefehler.leer(i.person?.name ?? quelle.name) }
       return Wahl(foto: an(fotos), titel: i.person?.name ?? quelle.name)
     }
   }
 
-  private func hole<T: Decodable>(_ v: GemeinsameVerbindung, _ pfad: String) async throws -> T {
+  private func hole<T: Decodable>(
+    _ v: GemeinsameVerbindung, _ sitzung: URLSession, _ pfad: String
+  ) async throws -> T {
     guard let r = v.anfrage(pfad),
-      let (daten, antwort) = try? await URLSession.shared.data(for: r),
+      let (daten, antwort) = try? await sitzung.data(for: r),
       let status = (antwort as? HTTPURLResponse)?.statusCode
     else { throw Ladefehler.nichtErreichbar }
     // Album gelöscht, Teilung beendet, Person zusammengelegt.
@@ -345,11 +351,13 @@ struct Erinnerungsanbieter: AppIntentTimelineProvider {
   /// Die Ansicht, gleich beim Lesen auf die Grösse des Widgets
   /// verkleinert – ein Widget darf nur wenige Megabyte belegen, und ein
   /// Foto vom Telefon hat 48 Megapixel.
-  private func ladeBild(_ v: GemeinsameVerbindung, _ pfad: String, groesse: CGSize) async -> UIImage? {
+  private func ladeBild(
+    _ v: GemeinsameVerbindung, _ sitzung: URLSession, _ pfad: String, groesse: CGSize
+  ) async -> UIImage? {
     let kante = max(groesse.width, groesse.height) * 3
     for art in ["ansicht", "miniatur"] {
       guard let r = v.anfrage("\(pfad)/\(art)"),
-        let (datei, antwort) = try? await URLSession.shared.download(for: r),
+        let (datei, antwort) = try? await sitzung.download(for: r),
         (antwort as? HTTPURLResponse)?.statusCode == 200,
         let quelle = CGImageSourceCreateWithURL(datei as CFURL, nil)
       else { continue }

@@ -5,6 +5,7 @@ import 'dart:ui';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/widgets.dart';
 import 'package:intl/intl.dart';
+import 'package:kern/abgleich/heimnetz.dart';
 import 'package:kern/abgleich/verbindung.dart';
 import 'package:kern/abgleich/verbindungsdatei.dart';
 import 'package:photo_manager/photo_manager.dart';
@@ -111,7 +112,10 @@ Future<Laufbericht?> sichereImHintergrund({
   final v = await Verbindungsdatei.lies(ordner);
   if (v == null) return null;
   final stand = Sicherungsstand.oeffne(ordner);
-  final verbindung = Serververbindung(v.server, v.token);
+  // Dieselbe Wahl wie in der App (#699): vor dem Lauf und bei jedem
+  // Netzwechsel zuerst die Heimadresse.
+  final heim = Heimnetz(v.heimadresse);
+  final verbindung = Serververbindung(v.server, v.token, heimnetz: heim);
   Timer? netzwaechter;
   StreamSubscription<Object?>? wechsel;
   try {
@@ -120,6 +124,7 @@ Future<Laufbericht?> sichereImHintergrund({
     // Ohne Activity kann photo_manager die Berechtigung nicht prüfen;
     // erteilt wurde sie in der App.
     await PhotoManager.setIgnorePermissionCheck(true);
+    await heim.pruefe();
     final lauf = Sicherungslauf(
       rolle: PhotoManagerRolle(alben: e.alben),
       verbindung: verbindung,
@@ -144,7 +149,10 @@ Future<Laufbericht?> sichereImHintergrund({
       const Duration(seconds: 15),
       (_) => pruefeNetz(),
     );
-    wechsel = beobachteNetz(netzwechselVomTelefon, pruefeNetz);
+    wechsel = beobachteNetz(netzwechselVomTelefon, () async {
+      await pruefeNetz();
+      if (!netzWeg) unawaited(heim.pruefe());
+    });
     bool halt() => netzWeg || abbrechen();
     // Übergibt die App gerade (siehe [uebergib]), hält ihr Lauf die
     // Sperre noch, bis sein letztes Stück angekommen ist. Ein beendeter
@@ -161,6 +169,7 @@ Future<Laufbericht?> sichereImHintergrund({
     netzwaechter?.cancel();
     kuendigeNetz(wechsel);
     verbindung.schliesse();
+    heim.schliesse();
     stand.schliesse();
   }
 }

@@ -28,6 +28,8 @@ import 'oidc.dart';
 /// | `PV_TOTP`            | `pflicht`             | `frei`: TOTP nur, wer es einrichtet   |
 /// | `PV_PROXY`           | –                     | vertraute Proxys (Adressen, Netze, `privat`) |
 /// | `PV_OEFFENTLICH`     | –                     | die Adresse von aussen (für OIDC)     |
+/// | `PV_HEIMADRESSE`     | –                     | wo die Geräte den Server im Heimnetz finden, z. B. `nas.example:8791` (#699) |
+/// | `PV_HEIMNETZ_PORT`   | `8791`                | worauf er dafür mit TLS hört          |
 /// | `PV_OIDC_AUSSTELLER` | –                     | `issuer` des OIDC-Anbieters           |
 /// | `PV_OIDC_CLIENT`     | –                     | Client-ID beim Anbieter               |
 /// | `PV_OIDC_GEHEIMNIS`  | –                     | Client-Geheimnis (oder `…_DATEI`)     |
@@ -64,6 +66,8 @@ class Einstellungen {
     this.oeffentlich,
     this.oidc,
     this.melden,
+    this.heimadresse,
+    this.heimnetzPort = 8791,
   }) : modelle = modelle ?? Directory(p.join(daten.path, 'modelle')),
        geodaten = geodaten ?? Directory(p.join(daten.path, 'geodaten'));
 
@@ -73,10 +77,19 @@ class Einstellungen {
     final oeffentlich = u['PV_OEFFENTLICH'] == null
         ? null
         : _adresse('PV_OEFFENTLICH', u['PV_OEFFENTLICH']!);
+    final port = _port(u['PV_PORT']);
+    final heimnetzPort = _port(u['PV_HEIMNETZ_PORT'], 'PV_HEIMNETZ_PORT', 8791);
+    final heimadresse = _heimadresse(u['PV_HEIMADRESSE'], heimnetzPort);
+    if (heimadresse != null && heimnetzPort == port && port != 0) {
+      throw ArgumentError(
+        'PV_HEIMNETZ_PORT: $heimnetzPort ist schon PV_PORT – der Weg übers '
+        'Heimnetz braucht einen eigenen Port',
+      );
+    }
     return Einstellungen(
       daten: daten,
       adresse: u['PV_ADRESSE'] ?? '127.0.0.1',
-      port: _port(u['PV_PORT']),
+      port: port,
       modelle: u['PV_MODELLE'] == null
           ? null
           : Directory(p.absolute(u['PV_MODELLE']!)),
@@ -125,6 +138,33 @@ class Einstellungen {
       oeffentlich: oeffentlich,
       oidc: _oidcAus(u, oeffentlich),
       melden: Meldeziel.aus(u),
+      heimadresse: heimadresse,
+      heimnetzPort: heimnetzPort,
+    );
+  }
+
+  /// Liest `PV_HEIMADRESSE`: ein Name oder eine Adresse, wahlweise mit
+  /// Port und `https://`. Ohne Port gilt [port] (`PV_HEIMNETZ_PORT`). Nur
+  /// HTTPS: Über reines HTTP ginge das Token im Klartext durchs Netz, und
+  /// ein fremdes Gerät unter derselben Adresse bekäme es.
+  static Uri? _heimadresse(String? text, int port) {
+    final t = (text ?? '').trim();
+    if (t.isEmpty) return null;
+    final u = Uri.tryParse(t.contains('://') ? t : 'https://$t');
+    if (u == null || u.host.isEmpty) {
+      throw ArgumentError('PV_HEIMADRESSE: „$t“ ist keine Adresse');
+    }
+    if (u.scheme != 'https') {
+      throw ArgumentError(
+        'PV_HEIMADRESSE: „$t“ – nur https; der Server stellt das Zertifikat '
+        'dafür selbst aus',
+      );
+    }
+    return Uri(
+      scheme: 'https',
+      host: u.host,
+      port: u.hasPort ? u.port : port,
+      path: '/',
     );
   }
 
@@ -246,10 +286,14 @@ class Einstellungen {
 
   /// `0` bleibt erlaubt: Dann wählt das System einen freien Port – so
   /// starten die Prüfstände ihre Wegwerf-Server.
-  static int _port(String? text) {
-    final port = _zahl('PV_PORT', text, 8790);
+  static int _port(
+    String? text, [
+    String name = 'PV_PORT',
+    int vorgabe = 8790,
+  ]) {
+    final port = _zahl(name, text, vorgabe);
     if (port < 0 || port > 65535) {
-      throw ArgumentError('PV_PORT: „${text!.trim()}“ – 0 bis 65535');
+      throw ArgumentError('$name: „${text!.trim()}“ – 0 bis 65535');
     }
     return port;
   }
@@ -303,6 +347,18 @@ class Einstellungen {
 
   /// Wohin Benachrichtigungen gehen (`PV_MELDEN_URL`, #535); `null`: keine.
   final Meldeziel? melden;
+
+  /// Wo die Geräte den Server im Heimnetz finden (`PV_HEIMADRESSE`, #699);
+  /// `null`: kein Weg übers Heimnetz.
+  final Uri? heimadresse;
+
+  /// Worauf der Server dafür mit TLS hört (`PV_HEIMNETZ_PORT`) – auf allen
+  /// Adressen, aber nur für Verbindungen aus dem eigenen Netz.
+  final int heimnetzPort;
+
+  /// Das selbst ausgestellte Zertifikat dafür samt Schlüssel.
+  File get heimnetzzertifikat =>
+      File(p.join(daten.path, 'heimnetz.zertifikat'));
 
   /// Eine Bibliothek je Konto.
   Directory get bibliotheken => Directory(p.join(daten.path, 'bibliotheken'));

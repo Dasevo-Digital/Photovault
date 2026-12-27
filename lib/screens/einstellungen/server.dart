@@ -84,6 +84,9 @@ class ServerGruppe extends StatelessWidget {
           subtitle: Text(t.serverKontoGeraet(v.konto, v.geraet)),
         ),
         if (zustand != null) Text(zustand),
+        // Nur, wenn der Server eine Heimadresse meldet (#699).
+        if (library.imHeimnetz case final heim?)
+          Text(heim ? t.serverImHeimnetz : t.serverVonAussen),
         if (library.serverspeicher
             case Serverspeicher(:final gesamt?, :final frei?) && final sp)
           Padding(

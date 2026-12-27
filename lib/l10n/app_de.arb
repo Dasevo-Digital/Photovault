@@ -6991,6 +6991,8 @@
       }
     }
   },
+  "serverImHeimnetz": "Über das Heimnetz verbunden",
+  "serverVonAussen": "Von außen verbunden",
   "serverAbgeglichen": "Abgeglichen",
   "serverVerbindet": "Verbindet …",
   "serverOffline": "Server nicht erreichbar – {n} Änderungen warten",

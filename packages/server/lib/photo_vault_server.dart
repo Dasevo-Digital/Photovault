@@ -34,6 +34,8 @@ export 'src/speicher.dart'
     show Speicherstand, Speicherstufe, Speicherwaechter, speicherAusDf;
 export 'src/gesundheit.dart'
     show Gesundheit, Gesundheitsstufe, lebenszeichenKrank;
+export 'src/heimnetz.dart'
+    show Heimnetzweg, Heimnetzzertifikat, nurAusDemHeimnetz;
 export 'src/hochladen.dart' show Hochladen;
 export 'src/immich.dart' show Immichuebernahme, Immichverbindung;
 export 'src/kartenkacheln.dart' show Kartenkacheln;

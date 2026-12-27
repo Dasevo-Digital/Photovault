@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import Security
 
@@ -15,6 +16,11 @@ struct GemeinsameVerbindung: Codable {
   let server: String
   let token: String
 
+  /// Wo der Server im Heimnetz antwortet und der SHA-256 seines
+  /// Zertifikats dort (#699); fehlt, solange er keine Heimadresse meldet.
+  var heim: String? = nil
+  var fingerabdruck: String? = nil
+
   private static let konto = "server"
 
   static func lies() -> GemeinsameVerbindung? {
@@ -28,6 +34,38 @@ struct GemeinsameVerbindung: Codable {
     GemeinsamerSpeicher.schreibe(konto, v.flatMap { try? JSONEncoder().encode($0) })
   }
 
+  /// Der Weg zum Server (#699): im Heimnetz die Heimadresse, wenn der
+  /// Server dort binnen [frist] mit dem Zertifikat antwortet, dessen
+  /// Fingerabdruck die App über die Adresse von aussen gelernt hat – sonst
+  /// diese Verbindung über [aussen]. Die Prüfung trägt kein Token; über die
+  /// Heimadresse geht es erst, wenn sich der Server dort ausgewiesen hat,
+  /// und nur mit dieser Sitzung, die kein anderes Zertifikat annimmt. So
+  /// bekommt ein fremdes Gerät unter derselben Adresse in einem fremden
+  /// WLAN nie ein Token.
+  func gewaehlt(aussen: URLSession = .shared, frist: TimeInterval = 1) async -> (
+    GemeinsameVerbindung, URLSession
+  ) {
+    guard let heim, let fingerabdruck, let basis = URL(string: heim), basis.scheme == "https",
+      let host = basis.host
+    else { return (self, aussen) }
+    let pruefung = Heimnetzpruefung(
+      host: host, port: basis.port ?? 443, fingerabdruck: fingerabdruck.lowercased())
+    let konfiguration = URLSessionConfiguration.ephemeral
+    konfiguration.connectionProxyDictionary = [:]
+    let sitzung = URLSession(configuration: konfiguration, delegate: pruefung, delegateQueue: nil)
+    let zuHause = GemeinsameVerbindung(server: heim, token: token)
+    guard var probe = zuHause.anfrage("api/v1/zustand") else { return (self, aussen) }
+    probe.setValue(nil, forHTTPHeaderField: "Authorization")
+    probe.timeoutInterval = frist
+    if let (_, antwort) = try? await sitzung.data(for: probe),
+      (antwort as? HTTPURLResponse)?.statusCode == 200
+    {
+      return (zuHause, sitzung)
+    }
+    sitzung.invalidateAndCancel()
+    return (self, aussen)
+  }
+
   /// Eine Anfrage an den Server mit dem Token dieses Telefons.
   func anfrage(_ pfad: String, methode: String = "GET") -> URLRequest? {
     let basis = server.hasSuffix("/") ? server : server + "/"
@@ -37,6 +75,46 @@ struct GemeinsameVerbindung: Codable {
     r.httpMethod = methode
     r.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
     return r
+  }
+}
+
+/// Lässt für die Heimadresse nur das Zertifikat mit dem gelernten
+/// Fingerabdruck zu (#699) – ohne die Zertifizierungsstellen des Systems,
+/// denn der Server stellt es selbst aus.
+final class Heimnetzpruefung: NSObject, URLSessionDelegate {
+  let host: String
+  let port: Int
+  let fingerabdruck: String
+
+  init(host: String, port: Int, fingerabdruck: String) {
+    self.host = host
+    self.port = port
+    self.fingerabdruck = fingerabdruck
+  }
+
+  func urlSession(
+    _ session: URLSession, didReceive challenge: URLAuthenticationChallenge,
+    completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void
+  ) {
+    let raum = challenge.protectionSpace
+    guard raum.authenticationMethod == NSURLAuthenticationMethodServerTrust else {
+      completionHandler(.cancelAuthenticationChallenge, nil)
+      return
+    }
+    guard raum.host.lowercased() == host.lowercased(), raum.port == port,
+      let vertrauen = raum.serverTrust,
+      let kette = SecTrustCopyCertificateChain(vertrauen) as? [SecCertificate],
+      let blatt = kette.first,
+      Self.fingerabdruck(SecCertificateCopyData(blatt) as Data) == fingerabdruck
+    else {
+      completionHandler(.cancelAuthenticationChallenge, nil)
+      return
+    }
+    completionHandler(.useCredential, URLCredential(trust: vertrauen))
+  }
+
+  static func fingerabdruck(_ der: Data) -> String {
+    SHA256.hash(data: der).map { String(format: "%02x", $0) }.joined()
   }
 }
 

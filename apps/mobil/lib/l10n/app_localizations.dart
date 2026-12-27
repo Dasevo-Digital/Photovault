@@ -541,6 +541,18 @@ abstract class AppTexte {
   /// **'Abgeglichen'**
   String get kontoAbgeglichen;
 
+  /// No description provided for @kontoImHeimnetz.
+  ///
+  /// In de, this message translates to:
+  /// **'Über das Heimnetz verbunden'**
+  String get kontoImHeimnetz;
+
+  /// No description provided for @kontoVonAussen.
+  ///
+  /// In de, this message translates to:
+  /// **'Von außen verbunden'**
+  String get kontoVonAussen;
+
   /// No description provided for @serverSicherungStand.
   ///
   /// In de, this message translates to:

@@ -5092,6 +5092,8 @@
       }
     }
   },
+  "serverImHeimnetz": "Connected via the home network",
+  "serverVonAussen": "Connected from outside",
   "serverAbgeglichen": "In sync",
   "serverVerbindet": "Connecting …",
   "serverOffline": "Server unreachable – {n} changes waiting",

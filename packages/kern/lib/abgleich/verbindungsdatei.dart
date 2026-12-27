@@ -4,6 +4,7 @@ import 'dart:math' show Random;
 
 import 'package:path/path.dart' as p;
 
+import 'heimnetz.dart';
 import 'rechenzeit.dart';
 
 /// Womit eine Bibliothek verbunden ist – `verbindung.json` neben ihrer
@@ -62,6 +63,7 @@ class Verbindungsdatei {
     this.listenspalten,
     this.sprache,
     this.tokenkennung,
+    this.heimadresse,
   });
 
   /// Unter welcher Kennung das Token in der [tokenablage] liegt – `null`,
@@ -70,6 +72,10 @@ class Verbindungsdatei {
 
   /// Die Adresse des Servers, z. B. `https://fotos.example.de/`.
   final Uri server;
+
+  /// Wo der Server im Heimnetz antwortet und mit welchem Zertifikat (#699)
+  /// – gelernt über [server]; `null`, solange er keine Heimadresse meldet.
+  final Heimadresse? heimadresse;
   final String konto;
   final String geraet;
   final String token;
@@ -120,6 +126,7 @@ class Verbindungsdatei {
     int? Function()? gliederung,
     String? Function()? listenspalten,
     String? Function()? sprache,
+    Heimadresse? Function()? heimadresse,
   }) => Verbindungsdatei(
     server: server,
     konto: konto,
@@ -139,6 +146,7 @@ class Verbindungsdatei {
     listenspalten: listenspalten == null ? this.listenspalten : listenspalten(),
     sprache: sprache == null ? this.sprache : sprache(),
     tokenkennung: tokenkennung,
+    heimadresse: heimadresse == null ? this.heimadresse : heimadresse(),
   );
 
   Verbindungsdatei mitRechenhilfe(bool an) => _mit(rechenhilfe: an);
@@ -167,6 +175,8 @@ class Verbindungsdatei {
   );
 
   Verbindungsdatei mitSprache(String? s) => _mit(sprache: () => s);
+
+  Verbindungsdatei mitHeimadresse(Heimadresse? h) => _mit(heimadresse: () => h);
 
   static File _datei(Directory bibliothek) =>
       File(p.join(bibliothek.path, 'verbindung.json'));
@@ -204,6 +214,7 @@ class Verbindungsdatei {
       listenspalten: j['listenspalten'] as String?,
       sprache: j['sprache'] as String?,
       tokenkennung: kennung,
+      heimadresse: Heimadresse.ausJson(j['heimnetz']),
     );
     // Eine Datei von früher, mit dem Token darin: Es zieht in die Ablage.
     //
@@ -269,6 +280,7 @@ class Verbindungsdatei {
         if (gliederung != null) 'gliederung': gliederung,
         if (listenspalten != null) 'listenspalten': listenspalten,
         if (sprache != null) 'sprache': sprache,
+        if (heimadresse case final h?) 'heimnetz': h.alsJson(),
       }),
       flush: true,
     );
@@ -290,6 +302,7 @@ class Verbindungsdatei {
       listenspalten: listenspalten,
       sprache: sprache,
       tokenkennung: kennung,
+      heimadresse: heimadresse,
     );
   }
 

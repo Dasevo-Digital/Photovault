@@ -58,6 +58,7 @@ import 'belegung.dart';
 import 'beschreibung_api.dart';
 import 'bibliothek.dart';
 import 'bibliotheken.dart';
+import 'heimnetz.dart' show Heimnetzweg;
 import 'hochladen.dart' show Auszug, Hochladen;
 import 'jpeg_fassung.dart';
 import 'dateiantwort.dart';
@@ -121,6 +122,7 @@ Handler baueApi({
   DarktableEntwickler? darktable,
   Kartenkacheln? karte,
   Fernsehadressen? fernsehadressen,
+  Heimnetzweg? heimnetz,
 }) {
   final von = absender ?? Absender();
   final dt = darktable ?? DarktableEntwickler();
@@ -593,6 +595,12 @@ Handler baueApi({
           'konto': (await belegungen.stand(konto)).alsJson(),
       });
     })
+    // Wo die Geräte den Server im Heimnetz finden (#699) – nur für
+    // angemeldete Geräte; leer, wenn es keinen Weg dorthin gibt.
+    ..get(
+      '/api/v1/heimnetz',
+      (Request _) => _json(heimnetz?.alsJson() ?? const <String, Object?>{}),
+    )
     ..get(
       '/api/v1/sicherung',
       (Request r) => _nurVerwalter(r, () async {

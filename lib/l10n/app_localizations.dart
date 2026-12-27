@@ -16381,6 +16381,18 @@ abstract class AppTexte {
   /// **'Konto {konto} · Gerät {geraet}'**
   String serverKontoGeraet(String konto, String geraet);
 
+  /// No description provided for @serverImHeimnetz.
+  ///
+  /// In de, this message translates to:
+  /// **'Über das Heimnetz verbunden'**
+  String get serverImHeimnetz;
+
+  /// No description provided for @serverVonAussen.
+  ///
+  /// In de, this message translates to:
+  /// **'Von außen verbunden'**
+  String get serverVonAussen;
+
   /// No description provided for @serverAbgeglichen.
   ///
   /// In de, this message translates to:

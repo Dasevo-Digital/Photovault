@@ -11,6 +11,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:kern/abgleich/abgleich.dart';
 import 'package:kern/abgleich/dateibeschaffung.dart';
+import 'package:kern/abgleich/heimnetz.dart';
 import 'package:kern/abgleich/kachelumleitung.dart';
 import 'package:kern/abgleich/sicherung.dart';
 import 'package:kern/abgleich/speicher.dart';
@@ -37,6 +38,8 @@ import 'seiten/erstelltes_video.dart' show raeumeErstellteVideosAuf;
 import 'seiten/strecke.dart' show verwirfStrecke;
 import 'sicherung/dienst.dart';
 import 'sicherung/gedaechtnis.dart';
+import 'sicherung/hintergrund.dart'
+    show beobachteNetz, kuendigeNetz, netzwechselVomTelefon;
 import 'sicherung/netz.dart';
 import 'sicherung/photo_manager_rolle.dart';
 
@@ -127,6 +130,43 @@ class Sitzung extends ChangeNotifier {
 
   /// Die Sicherung der Kamerarolle (siehe `sicherung/`).
   Sicherungsdienst? sicherung;
+
+  /// Der Weg zum Server im Heimnetz (#699) – für alle Verbindungen dieser
+  /// Sitzung, auch die der Sicherung.
+  Heimnetz? heimnetz;
+  StreamSubscription<bool>? _heimnetzAbo;
+  StreamSubscription<Object?>? _netzAbo;
+
+  /// Woher die Sitzung von einem Netzwechsel erfährt – für Tests
+  /// ersetzbar.
+  @visibleForTesting
+  static Stream<Object?> Function() netzwechsel = netzwechselVomTelefon;
+
+  /// Ob die Anfragen gerade über das Heimnetz gehen; `null`, solange der
+  /// Server keine Heimadresse meldet.
+  bool? get imHeimnetz {
+    final h = heimnetz;
+    return h == null || h.heim == null ? null : h.imHeimnetz;
+  }
+
+  /// Fragt den Server nach seiner Heimadresse und merkt sie sich in der
+  /// Verbindungsdatei und für Widget und Teilen (#699).
+  Future<void> lerneHeimnetz() async {
+    final a = abgleich;
+    final h = heimnetz;
+    final v = verbindung;
+    if (a == null || h == null || v == null) return;
+    try {
+      if (!await h.lerne(a.verbindung)) return;
+      if (!identical(abgleich, a)) return;
+      verbindung = await v.mitHeimadresse(h.heim).schreibe(await _ordner());
+      unawaited(Gemeinsam.setze(v.server, v.token, heim: h.heim));
+      notifyListeners();
+    } on Object catch (f) {
+      // Kein Netz oder ein älterer Server: beim nächsten Mal.
+      debugPrint('Heimadresse nicht gelernt: $f');
+    }
+  }
 
   /// Fotos von Partnern, die dieses Konto in seiner Zeitleiste sehen will
   /// (#299) – vom Server, nicht aus der Kopie.
@@ -281,7 +321,12 @@ class Sitzung extends ChangeNotifier {
     offlineAlben = await OfflineAlben.oeffne(
       File(p.join(ordner.path, 'offline_alben.json')),
     );
-    final s = Serververbindung(v.server, v.token);
+    final heim = heimnetz = Heimnetz(v.heimadresse);
+    _heimnetzAbo = heim.wechsel.listen((_) => notifyListeners());
+    // Bei jedem Netzwechsel zuerst die Heimadresse (#699).
+    _netzAbo = beobachteNetz(netzwechsel, heim.pruefe);
+    if (v.heimadresse != null) unawaited(heim.pruefe());
+    final s = Serververbindung(v.server, v.token, heimnetz: heim);
     try {
       s.clientFassung = (await PackageInfo.fromPlatform()).version;
     } on Object {
@@ -348,12 +393,13 @@ class Sitzung extends ChangeNotifier {
     verbindung = v;
     abgleich = a;
     // Widget und Teilen-Erweiterung sprechen selbst mit dem Server.
-    unawaited(Gemeinsam.setze(v.server, v.token));
+    unawaited(Gemeinsam.setze(v.server, v.token, heim: v.heimadresse));
     final d = sicherung = Sicherungsdienst(
       ordner: ordner,
       server: v.server,
       token: v.token,
       kopie: db,
+      heimnetz: heim,
     )..meldeAbgleich(abgleichszustand);
     _setze(Sitzungszustand.bereit);
     unawaited(d.starte());
@@ -409,6 +455,7 @@ class Sitzung extends ChangeNotifier {
     unawaited(pflegeOfflineUndZwischenspeicher());
     unawaited(fuelleMiniaturen());
     unawaited(ladePartnerfotos());
+    unawaited(heimnetz?.pruefe());
   }
 
   /// Die App ist nicht mehr zu sehen (#437): Der Abgleich ruht – keine
@@ -429,6 +476,9 @@ class Sitzung extends ChangeNotifier {
     _imHintergrund = false;
     final a = abgleich;
     if (a == null) return;
+    // Unterwegs kann sich das Netz geändert haben, ohne dass die
+    // ruhende App davon erfuhr (#699).
+    unawaited(heimnetz?.pruefe());
     a.wecke();
     if (_speicherUhr == null) {
       final zuletzt = _uhrZuletzt;
@@ -903,6 +953,7 @@ class Sitzung extends ChangeNotifier {
           funktionen?['beschreibungenUebersetzen'] != null;
       jahrescollageMoeglich = funktionen?['jahresrueckblick'] != null;
       _fassungGeholt = true;
+      unawaited(lerneHeimnetz());
       notifyListeners();
     } on KeineVerbindung {
       // Beim nächsten Mal.
@@ -1105,8 +1156,14 @@ class Sitzung extends ChangeNotifier {
     sicherung = null;
     miniaturenvorrat = null;
     await _abo?.cancel();
+    kuendigeNetz(_netzAbo);
+    _netzAbo = null;
+    await _heimnetzAbo?.cancel();
+    _heimnetzAbo = null;
     await a.beende();
     a.verbindung.schliesse();
+    heimnetz?.schliesse();
+    heimnetz = null;
     await db.close();
   }
 

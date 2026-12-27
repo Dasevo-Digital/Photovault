@@ -54,6 +54,8 @@ Alles über Umgebungsvariablen, gleich ob Docker, systemd oder von Hand:
 | `PV_TOTP`                 | `pflicht`             | `frei`: TOTP nur, wer es einrichtet     |
 | `PV_PROXY`                | –                     | vertraute Proxys, siehe unten           |
 | `PV_OEFFENTLICH`          | –                     | Adresse von aussen, z. B. `https://fotos.example.de` (für OIDC) |
+| `PV_HEIMADRESSE`          | –                     | wo die Geräte den Server im Heimnetz finden, siehe „Heimnetz“ |
+| `PV_HEIMNETZ_PORT`        | `8791`                | worauf er dafür mit TLS hört            |
 | `PV_OIDC_AUSSTELLER`      | –                     | `issuer` des OIDC-Anbieters             |
 | `PV_OIDC_CLIENT`          | –                     | Client-ID                               |
 | `PV_OIDC_GEHEIMNIS`       | –                     | Client-Geheimnis                        |
@@ -275,6 +277,35 @@ server {
 Läuft der Server in Docker, kommt die Verbindung vom Docker-Netz, nicht
 von 127.0.0.1: dann `PV_PROXY=privat`. Nur über VPN: `PV_ADRESSE` auf die
 Adresse im VPN setzen, ohne Proxy und ohne `PV_PROXY`.
+
+## Heimnetz
+
+Mit der Adresse von aussen geht auch zu Hause jeder Upload über Router
+und Proxy, mit einem VPN am Telefon sogar über dessen Ausgang, und ohne
+Internet sichert das Telefon gar nicht. Mit `PV_HEIMADRESSE` sprechen die
+Geräte im eigenen Netz direkt mit dem Server:
+
+```sh
+PV_HEIMADRESSE=nas.example:8791   # Name oder Adresse im Heimnetz, wahlweise mit Port
+```
+
+Der Server hört dann zusätzlich auf `PV_HEIMNETZ_PORT` (Vorgabe 8791,
+alle Adressen) mit TLS und einem selbst ausgestellten Zertifikat, das er
+in `PV_DATEN/heimnetz.zertifikat` ablegt und selbst erneuert. Dieser Port
+antwortet nur Verbindungen aus dem eigenen Netz. Den Proxy braucht es dafür
+nicht; im Docker-Bild gehört der Port nach aussen weitergeleitet
+(`-p 8791:8791`; mit einem anderen Port draussen steht er in
+`PV_HEIMADRESSE`).
+
+Die Geräte lernen Adresse und Fingerabdruck des Zertifikats über die
+Adresse von aussen (`GET /api/v1/heimnetz`). Bei jedem Netzwechsel und vor
+jeder Sicherung probieren sie die Heimadresse mit einer Sekunde Frist;
+antwortet dort der Server mit genau diesem Zertifikat, geht alles dorthin,
+sonst nach aussen. Ein fremdes WLAN mit demselben Adressbereich bekommt so
+nie ein Token: Ein anderes Gerät unter derselben Adresse scheitert schon am
+Handschlag. Reines HTTP gibt es für diesen Weg nicht. Was das Telefon
+selbst nicht lädt – Videos im Spieler, die Sofortsicherung von iOS, die das
+System hochlädt –, geht weiter über die Adresse von aussen.
 
 ## OIDC
 
@@ -1008,6 +1039,7 @@ Wege der Anmeldung.
 | `GET /sicherung` | Verwalter: `{stufe: aus \| nichtEingerichtet \| zielFehlt \| fehler \| veraltet \| ok, ziel, laeuft, naechster, letzterErfolg, konten: [{konto, dateien, neu, fehlgeschlagen}]}` |
 | `POST /sicherung/einrichten`, `/sicherung/ziel`, `/sicherung/jetzt` | Verwalter: `{passphrase}` einmalig; neues Ziel annehmen; sofort sichern |
 | `GET /speicher` | `{stufe: ausreichend \| knapp \| voll \| unbekannt, gesamt, frei, belegt}` – bei `voll` antworten Hochladen und Umzug mit 507; hat das Konto eine Grenze, dazu `konto` wie `GET /konto/belegung` |
+| `GET /heimnetz` | `{adresse, fingerabdruck}` – wo die Geräte den Server im Heimnetz finden und der SHA-256 seines Zertifikats dort; `{}` ohne `PV_HEIMADRESSE` (siehe „Heimnetz“) |
 | `POST /rechnen/auftraege` | `{arten, teile?, anzahl?}` → `{auftraege: [{id, art, aufnahme, datei, teile?, deutsch?}], gueltig}` – Arbeit für einen Rechner (Rechenhilfe) |
 | `POST /rechnen/ergebnis` | `{auftrag, ergebnis}` – trägt ein; 409, wenn der Auftrag abgelaufen oder fremd ist, 400 bei unbrauchbaren Werten |
 | `POST /rechnen/zurueck` | `{auftrag, auslassen?}` – ohne Ergebnis zurück; mit `auslassen` rechnet es der Server |

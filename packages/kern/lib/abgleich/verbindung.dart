@@ -5,6 +5,8 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
+import 'heimnetz.dart';
+
 /// Der Server ist nicht zu erreichen – das Gerät arbeitet offline weiter.
 class KeineVerbindung implements Exception {
   KeineVerbindung(this.grund);
@@ -71,10 +73,18 @@ class Serververbindung {
     http.Client? client,
     this.downloadStille = const Duration(seconds: 60),
     this.clientFassung,
-  }) : _http = client ?? http.Client();
+    this.heimnetz,
+  }) : _http =
+           heimnetz?.umleitung(basis, client ?? http.Client()) ??
+           client ??
+           http.Client();
 
   /// z. B. `https://fotos.example.de/`
   final Uri basis;
+
+  /// Im Heimnetz gehen die Anfragen an die Heimadresse des Servers (#699);
+  /// `null`: immer an [basis]. [adresse] bleibt die von aussen.
+  final Heimnetz? heimnetz;
   final String token;
   String? clientFassung;
   final http.Client _http;

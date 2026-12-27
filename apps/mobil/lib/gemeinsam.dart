@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:kern/abgleich/heimnetz.dart' show Heimadresse;
 
 /// Teilt die Verbindung zum Server mit den Erweiterungen der App auf dem
 /// iPhone – dem Widget „Fotos aus …“ und „An Photo Vault“ im
@@ -12,8 +13,17 @@ import 'package:flutter/services.dart';
 abstract final class Gemeinsam {
   static const _kanal = MethodChannel('de.dasevo.photovault/gemeinsam');
 
-  static Future<void> setze(Uri server, String token) =>
-      _rufe('setze', {'server': server.toString(), 'token': token});
+  /// Mit [heim] auch die Heimadresse samt Fingerabdruck (#699): Widget und
+  /// Teilen sprechen dann im Heimnetz direkt mit dem Server.
+  static Future<void> setze(Uri server, String token, {Heimadresse? heim}) =>
+      _rufe('setze', {
+        'server': server.toString(),
+        'token': token,
+        if (heim != null) ...{
+          'heim': heim.adresse.toString(),
+          'fingerabdruck': heim.fingerabdruck,
+        },
+      });
 
   static Future<void> loesche() => _rufe('loesche');
 

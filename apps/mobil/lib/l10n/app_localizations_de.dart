@@ -292,6 +292,12 @@ class AppTexteDe extends AppTexte {
   String get kontoAbgeglichen => 'Abgeglichen';
 
   @override
+  String get kontoImHeimnetz => 'Über das Heimnetz verbunden';
+
+  @override
+  String get kontoVonAussen => 'Von außen verbunden';
+
+  @override
   String serverSicherungStand(String wann) {
     return 'Sicherung des Servers: zuletzt $wann';
   }

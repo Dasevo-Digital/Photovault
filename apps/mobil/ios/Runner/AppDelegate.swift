@@ -84,7 +84,10 @@ import workmanager_apple
             antwort(FlutterError(code: "werte", message: nil, details: nil))
             return
           }
-          let ok = GemeinsameVerbindung.schreibe(GemeinsameVerbindung(server: server, token: token))
+          let ok = GemeinsameVerbindung.schreibe(
+            GemeinsameVerbindung(
+              server: server, token: token, heim: w["heim"] as? String,
+              fingerabdruck: w["fingerabdruck"] as? String))
           WidgetCenter.shared.reloadAllTimelines()
           antwort(ok ? nil : FlutterError(code: "schluesselbund", message: nil, details: nil))
         case "loesche":

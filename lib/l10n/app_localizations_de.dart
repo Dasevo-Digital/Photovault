@@ -10834,6 +10834,12 @@ class AppTexteDe extends AppTexte {
   }
 
   @override
+  String get serverImHeimnetz => 'Über das Heimnetz verbunden';
+
+  @override
+  String get serverVonAussen => 'Von außen verbunden';
+
+  @override
   String get serverAbgeglichen => 'Abgeglichen';
 
   @override

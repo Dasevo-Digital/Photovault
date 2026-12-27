@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:kern/abgleich/abgleich.dart' show Abgleichszustand;
+import 'package:kern/abgleich/heimnetz.dart';
 import 'package:kern/abgleich/verbindung.dart';
 import 'package:photo_manager/photo_manager.dart';
 
@@ -38,13 +39,15 @@ class Sicherungsdienst extends ChangeNotifier {
     required Uri server,
     required String token,
     this._kopie,
+    Heimnetz? heimnetz,
     @visibleForTesting Kamerarolle Function(List<String> alben)? rolle,
     @visibleForTesting Future<bool> Function(Sicherungseinstellungen e)? netz,
     @visibleForTesting
     Future<List<Telefonalbum>> Function(List<String> alben)? telefonalben,
     @visibleForTesting Weiterlaufen? weiterlaufen,
   }) : _stand = Sicherungsstand.oeffne(ordner),
-       _verbindung = Serververbindung(server, token),
+       _heimnetz = heimnetz,
+       _verbindung = Serververbindung(server, token, heimnetz: heimnetz),
        _rolle = rolle ?? ((alben) => PhotoManagerRolle(alben: alben)),
        _netzPasst = netz ?? netzPasst,
        _telefonalben = telefonalben ?? PhotoManagerRolle.albenMitEintraegen,
@@ -56,6 +59,9 @@ class Sicherungsdienst extends ChangeNotifier {
 
   final Sicherungsstand _stand;
   final Serververbindung _verbindung;
+
+  /// Vor jedem Lauf zuerst die Heimadresse (#699).
+  final Heimnetz? _heimnetz;
 
   /// Die Kopie der Bibliothek, um gesicherte Serien zu stapeln.
   final AppDatabase? _kopie;
@@ -579,6 +585,7 @@ class Sicherungsdienst extends ChangeNotifier {
     fehler = null;
     notifyListeners();
     if (vomNutzer) unawaited(_weiter?.beginne());
+    await _heimnetz?.pruefe();
     // WorkManager hält an, wenn das Netz nicht mehr passt, die offene App
     // nicht: Sie lud nach dem Verlassen des WLANs über Mobilfunk weiter.
     var netzWeg = false;

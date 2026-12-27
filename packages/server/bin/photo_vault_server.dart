@@ -186,26 +186,53 @@ Future<void> main(List<String> argumente) async {
   );
   final karte = e.karten ? Kartenkacheln(e.kartenkacheln) : null;
   final laufende = LaufendeAnfragen();
-  final server = await shelf_io.serve(
-    laufende.middleware(
-      baueApi(
-        konten: konten,
-        bibliotheken: bibliotheken,
-        absender: Absender(e.proxys),
-        oidc: oidc,
-        beschleunigerZustand: onnx?.zustand,
-        speicher: speicher,
-        sicherung: sicherung,
-        aussensicherung: aussensicherung,
-        web: e.web,
-        oeffentlich: e.oeffentlich,
-        gastpruefung: gastpruefung,
-        karte: karte,
-      ),
+  // Der Weg übers Heimnetz (#699), wenn PV_HEIMADRESSE ihn nennt.
+  final heimadresse = e.heimadresse;
+  final heimnetz = heimadresse == null
+      ? null
+      : Heimnetzweg(
+          adresse: heimadresse,
+          zertifikat: Heimnetzzertifikat.ladeOderLegeAn(
+            e.heimnetzzertifikat,
+            heimadresse.host,
+          ),
+        );
+  final api = laufende.middleware(
+    baueApi(
+      konten: konten,
+      bibliotheken: bibliotheken,
+      absender: Absender(e.proxys),
+      oidc: oidc,
+      beschleunigerZustand: onnx?.zustand,
+      speicher: speicher,
+      sicherung: sicherung,
+      aussensicherung: aussensicherung,
+      web: e.web,
+      oeffentlich: e.oeffentlich,
+      gastpruefung: gastpruefung,
+      karte: karte,
+      heimnetz: heimnetz,
     ),
-    e.adresse,
-    e.port,
   );
+  final server = await shelf_io.serve(api, e.adresse, e.port);
+  // Auf allen Adressen: Im Docker-Bild sieht der Server das Heimnetz nur
+  // über die Weiterleitung des Ports. Was nicht aus dem eigenen Netz
+  // kommt, weist [nurAusDemHeimnetz] ab.
+  final heimserver = heimnetz == null
+      ? null
+      : await shelf_io.serve(
+          nurAusDemHeimnetz(api),
+          InternetAddress.anyIPv4,
+          e.heimnetzPort,
+          securityContext: heimnetz.zertifikat.kontext,
+        );
+  if (heimnetz != null && heimserver != null) {
+    heimserver.autoCompress = true;
+    protokoll(
+      'Heimnetz: ${heimnetz.adresse} (TLS auf Port ${heimserver.port}, '
+      'Zertifikat ${heimnetz.zertifikat.fingerabdruck.substring(0, 16)}…)',
+    );
+  }
   protokoll(
     e.web == null
         ? 'Weboberfläche: keine (PV_WEB)'
@@ -258,6 +285,7 @@ Future<void> main(List<String> argumente) async {
   final frist = DateTime.now().add(_beendenFrist);
   final anfragenFertig = laufende.beende(_beendenFrist);
   await server.close();
+  await heimserver?.close();
   await bibliotheken.kuendigeEndeAn();
   sicherung.beende();
   if (laufende.anzahl > 0 || sicherung.laeuft) {

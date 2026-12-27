@@ -109,6 +109,8 @@
   },
   "kontoVerbindet": "Verbindet …",
   "kontoAbgeglichen": "Abgeglichen",
+  "kontoImHeimnetz": "Über das Heimnetz verbunden",
+  "kontoVonAussen": "Von außen verbunden",
   "serverSicherungStand": "Sicherung des Servers: zuletzt {wann}",
   "@serverSicherungStand": {
     "placeholders": {

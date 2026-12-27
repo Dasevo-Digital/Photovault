@@ -68,6 +68,14 @@ class Konto extends StatelessWidget {
                   title: Text(v.server.host),
                   subtitle: Text(t.kontoKontoGeraet(v.konto, v.geraet)),
                 ),
+                // Nur, wenn der Server eine Heimadresse meldet (#699).
+                if (sitzung.imHeimnetz case final heim?)
+                  ListTile(
+                    leading: Icon(
+                      heim ? Icons.home_outlined : Icons.public_outlined,
+                    ),
+                    title: Text(heim ? t.kontoImHeimnetz : t.kontoVonAussen),
+                  ),
                 ListTile(
                   leading: Icon(
                     z?.erreichbar ?? false
