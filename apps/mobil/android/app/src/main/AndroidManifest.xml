@@ -54,6 +54,37 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <!-- Das Widget „Fotos aus …“ (#701, Fotowidget.kt). -->
+        <receiver
+            android:name=".Fotowidget"
+            android:exported="false"
+            android:label="@string/fotowidget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/fotowidget"/>
+        </receiver>
+        <!-- Die Wahl der Quelle; der Launcher startet sie. -->
+        <activity
+            android:name=".FotowidgetWahl"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE"/>
+            </intent-filter>
+        </activity>
+        <!-- Ein Tipp auf das Widget: holt die laufende App nach vorn. -->
+        <activity
+            android:name=".FotowidgetOeffner"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay"/>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

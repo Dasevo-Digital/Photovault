@@ -66,6 +66,11 @@ class MainActivity : FlutterFragmentActivity() {
                     // Geräts, auch im Tiefschlaf. Anders als die Uhrzeit lässt
                     // sie sich nicht zurückstellen.
                     "laufzeit" -> antwort.success(SystemClock.elapsedRealtime())
+                    // Verbindung und App-Sperre für das Widget (#701).
+                    "setze", "loesche", "appSperre" -> {
+                        Fotowidget.gemeinsam(applicationContext, aufruf)
+                        antwort.success(null)
+                    }
                     "akkuFrei" -> antwort.success(akkuFrei)
                     "akkuFreigeben" -> {
                         // Ein zweiter Tipp, solange der Dialog aufgeht.
@@ -89,6 +94,8 @@ class MainActivity : FlutterFragmentActivity() {
                     else -> antwort.notImplemented()
                 }
             }
+        // Ein Tipp auf das Widget öffnet das Foto (lib/widgetziel.dart).
+        Fotowidget.verbinde(flutterEngine)
     }
 
     @Deprecated("Der Kanal braucht das Ergebnis des Systemdialogs.")

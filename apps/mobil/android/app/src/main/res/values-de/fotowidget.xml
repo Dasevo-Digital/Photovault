@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fotowidget_name">Fotos aus …</string>
+    <string name="fotowidget_beschreibung">Fotos aus einem Album, einem geteilten Album, von einer Person oder von heute vor ein paar Jahren.</string>
+    <string name="fotowidget_wahl">Fotos zeigen aus</string>
+    <string name="fotowidget_wahl_gesperrt">Bei eingeschalteter App-Sperre gibt es nur „Vor x Jahren“.</string>
+    <string name="fotowidget_jahre">Vor x Jahren</string>
+    <string name="fotowidget_art_album">Album</string>
+    <string name="fotowidget_art_geteilt">Geteiltes Album</string>
+    <string name="fotowidget_art_geteilt_von">geteilt von %1$s</string>
+    <string name="fotowidget_art_person">Person</string>
+    <string name="fotowidget_anmelden">In der App anmelden</string>
+    <string name="fotowidget_kein_server">Server nicht erreichbar</string>
+    <string name="fotowidget_keine_erinnerung">Heute keine Erinnerung</string>
+    <string name="fotowidget_weg">Nicht mehr vorhanden</string>
+    <string name="fotowidget_gesperrt">Photo Vault ist gesperrt</string>
+    <plurals name="fotowidget_vor_jahren">
+        <item quantity="one">Vor einem Jahr</item>
+        <item quantity="other">Vor %1$d Jahren</item>
+    </plurals>
+</resources>

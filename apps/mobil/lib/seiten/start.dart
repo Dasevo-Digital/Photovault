@@ -5,6 +5,7 @@ import 'package:zierbild/bibliothek_eintraege.dart';
 
 import '../l10n/app_localizations.dart';
 import '../sitzung.dart';
+import '../widgetziel.dart';
 import 'fotokammer.dart';
 import 'alben.dart';
 import 'bibliothek.dart';
@@ -39,6 +40,7 @@ class _StartState extends State<Start> {
       // fragen, statt bis zu einer Minute „nicht erreichbar“ zu zeigen.
       widget.sitzung.abgleich?.jetzt();
       widget.sitzung.sicherung?.zurueckInDerApp();
+      _widgetziel();
     },
     onHide: () {
       widget.sitzung.ruheImHintergrund();
@@ -52,6 +54,24 @@ class _StartState extends State<Start> {
     _lebenslauf;
     widget.sitzung.neueFaelle.addListener(_neueFaelle);
     widget.sitzung.kammerErinnerung.addListener(_kammerErinnern);
+    // Ein Tipp auf das Widget „Fotos aus …“ (#701).
+    Widgetkanal.beiNeuem(_widgetziel);
+    _widgetziel();
+  }
+
+  var _oeffnetZiel = false;
+
+  /// Öffnet das Foto, auf das im Widget getippt wurde.
+  Future<void> _widgetziel() async {
+    if (_oeffnetZiel) return;
+    _oeffnetZiel = true;
+    try {
+      final z = await Widgetkanal.offenes();
+      if (z == null || !mounted) return;
+      await oeffneWidgetziel(context, widget.sitzung, z);
+    } finally {
+      _oeffnetZiel = false;
+    }
   }
 
   /// Fotos, die seit Tagen in der Kammer liegen, fallen sonst nicht auf
@@ -104,6 +124,7 @@ class _StartState extends State<Start> {
   void dispose() {
     widget.sitzung.neueFaelle.removeListener(_neueFaelle);
     widget.sitzung.kammerErinnerung.removeListener(_kammerErinnern);
+    Widgetkanal.beiNeuem(null);
     _lebenslauf.dispose();
     _zeitleisteNachOben.dispose();
     super.dispose();

@@ -56,6 +56,10 @@ import workmanager_apple
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "Geraeteablage") {
       Geraeteablagekanal.richteEin(registrar)
     }
+    // Ein Tipp auf das Widget „Fotos aus …“ öffnet das Foto (#701).
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "Widgetziel") {
+      Widgetziel.richteEin(registrar)
+    }
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "Zusatzfotos") {
       Zusatzfotokanal.richteEin(registrar)
     }

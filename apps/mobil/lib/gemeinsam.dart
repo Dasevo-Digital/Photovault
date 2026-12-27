@@ -2,10 +2,13 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 /// Teilt die Verbindung zum Server mit den Erweiterungen der App auf dem
-/// iPhone – dem Widget „Vor x Jahren“ und „An Photo Vault“ im
+/// iPhone – dem Widget „Fotos aus …“ und „An Photo Vault“ im
 /// Teilen-Menü. Sie liegt dort im gemeinsamen Schlüsselbund
-/// (ios/Gemeinsam/GemeinsameVerbindung.swift); andere Plattformen haben
-/// diese Erweiterungen nicht.
+/// (ios/Gemeinsam/GemeinsameVerbindung.swift).
+///
+/// Unter Android braucht nur das Widget (#701) Verbindung und App-Sperre
+/// (Fotowidget.kt); es liest sie aus dem Speicher der App, der nicht ins
+/// Backup geht.
 abstract final class Gemeinsam {
   static const _kanal = MethodChannel('de.dasevo.photovault/gemeinsam');
 
@@ -31,16 +34,26 @@ abstract final class Gemeinsam {
   /// Manifest.
   static Future<void> ohneBackup(String ordner) => _rufe('ohneBackup', ordner);
 
+  /// Was das Widget unter Android braucht.
+  static const _auchAndroid = {'setze', 'loesche', 'appSperre'};
+
   static Future<void> _rufe(String methode, [Object? werte]) async {
     // defaultTargetPlatform statt Platform.isIOS: Es ist dasselbe, lässt
     // sich in Tests aber umstellen.
-    if (defaultTargetPlatform != TargetPlatform.iOS) return;
+    final p = defaultTargetPlatform;
+    if (p != TargetPlatform.iOS &&
+        !(p == TargetPlatform.android && _auchAndroid.contains(methode))) {
+      return;
+    }
     try {
       await _kanal.invokeMethod<void>(methode, werte);
     } on PlatformException {
       // Ohne gemeinsamen Schlüsselbund gehen nur Widget und Teilen nicht.
     } on MissingPluginException {
       // In Tests und in der Hintergrund-Engine der Sicherung.
+    } on FlutterError {
+      // Ohne Binding: Tests der Sitzung ohne Oberfläche, die unter dem
+      // vorgegebenen Android laufen.
     }
   }
 }

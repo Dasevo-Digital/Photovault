@@ -1,19 +1,28 @@
+import AppIntents
 import ImageIO
 import SwiftUI
 import UIKit
 import WidgetKit
 
-/// Das Widget „Vor x Jahren“ (Issue #172): ein Foto von heute vor ein
-/// paar Jahren – dieselbe Auswahl wie die Erinnerungen oben in der
-/// Zeitleiste (`/api/v1/erinnerungen`, waehleRueckblick im Kern).
+/// Das Widget „Fotos aus …“ (#701, vorher „Vor x Jahren“, #172): ein Foto
+/// aus einer Quelle, die man beim Bearbeiten des Widgets wählt – von heute
+/// vor ein paar Jahren (wie die Erinnerungen oben in der Zeitleiste,
+/// `/api/v1/erinnerungen`), aus einem Album, einem geteilten Album oder
+/// von einer Person. Ohne Wahl, auch bei Widgets von vor #701, ist es
+/// „Vor x Jahren“; die Art des Widgets („Erinnerung“) bleibt darum gleich.
 ///
 /// Es holt sich das Bild selbst vom Server, mit der Verbindung, die die
-/// App im gemeinsamen Schlüsselbund ablegt (GemeinsameVerbindung). Ohne
-/// Netz bleibt das zuletzt geladene stehen; WidgetKit hält es fest.
+/// App im gemeinsamen Schlüsselbund ablegt (GemeinsameVerbindung).
+/// Gesperrte Fotos liefert der Server in keiner dieser Listen. Ohne Netz
+/// bleibt das zuletzt geladene stehen (Ablage).
 ///
 /// Ist die App-Sperre an, zeigt es nur ein Schloss und fragt den Server gar
-/// nicht erst (#467). Schaltet die App sie ein, lädt sie das Widget neu;
-/// das zuletzt gezeigte Foto weicht damit sofort.
+/// nicht erst (#467); auch die Wahl der Quelle bietet dann nur „Vor x
+/// Jahren“ an, sonst stünden Namen von Alben und Personen dort. Schaltet
+/// die App die Sperre ein, lädt sie das Widget neu; das zuletzt gezeigte
+/// Foto weicht damit sofort.
+///
+/// Ein Tipp öffnet das Foto in der App (ios/Runner/Widgetziel.swift).
 
 struct Erinnerungseintrag: TimelineEntry {
   let date: Date
@@ -21,82 +30,325 @@ struct Erinnerungseintrag: TimelineEntry {
   let titel: String
   let unterzeile: String?
   var gesperrt = false
+  /// Was ein Tipp öffnet; ohne öffnet er nur die App.
+  var ziel: URL?
 
   static var mitSperre: Erinnerungseintrag {
     Erinnerungseintrag(date: .now, bild: nil, titel: Texte.gesperrt, unterzeile: nil, gesperrt: true)
   }
 }
 
-private struct Antwort: Decodable {
-  struct Aufnahme: Decodable {
-    let id: String
-    let art: String
-    let aufgenommen: String
-    let miniatur: Bool?
+// MARK: - Die Quelle
+
+/// Woher die Fotos kommen: `jahre`, `album:<id>`, `geteilt:<id>` (die
+/// Kennung der Teilung) oder `person:<id>`.
+struct Fotoquelle: AppEntity {
+  let id: String
+  let name: String
+  var unterzeile: String?
+
+  static var typeDisplayRepresentation: TypeDisplayRepresentation { "Source" }
+  static var defaultQuery: Quellenabfrage { Quellenabfrage() }
+
+  var displayRepresentation: DisplayRepresentation {
+    if let u = unterzeile {
+      return DisplayRepresentation(title: "\(name)", subtitle: "\(u)")
+    }
+    return DisplayRepresentation(title: "\(name)")
   }
+
+  static var jahre: Fotoquelle { Fotoquelle(id: "jahre", name: Texte.name) }
+
+  enum Art {
+    case jahre
+    case album(String)
+    case geteilt(String)
+    case person(String)
+  }
+
+  var art: Art {
+    let teile = id.split(separator: ":", maxSplits: 1).map(String.init)
+    guard teile.count == 2, !teile[1].isEmpty else { return .jahre }
+    switch teile[0] {
+    case "album": return .album(teile[1])
+    case "geteilt": return .geteilt(teile[1])
+    case "person": return .person(teile[1])
+    default: return .jahre
+    }
+  }
+}
+
+struct Quellenabfrage: EntityQuery {
+  /// Für jede gewählte Quelle, auch vor jedem Neuladen des Widgets: die
+  /// Namen aus der letzten Liste, nur unbekannte fragen beim Server nach.
+  func entities(for identifiers: [String]) async throws -> [Fotoquelle] {
+    let bekannt = Quellen.gemerkte()
+    var alle: [Fotoquelle]?
+    var liste: [Fotoquelle] = []
+    for id in identifiers {
+      if id == Fotoquelle.jahre.id {
+        liste.append(.jahre)
+      } else if let q = bekannt[id] {
+        liste.append(q)
+      } else {
+        if alle == nil { alle = await Quellen.alle() }
+        liste.append(alle?.first { $0.id == id } ?? Fotoquelle(id: id, name: Texte.unbekannteQuelle))
+      }
+    }
+    return liste
+  }
+
+  func suggestedEntities() async throws -> [Fotoquelle] { await Quellen.alle() }
+
+  func defaultResult() async -> Fotoquelle? { .jahre }
+}
+
+struct FotoquelleWahl: WidgetConfigurationIntent {
+  static var title: LocalizedStringResource = "Photos from"
+  static var description = IntentDescription(
+    "A photo from an album, a shared album, a person or from this day in earlier years.")
+
+  @Parameter(title: "Source")
+  var quelle: Fotoquelle?
+
+  init() {}
+}
+
+private struct Liste: Decodable {
+  struct Eintrag: Decodable {
+    let id: String
+    let name: String?
+    let anzahl: Int?
+    let besitzer: String?
+    let zeitkapsel: Bool?
+  }
+  let alben: [Eintrag]?
+  let personen: [Eintrag]?
+}
+
+/// Was sich als Quelle wählen lässt – vom Server, ohne leere Alben,
+/// verschlossene Zeitkapseln (#612) und Personen ohne Namen.
+enum Quellen {
+  static func alle() async -> [Fotoquelle] {
+    guard let v = GemeinsameVerbindung.lies(), !GemeinsameAppSperre.an else { return [.jahre] }
+    async let alben = hole(v, "api/v1/alben")
+    async let geteilt = hole(v, "api/v1/geteilt")
+    async let personen = hole(v, "api/v1/personen")
+    var liste = [Fotoquelle.jahre]
+    for a in await alben?.alben ?? [] where (a.anzahl ?? 0) > 0 {
+      liste.append(Fotoquelle(id: "album:\(a.id)", name: a.name ?? "", unterzeile: Texte.album))
+    }
+    for a in await geteilt?.alben ?? [] where a.zeitkapsel != true && (a.anzahl ?? 0) > 0 {
+      liste.append(
+        Fotoquelle(id: "geteilt:\(a.id)", name: a.name ?? "", unterzeile: Texte.geteilt(a.besitzer)))
+    }
+    for p in await personen?.personen ?? [] where (p.anzahl ?? 0) > 0 {
+      guard let name = p.name?.trimmingCharacters(in: .whitespaces), !name.isEmpty else { continue }
+      liste.append(Fotoquelle(id: "person:\(p.id)", name: name, unterzeile: Texte.person))
+    }
+    // Sperrte die App während des Ladens, keine Namen zeigen.
+    if GemeinsameAppSperre.an { return [.jahre] }
+    merke(liste)
+    return liste
+  }
+
+  private static let schluessel = "quellen"
+
+  /// Die Namen der Quellen, zuletzt vom Server gelesen – nur in der
+  /// Erweiterung; App-Sperre und Abmelden leeren sie (Ablage.leere).
+  static func gemerkte() -> [String: Fotoquelle] {
+    guard let d = UserDefaults.standard.dictionary(forKey: schluessel) as? [String: [String]] else { return [:] }
+    return d.reduce(into: [:]) { r, e in
+      guard let name = e.value.first else { return }
+      r[e.key] = Fotoquelle(id: e.key, name: name, unterzeile: e.value.dropFirst().first)
+    }
+  }
+
+  private static func merke(_ liste: [Fotoquelle]) {
+    var d: [String: [String]] = [:]
+    for q in liste where q.id != Fotoquelle.jahre.id {
+      d[q.id] = [q.name] + (q.unterzeile.map { [$0] } ?? [])
+    }
+    UserDefaults.standard.set(d, forKey: schluessel)
+  }
+
+  static func vergiss() { UserDefaults.standard.removeObject(forKey: schluessel) }
+
+  private static func hole(_ v: GemeinsameVerbindung, _ pfad: String) async -> Liste? {
+    guard let r = v.anfrage(pfad),
+      let (daten, antwort) = try? await URLSession.shared.data(for: r),
+      (antwort as? HTTPURLResponse)?.statusCode == 200
+    else { return nil }
+    return try? JSONDecoder().decode(Liste.self, from: daten)
+  }
+}
+
+// MARK: - Laden
+
+private struct Aufnahme: Decodable {
+  let id: String
+  let art: String
+  let aufgenommen: String
+}
+
+private struct Erinnerungen: Decodable {
   struct Gruppe: Decodable {
     let jahreHer: Int
     let aufnahmen: [Aufnahme]
   }
-  let art: String
   let gruppen: [Gruppe]
 }
 
-struct Erinnerungsanbieter: TimelineProvider {
+/// `api/v1/alben/<id>`, `api/v1/geteilt/<id>` und `api/v1/personen/<id>`.
+private struct Inhalt: Decodable {
+  struct Kopf: Decodable { let name: String? }
+  let album: Kopf?
+  let person: Kopf?
+  let aufnahmen: [Aufnahme]
+}
+
+/// Ein Foto mit dem, was darüber steht.
+private struct Wahl {
+  let foto: Aufnahme
+  let titel: String
+  /// Die Teilung, wenn das Foto aus einem geteilten Album kommt.
+  var geteilt: String?
+}
+
+private enum Ladefehler: Error {
+  /// Kein Netz, Server weg: das letzte Bild bleibt stehen.
+  case nichtErreichbar
+  /// Die Quelle gibt es nicht mehr, oder sie ist leer.
+  case leer(String)
+}
+
+struct Erinnerungsanbieter: AppIntentTimelineProvider {
+  /// Wie oft das Foto wechselt.
+  static let wechsel: TimeInterval = 3 * 3600
+
   func placeholder(in context: Context) -> Erinnerungseintrag {
     Erinnerungseintrag(date: .now, bild: nil, titel: Texte.vorJahren(3), unterzeile: nil)
   }
 
-  func getSnapshot(in context: Context, completion: @escaping (Erinnerungseintrag) -> Void) {
-    Task { completion(await lade(groesse: context.displaySize)) }
+  func snapshot(for configuration: FotoquelleWahl, in context: Context) async -> Erinnerungseintrag {
+    await lade(configuration.quelle ?? .jahre, groesse: context.displaySize)
   }
 
-  func getTimeline(in context: Context, completion: @escaping (Timeline<Erinnerungseintrag>) -> Void) {
-    Task {
-      let eintrag = await lade(groesse: context.displaySize)
-      // Am nächsten Morgen ist ein anderer Tag – spätestens dann neu,
-      // sonst alle sechs Stunden (ein anderes Foto desselben Tages).
-      let morgen = Calendar.current.startOfDay(for: .now.addingTimeInterval(86_400)).addingTimeInterval(300)
-      let naechste = min(morgen, .now.addingTimeInterval(6 * 3600))
-      completion(Timeline(entries: [eintrag], policy: .after(naechste)))
-    }
+  func timeline(for configuration: FotoquelleWahl, in context: Context) async -> Timeline<Erinnerungseintrag> {
+    let eintrag = await lade(configuration.quelle ?? .jahre, groesse: context.displaySize)
+    // Am nächsten Morgen ist ein anderer Tag – spätestens dann neu, sonst
+    // nach drei Stunden (ein anderes Foto).
+    let morgen = Calendar.current.startOfDay(for: .now.addingTimeInterval(86_400)).addingTimeInterval(300)
+    let naechste = min(morgen, .now.addingTimeInterval(Self.wechsel))
+    return Timeline(entries: [eintrag], policy: .after(naechste))
   }
 
-  private func lade(groesse: CGSize) async -> Erinnerungseintrag {
+  private func lade(_ quelle: Fotoquelle, groesse: CGSize) async -> Erinnerungseintrag {
     guard let v = GemeinsameVerbindung.lies() else {
+      Ablage.leere()
       return Erinnerungseintrag(date: .now, bild: nil, titel: "Photo Vault", unterzeile: Texte.anmelden)
     }
-    if GemeinsameAppSperre.an { return .mitSperre }
-    guard let r = v.anfrage("api/v1/erinnerungen"),
-      let (daten, antwort) = try? await URLSession.shared.data(for: r),
-      (antwort as? HTTPURLResponse)?.statusCode == 200,
-      let e = try? JSONDecoder().decode(Antwort.self, from: daten)
-    else {
-      return Erinnerungseintrag(date: .now, bild: nil, titel: "Photo Vault", unterzeile: Texte.keinServer)
+    if GemeinsameAppSperre.an {
+      Ablage.leere()
+      return .mitSperre
     }
-    // Ein Foto für heute: jeden Tag und alle sechs Stunden ein anderes,
-    // aber nicht bei jedem Neuzeichnen.
-    let fotos = e.gruppen.flatMap { g in g.aufnahmen.filter { $0.art == "bild" }.map { (g.jahreHer, $0) } }
-    guard !fotos.isEmpty else {
-      return Erinnerungseintrag(date: .now, bild: nil, titel: Texte.keineErinnerung, unterzeile: nil)
+    let wahl: Wahl
+    do {
+      wahl = try await waehle(v, quelle)
+    } catch Ladefehler.leer(let text) {
+      return Erinnerungseintrag(date: .now, bild: nil, titel: text, unterzeile: nil)
+    } catch {
+      return Ablage.letztes(quelle.id)
+        ?? Erinnerungseintrag(date: .now, bild: nil, titel: "Photo Vault", unterzeile: Texte.keinServer)
     }
-    let stunde = Calendar.current.ordinality(of: .hour, in: .year, for: .now) ?? 0
-    let (jahre, foto) = fotos[(stunde / 6) % fotos.count]
-    let bild = await ladeBild(v, foto.id, groesse: groesse)
+    let pfad =
+      wahl.geteilt.map { "api/v1/geteilt/\(Self.kodiert($0))/aufnahmen/\(Self.kodiert(wahl.foto.id))" }
+      ?? "api/v1/aufnahmen/\(Self.kodiert(wahl.foto.id))"
+    guard let bild = await ladeBild(v, pfad, groesse: groesse) else {
+      return Ablage.letztes(quelle.id)
+        ?? Erinnerungseintrag(date: .now, bild: nil, titel: "Photo Vault", unterzeile: Texte.keinServer)
+    }
     // Während des Ladens eingeschaltet: Der neue Lauf, den die App
     // angestossen hat, könnte vor diesem fertig sein.
-    if GemeinsameAppSperre.an { return .mitSperre }
-    return Erinnerungseintrag(
-      date: .now, bild: bild, titel: Texte.vorJahren(jahre), unterzeile: Texte.datum(foto.aufgenommen))
+    if GemeinsameAppSperre.an {
+      Ablage.leere()
+      return .mitSperre
+    }
+    let eintrag = Erinnerungseintrag(
+      date: .now, bild: bild, titel: wahl.titel, unterzeile: Texte.datum(wahl.foto.aufgenommen),
+      ziel: Self.ziel(wahl))
+    Ablage.merke(eintrag, fuer: quelle.id)
+    return eintrag
+  }
+
+  /// Ein Foto der Quelle: alle drei Stunden ein anderes, aber nicht bei
+  /// jedem Neuzeichnen.
+  private func waehle(_ v: GemeinsameVerbindung, _ quelle: Fotoquelle) async throws -> Wahl {
+    let stunde = Calendar.current.ordinality(of: .hour, in: .year, for: .now) ?? 0
+    let fach = stunde / Int(Self.wechsel / 3600)
+    func an<T>(_ liste: [T]) -> T {
+      // Gestreut statt der Reihe nach: Nachbarn im Album sehen sich oft ähnlich.
+      liste[Int((UInt64(fach) &* 2_654_435_761) % UInt64(liste.count))]
+    }
+    switch quelle.art {
+    case .jahre:
+      let e: Erinnerungen = try await hole(v, "api/v1/erinnerungen")
+      let fotos = e.gruppen.flatMap { g in g.aufnahmen.filter { $0.art == "bild" }.map { (g.jahreHer, $0) } }
+      guard !fotos.isEmpty else { throw Ladefehler.leer(Texte.keineErinnerung) }
+      let (jahre, foto) = an(fotos)
+      return Wahl(foto: foto, titel: Texte.vorJahren(jahre))
+    case .album(let id):
+      let i: Inhalt = try await hole(v, "api/v1/alben/\(Self.kodiert(id))")
+      let fotos = i.aufnahmen.filter { $0.art == "bild" }
+      guard !fotos.isEmpty else { throw Ladefehler.leer(i.album?.name ?? quelle.name) }
+      return Wahl(foto: an(fotos), titel: i.album?.name ?? quelle.name)
+    case .geteilt(let id):
+      let i: Inhalt = try await hole(v, "api/v1/geteilt/\(Self.kodiert(id))")
+      let fotos = i.aufnahmen.filter { $0.art == "bild" }
+      guard !fotos.isEmpty else { throw Ladefehler.leer(i.album?.name ?? quelle.name) }
+      return Wahl(foto: an(fotos), titel: i.album?.name ?? quelle.name, geteilt: id)
+    case .person(let id):
+      let i: Inhalt = try await hole(v, "api/v1/personen/\(Self.kodiert(id))")
+      let fotos = i.aufnahmen.filter { $0.art == "bild" }
+      guard !fotos.isEmpty else { throw Ladefehler.leer(i.person?.name ?? quelle.name) }
+      return Wahl(foto: an(fotos), titel: i.person?.name ?? quelle.name)
+    }
+  }
+
+  private func hole<T: Decodable>(_ v: GemeinsameVerbindung, _ pfad: String) async throws -> T {
+    guard let r = v.anfrage(pfad),
+      let (daten, antwort) = try? await URLSession.shared.data(for: r),
+      let status = (antwort as? HTTPURLResponse)?.statusCode
+    else { throw Ladefehler.nichtErreichbar }
+    // Album gelöscht, Teilung beendet, Person zusammengelegt.
+    if status == 404 { throw Ladefehler.leer(Texte.quelleWeg) }
+    guard status == 200, let wert = try? JSONDecoder().decode(T.self, from: daten) else {
+      throw Ladefehler.nichtErreichbar
+    }
+    return wert
+  }
+
+  private static func kodiert(_ s: String) -> String {
+    s.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed.subtracting(CharacterSet(charactersIn: "/")))
+      ?? s
+  }
+
+  private static func ziel(_ w: Wahl) -> URL? {
+    var u = URLComponents()
+    u.scheme = "photovault-widget"
+    u.host = "aufnahme"
+    u.queryItems = [URLQueryItem(name: "id", value: w.foto.id)]
+    if let g = w.geteilt { u.queryItems?.append(URLQueryItem(name: "geteilt", value: g)) }
+    return u.url
   }
 
   /// Die Ansicht, gleich beim Lesen auf die Grösse des Widgets
   /// verkleinert – ein Widget darf nur wenige Megabyte belegen, und ein
   /// Foto vom Telefon hat 48 Megapixel.
-  private func ladeBild(_ v: GemeinsameVerbindung, _ id: String, groesse: CGSize) async -> UIImage? {
+  private func ladeBild(_ v: GemeinsameVerbindung, _ pfad: String, groesse: CGSize) async -> UIImage? {
     let kante = max(groesse.width, groesse.height) * 3
     for art in ["ansicht", "miniatur"] {
-      guard let r = v.anfrage("api/v1/aufnahmen/\(id)/\(art)"),
+      guard let r = v.anfrage("\(pfad)/\(art)"),
         let (datei, antwort) = try? await URLSession.shared.download(for: r),
         (antwort as? HTTPURLResponse)?.statusCode == 200,
         let quelle = CGImageSourceCreateWithURL(datei as CFURL, nil)
@@ -115,6 +367,51 @@ struct Erinnerungsanbieter: TimelineProvider {
   }
 }
 
+/// Das zuletzt gezeigte Foto je Quelle, damit es ohne Netz stehen bleibt.
+/// Liegt im eigenen Speicher der Erweiterung; App-Sperre und Abmelden
+/// leeren ihn.
+enum Ablage {
+  private struct Angaben: Codable {
+    let titel: String
+    let unterzeile: String?
+    let ziel: URL?
+  }
+
+  private static var ordner: URL? {
+    FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+      .appendingPathComponent("Fotowidget", isDirectory: true)
+  }
+
+  private static func name(_ quelle: String) -> String {
+    quelle.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "jahre"
+  }
+
+  static func merke(_ e: Erinnerungseintrag, fuer quelle: String) {
+    guard let ordner, let bild = e.bild?.jpegData(compressionQuality: 0.85),
+      let angaben = try? JSONEncoder().encode(Angaben(titel: e.titel, unterzeile: e.unterzeile, ziel: e.ziel))
+    else { return }
+    try? FileManager.default.createDirectory(at: ordner, withIntermediateDirectories: true)
+    try? bild.write(to: ordner.appendingPathComponent("\(name(quelle)).jpg"), options: .atomic)
+    try? angaben.write(to: ordner.appendingPathComponent("\(name(quelle)).json"), options: .atomic)
+  }
+
+  static func letztes(_ quelle: String) -> Erinnerungseintrag? {
+    guard let ordner,
+      let daten = try? Data(contentsOf: ordner.appendingPathComponent("\(name(quelle)).jpg")),
+      let bild = UIImage(data: daten),
+      let json = try? Data(contentsOf: ordner.appendingPathComponent("\(name(quelle)).json")),
+      let a = try? JSONDecoder().decode(Angaben.self, from: json)
+    else { return nil }
+    return Erinnerungseintrag(date: .now, bild: bild, titel: a.titel, unterzeile: a.unterzeile, ziel: a.ziel)
+  }
+
+  static func leere() {
+    Quellen.vergiss()
+    guard let ordner else { return }
+    try? FileManager.default.removeItem(at: ordner)
+  }
+}
+
 enum Texte {
   static func vorJahren(_ n: Int) -> String {
     Sprache.deutsch
@@ -124,13 +421,23 @@ enum Texte {
   static var anmelden: String { Sprache.deutsch ? "In der App anmelden" : "Sign in in the app" }
   static var keinServer: String { Sprache.deutsch ? "Server nicht erreichbar" : "Server not reachable" }
   static var keineErinnerung: String { Sprache.deutsch ? "Heute keine Erinnerung" : "No memory today" }
+  static var quelleWeg: String { Sprache.deutsch ? "Nicht mehr vorhanden" : "No longer available" }
+  static var unbekannteQuelle: String { Sprache.deutsch ? "Unbekannte Quelle" : "Unknown source" }
   /// Wie die App über ihrer Sperre (appSperreGesperrt).
   static var gesperrt: String { Sprache.deutsch ? "Photo Vault ist gesperrt" : "Photo Vault is locked" }
+  /// Die Quelle ohne Wahl – und ihr Name in der Liste der Quellen.
   static var name: String { Sprache.deutsch ? "Vor x Jahren" : "Years ago" }
+  static var widgetname: String { Sprache.deutsch ? "Fotos aus …" : "Photos from …" }
+  static var album: String { "Album" }
+  static var person: String { "Person" }
+  static func geteilt(_ von: String?) -> String {
+    guard let von, !von.isEmpty else { return Sprache.deutsch ? "Geteiltes Album" : "Shared album" }
+    return Sprache.deutsch ? "Geteilt von \(von)" : "Shared by \(von)"
+  }
   static var beschreibung: String {
     Sprache.deutsch
-      ? "Ein Foto von heute vor ein paar Jahren – aus deiner Bibliothek."
-      : "A photo from this day a few years ago – from your library."
+      ? "Fotos aus einem Album, einem geteilten Album, von einer Person oder von heute vor ein paar Jahren."
+      : "Photos from an album, a shared album, a person or from this day a few years ago."
   }
   /// Der Server schreibt die Ortszeit der Aufnahme ohne Zone
   /// („2023-10-19T14:30:00.000“) – die ersten 19 Zeichen genügen.
@@ -169,7 +476,8 @@ struct ErinnerungAnsicht: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
       } else {
         VStack(alignment: .leading, spacing: 2) {
-          Text(eintrag.titel).font(.headline).bold().lineLimit(2)
+          // Ein Album- oder Personenname ist so privat wie das Foto.
+          Text(eintrag.titel).font(.headline).bold().lineLimit(2).privacySensitive(eintrag.bild != nil)
           if let u = eintrag.unterzeile {
             Text(u).font(.caption).lineLimit(1).opacity(0.9).privacySensitive(eintrag.bild != nil)
           }
@@ -179,6 +487,7 @@ struct ErinnerungAnsicht: View {
         .padding(12)
       }
     }
+    .widgetURL(eintrag.gesperrt ? nil : eintrag.ziel)
     .containerBackground(for: .widget) { Color.black }
   }
 }
@@ -186,10 +495,11 @@ struct ErinnerungAnsicht: View {
 @main
 struct ErinnerungWidget: Widget {
   var body: some WidgetConfiguration {
-    StaticConfiguration(kind: "Erinnerung", provider: Erinnerungsanbieter()) { eintrag in
+    AppIntentConfiguration(kind: "Erinnerung", intent: FotoquelleWahl.self, provider: Erinnerungsanbieter()) {
+      eintrag in
       ErinnerungAnsicht(eintrag: eintrag)
     }
-    .configurationDisplayName(Texte.name)
+    .configurationDisplayName(Texte.widgetname)
     .description(Texte.beschreibung)
     .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     .contentMarginsDisabled()

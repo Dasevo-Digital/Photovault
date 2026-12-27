@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Das Widget „Fotos aus …“ (#701, Fotowidget.kt): alle drei Stunden ein
+     anderes Foto. Die Quelle wählt FotowidgetWahl; über „Widget anpassen“
+     lässt sie sich später ändern. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="110dp"
+    android:minHeight="110dp"
+    android:targetCellWidth="2"
+    android:targetCellHeight="2"
+    android:resizeMode="horizontal|vertical"
+    android:updatePeriodMillis="10800000"
+    android:initialLayout="@layout/fotowidget"
+    android:previewLayout="@layout/fotowidget"
+    android:configure="de.dasevo.photovault.FotowidgetWahl"
+    android:widgetFeatures="reconfigurable"
+    android:widgetCategory="home_screen"
+    android:description="@string/fotowidget_beschreibung" />

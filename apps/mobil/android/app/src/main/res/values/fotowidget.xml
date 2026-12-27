@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Das Widget „Fotos aus …“ (#701). Deutsch in values-de. -->
+<resources>
+    <string name="fotowidget_name">Photos from …</string>
+    <string name="fotowidget_beschreibung">Photos from an album, a shared album, a person or from this day a few years ago.</string>
+    <string name="fotowidget_wahl">Show photos from</string>
+    <string name="fotowidget_wahl_gesperrt">With the app lock on, only “Years ago” is available.</string>
+    <string name="fotowidget_jahre">Years ago</string>
+    <string name="fotowidget_art_album">Album</string>
+    <string name="fotowidget_art_geteilt">Shared album</string>
+    <string name="fotowidget_art_geteilt_von">shared by %1$s</string>
+    <string name="fotowidget_art_person">Person</string>
+    <string name="fotowidget_anmelden">Sign in in the app</string>
+    <string name="fotowidget_kein_server">Server not reachable</string>
+    <string name="fotowidget_keine_erinnerung">No memory today</string>
+    <string name="fotowidget_weg">No longer available</string>
+    <string name="fotowidget_gesperrt">Photo Vault is locked</string>
+    <plurals name="fotowidget_vor_jahren">
+        <item quantity="one">One year ago</item>
+        <item quantity="other">%1$d years ago</item>
+    </plurals>
+</resources>
