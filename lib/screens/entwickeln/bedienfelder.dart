@@ -88,7 +88,7 @@ mixin _Bedienfelder on _EntwickelnBasis {
             // würde für diese Zeitspanne den ALTEN Stand zeigen, das Bild
             // also sichtbar zurückspringen. Zurückgesetzt wird in
             // _requestPreview(), sobald das neue Bild vorliegt.
-            onChangeEnd: null,
+            onChangeEnd: enabled ? (_) => _zugBeendet() : null,
             onChanged: enabled
                 ? (v) {
                     onChanged(v);
@@ -125,6 +125,12 @@ mixin _Bedienfelder on _EntwickelnBasis {
     }
   }
 
+  /// Das Ende eines Zugs an einem Regler: Der Stand gehört jetzt in den
+  /// Verlauf, nicht erst, wenn der Render dazu fertig ist (#690). Lief der
+  /// Zug über den Entpreller, findet dessen Schritt denselben Stand schon
+  /// vor und legt keinen zweiten an.
+  void _zugBeendet() => _merkeSchritt();
+
   /// Kurve und Farbmischer während ihrer Geste: Mit Shader zeichnet der,
   /// nativ gerechnet wird erst am Ende ([_gesteBeendet]). Ohne Shader
   /// stünde das Bild bis dahin still – wie bei den Reglern (#655).
@@ -133,10 +139,15 @@ mixin _Bedienfelder on _EntwickelnBasis {
   }
 
   /// Das Ende einer Geste an Kurve oder Farbmischer. Ohne Shader hat
-  /// [_liveNativ] den letzten Stand schon gerechnet und in den Verlauf
-  /// gelegt; ein weiterer Render zeigte dasselbe Bild noch einmal.
+  /// [_liveNativ] den letzten Stand schon gerechnet; ein weiterer Render
+  /// zeigte dasselbe Bild noch einmal. In den Verlauf gehört er trotzdem,
+  /// und zwar jetzt (#690).
   void _gesteBeendet() {
-    if (_shaderMoeglich) _scheduleRerender();
+    if (_shaderMoeglich) {
+      _scheduleRerender();
+    } else {
+      _merkeSchritt();
+    }
   }
 
   /// Wie weit die KI-Restaurierung dieses Fotos ist.

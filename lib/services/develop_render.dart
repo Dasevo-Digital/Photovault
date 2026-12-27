@@ -45,7 +45,14 @@ class DevelopRender {
   /// Auf macOS bleibt Core Image maßgeblich: Bei RAW wirken die Regler dort
   /// auf den Rohdaten (beim Demosaicing), was deutlich mehr Spielraum hat
   /// als eine Korrektur am fertigen Bild.
-  static bool get istMassgeblich => !Platform.isMacOS;
+  static bool get istMassgeblich =>
+      istMassgeblichFuerTests ?? !Platform.isMacOS;
+
+  /// Erzwingt im Test den Weg einer anderen Plattform: `true` rechnet wie
+  /// unter Linux und Windows, `false` wie unter macOS. `null` folgt der
+  /// laufenden Plattform.
+  @visibleForTesting
+  static bool? istMassgeblichFuerTests;
 
   /// Regler, die dieser Weg nicht umsetzt – unabhängig davon, ob sie
   /// gerade gesetzt sind.

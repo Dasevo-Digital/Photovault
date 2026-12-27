@@ -435,12 +435,10 @@ abstract class _EntwickelnBasis extends State<DevelopScreen> {
   /// Endpunkt beim Verlauf, die direkt im GradientShape-Entwurf leben).
   Offset? _ellipseDragAnchor;
 
-  /// Ob gerade ein nativer Render laeuft, ob danach gleich noch einer
-  /// faellig ist und ob sein Ergebnis in den Verlauf gehoert (siehe
-  /// `_einzeln`).
+  /// Ob gerade ein nativer Render laeuft und ob danach gleich noch einer
+  /// faellig ist (siehe `_einzeln`).
   bool _liveRendert = false;
   bool _liveNochmal = false;
-  bool _liveSchrittFaellig = false;
 
   /// Der Rand, in dem das Vorschaubild im Maskeneditor sitzt. Muss mit
   /// dem `Padding` in [_buildShapeMaskEditor] und
@@ -458,6 +456,7 @@ abstract class _EntwickelnBasis extends State<DevelopScreen> {
   Future<void> _requestPreview();
   Future<void> _liveNativ();
   void _scheduleRerender();
+  void _merkeSchritt();
   bool get _shaderMoeglich;
   void _selectMask(DevelopMaskData mask);
   void _selectGlobalAdjustments();

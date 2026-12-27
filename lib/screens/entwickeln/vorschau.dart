@@ -412,7 +412,7 @@ mixin _Vorschau on _EntwickelnBasis {
   /// zusammengefasst. Schnelle Dateien bekommen dadurch viele Bilder,
   /// langsame wenige – von selbst, ohne dass irgendwo eine Zahl steht.
   @override
-  Future<void> _liveNativ() => _einzeln(liveSchritt: true);
+  Future<void> _liveNativ() => _einzeln();
 
   /// Rechnet die Vorschau, aber nie zwei Läufe zugleich: Kommt während
   /// eines Laufs ein neuer Stand, wird er zu einem Nachzügler (siehe
@@ -423,15 +423,16 @@ mixin _Vorschau on _EntwickelnBasis {
   /// dessen Ergebnis, nicht die Arbeit. Unter Linux und Windows hiess das
   /// zwei Umwandlungen desselben RAW nebeneinander.
   ///
-  /// [liveSchritt]: Der Stand am Ende des Laufs gehört in den Verlauf –
-  /// erst wenn nichts mehr nachkommt, denn der Verlauf soll einen Schritt
-  /// je Zug bekommen, nicht einen je Zwischenbild. Ohne das fehlten die
-  /// Regler, die nicht über den Entpreller laufen, im Verlauf ganz. Der
-  /// Entpreller hält seinen Schritt selbst fest; hielte auch sein Lauf
-  /// am Ende einen fest, käme mitten in einem Shader-Zug ein
-  /// Zwischenstand hinein.
-  Future<void> _einzeln({required bool liveSchritt}) async {
-    if (liveSchritt) _liveSchrittFaellig = true;
+  /// **In den Verlauf schreibt dieser Lauf nichts** (#690). Bis 3.89 hielt
+  /// er den Stand fest, sobald sein letzter Render fertig war. Der Verlauf
+  /// hing damit an der Renderzeit, und die ist unter Linux und Windows
+  /// eine ganz andere: Dort rechnet der Shader das ganze Bild samt
+  /// Kodierung, ein RAW geht vorher durch die Umwandlung. Wer nach dem
+  /// Loslassen in den Verlauf sah, fand seinen Zug noch nicht, und ein
+  /// Render, der hängen blieb oder scheiterte, nahm ihn ganz mit. Jetzt
+  /// hält das Ende der Geste den Schritt fest ([_zugBeendet],
+  /// [_gesteBeendet]), auf jeder Plattform gleich.
+  Future<void> _einzeln() async {
     if (_liveRendert) {
       _liveNochmal = true;
       return;
@@ -442,10 +443,6 @@ mixin _Vorschau on _EntwickelnBasis {
         _liveNochmal = false;
         await _requestPreview();
       } while (_liveNochmal && mounted);
-      if (_liveSchrittFaellig) {
-        _liveSchrittFaellig = false;
-        _merkeSchritt();
-      }
     } finally {
       _liveRendert = false;
     }
@@ -458,10 +455,11 @@ mixin _Vorschau on _EntwickelnBasis {
     // jeder Punkt Reglerweg ein Schritt, und der Verlauf haette nach
     // einem Zug zweihundert Eintraege.
     _merkeSchritt();
-    unawaited(_einzeln(liveSchritt: false));
+    unawaited(_einzeln());
   });
 
   /// Haelt den aktuellen Stand als Schritt fest, wenn er neu ist.
+  @override
   void _merkeSchritt() {
     if (!_sitzungBegonnen) return;
     final vorher = _sitzung.length;

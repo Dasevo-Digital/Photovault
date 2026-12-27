@@ -12,6 +12,7 @@ import 'package:kern/db/database.dart';
 import 'package:kern/services/bildzuschnitt.dart';
 import 'package:photo_vault/l10n/app_localizations.dart';
 import 'package:photo_vault/screens/develop_screen.dart';
+import 'package:photo_vault/services/develop_render.dart';
 import 'package:kern/services/storage_paths.dart';
 import 'package:photo_vault/theme/app_theme.dart';
 import 'package:photo_vault/widgets/develop_preview.dart'
@@ -257,34 +258,52 @@ void main() {
   });
 
   group('Der Verlauf', () {
-    testWidgets('haelt schon waehrend der Sitzung fest, was getan wurde', (
-      tester,
-    ) async {
-      await zeige(tester);
-      // Der Regler fuer die Belichtung steht ganz oben in der Spalte.
-      final regler = find.byType(Slider).first;
-      await tester.drag(regler, const Offset(60, 0));
-      await takte(tester);
+    // Beide Renderwege (#690): Unter Linux und Windows rechnet der Shader
+    // das gespeicherte Bild selbst (DevelopRender), unter macOS Core Image
+    // über den Kanal. Im Prüfstand antwortet der Kanal sofort, der
+    // Dart-Weg liest die Datei und wird hier nie fertig – wie ein Render,
+    // der an einem grossen RAW noch rechnet. Der Verlauf darf an keinem
+    // von beiden hängen.
+    for (final (wie, dartWeg) in [
+      ('wie unter macOS', false),
+      ('wie unter Linux und Windows', true),
+    ]) {
+      group(wie, () {
+        setUp(() => DevelopRender.istMassgeblichFuerTests = dartWeg);
+        tearDown(() => DevelopRender.istMassgeblichFuerTests = null);
 
-      await tester.tap(find.byIcon(Icons.history));
-      await takte(tester, 20);
+        testWidgets('haelt schon waehrend der Sitzung fest, was getan wurde', (
+          tester,
+        ) async {
+          await zeige(tester);
+          // Der Regler fuer die Belichtung steht ganz oben in der Spalte.
+          final regler = find.byType(Slider).first;
+          await tester.drag(regler, const Offset(60, 0));
+          await takte(tester);
 
-      // Nicht nur wann, auch was: Vorher stand hier eine Liste von
-      // Zeitpunkten, und nichts sonst.
-      expect(find.text('Diese Sitzung'), findsOneWidget);
-      expect(find.text('Belichtung'), findsWidgets);
-      expect(find.text('Stand beim Öffnen'), findsOneWidget);
-      await abbauen(tester);
-    });
+          await tester.tap(find.byIcon(Icons.history));
+          await takte(tester, 20);
 
-    testWidgets('ohne jede Aenderung gibt es nichts zu zeigen', (tester) async {
-      await zeige(tester);
-      await tester.tap(find.byIcon(Icons.history));
-      await takte(tester, 20);
-      // Ein einziger Schritt ist kein Verlauf.
-      expect(find.text('Diese Sitzung'), findsNothing);
-      await abbauen(tester);
-    });
+          // Nicht nur wann, auch was: Vorher stand hier eine Liste von
+          // Zeitpunkten, und nichts sonst.
+          expect(find.text('Diese Sitzung'), findsOneWidget);
+          expect(find.text('Belichtung'), findsWidgets);
+          expect(find.text('Stand beim Öffnen'), findsOneWidget);
+          await abbauen(tester);
+        });
+
+        testWidgets('ohne jede Aenderung gibt es nichts zu zeigen', (
+          tester,
+        ) async {
+          await zeige(tester);
+          await tester.tap(find.byIcon(Icons.history));
+          await takte(tester, 20);
+          // Ein einziger Schritt ist kein Verlauf.
+          expect(find.text('Diese Sitzung'), findsNothing);
+          await abbauen(tester);
+        });
+      });
+    }
   });
   group('Mehrere Masken', () {
     /// **Nur die gewählte Maske wurde gespeichert.** Die Regler zeigen eine
