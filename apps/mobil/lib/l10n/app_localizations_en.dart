@@ -872,6 +872,9 @@ class AppTexteEn extends AppTexte {
   String get auswahlHerunterladen => 'To device';
 
   @override
+  String get auswahlGast => 'Guest view';
+
+  @override
   String get auswahlPapierkorb => 'Trash';
 
   @override
@@ -1338,6 +1341,41 @@ class AppTexteEn extends AppTexte {
 
   @override
   String get appSperreGesperrt => 'Photo Vault is locked';
+
+  @override
+  String get gastTitel => 'Start guest view?';
+
+  @override
+  String gastText(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'Only these $n items can be seen',
+      one: 'Only this item can be seen',
+    );
+    return '$_temp0 – without sharing, deleting and details. To end it, the device asks for Face ID, fingerprint or passcode.';
+  }
+
+  @override
+  String get gastTippIos =>
+      'To keep anyone from leaving the app: “Guided Access” in Settings under Accessibility.';
+
+  @override
+  String get gastTippAndroid =>
+      'To keep anyone from leaving the app: “App pinning” in Settings under Security.';
+
+  @override
+  String get gastStarten => 'Start';
+
+  @override
+  String get gastBeenden => 'End guest view';
+
+  @override
+  String get gastBeendenGrund => 'End guest view';
+
+  @override
+  String get gastOhneSperre =>
+      'Guest view needs a screen lock (passcode, Face ID or fingerprint) – otherwise anyone could end it.';
 
   @override
   String get appSperreEntsperren => 'Unlock';

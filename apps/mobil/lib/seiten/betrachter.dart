@@ -52,11 +52,19 @@ class Betrachter extends StatefulWidget {
     required this.zeilen,
     required this.start,
     this.imPapierkorb = false,
+    this.gast = false,
   });
 
   final Sitzung sitzung;
   final List<Rasterzeile> zeilen;
   final int start;
+
+  /// Die Gastansicht (#696, `gastansicht.dart`): nur wischen, zoomen und
+  /// abspielen – keine Leiste, kein Infoblatt, kein Teilen, Löschen oder
+  /// Bearbeiten, und Wischen nach oben oder unten tut nichts. Beendet wird
+  /// sie über den Knopf mit dem Schloss; die Gerätesperre fragt der
+  /// Rahmen um sie herum ab.
+  final bool gast;
 
   /// Die Aufnahmen liegen im Papierkorb: zurückholen statt Favorit und
   /// Papierkorb.
@@ -472,7 +480,20 @@ class _BetrachterState extends State<Betrachter> {
     return Scaffold(
       backgroundColor: Colors.black.withValues(alpha: 1 - anteil * 0.85),
       extendBodyBehindAppBar: true,
-      appBar: _leiste && _zug == 0
+      // Zum Beenden nur ein Schloss – es fragt über den Rahmen nach der
+      // Gerätesperre (#696).
+      floatingActionButtonLocation: FloatingActionButtonLocation.endTop,
+      floatingActionButton: widget.gast && _leiste
+          ? FloatingActionButton.small(
+              tooltip: t.gastBeenden,
+              backgroundColor: Colors.black54,
+              foregroundColor: Colors.white,
+              elevation: 0,
+              onPressed: () => Navigator.maybePop(context),
+              child: const Icon(Icons.lock_outline),
+            )
+          : null,
+      appBar: _leiste && _zug == 0 && !widget.gast
           ? AppBar(
               backgroundColor: Colors.black54,
               foregroundColor: Colors.white,
@@ -687,8 +708,12 @@ class _BetrachterState extends State<Betrachter> {
           : null,
       body: GestureDetector(
         onTap: _aufziehen ? null : () => setState(() => _leiste = !_leiste),
-        onVerticalDragUpdate: _gezoomt || _aufziehen ? null : _zugWeiter,
-        onVerticalDragEnd: _gezoomt || _aufziehen ? null : _zugEnde,
+        onVerticalDragUpdate: _gezoomt || _aufziehen || widget.gast
+            ? null
+            : _zugWeiter,
+        onVerticalDragEnd: _gezoomt || _aufziehen || widget.gast
+            ? null
+            : _zugEnde,
         child: AnimatedContainer(
           duration: _zieht ? Duration.zero : const Duration(milliseconds: 180),
           curve: Curves.easeOut,

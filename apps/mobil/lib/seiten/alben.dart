@@ -17,6 +17,7 @@ import '../sitzung.dart';
 import 'angaben.dart' show groesseText;
 import 'raster.dart';
 import 'diashow.dart';
+import 'gastansicht.dart';
 import 'freigaben.dart';
 import 'package:teilen_ui/geteilte_alben.dart';
 import 'albenordnung.dart';
@@ -468,6 +469,7 @@ enum _Albumaktion {
   beschreibung,
   sortierung,
   anordnen,
+  gast,
   link,
   konten,
   beschriftungen,
@@ -646,6 +648,14 @@ class _AlbumSeiteState extends State<AlbumSeite> {
   Future<void> _waehle(_Albumaktion a) async {
     final v = sitzung.abgleich?.verbindung;
     switch (a) {
+      case _Albumaktion.gast:
+        // Das ganze Album zum Zeigen, Verlassen mit der Gerätesperre (#696).
+        final alle = await sitzung.db.watchAlbumAssets(album.id).first;
+        if (!mounted) return;
+        await starteGastansicht(context, sitzung, [
+          for (final x in alle)
+            if (!x.isLocked && !x.isTrashed) Rasterzeile.aus(x),
+        ]);
       case _Albumaktion.beschreibung:
         await bearbeiteAlbumbeschreibung(context, sitzung.db, album);
       case _Albumaktion.sortierung:
@@ -757,6 +767,11 @@ class _AlbumSeiteState extends State<AlbumSeite> {
                 _Albumaktion.anordnen,
                 Icons.drag_indicator,
                 t.albumAnordnen,
+              ),
+              eintrag(
+                _Albumaktion.gast,
+                Icons.co_present_outlined,
+                t.auswahlGast,
               ),
               const PopupMenuDivider(),
               eintrag(_Albumaktion.link, Icons.link_rounded, t.albumAlsLink),

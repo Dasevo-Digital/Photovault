@@ -875,6 +875,9 @@ class AppTexteDe extends AppTexte {
   String get auswahlHerunterladen => 'Aufs Gerät';
 
   @override
+  String get auswahlGast => 'Gastansicht';
+
+  @override
   String get auswahlPapierkorb => 'Papierkorb';
 
   @override
@@ -1341,6 +1344,41 @@ class AppTexteDe extends AppTexte {
 
   @override
   String get appSperreGesperrt => 'Photo Vault ist gesperrt';
+
+  @override
+  String get gastTitel => 'Gastansicht starten?';
+
+  @override
+  String gastText(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'Zu sehen sind nur diese $n Aufnahmen',
+      one: 'Zu sehen ist nur diese Aufnahme',
+    );
+    return '$_temp0 – ohne Teilen, Löschen und Angaben. Zum Beenden fragt das Gerät nach Face ID, Fingerabdruck oder Code.';
+  }
+
+  @override
+  String get gastTippIos =>
+      'Damit niemand die App verlässt: „Geführter Zugriff“ in den Einstellungen unter Bedienungshilfen.';
+
+  @override
+  String get gastTippAndroid =>
+      'Damit niemand die App verlässt: „App anpinnen“ in den Einstellungen unter Sicherheit.';
+
+  @override
+  String get gastStarten => 'Starten';
+
+  @override
+  String get gastBeenden => 'Gastansicht beenden';
+
+  @override
+  String get gastBeendenGrund => 'Gastansicht beenden';
+
+  @override
+  String get gastOhneSperre =>
+      'Die Gastansicht braucht eine Gerätesperre (Code, Face ID oder Fingerabdruck) – sonst könnte jeder sie beenden.';
 
   @override
   String get appSperreEntsperren => 'Entsperren';

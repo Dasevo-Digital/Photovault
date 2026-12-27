@@ -1405,6 +1405,12 @@ abstract class AppTexte {
   /// **'Aufs Gerät'**
   String get auswahlHerunterladen;
 
+  /// No description provided for @auswahlGast.
+  ///
+  /// In de, this message translates to:
+  /// **'Gastansicht'**
+  String get auswahlGast;
+
   /// No description provided for @auswahlPapierkorb.
   ///
   /// In de, this message translates to:
@@ -2016,6 +2022,54 @@ abstract class AppTexte {
   /// In de, this message translates to:
   /// **'Photo Vault ist gesperrt'**
   String get appSperreGesperrt;
+
+  /// No description provided for @gastTitel.
+  ///
+  /// In de, this message translates to:
+  /// **'Gastansicht starten?'**
+  String get gastTitel;
+
+  /// No description provided for @gastText.
+  ///
+  /// In de, this message translates to:
+  /// **'{n, plural, =1{Zu sehen ist nur diese Aufnahme} other{Zu sehen sind nur diese {n} Aufnahmen}} – ohne Teilen, Löschen und Angaben. Zum Beenden fragt das Gerät nach Face ID, Fingerabdruck oder Code.'**
+  String gastText(int n);
+
+  /// No description provided for @gastTippIos.
+  ///
+  /// In de, this message translates to:
+  /// **'Damit niemand die App verlässt: „Geführter Zugriff“ in den Einstellungen unter Bedienungshilfen.'**
+  String get gastTippIos;
+
+  /// No description provided for @gastTippAndroid.
+  ///
+  /// In de, this message translates to:
+  /// **'Damit niemand die App verlässt: „App anpinnen“ in den Einstellungen unter Sicherheit.'**
+  String get gastTippAndroid;
+
+  /// No description provided for @gastStarten.
+  ///
+  /// In de, this message translates to:
+  /// **'Starten'**
+  String get gastStarten;
+
+  /// No description provided for @gastBeenden.
+  ///
+  /// In de, this message translates to:
+  /// **'Gastansicht beenden'**
+  String get gastBeenden;
+
+  /// No description provided for @gastBeendenGrund.
+  ///
+  /// In de, this message translates to:
+  /// **'Gastansicht beenden'**
+  String get gastBeendenGrund;
+
+  /// No description provided for @gastOhneSperre.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Gastansicht braucht eine Gerätesperre (Code, Face ID oder Fingerabdruck) – sonst könnte jeder sie beenden.'**
+  String get gastOhneSperre;
 
   /// No description provided for @appSperreEntsperren.
   ///

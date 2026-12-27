@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -25,6 +26,7 @@ import 'ort_waehlen.dart';
 import 'varianten.dart';
 import 'vergleich.dart';
 import 'freigaben.dart';
+import 'gastansicht.dart';
 import 'weitergabe.dart';
 
 /// Das Blatt unter einem Raster, sobald etwas ausgewählt ist (Issue
@@ -77,6 +79,20 @@ class _AuswahlleisteState extends State<Auswahlleiste> {
   // mit jeder gewählten Kachel neu.
   late final Future<List<AlbumData>> _alben = _db.alleAlben();
   final _titelbilder = <String, Future<AssetData?>>{};
+
+  /// Ob das Gerät eine Sperre hat – ohne sie ist die Gastansicht grau
+  /// (#696); `null`, solange unbekannt.
+  bool? _gastGeht;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(
+      gastschloss(sitzung).verfuegbar().then((v) {
+        if (mounted) setState(() => _gastGeht = v);
+      }),
+    );
+  }
 
   Sitzung get sitzung => widget.sitzung;
   List<Rasterzeile> get zeilen => widget.zeilen;
@@ -377,6 +393,11 @@ class _AuswahlleisteState extends State<Auswahlleiste> {
     if (l.fehlgeschlagen == 0) aufheben();
   }
 
+  /// Die Gastansicht mit genau dieser Auswahl (#696), in der Reihenfolge
+  /// des Rasters. Ohne Gerätesperre sagt sie, warum nicht.
+  Future<void> _gast(BuildContext context) =>
+      starteGastansicht(context, sitzung, [...zeilen], beimStart: aufheben);
+
   /// Das Video zu einem Live Photo (#706), sonst `null`. Lässt es sich
   /// nicht laden, scheitert die Aufnahme – ein zweiter Versuch bringt sie
   /// dann samt Bewegung, statt sie jetzt still als Standbild abzulegen.
@@ -641,6 +662,13 @@ class _AuswahlleisteState extends State<Auswahlleiste> {
                     text: t.auswahlPapierkorb,
                     onPressed: () => _papierkorb(context),
                   ),
+                  // Nur diese zeigen, Verlassen mit der Gerätesperre (#696).
+                  _Aktion(
+                    icon: Icons.co_present_outlined,
+                    text: t.auswahlGast,
+                    ausgegraut: _gastGeht == false,
+                    onPressed: () => _gast(context),
+                  ),
                 ],
               ),
               const Divider(height: 1),
@@ -772,31 +800,40 @@ class _Aktion extends StatelessWidget {
     required this.icon,
     required this.text,
     required this.onPressed,
+    this.ausgegraut = false,
   });
 
   final IconData icon;
   final String text;
   final VoidCallback onPressed;
 
-  Widget inhalt(BuildContext context) => InkWell(
-    onTap: onPressed,
-    child: Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon),
-          const SizedBox(height: 2),
-          Text(
-            text,
-            style: Theme.of(context).textTheme.labelSmall,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ],
+  /// Grau, aber antippbar – der Tipp sagt dann, warum es nicht geht.
+  final bool ausgegraut;
+
+  Widget inhalt(BuildContext context) {
+    final grau = ausgegraut ? Theme.of(context).disabledColor : null;
+    return InkWell(
+      onTap: onPressed,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, color: grau),
+            const SizedBox(height: 2),
+            Text(
+              text,
+              style: Theme.of(
+                context,
+              ).textTheme.labelSmall?.copyWith(color: grau),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 
   @override
   Widget build(BuildContext context) => Expanded(child: inhalt(context));

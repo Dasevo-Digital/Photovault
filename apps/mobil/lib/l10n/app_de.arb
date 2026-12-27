@@ -466,6 +466,7 @@
   "auswahlFavorit": "Favorit",
   "auswahlTeilen": "Teilen",
   "auswahlHerunterladen": "Aufs Gerät",
+  "auswahlGast": "Gastansicht",
   "auswahlPapierkorb": "Papierkorb",
   "auswahlPapierkorbTitel": "{n, plural, =1{Die Aufnahme in den Papierkorb legen?} other{{n} Aufnahmen in den Papierkorb legen?}}",
   "@auswahlPapierkorbTitel": {
@@ -780,6 +781,21 @@
   "@appSperreMinuten": {"placeholders": {"n": {"type": "int"}}},
   "appSperreGrund": "Photo Vault entsperren",
   "appSperreGesperrt": "Photo Vault ist gesperrt",
+  "gastTitel": "Gastansicht starten?",
+  "gastText": "{n, plural, =1{Zu sehen ist nur diese Aufnahme} other{Zu sehen sind nur diese {n} Aufnahmen}} – ohne Teilen, Löschen und Angaben. Zum Beenden fragt das Gerät nach Face ID, Fingerabdruck oder Code.",
+  "@gastText": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "gastTippIos": "Damit niemand die App verlässt: „Geführter Zugriff“ in den Einstellungen unter Bedienungshilfen.",
+  "gastTippAndroid": "Damit niemand die App verlässt: „App anpinnen“ in den Einstellungen unter Sicherheit.",
+  "gastStarten": "Starten",
+  "gastBeenden": "Gastansicht beenden",
+  "gastBeendenGrund": "Gastansicht beenden",
+  "gastOhneSperre": "Die Gastansicht braucht eine Gerätesperre (Code, Face ID oder Fingerabdruck) – sonst könnte jeder sie beenden.",
   "appSperreEntsperren": "Entsperren",
   "appSperreNichtVerfuegbar": "Auf diesem Gerät ist weder Face ID oder Touch ID noch ein Gerätecode eingerichtet.",
   "angabenVarianten": "{n} Varianten dieser Aufnahme",
