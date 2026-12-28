@@ -30,8 +30,9 @@ abstract final class Bibliotheksfarben {
   // Was es nur am Rechner als eigenen Bereich gibt.
   static const werkzeuge = Color(0xFF978365);
 
-  // Was es nur auf dem Handy gibt (#611).
+  // Was es nur auf dem Handy gibt (#611, #725).
   static const strecke = Color(0xFF46A758);
+  static const rituale = Color(0xFFE54666);
 }
 
 abstract final class Bibliothekssymbole {
@@ -62,6 +63,7 @@ abstract final class Bibliothekssymbole {
   static const kalender = Icons.calendar_month_outlined;
   static const werkzeuge = Icons.build_outlined;
   static const strecke = Icons.route_outlined;
+  static const rituale = Icons.event_repeat_outlined;
 }
 
 /// Das Symbol eines Eintrags auf einer Glaskachel seiner Farbe – wie

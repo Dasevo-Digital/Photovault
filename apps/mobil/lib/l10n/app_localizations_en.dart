@@ -2814,6 +2814,176 @@ class AppTexteEn extends AppTexte {
   String get bibKalender => 'Calendar';
 
   @override
+  String get bibRituale => 'Rituals';
+
+  @override
+  String get ritualeLeer =>
+      'No ritual yet. A ritual reminds you to take a photo at the time you choose – the view from the window every Sunday, the children against the same wall on their birthday – and collects the photos in an album.';
+
+  @override
+  String get ritualNeu => 'New ritual';
+
+  @override
+  String get ritualBearbeiten => 'Edit ritual';
+
+  @override
+  String get ritualBeenden => 'End ritual';
+
+  @override
+  String ritualBeendenFrage(String name) {
+    return 'End the ritual of “$name”? The album and its photos stay.';
+  }
+
+  @override
+  String get ritualBeendet => 'Ritual ended';
+
+  @override
+  String get ritualGespeichert => 'Ritual saved';
+
+  @override
+  String get ritualAlbumOeffnen => 'Open album';
+
+  @override
+  String get ritualFotoAufnehmen => 'Take photo';
+
+  @override
+  String get ritualAlbum => 'Album';
+
+  @override
+  String get ritualNeuesAlbum => 'New album';
+
+  @override
+  String get ritualName => 'Name';
+
+  @override
+  String get ritualNameBeispiel => 'e.g. View from the window';
+
+  @override
+  String get ritualNameFehlt => 'Give the ritual a name.';
+
+  @override
+  String get ritualRhythmus => 'How often';
+
+  @override
+  String get ritualWoechentlich => 'Weekly';
+
+  @override
+  String get ritualMonatlich => 'Monthly';
+
+  @override
+  String get ritualJaehrlich => 'Yearly';
+
+  @override
+  String get ritualTageFehlen => 'Choose at least one weekday.';
+
+  @override
+  String get ritualTag => 'Day';
+
+  @override
+  String get ritualTagHinweis =>
+      'In months without this day, the ritual reminds you on the last day of the month.';
+
+  @override
+  String get ritualMonat => 'Month';
+
+  @override
+  String get ritualUhrzeit => 'Time';
+
+  @override
+  String get ritualErklaerung =>
+      'At the chosen time a notification without a photo appears. If the album already has a photo from that day, it is skipped. Photos from the ritual camera reach the album through the backup.';
+
+  @override
+  String ritualTaeglich(String uhrzeit) {
+    return 'Every day at $uhrzeit';
+  }
+
+  @override
+  String ritualBeschreibungWoche(String tage, String uhrzeit) {
+    return '$tage at $uhrzeit';
+  }
+
+  @override
+  String ritualBeschreibungMonat(int tag, String uhrzeit) {
+    return 'Every month on day $tag at $uhrzeit';
+  }
+
+  @override
+  String ritualBeschreibungJahr(String datum, String uhrzeit) {
+    return 'Every year on $datum at $uhrzeit';
+  }
+
+  @override
+  String ritualSerie(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n in a row',
+      one: '1 in a row',
+      zero: 'No streak yet',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get ritualHeuteErledigt => 'Done for today';
+
+  @override
+  String ritualNaechstes(String datum, String uhrzeit) {
+    return 'Next: $datum, $uhrzeit';
+  }
+
+  @override
+  String get ritualMitteilungText => 'Time for today’s photo.';
+
+  @override
+  String get ritualMitteilungTitel => 'Photo ritual';
+
+  @override
+  String get ritualMitteilungenAus =>
+      'Notifications are off – the rituals won’t remind you.';
+
+  @override
+  String get ritualMitteilungenErlauben => 'Allow';
+
+  @override
+  String get ritualSicherungAus =>
+      'Backup is off. Photos from the ritual camera reach the album once it runs.';
+
+  @override
+  String get ritualSicherungAlben =>
+      'Backup is limited to some albums on this phone. If the camera album isn’t among them, photos from the ritual camera won’t reach the album.';
+
+  @override
+  String get ritualKameraAusloesen => 'Take photo';
+
+  @override
+  String get ritualKameraWechseln => 'Switch camera';
+
+  @override
+  String get ritualKameraVorlage => 'Show last photo';
+
+  @override
+  String get ritualKeineKamera => 'This device has no camera.';
+
+  @override
+  String get ritualKeinKamerazugriff =>
+      'The app isn’t allowed to use the camera. You can change this in the phone’s settings.';
+
+  @override
+  String get ritualFotoNichtGespeichert =>
+      'The photo couldn’t be saved to the photo library.';
+
+  @override
+  String ritualFotoGespeichert(String album) {
+    return 'Saved – after the backup it will be in “$album”.';
+  }
+
+  @override
+  String get ritualFotoOhneSicherung =>
+      'Saved. It goes into the album once the backup runs.';
+
+  @override
   String get rbFamilientage => 'Family days';
 
   @override

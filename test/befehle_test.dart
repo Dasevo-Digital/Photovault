@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kern/db/database.dart';
 import 'package:kern/services/exif_camera.dart';
 import 'package:kern/services/erinnerungsfilter.dart';
+import 'package:kern/services/fotoritual.dart';
 import 'package:kern/services/search_filters.dart';
 import 'package:kern/services/stammbaum.dart';
 import 'package:kern/services/urheberangaben.dart';
@@ -52,6 +53,11 @@ void main() {
       const AlbumTitelbildSetzen('al1', null),
       const AlbumBeschreibungSetzen('al1', 'Sommer am See – „mit Ü“'),
       const AlbumSortierungSetzen('al1', 'eigene'),
+      AlbumRitualSetzen(
+        'al1',
+        Fotoritual.woechentlich([7], stunde: 10, minute: 0),
+      ),
+      const AlbumRitualSetzen('al2', null),
       const AlbumReihenfolgeSetzen('al1', {'a1': 1024.5, 'a2': null}),
       AlbumOrdnerAnlegen('o1', 'Urlaube', DateTime(2026, 12, 7), position: 2),
       const AlbumOrdnerUmbenennen('o1', 'Reisen'),
@@ -433,6 +439,7 @@ void main() {
       AlbumTitelbildSetzen() => 'albumTitelbildSetzen',
       AlbumBeschreibungSetzen() => 'albumBeschreibungSetzen',
       AlbumSortierungSetzen() => 'albumSortierungSetzen',
+      AlbumRitualSetzen() => 'albumRitualSetzen',
       AlbumReihenfolgeSetzen() => 'albumReihenfolgeSetzen',
       AlbumOrdnerAnlegen() => 'albumOrdnerAnlegen',
       AlbumOrdnerUmbenennen() => 'albumOrdnerUmbenennen',
@@ -694,6 +701,50 @@ void main() {
         );
       },
     );
+
+    // Fotorituale (#725): eine Eigenschaft des Albums, die jedes Gerät
+    // über den Abgleich bekommt.
+    test('Album: Ritual setzen, ändern und beenden', () async {
+      await db.fuehreAus(AlbumAnlegen('al1', 'Garten', DateTime(2026, 7, 1)));
+      await db.fuehreAus(AlbumAnlegen('al2', 'Urlaub', DateTime(2026, 7, 2)));
+      await db.fuehreAus(const AlbumFuellen('al1', ['a1', 'a2']));
+      final sonntags = Fotoritual.woechentlich([7], stunde: 10, minute: 0);
+      await db.fuehreAus(AlbumRitualSetzen('al1', sonntags));
+      var album = (await db.albumMitKennung('al1'))!;
+      expect(Fotoritual.aus(album.ritual), sonntags);
+      expect([for (final a in await db.ritualalben()) a.id], ['al1']);
+      final zeiten = await db.ritualAufnahmezeiten(['al1', 'al2']);
+      expect(zeiten['al1'], hasLength(2));
+      expect(zeiten['al2'], isEmpty);
+      // Ein Foto im Papierkorb zählt nicht mehr.
+      await db.fuehreAus(InDenPapierkorb(['a2']));
+      expect((await db.ritualAufnahmezeiten(['al1']))['al1'], hasLength(1));
+
+      final monatlich = Fotoritual.monatlich(15, stunde: 9, minute: 30);
+      await db.fuehreAus(AlbumRitualSetzen('al1', monatlich));
+      album = (await db.albumMitKennung('al1'))!;
+      expect(Fotoritual.aus(album.ritual), monatlich);
+
+      // Beenden: Album und Fotos bleiben.
+      await db.fuehreAus(const AlbumRitualSetzen('al1', null));
+      album = (await db.albumMitKennung('al1'))!;
+      expect(album.ritual, isNull);
+      expect(await db.ritualalben(), isEmpty);
+      expect(await db.imAlbum('al1', ['a1']), {'a1'});
+
+      // Was niemand lesen kann, nimmt der Befehl nicht an.
+      for (final roh in <Object?>[
+        'sonntags',
+        {'rhythmus': 'taeglich', 'stunde': 1, 'minute': 0},
+        {'rhythmus': 'woche', 'wochentage': <int>[], 'stunde': 1, 'minute': 0},
+      ]) {
+        expect(
+          () => AlbumRitualSetzen.aus({'albumId': 'al1', 'ritual': roh}),
+          throwsFormatException,
+          reason: '$roh',
+        );
+      }
+    });
 
     test('Album: eigene Reihenfolge, neu Hinzugekommenes steht hinten, '
         'Rückgängig stellt die Stellen davor her', () async {
@@ -1299,6 +1350,8 @@ const _einordnung = <String, _Art>{
   // Albenordner, Beschreibung, Reihenfolgen (#542)
   'setzeAlbumBeschreibung': _Art.befehl,
   'setzeAlbumSortierung': _Art.befehl,
+  // Fotorituale (#725)
+  'setzeAlbumRitual': _Art.befehl,
   'setzeAlbumReihenfolge': _Art.befehl,
   'legeAlbumOrdnerAn': _Art.befehl,
   'benenneAlbumOrdnerUm': _Art.befehl,

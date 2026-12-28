@@ -143,6 +143,8 @@ class MainActivity : FlutterFragmentActivity() {
             }
         // Ein Tipp auf das Widget öffnet das Foto (lib/widgetziel.dart).
         Fotowidget.verbinde(flutterEngine)
+        // Erinnerungen und Kamera der Fotorituale (#725).
+        Rituale.verbinde(this, flutterEngine)
     }
 
     override fun onRequestPermissionsResult(

@@ -24,6 +24,7 @@ import 'package:kern/services/datumsvorschlag.dart';
 import 'package:kern/services/develop_color.dart';
 import 'package:kern/services/duplikatsuche.dart';
 import 'package:kern/services/embedding_similarity.dart';
+import 'package:kern/services/fotoritual.dart';
 import 'package:kern/services/geometrie.dart' as g;
 import 'package:kern/services/collage.dart';
 import 'package:kern/services/import_service.dart'
@@ -2694,6 +2695,7 @@ class _Api {
             'ordner': ?a.ordnerId,
             'position': ?a.position,
             'sortierung': ?a.sortierung,
+            'ritual': ?Fotoritual.aus(a.ritual)?.alsJson(),
             'anzahl': anzahlen[a.id] ?? 0,
             'titelbild': titelbilder[a.id],
             'geteilt': ?geteilt[a.id],
@@ -2707,9 +2709,11 @@ class _Api {
     });
   }
 
-  /// Ein Album: `{album: {id, name, beschreibung?, ordner?, sortierung?},
-  /// aufnahmen: [...]}` – die Aufnahmen in der Reihenfolge des Albums
-  /// (#542; `albumAufnahmen` im Kern).
+  /// Ein Album: `{album: {id, name, beschreibung?, ordner?, sortierung?,
+  /// ritual?}, aufnahmen: [...]}` – die Aufnahmen in der Reihenfolge des
+  /// Albums (#542; `albumAufnahmen` im Kern). `ritual` trägt das Fotoritual
+  /// (#725) wie `Fotoritual.alsJson`; der Browser zeigt das Album dann als
+  /// Reihe.
   Future<Response> album(Request anfrage, String id) async {
     final db = (await _bereich(anfrage)).bibliothek.db;
     final a = await db.albumMitKennung(id);
@@ -2729,6 +2733,7 @@ class _Api {
         'beschreibung': ?a.beschreibung,
         'ordner': ?a.ordnerId,
         'sortierung': ?a.sortierung,
+        'ritual': ?Fotoritual.aus(a.ritual)?.alsJson(),
       },
       'aufnahmen': [
         for (final x in aufnahmen)

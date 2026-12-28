@@ -5987,6 +5987,30 @@ abstract class AppTexte {
   /// **'Dieses Album enthält noch keine Fotos.'**
   String get albumLeer;
 
+  /// No description provided for @albumRitualTaeglich.
+  ///
+  /// In de, this message translates to:
+  /// **'Fotoritual: jeden Tag um {uhrzeit}'**
+  String albumRitualTaeglich(String uhrzeit);
+
+  /// No description provided for @albumRitualWoche.
+  ///
+  /// In de, this message translates to:
+  /// **'Fotoritual: {tage} um {uhrzeit}'**
+  String albumRitualWoche(String tage, String uhrzeit);
+
+  /// No description provided for @albumRitualMonat.
+  ///
+  /// In de, this message translates to:
+  /// **'Fotoritual: jeden Monat am {tag}. um {uhrzeit}'**
+  String albumRitualMonat(int tag, String uhrzeit);
+
+  /// No description provided for @albumRitualJahr.
+  ///
+  /// In de, this message translates to:
+  /// **'Fotoritual: jedes Jahr am {datum} um {uhrzeit}'**
+  String albumRitualJahr(String datum, String uhrzeit);
+
   /// No description provided for @albumFotosHinzufuegen.
   ///
   /// In de, this message translates to:

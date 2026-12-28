@@ -38,6 +38,7 @@ import 'package:uuid/uuid.dart';
 import '../db/database.dart';
 import '../services/exif_camera.dart';
 import '../services/erinnerungsfilter.dart';
+import '../services/fotoritual.dart';
 import '../services/reihenfolge.dart' show Albumsortierung;
 import '../services/search_filters.dart';
 import '../services/stammbaum.dart';
@@ -113,6 +114,7 @@ const Map<String, Befehl<Object?> Function(Map<String, Object?>)> _arten = {
   'albumTitelbildSetzen': AlbumTitelbildSetzen.aus,
   'albumBeschreibungSetzen': AlbumBeschreibungSetzen.aus,
   'albumSortierungSetzen': AlbumSortierungSetzen.aus,
+  'albumRitualSetzen': AlbumRitualSetzen.aus,
   'albumReihenfolgeSetzen': AlbumReihenfolgeSetzen.aus,
   'albumOrdnerAnlegen': AlbumOrdnerAnlegen.aus,
   'albumOrdnerUmbenennen': AlbumOrdnerUmbenennen.aus,

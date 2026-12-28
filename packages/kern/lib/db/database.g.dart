@@ -4396,6 +4396,15 @@ class $AlbumsTable extends Albums with TableInfo<$AlbumsTable, AlbumData> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _ritualMeta = const VerificationMeta('ritual');
+  @override
+  late final GeneratedColumn<String> ritual = GeneratedColumn<String>(
+    'ritual',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -4406,6 +4415,7 @@ class $AlbumsTable extends Albums with TableInfo<$AlbumsTable, AlbumData> {
     ordnerId,
     position,
     sortierung,
+    ritual,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -4476,6 +4486,12 @@ class $AlbumsTable extends Albums with TableInfo<$AlbumsTable, AlbumData> {
         sortierung.isAcceptableOrUnknown(data['sortierung']!, _sortierungMeta),
       );
     }
+    if (data.containsKey('ritual')) {
+      context.handle(
+        _ritualMeta,
+        ritual.isAcceptableOrUnknown(data['ritual']!, _ritualMeta),
+      );
+    }
     return context;
   }
 
@@ -4517,6 +4533,10 @@ class $AlbumsTable extends Albums with TableInfo<$AlbumsTable, AlbumData> {
         DriftSqlType.string,
         data['${effectivePrefix}sortierung'],
       ),
+      ritual: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}ritual'],
+      ),
     );
   }
 
@@ -4551,6 +4571,11 @@ class AlbumData extends DataClass implements Insertable<AlbumData> {
   /// `eigene` für die Reihenfolge von Hand ([AlbumAssets.position]).
   /// `null` = Aufnahmedatum, neueste zuerst, wie bis Schema 104.
   final String? sortierung;
+
+  /// Ein Fotoritual (#725, Schema 109): Rhythmus und Uhrzeit, zu der das
+  /// Handy erinnert, als JSON (siehe `Fotoritual`). `null` = ein
+  /// gewöhnliches Album, wie bis Schema 108.
+  final String? ritual;
   const AlbumData({
     required this.id,
     required this.name,
@@ -4560,6 +4585,7 @@ class AlbumData extends DataClass implements Insertable<AlbumData> {
     this.ordnerId,
     this.position,
     this.sortierung,
+    this.ritual,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -4581,6 +4607,9 @@ class AlbumData extends DataClass implements Insertable<AlbumData> {
     }
     if (!nullToAbsent || sortierung != null) {
       map['sortierung'] = Variable<String>(sortierung);
+    }
+    if (!nullToAbsent || ritual != null) {
+      map['ritual'] = Variable<String>(ritual);
     }
     return map;
   }
@@ -4605,6 +4634,9 @@ class AlbumData extends DataClass implements Insertable<AlbumData> {
       sortierung: sortierung == null && nullToAbsent
           ? const Value.absent()
           : Value(sortierung),
+      ritual: ritual == null && nullToAbsent
+          ? const Value.absent()
+          : Value(ritual),
     );
   }
 
@@ -4622,6 +4654,7 @@ class AlbumData extends DataClass implements Insertable<AlbumData> {
       ordnerId: serializer.fromJson<String?>(json['ordnerId']),
       position: serializer.fromJson<double?>(json['position']),
       sortierung: serializer.fromJson<String?>(json['sortierung']),
+      ritual: serializer.fromJson<String?>(json['ritual']),
     );
   }
   @override
@@ -4636,6 +4669,7 @@ class AlbumData extends DataClass implements Insertable<AlbumData> {
       'ordnerId': serializer.toJson<String?>(ordnerId),
       'position': serializer.toJson<double?>(position),
       'sortierung': serializer.toJson<String?>(sortierung),
+      'ritual': serializer.toJson<String?>(ritual),
     };
   }
 
@@ -4648,6 +4682,7 @@ class AlbumData extends DataClass implements Insertable<AlbumData> {
     Value<String?> ordnerId = const Value.absent(),
     Value<double?> position = const Value.absent(),
     Value<String?> sortierung = const Value.absent(),
+    Value<String?> ritual = const Value.absent(),
   }) => AlbumData(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -4657,6 +4692,7 @@ class AlbumData extends DataClass implements Insertable<AlbumData> {
     ordnerId: ordnerId.present ? ordnerId.value : this.ordnerId,
     position: position.present ? position.value : this.position,
     sortierung: sortierung.present ? sortierung.value : this.sortierung,
+    ritual: ritual.present ? ritual.value : this.ritual,
   );
   AlbumData copyWithCompanion(AlbumsCompanion data) {
     return AlbumData(
@@ -4674,6 +4710,7 @@ class AlbumData extends DataClass implements Insertable<AlbumData> {
       sortierung: data.sortierung.present
           ? data.sortierung.value
           : this.sortierung,
+      ritual: data.ritual.present ? data.ritual.value : this.ritual,
     );
   }
 
@@ -4687,7 +4724,8 @@ class AlbumData extends DataClass implements Insertable<AlbumData> {
           ..write('beschreibung: $beschreibung, ')
           ..write('ordnerId: $ordnerId, ')
           ..write('position: $position, ')
-          ..write('sortierung: $sortierung')
+          ..write('sortierung: $sortierung, ')
+          ..write('ritual: $ritual')
           ..write(')'))
         .toString();
   }
@@ -4702,6 +4740,7 @@ class AlbumData extends DataClass implements Insertable<AlbumData> {
     ordnerId,
     position,
     sortierung,
+    ritual,
   );
   @override
   bool operator ==(Object other) =>
@@ -4714,7 +4753,8 @@ class AlbumData extends DataClass implements Insertable<AlbumData> {
           other.beschreibung == this.beschreibung &&
           other.ordnerId == this.ordnerId &&
           other.position == this.position &&
-          other.sortierung == this.sortierung);
+          other.sortierung == this.sortierung &&
+          other.ritual == this.ritual);
 }
 
 class AlbumsCompanion extends UpdateCompanion<AlbumData> {
@@ -4726,6 +4766,7 @@ class AlbumsCompanion extends UpdateCompanion<AlbumData> {
   final Value<String?> ordnerId;
   final Value<double?> position;
   final Value<String?> sortierung;
+  final Value<String?> ritual;
   final Value<int> rowid;
   const AlbumsCompanion({
     this.id = const Value.absent(),
@@ -4736,6 +4777,7 @@ class AlbumsCompanion extends UpdateCompanion<AlbumData> {
     this.ordnerId = const Value.absent(),
     this.position = const Value.absent(),
     this.sortierung = const Value.absent(),
+    this.ritual = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   AlbumsCompanion.insert({
@@ -4747,6 +4789,7 @@ class AlbumsCompanion extends UpdateCompanion<AlbumData> {
     this.ordnerId = const Value.absent(),
     this.position = const Value.absent(),
     this.sortierung = const Value.absent(),
+    this.ritual = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        name = Value(name),
@@ -4760,6 +4803,7 @@ class AlbumsCompanion extends UpdateCompanion<AlbumData> {
     Expression<String>? ordnerId,
     Expression<double>? position,
     Expression<String>? sortierung,
+    Expression<String>? ritual,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -4771,6 +4815,7 @@ class AlbumsCompanion extends UpdateCompanion<AlbumData> {
       if (ordnerId != null) 'ordner_id': ordnerId,
       if (position != null) 'position': position,
       if (sortierung != null) 'sortierung': sortierung,
+      if (ritual != null) 'ritual': ritual,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -4784,6 +4829,7 @@ class AlbumsCompanion extends UpdateCompanion<AlbumData> {
     Value<String?>? ordnerId,
     Value<double?>? position,
     Value<String?>? sortierung,
+    Value<String?>? ritual,
     Value<int>? rowid,
   }) {
     return AlbumsCompanion(
@@ -4795,6 +4841,7 @@ class AlbumsCompanion extends UpdateCompanion<AlbumData> {
       ordnerId: ordnerId ?? this.ordnerId,
       position: position ?? this.position,
       sortierung: sortierung ?? this.sortierung,
+      ritual: ritual ?? this.ritual,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -4826,6 +4873,9 @@ class AlbumsCompanion extends UpdateCompanion<AlbumData> {
     if (sortierung.present) {
       map['sortierung'] = Variable<String>(sortierung.value);
     }
+    if (ritual.present) {
+      map['ritual'] = Variable<String>(ritual.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -4843,6 +4893,7 @@ class AlbumsCompanion extends UpdateCompanion<AlbumData> {
           ..write('ordnerId: $ordnerId, ')
           ..write('position: $position, ')
           ..write('sortierung: $sortierung, ')
+          ..write('ritual: $ritual, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -34078,6 +34129,7 @@ typedef $$AlbumsTableCreateCompanionBuilder =
       Value<String?> ordnerId,
       Value<double?> position,
       Value<String?> sortierung,
+      Value<String?> ritual,
       Value<int> rowid,
     });
 typedef $$AlbumsTableUpdateCompanionBuilder =
@@ -34090,6 +34142,7 @@ typedef $$AlbumsTableUpdateCompanionBuilder =
       Value<String?> ordnerId,
       Value<double?> position,
       Value<String?> sortierung,
+      Value<String?> ritual,
       Value<int> rowid,
     });
 
@@ -34139,6 +34192,11 @@ class $$AlbumsTableFilterComposer
 
   ColumnFilters<String> get sortierung => $composableBuilder(
     column: $table.sortierung,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get ritual => $composableBuilder(
+    column: $table.ritual,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -34191,6 +34249,11 @@ class $$AlbumsTableOrderingComposer
     column: $table.sortierung,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get ritual => $composableBuilder(
+    column: $table.ritual,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$AlbumsTableAnnotationComposer
@@ -34231,6 +34294,9 @@ class $$AlbumsTableAnnotationComposer
     column: $table.sortierung,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get ritual =>
+      $composableBuilder(column: $table.ritual, builder: (column) => column);
 }
 
 class $$AlbumsTableTableManager
@@ -34269,6 +34335,7 @@ class $$AlbumsTableTableManager
                 Value<String?> ordnerId = const Value.absent(),
                 Value<double?> position = const Value.absent(),
                 Value<String?> sortierung = const Value.absent(),
+                Value<String?> ritual = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => AlbumsCompanion(
                 id: id,
@@ -34279,6 +34346,7 @@ class $$AlbumsTableTableManager
                 ordnerId: ordnerId,
                 position: position,
                 sortierung: sortierung,
+                ritual: ritual,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -34291,6 +34359,7 @@ class $$AlbumsTableTableManager
                 Value<String?> ordnerId = const Value.absent(),
                 Value<double?> position = const Value.absent(),
                 Value<String?> sortierung = const Value.absent(),
+                Value<String?> ritual = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => AlbumsCompanion.insert(
                 id: id,
@@ -34301,6 +34370,7 @@ class $$AlbumsTableTableManager
                 ordnerId: ordnerId,
                 position: position,
                 sortierung: sortierung,
+                ritual: ritual,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

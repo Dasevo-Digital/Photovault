@@ -131,6 +131,42 @@ final class AlbumBeschreibungSetzen extends Befehl<void> {
       db.setzeAlbumBeschreibung(albumId, beschreibung);
 }
 
+/// Das Fotoritual eines Albums (#725): Rhythmus und Uhrzeit, zu der das
+/// Handy ans Foto erinnert; `null` beendet das Ritual, Album und Fotos
+/// bleiben.
+final class AlbumRitualSetzen extends Befehl<void> {
+  const AlbumRitualSetzen(this.albumId, this.ritual);
+
+  static AlbumRitualSetzen aus(Map<String, Object?> w) {
+    final r = w['ritual'];
+    // Kommt auch aus dem Browser: Ein Ritual, das kein Gerät lesen kann,
+    // wäre ein stilles Nichts.
+    if (r != null && r is! Map) {
+      throw FormatException('Ungültiges Ritual: $r');
+    }
+    return AlbumRitualSetzen(
+      w['albumId']! as String,
+      r == null ? null : Fotoritual.ausJson((r as Map).cast<String, Object?>()),
+    );
+  }
+
+  final String albumId;
+  final Fotoritual? ritual;
+
+  @override
+  String get art => 'albumRitualSetzen';
+
+  @override
+  Map<String, Object?> get werte => {
+    'albumId': albumId,
+    'ritual': ritual?.alsJson(),
+  };
+
+  @override
+  Future<void> anwenden(AppDatabase db) =>
+      db.setzeAlbumRitual(albumId, ritual?.alsText());
+}
+
 /// Wie die Fotos eines Albums stehen (#542): eine der Reihenfolgen der
 /// Kachelwand oder die eigene ([Albumsortierung]); `null` ist die Vorgabe.
 final class AlbumSortierungSetzen extends Befehl<void> {

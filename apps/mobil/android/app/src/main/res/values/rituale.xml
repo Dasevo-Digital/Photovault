@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Die Fotorituale (#725, Rituale.kt). -->
+<resources>
+    <string name="rituale_kanal">Photo rituals</string>
+    <string name="rituale_kanal_beschreibung">Reminds you at the chosen time to take the photo of a ritual.</string>
+</resources>

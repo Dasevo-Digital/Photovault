@@ -37,6 +37,9 @@
 	<false/>
 	<!-- Die Sicherung der Kamerarolle liest die Fotomediathek und arbeitet
 	     im Hintergrund (BGProcessingTask, siehe sicherung/hintergrund.dart). -->
+	<!-- Die Kamera der Fotorituale (#725). -->
+	<key>NSCameraUsageDescription</key>
+	<string>Photo Vault öffnet die Kamera für die Fotos deiner Rituale.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Photo Vault uses Face ID to unlock the app when the app lock is on.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>

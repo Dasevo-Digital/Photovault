@@ -28,27 +28,63 @@ class Uebernahme {
   final AppDatabase db;
 
   /// Gibt zurück, wie viele Favoriten gesetzt und wie viele Fotos in Alben
-  /// gelegt wurden.
+  /// gelegt wurden – die Ritualfotos ([ritualfotos]) mitgezählt.
   Future<({int favoriten, int inAlben})> fuehreAus(
     List<Rolleneintrag> alle,
     List<Telefonalbum> alben,
   ) async {
     final e = stand.einstellungen;
+    final ritual = await ritualfotos();
     if (!e.favoritenUebernehmen && e.albenUebernehmen.isEmpty) {
-      return (favoriten: 0, inAlben: 0);
+      return (favoriten: 0, inAlben: ritual);
     }
     final gesichert = stand.gesichertMitAufnahme();
     var favoriten = 0;
     if (e.favoritenUebernehmen) {
       favoriten = await _favoriten(alle, gesichert);
     }
-    var inAlben = 0;
+    var inAlben = ritual;
     for (final a in alben) {
       if (e.albenUebernehmen.contains(a.id)) {
         inAlben += await _album(a, gesichert);
       }
     }
     return (favoriten: favoriten, inAlben: inAlben);
+  }
+
+  /// Legt gesicherte Ritualfotos (#725) in das Album ihres Rituals – gleich,
+  /// was für Favoriten und Alben des Telefons eingestellt ist: Das Foto
+  /// wurde für dieses Album aufgenommen. Gibt zurück, wie viele dazukamen.
+  ///
+  /// Wie die übrigen Fotos erst, wenn die Kopie der Bibliothek sie kennt;
+  /// bis dahin bleiben sie gemerkt. Ist das Album inzwischen gelöscht,
+  /// fällt das Foto aus der Liste und bleibt in der Bibliothek.
+  Future<int> ritualfotos() async {
+    final offen = stand.ritualfotos();
+    if (offen.isEmpty) return 0;
+    final gesichert = stand.gesichertMitAufnahme();
+    final zeilen = await _bekannt([
+      for (final r in offen)
+        if (gesichert[r.lokal] case final g?) g.aufnahme,
+    ]);
+    final fertig = <String>[];
+    final jeAlbum = <String, Set<String>>{};
+    for (final r in offen) {
+      final aufnahme = gesichert[r.lokal]?.aufnahme;
+      if (aufnahme == null || !zeilen.containsKey(aufnahme)) continue;
+      fertig.add(r.lokal);
+      if (!await db.albumVorhanden(r.album)) continue;
+      jeAlbum.putIfAbsent(r.album, () => {}).add(aufnahme);
+    }
+    var n = 0;
+    for (final MapEntry(key: album, value: ids) in jeAlbum.entries) {
+      final drin = await db.imAlbum(album, ids.toList());
+      final neu = ids.difference(drin);
+      if (neu.isNotEmpty) await db.fuehreAus(AlbumFuellen(album, neu.toList()));
+      n += neu.length;
+    }
+    stand.vergissRitualfotos(fertig);
+    return n;
   }
 
   Future<int> _favoriten(

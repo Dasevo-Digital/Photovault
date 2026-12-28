@@ -21,6 +21,7 @@
 		E3A9156B51D791B37AF2247E /* Fernseher.swift in Sources */ = {isa = PBXBuildFile; fileRef = D10856D5B438C6265D9BA520 /* Fernseher.swift */; };
 		7E06A1B2C3D4E5F60718293A /* Geraeteablage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E06A1B2C3D4E5F60718293B /* Geraeteablage.swift */; };
 		7E06A1B2C3D4E5F60718294A /* Widgetziel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E06A1B2C3D4E5F60718294B /* Widgetziel.swift */; };
+		7E25A1B2C3D4E5F60718294A /* Rituale.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E25A1B2C3D4E5F60718294B /* Rituale.swift */; };
 		7E06A1B2C3D4E5F60718295A /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 7E06A1B2C3D4E5F60718295B /* Localizable.xcstrings */; };
 		74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74858FAE1ED2DC5600515810 /* AppDelegate.swift */; };
 		7884E8682EC3CC0700C636F2 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */; };
@@ -129,6 +130,7 @@
 		D10856D5B438C6265D9BA520 /* Fernseher.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Fernseher.swift; sourceTree = "<group>"; };
 		7E06A1B2C3D4E5F60718293B /* Geraeteablage.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Geraeteablage.swift; sourceTree = "<group>"; };
 		7E06A1B2C3D4E5F60718294B /* Widgetziel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Widgetziel.swift; sourceTree = "<group>"; };
+		7E25A1B2C3D4E5F60718294B /* Rituale.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Rituale.swift; sourceTree = "<group>"; };
 		7E06A1B2C3D4E5F60718295B /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		331C807B294A618700263BE5 /* RunnerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunnerTests.swift; sourceTree = "<group>"; };
 		331C8081294A63A400263BE5 /* RunnerTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = RunnerTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -320,6 +322,7 @@
 				D10856D5B438C6265D9BA520 /* Fernseher.swift */,
 				7E06A1B2C3D4E5F60718293B /* Geraeteablage.swift */,
 				7E06A1B2C3D4E5F60718294B /* Widgetziel.swift */,
+				7E25A1B2C3D4E5F60718294B /* Rituale.swift */,
 				45915A38F53B1395502563F1 /* Sofortsteuerung.swift */,
 			);
 			path = Runner;
@@ -610,6 +613,7 @@
 				E3A9156B51D791B37AF2247E /* Fernseher.swift in Sources */,
 				7E06A1B2C3D4E5F60718293A /* Geraeteablage.swift in Sources */,
 				7E06A1B2C3D4E5F60718294A /* Widgetziel.swift in Sources */,
+				7E25A1B2C3D4E5F60718294A /* Rituale.swift in Sources */,
 				A1F3C2D47B9E4A6081C5E702 /* Zusatzfotos.swift in Sources */,
 				DE240A8D5D71F373ADD24D3E /* GemeinsameSicherung.swift in Sources */,
 				F989269C2721612E31F537DC /* Sofortsteuerung.swift in Sources */,

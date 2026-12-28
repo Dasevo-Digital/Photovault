@@ -2821,6 +2821,176 @@ class AppTexteDe extends AppTexte {
   String get bibKalender => 'Kalender';
 
   @override
+  String get bibRituale => 'Rituale';
+
+  @override
+  String get ritualeLeer =>
+      'Noch kein Ritual. Ein Ritual erinnert dich zur gewählten Zeit an ein Foto – jeden Sonntag denselben Blick aus dem Fenster, zum Geburtstag die Kinder an derselben Wand – und sammelt die Fotos in einem Album.';
+
+  @override
+  String get ritualNeu => 'Neues Ritual';
+
+  @override
+  String get ritualBearbeiten => 'Ritual bearbeiten';
+
+  @override
+  String get ritualBeenden => 'Ritual beenden';
+
+  @override
+  String ritualBeendenFrage(String name) {
+    return 'Das Ritual von „$name“ beenden? Das Album und seine Fotos bleiben.';
+  }
+
+  @override
+  String get ritualBeendet => 'Ritual beendet';
+
+  @override
+  String get ritualGespeichert => 'Ritual gespeichert';
+
+  @override
+  String get ritualAlbumOeffnen => 'Album öffnen';
+
+  @override
+  String get ritualFotoAufnehmen => 'Foto aufnehmen';
+
+  @override
+  String get ritualAlbum => 'Album';
+
+  @override
+  String get ritualNeuesAlbum => 'Neues Album';
+
+  @override
+  String get ritualName => 'Name';
+
+  @override
+  String get ritualNameBeispiel => 'z. B. Blick aus dem Fenster';
+
+  @override
+  String get ritualNameFehlt => 'Gib dem Ritual einen Namen.';
+
+  @override
+  String get ritualRhythmus => 'Wie oft';
+
+  @override
+  String get ritualWoechentlich => 'Wöchentlich';
+
+  @override
+  String get ritualMonatlich => 'Monatlich';
+
+  @override
+  String get ritualJaehrlich => 'Jährlich';
+
+  @override
+  String get ritualTageFehlen => 'Wähle mindestens einen Wochentag.';
+
+  @override
+  String get ritualTag => 'Tag';
+
+  @override
+  String get ritualTagHinweis =>
+      'In Monaten ohne diesen Tag erinnert das Ritual am letzten Tag des Monats.';
+
+  @override
+  String get ritualMonat => 'Monat';
+
+  @override
+  String get ritualUhrzeit => 'Uhrzeit';
+
+  @override
+  String get ritualErklaerung =>
+      'Zur Uhrzeit kommt eine Mitteilung ohne Foto. Liegt vom Tag schon ein Foto im Album, entfällt sie. Fotos der Ritualkamera kommen über die Sicherung ins Album.';
+
+  @override
+  String ritualTaeglich(String uhrzeit) {
+    return 'Jeden Tag um $uhrzeit';
+  }
+
+  @override
+  String ritualBeschreibungWoche(String tage, String uhrzeit) {
+    return '$tage um $uhrzeit';
+  }
+
+  @override
+  String ritualBeschreibungMonat(int tag, String uhrzeit) {
+    return 'Jeden Monat am $tag. um $uhrzeit';
+  }
+
+  @override
+  String ritualBeschreibungJahr(String datum, String uhrzeit) {
+    return 'Jedes Jahr am $datum um $uhrzeit';
+  }
+
+  @override
+  String ritualSerie(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n Termine in Folge',
+      one: '1 Termin in Folge',
+      zero: 'Noch keine Serie',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get ritualHeuteErledigt => 'Heute erledigt';
+
+  @override
+  String ritualNaechstes(String datum, String uhrzeit) {
+    return 'Nächstes Mal: $datum, $uhrzeit';
+  }
+
+  @override
+  String get ritualMitteilungText => 'Zeit für das Foto von heute.';
+
+  @override
+  String get ritualMitteilungTitel => 'Fotoritual';
+
+  @override
+  String get ritualMitteilungenAus =>
+      'Mitteilungen sind aus – die Rituale erinnern nicht.';
+
+  @override
+  String get ritualMitteilungenErlauben => 'Erlauben';
+
+  @override
+  String get ritualSicherungAus =>
+      'Die Sicherung ist aus. Fotos der Ritualkamera kommen erst ins Album, wenn sie läuft.';
+
+  @override
+  String get ritualSicherungAlben =>
+      'Die Sicherung ist auf einzelne Alben des Telefons beschränkt. Liegt dort die Kamera nicht dabei, kommen Fotos der Ritualkamera nicht ins Album.';
+
+  @override
+  String get ritualKameraAusloesen => 'Auslösen';
+
+  @override
+  String get ritualKameraWechseln => 'Kamera wechseln';
+
+  @override
+  String get ritualKameraVorlage => 'Letztes Foto einblenden';
+
+  @override
+  String get ritualKeineKamera => 'Dieses Gerät hat keine Kamera.';
+
+  @override
+  String get ritualKeinKamerazugriff =>
+      'Die App darf die Kamera nicht nutzen. Das lässt sich in den Einstellungen des Telefons ändern.';
+
+  @override
+  String get ritualFotoNichtGespeichert =>
+      'Das Foto liess sich nicht in der Mediathek ablegen.';
+
+  @override
+  String ritualFotoGespeichert(String album) {
+    return 'Gespeichert – nach der Sicherung liegt es in „$album“.';
+  }
+
+  @override
+  String get ritualFotoOhneSicherung =>
+      'Gespeichert. Ins Album kommt es, sobald die Sicherung läuft.';
+
+  @override
   String get rbFamilientage => 'Familientage';
 
   @override

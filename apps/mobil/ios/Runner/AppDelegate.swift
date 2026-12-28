@@ -25,6 +25,9 @@ import workmanager_apple
       }
     }
     Abdeckung.richteEin()
+    // Ein Tipp auf die Erinnerung eines Rituals (#725) startet die App und
+    // kommt gleich danach.
+    Rituale.richteMitteilungenEin()
     // Das Widget „Vor x Jahren“ (#467): Den Zustand der App-Sperre sagt
     // sonst erst Flutter, wenn die Oberfläche startet. So stimmt er auch,
     // wenn iOS die App nach einem Update nur für die Sicherung im
@@ -64,6 +67,10 @@ import workmanager_apple
     // Ein Tipp auf das Widget „Fotos aus …“ öffnet das Foto (#701).
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "Widgetziel") {
       Widgetziel.richteEin(registrar)
+    }
+    // Erinnerungen und Kamera der Fotorituale (#725).
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "Rituale") {
+      Rituale.richteEin(registrar)
     }
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "Zusatzfotos") {
       Zusatzfotokanal.richteEin(registrar)
@@ -136,6 +143,7 @@ import workmanager_apple
           antwort(Int64(clock_gettime_nsec_np(CLOCK_MONOTONIC) / 1_000_000))
         case "sperrt":
           Abdeckung.schliesseBlaetter()
+          Ritualkamera.schliesse()
           antwort(nil)
         case "ohneBackup":
           // #595: Kopie, Token und Geräteschlüssel nicht in iCloud- und

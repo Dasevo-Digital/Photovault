@@ -30,6 +30,10 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>
+    <!-- Die Erinnerungen der Fotorituale (#725, Rituale.kt): ab Android 13
+         fragt die App, wenn ein Ritual gespeichert wird (das Recht steht
+         oben bei #731); nach einem Neustart stellt sie die Wecker neu. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <!-- Klartext zulassen: Ein Server im Heimnetz oder im VPN spricht oft
          ohne TLS. Android kann das nicht auf das eigene Netz begrenzen;
          das tut die App selbst (ohneTlsErlaubt im Kern), wie unter iOS. -->
@@ -95,6 +99,32 @@
             android:noHistory="true"
             android:taskAffinity=""
             android:theme="@android:style/Theme.NoDisplay"/>
+        <!-- Die Fotorituale (#725, Rituale.kt): Wecker und Neustart, der Tipp
+             auf die Erinnerung, die Datei für die Kamera des Systems. -->
+        <receiver
+            android:name=".RitualWecker"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+            </intent-filter>
+        </receiver>
+        <activity
+            android:name=".RitualOeffner"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay"/>
+        <provider
+            android:name=".Ritualkameradatei"
+            android:authorities="${applicationId}.ritualkamera"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/ritualkamera_pfade"/>
+        </provider>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data
@@ -110,6 +140,10 @@
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
+        </intent>
+        <!-- Die Kamera des Systems für die Fotorituale (#725). -->
+        <intent>
+            <action android:name="android.media.action.IMAGE_CAPTURE"/>
         </intent>
     </queries>
 </manifest>

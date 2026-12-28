@@ -18,6 +18,7 @@ import 'orte.dart';
 import 'personen.dart';
 import 'raster.dart';
 import 'reisen.dart';
+import 'rituale.dart';
 import 'rueckblick.dart';
 import 'stammbaum.dart';
 import 'statistik.dart';
@@ -119,6 +120,17 @@ class Bibliothek extends StatelessWidget {
         farbe: Bibliotheksfarben.kalender,
         onTap: () =>
             _oeffne(context, t.bibKalender, Kalender(sitzung: sitzung)),
+      ),
+      // Regelmässig dasselbe Motiv, mit Erinnerung (#725).
+      (
+        icon: Bibliothekssymbole.rituale,
+        text: t.bibRituale,
+        farbe: Bibliotheksfarben.rituale,
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => RitualeSeite(sitzung: sitzung),
+          ),
+        ),
       ),
     ];
     final kammer = sitzung.fotokammer;

@@ -604,6 +604,8 @@ function kachel(a, index) {
     k.style.setProperty('--v', seitenverhaeltnis(a).toFixed(4));
     marken(k, a);
   }
+  // Im Album eines Fotorituals (#725) steht das Datum unter jedem Bild.
+  if (liste && liste.ritual && !liste.alsListe) k.append(el('span', 'ritualdatum', aufnahmedatumText(a, kapselTag)));
   setzeGewaehlt(k, a);
   if (schwebeVideoId(a)) {
     k.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') schwebeBeginn(k, a); });
@@ -972,6 +974,7 @@ function zeigeListe(neu, titel) {
   $('auswaehlen').hidden = !!liste.fremd;
   liste.roh = [];
   $('raster').classList.toggle('liste', !!liste.alsListe);
+  $('raster').classList.toggle('ritualreihe', !!liste.ritual);
   if (liste.alsListe) { legeListenspalten(); $('raster').append(listenkopf()); }
   legeForm();
   $('ende').textContent = '';
@@ -1708,8 +1711,18 @@ async function zeigeAlbum(id) {
     if (text === null) return;
     try { await befehl('albumBeschreibungSetzen', { albumId: id, beschreibung: text }); zeigeAlbum(id); } catch (x) { meldung(x.message); }
   });
+  // Ein Fotoritual (#725): die Fotos als Reihe vom ersten Termin an, mit
+  // dem Datum unter jedem Bild. Angelegt wird es in der Handy-App.
+  const ritual = d.album.ritual || null;
+  if (ritual) {
+    d.aufnahmen = [...d.aufnahmen].sort((x, y) => Date.parse(x.aufgenommen) - Date.parse(y.aufgenommen));
+    kopf.append(el('p', 'notiz', ritualText(ritual)));
+  }
   if (d.album.beschreibung) kopf.append(el('p', 'notiz', d.album.beschreibung));
-  kopf.append(diashow, teilen, konten, beschreiben, reihenfolge);
+  kopf.append(diashow, teilen, konten, beschreiben);
+  // Die Reihe läuft immer nach dem Datum; eine andere Reihenfolge gäbe es
+  // hier nicht zu sehen.
+  if (!ritual) kopf.append(reihenfolge);
   if (regel) {
     const r = regel.regel;
     const fuellen = el('button', 'knopf', r ? t('Automatisch füllen ✓') : t('Automatisch füllen …'));
@@ -1720,8 +1733,26 @@ async function zeigeAlbum(id) {
   }
   // Kommentare und „Gefällt mir“, sobald jemand mitschaut (#297).
   const aktivitaet = teilungen.teilungen.length ? neueAktivitaet(`/api/v1/alben/${encodeURIComponent(id)}`, kopf) : null;
-  zeigeListe({ aufnahmen: d.aufnahmen, kopf, aktivitaet }, d.album.name);
+  zeigeListe({ aufnahmen: d.aufnahmen, kopf, aktivitaet, ritual: !!ritual }, d.album.name);
   if (aktivitaet) ladeAktivitaet();
+}
+
+// Ein Fotoritual in Worten (#725), wie `Fotoritual.alsJson` im Kern es
+// schickt: {rhythmus: woche|monat|jahr, wochentage (1 = Montag) | tag,
+// monat?, stunde, minute}.
+function ritualText(r) {
+  const uhrzeit = new Intl.DateTimeFormat(GEBIET, { hour: 'numeric', minute: '2-digit' })
+    .format(new Date(2024, 0, 1, r.stunde, r.minute));
+  if (r.rhythmus === 'monat') return t('Fotoritual: jeden Monat am {tag}. um {uhrzeit}', { tag: r.tag, uhrzeit });
+  if (r.rhythmus === 'jahr') {
+    const datum = new Intl.DateTimeFormat(GEBIET, { day: 'numeric', month: 'long' }).format(new Date(2024, r.monat - 1, r.tag));
+    return t('Fotoritual: jedes Jahr am {datum} um {uhrzeit}', { datum, uhrzeit });
+  }
+  const tage = r.wochentage || [];
+  if (tage.length === 7) return t('Fotoritual: jeden Tag um {uhrzeit}', { uhrzeit });
+  // Der 1. Januar 2024 war ein Montag.
+  const name = new Intl.DateTimeFormat(GEBIET, { weekday: tage.length === 1 ? 'long' : 'short' });
+  return t('Fotoritual: {tage} um {uhrzeit}', { tage: tage.map((w) => name.format(new Date(2024, 0, w))).join(', '), uhrzeit });
 }
 
 // --- Collagen (#301) --------------------------------------------------------------
@@ -5959,7 +5990,9 @@ const spaltenJetzt = () => spalten || (ansicht.form === 'reihen'
 function legeForm() {
   const r = $('raster');
   // In der Liste gibt es keine Form – sie gilt fürs Raster.
-  const reihen = ansicht.form === 'reihen' && !(liste && liste.alsListe);
+  // Auch im Album eines Fotorituals nicht (#725): Dort steht unter jedem
+  // Bild sein Datum, und die Reihe soll gleichmässig laufen.
+  const reihen = ansicht.form === 'reihen' && !(liste && (liste.alsListe || liste.ritual));
   r.classList.toggle('reihen', reihen);
   if (reihen) {
     const n = spaltenJetzt();

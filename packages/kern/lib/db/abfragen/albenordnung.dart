@@ -81,6 +81,49 @@ extension AlbenordnungAbfragen on AppDatabase {
         AlbumsCompanion(sortierung: Value(sortierung)),
       );
 
+  /// Das Fotoritual eines Albums (#725) als JSON (siehe `Fotoritual`);
+  /// `null` nimmt es weg, das Album und seine Fotos bleiben.
+  Future<void> setzeAlbumRitual(String albumId, String? ritual) =>
+      (update(albums)..where((t) => t.id.equals(albumId))).write(
+        AlbumsCompanion(ritual: Value(ritual)),
+      );
+
+  /// Die Alben mit einem Ritual (#725), nach Namen.
+  Stream<List<AlbumData>> watchRitualalben() => _ritualalben().watch();
+
+  Future<List<AlbumData>> ritualalben() => _ritualalben().get();
+
+  SimpleSelectStatement<$AlbumsTable, AlbumData> _ritualalben() =>
+      select(albums)
+        ..where((t) => t.ritual.isNotNull())
+        ..orderBy([(t) => OrderingTerm.asc(t.name.collate(Collate.noCase))]);
+
+  /// Wann die sichtbaren Fotos der Alben [albumIds] aufgenommen wurden, je
+  /// Album – für die Serie und die Erinnerung eines Rituals (#725). Ohne
+  /// Papierkorb und Gesperrtes, wie das Album selbst.
+  Future<Map<String, List<DateTime>>> ritualAufnahmezeiten(
+    List<String> albumIds,
+  ) async {
+    final aus = <String, List<DateTime>>{for (final id in albumIds) id: []};
+    if (albumIds.isEmpty) return aus;
+    final q =
+        selectOnly(
+            albumAssets,
+          ).join([innerJoin(assets, assets.id.equalsExp(albumAssets.assetId))])
+          ..addColumns([albumAssets.albumId, assets.fileCreatedAt])
+          ..where(
+            albumAssets.albumId.isIn(albumIds) &
+                assets.isTrashed.equals(false) &
+                assets.isLocked.equals(false),
+          );
+    for (final z in await q.get()) {
+      final zeit = z.read(assets.fileCreatedAt);
+      if (zeit == null) continue;
+      aus[z.read(albumAssets.albumId)!]!.add(zeit);
+    }
+    return aus;
+  }
+
   /// Die Stellen der Fotos in der eigenen Reihenfolge des Albums. Nur
   /// Fotos, die im Album liegen – ein Befehl legt nichts hinein.
   Future<void> setzeAlbumReihenfolge(

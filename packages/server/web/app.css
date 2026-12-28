@@ -181,6 +181,13 @@ body[data-seite=passkey] #los:disabled { opacity: .5; }
    des Bildes kosten so nichts. */
 #raster .kachel { content-visibility: auto; contain-intrinsic-size: auto 140px; }
 #raster .kachel img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .14s ease-out, border-radius .14s ease-out; -webkit-user-drag: none; }
+/* Das Album eines Fotorituals (#725): das Datum unter jedem Bild. */
+#raster.ritualreihe:not(.liste) { gap: 10px 4px; }
+#raster.ritualreihe:not(.liste) .kachel { aspect-ratio: auto; overflow: visible; background: none; display: flex; flex-direction: column; gap: 4px; contain-intrinsic-size: auto 162px; }
+#raster.ritualreihe:not(.liste) .kachel img { aspect-ratio: 1; height: auto; background: var(--rand); }
+#raster.ritualreihe:not(.liste) .kachel > .ort { bottom: 27px; }
+#raster.ritualreihe:not(.liste) .kachel .unten-rechts { bottom: 26px; }
+.kachel .ritualdatum { height: 18px; line-height: 18px; font-size: 11px; color: var(--leise); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
 /* Die Marken der Kachel – wie am Rechner: Favorit oben links, Ort unten
    links, Videolänge oder Live unten rechts, Serie oder Format oben rechts. */
 .kachel .zeichen { width: 18px; height: 18px; fill: #fff; stroke: none; filter: drop-shadow(0 0 2px rgba(0,0,0,.75)); }

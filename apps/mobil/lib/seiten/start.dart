@@ -7,6 +7,9 @@ import 'package:kern/services/groessentext.dart';
 import 'package:zierbild/bibliothek_eintraege.dart';
 
 import '../l10n/app_localizations.dart';
+import '../rituale/ritualfoto.dart';
+import '../rituale/ritualkanal.dart';
+import '../rituale/ritualplan.dart';
 import '../sitzung.dart';
 import '../widgetziel.dart';
 import 'fotokammer.dart';
@@ -44,6 +47,9 @@ class _StartState extends State<Start> {
       widget.sitzung.abgleich?.jetzt();
       widget.sitzung.sicherung?.zurueckInDerApp();
       _widgetziel();
+      // Ein neuer Tag, ein Foto von einem anderen Gerät (#725).
+      unawaited(_planer?.jetzt());
+      unawaited(_ritualziel());
     },
     onHide: () {
       widget.sitzung.ruheImHintergrund();
@@ -61,12 +67,83 @@ class _StartState extends State<Start> {
     // Ein Tipp auf das Widget „Fotos aus …“ (#701).
     Widgetkanal.beiNeuem(_widgetziel);
     _widgetziel();
+    // Ein Tipp auf die Erinnerung eines Rituals (#725).
+    widget.sitzung.appSperre?.addListener(_nachSperre);
+    Ritualkanal.beiNeuem(() => unawaited(_ritualziel()));
+    unawaited(_ritualziel());
+  }
+
+  /// Hält die Erinnerungen der Rituale aktuell (#725).
+  Ritualplaner? _planer;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _richtePlanerAus();
+  }
+
+  /// Text und Titel der Erinnerungen folgen Sprache und App-Sperre.
+  void _richtePlanerAus() {
+    final t = AppTexte.of(context);
+    final s = widget.sitzung;
+    final titel = (s.appSperre?.an ?? false) ? t.ritualMitteilungTitel : null;
+    final p = _planer;
+    if (p == null) {
+      Ritualplaner.aktiv = _planer =
+          Ritualplaner(
+              db: () => s.db,
+              text: t.ritualMitteilungText,
+              offen: () => s.sicherung?.offeneRitualfotos ?? const [],
+              uebernimm: () async => s.sicherung?.uebernimmRitualfotos(),
+            )
+            ..titel = titel
+            ..starte();
+    } else if (p.text != t.ritualMitteilungText || p.titel != titel) {
+      p
+        ..text = t.ritualMitteilungText
+        ..titel = titel;
+      unawaited(p.jetzt());
+    }
   }
 
   /// Was in der Gastansicht aufs Widget getippt wurde, wartet bis danach
   /// (#696).
   void _nachGastansicht() {
-    if (!widget.sitzung.inGastansicht) unawaited(_widgetziel());
+    if (!widget.sitzung.inGastansicht) {
+      unawaited(_widgetziel());
+      unawaited(_ritualziel());
+    }
+  }
+
+  /// Die Kamera eines Rituals wartet, bis die App entsperrt ist.
+  void _nachSperre() {
+    if (mounted) _richtePlanerAus();
+    if (!(widget.sitzung.appSperre?.gesperrt ?? false)) {
+      unawaited(_ritualziel());
+    }
+  }
+
+  var _holtRitual = false;
+
+  /// Öffnet die Kamera des Rituals, an das die Mitteilung erinnert hat.
+  ///
+  /// **Nicht über der Sperre und nicht in der Gastansicht.** Die Kamera
+  /// legt das letzte Foto des Rituals über den Sucher – unter der Sperre
+  /// oder für einen Gast wäre das ein Foto aus der Bibliothek ohne
+  /// Freigabe. Der Tipp bleibt gemerkt, bis beides vorbei ist.
+  Future<void> _ritualziel() async {
+    final s = widget.sitzung;
+    if (s.inGastansicht || (s.appSperre?.gesperrt ?? false) || _holtRitual) {
+      return;
+    }
+    _holtRitual = true;
+    try {
+      final album = await Ritualkanal.offenes();
+      if (album == null || !mounted) return;
+      await nimmRitualfotoAuf(context, s, album);
+    } finally {
+      _holtRitual = false;
+    }
   }
 
   /// Solange die Frage nach dem gemerkten Foto läuft – nicht, solange es
@@ -165,7 +242,10 @@ class _StartState extends State<Start> {
     widget.sitzung.neueFaelle.removeListener(_neueFaelle);
     widget.sitzung.kammerErinnerung.removeListener(_kammerErinnern);
     widget.sitzung.gastansichten.removeListener(_nachGastansicht);
+    widget.sitzung.appSperre?.removeListener(_nachSperre);
     Widgetkanal.beiNeuem(null);
+    Ritualkanal.beiNeuem(null);
+    unawaited(_planer?.beende());
     _lebenslauf.dispose();
     _zeitleisteNachOben.dispose();
     super.dispose();

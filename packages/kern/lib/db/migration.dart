@@ -1861,6 +1861,12 @@ END''',
         await m.createTable(freigabeAusnahmen);
       }
     }
+    if (from < 109) {
+      // Fotorituale (#725). `NULL` ist, was bis 108 für jedes Album galt:
+      // kein Ritual. Ältere Geräte lesen die Bibliothek weiter; die Spalte
+      // kennen sie nur nicht.
+      await _addColumnIfMissing(m, albums, albums.ritual, 'albums', 'ritual');
+    }
   }
 
   /// Die Tabellen, deren Spalte `temperature` eine Farbtemperatur trägt.

@@ -87,6 +87,14 @@ class Sicherungsstand {
         CREATE TABLE IF NOT EXISTS albenzuordnung (
           telefon TEXT PRIMARY KEY,
           album TEXT NOT NULL
+        )''')
+      // Seit #725: Fotos, die die Kamera eines Rituals aufgenommen hat und
+      // die nach der Sicherung in dessen Album gehören.
+      ..execute('''
+        CREATE TABLE IF NOT EXISTS ritualfoto (
+          lokal TEXT PRIMARY KEY,
+          album TEXT NOT NULL,
+          zeit INTEGER NOT NULL
         )''');
     // Seit 3.33: warum der Server etwas abgelehnt hat. Ein Stand von davor
     // hat die Spalte noch nicht.
@@ -451,6 +459,44 @@ class Sicherungsstand {
   void vergissAlbum(String telefonalbum) => _db
     ..execute('DELETE FROM albenzuordnung WHERE telefon = ?', [telefonalbum])
     ..execute('DELETE FROM uebernommen WHERE album = ?', [telefonalbum]);
+
+  // --- Fotorituale (#725) --------------------------------------------------
+
+  /// Merkt sich, dass [lokal] für das Ritual-Album [album] aufgenommen
+  /// wurde – um [zeit], für die Erinnerung, die es dann nicht mehr braucht.
+  void merkeRitualfoto(String lokal, String album, DateTime zeit) =>
+      _db.execute(
+        'INSERT OR REPLACE INTO ritualfoto (lokal, album, zeit) '
+        'VALUES (?, ?, ?)',
+        [lokal, album, _ms(zeit)],
+      );
+
+  /// Die Ritualfotos, die noch nicht im Album liegen. Was nach
+  /// [ritualfotoFrist] noch nicht gesichert ist – am Telefon gelöscht, nie
+  /// hochgeladen –, fällt weg.
+  List<({String lokal, String album, DateTime zeit})> ritualfotos() {
+    _db.execute('DELETE FROM ritualfoto WHERE zeit < ?', [
+      _jetzt - ritualfotoFrist.inMilliseconds,
+    ]);
+    return [
+      for (final z in _db.select(
+        'SELECT lokal, album, zeit FROM ritualfoto ORDER BY zeit',
+      ))
+        (
+          lokal: z['lokal'] as String,
+          album: z['album'] as String,
+          zeit: DateTime.fromMillisecondsSinceEpoch(z['zeit'] as int),
+        ),
+    ];
+  }
+
+  static const ritualfotoFrist = Duration(days: 60);
+
+  void vergissRitualfotos(Iterable<String> lokal) {
+    for (final l in lokal) {
+      _db.execute('DELETE FROM ritualfoto WHERE lokal = ?', [l]);
+    }
+  }
 
   // --- Sperre --------------------------------------------------------------
 

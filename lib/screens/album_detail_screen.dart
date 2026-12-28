@@ -9,6 +9,8 @@ import 'albumvorschlaege_screen.dart';
 import 'package:kern/db/database.dart';
 import 'package:kern/services/storage_paths.dart';
 import 'package:kern/db/rasterzeile.dart';
+import 'package:intl/intl.dart';
+import 'package:kern/services/fotoritual.dart';
 import 'package:kern/services/reihenfolge.dart';
 import 'package:kern/services/sortierung.dart';
 import '../state/library_state.dart';
@@ -362,7 +364,12 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen>
   }
 
   Widget _baue(BuildContext context, AlbumData? album) {
-    final eigene = Albumsortierung.istEigene(album?.sortierung);
+    // Das Album eines Fotorituals (#725) zeigt seine Fotos als Reihe: vom
+    // ersten Termin an, mit dem Datum unter jedem Bild. Angelegt wird das
+    // Ritual in der Handy-App.
+    final ritual = Fotoritual.aus(album?.ritual);
+    final eigene =
+        ritual == null && Albumsortierung.istEigene(album?.sortierung);
     final beschreibung = album?.beschreibung;
     return StreamBuilder<List<AssetData>>(
       stream: _albumstrom.hole(
@@ -370,7 +377,11 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen>
         () => widget.library.db.watchAlbumAssets(widget.albumId),
       ),
       builder: (context, snapshot) {
-        final assets = snapshot.data ?? [];
+        var assets = snapshot.data ?? [];
+        if (ritual != null) {
+          assets = [...assets]
+            ..sort((a, b) => a.fileCreatedAt.compareTo(b.fileCreatedAt));
+        }
         _geladen = assets;
         return Scaffold(
           appBar: AppBar(
@@ -489,6 +500,27 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen>
           body: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (ritual != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.lg,
+                    AppSpacing.md,
+                    AppSpacing.lg,
+                    0,
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.event_repeat_outlined, size: 18),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(
+                        child: Text(
+                          ritualText(context, ritual),
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               if (beschreibung != null)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(
@@ -502,7 +534,9 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen>
                     style: Theme.of(context).textTheme.bodyMedium,
                   ),
                 ),
-              Expanded(child: _raster(context, assets, eigene)),
+              Expanded(
+                child: _raster(context, assets, eigene, reihe: ritual != null),
+              ),
             ],
           ),
         );
@@ -510,7 +544,12 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen>
     );
   }
 
-  Widget _raster(BuildContext context, List<AssetData> assets, bool eigene) {
+  Widget _raster(
+    BuildContext context,
+    List<AssetData> assets,
+    bool eigene, {
+    bool reihe = false,
+  }) {
     return assets.isEmpty
         ? Center(child: Text(AppTexte.of(context).albumLeer))
         : mitTastatur(
@@ -524,12 +563,14 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen>
                     );
                     return GridView.builder(
                       padding: const EdgeInsets.all(AppSpacing.md),
-                      gridDelegate:
-                          const SliverGridDelegateWithMaxCrossAxisExtent(
-                            maxCrossAxisExtent: 160,
-                            mainAxisSpacing: 4,
-                            crossAxisSpacing: 4,
-                          ),
+                      // Dieselben Spalten wie sonst, damit die Pfeiltasten
+                      // stimmen; in der Reihe nur höher, fürs Datum.
+                      gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                        maxCrossAxisExtent: 160,
+                        mainAxisSpacing: reihe ? 8 : 4,
+                        crossAxisSpacing: 4,
+                        childAspectRatio: reihe ? 0.8 : 1,
+                      ),
                       itemCount: assets.length,
                       itemBuilder: (context, index) {
                         final asset = assets[index];
@@ -543,6 +584,27 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen>
                         final gerahmt = asset.id == aktiveKachel
                             ? AktiveKachelRahmen(child: kachel)
                             : kachel;
+                        if (reihe) {
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Expanded(child: gerahmt),
+                              const SizedBox(height: 4),
+                              Text(
+                                // Mit Jahr: Eine Reihe läuft oft über Jahre.
+                                DateFormat.yMMMd(
+                                  Localizations.localeOf(
+                                    context,
+                                  ).toLanguageTag(),
+                                ).format(asset.fileCreatedAt.toLocal()),
+                                textAlign: TextAlign.center,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.labelSmall,
+                              ),
+                            ],
+                          );
+                        }
                         return eigene ? _ziehbar(asset, gerahmt) : gerahmt;
                       },
                     );
@@ -693,5 +755,34 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen>
               ],
             ),
           );
+  }
+}
+
+/// Ein Fotoritual in Worten, für den Kopf seines Albums (#725).
+String ritualText(BuildContext context, Fotoritual r) {
+  final t = AppTexte.of(context);
+  final sprache = Localizations.localeOf(context).toLanguageTag();
+  final uhrzeit = MaterialLocalizations.of(context).formatTimeOfDay(
+    TimeOfDay(hour: r.stunde, minute: r.minute),
+    alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
+  );
+  switch (r.rhythmus) {
+    case Ritualrhythmus.woche:
+      if (r.wochentage.length == 7) return t.albumRitualTaeglich(uhrzeit);
+      final format = r.wochentage.length == 1
+          ? DateFormat.EEEE(sprache)
+          : DateFormat.E(sprache);
+      // Der 1. Januar 2024 war ein Montag.
+      final tage = [
+        for (final w in r.wochentage) format.format(DateTime(2024, 1, w)),
+      ];
+      return t.albumRitualWoche(tage.join(', '), uhrzeit);
+    case Ritualrhythmus.monat:
+      return t.albumRitualMonat(r.tag, uhrzeit);
+    case Ritualrhythmus.jahr:
+      return t.albumRitualJahr(
+        DateFormat.MMMMd(sprache).format(DateTime(2024, r.monat, r.tag)),
+        uhrzeit,
+      );
   }
 }

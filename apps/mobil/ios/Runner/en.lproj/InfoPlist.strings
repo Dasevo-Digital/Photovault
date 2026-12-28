@@ -4,6 +4,9 @@
 /* When saving from a selection */
 "NSPhotoLibraryAddUsageDescription" = "Photo Vault adds selected photos and videos to your photo library.";
 
+/* The camera of photo rituals (#725) */
+"NSCameraUsageDescription" = "Photo Vault opens the camera for the photos of your rituals.";
+
 /* App-Sperre (#376) */
 "NSFaceIDUsageDescription" = "Photo Vault uses Face ID to unlock the app when the app lock is on.";
 

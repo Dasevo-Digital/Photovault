@@ -4345,6 +4345,282 @@ abstract class AppTexte {
   /// **'Kalender'**
   String get bibKalender;
 
+  /// No description provided for @bibRituale.
+  ///
+  /// In de, this message translates to:
+  /// **'Rituale'**
+  String get bibRituale;
+
+  /// No description provided for @ritualeLeer.
+  ///
+  /// In de, this message translates to:
+  /// **'Noch kein Ritual. Ein Ritual erinnert dich zur gewählten Zeit an ein Foto – jeden Sonntag denselben Blick aus dem Fenster, zum Geburtstag die Kinder an derselben Wand – und sammelt die Fotos in einem Album.'**
+  String get ritualeLeer;
+
+  /// No description provided for @ritualNeu.
+  ///
+  /// In de, this message translates to:
+  /// **'Neues Ritual'**
+  String get ritualNeu;
+
+  /// No description provided for @ritualBearbeiten.
+  ///
+  /// In de, this message translates to:
+  /// **'Ritual bearbeiten'**
+  String get ritualBearbeiten;
+
+  /// No description provided for @ritualBeenden.
+  ///
+  /// In de, this message translates to:
+  /// **'Ritual beenden'**
+  String get ritualBeenden;
+
+  /// No description provided for @ritualBeendenFrage.
+  ///
+  /// In de, this message translates to:
+  /// **'Das Ritual von „{name}“ beenden? Das Album und seine Fotos bleiben.'**
+  String ritualBeendenFrage(String name);
+
+  /// No description provided for @ritualBeendet.
+  ///
+  /// In de, this message translates to:
+  /// **'Ritual beendet'**
+  String get ritualBeendet;
+
+  /// No description provided for @ritualGespeichert.
+  ///
+  /// In de, this message translates to:
+  /// **'Ritual gespeichert'**
+  String get ritualGespeichert;
+
+  /// No description provided for @ritualAlbumOeffnen.
+  ///
+  /// In de, this message translates to:
+  /// **'Album öffnen'**
+  String get ritualAlbumOeffnen;
+
+  /// No description provided for @ritualFotoAufnehmen.
+  ///
+  /// In de, this message translates to:
+  /// **'Foto aufnehmen'**
+  String get ritualFotoAufnehmen;
+
+  /// No description provided for @ritualAlbum.
+  ///
+  /// In de, this message translates to:
+  /// **'Album'**
+  String get ritualAlbum;
+
+  /// No description provided for @ritualNeuesAlbum.
+  ///
+  /// In de, this message translates to:
+  /// **'Neues Album'**
+  String get ritualNeuesAlbum;
+
+  /// No description provided for @ritualName.
+  ///
+  /// In de, this message translates to:
+  /// **'Name'**
+  String get ritualName;
+
+  /// No description provided for @ritualNameBeispiel.
+  ///
+  /// In de, this message translates to:
+  /// **'z. B. Blick aus dem Fenster'**
+  String get ritualNameBeispiel;
+
+  /// No description provided for @ritualNameFehlt.
+  ///
+  /// In de, this message translates to:
+  /// **'Gib dem Ritual einen Namen.'**
+  String get ritualNameFehlt;
+
+  /// No description provided for @ritualRhythmus.
+  ///
+  /// In de, this message translates to:
+  /// **'Wie oft'**
+  String get ritualRhythmus;
+
+  /// No description provided for @ritualWoechentlich.
+  ///
+  /// In de, this message translates to:
+  /// **'Wöchentlich'**
+  String get ritualWoechentlich;
+
+  /// No description provided for @ritualMonatlich.
+  ///
+  /// In de, this message translates to:
+  /// **'Monatlich'**
+  String get ritualMonatlich;
+
+  /// No description provided for @ritualJaehrlich.
+  ///
+  /// In de, this message translates to:
+  /// **'Jährlich'**
+  String get ritualJaehrlich;
+
+  /// No description provided for @ritualTageFehlen.
+  ///
+  /// In de, this message translates to:
+  /// **'Wähle mindestens einen Wochentag.'**
+  String get ritualTageFehlen;
+
+  /// No description provided for @ritualTag.
+  ///
+  /// In de, this message translates to:
+  /// **'Tag'**
+  String get ritualTag;
+
+  /// No description provided for @ritualTagHinweis.
+  ///
+  /// In de, this message translates to:
+  /// **'In Monaten ohne diesen Tag erinnert das Ritual am letzten Tag des Monats.'**
+  String get ritualTagHinweis;
+
+  /// No description provided for @ritualMonat.
+  ///
+  /// In de, this message translates to:
+  /// **'Monat'**
+  String get ritualMonat;
+
+  /// No description provided for @ritualUhrzeit.
+  ///
+  /// In de, this message translates to:
+  /// **'Uhrzeit'**
+  String get ritualUhrzeit;
+
+  /// No description provided for @ritualErklaerung.
+  ///
+  /// In de, this message translates to:
+  /// **'Zur Uhrzeit kommt eine Mitteilung ohne Foto. Liegt vom Tag schon ein Foto im Album, entfällt sie. Fotos der Ritualkamera kommen über die Sicherung ins Album.'**
+  String get ritualErklaerung;
+
+  /// No description provided for @ritualTaeglich.
+  ///
+  /// In de, this message translates to:
+  /// **'Jeden Tag um {uhrzeit}'**
+  String ritualTaeglich(String uhrzeit);
+
+  /// No description provided for @ritualBeschreibungWoche.
+  ///
+  /// In de, this message translates to:
+  /// **'{tage} um {uhrzeit}'**
+  String ritualBeschreibungWoche(String tage, String uhrzeit);
+
+  /// No description provided for @ritualBeschreibungMonat.
+  ///
+  /// In de, this message translates to:
+  /// **'Jeden Monat am {tag}. um {uhrzeit}'**
+  String ritualBeschreibungMonat(int tag, String uhrzeit);
+
+  /// No description provided for @ritualBeschreibungJahr.
+  ///
+  /// In de, this message translates to:
+  /// **'Jedes Jahr am {datum} um {uhrzeit}'**
+  String ritualBeschreibungJahr(String datum, String uhrzeit);
+
+  /// No description provided for @ritualSerie.
+  ///
+  /// In de, this message translates to:
+  /// **'{n, plural, =0{Noch keine Serie} =1{1 Termin in Folge} other{{n} Termine in Folge}}'**
+  String ritualSerie(int n);
+
+  /// No description provided for @ritualHeuteErledigt.
+  ///
+  /// In de, this message translates to:
+  /// **'Heute erledigt'**
+  String get ritualHeuteErledigt;
+
+  /// No description provided for @ritualNaechstes.
+  ///
+  /// In de, this message translates to:
+  /// **'Nächstes Mal: {datum}, {uhrzeit}'**
+  String ritualNaechstes(String datum, String uhrzeit);
+
+  /// No description provided for @ritualMitteilungText.
+  ///
+  /// In de, this message translates to:
+  /// **'Zeit für das Foto von heute.'**
+  String get ritualMitteilungText;
+
+  /// No description provided for @ritualMitteilungTitel.
+  ///
+  /// In de, this message translates to:
+  /// **'Fotoritual'**
+  String get ritualMitteilungTitel;
+
+  /// No description provided for @ritualMitteilungenAus.
+  ///
+  /// In de, this message translates to:
+  /// **'Mitteilungen sind aus – die Rituale erinnern nicht.'**
+  String get ritualMitteilungenAus;
+
+  /// No description provided for @ritualMitteilungenErlauben.
+  ///
+  /// In de, this message translates to:
+  /// **'Erlauben'**
+  String get ritualMitteilungenErlauben;
+
+  /// No description provided for @ritualSicherungAus.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Sicherung ist aus. Fotos der Ritualkamera kommen erst ins Album, wenn sie läuft.'**
+  String get ritualSicherungAus;
+
+  /// No description provided for @ritualSicherungAlben.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Sicherung ist auf einzelne Alben des Telefons beschränkt. Liegt dort die Kamera nicht dabei, kommen Fotos der Ritualkamera nicht ins Album.'**
+  String get ritualSicherungAlben;
+
+  /// No description provided for @ritualKameraAusloesen.
+  ///
+  /// In de, this message translates to:
+  /// **'Auslösen'**
+  String get ritualKameraAusloesen;
+
+  /// No description provided for @ritualKameraWechseln.
+  ///
+  /// In de, this message translates to:
+  /// **'Kamera wechseln'**
+  String get ritualKameraWechseln;
+
+  /// No description provided for @ritualKameraVorlage.
+  ///
+  /// In de, this message translates to:
+  /// **'Letztes Foto einblenden'**
+  String get ritualKameraVorlage;
+
+  /// No description provided for @ritualKeineKamera.
+  ///
+  /// In de, this message translates to:
+  /// **'Dieses Gerät hat keine Kamera.'**
+  String get ritualKeineKamera;
+
+  /// No description provided for @ritualKeinKamerazugriff.
+  ///
+  /// In de, this message translates to:
+  /// **'Die App darf die Kamera nicht nutzen. Das lässt sich in den Einstellungen des Telefons ändern.'**
+  String get ritualKeinKamerazugriff;
+
+  /// No description provided for @ritualFotoNichtGespeichert.
+  ///
+  /// In de, this message translates to:
+  /// **'Das Foto liess sich nicht in der Mediathek ablegen.'**
+  String get ritualFotoNichtGespeichert;
+
+  /// No description provided for @ritualFotoGespeichert.
+  ///
+  /// In de, this message translates to:
+  /// **'Gespeichert – nach der Sicherung liegt es in „{album}“.'**
+  String ritualFotoGespeichert(String album);
+
+  /// No description provided for @ritualFotoOhneSicherung.
+  ///
+  /// In de, this message translates to:
+  /// **'Gespeichert. Ins Album kommt es, sobald die Sicherung läuft.'**
+  String get ritualFotoOhneSicherung;
+
   /// No description provided for @rbFamilientage.
   ///
   /// In de, this message translates to:

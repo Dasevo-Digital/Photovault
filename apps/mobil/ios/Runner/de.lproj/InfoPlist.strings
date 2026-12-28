@@ -4,6 +4,9 @@
 /* Beim Speichern aus der Auswahl */
 "NSPhotoLibraryAddUsageDescription" = "Photo Vault legt ausgewählte Aufnahmen in deine Fotomediathek.";
 
+/* Die Kamera der Fotorituale (#725) */
+"NSCameraUsageDescription" = "Photo Vault öffnet die Kamera für die Fotos deiner Rituale.";
+
 /* App-Sperre (#376) */
 "NSFaceIDUsageDescription" = "Photo Vault fragt nach Face ID, wenn die App-Sperre an ist.";
 

@@ -4,6 +4,7 @@ import 'package:kern/abgleich/papierkorb.dart';
 import 'package:kern/abgleich/fallschluessel.dart';
 import 'lokal/fallschluesselablage.dart';
 import 'app_sperre.dart';
+import 'rituale/ritualkanal.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -1172,6 +1173,8 @@ class Sitzung extends ChangeNotifier {
     abgleichszustand = null;
     await Gemeinsam.loesche();
     _teileSprache(null);
+    // Die Erinnerungen der Rituale gehören zum alten Konto (#725).
+    await Ritualkanal.plane(const []);
     // Kopien zum Teilen und aus der Fotomediathek gehören zum alten Konto
     // (#437), die erstellten Videos mit seinen Fotos und Routen auch
     // (#640).

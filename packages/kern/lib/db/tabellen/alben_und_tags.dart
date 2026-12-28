@@ -29,6 +29,11 @@ class Albums extends Table {
   /// `null` = Aufnahmedatum, neueste zuerst, wie bis Schema 104.
   TextColumn get sortierung => text().nullable()();
 
+  /// Ein Fotoritual (#725, Schema 109): Rhythmus und Uhrzeit, zu der das
+  /// Handy erinnert, als JSON (siehe `Fotoritual`). `null` = ein
+  /// gewöhnliches Album, wie bis Schema 108.
+  TextColumn get ritual => text().nullable()();
+
   @override
   Set<Column> get primaryKey => {id};
 }

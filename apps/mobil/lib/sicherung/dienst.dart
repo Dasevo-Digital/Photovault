@@ -178,7 +178,11 @@ class Sicherungsdienst extends ChangeNotifier {
     final kopie = _kopie;
     if (kopie == null || _beendet || _uebernimmt) return;
     final e = einstellungen;
-    if (!e.favoritenUebernehmen && e.albenUebernehmen.isEmpty) return;
+    if (!e.favoritenUebernehmen &&
+        e.albenUebernehmen.isEmpty &&
+        _stand.ritualfotos().isEmpty) {
+      return;
+    }
     _uebernimmt = true;
     try {
       await Uebernahme(
@@ -193,6 +197,37 @@ class Sicherungsdienst extends ChangeNotifier {
   }
 
   var _uebernimmt = false;
+
+  /// Ein Foto der Ritualkamera (#725): Nach der Sicherung gehört es ins
+  /// Album [album]. Stösst gleich einen Lauf an.
+  void merkeRitualfoto(String lokal, String album, DateTime zeit) {
+    if (_beendet) return;
+    _stand.merkeRitualfoto(lokal, album, zeit);
+    unawaited(sichere());
+  }
+
+  /// Die Ritualfotos, die noch auf ihr Album warten – für die Erinnerung:
+  /// Wer heute schon fotografiert hat, wird nicht mehr erinnert, auch wenn
+  /// das Foto noch nicht auf dem Server ist.
+  List<({String lokal, String album, DateTime zeit})> get offeneRitualfotos =>
+      _beendet ? const [] : _stand.ritualfotos();
+
+  /// Legt gesicherte Ritualfotos in ihr Album, sobald die Kopie sie kennt –
+  /// ohne die Kamerarolle aufzulisten. Läuft, wenn sich die Bibliothek
+  /// ändert, denn das Foto kommt oft erst nach dem Lauf mit dem Abgleich.
+  Future<void> uebernimmRitualfotos() async {
+    final kopie = _kopie;
+    if (kopie == null || _beendet || _uebernimmt) return;
+    if (_stand.ritualfotos().isEmpty) return;
+    _uebernimmt = true;
+    try {
+      await Uebernahme(stand: _stand, db: kopie).ritualfotos();
+    } on Exception catch (f) {
+      debugPrint('Ritualfotos übernehmen: $f');
+    } finally {
+      _uebernimmt = false;
+    }
+  }
 
   /// Warum gerade nicht gesichert wird, obwohl etwas offen ist.
   Wartegrund? wartet;

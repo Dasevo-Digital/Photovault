@@ -3557,6 +3557,26 @@ class AppTexteEn extends AppTexte {
   String get albumLeer => 'This album has no photos in it yet.';
 
   @override
+  String albumRitualTaeglich(String uhrzeit) {
+    return 'Photo ritual: every day at $uhrzeit';
+  }
+
+  @override
+  String albumRitualWoche(String tage, String uhrzeit) {
+    return 'Photo ritual: $tage at $uhrzeit';
+  }
+
+  @override
+  String albumRitualMonat(int tag, String uhrzeit) {
+    return 'Photo ritual: every month on day $tag at $uhrzeit';
+  }
+
+  @override
+  String albumRitualJahr(String datum, String uhrzeit) {
+    return 'Photo ritual: every year on $datum at $uhrzeit';
+  }
+
+  @override
   String get albumFotosHinzufuegen => 'Add photos';
 
   @override

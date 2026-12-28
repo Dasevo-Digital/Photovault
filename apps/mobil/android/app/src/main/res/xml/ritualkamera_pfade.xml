@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Wohin die Kamera des Systems das Foto eines Rituals legt (#725,
+     Rituale.kt). Dart legt es danach in die Mediathek und löscht die Datei. -->
+<paths>
+    <cache-path name="ritualkamera" path="ritualkamera/" />
+</paths>
