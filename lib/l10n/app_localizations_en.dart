@@ -117,8 +117,9 @@ class AppTexteEn extends AppTexte {
   String get navReisen => 'Trips';
 
   @override
-  String get kuerzelUebrigeBereiche =>
-      'The digits follow the sidebar from the top: ⌘1 Photos to ⌘9 Family tree, ⌘0 Settings. Everything else via ⌘K.';
+  String kuerzelUebrigeBereiche(String taste) {
+    return 'The digits follow the sidebar from the top: ${taste}1 Photos to ${taste}9 Family tree, ${taste}0 Settings. Everything else via ${taste}K.';
+  }
 
   @override
   String get navKarte => 'Map';
@@ -180,7 +181,12 @@ class AppTexteEn extends AppTexte {
   String get kuerzelUmschaltKlick => 'Shift-click';
 
   @override
-  String get kuerzelStrgKlick => 'Ctrl/⌘-click';
+  String get kuerzelStrg => 'Ctrl';
+
+  @override
+  String kuerzelStrgKlick(String taste) {
+    return '$taste-click';
+  }
 
   @override
   String get kuerzelUmschaltPfeil => 'Shift + arrow';
@@ -250,7 +256,9 @@ class AppTexteEn extends AppTexte {
   String get kuerzelSofortAblehnen => 'Reject and move on (no confirmation)';
 
   @override
-  String get kuerzelZoomWischen => '⌘/Ctrl + swipe';
+  String kuerzelZoomWischen(String taste) {
+    return '$taste + swipe';
+  }
 
   @override
   String get kuerzelZoomImBild =>

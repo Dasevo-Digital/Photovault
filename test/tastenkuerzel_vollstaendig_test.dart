@@ -95,7 +95,66 @@ void main() {
 
     // Und die beiden Mausgriffe, die kein LogicalKeyboardKey sind.
     expect(gezeigt, contains('Umschalt-Klick'));
-    expect(gezeigt, contains('Strg-/⌘-Klick'));
+    expect(gezeigt, anyOf(contains('⌘-Klick'), contains('Strg-Klick')));
+  });
+
+  group('die Taste davor (#742)', () {
+    /// Alle Texte der Tafel, in [sprache] und mit oder ohne ⌘.
+    Future<String> tafel(
+      WidgetTester tester, {
+      required bool mac,
+      String sprache = 'de',
+    }) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: Locale(sprache),
+          localizationsDelegates: AppTexte.localizationsDelegates,
+          supportedLocales: AppTexte.supportedLocales,
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: Tastenkuerzeltafel(mitBefehlstaste: mac),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return [
+        for (final w in tester.widgetList<Text>(find.byType(Text)))
+          w.data ?? '',
+      ].join(' | ');
+    }
+
+    testWidgets('unter Linux und Windows steht Strg, nirgends ⌘', (
+      tester,
+    ) async {
+      final gezeigt = await tafel(tester, mac: false);
+      expect(gezeigt, isNot(contains('⌘')));
+      expect(gezeigt, contains('Strg+1 – Strg+0'));
+      expect(gezeigt, contains('Strg+K'));
+      expect(gezeigt, contains('Alles Weitere über Strg+K.'));
+      expect(gezeigt, contains('Strg+9 Stammbaum'));
+      expect(gezeigt, contains('Strg-Klick'));
+      expect(gezeigt, contains('Strg + Wischen'));
+    });
+
+    testWidgets('auf Englisch Ctrl', (tester) async {
+      final gezeigt = await tafel(tester, mac: false, sprache: 'en');
+      expect(gezeigt, isNot(contains('⌘')));
+      expect(gezeigt, isNot(contains('Strg')));
+      expect(gezeigt, contains('Ctrl+1 – Ctrl+0'));
+      expect(gezeigt, contains('Everything else via Ctrl+K.'));
+      expect(gezeigt, contains('Ctrl-click'));
+      expect(gezeigt, contains('Ctrl + swipe'));
+    });
+
+    testWidgets('am Mac ⌘', (tester) async {
+      final gezeigt = await tafel(tester, mac: true);
+      expect(gezeigt, isNot(contains('Strg')));
+      expect(gezeigt, contains('⌘1 – ⌘0'));
+      expect(gezeigt, contains('Alles Weitere über ⌘K.'));
+      expect(gezeigt, contains('⌘-Klick'));
+      expect(gezeigt, contains('⌘ + Wischen'));
+    });
   });
 
   testWidgets('der Abschnitt Vollbildansicht nennt jede Taste der '

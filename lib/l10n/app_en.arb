@@ -30,7 +30,14 @@
   "navLeisteLoesen": "Unpin the sidebar",
   "navKalender": "Calendar",
   "navReisen": "Trips",
-  "kuerzelUebrigeBereiche": "The digits follow the sidebar from the top: ⌘1 Photos to ⌘9 Family tree, ⌘0 Settings. Everything else via ⌘K.",
+  "kuerzelUebrigeBereiche": "The digits follow the sidebar from the top: {taste}1 Photos to {taste}9 Family tree, {taste}0 Settings. Everything else via {taste}K.",
+  "@kuerzelUebrigeBereiche": {
+    "placeholders": {
+      "taste": {
+        "type": "String"
+      }
+    }
+  },
   "navKarte": "Map",
   "navSuche": "Search",
   "navPersonen": "People",
@@ -45,7 +52,15 @@
   "kuerzelTitel": "Keyboard shortcuts",
   "kuerzelRaster": "Grid (timeline, calendar, album, search)",
   "kuerzelUmschaltKlick": "Shift-click",
-  "kuerzelStrgKlick": "Ctrl/⌘-click",
+  "kuerzelStrg": "Ctrl",
+  "kuerzelStrgKlick": "{taste}-click",
+  "@kuerzelStrgKlick": {
+    "placeholders": {
+      "taste": {
+        "type": "String"
+      }
+    }
+  },
   "kuerzelUmschaltPfeil": "Shift + arrow",
   "kuerzelBereichWaehlen": "Add everything up to here",
   "kuerzelEinzelnWaehlen": "Toggle a single tile",
@@ -68,7 +83,14 @@
   "kuerzelFavoritUmschalten": "Toggle favourite",
   "kuerzelPapierkorbMitBestaetigung": "Move to trash (asks first)",
   "kuerzelSofortAblehnen": "Reject and move on (no confirmation)",
-  "kuerzelZoomWischen": "⌘/Ctrl + swipe",
+  "kuerzelZoomWischen": "{taste} + swipe",
+  "@kuerzelZoomWischen": {
+    "placeholders": {
+      "taste": {
+        "type": "String"
+      }
+    }
+  },
   "kuerzelZoomImBild": "Zoom into and out of the photo (works with a Magic Mouse too)",
   "kuerzelDrittelRaster": "Show or hide the rule-of-thirds grid",
   "kuerzelFokusPeaking": "Turn focus peaking on or off",

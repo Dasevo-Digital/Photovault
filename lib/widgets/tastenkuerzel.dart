@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
@@ -26,12 +28,25 @@ bool schreibtGerade() {
 /// Eine Übersicht der Tastenkürzel hinter einem unbekannten Tastenkürzel
 /// ist dieselbe Sackgasse, die die Bewertungen bis 2.5.0 ungenutzt liess:
 /// die Funktion war da, der Weg dorthin nicht.
+///
+/// **Die Taste davor** (#742): ⌘ am Mac, sonst Strg bzw. Ctrl. Bis 3.89
+/// stand überall ⌘, auch unter Linux und Windows, wo es diese Taste nicht
+/// gibt; die Kürzel selbst nehmen dort Strg (siehe `HomeShell`).
 class Tastenkuerzeltafel extends StatelessWidget {
-  const Tastenkuerzeltafel({super.key});
+  const Tastenkuerzeltafel({super.key, this.mitBefehlstaste});
+
+  /// Ob ⌘ gezeigt wird statt Strg. `null`: wie das System, auf dem die App
+  /// läuft. Vorgegeben nur in Tests.
+  final bool? mitBefehlstaste;
 
   @override
   Widget build(BuildContext context) {
     final t = AppTexte.of(context);
+    final mac = mitBefehlstaste ?? Platform.isMacOS;
+    // Allein vor einem Mausgriff, mit der Taste zusammen: am Mac „⌘1“,
+    // sonst „Strg+1“.
+    final zusatz = mac ? '⌘' : t.kuerzelStrg;
+    final mit = mac ? '⌘' : '$zusatz+';
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -39,9 +54,9 @@ class Tastenkuerzeltafel extends StatelessWidget {
         _Abschnitt(
           titel: t.kuerzelNavigation,
           kuerzel: [
-            ('⌘1 – ⌘0', t.kuerzelBereicheWechseln),
-            ('⌘K / Ctrl+K', t.kuerzelBefehlspalette),
-            ('—', t.kuerzelUebrigeBereiche),
+            ('${mit}1 – ${mit}0', t.kuerzelBereicheWechseln),
+            ('${mit}K', t.kuerzelBefehlspalette),
+            ('—', t.kuerzelUebrigeBereiche(mit)),
             ('?', t.kuerzelUebersichtOeffnen),
           ],
         ),
@@ -51,7 +66,7 @@ class Tastenkuerzeltafel extends StatelessWidget {
           titel: t.kuerzelRaster,
           kuerzel: [
             (t.kuerzelUmschaltKlick, t.kuerzelBereichWaehlen),
-            (t.kuerzelStrgKlick, t.kuerzelEinzelnWaehlen),
+            (t.kuerzelStrgKlick(zusatz), t.kuerzelEinzelnWaehlen),
             ('← ↑ ↓ →', t.kuerzelRahmenBewegen),
             (t.kuerzelUmschaltPfeil, t.kuerzelAuswahlZiehen),
             ('0 – 5', t.kuerzelBewertungSetzen),
@@ -88,7 +103,7 @@ class Tastenkuerzeltafel extends StatelessWidget {
             // Eine Magic Mouse kann nicht kneifen - siehe
             // [BildZoomGesten]. Ohne diese Zeile waere der Zoom dort eine
             // Geste, die niemand findet.
-            (t.kuerzelZoomWischen, t.kuerzelZoomImBild),
+            (t.kuerzelZoomWischen(zusatz), t.kuerzelZoomImBild),
             ('Esc', t.allgSchliessen),
           ],
         ),

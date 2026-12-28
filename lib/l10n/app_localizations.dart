@@ -280,8 +280,8 @@ abstract class AppTexte {
   /// No description provided for @kuerzelUebrigeBereiche.
   ///
   /// In de, this message translates to:
-  /// **'Die Ziffern folgen der Leiste von oben: ⌘1 Fotos bis ⌘9 Stammbaum, ⌘0 Einstellungen. Alles Weitere über ⌘K.'**
-  String get kuerzelUebrigeBereiche;
+  /// **'Die Ziffern folgen der Leiste von oben: {taste}1 Fotos bis {taste}9 Stammbaum, {taste}0 Einstellungen. Alles Weitere über {taste}K.'**
+  String kuerzelUebrigeBereiche(String taste);
 
   /// No description provided for @navKarte.
   ///
@@ -372,11 +372,17 @@ abstract class AppTexte {
   /// **'Umschalt-Klick'**
   String get kuerzelUmschaltKlick;
 
+  /// No description provided for @kuerzelStrg.
+  ///
+  /// In de, this message translates to:
+  /// **'Strg'**
+  String get kuerzelStrg;
+
   /// No description provided for @kuerzelStrgKlick.
   ///
   /// In de, this message translates to:
-  /// **'Strg-/⌘-Klick'**
-  String get kuerzelStrgKlick;
+  /// **'{taste}-Klick'**
+  String kuerzelStrgKlick(String taste);
 
   /// No description provided for @kuerzelUmschaltPfeil.
   ///
@@ -513,8 +519,8 @@ abstract class AppTexte {
   /// No description provided for @kuerzelZoomWischen.
   ///
   /// In de, this message translates to:
-  /// **'⌘/Strg + Wischen'**
-  String get kuerzelZoomWischen;
+  /// **'{taste} + Wischen'**
+  String kuerzelZoomWischen(String taste);
 
   /// No description provided for @kuerzelZoomImBild.
   ///

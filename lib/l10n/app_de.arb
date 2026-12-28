@@ -47,7 +47,14 @@
   "navLeisteLoesen": "Fixierung lösen",
   "navKalender": "Kalender",
   "navReisen": "Reisen",
-  "kuerzelUebrigeBereiche": "Die Ziffern folgen der Leiste von oben: ⌘1 Fotos bis ⌘9 Stammbaum, ⌘0 Einstellungen. Alles Weitere über ⌘K.",
+  "kuerzelUebrigeBereiche": "Die Ziffern folgen der Leiste von oben: {taste}1 Fotos bis {taste}9 Stammbaum, {taste}0 Einstellungen. Alles Weitere über {taste}K.",
+  "@kuerzelUebrigeBereiche": {
+    "placeholders": {
+      "taste": {
+        "type": "String"
+      }
+    }
+  },
   "navKarte": "Karte",
   "navSuche": "Suche",
   "navPersonen": "Personen",
@@ -94,7 +101,15 @@
   "kuerzelTitel": "Tastaturkürzel",
   "kuerzelRaster": "Raster (Zeitleiste, Kalender, Album, Suche)",
   "kuerzelUmschaltKlick": "Umschalt-Klick",
-  "kuerzelStrgKlick": "Strg-/⌘-Klick",
+  "kuerzelStrg": "Strg",
+  "kuerzelStrgKlick": "{taste}-Klick",
+  "@kuerzelStrgKlick": {
+    "placeholders": {
+      "taste": {
+        "type": "String"
+      }
+    }
+  },
   "kuerzelUmschaltPfeil": "Umschalt + Pfeil",
   "kuerzelBereichWaehlen": "Alles bis hierher dazunehmen",
   "kuerzelEinzelnWaehlen": "Eine einzelne Kachel umschalten",
@@ -117,7 +132,14 @@
   "kuerzelFavoritUmschalten": "Favorit umschalten",
   "kuerzelPapierkorbMitBestaetigung": "In den Papierkorb verschieben (mit Bestätigung)",
   "kuerzelSofortAblehnen": "Sofort ablehnen und weiter (ohne Bestätigung)",
-  "kuerzelZoomWischen": "⌘/Strg + Wischen",
+  "kuerzelZoomWischen": "{taste} + Wischen",
+  "@kuerzelZoomWischen": {
+    "placeholders": {
+      "taste": {
+        "type": "String"
+      }
+    }
+  },
   "kuerzelZoomImBild": "Ins Bild hinein- und herauszoomen (auch mit einer Magic Mouse)",
   "kuerzelDrittelRaster": "Drittel-Raster ein- oder ausblenden",
   "kuerzelFokusPeaking": "Fokus-Peaking ein- oder ausschalten",

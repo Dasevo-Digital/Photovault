@@ -117,8 +117,9 @@ class AppTexteDe extends AppTexte {
   String get navReisen => 'Reisen';
 
   @override
-  String get kuerzelUebrigeBereiche =>
-      'Die Ziffern folgen der Leiste von oben: ⌘1 Fotos bis ⌘9 Stammbaum, ⌘0 Einstellungen. Alles Weitere über ⌘K.';
+  String kuerzelUebrigeBereiche(String taste) {
+    return 'Die Ziffern folgen der Leiste von oben: ${taste}1 Fotos bis ${taste}9 Stammbaum, ${taste}0 Einstellungen. Alles Weitere über ${taste}K.';
+  }
 
   @override
   String get navKarte => 'Karte';
@@ -181,7 +182,12 @@ class AppTexteDe extends AppTexte {
   String get kuerzelUmschaltKlick => 'Umschalt-Klick';
 
   @override
-  String get kuerzelStrgKlick => 'Strg-/⌘-Klick';
+  String get kuerzelStrg => 'Strg';
+
+  @override
+  String kuerzelStrgKlick(String taste) {
+    return '$taste-Klick';
+  }
 
   @override
   String get kuerzelUmschaltPfeil => 'Umschalt + Pfeil';
@@ -253,7 +259,9 @@ class AppTexteDe extends AppTexte {
       'Sofort ablehnen und weiter (ohne Bestätigung)';
 
   @override
-  String get kuerzelZoomWischen => '⌘/Strg + Wischen';
+  String kuerzelZoomWischen(String taste) {
+    return '$taste + Wischen';
+  }
 
   @override
   String get kuerzelZoomImBild =>
