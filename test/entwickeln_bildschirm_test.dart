@@ -548,6 +548,36 @@ void main() {
         await abbauen(tester);
       },
     );
+
+    testWidgets('fehlt sie, sagt „Als Variante speichern“ das', (tester) async {
+      // Bisher kam nur die allgemeine Meldung, die Variante lasse sich
+      // nicht übernehmen.
+      await zeige(tester);
+      await tester.tap(find.byTooltip('Bearbeitungswerkzeuge'));
+      await takte(tester, 10);
+      await tester.tap(find.text('Als Variante speichern'));
+      await takte(tester, 10);
+      await tester.enterText(find.byType(TextField).last, 'Probe');
+      await tester.tap(find.widgetWithText(FilledButton, 'Übernehmen'));
+      for (var i = 0; i < 20; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump(const Duration(milliseconds: 25));
+      }
+      expect(
+        meldungen(),
+        contains(contains('Ohne sie verlöre das Bild seinen Look')),
+      );
+      expect(
+        meldungen(),
+        isNot(contains(contains('Variante konnte nicht übernommen'))),
+      );
+      final varianten = await tester.runAsync(() => db.variantenFuer('a1'));
+      expect(varianten, isEmpty);
+      expect(abgelegt, isEmpty);
+      await abbauen(tester);
+    });
   });
 
   group('Mehrere Masken', () {

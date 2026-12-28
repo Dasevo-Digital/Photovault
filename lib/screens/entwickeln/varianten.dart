@@ -84,6 +84,10 @@ mixin _Varianten on _EntwickelnBasis {
     if (name == null || !mounted) return;
     setState(() => _saving = true);
     try {
+      // Wie beim Speichern (#739): Fehlt die Farbtabelle hier, sagt das
+      // die eigene Meldung statt der allgemeinen, und eine von vor 3.90
+      // geht unter ihrem eindeutigen Namen zum Server.
+      if (!await _farbtabelleAblegen()) return;
       final quelle = await _originalOderMeldung();
       if (quelle == null) return;
       _merkeMaskenentwurf();
