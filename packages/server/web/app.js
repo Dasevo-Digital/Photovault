@@ -8960,6 +8960,9 @@ async function palettenSuche(text, art) {
     // Eine Rückfrage im Betrachter (#462) hat den Wechsel aufgehalten.
     if ($('bereich-suche').hidden) return;
   }
+  // Die Palette sucht frisch wie am Rechner: Filter, die zuvor auf der
+  // Suchseite gesetzt waren (Land, Personen, Zeitraum …), sonst mit.
+  $('filter-leeren').click();
   const f = $('form-suche');
   f.text.value = text;
   f.art.value = art;
