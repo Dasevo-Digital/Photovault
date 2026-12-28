@@ -110,8 +110,9 @@ class PhotoManagerRolle implements Kamerarolle {
     if (ids.isEmpty) return 0;
     if (await loeschweise() == Loeschweise.papierkorb) {
       // Das Plugin braucht die Einträge; wer schon weg ist, fehlt – sonst
-      // scheiterte der ganze Auftrag an ihm.
-      final da = [for (final id in ids) ?await AssetEntity.fromId(id)];
+      // scheiterte der ganze Auftrag an ihm. Was schon im Papierkorb der
+      // Galerie liegt, muss nicht noch einmal dorthin.
+      final da = await aufDemTelefon(ids);
       if (da.isEmpty) return 0;
       return (await PhotoManager.editor.android.moveToTrash(da)).length;
     }
@@ -160,12 +161,27 @@ class PhotoManagerRolle implements Kamerarolle {
     }
   }
 
+  /// Die Einträge zu [ids], die noch auf dem Telefon liegen (#729).
+  ///
+  /// [AssetEntity.fromId] findet ab Android 11 auch, was im Papierkorb der
+  /// Galerie liegt (photo_manager fragt dort mit `MATCH_INCLUDE`). Seit
+  /// [loesche] dorthin löscht, galten gelöschte Fotos sonst noch 30 Tage
+  /// als „auf dem Telefon“: für „Auch vom Telefon löschen“, für „Aufs
+  /// Gerät“ (dann nicht noch einmal abgelegt) und für den Abgleich mit dem
+  /// Papierkorb auf der Sicherungsseite. Unter iOS und bis Android 10 ist
+  /// [AssetEntity.isTrashed] immer falsch.
+  @visibleForTesting
+  static Future<List<AssetEntity>> aufDemTelefon(
+    Iterable<String> ids, {
+    Future<AssetEntity?> Function(String id) holen = AssetEntity.fromId,
+  }) async => [
+    for (final id in ids)
+      if (await holen(id) case final a? when !a.isTrashed) a,
+  ];
+
   @override
   Future<List<String>> vorhanden(List<String> ids) async {
-    final da = [
-      for (final id in ids)
-        if (await AssetEntity.fromId(id) != null) id,
-    ];
+    final da = [for (final a in await aufDemTelefon(ids)) a.id];
     if (!Platform.isIOS || da.isEmpty) return da;
     final serie = await _zusatzkanal.invokeListMethod<String>('serienglieder', {
       'kennungen': da,

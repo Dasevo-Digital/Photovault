@@ -19,9 +19,10 @@ abstract class Kamerarolle {
   /// fragt den Nutzer dabei selbst. Gibt zurück, wie viele gingen.
   Future<int> loesche(List<String> ids);
 
-  /// Welche von [ids] noch auf dem Telefon liegen und die App löschen darf.
-  /// Bilder einer Serie gehören nicht dazu: Was iOS mit den übrigen macht,
-  /// wenn das Titelbild geht, sagt es nicht zu (#314).
+  /// Welche von [ids] noch auf dem Telefon liegen und die App löschen darf;
+  /// was im Papierkorb der Galerie liegt, zählt nicht (#729). Bilder einer
+  /// Serie gehören nicht dazu: Was iOS mit den übrigen macht, wenn das
+  /// Titelbild geht, sagt es nicht zu (#314).
   Future<List<String>> vorhanden(List<String> ids);
 }
 

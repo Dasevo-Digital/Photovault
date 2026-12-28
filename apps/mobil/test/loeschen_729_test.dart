@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:photo_manager/photo_manager.dart';
 import 'package:photo_vault_mobil/l10n/app_localizations.dart';
 import 'package:photo_vault_mobil/seiten/loeschen.dart';
 import 'package:photo_vault_mobil/sicherung/photo_manager_rolle.dart';
@@ -41,6 +42,32 @@ void main() {
       'lib/sicherung/photo_manager_rolle.dart',
     ).readAsStringSync();
     expect(quelle, contains('PhotoManager.editor.android.moveToTrash('));
+  });
+
+  test('was im Papierkorb der Galerie liegt, ist nicht mehr da', () async {
+    // photo_manager findet ab Android 11 auch Einträge im Papierkorb. Sonst
+    // galt ein gelöschtes Foto 30 Tage lang weiter als „auf dem Telefon“.
+    AssetEntity eintrag(String id, {bool imKorb = false}) =>
+        AssetEntity(id: id, typeInt: 1, width: 1, height: 1, isTrashed: imKorb);
+    final telefon = {
+      'da': eintrag('da'),
+      'korb': eintrag('korb', imKorb: true),
+      'auch': eintrag('auch'),
+    };
+    final da = await PhotoManagerRolle.aufDemTelefon([
+      'da',
+      'korb',
+      'weg',
+      'auch',
+    ], holen: (id) async => telefon[id]);
+    expect([for (final a in da) a.id], ['da', 'auch']);
+
+    // vorhanden() und das Löschen in den Papierkorb gehen beide darüber.
+    final quelle = File(
+      'lib/sicherung/photo_manager_rolle.dart',
+    ).readAsStringSync();
+    expect('await aufDemTelefon('.allMatches(quelle), hasLength(2));
+    expect(quelle, isNot(contains('await AssetEntity.fromId(')));
   });
 
   group('vomGeraetLoeschen', () {
