@@ -198,6 +198,39 @@ void main() {
       expect(messungen, greaterThan(vorher));
       expect(speicher.reserviert, 0);
     });
+
+    test(
+      'scheitert der Ordner für die Kopie, gilt die Zusage nicht mehr',
+      () async {
+        frei = 1 << 30;
+        await speicher.pruefe();
+        final ohneOrdner = const Pipeline()
+            .addMiddleware(anmeldungNoetig(konten, Absender()))
+            .addHandler(
+              Abgleichsapi(
+                bibliotheken,
+                abzugsordner: Directory('${ordner.path}/fehlt/tief'),
+                speicher: speicher,
+              ).abzug,
+            );
+        int? status;
+        try {
+          final r = await ohneOrdner(
+            Request(
+              'GET',
+              Uri.parse('http://server/api/v1/abgleich/abzug'),
+              headers: {'authorization': 'Bearer $token'},
+            ),
+          );
+          status = r.statusCode;
+        } on FileSystemException {
+          // Ob der Fehler als Antwort oder als Ausnahme ankommt, ist hier
+          // gleich: Es zählt nur, was der Wächter noch hält.
+        }
+        expect(status, anyOf(isNull, greaterThanOrEqualTo(500)));
+        expect(speicher.reserviert, 0);
+      },
+    );
   });
 
   test('wer zu Ende liest, bekommt alles', () async {

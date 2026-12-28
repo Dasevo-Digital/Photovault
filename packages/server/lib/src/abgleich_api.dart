@@ -378,9 +378,17 @@ class Abgleichsapi {
           .then((z) => z.read<int>('n'));
       final platz = speicher?.reserviere(groesse);
       if (speicher != null && platz == null) throw _OhnePlatz(groesse);
-      final tmp = await (abzugsordner ?? Directory.systemTemp).createTemp(
-        'pv_abzug_',
-      );
+      final Directory tmp;
+      try {
+        tmp = await (abzugsordner ?? Directory.systemTemp).createTemp(
+          'pv_abzug_',
+        );
+      } catch (_) {
+        // Ohne Ordner keine Kopie: Die Zusage bliebe sonst bis zum
+        // Neustart stehen und hielte am Ende alle Uploads auf.
+        platz?.gib(geschrieben: false);
+        rethrow;
+      }
       final datei = File(p.join(tmp.path, 'library.sqlite'));
       try {
         await b.db.customStatement('VACUUM INTO ?', [datei.path]);
