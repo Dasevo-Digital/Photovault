@@ -1495,7 +1495,7 @@ function zeigeNeuigkeiten(fam) {
       kennzeichen: k.fotos ? t('{n} neu', { n: k.fotos }) : t('Neu'),
     });
     if (k.kommentar) {
-      const zitat = el('div', 'leise klein', `${k.kommentar.name}: „${k.kommentar.text}“`);
+      const zitat = el('div', 'leise klein', t('{name}: „{text}“', { name: k.kommentar.name, text: k.kommentar.text }));
       karteNeu.append(zitat);
     }
     $('karten').append(karteNeu);

@@ -633,6 +633,18 @@ void main() {
     expect(app, contains('{ ...fam, stand: undefined }'));
   });
 
+  test('die Weboberfläche setzt den Kommentar einer Karte in die '
+      'Anführungszeichen ihrer Sprache', () {
+    final app = File('web/app.js').readAsStringSync();
+    final texte = File('web/texte.js').readAsStringSync();
+    final beginn = app.indexOf('function zeigeNeuigkeiten(');
+    final karten = app.substring(beginn, app.indexOf('\n}\n', beginn));
+    // Keine fest eingebauten deutschen Anführungszeichen um einen Wert.
+    expect(karten, isNot(contains(r'„${')));
+    expect(karten, contains("t('{name}: „{text}“'"));
+    expect(texte, contains("'{name}: „{text}“': '{name}: “{text}”'"));
+  });
+
   test('der Blick liest ein Album nur, wenn sich an seinen Fotos etwas '
       'tat', () async {
     await urlaubMitMax();

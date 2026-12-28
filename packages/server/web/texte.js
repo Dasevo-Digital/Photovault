@@ -1280,6 +1280,8 @@ const EN = {
   '{n}-mal „Gefällt mir“': '{n} likes',
   '1 Beschriftungsvorschlag': '1 caption suggestion',
   '{n} Beschriftungsvorschläge': '{n} caption suggestions',
+  // Ein Kommentar auf der Karte: wer, und was in Anführungszeichen.
+  '{name}: „{text}“': '{name}: “{text}”',
   'orte fehlt': 'places missing',
   'stand ungültig': 'invalid state',
   // Familiengruppen (#724)
