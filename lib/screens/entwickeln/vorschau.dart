@@ -281,7 +281,9 @@ mixin _Vorschau on _EntwickelnBasis {
   /// gespeichert – das Bild verlöre sonst seinen Look, auf allen Geräten.
   /// Entfernt der Nutzer sie selbst, geht es ohne. Liegt sie hier, geht
   /// sie einmal je Sitzung zum Server, bevor ein Befehl auf sie zeigt; so
-  /// kommt auch eine Tabelle von vor 3.90 dort an. `false` mit Meldung.
+  /// kommt auch eine Tabelle von vor 3.90 dort an – unter ihrem
+  /// eindeutigen Namen, auf den danach auch die Einstellungen zeigen
+  /// ([farbtabelleAblegen]). `false` mit Meldung.
   @override
   Future<bool> _farbtabelleAblegen() async {
     final pfad = _lutPfad;
@@ -293,8 +295,9 @@ mixin _Vorschau on _EntwickelnBasis {
     }
     if (_lutAbgelegt == pfad) return true;
     try {
-      await widget.paths.abgelegt(pfad);
-      _lutAbgelegt = pfad;
+      final abgelegt = await farbtabelleAblegen(widget.paths, pfad);
+      _lutAbgelegt = abgelegt;
+      _lutPfad = abgelegt;
       return true;
     } catch (_) {
       if (mounted) melde.fehler(t.entwLutNichtAbgelegt);

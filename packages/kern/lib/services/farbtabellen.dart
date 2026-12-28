@@ -72,7 +72,51 @@ Future<({String pfad, CubeLut tabelle})> farbtabelleUebernehmen(
 ) async {
   final bytes = await quelle.readAsBytes();
   final tabelle = parseCubeLut(utf8.decode(bytes));
-  final pfad = paths.lutRelativePath(farbtabellenDateiname(quelle.path, bytes));
+  final pfad = await _legeEindeutig(paths, quelle.path, bytes);
+  try {
+    await paths.abgelegt(pfad);
+  } catch (e) {
+    throw FarbtabelleNichtAbgelegt(e);
+  }
+  return (pfad: pfad, tabelle: tabelle);
+}
+
+/// Ob die Farbtabelle unter [pfad] noch einen Namen von vor 3.90 trägt,
+/// ohne den Zusatz aus der Prüfsumme (siehe [farbtabellenDateiname]).
+bool farbtabelleMitAltemNamen(String pfad) => !_zusatz.hasMatch(
+  p.posix.basenameWithoutExtension(farbtabellenpfad(pfad)!),
+);
+
+/// Legt die Farbtabelle unter [pfad], die schon in der Bibliothek liegt,
+/// zum Server und gibt den Pfad zurück, auf den die Einstellungen zeigen
+/// sollen (#739).
+///
+/// Eine Tabelle mit einem Namen von vor 3.90 (`luts/Film.cube`) geht
+/// vorher unter ihren eindeutigen Namen ([farbtabellenDateiname]); die
+/// alte Datei bleibt für alles, was noch auf sie zeigt. Unter dem alten
+/// Namen abgelegt, gewänne am Server sonst, wer zuletzt speichert: Zwei
+/// Rechner mit 3.89 konnten verschiedene Tabellen gleichen Namens haben,
+/// und jedes Foto mit der einen sähe danach aus wie mit der anderen.
+///
+/// Wirft, wenn die Datei fehlt oder der Server sie nicht nimmt.
+Future<String> farbtabelleAblegen(StoragePaths paths, String pfad) async {
+  var ziel = farbtabellenpfad(pfad)!;
+  if (farbtabelleMitAltemNamen(ziel)) {
+    final bytes = await (await paths.bereit(ziel)).readAsBytes();
+    ziel = await _legeEindeutig(paths, p.posix.basename(ziel), bytes);
+  }
+  await paths.abgelegt(ziel);
+  return ziel;
+}
+
+/// Schreibt [bytes] unter den eindeutigen Namen zu [dateiname] in die
+/// Bibliothek und gibt den Pfad zurück.
+Future<String> _legeEindeutig(
+  StoragePaths paths,
+  String dateiname,
+  List<int> bytes,
+) async {
+  final pfad = paths.lutRelativePath(farbtabellenDateiname(dateiname, bytes));
   final ziel = paths.absolute(pfad);
   // Liegt sie schon da, dann mit diesem Inhalt: Er steckt im Namen.
   if (!await ziel.exists()) {
@@ -83,12 +127,7 @@ Future<({String pfad, CubeLut tabelle})> farbtabelleUebernehmen(
     await teil.writeAsBytes(bytes, flush: true);
     await teil.rename(ziel.path);
   }
-  try {
-    await paths.abgelegt(pfad);
-  } catch (e) {
-    throw FarbtabelleNichtAbgelegt(e);
-  }
-  return (pfad: pfad, tabelle: tabelle);
+  return pfad;
 }
 
 /// Der Server hat eine gewählte Farbtabelle nicht genommen; sie liegt nur

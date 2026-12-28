@@ -11,6 +11,7 @@ import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as p;
 import 'package:kern/db/database.dart';
 import 'package:kern/services/bildzuschnitt.dart';
+import 'package:kern/services/farbtabellen.dart';
 import 'package:photo_vault/l10n/app_localizations.dart';
 import 'package:photo_vault/screens/develop_screen.dart';
 import 'package:photo_vault/services/develop_render.dart';
@@ -507,6 +508,46 @@ void main() {
       expect(abgelegt.first, pfad);
       await abbauen(tester);
     });
+
+    testWidgets(
+      'eine mit altem Namen geht unter ihrem eindeutigen zum Server',
+      (tester) async {
+        // So hiess sie bis 3.89. Unter diesem Namen abgelegt, überschrieben
+        // zwei Rechner mit verschiedenen „Film.cube“ einander am Server.
+        const alt = 'luts/Film.cube';
+        const inhalt =
+            'LUT_3D_SIZE 2\n'
+            '0 0 0\n1 0 0\n0 1 0\n1 1 0\n0 0 1\n1 0 1\n0 1 1\n1 1 1\n';
+        await tester.runAsync(() async {
+          final datei = paths.absolute(alt);
+          await datei.parent.create(recursive: true);
+          await datei.writeAsString(inhalt);
+          await db.saveDevelopResult(
+            'a1',
+            settings: DevelopSettingsCompanion.insert(
+              assetId: 'a1',
+              exposure: const Value(0.5),
+              lutPath: const Value(alt),
+              updatedAt: DateTime(2026, 3, 8),
+            ),
+            developedRelativePath: 'developed/a1.jpg',
+          );
+          foto = (await db.assetById('a1'))!;
+        });
+        await zeige(tester);
+
+        await speichere(tester);
+        expect(abgelegt, isNotEmpty);
+        expect(abgelegt, isNot(contains(alt)));
+        expect(abgelegt.first, startsWith('luts/Film-'));
+        expect(farbtabelleMitAltemNamen(abgelegt.first), isFalse);
+        final kopie = await tester.runAsync(
+          () => paths.absolute(abgelegt.first).readAsString(),
+        );
+        expect(kopie, inhalt);
+        await abbauen(tester);
+      },
+    );
   });
 
   group('Mehrere Masken', () {

@@ -151,6 +151,73 @@ void main() {
     });
   });
 
+  group('Das Ablegen einer vorhandenen Tabelle', () {
+    Future<void> liegt(StoragePaths x, String pfad, String inhalt) async {
+      final f = x.absolute(pfad);
+      await f.parent.create(recursive: true);
+      await f.writeAsString(inhalt);
+    }
+
+    test('eine mit eindeutigem Namen geht, wie sie ist', () async {
+      final r = await farbtabelleUebernehmen(
+        paths,
+        await quelle('Film.cube', tabelle),
+      );
+      abgelegt.clear();
+      expect(farbtabelleMitAltemNamen(r.pfad), isFalse);
+      expect(await farbtabelleAblegen(paths, r.pfad), r.pfad);
+      expect(abgelegt, [r.pfad]);
+    });
+
+    test('eine mit altem Namen bekommt vorher ihren eindeutigen', () async {
+      await liegt(paths, 'luts/Film.cube', tabelle);
+      expect(farbtabelleMitAltemNamen('luts/Film.cube'), isTrue);
+      expect(farbtabelleMitAltemNamen(r'luts\Film.cube'), isTrue);
+      final neu = await farbtabelleAblegen(paths, r'luts\Film.cube');
+      expect(
+        neu,
+        paths.lutRelativePath(
+          farbtabellenDateiname('Film.cube', utf8.encode(tabelle)),
+        ),
+      );
+      expect(abgelegt, [neu], reason: 'nie unter dem alten Namen');
+      expect(await paths.absolute(neu).readAsString(), tabelle);
+      // Die alte bleibt für alles, was noch auf sie zeigt.
+      expect(await paths.absolute('luts/Film.cube').exists(), isTrue);
+      expect(farbtabellenname(neu), 'Film');
+    });
+
+    test('zwei Rechner mit gleichem Namen und anderem Inhalt überschreiben '
+        'einander nicht mehr', () async {
+      // Zwei Rechner mit 3.89, beide mit einer eigenen „Film.cube“.
+      final zweiter =
+          await StoragePaths.forTesting(
+              Directory(p.join(wurzel.path, 'zweiter')),
+            )
+            ..ablege = (pfad) async => abgelegt.add(pfad);
+      await liegt(paths, 'luts/Film.cube', tabelle);
+      await liegt(zweiter, 'luts/Film.cube', andere);
+      final a = await farbtabelleAblegen(paths, 'luts/Film.cube');
+      final b = await farbtabelleAblegen(zweiter, 'luts/Film.cube');
+      expect(a, isNot(b));
+      expect(abgelegt, [a, b]);
+    });
+
+    test('fehlt sie oder nimmt der Server sie nicht, wirft es', () async {
+      await expectLater(
+        farbtabelleAblegen(paths, 'luts/Fehlt.cube'),
+        throwsA(anything),
+      );
+      expect(abgelegt, isEmpty);
+      await liegt(paths, 'luts/Film.cube', tabelle);
+      paths.ablege = (_) async => throw const SocketException('weg');
+      await expectLater(
+        farbtabelleAblegen(paths, 'luts/Film.cube'),
+        throwsA(isA<SocketException>()),
+      );
+    });
+  });
+
   group('Das Laden', () {
     test('findet die Datei unter einem Pfad mit \\', () async {
       final r = await farbtabelleUebernehmen(
