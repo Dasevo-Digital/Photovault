@@ -1822,6 +1822,25 @@ END''',
         'herkunft',
       );
     }
+    if (from < 107) {
+      // Regeln, die archivieren, und die Zeitleiste ohne Empfangenes
+      // (#722). `NULL` ist, was bis 106 galt: nicht archivieren, alles
+      // zeigen.
+      await _addColumnIfMissing(
+        m,
+        automationRules,
+        automationRules.autoArchive,
+        'automation_rules',
+        'auto_archive',
+      );
+      await _addColumnIfMissing(
+        m,
+        appSettings,
+        appSettings.zeitleisteOhneEmpfangene,
+        'app_settings',
+        'zeitleiste_ohne_empfangene',
+      );
+    }
   }
 
   /// Die Tabellen, deren Spalte `temperature` eine Farbtemperatur trägt.

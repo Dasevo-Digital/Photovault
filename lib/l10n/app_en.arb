@@ -2440,6 +2440,8 @@
   "gruppeTag": "By day",
   "zeitleisteNachTagen": "Group by day – small days side by side",
   "zeitleisteNachMonaten": "Group by month only",
+  "zeitleisteOhneEmpfangene": "Hide received – screenshots, messenger images and anything without camera data",
+  "zeitleisteMitEmpfangenen": "Show received again",
   "tagHeute": "Today",
   "tagGestern": "Yesterday",
   "gruppeKamera": "By camera",
@@ -5708,6 +5710,7 @@
     }
   },
   "importPlanFavorit": "Mark as favorite",
+  "importPlanArchiv": "Move to archive",
   "importPlanZielGeloescht": "Target album deleted ({namen}) – the photo comes in without that album.",
   "@importPlanZielGeloescht": {
     "placeholders": {
@@ -5728,9 +5731,52 @@
   },
   "regelAusloeserDateiname": "Filename contains",
   "regelAusloeserDateiendung": "File extension",
+  "regelAusloeserHerkunft": "Origin: screenshot/messenger",
   "regelDateinameWert": "Text in filename",
   "regelDateiendungWert": "Extensions, e.g. jpg, heic",
   "regelDateiUngueltig": "Enter search text or valid comma-separated file extensions.",
+  "regelHerkunftWert": "Screenshots, messenger images and anything without camera data",
+  "regelHerkunftHinweis": "The same detection as the search filter “Received”: no camera maker in the metadata, or a name as WhatsApp, Signal, Telegram or a screenshot gives it. Scans without camera data count as well – before saving, the preview shows which existing photos match.",
+  "regelArchivieren": "Move to archive",
+  "regelArchivierenText": "Hidden from the timeline and memories, still in albums and search",
+  "regelArchivTeil": "Archive",
+  "regelVorschauTitel": "Existing photos",
+  "regelVorschauText": "{anzahl, plural, =1{1 existing photo matches} other{{anzahl} existing photos match}} “{name}”. New photos get the rule on import; it only affects these if you want it to.",
+  "@regelVorschauText": {
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "regelVorschauMehr": "… and {anzahl} more",
+  "@regelVorschauMehr": {
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      }
+    }
+  },
+  "regelNurNeue": "New photos only",
+  "regelAuchVorhandene": "{anzahl, plural, =1{Apply to 1 existing photo too} other{Apply to {anzahl} existing photos too}}",
+  "@regelAuchVorhandene": {
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      }
+    }
+  },
+  "regelAngewendet": "Rule applied to {anzahl, plural, =1{1 photo} other{{anzahl} photos}}",
+  "@regelAngewendet": {
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      }
+    }
+  },
   "syncUebersicht": "Changes and conflicts",
   "darktableAmServerLaeuft": "The server is rendering the darktable edit.",
   "darktableAmServerFertig": "The darktable edit has been rendered.",

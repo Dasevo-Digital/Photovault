@@ -82,6 +82,7 @@ class Abgleichsplan {
       'zeitleiste_form_nr',
       'zeitleiste_sortierung_nr',
       'zeitleiste_mit_tagen',
+      'zeitleiste_ohne_empfangene',
       'listenspalten',
       'max_gleichzeitig',
     },

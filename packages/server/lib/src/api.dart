@@ -2099,6 +2099,7 @@ class _Api {
             'bis': r.dateTo?.toIso8601String(),
             'album': r.targetAlbumId,
             'favorit': r.autoFavorite,
+            'archivieren': r.autoArchive ?? false,
             'schlagwoerter': await db.tagIdsForAutomationRule(r.id),
           },
       ],

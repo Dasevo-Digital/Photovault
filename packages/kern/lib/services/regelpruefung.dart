@@ -2,9 +2,15 @@ import 'package:path/path.dart' as p;
 
 import '../db/database.dart';
 import 'reverse_geocoder.dart';
+import 'search_filters.dart' show Aufnahmeherkunft;
 
 /// Eine einzige Auswertung für Import-Vorschau, Nachbereitung und spätere
 /// Auswertung. Ein Probelauf darf keine andere Regelsprache verwenden.
+///
+/// [herkunft] nur, wo sie feststeht (beim Import, beim Anwenden auf
+/// Vorhandenes): Ohne sie trifft eine Regel auf die Herkunft nie zu. Sonst
+/// hielte der Lauf nach der Bilderkennung, der nur die Schlagwörter kennt,
+/// jedes Kamerafoto für empfangen (#722).
 bool regelTrifftZu(
   AutomationRuleData regel, {
   double? breite,
@@ -12,6 +18,7 @@ bool regelTrifftZu(
   DateTime? datum,
   List<String>? kiTags,
   String? dateiname,
+  Aufnahmeherkunft? herkunft,
 }) => switch (regel.triggerType) {
   'location' =>
     breite != null &&
@@ -53,6 +60,12 @@ bool regelTrifftZu(
             .contains(
               p.extension(dateiname).toLowerCase().replaceFirst('.', ''),
             ),
+  // Der Begriff ist der Name der Herkunft, heute nur `empfangen`:
+  // Bildschirmfotos, Bilder aus Boten und alles ohne Kameradaten (#722).
+  'herkunft' =>
+    herkunft != null &&
+        herkunft != Aufnahmeherkunft.alle &&
+        regel.aiTagTerm == herkunft.name,
   _ => false,
 };
 

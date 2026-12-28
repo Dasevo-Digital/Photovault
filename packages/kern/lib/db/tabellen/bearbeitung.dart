@@ -161,7 +161,8 @@ class ExportPresets extends Table {
 /// keine saubere Passform gehabt.
 ///
 /// [triggerType] ist bewusst ein einfacher String statt eines Drift-Enums
-/// (`'location'`/`'aiTag'`/`'dateRange'`) – dieselbe Konvention wie
+/// (`'location'`/`'aiTag'`/`'dateRange'`/`'dateiname'`/`'dateiendung'`/
+/// `'herkunft'`) – dieselbe Konvention wie
 /// [Assets.type] (`'IMAGE'`/`'VIDEO'`). Je nach Typ sind nur die
 /// zugehörigen Bedingungs-Spalten gesetzt, der Rest bleibt `null` – siehe
 /// LibraryState.applyAutomationRules für die Auswertung.
@@ -182,8 +183,9 @@ class AutomationRules extends Table {
   RealColumn get regionCenterLon => real().nullable()();
   RealColumn get regionRadiusKm => real().nullable()();
 
-  // Für aiTag der Vokabularbegriff; für dateiname der Suchtext und für
-  // dateiendung eine kommaseparierte Liste. Der historische Spaltenname
+  // Für aiTag der Vokabularbegriff; für dateiname der Suchtext, für
+  // dateiendung eine kommaseparierte Liste und für herkunft deren Name
+  // (`empfangen`, siehe Aufnahmeherkunft). Der historische Spaltenname
   // bleibt für bestehende Datenbanken und ältere Clients unverändert.
   TextColumn get aiTagTerm => text().nullable()();
 
@@ -196,6 +198,11 @@ class AutomationRules extends Table {
 
   TextColumn get targetAlbumId => text().nullable()();
   BoolColumn get autoFavorite => boolean().withDefault(const Constant(false))();
+
+  /// Ins Archiv legen (#722): aus Zeitleiste und Rückblicken, weiter in
+  /// Alben und Suche. Seit Schema 107; `NULL` ist, was bis dahin für jede
+  /// Regel galt – nicht archivieren.
+  BoolColumn get autoArchive => boolean().nullable()();
 
   @override
   Set<Column> get primaryKey => {id};

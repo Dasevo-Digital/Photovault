@@ -1494,6 +1494,7 @@ const _einordnung = <String, _Art>{
   'setzeZeitleisteForm': _Art.lokal,
   'setzeZeitleisteKachelstufe': _Art.lokal,
   'setzeZeitleisteMitTagen': _Art.lokal,
+  'setzeZeitleisteOhneEmpfangene': _Art.lokal,
   'setzeZeitleisteSortierung': _Art.lokal,
   'setzeMaxGleichzeitigeAufgaben': _Art.lokal,
   'setzeUeberwachtenOrdner': _Art.lokal,

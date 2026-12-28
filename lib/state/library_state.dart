@@ -79,6 +79,7 @@ import '../services/segmentation_service.dart';
 import 'package:kern/abgleich/papierkorb.dart';
 import 'package:kern/services/papierkorb_leeren.dart';
 import 'package:kern/services/storage_paths.dart';
+import 'package:kern/services/search_filters.dart' show Aufnahmeherkunft;
 import 'package:kern/services/original_referenzen.dart';
 import '../services/vault_crypto.dart';
 import '../services/tresor_dateiwechsel.dart';
@@ -2071,6 +2072,7 @@ class LibraryState extends ChangeNotifier {
     DateTime? fileCreatedAt,
     List<String>? aiTags,
     List<AutomationRuleData>? rules,
+    Aufnahmeherkunft? herkunft,
   }) => auswertungen.applyAutomationRules(
     assetId,
     latitude: latitude,
@@ -2078,6 +2080,7 @@ class LibraryState extends ChangeNotifier {
     fileCreatedAt: fileCreatedAt,
     aiTags: aiTags,
     rules: rules,
+    herkunft: herkunft,
   );
 
   // --- Hintergrundanalyse nach dem Import -------------------------------

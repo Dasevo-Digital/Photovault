@@ -417,6 +417,12 @@ class AppSettings extends Table {
   BoolColumn get zeitleisteMitTagen =>
       boolean().withDefault(const Constant(false))();
 
+  /// Ob die Zeitleiste Empfangenes ausblendet – Bildschirmfotos, Bilder aus
+  /// Boten und alles ohne Kameradaten (#722, siehe `empfangenSql`). Eine
+  /// Ansicht dieses Rechners wie [zeitleisteMitTagen]; Alben, Suche und
+  /// Archiv zeigen es weiter. Seit Schema 107, `NULL` heisst aus.
+  BoolColumn get zeitleisteOhneEmpfangene => boolean().nullable()();
+
   /// Welche Spalten die Listenansicht zeigt und wie breit sie sind –
   /// als Text, siehe [Listenspaltenwahl.alsText].
   ///

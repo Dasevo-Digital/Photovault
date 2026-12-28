@@ -212,6 +212,7 @@ extension AufnahmenAbfragen on AppDatabase {
   Stream<List<AssetData>> watchTimeline({
     bool favoritesOnly = false,
     bool archiv = false,
+    bool ohneEmpfangene = false,
     int? limit,
     Rastersortierung sortierung = rastersortierungVorgabe,
   }) {
@@ -228,6 +229,10 @@ extension AufnahmenAbfragen on AppDatabase {
       query.where((t) => t.isFavorite.equals(true));
     } else {
       query.where((t) => t.isArchived.equals(false));
+      // Wie in [watchRasterzeilen] (#722).
+      if (ohneEmpfangene) {
+        query.where((_) => CustomExpression<bool>('NOT ${empfangenSql()}'));
+      }
     }
     query.orderBy(_sortierterme(sortierung));
     if (limit != null) {
@@ -276,9 +281,14 @@ extension AufnahmenAbfragen on AppDatabase {
   /// die ganze Zeile samt Abbildung auf `AssetData`, und genau die
   /// beiden Posten sollen hier wegfallen. `readsFrom` sorgt dafür, dass
   /// der Strom trotzdem meldet, wenn sich an `assets` etwas ändert.
+  ///
+  /// [ohneEmpfangene] blendet in der Zeitleiste aus, was nicht aus einer
+  /// Kamera kommt (#722, siehe `empfangenSql`) – nicht im Archiv und nicht
+  /// unter den Favoriten, die man ausdrücklich aufschlägt.
   Stream<List<Rasterzeile>> watchRasterzeilen({
     bool favoritesOnly = false,
     bool archiv = false,
+    bool ohneEmpfangene = false,
     int? limit,
     Rastersortierung sortierung = rastersortierungVorgabe,
   }) {
@@ -289,6 +299,8 @@ extension AufnahmenAbfragen on AppDatabase {
       wo.write(' AND is_archived = 1');
     } else if (favoritesOnly) {
       wo.write(' AND is_favorite = 1');
+    } else if (ohneEmpfangene) {
+      wo.write(' AND NOT ${empfangenSql()}');
     }
     final grenze = limit == null ? '' : ' LIMIT $limit';
     return _gedrosselt(

@@ -830,6 +830,7 @@
         <option value="dateiname">Dateiname enthält</option>
         <option value="dateiendung">Dateiendung</option>
         <option value="aiTag">KI-Schlagwort</option>
+        <option value="herkunft">Herkunft: Bildschirmfoto/Messenger</option>
       </select></label>
     <div class="nur-ausloeser" data-ausloeser="location">
       <label>Ort suchen <input name="ortsuche" type="search" autocomplete="off" maxlength="100"></label>
@@ -848,9 +849,13 @@
     <div class="nur-ausloeser" data-ausloeser="aiTag">
       <label>KI-Schlagwort <select name="begriff"></select></label>
     </div>
+    <div class="nur-ausloeser" data-ausloeser="herkunft">
+      <p class="leise klein">Wie der Suchfilter „Empfangen“: Bildschirmfotos, Bilder aus Messengern und alles ohne Kameradaten, auch Scans.</p>
+    </div>
     <label>In dieses Album <select name="album"></select></label>
     <label>Schlagwörter <select name="schlagwoerter" multiple size="4"></select></label>
     <label class="zeile"><input name="favorit" type="checkbox"> Als Favorit markieren</label>
+    <label class="zeile"><input name="archivieren" type="checkbox"> Ins Archiv legen</label>
     <p id="autoregel-meldung" class="fehler"></p>
     <menu>
       <button type="button" id="autoregel-abbrechen">Abbrechen</button>

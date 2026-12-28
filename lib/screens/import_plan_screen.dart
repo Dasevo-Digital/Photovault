@@ -480,6 +480,7 @@ class _ImportPlanScreenState extends State<ImportPlanScreen> {
                                 if (e.tags.isNotEmpty)
                                   t.importPlanTags(e.tags.join(', ')),
                                 if (e.favorit) t.importPlanFavorit,
+                                if (e.archivieren) t.importPlanArchiv,
                                 if (e.regeln.isNotEmpty)
                                   t.importPlanTreffer(e.regeln.join(', ')),
                                 if (metadata != null) ...[

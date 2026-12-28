@@ -6,9 +6,13 @@ import '../l10n/app_localizations.dart';
 import 'package:uuid/uuid.dart';
 
 import 'package:kern/db/database.dart';
+import 'package:kern/db/rasterzeile.dart';
 import 'package:kern/services/exif_camera.dart' show fruehesteAufnahme;
+import 'package:kern/services/regel_anwenden.dart';
+import 'package:kern/services/search_filters.dart' show Aufnahmeherkunft;
 import '../state/library_state.dart';
 import '../theme/app_spacing.dart';
+import '../widgets/asset_thumbnail_tile.dart';
 import '../widgets/einfuegbares_menue.dart';
 import '../services/meldungsdienst.dart';
 
@@ -19,6 +23,7 @@ String _ausloeserName(AppTexte t, String art) => switch (art) {
   'dateRange' => t.regelAusloeserDatum,
   'dateiname' => t.regelAusloeserDateiname,
   'dateiendung' => t.regelAusloeserDateiendung,
+  'herkunft' => t.regelAusloeserHerkunft,
   _ => art,
 };
 
@@ -83,16 +88,71 @@ class _AutomationRulesScreenState extends State<AutomationRulesScreen> {
       }
     }
 
+    final ruleId = existing?.id ?? const Uuid().v4();
+    final db = widget.library.db;
+
+    // Nur umbenannt: Dann trifft sie, was sie schon traf, und es gibt
+    // nichts Neues zu zeigen.
+    final unveraendert =
+        existing != null &&
+        existing.triggerType == result.triggerType &&
+        existing.regionCenterLat == result.regionCenterLat &&
+        existing.regionCenterLon == result.regionCenterLon &&
+        existing.regionRadiusKm == result.regionRadiusKm &&
+        existing.aiTagTerm == result.aiTagTerm &&
+        existing.dateFrom == result.dateFrom &&
+        existing.dateTo == result.dateTo &&
+        existing.targetAlbumId == result.existingAlbumId &&
+        result.newAlbumName == null &&
+        existing.autoFavorite == result.autoFavorite &&
+        (existing.autoArchive ?? false) == result.autoArchive &&
+        existingTagIds.length == result.tagIds.length &&
+        existingTagIds.containsAll(result.tagIds);
+    // Vor dem Einschalten: welche vorhandenen Fotos die Regel träfe (#722).
+    // Gesucht wird mit derselben Auswertung wie beim Import; das Ergebnis
+    // zeigt die Fotos, und angewendet wird nur auf Wunsch.
+    final treffer = unveraendert
+        ? const <String>[]
+        : await regelTreffer(
+            db,
+            AutomationRuleData(
+              id: ruleId,
+              name: result.name,
+              triggerType: result.triggerType,
+              regionCenterLat: result.regionCenterLat,
+              regionCenterLon: result.regionCenterLon,
+              regionRadiusKm: result.regionRadiusKm,
+              aiTagTerm: result.aiTagTerm,
+              dateFrom: result.dateFrom,
+              dateTo: result.dateTo,
+              autoFavorite: result.autoFavorite,
+              autoArchive: result.autoArchive,
+            ),
+          );
+    var aufVorhandene = false;
+    if (treffer.isNotEmpty) {
+      if (!mounted) return;
+      final wahl = await showDialog<bool>(
+        context: context,
+        builder: (_) => _RegelVorschauDialog(
+          library: widget.library,
+          name: result.name,
+          treffer: treffer,
+        ),
+      );
+      if (wahl == null) return;
+      aufVorhandene = wahl;
+    }
+
     var albumId = result.existingAlbumId;
     if (result.newAlbumName != null) {
       albumId = const Uuid().v4();
-      await widget.library.db.fuehreAus(
+      await db.fuehreAus(
         AlbumAnlegen(albumId, result.newAlbumName!, DateTime.now()),
       );
     }
 
-    final ruleId = existing?.id ?? const Uuid().v4();
-    await widget.library.db.fuehreAus(
+    await db.fuehreAus(
       RegelSpeichern(
         AutomationRulesCompanion.insert(
           id: ruleId,
@@ -106,11 +166,32 @@ class _AutomationRulesScreenState extends State<AutomationRulesScreen> {
           dateTo: Value(result.dateTo),
           targetAlbumId: Value(albumId),
           autoFavorite: Value(result.autoFavorite),
+          autoArchive: Value(result.autoArchive),
         ),
       ),
     );
-    await widget.library.db.fuehreAus(
+    await db.fuehreAus(
       RegelSchlagwoerterSetzen(ruleId, result.tagIds.toList()),
+    );
+    if (!aufVorhandene) return;
+    final regel = (await db.allAutomationRules()).where((r) => r.id == ruleId);
+    if (regel.isEmpty) return;
+    // Erst erfragen, was zurückzunehmen wäre, solange alles noch so ist.
+    final rueckweg = await regelRueckweg(db, regel.single, treffer);
+    final n = await regelAnwenden(db, regel.single, treffer: treffer);
+    if (!mounted) return;
+    melde.hinweis(
+      AppTexte.of(context).regelAngewendet(n),
+      aktion: rueckweg.isEmpty
+          ? null
+          : (
+              beschriftung: AppTexte.of(context).allgRueckgaengig,
+              beiDruck: () async {
+                for (final b in rueckweg) {
+                  await db.fuehreAus(b);
+                }
+              },
+            ),
     );
   }
 
@@ -153,6 +234,8 @@ class _AutomationRulesScreenState extends State<AutomationRulesScreen> {
       case 'dateiname':
       case 'dateiendung':
         return rule.aiTagTerm ?? '–';
+      case 'herkunft':
+        return AppTexte.of(context).regelHerkunftWert;
       case 'aiTag':
         return AppTexte.of(context).regelTagWert(rule.aiTagTerm ?? '–');
       case 'dateRange':
@@ -234,6 +317,8 @@ class _AutomationRulesScreenState extends State<AutomationRulesScreen> {
                               ).regelAlbumTeil(albumNames[rule.targetAlbumId]!),
                             if (rule.autoFavorite)
                               AppTexte.of(context).presetFavorisieren,
+                            if (rule.autoArchive ?? false)
+                              AppTexte.of(context).regelArchivTeil,
                             if ((ruleTagIds[rule.id] ?? const []).isNotEmpty)
                               AppTexte.of(context).regelTagsTeil(
                                 [
@@ -254,6 +339,7 @@ class _AutomationRulesScreenState extends State<AutomationRulesScreen> {
                                       'location' => Icons.location_on_outlined,
                                       'aiTag' => Icons.sell_outlined,
                                       'dateRange' => Icons.date_range_outlined,
+                                      'herkunft' => Icons.screenshot_outlined,
                                       _ => Icons.rule_outlined,
                                     }),
                               title: Text(rule.name),
@@ -323,6 +409,7 @@ class _RuleEditResult {
   final String? existingAlbumId;
   final String? newAlbumName;
   final bool autoFavorite;
+  final bool autoArchive;
   final Set<String> tagIds;
 
   const _RuleEditResult({
@@ -337,6 +424,7 @@ class _RuleEditResult {
     this.existingAlbumId,
     this.newAlbumName,
     required this.autoFavorite,
+    this.autoArchive = false,
     required this.tagIds,
   });
 }
@@ -408,6 +496,7 @@ class _AutomationRuleEditorDialogState
   DateTime? _dateTo;
   AlbumData? _selectedAlbum;
   late bool _autoFavorite = widget.existing?.autoFavorite ?? false;
+  late bool _autoArchive = widget.existing?.autoArchive ?? false;
   late Set<String> _tagIds = Set.of(widget.initialTagIds);
   String? _error;
 
@@ -510,6 +599,8 @@ class _AutomationRuleEditorDialogState
         }
         dateFrom = _dateFrom;
         dateTo = _dateTo;
+      case 'herkunft':
+        aiTagTerm = Aufnahmeherkunft.empfangen.name;
     }
 
     final newAlbumName = _newAlbumCtrl.text.trim();
@@ -527,6 +618,7 @@ class _AutomationRuleEditorDialogState
         existingAlbumId: newAlbumName.isEmpty ? _selectedAlbum?.id : null,
         newAlbumName: newAlbumName.isEmpty ? null : newAlbumName,
         autoFavorite: _autoFavorite,
+        autoArchive: _autoArchive,
         tagIds: _tagIds,
       ),
     );
@@ -593,6 +685,11 @@ class _AutomationRuleEditorDialogState
                 ? AppTexte.of(context).regelDateinameWert
                 : AppTexte.of(context).regelDateiendungWert,
           ),
+        );
+      case 'herkunft':
+        return Text(
+          AppTexte.of(context).regelHerkunftHinweis,
+          style: Theme.of(context).textTheme.bodySmall,
         );
       case 'aiTag':
         return widget.vocabulary.isEmpty
@@ -683,6 +780,7 @@ class _AutomationRuleEditorDialogState
                     'dateRange',
                     'dateiname',
                     'dateiendung',
+                    'herkunft',
                   ])
                     DropdownMenuItem(
                       value: art,
@@ -739,6 +837,13 @@ class _AutomationRuleEditorDialogState
                 title: Text(AppTexte.of(context).presetFavorisieren),
                 value: _autoFavorite,
                 onChanged: (v) => setState(() => _autoFavorite = v),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(AppTexte.of(context).regelArchivieren),
+                subtitle: Text(AppTexte.of(context).regelArchivierenText),
+                value: _autoArchive,
+                onChanged: (v) => setState(() => _autoArchive = v),
               ),
               const SizedBox(height: 8),
               Text(
@@ -872,6 +977,92 @@ class _AutomationRuleEditorDialogState
         FilledButton(
           onPressed: _save,
           child: Text(AppTexte.of(context).allgSpeichern),
+        ),
+      ],
+    );
+  }
+}
+
+/// Was eine Regel unter den vorhandenen Fotos träfe – vor dem Speichern
+/// (#722), wie die Prüfung vor dem Import (#528). `true` heisst: auch auf
+/// diese anwenden, `false` nur für neue Fotos, `null` abbrechen.
+class _RegelVorschauDialog extends StatelessWidget {
+  const _RegelVorschauDialog({
+    required this.library,
+    required this.name,
+    required this.treffer,
+  });
+
+  final LibraryState library;
+  final String name;
+  final List<String> treffer;
+
+  /// So viele Fotos zeigt die Vorschau; der Rest steht als Zahl darunter.
+  static const gezeigt = 60;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppTexte.of(context);
+    final zahl = treffer.length;
+    return AlertDialog(
+      title: Text(t.regelVorschauTitel),
+      content: SizedBox(
+        width: 560,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(t.regelVorschauText(zahl, name)),
+            const SizedBox(height: AppSpacing.md),
+            Flexible(
+              child: FutureBuilder<List<Rasterzeile>>(
+                future: library.db.rasterzeilenFuer(
+                  treffer.take(gezeigt).toList(),
+                ),
+                builder: (context, schnappschuss) {
+                  final zeilen = schnappschuss.data;
+                  if (zeilen == null) {
+                    return const SizedBox(
+                      height: 120,
+                      child: Center(child: CircularProgressIndicator()),
+                    );
+                  }
+                  return GridView.extent(
+                    shrinkWrap: true,
+                    maxCrossAxisExtent: 88,
+                    mainAxisSpacing: 4,
+                    crossAxisSpacing: 4,
+                    children: [
+                      for (final z in zeilen)
+                        AssetThumbnailTile(
+                          asset: z,
+                          paths: library.paths,
+                          onTap: () {},
+                        ),
+                    ],
+                  );
+                },
+              ),
+            ),
+            if (zahl > gezeigt) ...[
+              const SizedBox(height: AppSpacing.sm),
+              Text(t.regelVorschauMehr(zahl - gezeigt)),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(t.allgAbbrechen),
+        ),
+        OutlinedButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: Text(t.regelNurNeue),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, true),
+          child: Text(t.regelAuchVorhandene(zahl)),
         ),
       ],
     );

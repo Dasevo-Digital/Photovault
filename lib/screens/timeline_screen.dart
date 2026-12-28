@@ -235,6 +235,10 @@ class _TimelineScreenState extends State<TimelineScreen>
   /// Nur mit Zeitbezug – dieselbe Regel wie bei der Monatsgliederung.
   bool get _wirksamMitTagen => _mitTagen && _gliedert;
 
+  /// Ob Empfangenes fehlt – Bildschirmfotos, Bilder aus Boten und alles
+  /// ohne Kameradaten (#722). Gemerkt wie die Form.
+  bool _ohneEmpfangene = false;
+
   /// Welche Spalten die Listenansicht zeigt und wie breit sie sind.
   /// Ebenfalls gemerkt: Wer sich seine Spalten einrichtet, richtet sie
   /// einmal ein.
@@ -272,9 +276,12 @@ class _TimelineScreenState extends State<TimelineScreen>
     final form = await widget.library.db.zeitleisteFormWert();
     final sortierung = await widget.library.db.zeitleisteSortierungWert();
     final mitTagen = await widget.library.db.zeitleisteMitTagenWert();
+    final ohneEmpfangene = await widget.library.db
+        .zeitleisteOhneEmpfangeneWert();
     if (mounted) {
       setState(() {
         _mitTagen = mitTagen;
+        _ohneEmpfangene = ohneEmpfangene;
         _kachelstufe = stufe;
         _listenspalten = spalten;
         _form = form;
@@ -314,6 +321,16 @@ class _TimelineScreenState extends State<TimelineScreen>
       // bleiben, das Raster scrollt ihn beim nächsten Tastendruck heran.
     });
     unawaited(widget.library.db.setzeZeitleisteMitTagen(_mitTagen));
+  }
+
+  void _wechsleEmpfangene() {
+    setState(() {
+      _ohneEmpfangene = !_ohneEmpfangene;
+      // Wie beim Umsortieren: Die Kachel unter dem Rahmen kann fehlen.
+      aktiveKachel = null;
+      anker = null;
+    });
+    unawaited(widget.library.db.setzeZeitleisteOhneEmpfangene(_ohneEmpfangene));
   }
 
   void _setzeSpalten(Listenspaltenwahl wahl) {
@@ -553,6 +570,17 @@ class _TimelineScreenState extends State<TimelineScreen>
             ),
           ],
           const Spacer(),
+          // Fuer beide Ansichten, wie die Reihenfolge (#722).
+          IconButton(
+            visualDensity: VisualDensity.compact,
+            tooltip: _ohneEmpfangene
+                ? t.zeitleisteMitEmpfangenen
+                : t.zeitleisteOhneEmpfangene,
+            isSelected: _ohneEmpfangene,
+            icon: const Icon(Icons.screenshot_outlined, size: 20),
+            selectedIcon: const Icon(Icons.screenshot, size: 20),
+            onPressed: _wechsleEmpfangene,
+          ),
           // Die Reihenfolge gilt fuer beide Ansichten, steht also vor der
           // Trennung in Raster und Liste.
           Sortierungswahl(gewaehlt: _sortierung, beiWahl: _setzeSortierung),
@@ -638,10 +666,11 @@ class _TimelineScreenState extends State<TimelineScreen>
   Widget _mitSchmalenZeilen() {
     return StreamBuilder<List<Rasterzeile>>(
       stream: _zeitleiste.hole(
-        (_windowSize, _sortierung),
+        (_windowSize, _sortierung, _ohneEmpfangene),
         () => widget.library.db.watchRasterzeilen(
           limit: _windowSize,
           sortierung: _sortierung,
+          ohneEmpfangene: _ohneEmpfangene,
         ),
       ),
       builder: (context, snapshot) {
@@ -661,10 +690,11 @@ class _TimelineScreenState extends State<TimelineScreen>
   Widget _mitVollenZeilen() {
     return StreamBuilder<List<AssetData>>(
       stream: _liste.hole(
-        (_windowSize, _sortierung),
+        (_windowSize, _sortierung, _ohneEmpfangene),
         () => widget.library.db.watchTimeline(
           limit: _windowSize,
           sortierung: _sortierung,
+          ohneEmpfangene: _ohneEmpfangene,
         ),
       ),
       builder: (context, snapshot) {

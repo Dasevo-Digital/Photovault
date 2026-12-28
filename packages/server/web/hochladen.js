@@ -850,6 +850,7 @@ function hlRegelZeilen(p, danach) {
   if ((p.alben || []).length) was.push(t('Alben: {namen}', { namen: p.alben.join(', ') }));
   if ((p.tags || []).length) was.push(t('Schlagwörter: {namen}', { namen: p.tags.join(', ') }));
   if (p.favorit) was.push(danach ? t('Als Favorit markiert') : t('Als Favorit markieren'));
+  if (p.archivieren) was.push(danach ? t('Ins Archiv gelegt') : t('Ins Archiv legen'));
   if (was.length) zeilen.push(was.join(' · '));
   if ((p.ohneZiel || []).length) zeilen.push(t('Zielalbum gelöscht ({namen}) – das Foto kommt ohne dieses Album herein.', { namen: p.ohneZiel.join(', ') }));
   return zeilen;

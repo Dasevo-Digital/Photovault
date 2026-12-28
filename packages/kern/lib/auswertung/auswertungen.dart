@@ -23,6 +23,7 @@ import '../services/florence_captioning_service.dart';
 import '../services/import_service.dart';
 import '../services/jpeg_ohne_angaben.dart';
 import '../services/regelpruefung.dart';
+import '../services/search_filters.dart' show Aufnahmeherkunft;
 import '../services/modell_halter.dart';
 import '../services/ocr_service.dart';
 import '../services/personenvorschlag.dart';
@@ -1685,6 +1686,11 @@ class Auswertungen {
   /// beim dortigen Vokabular-Laden. Ohne den Parameter werden sie pro
   /// Aufruf frisch geholt, was für den Einzelaufruf beim Import richtig ist
   /// (eine zwischenzeitlich geänderte Regel soll sofort greifen).
+  ///
+  /// [herkunft] gibt nur der Import mit (`herkunftVon`): Regeln auf die
+  /// Herkunft greifen einmal, beim Hereinkommen (#722). Wer ein
+  /// archiviertes Bildschirmfoto zurückholt, bekommt es nach der
+  /// Bilderkennung nicht wieder ins Archiv.
   Future<void> applyAutomationRules(
     String assetId, {
     double? latitude,
@@ -1692,6 +1698,7 @@ class Auswertungen {
     DateTime? fileCreatedAt,
     List<String>? aiTags,
     List<AutomationRuleData>? rules,
+    Aufnahmeherkunft? herkunft,
   }) async {
     final alle = rules ?? await db.allAutomationRules();
     final brauchtDateiname = alle.any(
@@ -1708,6 +1715,7 @@ class Auswertungen {
         datum: fileCreatedAt,
         kiTags: aiTags,
         dateiname: dateiname,
+        herkunft: herkunft,
       )) {
         continue;
       }
@@ -1723,6 +1731,11 @@ class Auswertungen {
       final tagIds = await db.tagIdsForAutomationRule(rule.id);
       for (final tagId in tagIds) {
         await db.fuehreAus(SchlagwortAnheftenPerKennung(assetId, tagId));
+      }
+      // Als Befehl wie alles andere: Die Geräte erfahren davon, und
+      // „Aus dem Archiv holen“ nimmt es zurück (#722).
+      if (rule.autoArchive ?? false) {
+        await db.fuehreAus(ArchivSetzen([assetId], true));
       }
     }
   }

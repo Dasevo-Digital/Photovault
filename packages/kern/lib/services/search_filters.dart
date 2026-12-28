@@ -391,3 +391,44 @@ const botennamen = [
   'bildschirmfoto%',
   'scr-%', // Samsung: Screenshot als SCR-…
 ];
+
+/// Die Muster aus [botennamen] als Ausdrücke – `%` heisst beliebig viel,
+/// `_` genau ein Zeichen, wie bei `LIKE`.
+final _botenmuster = [
+  for (final m in botennamen)
+    RegExp(
+      '^${m.split('').map((z) => switch (z) {
+        '%' => '.*',
+        '_' => '.',
+        _ => RegExp.escape(z),
+      }).join()}\$',
+      dotAll: true,
+      unicode: true,
+    ),
+];
+
+/// Woher eine Aufnahme kommt – in Dart, was der Suchfilter in SQL prüft
+/// (siehe [Aufnahmeherkunft] und `empfangenSql`): aus einer Kamera nur mit
+/// Hersteller und ohne einen Namen aus [botennamen].
+///
+/// Für die Regeln beim Import (#722), die eine Aufnahme einzeln ansehen.
+Aufnahmeherkunft herkunftVon({
+  required String? hersteller,
+  required String dateiname,
+}) {
+  if (hersteller == null || hersteller.isEmpty) {
+    return Aufnahmeherkunft.empfangen;
+  }
+  final name = dateiname.toLowerCase();
+  return _botenmuster.any((m) => m.hasMatch(name))
+      ? Aufnahmeherkunft.empfangen
+      : Aufnahmeherkunft.kamera;
+}
+
+/// „Empfangen“ als SQL-Bedingung auf `assets` – dieselbe wie der Suchfilter
+/// (`Aufnahmeherkunft.empfangen`), für Abfragen in rohem SQL: die
+/// Zeitleiste ohne Empfangenes und die Aufräumlisten (#722, #723).
+/// [spalten] steht vor den Spaltennamen, etwa `assets.`.
+String empfangenSql([String spalten = '']) =>
+    "(NOT (${spalten}camera_make IS NOT NULL AND ${spalten}camera_make <> '' "
+    'AND NOT (${[for (final m in botennamen) "lower(${spalten}original_file_name) LIKE '$m'"].join(' OR ')})))';

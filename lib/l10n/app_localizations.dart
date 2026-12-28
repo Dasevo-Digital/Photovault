@@ -9895,6 +9895,18 @@ abstract class AppTexte {
   /// **'Nur nach Monaten gliedern'**
   String get zeitleisteNachMonaten;
 
+  /// No description provided for @zeitleisteOhneEmpfangene.
+  ///
+  /// In de, this message translates to:
+  /// **'Empfangenes ausblenden – Bildschirmfotos, Bilder aus Messengern und alles ohne Kameradaten'**
+  String get zeitleisteOhneEmpfangene;
+
+  /// No description provided for @zeitleisteMitEmpfangenen.
+  ///
+  /// In de, this message translates to:
+  /// **'Empfangenes wieder zeigen'**
+  String get zeitleisteMitEmpfangenen;
+
   /// No description provided for @tagHeute.
   ///
   /// In de, this message translates to:
@@ -17982,6 +17994,12 @@ abstract class AppTexte {
   /// **'Als Favorit markieren'**
   String get importPlanFavorit;
 
+  /// No description provided for @importPlanArchiv.
+  ///
+  /// In de, this message translates to:
+  /// **'Ins Archiv legen'**
+  String get importPlanArchiv;
+
   /// No description provided for @importPlanZielGeloescht.
   ///
   /// In de, this message translates to:
@@ -18018,6 +18036,12 @@ abstract class AppTexte {
   /// **'Dateiendung'**
   String get regelAusloeserDateiendung;
 
+  /// No description provided for @regelAusloeserHerkunft.
+  ///
+  /// In de, this message translates to:
+  /// **'Herkunft: Bildschirmfoto/Messenger'**
+  String get regelAusloeserHerkunft;
+
   /// No description provided for @regelDateinameWert.
   ///
   /// In de, this message translates to:
@@ -18035,6 +18059,72 @@ abstract class AppTexte {
   /// In de, this message translates to:
   /// **'Suchtext angeben oder gültige Dateiendungen durch Kommas trennen.'**
   String get regelDateiUngueltig;
+
+  /// No description provided for @regelHerkunftWert.
+  ///
+  /// In de, this message translates to:
+  /// **'Bildschirmfotos, Bilder aus Messengern und alles ohne Kameradaten'**
+  String get regelHerkunftWert;
+
+  /// No description provided for @regelHerkunftHinweis.
+  ///
+  /// In de, this message translates to:
+  /// **'Dieselbe Erkennung wie der Suchfilter „Empfangen“: kein Kamerahersteller in den Angaben oder ein Name, wie ihn WhatsApp, Signal, Telegram oder ein Bildschirmfoto vergibt. Auch Scans ohne Kameradaten zählen dazu – vor dem Speichern zeigt die Vorschau, welche vorhandenen Fotos passen.'**
+  String get regelHerkunftHinweis;
+
+  /// No description provided for @regelArchivieren.
+  ///
+  /// In de, this message translates to:
+  /// **'Ins Archiv legen'**
+  String get regelArchivieren;
+
+  /// No description provided for @regelArchivierenText.
+  ///
+  /// In de, this message translates to:
+  /// **'Nicht mehr in Zeitleiste und Rückblicken, weiter in Alben und Suche'**
+  String get regelArchivierenText;
+
+  /// No description provided for @regelArchivTeil.
+  ///
+  /// In de, this message translates to:
+  /// **'Archiv'**
+  String get regelArchivTeil;
+
+  /// No description provided for @regelVorschauTitel.
+  ///
+  /// In de, this message translates to:
+  /// **'Vorhandene Fotos'**
+  String get regelVorschauTitel;
+
+  /// No description provided for @regelVorschauText.
+  ///
+  /// In de, this message translates to:
+  /// **'{anzahl, plural, =1{1 vorhandenes Foto passt} other{{anzahl} vorhandene Fotos passen}} zu „{name}“. Neue Fotos bekommen die Regel beim Import; auf diese hier wirkt sie nur, wenn du es willst.'**
+  String regelVorschauText(int anzahl, String name);
+
+  /// No description provided for @regelVorschauMehr.
+  ///
+  /// In de, this message translates to:
+  /// **'… und {anzahl} weitere'**
+  String regelVorschauMehr(int anzahl);
+
+  /// No description provided for @regelNurNeue.
+  ///
+  /// In de, this message translates to:
+  /// **'Nur für neue Fotos'**
+  String get regelNurNeue;
+
+  /// No description provided for @regelAuchVorhandene.
+  ///
+  /// In de, this message translates to:
+  /// **'{anzahl, plural, =1{Auch auf 1 vorhandenes anwenden} other{Auch auf {anzahl} vorhandene anwenden}}'**
+  String regelAuchVorhandene(int anzahl);
+
+  /// No description provided for @regelAngewendet.
+  ///
+  /// In de, this message translates to:
+  /// **'Regel auf {anzahl, plural, =1{1 Foto} other{{anzahl} Fotos}} angewendet'**
+  String regelAngewendet(int anzahl);
 
   /// No description provided for @syncUebersicht.
   ///

@@ -6171,6 +6171,13 @@ class AppTexteEn extends AppTexte {
   String get zeitleisteNachMonaten => 'Group by month only';
 
   @override
+  String get zeitleisteOhneEmpfangene =>
+      'Hide received – screenshots, messenger images and anything without camera data';
+
+  @override
+  String get zeitleisteMitEmpfangenen => 'Show received again';
+
+  @override
   String get tagHeute => 'Today';
 
   @override
@@ -11877,6 +11884,9 @@ class AppTexteEn extends AppTexte {
   String get importPlanFavorit => 'Mark as favorite';
 
   @override
+  String get importPlanArchiv => 'Move to archive';
+
+  @override
   String importPlanZielGeloescht(String namen) {
     return 'Target album deleted ($namen) – the photo comes in without that album.';
   }
@@ -11906,6 +11916,9 @@ class AppTexteEn extends AppTexte {
   String get regelAusloeserDateiendung => 'File extension';
 
   @override
+  String get regelAusloeserHerkunft => 'Origin: screenshot/messenger';
+
+  @override
   String get regelDateinameWert => 'Text in filename';
 
   @override
@@ -11914,6 +11927,68 @@ class AppTexteEn extends AppTexte {
   @override
   String get regelDateiUngueltig =>
       'Enter search text or valid comma-separated file extensions.';
+
+  @override
+  String get regelHerkunftWert =>
+      'Screenshots, messenger images and anything without camera data';
+
+  @override
+  String get regelHerkunftHinweis =>
+      'The same detection as the search filter “Received”: no camera maker in the metadata, or a name as WhatsApp, Signal, Telegram or a screenshot gives it. Scans without camera data count as well – before saving, the preview shows which existing photos match.';
+
+  @override
+  String get regelArchivieren => 'Move to archive';
+
+  @override
+  String get regelArchivierenText =>
+      'Hidden from the timeline and memories, still in albums and search';
+
+  @override
+  String get regelArchivTeil => 'Archive';
+
+  @override
+  String get regelVorschauTitel => 'Existing photos';
+
+  @override
+  String regelVorschauText(int anzahl, String name) {
+    String _temp0 = intl.Intl.pluralLogic(
+      anzahl,
+      locale: localeName,
+      other: '$anzahl existing photos match',
+      one: '1 existing photo matches',
+    );
+    return '$_temp0 “$name”. New photos get the rule on import; it only affects these if you want it to.';
+  }
+
+  @override
+  String regelVorschauMehr(int anzahl) {
+    return '… and $anzahl more';
+  }
+
+  @override
+  String get regelNurNeue => 'New photos only';
+
+  @override
+  String regelAuchVorhandene(int anzahl) {
+    String _temp0 = intl.Intl.pluralLogic(
+      anzahl,
+      locale: localeName,
+      other: 'Apply to $anzahl existing photos too',
+      one: 'Apply to 1 existing photo too',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String regelAngewendet(int anzahl) {
+    String _temp0 = intl.Intl.pluralLogic(
+      anzahl,
+      locale: localeName,
+      other: '$anzahl photos',
+      one: '1 photo',
+    );
+    return 'Rule applied to $_temp0';
+  }
 
   @override
   String get syncUebersicht => 'Changes and conflicts';

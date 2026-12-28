@@ -10,6 +10,7 @@ import 'beilagenangaben.dart';
 import 'ordnernamen.dart';
 import 'package:uuid/uuid.dart';
 import 'regelpruefung.dart';
+import 'search_filters.dart' show herkunftVon;
 
 /// [beilage]: eine `.xmp`-Beilage neben einem Foto derselben Auswahl. Sie
 /// wird nicht eigens importiert, sondern mit ihrem Foto übernommen (siehe
@@ -28,6 +29,7 @@ class ImportPlanEintrag {
     this.tags = const [],
     this.regeln = const [],
     this.favorit = false,
+    this.archivieren = false,
     this.regelnOhneZiel = const [],
     this.beilage,
     this.beilageZu,
@@ -45,6 +47,9 @@ class ImportPlanEintrag {
   final List<String> alben, tags, regeln;
   final List<String> albumIds, tagIds;
   final bool favorit;
+
+  /// Eine Regel legt das Foto ins Archiv (#722).
+  final bool archivieren;
 
   /// Regeln und Kameravorgaben, die hier zutreffen, deren Zielalbum oder
   /// Schlagwort es aber nicht mehr gibt (IMP-024) – für den Hinweis in der
@@ -95,6 +100,7 @@ class ImportPlanEintrag {
     tags: tags,
     regeln: regeln,
     favorit: favorit,
+    archivieren: archivieren,
     regelnOhneZiel: regelnOhneZiel,
     beilage: beilage == null ? this.beilage : beilage(),
     beilageZu: beilageZu,
@@ -285,6 +291,7 @@ class ImportPlanDienst {
       await db.fuehreAus(SchlagwortAnheftenPerKennung(id, tag));
     }
     if (eintrag.favorit) await db.fuehreAus(FavoritSetzen([id], true));
+    if (eintrag.archivieren) await db.fuehreAus(ArchivSetzen([id], true));
     if (eintrag.ordnerAlbum case final name?) {
       await db.fuehreAus(AlbumFuellen(await _albumNamens(name), [id]));
     }
@@ -401,7 +408,7 @@ class ImportPlanDienst {
               zielTags = <String>{},
               treffen = <String>[],
               ohneZiel = <String>[];
-          var favorit = false;
+          var favorit = false, archivieren = false;
           String? vorgabe;
           void aktion(
             String name,
@@ -443,6 +450,10 @@ class ImportPlanDienst {
               laenge: a.laenge,
               datum: a.datum,
               dateiname: p.basename(pfad),
+              herkunft: herkunftVon(
+                hersteller: a.kamera,
+                dateiname: p.basename(pfad),
+              ),
             )) {
               treffen.add(r.name);
               aktion(
@@ -451,6 +462,7 @@ class ImportPlanDienst {
                 r.autoFavorite,
                 regelTags[r.id] ?? [],
               );
+              archivieren |= r.autoArchive ?? false;
             }
           }
           ergebnis.add(
@@ -459,6 +471,7 @@ class ImportPlanDienst {
               art: art,
               angaben: a,
               favorit: favorit,
+              archivieren: archivieren,
               albumIds: List.unmodifiable(zielAlben),
               tagIds: List.unmodifiable(zielTags),
               regeln: treffen,

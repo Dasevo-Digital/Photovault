@@ -703,6 +703,7 @@ class Hochladen {
     'alben': e.alben,
     'tags': e.tags,
     'favorit': e.favorit,
+    'archivieren': e.archivieren,
     'ohneZiel': e.regelnOhneZiel,
   };
 

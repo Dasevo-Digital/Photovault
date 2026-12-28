@@ -3928,12 +3928,13 @@ $('einst-sprache').addEventListener('change', () => spracheWaehlen($('einst-spra
 // hier lassen sie sich pflegen und auf das anwenden, was schon da ist.
 let autoregelStand = null;
 let autoregelId = null;
-const AUSLOESER = { location: 'Ort (Umkreis)', dateRange: 'Datumsbereich', dateiname: 'Dateiname enthält', dateiendung: 'Dateiendung', aiTag: 'KI-Schlagwort' };
+const AUSLOESER = { location: 'Ort (Umkreis)', dateRange: 'Datumsbereich', dateiname: 'Dateiname enthält', dateiendung: 'Dateiendung', aiTag: 'KI-Schlagwort', herkunft: 'Herkunft: Bildschirmfoto/Messenger' };
 
 function autoregelText(r, d) {
   const teile = [];
   if (r.ausloeser === 'location') teile.push(t('Umkreis {km} km', { km: r.umkreisKm }));
   else if (r.ausloeser === 'dateRange') teile.push(`${(r.von || '').slice(0, 10)} – ${(r.bis || '').slice(0, 10)}`);
+  else if (r.ausloeser === 'herkunft') teile.push(t('Herkunft: Bildschirmfoto/Messenger'));
   else teile.push(`${t(AUSLOESER[r.ausloeser] || r.ausloeser)}: ${r.begriff || ''}`);
   const album = d.alben.find((a) => a.id === r.album);
   if (album) teile.push(`→ ${album.name}`);
@@ -3943,6 +3944,7 @@ function autoregelText(r, d) {
   const namen = r.schlagwoerter.map((id) => d.schlagwoerter.find((s) => s.id === id)?.name).filter(Boolean);
   if (namen.length) teile.push(`🏷 ${namen.join(', ')}`);
   if (r.favorit) teile.push(`♥ ${t('Favorit')}`);
+  if (r.archivieren) teile.push(t('Ins Archiv'));
   return teile.join(' · ');
 }
 
@@ -3973,10 +3975,10 @@ async function zeigeAutoregeln() {
   }
 }
 
-async function autoregelAnwenden(r) {
+async function autoregelAnwenden(r, { still = false } = {}) {
   const pfad = `/api/v1/regeln/${encodeURIComponent(r.id)}/anwenden`;
   const probe = await api(`${pfad}?probe=1`, { methode: 'POST', json: {} });
-  if (!probe.treffer) { meldung(t('Kein vorhandenes Foto passt.')); return; }
+  if (!probe.treffer) { if (!still) meldung(t('Kein vorhandenes Foto passt.')); return; }
   if (!confirm(t('{n} vorhandene Fotos passen zu „{name}“. Regel jetzt auf sie anwenden? Das lässt sich nicht als Ganzes zurücknehmen.', { n: probe.treffer, name: r.name }))) return;
   const d = await api(pfad, { methode: 'POST', json: {} });
   meldung(t('Regel auf {n} Fotos angewendet.', { n: d.treffer }));
@@ -4014,6 +4016,7 @@ function autoregelDialog(r) {
     f.album.value = r.album || '';
     for (const o of f.schlagwoerter.options) o.selected = r.schlagwoerter.includes(o.value);
     f.favorit.checked = r.favorit;
+    f.archivieren.checked = !!r.archivieren;
   }
   autoregelAusloeser();
   $('autoregel-dialog').showModal();
@@ -4025,7 +4028,7 @@ function autoregelDialog(r) {
 function autoregelWerte(f) {
   const a = f.ausloeser.value;
   const zahl = (x) => Number(String(x).trim().replace(',', '.'));
-  const w = { id: autoregelId || neueKennung(), name: f.name.value.trim(), trigger_type: a, region_center_lat: null, region_center_lon: null, region_radius_km: null, ai_tag_term: null, date_from: null, date_to: null, target_album_id: f.album.value || null, auto_favorite: f.favorit.checked };
+  const w = { id: autoregelId || neueKennung(), name: f.name.value.trim(), trigger_type: a, region_center_lat: null, region_center_lon: null, region_radius_km: null, ai_tag_term: null, date_from: null, date_to: null, target_album_id: f.album.value || null, auto_favorite: f.favorit.checked, auto_archive: f.archivieren.checked };
   if (!w.name) throw new Error(t('Die Regel braucht einen Namen.'));
   if (a === 'location') {
     const breite = zahl(f.breite.value), laenge = zahl(f.laenge.value), km = zahl(f.umkreis.value);
@@ -4039,6 +4042,9 @@ function autoregelWerte(f) {
   } else if (a === 'aiTag') {
     if (!f.begriff.value) throw new Error(t('Bitte ein KI-Schlagwort wählen.'));
     w.ai_tag_term = f.begriff.value;
+  } else if (a === 'herkunft') {
+    // Wie am Rechner: der Name der Herkunft (#722).
+    w.ai_tag_term = 'empfangen';
   } else {
     const text = f.text.value.trim();
     const endungen = /^\.?[a-zA-Z0-9]{1,10}$/;
@@ -4062,6 +4068,9 @@ $('form-autoregel').addEventListener('submit', (e) => {
       await befehl('regelSchlagwoerterSetzen', { regelId: regel.id, schlagwortIds });
       $('autoregel-dialog').close();
       await zeigeAutoregeln();
+      // Gleich nach dem Einschalten: welche vorhandenen Fotos sie träfe, und
+      // auf Wunsch auch auf sie (#722). Ohne Treffer kein Wort.
+      autoregelAnwenden(regel, { still: true }).catch((x) => meldung(x.message));
     } catch (x) { $('autoregel-meldung').textContent = x.message; }
   });
 });

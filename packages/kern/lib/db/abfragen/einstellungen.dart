@@ -509,6 +509,22 @@ extension EinstellungsAbfragen on AppDatabase {
         ),
       );
 
+  /// Ob die Zeitleiste Empfangenes ausblendet – siehe die Spalte (#722).
+  Future<bool> zeitleisteOhneEmpfangeneWert() async {
+    final row = await (select(
+      appSettings,
+    )..where((t) => t.id.equals(0))).getSingleOrNull();
+    return row?.zeitleisteOhneEmpfangene ?? false;
+  }
+
+  Future<void> setzeZeitleisteOhneEmpfangene(bool an) =>
+      into(appSettings).insertOnConflictUpdate(
+        AppSettingsCompanion.insert(
+          id: const Value(0),
+          zeitleisteOhneEmpfangene: Value(an),
+        ),
+      );
+
   /// Die gemerkte Stammbaum-Ansicht und die Person darin (siehe die
   /// Spalten). Beide `null`, solange niemand den Baum geöffnet hat.
   Future<({String? ansicht, String? person})> stammbaumZuletzt() async {

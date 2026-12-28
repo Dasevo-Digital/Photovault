@@ -3905,6 +3905,8 @@
   "gruppeTag": "Nach Tag",
   "zeitleisteNachTagen": "Nach Tagen gliedern – kleine Tage nebeneinander",
   "zeitleisteNachMonaten": "Nur nach Monaten gliedern",
+  "zeitleisteOhneEmpfangene": "Empfangenes ausblenden – Bildschirmfotos, Bilder aus Messengern und alles ohne Kameradaten",
+  "zeitleisteMitEmpfangenen": "Empfangenes wieder zeigen",
   "tagHeute": "Heute",
   "tagGestern": "Gestern",
   "gruppeKamera": "Nach Kamera",
@@ -7819,6 +7821,7 @@
     }
   },
   "importPlanFavorit": "Als Favorit markieren",
+  "importPlanArchiv": "Ins Archiv legen",
   "importPlanZielGeloescht": "Zielalbum gelöscht ({namen}) – das Foto kommt ohne dieses Album herein.",
   "@importPlanZielGeloescht": {
     "placeholders": {
@@ -7839,9 +7842,52 @@
   },
   "regelAusloeserDateiname": "Dateiname enthält",
   "regelAusloeserDateiendung": "Dateiendung",
+  "regelAusloeserHerkunft": "Herkunft: Bildschirmfoto/Messenger",
   "regelDateinameWert": "Text im Dateinamen",
   "regelDateiendungWert": "Endungen, z. B. jpg, heic",
   "regelDateiUngueltig": "Suchtext angeben oder gültige Dateiendungen durch Kommas trennen.",
+  "regelHerkunftWert": "Bildschirmfotos, Bilder aus Messengern und alles ohne Kameradaten",
+  "regelHerkunftHinweis": "Dieselbe Erkennung wie der Suchfilter „Empfangen“: kein Kamerahersteller in den Angaben oder ein Name, wie ihn WhatsApp, Signal, Telegram oder ein Bildschirmfoto vergibt. Auch Scans ohne Kameradaten zählen dazu – vor dem Speichern zeigt die Vorschau, welche vorhandenen Fotos passen.",
+  "regelArchivieren": "Ins Archiv legen",
+  "regelArchivierenText": "Nicht mehr in Zeitleiste und Rückblicken, weiter in Alben und Suche",
+  "regelArchivTeil": "Archiv",
+  "regelVorschauTitel": "Vorhandene Fotos",
+  "regelVorschauText": "{anzahl, plural, =1{1 vorhandenes Foto passt} other{{anzahl} vorhandene Fotos passen}} zu „{name}“. Neue Fotos bekommen die Regel beim Import; auf diese hier wirkt sie nur, wenn du es willst.",
+  "@regelVorschauText": {
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "regelVorschauMehr": "… und {anzahl} weitere",
+  "@regelVorschauMehr": {
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      }
+    }
+  },
+  "regelNurNeue": "Nur für neue Fotos",
+  "regelAuchVorhandene": "{anzahl, plural, =1{Auch auf 1 vorhandenes anwenden} other{Auch auf {anzahl} vorhandene anwenden}}",
+  "@regelAuchVorhandene": {
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      }
+    }
+  },
+  "regelAngewendet": "Regel auf {anzahl, plural, =1{1 Foto} other{{anzahl} Fotos}} angewendet",
+  "@regelAngewendet": {
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      }
+    }
+  },
   "syncUebersicht": "Änderungen und Konflikte",
   "darktableAmServerLaeuft": "Der Server rendert die darktable-Bearbeitung.",
   "darktableAmServerFertig": "Die darktable-Bearbeitung ist gerendert.",

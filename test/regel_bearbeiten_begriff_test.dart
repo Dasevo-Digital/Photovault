@@ -125,7 +125,12 @@ void main() {
       find.descendant(
         of: find.byType(AlertDialog),
         matching: find.byWidgetPredicate(
-          (w) => w is DropdownButton<String> && w.items!.length > 5,
+          // Das Vokabular, nicht die Auswahl der Bedingung (seit #722
+          // ebenfalls mehr als fünf Einträge).
+          (w) =>
+              w is DropdownButton<String> &&
+              w.items!.length > 5 &&
+              !w.items!.any((e) => e.value == 'location'),
         ),
       ),
     );

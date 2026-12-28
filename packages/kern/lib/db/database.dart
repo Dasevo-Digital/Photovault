@@ -512,7 +512,7 @@ class AppDatabase extends _$AppDatabase {
   @override
   int get schemaVersion => aktuelleSchemaVersion;
 
-  static const aktuelleSchemaVersion = 106;
+  static const aktuelleSchemaVersion = 107;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(

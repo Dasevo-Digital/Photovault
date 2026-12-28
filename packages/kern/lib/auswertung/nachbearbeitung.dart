@@ -8,6 +8,7 @@ import '../db/database.dart';
 import '../services/import_service.dart';
 import '../services/motion_photo.dart';
 import '../services/reverse_geocoder.dart';
+import '../services/search_filters.dart' show herkunftVon;
 import '../services/storage_paths.dart';
 import 'auswertungen.dart';
 
@@ -73,6 +74,10 @@ class Nachbearbeitung {
         latitude: asset.latitude,
         longitude: asset.longitude,
         fileCreatedAt: asset.fileCreatedAt,
+        herkunft: herkunftVon(
+          hersteller: asset.cameraMake,
+          dateiname: asset.originalFileName,
+        ),
       );
     }
     if (asset.type != 'IMAGE') return;

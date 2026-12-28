@@ -16145,6 +16145,20 @@ class $AppSettingsTable extends AppSettings
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _zeitleisteOhneEmpfangeneMeta =
+      const VerificationMeta('zeitleisteOhneEmpfangene');
+  @override
+  late final GeneratedColumn<bool> zeitleisteOhneEmpfangene =
+      GeneratedColumn<bool>(
+        'zeitleiste_ohne_empfangene',
+        aliasedName,
+        true,
+        type: DriftSqlType.bool,
+        requiredDuringInsert: false,
+        defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("zeitleiste_ohne_empfangene" IN (0, 1))',
+        ),
+      );
   static const VerificationMeta _listenspaltenMeta = const VerificationMeta(
     'listenspalten',
   );
@@ -16276,6 +16290,7 @@ class $AppSettingsTable extends AppSettings
     zeitleisteFormNr,
     zeitleisteSortierungNr,
     zeitleisteMitTagen,
+    zeitleisteOhneEmpfangene,
     listenspalten,
     maxGleichzeitig,
     translateCaptions,
@@ -16635,6 +16650,15 @@ class $AppSettingsTable extends AppSettings
         ),
       );
     }
+    if (data.containsKey('zeitleiste_ohne_empfangene')) {
+      context.handle(
+        _zeitleisteOhneEmpfangeneMeta,
+        zeitleisteOhneEmpfangene.isAcceptableOrUnknown(
+          data['zeitleiste_ohne_empfangene']!,
+          _zeitleisteOhneEmpfangeneMeta,
+        ),
+      );
+    }
     if (data.containsKey('listenspalten')) {
       context.handle(
         _listenspaltenMeta,
@@ -16863,6 +16887,10 @@ class $AppSettingsTable extends AppSettings
         DriftSqlType.bool,
         data['${effectivePrefix}zeitleiste_mit_tagen'],
       )!,
+      zeitleisteOhneEmpfangene: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}zeitleiste_ohne_empfangene'],
+      ),
       listenspalten: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}listenspalten'],
@@ -17179,6 +17207,12 @@ class AppSettingsData extends DataClass implements Insertable<AppSettingsData> {
   /// Bisherige.
   final bool zeitleisteMitTagen;
 
+  /// Ob die Zeitleiste Empfangenes ausblendet – Bildschirmfotos, Bilder aus
+  /// Boten und alles ohne Kameradaten (#722, siehe `empfangenSql`). Eine
+  /// Ansicht dieses Rechners wie [zeitleisteMitTagen]; Alben, Suche und
+  /// Archiv zeigen es weiter. Seit Schema 107, `NULL` heisst aus.
+  final bool? zeitleisteOhneEmpfangene;
+
   /// Welche Spalten die Listenansicht zeigt und wie breit sie sind –
   /// als Text, siehe [Listenspaltenwahl.alsText].
   ///
@@ -17266,6 +17300,7 @@ class AppSettingsData extends DataClass implements Insertable<AppSettingsData> {
     required this.zeitleisteFormNr,
     required this.zeitleisteSortierungNr,
     required this.zeitleisteMitTagen,
+    this.zeitleisteOhneEmpfangene,
     this.listenspalten,
     required this.maxGleichzeitig,
     required this.translateCaptions,
@@ -17362,6 +17397,11 @@ class AppSettingsData extends DataClass implements Insertable<AppSettingsData> {
     map['zeitleiste_form_nr'] = Variable<int>(zeitleisteFormNr);
     map['zeitleiste_sortierung_nr'] = Variable<int>(zeitleisteSortierungNr);
     map['zeitleiste_mit_tagen'] = Variable<bool>(zeitleisteMitTagen);
+    if (!nullToAbsent || zeitleisteOhneEmpfangene != null) {
+      map['zeitleiste_ohne_empfangene'] = Variable<bool>(
+        zeitleisteOhneEmpfangene,
+      );
+    }
     if (!nullToAbsent || listenspalten != null) {
       map['listenspalten'] = Variable<String>(listenspalten);
     }
@@ -17459,6 +17499,9 @@ class AppSettingsData extends DataClass implements Insertable<AppSettingsData> {
       zeitleisteFormNr: Value(zeitleisteFormNr),
       zeitleisteSortierungNr: Value(zeitleisteSortierungNr),
       zeitleisteMitTagen: Value(zeitleisteMitTagen),
+      zeitleisteOhneEmpfangene: zeitleisteOhneEmpfangene == null && nullToAbsent
+          ? const Value.absent()
+          : Value(zeitleisteOhneEmpfangene),
       listenspalten: listenspalten == null && nullToAbsent
           ? const Value.absent()
           : Value(listenspalten),
@@ -17558,6 +17601,9 @@ class AppSettingsData extends DataClass implements Insertable<AppSettingsData> {
         json['zeitleisteSortierungNr'],
       ),
       zeitleisteMitTagen: serializer.fromJson<bool>(json['zeitleisteMitTagen']),
+      zeitleisteOhneEmpfangene: serializer.fromJson<bool?>(
+        json['zeitleisteOhneEmpfangene'],
+      ),
       listenspalten: serializer.fromJson<String?>(json['listenspalten']),
       maxGleichzeitig: serializer.fromJson<int>(json['maxGleichzeitig']),
       translateCaptions: serializer.fromJson<bool>(json['translateCaptions']),
@@ -17618,6 +17664,9 @@ class AppSettingsData extends DataClass implements Insertable<AppSettingsData> {
       'zeitleisteFormNr': serializer.toJson<int>(zeitleisteFormNr),
       'zeitleisteSortierungNr': serializer.toJson<int>(zeitleisteSortierungNr),
       'zeitleisteMitTagen': serializer.toJson<bool>(zeitleisteMitTagen),
+      'zeitleisteOhneEmpfangene': serializer.toJson<bool?>(
+        zeitleisteOhneEmpfangene,
+      ),
       'listenspalten': serializer.toJson<String?>(listenspalten),
       'maxGleichzeitig': serializer.toJson<int>(maxGleichzeitig),
       'translateCaptions': serializer.toJson<bool>(translateCaptions),
@@ -17668,6 +17717,7 @@ class AppSettingsData extends DataClass implements Insertable<AppSettingsData> {
     int? zeitleisteFormNr,
     int? zeitleisteSortierungNr,
     bool? zeitleisteMitTagen,
+    Value<bool?> zeitleisteOhneEmpfangene = const Value.absent(),
     Value<String?> listenspalten = const Value.absent(),
     int? maxGleichzeitig,
     bool? translateCaptions,
@@ -17758,6 +17808,9 @@ class AppSettingsData extends DataClass implements Insertable<AppSettingsData> {
     zeitleisteSortierungNr:
         zeitleisteSortierungNr ?? this.zeitleisteSortierungNr,
     zeitleisteMitTagen: zeitleisteMitTagen ?? this.zeitleisteMitTagen,
+    zeitleisteOhneEmpfangene: zeitleisteOhneEmpfangene.present
+        ? zeitleisteOhneEmpfangene.value
+        : this.zeitleisteOhneEmpfangene,
     listenspalten: listenspalten.present
         ? listenspalten.value
         : this.listenspalten,
@@ -17886,6 +17939,9 @@ class AppSettingsData extends DataClass implements Insertable<AppSettingsData> {
       zeitleisteMitTagen: data.zeitleisteMitTagen.present
           ? data.zeitleisteMitTagen.value
           : this.zeitleisteMitTagen,
+      zeitleisteOhneEmpfangene: data.zeitleisteOhneEmpfangene.present
+          ? data.zeitleisteOhneEmpfangene.value
+          : this.zeitleisteOhneEmpfangene,
       listenspalten: data.listenspalten.present
           ? data.listenspalten.value
           : this.listenspalten,
@@ -17952,6 +18008,7 @@ class AppSettingsData extends DataClass implements Insertable<AppSettingsData> {
           ..write('zeitleisteFormNr: $zeitleisteFormNr, ')
           ..write('zeitleisteSortierungNr: $zeitleisteSortierungNr, ')
           ..write('zeitleisteMitTagen: $zeitleisteMitTagen, ')
+          ..write('zeitleisteOhneEmpfangene: $zeitleisteOhneEmpfangene, ')
           ..write('listenspalten: $listenspalten, ')
           ..write('maxGleichzeitig: $maxGleichzeitig, ')
           ..write('translateCaptions: $translateCaptions, ')
@@ -18004,6 +18061,7 @@ class AppSettingsData extends DataClass implements Insertable<AppSettingsData> {
     zeitleisteFormNr,
     zeitleisteSortierungNr,
     zeitleisteMitTagen,
+    zeitleisteOhneEmpfangene,
     listenspalten,
     maxGleichzeitig,
     translateCaptions,
@@ -18055,6 +18113,7 @@ class AppSettingsData extends DataClass implements Insertable<AppSettingsData> {
           other.zeitleisteFormNr == this.zeitleisteFormNr &&
           other.zeitleisteSortierungNr == this.zeitleisteSortierungNr &&
           other.zeitleisteMitTagen == this.zeitleisteMitTagen &&
+          other.zeitleisteOhneEmpfangene == this.zeitleisteOhneEmpfangene &&
           other.listenspalten == this.listenspalten &&
           other.maxGleichzeitig == this.maxGleichzeitig &&
           other.translateCaptions == this.translateCaptions &&
@@ -18104,6 +18163,7 @@ class AppSettingsCompanion extends UpdateCompanion<AppSettingsData> {
   final Value<int> zeitleisteFormNr;
   final Value<int> zeitleisteSortierungNr;
   final Value<bool> zeitleisteMitTagen;
+  final Value<bool?> zeitleisteOhneEmpfangene;
   final Value<String?> listenspalten;
   final Value<int> maxGleichzeitig;
   final Value<bool> translateCaptions;
@@ -18151,6 +18211,7 @@ class AppSettingsCompanion extends UpdateCompanion<AppSettingsData> {
     this.zeitleisteFormNr = const Value.absent(),
     this.zeitleisteSortierungNr = const Value.absent(),
     this.zeitleisteMitTagen = const Value.absent(),
+    this.zeitleisteOhneEmpfangene = const Value.absent(),
     this.listenspalten = const Value.absent(),
     this.maxGleichzeitig = const Value.absent(),
     this.translateCaptions = const Value.absent(),
@@ -18199,6 +18260,7 @@ class AppSettingsCompanion extends UpdateCompanion<AppSettingsData> {
     this.zeitleisteFormNr = const Value.absent(),
     this.zeitleisteSortierungNr = const Value.absent(),
     this.zeitleisteMitTagen = const Value.absent(),
+    this.zeitleisteOhneEmpfangene = const Value.absent(),
     this.listenspalten = const Value.absent(),
     this.maxGleichzeitig = const Value.absent(),
     this.translateCaptions = const Value.absent(),
@@ -18247,6 +18309,7 @@ class AppSettingsCompanion extends UpdateCompanion<AppSettingsData> {
     Expression<int>? zeitleisteFormNr,
     Expression<int>? zeitleisteSortierungNr,
     Expression<bool>? zeitleisteMitTagen,
+    Expression<bool>? zeitleisteOhneEmpfangene,
     Expression<String>? listenspalten,
     Expression<int>? maxGleichzeitig,
     Expression<bool>? translateCaptions,
@@ -18313,6 +18376,8 @@ class AppSettingsCompanion extends UpdateCompanion<AppSettingsData> {
         'zeitleiste_sortierung_nr': zeitleisteSortierungNr,
       if (zeitleisteMitTagen != null)
         'zeitleiste_mit_tagen': zeitleisteMitTagen,
+      if (zeitleisteOhneEmpfangene != null)
+        'zeitleiste_ohne_empfangene': zeitleisteOhneEmpfangene,
       if (listenspalten != null) 'listenspalten': listenspalten,
       if (maxGleichzeitig != null) 'max_gleichzeitig': maxGleichzeitig,
       if (translateCaptions != null) 'translate_captions': translateCaptions,
@@ -18364,6 +18429,7 @@ class AppSettingsCompanion extends UpdateCompanion<AppSettingsData> {
     Value<int>? zeitleisteFormNr,
     Value<int>? zeitleisteSortierungNr,
     Value<bool>? zeitleisteMitTagen,
+    Value<bool?>? zeitleisteOhneEmpfangene,
     Value<String?>? listenspalten,
     Value<int>? maxGleichzeitig,
     Value<bool>? translateCaptions,
@@ -18423,6 +18489,8 @@ class AppSettingsCompanion extends UpdateCompanion<AppSettingsData> {
       zeitleisteSortierungNr:
           zeitleisteSortierungNr ?? this.zeitleisteSortierungNr,
       zeitleisteMitTagen: zeitleisteMitTagen ?? this.zeitleisteMitTagen,
+      zeitleisteOhneEmpfangene:
+          zeitleisteOhneEmpfangene ?? this.zeitleisteOhneEmpfangene,
       listenspalten: listenspalten ?? this.listenspalten,
       maxGleichzeitig: maxGleichzeitig ?? this.maxGleichzeitig,
       translateCaptions: translateCaptions ?? this.translateCaptions,
@@ -18576,6 +18644,11 @@ class AppSettingsCompanion extends UpdateCompanion<AppSettingsData> {
     if (zeitleisteMitTagen.present) {
       map['zeitleiste_mit_tagen'] = Variable<bool>(zeitleisteMitTagen.value);
     }
+    if (zeitleisteOhneEmpfangene.present) {
+      map['zeitleiste_ohne_empfangene'] = Variable<bool>(
+        zeitleisteOhneEmpfangene.value,
+      );
+    }
     if (listenspalten.present) {
       map['listenspalten'] = Variable<String>(listenspalten.value);
     }
@@ -18644,6 +18717,7 @@ class AppSettingsCompanion extends UpdateCompanion<AppSettingsData> {
           ..write('zeitleisteFormNr: $zeitleisteFormNr, ')
           ..write('zeitleisteSortierungNr: $zeitleisteSortierungNr, ')
           ..write('zeitleisteMitTagen: $zeitleisteMitTagen, ')
+          ..write('zeitleisteOhneEmpfangene: $zeitleisteOhneEmpfangene, ')
           ..write('listenspalten: $listenspalten, ')
           ..write('maxGleichzeitig: $maxGleichzeitig, ')
           ..write('translateCaptions: $translateCaptions, ')
@@ -18972,6 +19046,20 @@ class $AutomationRulesTable extends AutomationRules
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _autoArchiveMeta = const VerificationMeta(
+    'autoArchive',
+  );
+  @override
+  late final GeneratedColumn<bool> autoArchive = GeneratedColumn<bool>(
+    'auto_archive',
+    aliasedName,
+    true,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("auto_archive" IN (0, 1))',
+    ),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -18985,6 +19073,7 @@ class $AutomationRulesTable extends AutomationRules
     dateTo,
     targetAlbumId,
     autoFavorite,
+    autoArchive,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -19085,6 +19174,15 @@ class $AutomationRulesTable extends AutomationRules
         ),
       );
     }
+    if (data.containsKey('auto_archive')) {
+      context.handle(
+        _autoArchiveMeta,
+        autoArchive.isAcceptableOrUnknown(
+          data['auto_archive']!,
+          _autoArchiveMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -19138,6 +19236,10 @@ class $AutomationRulesTable extends AutomationRules
         DriftSqlType.bool,
         data['${effectivePrefix}auto_favorite'],
       )!,
+      autoArchive: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}auto_archive'],
+      ),
     );
   }
 
@@ -19160,6 +19262,11 @@ class AutomationRuleData extends DataClass
   final DateTime? dateTo;
   final String? targetAlbumId;
   final bool autoFavorite;
+
+  /// Ins Archiv legen (#722): aus Zeitleiste und Rückblicken, weiter in
+  /// Alben und Suche. Seit Schema 107; `NULL` ist, was bis dahin für jede
+  /// Regel galt – nicht archivieren.
+  final bool? autoArchive;
   const AutomationRuleData({
     required this.id,
     required this.name,
@@ -19172,6 +19279,7 @@ class AutomationRuleData extends DataClass
     this.dateTo,
     this.targetAlbumId,
     required this.autoFavorite,
+    this.autoArchive,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -19201,6 +19309,9 @@ class AutomationRuleData extends DataClass
       map['target_album_id'] = Variable<String>(targetAlbumId);
     }
     map['auto_favorite'] = Variable<bool>(autoFavorite);
+    if (!nullToAbsent || autoArchive != null) {
+      map['auto_archive'] = Variable<bool>(autoArchive);
+    }
     return map;
   }
 
@@ -19231,6 +19342,9 @@ class AutomationRuleData extends DataClass
           ? const Value.absent()
           : Value(targetAlbumId),
       autoFavorite: Value(autoFavorite),
+      autoArchive: autoArchive == null && nullToAbsent
+          ? const Value.absent()
+          : Value(autoArchive),
     );
   }
 
@@ -19251,6 +19365,7 @@ class AutomationRuleData extends DataClass
       dateTo: serializer.fromJson<DateTime?>(json['dateTo']),
       targetAlbumId: serializer.fromJson<String?>(json['targetAlbumId']),
       autoFavorite: serializer.fromJson<bool>(json['autoFavorite']),
+      autoArchive: serializer.fromJson<bool?>(json['autoArchive']),
     );
   }
   @override
@@ -19268,6 +19383,7 @@ class AutomationRuleData extends DataClass
       'dateTo': serializer.toJson<DateTime?>(dateTo),
       'targetAlbumId': serializer.toJson<String?>(targetAlbumId),
       'autoFavorite': serializer.toJson<bool>(autoFavorite),
+      'autoArchive': serializer.toJson<bool?>(autoArchive),
     };
   }
 
@@ -19283,6 +19399,7 @@ class AutomationRuleData extends DataClass
     Value<DateTime?> dateTo = const Value.absent(),
     Value<String?> targetAlbumId = const Value.absent(),
     bool? autoFavorite,
+    Value<bool?> autoArchive = const Value.absent(),
   }) => AutomationRuleData(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -19303,6 +19420,7 @@ class AutomationRuleData extends DataClass
         ? targetAlbumId.value
         : this.targetAlbumId,
     autoFavorite: autoFavorite ?? this.autoFavorite,
+    autoArchive: autoArchive.present ? autoArchive.value : this.autoArchive,
   );
   AutomationRuleData copyWithCompanion(AutomationRulesCompanion data) {
     return AutomationRuleData(
@@ -19329,6 +19447,9 @@ class AutomationRuleData extends DataClass
       autoFavorite: data.autoFavorite.present
           ? data.autoFavorite.value
           : this.autoFavorite,
+      autoArchive: data.autoArchive.present
+          ? data.autoArchive.value
+          : this.autoArchive,
     );
   }
 
@@ -19345,7 +19466,8 @@ class AutomationRuleData extends DataClass
           ..write('dateFrom: $dateFrom, ')
           ..write('dateTo: $dateTo, ')
           ..write('targetAlbumId: $targetAlbumId, ')
-          ..write('autoFavorite: $autoFavorite')
+          ..write('autoFavorite: $autoFavorite, ')
+          ..write('autoArchive: $autoArchive')
           ..write(')'))
         .toString();
   }
@@ -19363,6 +19485,7 @@ class AutomationRuleData extends DataClass
     dateTo,
     targetAlbumId,
     autoFavorite,
+    autoArchive,
   );
   @override
   bool operator ==(Object other) =>
@@ -19378,7 +19501,8 @@ class AutomationRuleData extends DataClass
           other.dateFrom == this.dateFrom &&
           other.dateTo == this.dateTo &&
           other.targetAlbumId == this.targetAlbumId &&
-          other.autoFavorite == this.autoFavorite);
+          other.autoFavorite == this.autoFavorite &&
+          other.autoArchive == this.autoArchive);
 }
 
 class AutomationRulesCompanion extends UpdateCompanion<AutomationRuleData> {
@@ -19393,6 +19517,7 @@ class AutomationRulesCompanion extends UpdateCompanion<AutomationRuleData> {
   final Value<DateTime?> dateTo;
   final Value<String?> targetAlbumId;
   final Value<bool> autoFavorite;
+  final Value<bool?> autoArchive;
   final Value<int> rowid;
   const AutomationRulesCompanion({
     this.id = const Value.absent(),
@@ -19406,6 +19531,7 @@ class AutomationRulesCompanion extends UpdateCompanion<AutomationRuleData> {
     this.dateTo = const Value.absent(),
     this.targetAlbumId = const Value.absent(),
     this.autoFavorite = const Value.absent(),
+    this.autoArchive = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   AutomationRulesCompanion.insert({
@@ -19420,6 +19546,7 @@ class AutomationRulesCompanion extends UpdateCompanion<AutomationRuleData> {
     this.dateTo = const Value.absent(),
     this.targetAlbumId = const Value.absent(),
     this.autoFavorite = const Value.absent(),
+    this.autoArchive = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        name = Value(name),
@@ -19436,6 +19563,7 @@ class AutomationRulesCompanion extends UpdateCompanion<AutomationRuleData> {
     Expression<DateTime>? dateTo,
     Expression<String>? targetAlbumId,
     Expression<bool>? autoFavorite,
+    Expression<bool>? autoArchive,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -19450,6 +19578,7 @@ class AutomationRulesCompanion extends UpdateCompanion<AutomationRuleData> {
       if (dateTo != null) 'date_to': dateTo,
       if (targetAlbumId != null) 'target_album_id': targetAlbumId,
       if (autoFavorite != null) 'auto_favorite': autoFavorite,
+      if (autoArchive != null) 'auto_archive': autoArchive,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -19466,6 +19595,7 @@ class AutomationRulesCompanion extends UpdateCompanion<AutomationRuleData> {
     Value<DateTime?>? dateTo,
     Value<String?>? targetAlbumId,
     Value<bool>? autoFavorite,
+    Value<bool?>? autoArchive,
     Value<int>? rowid,
   }) {
     return AutomationRulesCompanion(
@@ -19480,6 +19610,7 @@ class AutomationRulesCompanion extends UpdateCompanion<AutomationRuleData> {
       dateTo: dateTo ?? this.dateTo,
       targetAlbumId: targetAlbumId ?? this.targetAlbumId,
       autoFavorite: autoFavorite ?? this.autoFavorite,
+      autoArchive: autoArchive ?? this.autoArchive,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -19520,6 +19651,9 @@ class AutomationRulesCompanion extends UpdateCompanion<AutomationRuleData> {
     if (autoFavorite.present) {
       map['auto_favorite'] = Variable<bool>(autoFavorite.value);
     }
+    if (autoArchive.present) {
+      map['auto_archive'] = Variable<bool>(autoArchive.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -19540,6 +19674,7 @@ class AutomationRulesCompanion extends UpdateCompanion<AutomationRuleData> {
           ..write('dateTo: $dateTo, ')
           ..write('targetAlbumId: $targetAlbumId, ')
           ..write('autoFavorite: $autoFavorite, ')
+          ..write('autoArchive: $autoArchive, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -39193,6 +39328,7 @@ typedef $$AppSettingsTableCreateCompanionBuilder =
       Value<int> zeitleisteFormNr,
       Value<int> zeitleisteSortierungNr,
       Value<bool> zeitleisteMitTagen,
+      Value<bool?> zeitleisteOhneEmpfangene,
       Value<String?> listenspalten,
       Value<int> maxGleichzeitig,
       Value<bool> translateCaptions,
@@ -39242,6 +39378,7 @@ typedef $$AppSettingsTableUpdateCompanionBuilder =
       Value<int> zeitleisteFormNr,
       Value<int> zeitleisteSortierungNr,
       Value<bool> zeitleisteMitTagen,
+      Value<bool?> zeitleisteOhneEmpfangene,
       Value<String?> listenspalten,
       Value<int> maxGleichzeitig,
       Value<bool> translateCaptions,
@@ -39452,6 +39589,11 @@ class $$AppSettingsTableFilterComposer
 
   ColumnFilters<bool> get zeitleisteMitTagen => $composableBuilder(
     column: $table.zeitleisteMitTagen,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get zeitleisteOhneEmpfangene => $composableBuilder(
+    column: $table.zeitleisteOhneEmpfangene,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -39695,6 +39837,11 @@ class $$AppSettingsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get zeitleisteOhneEmpfangene => $composableBuilder(
+    column: $table.zeitleisteOhneEmpfangene,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get listenspalten => $composableBuilder(
     column: $table.listenspalten,
     builder: (column) => ColumnOrderings(column),
@@ -39929,6 +40076,11 @@ class $$AppSettingsTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<bool> get zeitleisteOhneEmpfangene => $composableBuilder(
+    column: $table.zeitleisteOhneEmpfangene,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<String> get listenspalten => $composableBuilder(
     column: $table.listenspalten,
     builder: (column) => column,
@@ -40035,6 +40187,7 @@ class $$AppSettingsTableTableManager
                 Value<int> zeitleisteFormNr = const Value.absent(),
                 Value<int> zeitleisteSortierungNr = const Value.absent(),
                 Value<bool> zeitleisteMitTagen = const Value.absent(),
+                Value<bool?> zeitleisteOhneEmpfangene = const Value.absent(),
                 Value<String?> listenspalten = const Value.absent(),
                 Value<int> maxGleichzeitig = const Value.absent(),
                 Value<bool> translateCaptions = const Value.absent(),
@@ -40082,6 +40235,7 @@ class $$AppSettingsTableTableManager
                 zeitleisteFormNr: zeitleisteFormNr,
                 zeitleisteSortierungNr: zeitleisteSortierungNr,
                 zeitleisteMitTagen: zeitleisteMitTagen,
+                zeitleisteOhneEmpfangene: zeitleisteOhneEmpfangene,
                 listenspalten: listenspalten,
                 maxGleichzeitig: maxGleichzeitig,
                 translateCaptions: translateCaptions,
@@ -40131,6 +40285,7 @@ class $$AppSettingsTableTableManager
                 Value<int> zeitleisteFormNr = const Value.absent(),
                 Value<int> zeitleisteSortierungNr = const Value.absent(),
                 Value<bool> zeitleisteMitTagen = const Value.absent(),
+                Value<bool?> zeitleisteOhneEmpfangene = const Value.absent(),
                 Value<String?> listenspalten = const Value.absent(),
                 Value<int> maxGleichzeitig = const Value.absent(),
                 Value<bool> translateCaptions = const Value.absent(),
@@ -40178,6 +40333,7 @@ class $$AppSettingsTableTableManager
                 zeitleisteFormNr: zeitleisteFormNr,
                 zeitleisteSortierungNr: zeitleisteSortierungNr,
                 zeitleisteMitTagen: zeitleisteMitTagen,
+                zeitleisteOhneEmpfangene: zeitleisteOhneEmpfangene,
                 listenspalten: listenspalten,
                 maxGleichzeitig: maxGleichzeitig,
                 translateCaptions: translateCaptions,
@@ -40377,6 +40533,7 @@ typedef $$AutomationRulesTableCreateCompanionBuilder =
       Value<DateTime?> dateTo,
       Value<String?> targetAlbumId,
       Value<bool> autoFavorite,
+      Value<bool?> autoArchive,
       Value<int> rowid,
     });
 typedef $$AutomationRulesTableUpdateCompanionBuilder =
@@ -40392,6 +40549,7 @@ typedef $$AutomationRulesTableUpdateCompanionBuilder =
       Value<DateTime?> dateTo,
       Value<String?> targetAlbumId,
       Value<bool> autoFavorite,
+      Value<bool?> autoArchive,
       Value<int> rowid,
     });
 
@@ -40456,6 +40614,11 @@ class $$AutomationRulesTableFilterComposer
 
   ColumnFilters<bool> get autoFavorite => $composableBuilder(
     column: $table.autoFavorite,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get autoArchive => $composableBuilder(
+    column: $table.autoArchive,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -40523,6 +40686,11 @@ class $$AutomationRulesTableOrderingComposer
     column: $table.autoFavorite,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<bool> get autoArchive => $composableBuilder(
+    column: $table.autoArchive,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$AutomationRulesTableAnnotationComposer
@@ -40578,6 +40746,11 @@ class $$AutomationRulesTableAnnotationComposer
     column: $table.autoFavorite,
     builder: (column) => column,
   );
+
+  GeneratedColumn<bool> get autoArchive => $composableBuilder(
+    column: $table.autoArchive,
+    builder: (column) => column,
+  );
 }
 
 class $$AutomationRulesTableTableManager
@@ -40628,6 +40801,7 @@ class $$AutomationRulesTableTableManager
                 Value<DateTime?> dateTo = const Value.absent(),
                 Value<String?> targetAlbumId = const Value.absent(),
                 Value<bool> autoFavorite = const Value.absent(),
+                Value<bool?> autoArchive = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => AutomationRulesCompanion(
                 id: id,
@@ -40641,6 +40815,7 @@ class $$AutomationRulesTableTableManager
                 dateTo: dateTo,
                 targetAlbumId: targetAlbumId,
                 autoFavorite: autoFavorite,
+                autoArchive: autoArchive,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -40656,6 +40831,7 @@ class $$AutomationRulesTableTableManager
                 Value<DateTime?> dateTo = const Value.absent(),
                 Value<String?> targetAlbumId = const Value.absent(),
                 Value<bool> autoFavorite = const Value.absent(),
+                Value<bool?> autoArchive = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => AutomationRulesCompanion.insert(
                 id: id,
@@ -40669,6 +40845,7 @@ class $$AutomationRulesTableTableManager
                 dateTo: dateTo,
                 targetAlbumId: targetAlbumId,
                 autoFavorite: autoFavorite,
+                autoArchive: autoArchive,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
