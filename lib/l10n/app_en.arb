@@ -696,6 +696,20 @@
   "werkzErstelleAlle": "Rebuilding all previews …",
   "werkzRendereNeu": "Re-rendering developed photos …",
   "werkzKeineEntwickelten": "No developed photos found.",
+  "werkzRendernBilanz": "{getan} of {gesamt} re-rendered – {uebersprungen, plural, =1{one photo was left as it was} other{{uebersprungen} photos were left as they were}}: their colour table is missing on this computer, or rendering failed.",
+  "@werkzRendernBilanz": {
+    "placeholders": {
+      "getan": {
+        "type": "int"
+      },
+      "gesamt": {
+        "type": "int"
+      },
+      "uebersprungen": {
+        "type": "int"
+      }
+    }
+  },
   "werkzPruefeLivePhotos": "Looking for Live Photo pairs …",
   "werkzKeineUnverknuepften": "No unlinked photos found.",
   "werkzBerechneEmbeddings": "Computing CLIP embeddings …",
@@ -924,7 +938,7 @@
   "auswUebertragenText": "Everything that applies to the whole image is carried over: exposure, white balance, contrast, highlights, shadows, clarity, sharpness, noise reduction, vignette, lens correction, colour table, tone curve and colour mixer. Each photo is re-rendered.\n\nMasks are not carried over. Each photo's previous state stays in its history.",
   "auswUebertragen": "Paste",
   "auswUebertrageLaeuft": "Pasting develop settings …",
-  "auswUebertragenGescheitert": "{anzahl, plural, =1{Could not paste onto one photo} other{Could not paste onto {anzahl} photos}} – the original is missing or could not be rendered: {namen}",
+  "auswUebertragenGescheitert": "{anzahl, plural, =1{Could not paste onto one photo} other{Could not paste onto {anzahl} photos}} – the original or the colour table is missing on this computer, or rendering failed: {namen}",
   "auswKeineGeeigneten": "No suitable photos – locked photos and videos are left out.",
   "auswZielordner": "Choose a destination folder for {anzahl} photo(s)",
   "auswExportiereLaeuft": "Exporting … ({erledigt} / {gesamt})",

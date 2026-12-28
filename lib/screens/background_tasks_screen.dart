@@ -1445,6 +1445,11 @@ List<Aufgabe> _aufgaben(
         laufTitel: t.werkzRendereNeu,
         emptyMessage: t.werkzKeineEntwickelten,
         stream: () => library.redevelopAll(),
+        // Fotos ohne ihre Farbtabelle bleiben, wie sie sind (#739); wie
+        // viele, steht am Ende da.
+        bilanztext: (getan, gesamt) => getan < gesamt
+            ? t.werkzRendernBilanz(getan, gesamt, gesamt - getan)
+            : t.aufgFertigMit(gesamt),
       ),
     ],
   ),

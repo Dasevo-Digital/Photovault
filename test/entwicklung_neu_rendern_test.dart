@@ -112,8 +112,10 @@ void main() {
         ..writeAsBytesSync(img.encodeJpg(img.Image(width: 8, height: 6)));
       final id = (await ImportService(db, paths).importFile(f.path)).assetId!;
 
-      // Eine Farbtabelle, die nur Rot durchreicht.
-      const lutPfad = 'luts/nur_rot.cube';
+      // Eine Farbtabelle, die nur Rot durchreicht – mit einem Namen, wie er
+      // seit 3.90 entsteht. Eine von vorher bekäme beim Ablegen ihren
+      // eindeutigen Namen (#739, siehe farbtabelle_stapel_739_test).
+      const lutPfad = 'luts/nur_rot-0123456789abcdef.cube';
       final zeilen = <String>['LUT_3D_SIZE 2'];
       for (var b = 0; b < 2; b++) {
         for (var g = 0; g < 2; g++) {

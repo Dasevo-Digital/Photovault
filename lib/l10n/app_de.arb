@@ -1171,6 +1171,20 @@
   "werkzErstelleAlle": "Erstelle alle Vorschaubilder neu …",
   "werkzRendereNeu": "Rendere entwickelte Fotos neu …",
   "werkzKeineEntwickelten": "Keine entwickelten Fotos gefunden.",
+  "werkzRendernBilanz": "{getan} von {gesamt} neu gerendert – {uebersprungen, plural, =1{ein Foto blieb, wie es war} other{{uebersprungen} Fotos blieben, wie sie waren}}: Ihre Farbtabelle fehlt auf diesem Rechner, oder das Rendern scheiterte.",
+  "@werkzRendernBilanz": {
+    "placeholders": {
+      "getan": {
+        "type": "int"
+      },
+      "gesamt": {
+        "type": "int"
+      },
+      "uebersprungen": {
+        "type": "int"
+      }
+    }
+  },
   "werkzPruefeLivePhotos": "Prüfe auf Live-Photo-Paare …",
   "werkzKeineUnverknuepften": "Keine unverknüpften Fotos gefunden.",
   "werkzBerechneEmbeddings": "Berechne CLIP-Embeddings …",
@@ -1533,7 +1547,7 @@
   "auswUebertragenText": "Übernommen wird alles, was für das ganze Bild gilt: Belichtung, Weissabgleich, Kontrast, Lichter, Schatten, Klarheit, Schärfe, Rauschunterdrückung, Vignettierung, Objektivkorrektur, Farbtabelle, Tonwertkurve und Farbmischer. Jedes Foto wird dabei neu gerendert.\n\nMasken werden nicht übertragen. Der bisherige Stand jedes Fotos bleibt in dessen Verlauf erhalten.",
   "auswUebertragen": "Übertragen",
   "auswUebertrageLaeuft": "Übertrage Entwicklung …",
-  "auswUebertragenGescheitert": "{anzahl, plural, =1{Ein Foto wurde nicht übertragen} other{{anzahl} Fotos wurden nicht übertragen}} – das Original fehlt oder ließ sich nicht rendern: {namen}",
+  "auswUebertragenGescheitert": "{anzahl, plural, =1{Ein Foto wurde nicht übertragen} other{{anzahl} Fotos wurden nicht übertragen}} – das Original oder die Farbtabelle fehlt auf diesem Rechner, oder das Rendern scheiterte: {namen}",
   "@auswUebertragenGescheitert": {
     "placeholders": {
       "anzahl": {

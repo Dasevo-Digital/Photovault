@@ -140,3 +140,15 @@ class FarbtabelleNichtAbgelegt implements Exception {
   @override
   String toString() => 'pv_farbtabelle_nicht_abgelegt: $ursache';
 }
+
+/// Die Farbtabelle eines Fotos fehlt auf diesem Gerät (#739). Wer daraus
+/// ein Bild für alle Geräte rechnet, lässt das Foto dann aus: Ohne sie
+/// gerechnet, wiche das Bild von seinen Einstellungen ab.
+class FarbtabelleFehlt implements Exception {
+  const FarbtabelleFehlt(this.pfad);
+
+  final String pfad;
+
+  @override
+  String toString() => 'pv_farbtabelle_fehlt: $pfad';
+}

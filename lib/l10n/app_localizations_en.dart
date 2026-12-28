@@ -2016,6 +2016,17 @@ class AppTexteEn extends AppTexte {
   String get werkzKeineEntwickelten => 'No developed photos found.';
 
   @override
+  String werkzRendernBilanz(int getan, int gesamt, int uebersprungen) {
+    String _temp0 = intl.Intl.pluralLogic(
+      uebersprungen,
+      locale: localeName,
+      other: '$uebersprungen photos were left as they were',
+      one: 'one photo was left as it was',
+    );
+    return '$getan of $gesamt re-rendered – $_temp0: their colour table is missing on this computer, or rendering failed.';
+  }
+
+  @override
   String get werkzPruefeLivePhotos => 'Looking for Live Photo pairs …';
 
   @override
@@ -2647,7 +2658,7 @@ class AppTexteEn extends AppTexte {
       other: 'Could not paste onto $anzahl photos',
       one: 'Could not paste onto one photo',
     );
-    return '$_temp0 – the original is missing or could not be rendered: $namen';
+    return '$_temp0 – the original or the colour table is missing on this computer, or rendering failed: $namen';
   }
 
   @override

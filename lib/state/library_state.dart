@@ -41,6 +41,7 @@ import 'package:kern/services/translation_service.dart';
 import 'package:kern/services/embedding_codec.dart';
 import 'package:kern/services/eye_state_service.dart';
 import 'package:kern/services/face_engine_service.dart';
+import 'package:kern/services/cube_lut.dart';
 import 'package:kern/services/farbtabellen.dart';
 import '../services/geo_data_download_service.dart';
 import 'package:kern/services/import_service.dart';
@@ -2904,22 +2905,49 @@ class LibraryState extends ChangeNotifier {
   /// Rendert alle bereits entwickelten Fotos (siehe DevelopScreen) mit
   /// ihren gespeicherten Einstellungen neu – z.B. sinnvoll nach einer
   /// Änderung an der nativen Render-Logik selbst. Die Einstellungen bleiben
-  /// dabei unverändert, nur das gerenderte Bild wird neu erzeugt.
+  /// dabei unverändert, nur das gerenderte Bild wird neu erzeugt (bis auf
+  /// den Namen einer alten Farbtabelle, siehe unten).
   ///
   /// Auch verbunden (#109): Original und Masken holt [StoragePaths.bereit],
   /// das Ergebnis legt [legeEntwicklungAb] zum Server.
+  ///
+  /// **Ohne Farbtabelle kein neues Bild** (#739). Fehlt die Tabelle eines
+  /// Fotos hier, bleibt es, wie es ist: Bis 3.89 rechnete es ohne sie,
+  /// behielt aber ihren Pfad, und das JPEG für alle Geräte wich von den
+  /// Einstellungen ab. Wie viele so liegen blieben, sagt die Schlussbilanz
+  /// ([ImportProgress.getan] zählt nur die neu gerenderten). Eine Tabelle,
+  /// die hier liegt, geht vorher zum Server, eine von vor 3.90 unter
+  /// ihrem eindeutigen Namen ([farbtabelleAblegen]) – nur ihr Pfad in den
+  /// Einstellungen ändert sich dabei.
   Stream<ImportProgress> redevelopAll() async* {
     final entries = await db.assetsWithDevelopSettings();
     var done = 0;
+    var gerendert = 0;
+    // Je Tabelle einmal gelesen und abgelegt; `null`, wenn sie fehlt oder
+    // der Server sie nicht nahm.
+    final tabellen = <String, Future<({String pfad, CubeLut lut})?>>{};
+    Future<({String pfad, CubeLut lut})?> tabelle(String pfad) async {
+      final lut = await ladeFarbtabelle(paths, pfad);
+      if (lut == null) return null;
+      try {
+        return (pfad: await farbtabelleAblegen(paths, pfad), lut: lut);
+      } catch (e) {
+        debugPrint('Farbtabelle $pfad nicht abgelegt: $e');
+        return null;
+      }
+    }
+
     yield ImportProgress(0, entries.length);
     for (final (asset, settings) in entries) {
       try {
+        final lutPfad = farbtabellenpfad(settings.lutPath);
+        final farbe = lutPfad == null
+            ? null
+            : await (tabellen[lutPfad] ??= tabelle(lutPfad));
+        if (lutPfad != null && farbe == null) throw FarbtabelleFehlt(lutPfad);
         // Alle Regler, auch Kurve, Mischer und Farbtabelle – bis 3.51 nur
         // die acht Grundregler, und jedes Foto kam ohne sie zurück (#283).
-        final adjustments = reglerAusEinstellungen(
-          settings,
-          lut: await ladeFarbtabelle(paths, settings.lutPath),
-        );
+        final adjustments = reglerAusEinstellungen(settings, lut: farbe?.lut);
         final masks = await db.masksForAsset(asset.id);
         final bytes = await NativeImageConverter.developImage(
           await paths.bereit(asset.relativePath),
@@ -2952,8 +2980,11 @@ class LibraryState extends ChangeNotifier {
             paths: paths,
             assetId: asset.id,
             jpeg: bytes,
-            einstellungen: settings.toCompanion(false),
+            einstellungen: settings
+                .copyWith(lutPath: Value(farbe?.pfad))
+                .toCompanion(false),
           );
+          gerendert++;
         }
       } catch (e) {
         debugPrint(
@@ -2965,6 +2996,7 @@ class LibraryState extends ChangeNotifier {
         done,
         entries.length,
         currentFile: asset.originalFileName,
+        getan: done == entries.length ? gerendert : null,
       );
     }
   }
@@ -3978,6 +4010,25 @@ class LibraryState extends ChangeNotifier {
 
     final werte = quelle.regler;
 
+    // Die Farbtabelle gehört zum Look (#739). Fehlt sie hier, rechnete
+    // jedes Ziel ohne sie, bekäme aber ihren Pfad – und das JPEG für alle
+    // Geräte wiche von den Einstellungen ab. Dann geht keines und wird als
+    // nicht übertragen gemeldet. Liegt sie hier, geht sie vorher zum
+    // Server, eine von vor 3.90 unter ihrem eindeutigen Namen.
+    var lutPfad = quelle.lutPath;
+    Object? ohneTabelle;
+    if (lutPfad != null) {
+      if (werte.lut == null) {
+        ohneTabelle = FarbtabelleFehlt(lutPfad);
+      } else {
+        try {
+          lutPfad = await farbtabelleAblegen(paths, lutPfad);
+        } catch (e) {
+          ohneTabelle = e;
+        }
+      }
+    }
+
     var done = 0;
     var getan = 0;
     yield ImportProgress(0, ziele.length);
@@ -3985,6 +4036,7 @@ class LibraryState extends ChangeNotifier {
       Object? grund;
       var funde = const <Automaskenfund>[];
       try {
+        if (ohneTabelle != null) throw ohneTabelle;
         final original = await paths.bereit(asset.relativePath);
         funde = await _findeAutomasken(asset, quelle.automasken);
         final bytes = await NativeImageConverter.developImage(
@@ -4017,7 +4069,7 @@ class LibraryState extends ChangeNotifier {
             lensCorrectionEnabled: Value(werte.lensCorrectionEnabled),
             clarity: Value(werte.clarity),
             vignette: Value(werte.vignette),
-            lutPath: Value(quelle.lutPath),
+            lutPath: Value(lutPfad),
             lutStrength: Value(werte.lutStrength),
             toneCurveJson: Value(quelle.toneCurveJson),
             colorMixerJson: Value(quelle.colorMixerJson),

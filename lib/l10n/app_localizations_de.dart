@@ -2032,6 +2032,17 @@ class AppTexteDe extends AppTexte {
   String get werkzKeineEntwickelten => 'Keine entwickelten Fotos gefunden.';
 
   @override
+  String werkzRendernBilanz(int getan, int gesamt, int uebersprungen) {
+    String _temp0 = intl.Intl.pluralLogic(
+      uebersprungen,
+      locale: localeName,
+      other: '$uebersprungen Fotos blieben, wie sie waren',
+      one: 'ein Foto blieb, wie es war',
+    );
+    return '$getan von $gesamt neu gerendert – $_temp0: Ihre Farbtabelle fehlt auf diesem Rechner, oder das Rendern scheiterte.';
+  }
+
+  @override
   String get werkzPruefeLivePhotos => 'Prüfe auf Live-Photo-Paare …';
 
   @override
@@ -2664,7 +2675,7 @@ class AppTexteDe extends AppTexte {
       other: '$anzahl Fotos wurden nicht übertragen',
       one: 'Ein Foto wurde nicht übertragen',
     );
-    return '$_temp0 – das Original fehlt oder ließ sich nicht rendern: $namen';
+    return '$_temp0 – das Original oder die Farbtabelle fehlt auf diesem Rechner, oder das Rendern scheiterte: $namen';
   }
 
   @override

@@ -3323,6 +3323,12 @@ abstract class AppTexte {
   /// **'Keine entwickelten Fotos gefunden.'**
   String get werkzKeineEntwickelten;
 
+  /// No description provided for @werkzRendernBilanz.
+  ///
+  /// In de, this message translates to:
+  /// **'{getan} von {gesamt} neu gerendert – {uebersprungen, plural, =1{ein Foto blieb, wie es war} other{{uebersprungen} Fotos blieben, wie sie waren}}: Ihre Farbtabelle fehlt auf diesem Rechner, oder das Rendern scheiterte.'**
+  String werkzRendernBilanz(int getan, int gesamt, int uebersprungen);
+
   /// No description provided for @werkzPruefeLivePhotos.
   ///
   /// In de, this message translates to:
@@ -4358,7 +4364,7 @@ abstract class AppTexte {
   /// No description provided for @auswUebertragenGescheitert.
   ///
   /// In de, this message translates to:
-  /// **'{anzahl, plural, =1{Ein Foto wurde nicht übertragen} other{{anzahl} Fotos wurden nicht übertragen}} – das Original fehlt oder ließ sich nicht rendern: {namen}'**
+  /// **'{anzahl, plural, =1{Ein Foto wurde nicht übertragen} other{{anzahl} Fotos wurden nicht übertragen}} – das Original oder die Farbtabelle fehlt auf diesem Rechner, oder das Rendern scheiterte: {namen}'**
   String auswUebertragenGescheitert(int anzahl, String namen);
 
   /// No description provided for @auswKeineGeeigneten.
