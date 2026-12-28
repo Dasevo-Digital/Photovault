@@ -1174,7 +1174,7 @@ class Sitzung extends ChangeNotifier {
     await Gemeinsam.loesche();
     _teileSprache(null);
     // Die Erinnerungen der Rituale gehören zum alten Konto (#725).
-    await Ritualkanal.plane(const []);
+    await Ritualkanal.plane(const []).catchError((Object _) {});
     // Kopien zum Teilen und aus der Fotomediathek gehören zum alten Konto
     // (#437), die erstellten Videos mit seinen Fotos und Routen auch
     // (#640).

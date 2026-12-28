@@ -66,6 +66,10 @@ final class Rituale: NSObject, UNUserNotificationCenterDelegate {
     kanal = k
   }
 
+  /// Ohne Erlaubnis für Mitteilungen – auch solange die Frage danach noch
+  /// offen ist – lehnt iOS jede Mitteilung ab. Das geht als Fehler an Dart:
+  /// Der Planer merkt sich den Plan dann nicht und plant beim nächsten
+  /// Anlass neu (lib/rituale/ritualplan.dart).
   private static func plane(
     _ erinnerungen: [[String: Any]], zurueck: [[String: Any]], fertig: @escaping FlutterResult
   ) {
@@ -76,6 +80,8 @@ final class Rituale: NSObject, UNUserNotificationCenterDelegate {
       // nur, was nicht mehr geplant ist.
       let weg = anstehend.map(\.identifier).filter { $0.hasPrefix(praefix) && !neu.contains($0) }
       mitte.removePendingNotificationRequests(withIdentifiers: weg)
+      let gruppe = DispatchGroup()
+      let fehler = Ersterfehler()
       for e in erinnerungen {
         guard let kennung = e["kennung"] as? String, kennung.hasPrefix(praefix),
           let ms = (e["zeit"] as? NSNumber)?.doubleValue, let album = e["album"] as? String
@@ -91,14 +97,44 @@ final class Rituale: NSObject, UNUserNotificationCenterDelegate {
           [.year, .month, .day, .hour, .minute],
           from: Date(timeIntervalSince1970: ms / 1000))
         let ausloeser = UNCalendarNotificationTrigger(dateMatching: teile, repeats: false)
-        mitte.add(UNNotificationRequest(identifier: kennung, content: inhalt, trigger: ausloeser))
+        gruppe.enter()
+        mitte.add(UNNotificationRequest(identifier: kennung, content: inhalt, trigger: ausloeser)) {
+          f in
+          if let f { fehler.merke(f) }
+          gruppe.leave()
+        }
       }
       // Vom Tag ist schon ein Foto da: Die gezeigte Mitteilung verschwindet.
       let erledigt = zurueck.compactMap { $0["kennung"] as? String }.filter {
         $0.hasPrefix(praefix)
       }
       if !erledigt.isEmpty { mitte.removeDeliveredNotifications(withIdentifiers: erledigt) }
-      DispatchQueue.main.async { fertig(nil) }
+      gruppe.notify(queue: .main) {
+        if let f = fehler.wert {
+          fertig(FlutterError(code: "abgelehnt", message: f.localizedDescription, details: nil))
+        } else {
+          fertig(nil)
+        }
+      }
+    }
+  }
+
+  /// Der erste Fehler von `add`; die Antworten kommen auf beliebigen
+  /// Threads.
+  private final class Ersterfehler: @unchecked Sendable {
+    private let schloss = NSLock()
+    private var erster: Error?
+
+    func merke(_ f: Error) {
+      schloss.lock()
+      if erster == nil { erster = f }
+      schloss.unlock()
+    }
+
+    var wert: Error? {
+      schloss.lock()
+      defer { schloss.unlock() }
+      return erster
     }
   }
 

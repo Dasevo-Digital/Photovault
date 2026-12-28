@@ -3,12 +3,15 @@
 // zum Anlegen, Ändern und Beenden.
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kern/db/database.dart';
 import 'package:kern/services/fotoritual.dart';
 import 'package:kern/services/storage_paths.dart';
 import 'package:photo_vault_mobil/l10n/app_localizations.dart';
+import 'package:photo_vault_mobil/rituale/ritualkanal.dart';
 import 'package:photo_vault_mobil/rituale/ritualplan.dart';
 import 'package:photo_vault_mobil/seiten/rituale.dart';
 import 'package:photo_vault_mobil/sicherung/stand.dart';
@@ -224,6 +227,75 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 80));
       await planer.jetzt();
       expect(geplant.last, isEmpty);
+    });
+
+    test(
+      'lehnt das System ab (iOS ohne Erlaubnis), plant der nächste '
+      'Anlass neu; eine neue Erlaubnis plant auch gleiche Termine neu',
+      () async {
+        final geplant = <List<Ritualerinnerung>>[];
+        var ablehnen = true;
+        bool? erlaubt = false;
+        final planer = Ritualplaner(
+          db: () => db,
+          text: 'Zeit',
+          uhr: () => DateTime(2026, 12, 6, 8),
+          // Keine Durchgänge von selbst.
+          ruhe: const Duration(hours: 1),
+          erlaubt: () async => erlaubt,
+          plane: (e, z) async {
+            geplant.add(e);
+            if (ablehnen) throw PlatformException(code: 'abgelehnt');
+          },
+        )..starte();
+        addTearDown(planer.beende);
+        await planer.jetzt();
+        // Die Frage nach Mitteilungen ist noch offen: abgelehnt, nicht
+        // gemerkt – jeder Anlass fragt wieder.
+        final abgelehnt = geplant.length;
+        expect(abgelehnt, greaterThanOrEqualTo(1));
+        await planer.jetzt();
+        expect(geplant, hasLength(abgelehnt + 1));
+
+        // Erlaubt: Dieselben Termine gehen noch einmal hinaus, dann nicht mehr.
+        ablehnen = false;
+        erlaubt = true;
+        await planer.jetzt();
+        expect(geplant, hasLength(abgelehnt + 2));
+        await planer.jetzt();
+        expect(geplant, hasLength(abgelehnt + 2));
+
+        // In den Einstellungen aus- und wieder eingeschaltet.
+        erlaubt = false;
+        await planer.jetzt();
+        erlaubt = true;
+        await planer.jetzt();
+        expect(geplant, hasLength(abgelehnt + 4));
+        expect(geplant.last, geplant.first);
+        expect(geplant.last.first.tag, 20261206);
+      },
+    );
+
+    test('der Kanal meldet die Ablehnung des Systems weiter', () async {
+      const kanal = MethodChannel('de.dasevo.photovault/rituale');
+      final boten =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      boten.setMockMethodCallHandler(kanal, (c) async {
+        throw PlatformException(code: 'abgelehnt');
+      });
+      addTearDown(() => boten.setMockMethodCallHandler(kanal, null));
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      final e = planeErinnerungen(
+        [_stand('fenster', _sonntags)],
+        DateTime(2026, 12, 5),
+        text: 'Zeit',
+        voraus: const Duration(days: 3),
+      );
+      await expectLater(
+        Ritualkanal.plane(e),
+        throwsA(isA<PlatformException>()),
+      );
     });
   });
 
@@ -456,6 +528,21 @@ void main() {
         'nicht mehr auf', () {
       expect(swift, contains('geschlossen += 1'));
       expect(swift, contains('guard stand == geschlossen else {'));
+    });
+  });
+
+  group('Erinnerungen unter iOS', () {
+    late String swift;
+    setUpAll(() => swift = File('ios/Runner/Rituale.swift').readAsStringSync());
+
+    test('lehnt iOS sie ab, erfährt Dart es', () {
+      final plane = swift.substring(
+        swift.indexOf('private static func plane('),
+        swift.indexOf('private final class Ersterfehler'),
+      );
+      expect(plane, contains('if let f { fehler.merke(f) }'));
+      expect(plane, contains('gruppe.notify(queue: .main)'));
+      expect(plane, contains('FlutterError(code: "abgelehnt"'));
     });
   });
 }

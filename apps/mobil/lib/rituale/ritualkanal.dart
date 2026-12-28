@@ -30,14 +30,25 @@ abstract final class Ritualkanal {
   /// Plant genau [erinnerungen] ein – was vorher geplant war, fällt weg –
   /// und nimmt die schon gezeigten Mitteilungen [zurueck], deren Foto
   /// inzwischen da ist.
+  ///
+  /// Wirft [PlatformException], wenn das System Erinnerungen ablehnt (iOS
+  /// ohne Erlaubnis für Mitteilungen): Der `Ritualplaner` merkt sich den
+  /// Plan dann nicht und versucht es beim nächsten Anlass wieder.
   static Future<void> plane(
     List<Ritualerinnerung> erinnerungen, {
     List<Ritualerinnerung> zurueck = const [],
   }) async {
-    await _rufe<void>('plane', {
-      'erinnerungen': [for (final e in erinnerungen) e.alsKarte()],
-      'zurueck': [for (final e in zurueck) e.alsKarte()],
-    });
+    if (!_telefon) return;
+    try {
+      await _kanal.invokeMethod<void>('plane', {
+        'erinnerungen': [for (final e in erinnerungen) e.alsKarte()],
+        'zurueck': [for (final e in zurueck) e.alsKarte()],
+      });
+    } on MissingPluginException {
+      // In Tests und in der Hintergrund-Engine der Sicherung.
+    } on FlutterError {
+      // Ohne Binding.
+    }
   }
 
   /// Ruft [methode]; ohne Gegenstück `null`.

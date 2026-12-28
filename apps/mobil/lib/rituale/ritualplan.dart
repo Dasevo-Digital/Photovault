@@ -191,6 +191,13 @@ Future<List<Ritualstand>> ladeRituale(
 /// Ritualfotos legt er bei jeder Änderung der Bibliothek in ihr Album
 /// ([uebernimm]): Das gesicherte Foto kommt meist erst nach dem Lauf mit
 /// dem Abgleich in die Kopie.
+///
+/// **Ohne Erlaubnis für Mitteilungen** nimmt iOS keine Erinnerung an –
+/// auch nicht, solange die Frage danach noch offen ist, und die kommt erst
+/// beim Speichern des ersten Rituals. Lehnt das System ab, wirft [plane],
+/// und der nächste Anlass plant neu. Ändert sich die Erlaubnis
+/// ([erlaubt]: nach der Frage, in den Einstellungen), plant er neu, auch
+/// wenn die Termine gleich geblieben sind.
 class Ritualplaner {
   Ritualplaner({
     required this.db,
@@ -202,9 +209,11 @@ class Ritualplaner {
       List<Ritualerinnerung> zurueck,
     )?
     plane,
+    Future<bool?> Function()? erlaubt,
     DateTime Function()? uhr,
     this.ruhe = const Duration(seconds: 2),
   }) : _plane = plane ?? _systemPlane,
+       _erlaubt = erlaubt ?? Ritualkanal.erlaubt,
        _uhr = uhr ?? DateTime.now;
 
   /// Der Planer der laufenden Oberfläche (siehe `Start`) – damit die
@@ -229,6 +238,7 @@ class Ritualplaner {
   final Future<void> Function()? uebernimm;
   final Future<void> Function(List<Ritualerinnerung>, List<Ritualerinnerung>)
   _plane;
+  final Future<bool?> Function() _erlaubt;
   final DateTime Function() _uhr;
 
   /// So lange nach der letzten Änderung, ehe neu geplant wird: Der Abgleich
@@ -243,9 +253,10 @@ class Ritualplaner {
   var _nochmal = false;
 
   /// Zuletzt geplant – gleich geblieben, fragt er das System nicht noch
-  /// einmal.
+  /// einmal. Nur gesetzt, wenn das System die Erinnerungen angenommen hat.
   List<Ritualerinnerung>? _zuletzt;
   List<Ritualerinnerung>? _zuletztZurueck;
+  bool? _zuletztErlaubt;
 
   static Future<void> _systemPlane(
     List<Ritualerinnerung> e,
@@ -309,12 +320,19 @@ class Ritualplaner {
     final t = _uhr();
     final neu = planeErinnerungen(rituale, t, text: text, titel: titel);
     final zurueck = erledigteVonHeute(rituale, t);
-    if (listEquals(neu, _zuletzt) && listEquals(zurueck, _zuletztZurueck)) {
+    final erlaubt = await _erlaubt();
+    if (!_laeuft) return;
+    if (listEquals(neu, _zuletzt) &&
+        listEquals(zurueck, _zuletztZurueck) &&
+        erlaubt == _zuletztErlaubt) {
       return;
     }
+    // Wirft, wenn das System ablehnt: Dann bleibt der alte Stand, und der
+    // nächste Durchgang versucht es wieder.
     await _plane(neu, zurueck);
     _zuletzt = neu;
     _zuletztZurueck = zurueck;
+    _zuletztErlaubt = erlaubt;
   }
 
   Future<void> beende() async {
