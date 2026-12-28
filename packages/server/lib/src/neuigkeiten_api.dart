@@ -111,9 +111,20 @@ class Neuigkeitenapi {
 
   int _ms(DateTime t) => t.millisecondsSinceEpoch;
 
-  /// Der Tag von [ms] in der Ortszeit des Servers, `JJJJ-MM-TT`.
-  static String _tag(int ms) {
-    final t = DateTime.fromMillisecondsSinceEpoch(ms);
+  /// So weit liegt eine Ortszeit höchstens von UTC (UTC−12 bis UTC+14), in
+  /// Minuten.
+  static const hoechstensVersatz = 14 * 60;
+
+  /// Der Tag von [ms], `JJJJ-MM-TT` – in der Ortszeit der App, die
+  /// [versatz] Minuten vor UTC liegt, ohne ihn (eine App von vorher) in der
+  /// des Servers.
+  static String _tag(int ms, int? versatz) {
+    final t = versatz == null
+        ? DateTime.fromMillisecondsSinceEpoch(ms)
+        : DateTime.fromMillisecondsSinceEpoch(
+            ms,
+            isUtc: true,
+          ).add(Duration(minutes: versatz));
     String zwei(int n) => n.toString().padLeft(2, '0');
     return '${t.year.toString().padLeft(4, '0')}-${zwei(t.month)}-'
         '${zwei(t.day)}';
@@ -549,7 +560,9 @@ class Neuigkeitenapi {
   }
 
   /// `{karten: [...], orte: {Ort: neue Fotos}, stand: …}` – je Ort und Tag
-  /// eine Karte, die jüngste zuerst.
+  /// eine Karte, die jüngste zuerst. Der Tag ist der in der Ortszeit der
+  /// App: `?versatz=` sagt, wie viele Minuten sie vor UTC liegt (Berlin im
+  /// Winter: 60). Ohne ihn gilt die des Servers.
   ///
   /// `stand` schickt die App zurück, wenn sie Orte als gesehen markiert
   /// ([gesehen]): Alles, was diese Abfrage zeigt, liegt davor, und alles,
@@ -562,6 +575,11 @@ class Neuigkeitenapi {
   /// gerade fest, antwortet sie trotzdem.
   Future<Response> liste(Request r) async {
     final ich = kontoVon(r).id;
+    final roh = r.url.queryParameters['versatz'];
+    final versatz = roh == null ? null : int.tryParse(roh);
+    if (roh != null && (versatz == null || versatz.abs() > hoechstensVersatz)) {
+      return _json({'fehler': 'versatz ungültig'}, status: 400);
+    }
     final jetzt = DateTime.now();
     final abruf = _Abruf(_ms(jetzt));
     // Stände zu Teilungen und Freigaben, die es nicht mehr gibt, gehen.
@@ -589,7 +607,7 @@ class Neuigkeitenapi {
     for (final q in quellen) {
       final jeTag = <String, List<_Ereignis>>{};
       for (final e in q.ereignisse) {
-        (jeTag[_tag(e.zeit)] ??= []).add(e);
+        (jeTag[_tag(e.zeit, versatz)] ??= []).add(e);
       }
       for (final MapEntry(key: tag, value: liste) in jeTag.entries) {
         liste.sort((a, b) => b.zeit.compareTo(a.zeit));

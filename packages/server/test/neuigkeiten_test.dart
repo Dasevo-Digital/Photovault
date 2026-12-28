@@ -746,6 +746,67 @@ void main() {
     expect(k.single['ort'], 'geteilt:$id');
     expect(bilderIn(k), [alt]);
   });
+
+  test('die Karten je Tag in der Ortszeit der App', () async {
+    final id = await urlaubMitMax();
+    await gesehen(maxToken, ['geteilt:$id']);
+    // Zwei Kommentare übermorgen um 22:30 und 23:30 UTC – in jeder
+    // Ortszeit des Prüfrechners dieselben Zeitpunkte.
+    final t = DateTime.now().toUtc().add(const Duration(days: 2));
+    final tag = DateTime.utc(t.year, t.month, t.day);
+    for (final (text, stunde) in [('Spät', 22), ('Später', 23)]) {
+      await json(
+        'POST',
+        '/api/v1/alben/urlaub/kommentare',
+        token: erikaToken,
+        daten: {'text': text},
+      );
+      sdb.db.execute('UPDATE albumkommentare SET angelegt = ? WHERE text = ?', [
+        tag.add(Duration(hours: stunde, minutes: 30)).millisecondsSinceEpoch,
+        text,
+      ]);
+    }
+    String datum(DateTime d) => d.toIso8601String().substring(0, 10);
+    Future<List<Object?>> tage(String versatz) async {
+      final r = await frag(
+        'GET',
+        '/api/v1/neuigkeiten?versatz=$versatz',
+        token: maxToken,
+      );
+      expect(r.statusCode, 200);
+      return [
+        for (final k in (await jsonAus(r))['karten']! as List)
+          (k as Map)['tag'],
+      ];
+    }
+
+    expect(await tage('0'), [datum(tag)]);
+    // Berlin im Winter: 23:30 UTC ist schon der nächste Tag.
+    expect(await tage('60'), [
+      datum(tag.add(const Duration(days: 1))),
+      datum(tag),
+    ]);
+    // New York: beide noch am selben Tag.
+    expect(await tage('-300'), [datum(tag)]);
+    for (final falsch in ['x', '841', '-900', '1.5']) {
+      expect(
+        (await frag(
+          'GET',
+          '/api/v1/neuigkeiten?versatz=$falsch',
+          token: maxToken,
+        )).statusCode,
+        400,
+        reason: falsch,
+      );
+    }
+    final app = File('web/app.js').readAsStringSync();
+    expect(
+      app,
+      contains(
+        r'/api/v1/neuigkeiten?versatz=${-new Date().getTimezoneOffset()}',
+      ),
+    );
+  });
 }
 
 int _jetzt() => DateTime.now().millisecondsSinceEpoch;

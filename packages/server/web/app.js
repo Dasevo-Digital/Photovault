@@ -1513,8 +1513,9 @@ async function zeigeAlben() {
     api('/api/v1/geteilt').catch(() => ({ alben: [] })),
     api('/api/v1/partner').catch(() => ({ mitMir: [] })),
     api('/api/v1/intelligente-alben').catch(() => ({ alben: [] })),
-    // Neues von der Familie (#721); ein älterer Server kennt es nicht.
-    api('/api/v1/neuigkeiten').catch(() => ({ karten: [], orte: {} })),
+    // Neues von der Familie (#721); ein älterer Server kennt es nicht. Die
+    // Karten je Tag in der Ortszeit des Browsers (Minuten vor UTC).
+    api(`/api/v1/neuigkeiten?versatz=${-new Date().getTimezoneOffset()}`).catch(() => ({ karten: [], orte: {} })),
   ]);
   // Der Stand ist bei jeder Abfrage ein anderer; er allein ändert nichts
   // an der Seite.

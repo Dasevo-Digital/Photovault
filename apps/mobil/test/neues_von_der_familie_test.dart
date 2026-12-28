@@ -58,6 +58,7 @@ void main() {
     List<String> rufe,
     List<Object?> gesehen,
     List<Object?> staende,
+    List<String?> versaetze,
   })
   server(
     List<Map<String, Object?>>? karten, {
@@ -67,12 +68,14 @@ void main() {
     final rufe = <String>[];
     final gesehen = <Object?>[];
     final staende = <Object?>[];
+    final versaetze = <String?>[];
     var jetzt = karten;
     var jetztOrte = orte;
     final client = MockClient((r) async {
       rufe.add('${r.method} ${r.url.path}');
       switch (r.url.path) {
         case '/api/v1/neuigkeiten':
+          versaetze.add(r.url.queryParameters['versatz']);
           if (jetzt == null) return http.Response('', 404);
           return json({'karten': jetzt, 'orte': jetztOrte, 'stand': ?stand});
         case '/api/v1/neuigkeiten/gesehen':
@@ -139,6 +142,7 @@ void main() {
       rufe: rufe,
       gesehen: gesehen,
       staende: staende,
+      versaetze: versaetze,
     );
   }
 
@@ -192,8 +196,10 @@ void main() {
     expect(find.text('erika: „Schön!“'), findsOneWidget);
     // Einmal an der Karte, einmal an der Kachel unter „Geteilt mit mir“.
     expect(find.text('3 neu'), findsNWidgets(2));
-    // Karten und Marken fragen gemeinsam.
+    // Karten und Marken fragen gemeinsam – mit der Ortszeit des Geräts,
+    // damit die Karten nach seinen Tagen gehen.
     expect(s.rufe.where((r) => r == 'GET /api/v1/neuigkeiten'), hasLength(1));
+    expect(s.versaetze, ['${DateTime.now().timeZoneOffset.inMinutes}']);
 
     await tester.tap(find.text('3 neue Fotos · 1 Kommentar'));
     await ruhe(tester);

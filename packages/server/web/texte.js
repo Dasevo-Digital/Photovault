@@ -1284,6 +1284,7 @@ const EN = {
   '{name}: „{text}“': '{name}: “{text}”',
   'orte fehlt': 'places missing',
   'stand ungültig': 'invalid state',
+  'versatz ungültig': 'invalid time zone offset',
   // Familiengruppen (#724)
   'Familiengruppen': 'Family groups',
   'Fasse Konten zu Gruppen zusammen – etwa „Familie“ oder „Großeltern“ – und teile Alben und deine Bibliothek mit der ganzen Gruppe. Wer dazukommt, sieht gleich alles, was die Gruppe sieht; wer geht, sieht es nicht mehr. Die Gruppen sieht nur, wer sie anlegt.': 'Combine accounts into groups – such as “Family” or “Grandparents” – and share albums and your library with the whole group. Anyone who joins sees everything the group sees right away; anyone who leaves no longer does. Only the account that creates a group can see it.',

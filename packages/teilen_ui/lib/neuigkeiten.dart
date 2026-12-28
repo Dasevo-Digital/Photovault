@@ -117,7 +117,11 @@ Future<Neuigkeiten?> holeNeuigkeiten(Serververbindung v) {
   }
   Future<Neuigkeiten?> frage() async {
     try {
-      final d = await v.hole('api/v1/neuigkeiten');
+      // Die Karten je Tag in der Ortszeit des Geräts (Minuten vor UTC).
+      final d = await v.hole(
+        'api/v1/neuigkeiten',
+        parameter: {'versatz': '${DateTime.now().timeZoneOffset.inMinutes}'},
+      );
       return (
         karten: [
           for (final x in (d['karten'] as List? ?? const []))
