@@ -33,6 +33,7 @@ class DarktableBruecke extends Bearbeitungsbruecke {
   DarktableBruecke(
     super.ablage, {
     Future<bool> Function(String)? starte,
+    super.fruehereAblage,
     super.ruhe,
   }) : super(
          starte: starte ?? starteDarktable,
@@ -117,6 +118,33 @@ String arbeitsordnerBasis({
       if (xdg != null && da(xdg)) return xdg;
       return p.posix.join(heim, 'Pictures');
   }
+}
+
+/// Wo die Ordner der Arbeitskopien bis 3.89 lagen, wenn das nicht mehr
+/// [basis] ist (#741): ausserhalb von macOS fest `Pictures` unter HOME,
+/// ohne HOME unter USERPROFILE – berechnet wie damals. `null` unter macOS
+/// (dort hat sich nichts geändert) und wenn es derselbe Ordner ist.
+///
+/// Dort können noch Arbeitskopien liegen, unverschlüsselt, auch von
+/// Fotos, die später gesperrt werden. Sie werden nicht umgezogen, sondern
+/// am alten Ort weiter gefunden und aufgeräumt (siehe
+/// [Bearbeitungsbruecke.fruehereAblage]): darktable merkt sich den Ort
+/// jeder Kopie in seiner Datenbank, und ein Programm, das eine Kopie
+/// gerade offen hat, speicherte an den alten Ort zurück.
+String? fruehereArbeitsordnerBasis(
+  String basis, {
+  Map<String, String>? umgebung,
+  String? system,
+}) {
+  final env = umgebung ?? Platform.environment;
+  final os = system ?? Platform.operatingSystem;
+  if (os == 'macos') return null;
+  final kontext = os == 'windows' ? p.windows : p.posix;
+  final frueher = kontext.join(
+    env['HOME'] ?? env['USERPROFILE'] ?? Directory.systemTemp.path,
+    'Pictures',
+  );
+  return kontext.equals(frueher, basis) ? null : frueher;
 }
 
 /// `XDG_PICTURES_DIR` unter Linux: aus der Umgebung, sonst aus

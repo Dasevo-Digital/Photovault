@@ -24,20 +24,22 @@ void main() {
   });
   tearDown(() => wurzel.deleteSync(recursive: true));
 
-  Bearbeitungsprogramme neu({String system = 'macos'}) => Bearbeitungsprogramme(
-    basis: Directory(p.join(wurzel.path, 'Bilder')),
-    einstellungen: () async => datei,
-    system: system,
-    erkenne: () async => gefunden,
-    starter: Programmstarter(
-      system: system,
-      umgebung: const {},
-      ausfuehren: (programm, argumente, {required warten}) async {
-        aufrufe.add([programm, ...argumente].join(' | '));
-        return true;
-      },
-    ),
-  );
+  Bearbeitungsprogramme neu({String system = 'macos', Directory? frueher}) =>
+      Bearbeitungsprogramme(
+        basis: Directory(p.join(wurzel.path, 'Bilder')),
+        frueher: frueher,
+        einstellungen: () async => datei,
+        system: system,
+        erkenne: () async => gefunden,
+        starter: Programmstarter(
+          system: system,
+          umgebung: const {},
+          ausfuehren: (programm, argumente, {required warten}) async {
+            aufrufe.add([programm, ...argumente].join(' | '));
+            return true;
+          },
+        ),
+      );
 
   Map<String, bool> schalter(Bearbeitungsprogramme x) => {
     for (final y in x.alle) y.kennung: y.aktiv,
@@ -327,6 +329,130 @@ void main() {
       expect(unbekannt.ordner('a9').existsSync(), isTrue, reason: 'nur a1');
       expect(File(p.join(fremd.path, 'a.jpg')).existsSync(), isTrue);
       expect(sicherung.listSync().map((e) => p.basename(e.path)), ['a.jpg']);
+    });
+  });
+
+  group('Arbeitsordner am Ort von 3.89 (#741)', () {
+    // Bis 3.89 lagen die Arbeitsordner unter ~/Pictures, jetzt im
+    // Bilderordner des Systems (~/Bilder). Was noch am alten Ort liegt,
+    // ist Klartext und muss weiter gefunden und weggeräumt werden.
+    late Directory alt;
+    late File original;
+    late Bearbeitungsprogramme programme;
+    late Fremdprogramm gimp;
+
+    setUp(() async {
+      alt = Directory(p.join(wurzel.path, 'Pictures'));
+      original = File(p.join(wurzel.path, 'a.jpg'))..writeAsStringSync('x');
+      programme = neu(frueher: alt);
+      await programme.laden();
+      gimp = programme.alle.singleWhere((x) => x.art == Bekannt.gimp);
+    });
+
+    /// Ein Arbeitsordner, wie 3.89 ihn angelegt hat.
+    Future<Bearbeitungsbruecke> wie389(String ordner, String id) async {
+      final b = Bearbeitungsbruecke(
+        Directory(p.join(alt.path, ordner)),
+        starte: (_) async => true,
+      );
+      await b.oeffne(id: id, name: 'a.jpg', original: original);
+      return b;
+    }
+
+    test('ein offener Ordner von dort wird gefunden und übernommen', () async {
+      final damals = await wie389('PhotoVault-GIMP', 'a1');
+      final b = programme.bruecke(gimp);
+      expect(b.ordner('a1').path, damals.ordner('a1').path);
+      expect(await b.offen('a1'), isTrue);
+      final ergebnis = File(p.join(damals.ordner('a1').path, 'a.tif'))
+        ..writeAsStringSync('bearbeitet');
+      expect(
+        (await b.suche('a1', 'a.jpg')).datei?.path,
+        ergebnis.path,
+        reason: 'das Ergebnis aus GIMP muss sich übernehmen lassen',
+      );
+      // Ein erneutes Öffnen nimmt die Kopie dort, statt eine zweite
+      // anzulegen.
+      await b.oeffne(id: 'a1', name: 'a.jpg', original: original);
+      expect(
+        Directory(
+          p.join(wurzel.path, 'Bilder', 'PhotoVault-GIMP', 'a1'),
+        ).existsSync(),
+        isFalse,
+      );
+      expect(await b.nachUebernahme('a1', ergebnis, name: 'a.jpg'), isFalse);
+      expect(damals.ordner('a1').existsSync(), isFalse);
+      expect(damals.ablage.existsSync(), isFalse, reason: 'leer, also weg');
+    });
+
+    test('neue Ordner kommen an den neuen Ort', () async {
+      final b = programme.bruecke(gimp);
+      await b.oeffne(id: 'a2', name: 'a.jpg', original: original);
+      expect(
+        b.ordner('a2').path,
+        p.join(wurzel.path, 'Bilder', 'PhotoVault-GIMP', 'a2'),
+      );
+      expect(alt.existsSync(), isFalse);
+    });
+
+    test('beim Sperren gehen die Kopien auch dort', () async {
+      final damals = await wie389('PhotoVault-GIMP', 'a1');
+      // Ein Programm, das keine Einstellung mehr kennt, und eines, das an
+      // beiden Orten einen Ordner für dieselbe Aufnahme hat.
+      final entfernt = await wie389('PhotoVault-Alt', 'a1');
+      final doppelt = await wie389('PhotoVault-darktable', 'a1');
+      // Der neue Ordner von Hand: Die Brücke selbst nähme den alten.
+      await Bearbeitungsbruecke(
+        Directory(p.join(wurzel.path, 'Bilder', 'PhotoVault-darktable')),
+        starte: (_) async => true,
+      ).oeffne(id: 'a1', name: 'a.jpg', original: original);
+      final dt = programme.bruecke(programme.alle.first);
+      expect(dt.ordner('a1').path, isNot(doppelt.ordner('a1').path));
+      // Eine Sicherung, die nur so heisst: ohne Marke unberührt.
+      final sicherung = Directory(p.join(alt.path, 'PhotoVault-Backup', 'a1'))
+        ..createSync(recursive: true);
+      File(p.join(sicherung.path, 'a.jpg')).writeAsStringSync('gesichert');
+      final anderes = await wie389('PhotoVault-GIMP', 'a9');
+
+      expect(await programme.raeumeKlartextWeg(['a1']), isEmpty);
+      for (final o in [damals, entfernt, doppelt]) {
+        expect(o.ordner('a1').existsSync(), isFalse, reason: o.ablage.path);
+      }
+      expect(dt.ordner('a1').existsSync(), isFalse);
+      expect(sicherung.listSync().map((e) => p.basename(e.path)), ['a.jpg']);
+      expect(anderes.ordner('a9').existsSync(), isTrue, reason: 'nur a1');
+    });
+
+    test('was ein Programm dort gespeichert hat, bleibt und wird einmal '
+        'gemeldet', () async {
+      final damals = await wie389('PhotoVault-GIMP', 'a1');
+      File(
+        p.join(damals.ordner('a1').path, 'a.xcf'),
+      ).writeAsStringSync('ebenen');
+      final geblieben = await programme.raeumeKlartextWeg(['a1']);
+      expect(geblieben.map((d) => d.path), [damals.ordner('a1').path]);
+      expect(
+        File(p.join(damals.ordner('a1').path, 'a.jpg')).existsSync(),
+        isFalse,
+      );
+    });
+
+    test('ein Ordnername vom alten Ort wird nicht neu vergeben', () async {
+      Directory(
+        p.join(alt.path, 'PhotoVault-Foto'),
+      ).createSync(recursive: true);
+      final x = await programme.fuegeHinzu('/Applications/Foto.app');
+      expect(x.ordner, 'PhotoVault-Foto 2');
+      expect(await programme.hatArbeitsordner(x), isFalse);
+      await wie389('PhotoVault-Foto 2', 'a1');
+      expect(await programme.hatArbeitsordner(x), isTrue);
+    });
+
+    test('Gegenprobe: derselbe Ort zählt nicht doppelt', () async {
+      final gleich = neu(frueher: Directory(p.join(wurzel.path, 'Bilder')));
+      final g = gleich.alle.singleWhere((x) => x.art == Bekannt.gimp);
+      expect(gleich.bruecke(g).fruehereAblage, isNull);
+      expect(neu().bruecke(g).fruehereAblage, isNull);
     });
   });
 

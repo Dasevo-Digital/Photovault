@@ -44,6 +44,7 @@ import 'platform/reveal_in_file_manager.dart';
 class Bearbeitungsprogramme extends ChangeNotifier {
   Bearbeitungsprogramme({
     required this.basis,
+    this.frueher,
     required this._einstellungen,
     String? system,
     Future<Map<Bekannt, String>> Function()? erkenne,
@@ -61,8 +62,14 @@ class Bearbeitungsprogramme extends ChangeNotifier {
   /// Die eine Liste der App. Einstellungen und Vollbild teilen sie: Was in
   /// den Einstellungen umgeschaltet wird, steht beim nächsten Rechtsklick
   /// im Menü, auch in einem schon offenen Vollbild.
-  static final standard = Bearbeitungsprogramme(
-    basis: Directory(arbeitsordnerBasis()),
+  static final standard = _standard(arbeitsordnerBasis());
+
+  static Bearbeitungsprogramme _standard(String basis) => Bearbeitungsprogramme(
+    basis: Directory(basis),
+    frueher: switch (fruehereArbeitsordnerBasis(basis)) {
+      final f? => Directory(f),
+      null => null,
+    },
     einstellungen: () async => File(
       p.join((await LibraryLocation.datenordner()).path, 'bearbeiten_in.json'),
     ),
@@ -70,6 +77,16 @@ class Bearbeitungsprogramme extends ChangeNotifier {
 
   /// Wo die Ordner der Arbeitskopien liegen (siehe [arbeitsordnerBasis]).
   final Directory basis;
+
+  /// Wo sie bis 3.89 lagen (siehe [fruehereArbeitsordnerBasis]); `null`,
+  /// wenn das [basis] ist. Was dort liegt, wird weiter gefunden und
+  /// aufgeräumt, aber nichts Neues mehr angelegt.
+  final Directory? frueher;
+
+  Directory? get _alteBasis => switch (frueher) {
+    final f? when !_gleich(f.path, basis.path) => f,
+    _ => null,
+  };
 
   /// Wie `Platform.operatingSystem`.
   final String system;
@@ -319,7 +336,7 @@ class Bearbeitungsprogramme extends ChangeNotifier {
     if (programm == null || !programm.eigenes) return geblieben;
     if (kopienWeg) {
       final b = bruecke(programm);
-      for (final id in await _aufnahmenIn(b.ablage)) {
+      for (final id in await _aufnahmenIn(b)) {
         if (await b.raeumeKlartextWeg(id) case final d?) geblieben.add(d);
       }
     }
@@ -337,18 +354,22 @@ class Bearbeitungsprogramme extends ChangeNotifier {
 
   /// Ob im Ordner von [programm] noch Arbeitsordner liegen.
   Future<bool> hatArbeitsordner(Fremdprogramm programm) async =>
-      (await _aufnahmenIn(bruecke(programm).ablage)).isNotEmpty;
+      (await _aufnahmenIn(bruecke(programm))).isNotEmpty;
 
-  /// Die Aufnahmen, für die unter [ablage] ein Ordner liegt.
-  Future<List<String>> _aufnahmenIn(Directory ablage) async {
-    try {
-      return [
-        await for (final e in ablage.list(followLinks: false))
-          if (e is Directory) p.basename(e.path),
-      ];
-    } on FileSystemException {
-      return const [];
+  /// Die Aufnahmen, für die in der Ablage von [b] ein Ordner liegt – auch
+  /// am früheren Ort (#741).
+  Future<Set<String>> _aufnahmenIn(Bearbeitungsbruecke b) async {
+    final ids = <String>{};
+    for (final ablage in [b.ablage, ?b.fruehereAblage]) {
+      try {
+        await for (final e in ablage.list(followLinks: false)) {
+          if (e is Directory) ids.add(p.basename(e.path));
+        }
+      } on FileSystemException {
+        // Keine Ablage, keine Ordner.
+      }
     }
+    return ids;
   }
 
   /// Beim Sperren und beim endgültigen Löschen von [ids] (#499): räumt in
@@ -357,6 +378,12 @@ class Bearbeitungsprogramme extends ChangeNotifier {
   /// entfernter Programme und in Ordnern, die keine Einstellung mehr
   /// kennt. Liefert die Ordner, in denen Dateien eines Programms liegen
   /// blieben.
+  ///
+  /// **Auch am früheren Ort** ([frueher], #741). Dort können noch Kopien
+  /// aus 3.89 liegen. Liegt der Ordner einer Aufnahme nur dort, findet ihn
+  /// die Brücke ihres Programms selbst (siehe
+  /// [Bearbeitungsbruecke.fruehereAblage]); alles andere dort zählt wie
+  /// ein Ordner, den keine Einstellung kennt.
   Future<List<Directory>> raeumeKlartextWeg(Iterable<String> ids) async {
     final kennungen = ids.toSet();
     if (kennungen.isEmpty) return const [];
@@ -367,19 +394,23 @@ class Bearbeitungsprogramme extends ChangeNotifier {
     // anderes so heissen (eine Sicherung „PhotoVault-Backup“); dort wird
     // nur angefasst, was eine Marke als Arbeitsordner ausweist.
     final fremde = <Bearbeitungsbruecke>[];
-    try {
-      await for (final e in basis.list(followLinks: false)) {
-        if (e is! Directory ||
-            !_gueltigerOrdner(p.basename(e.path)) ||
-            bekannt.contains(p.normalize(e.path))) {
-          continue;
+    for (final ort in [basis, ?_alteBasis]) {
+      try {
+        await for (final e in ort.list(followLinks: false)) {
+          if (e is! Directory ||
+              !_gueltigerOrdner(p.basename(e.path)) ||
+              bekannt.contains(p.normalize(e.path))) {
+            continue;
+          }
+          fremde.add(Bearbeitungsbruecke(e, starte: (_) async => false));
         }
-        fremde.add(Bearbeitungsbruecke(e, starte: (_) async => false));
+      } on FileSystemException {
+        // Keine Basis, also auch nichts aufzuräumen.
       }
-    } on FileSystemException {
-      // Keine Basis, also auch nichts aufzuräumen.
     }
-    final geblieben = <Directory>[];
+    // Nach Pfad: Liegt ein Ordner nur am früheren Ort, kommt die Brücke
+    // seines Programms und danach der Blick auf diesen Ort an ihm vorbei.
+    final geblieben = <String, Directory>{};
     for (final id in kennungen) {
       for (final b in [...eigene, ...fremde]) {
         try {
@@ -389,13 +420,15 @@ class Bearbeitungsprogramme extends ChangeNotifier {
               ).exists()) {
             continue;
           }
-          if (await b.raeumeKlartextWeg(id) case final d?) geblieben.add(d);
+          if (await b.raeumeKlartextWeg(id) case final d?) {
+            geblieben[p.normalize(d.path)] = d;
+          }
         } on Object catch (e) {
           debugPrint('Arbeitskopie von $id unter ${b.ablage.path}: $e');
         }
       }
     }
-    return geblieben;
+    return [...geblieben.values];
   }
 
   bool _gleich(String a, String b) => system == 'windows'
@@ -419,10 +452,14 @@ class Bearbeitungsprogramme extends ChangeNotifier {
         .trim();
     final stamm = 'PhotoVault-${sauber.isEmpty ? 'Programm' : sauber}';
     final belegt = _belegt();
+    bool fehlt(Directory? ort, String k) =>
+        ort == null ||
+        FileSystemEntity.typeSync(p.join(ort.path, k), followLinks: false) ==
+            FileSystemEntityType.notFound;
     bool frei(String k) =>
         !belegt.contains(k.toLowerCase()) &&
-        FileSystemEntity.typeSync(p.join(basis.path, k), followLinks: false) ==
-            FileSystemEntityType.notFound;
+        fehlt(basis, k) &&
+        fehlt(_alteBasis, k);
     var kandidat = stamm;
     for (var n = 2; !frei(kandidat); n++) {
       kandidat = '$stamm $n';
@@ -436,12 +473,17 @@ class Bearbeitungsprogramme extends ChangeNotifier {
     for (final e in _frueher) e.ordner.toLowerCase(),
   };
 
-  /// Der Weg zu [programm]: ein Ordner je Programm unter [basis].
+  /// Der Weg zu [programm]: ein Ordner je Programm unter [basis], und
+  /// wo er bis 3.89 lag, wenn das woanders war ([frueher]).
   Bearbeitungsbruecke bruecke(Fremdprogramm programm) {
     final ablage = Directory(p.join(basis.path, programm.ordner));
     if (!p.isWithin(basis.path, ablage.path)) {
       throw StateError('pv_arbeitsordner_ausserhalb: ${programm.ordner}');
     }
+    final alt = switch (_alteBasis) {
+      final f? => Directory(p.join(f.path, programm.ordner)),
+      null => null,
+    };
     // Der Start fragt die Liste beim Klick, nicht beim Anlegen der Brücke:
     // Zwischen beidem kann die Erkennung den Pfad gefunden haben.
     Future<bool> starte(String datei) => _starter.starte(
@@ -452,8 +494,18 @@ class Bearbeitungsprogramme extends ChangeNotifier {
       datei,
     );
     return _bruecken[programm.kennung] ??= programm.art == Bekannt.darktable
-        ? DarktableBruecke(ablage, starte: starte, ruhe: ruhe)
-        : Bearbeitungsbruecke(ablage, starte: starte, ruhe: ruhe);
+        ? DarktableBruecke(
+            ablage,
+            starte: starte,
+            fruehereAblage: alt,
+            ruhe: ruhe,
+          )
+        : Bearbeitungsbruecke(
+            ablage,
+            starte: starte,
+            fruehereAblage: alt,
+            ruhe: ruhe,
+          );
   }
 
   /// Fragt nach einem Programm; `null`, wenn abgebrochen.

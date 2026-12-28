@@ -240,6 +240,41 @@ void main() {
     });
   });
 
+  test('der Ort von 3.89: Pictures unter HOME, wie damals berechnet', () {
+    String? frueher(String basis, String system, Map<String, String> env) =>
+        fruehereArbeitsordnerBasis(basis, umgebung: env, system: system);
+    expect(
+      frueher('/home/nutzer/Bilder', 'linux', const {'HOME': '/home/nutzer'}),
+      '/home/nutzer/Pictures',
+    );
+    // Ein englisches System: Es bleibt derselbe Ordner.
+    expect(
+      frueher('/home/nutzer/Pictures', 'linux', const {
+        'HOME': '/home/nutzer/',
+      }),
+      isNull,
+    );
+    // Unter Windows schlug damals ein HOME von MSYS das USERPROFILE.
+    const profil = {'USERPROFILE': r'D:\Konten\nutzer'};
+    expect(
+      frueher(r'D:\Konten\nutzer\Pictures', 'windows', {
+        ...profil,
+        'HOME': '/c/msys64/home/nutzer',
+      }),
+      r'/c/msys64/home/nutzer\Pictures',
+    );
+    expect(frueher(r'd:\konten\NUTZER\pictures', 'windows', profil), isNull);
+    expect(
+      frueher(r'E:\Fotos', 'windows', profil),
+      r'D:\Konten\nutzer\Pictures',
+    );
+    // Unter macOS hat sich nichts geändert.
+    expect(
+      frueher('/Users/nutzer', 'macos', const {'HOME': '/Users/test'}),
+      isNull,
+    );
+  });
+
   test('macOS: direkt in HOME, in der Sandbox der Container', () {
     expect(
       arbeitsordnerBasis(

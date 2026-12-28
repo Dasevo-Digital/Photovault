@@ -110,6 +110,7 @@ class Bearbeitungsbruecke {
   Bearbeitungsbruecke(
     this.ablage, {
     required this._starte,
+    this.fruehereAblage,
     this.mitBeilage = false,
     this.endungen = ergebnisEndungen,
     this.kopieZaehlt = true,
@@ -119,6 +120,13 @@ class Bearbeitungsbruecke {
 
   /// Der Ordner des Programms; darunter ein Ordner je Aufnahme.
   final Directory ablage;
+
+  /// Wo der Ordner des Programms bis 3.89 lag, wenn das woanders war
+  /// (#741, siehe `fruehereArbeitsordnerBasis`). Ein Ordner einer
+  /// Aufnahme, der nur dort liegt, gilt weiter ([ordner]): Seine Kopie
+  /// wird gefunden, übernommen und beim Sperren weggeräumt. Neue Ordner
+  /// kommen immer unter [ablage].
+  final Directory? fruehereAblage;
   final Future<bool> Function(String datei) _starte;
 
   /// Ob neben der Kopie eine XMP-Beilage liegt (darktable).
@@ -158,7 +166,29 @@ class Bearbeitungsbruecke {
   /// darktable vor #499 und gilt als offen.
   static const marke = '.photovault-kopie.json';
 
-  Directory ordner(String id) => Directory(p.join(ablage.path, id));
+  /// Der Ordner der Aufnahme [id] unter [ablage] – oder unter
+  /// [fruehereAblage], wenn er nur dort liegt.
+  Directory ordner(String id) {
+    final hier = Directory(p.join(ablage.path, id));
+    final alt = fruehereAblage;
+    if (alt == null) return hier;
+    final dort = Directory(p.join(alt.path, id));
+    return FileSystemEntity.typeSync(hier.path, followLinks: false) ==
+                FileSystemEntityType.notFound &&
+            FileSystemEntity.typeSync(dort.path, followLinks: false) ==
+                FileSystemEntityType.directory
+        ? dort
+        : hier;
+  }
+
+  /// Die Ablage, in der [platz] liegt ([ablage] oder [fruehereAblage]);
+  /// `null`, wenn in keiner.
+  Directory? _ablageVon(Directory platz) {
+    for (final a in [ablage, ?fruehereAblage]) {
+      if (p.isWithin(a.path, platz.path)) return a;
+    }
+    return null;
+  }
 
   File _markeIn(String id) => File(p.join(ordner(id).path, marke));
 
@@ -201,12 +231,15 @@ class Bearbeitungsbruecke {
       FileSystemEntityType.directory;
 
   /// Ob in [platz] gelöscht werden darf: ein echter Ordner unterhalb der
-  /// [ablage], und auch die Ablage selbst ist kein Verweis. Ein Verweis
-  /// liesse ein rekursives Löschen an einem ganz anderen Ort ankommen.
-  Future<bool> _sicher(Directory platz) async =>
-      p.isWithin(ablage.path, platz.path) &&
-      await _istOrdner(ablage.path) &&
-      await _istOrdner(platz.path);
+  /// [ablage] (oder der [fruehereAblage]), und auch die Ablage selbst ist
+  /// kein Verweis. Ein Verweis liesse ein rekursives Löschen an einem ganz
+  /// anderen Ort ankommen.
+  Future<bool> _sicher(Directory platz) async {
+    final a = _ablageVon(platz);
+    return a != null &&
+        await _istOrdner(a.path) &&
+        await _istOrdner(platz.path);
+  }
 
   /// Wie es um den Ordner der Aufnahme [id] steht. Liest nur die Marke,
   /// nicht den Ordner – das Vollbild fragt es bei jedem Blättern.
@@ -265,7 +298,7 @@ class Bearbeitungsbruecke {
     String? xmp,
   }) async {
     final platz = ordner(id);
-    if (!p.isWithin(ablage.path, platz.path)) {
+    if (_ablageVon(platz) == null) {
       throw ArgumentError.value(id, 'id');
     }
     await platz.create(recursive: true);
@@ -534,10 +567,11 @@ class Bearbeitungsbruecke {
   /// benutzte Programm ein leerer Ordner unter „Bilder“ liegen.
   Future<void> schliesse(String id) async {
     final platz = ordner(id);
+    final a = _ablageVon(platz) ?? ablage;
     if (await _sicher(platz)) await platz.delete(recursive: true);
     try {
-      if (await _istOrdner(ablage.path) && await ablage.list().isEmpty) {
-        await ablage.delete();
+      if (await _istOrdner(a.path) && await a.list().isEmpty) {
+        await a.delete();
       }
     } on FileSystemException {
       // Nicht leer geworden oder schon weg – beides ist recht.
