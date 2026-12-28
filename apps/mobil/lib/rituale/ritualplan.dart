@@ -107,8 +107,8 @@ class Ritualerinnerung {
 /// keine Erinnerung mehr, bis sie wieder läuft.
 ///
 /// Die Mitteilung trägt den Namen des Albums – mit [titel] stattdessen
-/// diesen (bei eingeschalteter App-Sperre: Auch ein Albumname gehört zur
-/// Bibliothek).
+/// diesen (bei eingeschalteter App-Sperre und in der Gastansicht: Auch ein
+/// Albumname gehört zur Bibliothek).
 List<Ritualerinnerung> planeErinnerungen(
   List<Ritualstand> rituale,
   DateTime jetzt, {
@@ -228,7 +228,8 @@ class Ritualplaner {
   /// plant der nächste Durchgang mit dem neuen.
   String text;
 
-  /// Statt des Albumnamens, solange die App-Sperre an ist.
+  /// Statt des Albumnamens, solange die App-Sperre an oder eine
+  /// Gastansicht offen ist.
   String? titel;
 
   /// Die Ritualfotos, die noch auf die Sicherung warten.

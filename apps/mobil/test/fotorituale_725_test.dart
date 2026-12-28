@@ -14,6 +14,7 @@ import 'package:photo_vault_mobil/l10n/app_localizations.dart';
 import 'package:photo_vault_mobil/rituale/ritualkanal.dart';
 import 'package:photo_vault_mobil/rituale/ritualplan.dart';
 import 'package:photo_vault_mobil/seiten/rituale.dart';
+import 'package:photo_vault_mobil/seiten/start.dart';
 import 'package:photo_vault_mobil/sicherung/stand.dart';
 import 'package:photo_vault_mobil/sicherung/uebernahme.dart';
 import 'package:photo_vault_mobil/sitzung.dart';
@@ -494,6 +495,86 @@ void main() {
       expect(find.text('3 Termine in Folge'), findsOneWidget);
       expect(find.text('Heute erledigt'), findsOneWidget);
       expect(find.text('Jeden Tag um 08:00'), findsOneWidget);
+    });
+  });
+
+  group('auf der Startseite', () {
+    const kanal = MethodChannel('de.dasevo.photovault/rituale');
+    late List<List<String>> titel;
+
+    tearDown(
+      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(kanal, null),
+    );
+
+    testWidgets('in der Gastansicht ohne Namen des Albums', (tester) async {
+      titel = [];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(kanal, (c) async {
+            if (c.method == 'erlaubt') return true;
+            if (c.method != 'plane') return null;
+            final w = c.arguments as Map;
+            titel.add([
+              for (final e in w['erinnerungen'] as List)
+                '${(e as Map)['titel']}',
+            ]);
+            return null;
+          });
+      final ordner = Directory.systemTemp.createTempSync('pv_rituale_start_');
+      addTearDown(() => ordner.deleteSync(recursive: true));
+      final db = testkopie();
+      addTearDown(db.close);
+      final pfade = (await tester.runAsync(
+        () => StoragePaths.forTesting(ordner),
+      ))!;
+      await tester.runAsync(() async {
+        await db.fuehreAus(AlbumAnlegen('bauch', 'Bauch', DateTime(2026)));
+        await db.fuehreAus(
+          AlbumRitualSetzen(
+            'bauch',
+            Fotoritual.woechentlich(
+              [1, 2, 3, 4, 5, 6, 7],
+              stunde: 8,
+              minute: 0,
+            ),
+          ),
+        );
+      });
+      final sitzung = Sitzung()
+        ..db = db
+        ..paths = pfade;
+      Future<void> ruhe() async {
+        for (var i = 0; i < 5; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 30)),
+          );
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+      }
+
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('de'),
+          localizationsDelegates: AppTexte.localizationsDelegates,
+          supportedLocales: AppTexte.supportedLocales,
+          home: Start(sitzung: sitzung),
+        ),
+      );
+      await ruhe();
+      expect(titel.last, isNotEmpty);
+      expect(titel.last.toSet(), {'Bauch'});
+
+      // Ein Gast hat das Telefon: Das Banner über der App nennt kein Album.
+      sitzung.gastansichten.value++;
+      await ruhe();
+      expect(titel.last.toSet(), {'Fotoritual'});
+
+      sitzung.gastansichten.value--;
+      await ruhe();
+      expect(titel.last.toSet(), {'Bauch'});
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(milliseconds: 10));
     });
   });
 

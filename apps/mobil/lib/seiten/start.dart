@@ -82,11 +82,14 @@ class _StartState extends State<Start> {
     _richtePlanerAus();
   }
 
-  /// Text und Titel der Erinnerungen folgen Sprache und App-Sperre.
+  /// Text und Titel der Erinnerungen folgen Sprache, App-Sperre und
+  /// Gastansicht: Auch der Name eines Albums gehört zur Bibliothek, und
+  /// ein Gast sähe ihn sonst im Banner über der offenen App.
   void _richtePlanerAus() {
     final t = AppTexte.of(context);
     final s = widget.sitzung;
-    final titel = (s.appSperre?.an ?? false) ? t.ritualMitteilungTitel : null;
+    final neutral = (s.appSperre?.an ?? false) || s.inGastansicht;
+    final titel = neutral ? t.ritualMitteilungTitel : null;
     final p = _planer;
     if (p == null) {
       Ritualplaner.aktiv = _planer =
@@ -107,8 +110,9 @@ class _StartState extends State<Start> {
   }
 
   /// Was in der Gastansicht aufs Widget getippt wurde, wartet bis danach
-  /// (#696).
+  /// (#696); solange tragen die Erinnerungen keinen Albumnamen (#725).
   void _nachGastansicht() {
+    if (mounted) _richtePlanerAus();
     if (!widget.sitzung.inGastansicht) {
       unawaited(_widgetziel());
       unawaited(_ritualziel());
