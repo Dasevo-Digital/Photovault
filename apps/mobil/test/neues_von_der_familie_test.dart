@@ -51,12 +51,22 @@ void main() {
   };
 
   /// Ein Server mit [karten]; `null` heisst: kennt keine Neuigkeiten.
-  ({Serververbindung v, List<String> rufe, List<Object?> gesehen}) server(
+  /// [stand] schickt er mit den Karten; [staende] hält fest, welchen Stand
+  /// jedes Markieren mitschickte.
+  ({
+    Serververbindung v,
+    List<String> rufe,
+    List<Object?> gesehen,
+    List<Object?> staende,
+  })
+  server(
     List<Map<String, Object?>>? karten, {
     Map<String, int> orte = const {},
+    String? stand,
   }) {
     final rufe = <String>[];
     final gesehen = <Object?>[];
+    final staende = <Object?>[];
     var jetzt = karten;
     var jetztOrte = orte;
     final client = MockClient((r) async {
@@ -64,10 +74,12 @@ void main() {
       switch (r.url.path) {
         case '/api/v1/neuigkeiten':
           if (jetzt == null) return http.Response('', 404);
-          return json({'karten': jetzt, 'orte': jetztOrte});
+          return json({'karten': jetzt, 'orte': jetztOrte, 'stand': ?stand});
         case '/api/v1/neuigkeiten/gesehen':
-          final orte = (jsonDecode(r.body) as Map)['orte'] as List;
+          final inhalt = jsonDecode(r.body) as Map;
+          final orte = inhalt['orte'] as List;
           gesehen.add(orte);
+          staende.add(inhalt['stand']);
           // Gesehen ist gesehen: Die Karten des Ortes gehen.
           jetzt = [
             for (final k in jetzt ?? const <Map<String, Object?>>[])
@@ -126,6 +138,7 @@ void main() {
       ),
       rufe: rufe,
       gesehen: gesehen,
+      staende: staende,
     );
   }
 
@@ -171,7 +184,7 @@ void main() {
 
   testWidgets('die Karte sagt, was neu ist; die Marke am geteilten Album '
       'zeigt die neuen Fotos, und das Öffnen markiert beides', (tester) async {
-    final s = server([karte()], orte: {'geteilt:t1': 3});
+    final s = server([karte()], orte: {'geteilt:t1': 3}, stand: '1000');
     await zeige(tester, s.v);
     expect(find.text('Neues von der Familie'), findsOneWidget);
     expect(find.text('3 neue Fotos · 1 Kommentar'), findsOneWidget);
@@ -185,6 +198,8 @@ void main() {
     await tester.tap(find.text('3 neue Fotos · 1 Kommentar'));
     await ruhe(tester);
     expect(s.gesehen.first, ['geteilt:t1']);
+    // Ein geöffneter Ort ist bis jetzt gesehen, nicht bis zum Stand.
+    expect(s.staende.first, isNull);
     expect(find.byType(GeteiltesAlbumSeite), findsOneWidget);
     tester.state<NavigatorState>(find.byType(Navigator)).pop();
     await ruhe(tester);
@@ -193,11 +208,13 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('„Alles gesehen“ markiert alles', (tester) async {
+  testWidgets('„Alles gesehen“ markiert alles bis zum Stand der Karten', (
+    tester,
+  ) async {
     final s = server([
       karte(),
       karte(ort: 'album:urlaub', art: 'album', ziel: 'urlaub', fotos: 0),
-    ]);
+    ], stand: '1798000000000');
     await zeige(tester, s.v);
     expect(find.text('1 Kommentar'), findsOneWidget);
     await tester.tap(find.text('Alles gesehen'));
@@ -205,7 +222,21 @@ void main() {
     expect(s.gesehen, [
       ['*'],
     ]);
+    expect(s.staende, ['1798000000000']);
     expect(find.text('Neues von der Familie'), findsNothing);
+  });
+
+  testWidgets('„Alles gesehen“ bei einem Server ohne Stand: wie bisher', (
+    tester,
+  ) async {
+    final s = server([karte()]);
+    await zeige(tester, s.v);
+    await tester.tap(find.text('Alles gesehen'));
+    await ruhe(tester);
+    expect(s.gesehen, [
+      ['*'],
+    ]);
+    expect(s.staende, [null]);
   });
 
   testWidgets('ein eigenes Album: das Öffnen markiert auch die Beiträge '

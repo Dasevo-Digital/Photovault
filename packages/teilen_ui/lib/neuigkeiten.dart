@@ -92,8 +92,13 @@ class Neuigkeit {
   final List<(String, String?)> bilder;
 }
 
-/// Was `GET /api/v1/neuigkeiten` sagt.
-typedef Neuigkeiten = ({List<Neuigkeit> karten, Map<String, int> orte});
+/// Was `GET /api/v1/neuigkeiten` sagt. [stand] geht mit „Alles gesehen“
+/// zurück (siehe [neuigkeitenGesehen]); ein älterer Server schickt keinen.
+typedef Neuigkeiten = ({
+  List<Neuigkeit> karten,
+  Map<String, int> orte,
+  String? stand,
+});
 
 final _gemerkt = Expando<(DateTime, Future<Neuigkeiten?>)>();
 
@@ -123,6 +128,7 @@ Future<Neuigkeiten?> holeNeuigkeiten(Serververbindung v) {
               in ((d['orte'] as Map?) ?? const {}).entries)
             if (value is num) '$key': value.toInt(),
         },
+        stand: d['stand'] is String ? d['stand'] as String : null,
       );
     } on Serverfehler catch (f) {
       if (f.status == 404) return null;
@@ -142,14 +148,23 @@ Future<Neuigkeiten?> holeNeuigkeiten(Serververbindung v) {
 
 /// [orte] gelten als gesehen; `*` für alles. Offline bleibt es neu – beim
 /// nächsten Mal.
-Future<void> neuigkeitenGesehen(Serververbindung? v, List<String> orte) async {
+///
+/// [stand] ist der aus der Abfrage, deren Karten „Alles gesehen“ meint
+/// ([Neuigkeiten.stand]): Der Server markiert nur bis dahin, was danach
+/// kam, bleibt neu. Ohne ihn markiert er bis jetzt – richtig für einen
+/// Ort, den die App gerade öffnet und ganz zeigt.
+Future<void> neuigkeitenGesehen(
+  Serververbindung? v,
+  List<String> orte, {
+  String? stand,
+}) async {
   if (v == null || orte.isEmpty) return;
   try {
     await v.anfrage(
       'POST',
       'api/v1/neuigkeiten/gesehen',
       kopf: const {'content-type': 'application/json'},
-      inhalt: utf8.encode(jsonEncode({'orte': orte})),
+      inhalt: utf8.encode(jsonEncode({'orte': orte, 'stand': ?stand})),
     );
   } on KeineVerbindung {
     return;
@@ -183,6 +198,9 @@ class NeuesVonDerFamilie extends StatefulWidget {
 class _NeuesVonDerFamilieState extends State<NeuesVonDerFamilie> {
   List<Neuigkeit> _karten = const [];
 
+  /// Der Stand der Abfrage hinter [_karten].
+  String? _stand;
+
   /// Kennt der Server keine Neuigkeiten, die alte Karte.
   var _alt = false;
   var _alle = false;
@@ -209,6 +227,7 @@ class _NeuesVonDerFamilieState extends State<NeuesVonDerFamilie> {
       setState(() {
         _alt = n == null;
         _karten = n?.karten ?? const [];
+        _stand = n?.stand;
       });
     } on KeineVerbindung {
       // Offline: beim nächsten Öffnen.
@@ -367,7 +386,9 @@ class _NeuesVonDerFamilieState extends State<NeuesVonDerFamilie> {
                       ),
                     ),
                     TextButton(
-                      onPressed: () => neuigkeitenGesehen(z.verbindung, ['*']),
+                      onPressed: () => neuigkeitenGesehen(z.verbindung, [
+                        '*',
+                      ], stand: _stand),
                       child: Text(t.neuesAllesGesehen),
                     ),
                   ],

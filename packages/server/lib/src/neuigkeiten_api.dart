@@ -6,6 +6,7 @@ import 'package:drift/drift.dart'
 import 'package:kern/db/database.dart';
 import 'package:kern/db/rasterzeile.dart';
 import 'package:shelf/shelf.dart';
+import 'package:sqlite3/sqlite3.dart' show SqliteException;
 
 import 'albumregeln.dart' show freigabeBedingung;
 import 'albumsicht.dart';
@@ -118,9 +119,44 @@ class Neuigkeitenapi {
         '${zwei(t.day)}';
   }
 
+  /// Die jüngste Änderung an den Fotos von [album]: die höchste Nummer im
+  /// Protokoll der Bibliothek (`pv_aenderungen`) unter den Zeilen von
+  /// `album_assets` mit diesem Album. Jedes Foto, das kommt oder geht,
+  /// schreibt dort eine neue, höhere hin; der Index auf Tabelle und
+  /// Schlüssel (`["album","aufnahme"]`) hält die Suche kurz.
+  static Future<int> _marke(AppDatabase db, String album) async {
+    // `["album",` – so beginnt der Schlüssel jeder Zeile des Albums; `-`
+    // folgt in der Sortierung auf `,`.
+    const vorn = 'substr(json_array(?1), 1, length(json_array(?1)) - 1)';
+    final z = await db
+        .customSelect(
+          'SELECT coalesce(max(seq), 0) AS m FROM pv_aenderungen '
+          "WHERE tabelle = 'album_assets' "
+          "AND schluessel >= $vorn || ',' AND schluessel < $vorn || '-'",
+          variables: [Variable<String>(album)],
+        )
+        .getSingle();
+    return z.read<int>('m');
+  }
+
   /// Hält fest, was gerade in [album] liegt (siehe [Neuigkeiten.beobachte]),
-  /// und gibt die Zeit dieses Blicks.
-  Future<int> _beobachte(AppDatabase db, String besitzer, String album) async {
+  /// und gibt die Zeit dieses Blicks. Hat sich an seinen Fotos seit dem
+  /// letzten Blick nichts geändert ([_marke]), liest es sie nicht und
+  /// schreibt nichts.
+  ///
+  /// Ohne [schreiben] schreibt es auch sonst nicht und gibt den letzten
+  /// Blick, der gilt (siehe [_blick]).
+  Future<int> _beobachte(
+    AppDatabase db,
+    String besitzer,
+    String album, {
+    bool schreiben = true,
+  }) async {
+    final marke = await _marke(db, album);
+    if (_neu.unveraendert(besitzer, album, marke) case final blick?) {
+      return blick;
+    }
+    if (!schreiben) return _neu.letzterBlick(besitzer, album);
     final zeilen = await db
         .customSelect(
           'SELECT aa.asset_id AS id, a.imported_at AS importiert '
@@ -133,7 +169,50 @@ class Neuigkeitenapi {
     return _neu.beobachte(besitzer, album, {
       for (final z in zeilen)
         z.read<String>('id'): _ms(z.read<DateTime>('importiert')),
-    });
+    }, marke: marke);
+  }
+
+  /// Ob [e] heisst: Ein anderer hält `server.sqlite` gerade zum Schreiben
+  /// fest (`SQLITE_BUSY`, `SQLITE_LOCKED`) – länger, als die Datenbank
+  /// wartet (`busy_timeout`).
+  static bool _gesperrt(Object e) =>
+      e is SqliteException && (e.resultCode == 5 || e.resultCode == 6);
+
+  /// Der Blick von `GET` auf [album]: wie [_beobachte], aber eine Sperre
+  /// macht aus der Abfrage keinen Fehler. Dann gilt der letzte Blick, der
+  /// noch stand – was danach kam, zeigt die nächste Abfrage –, und weitere
+  /// Alben dieser Abfrage warten nicht noch einmal auf die Sperre
+  /// ([abruf]).
+  Future<int> _blick(
+    _Abruf abruf,
+    AppDatabase db,
+    String besitzer,
+    String album,
+  ) async {
+    try {
+      return await _beobachte(db, besitzer, album, schreiben: !abruf.gesperrt);
+    } on Object catch (e) {
+      if (!_gesperrt(e)) rethrow;
+      abruf.gesperrt = true;
+      return _neu.letzterBlick(besitzer, album);
+    }
+  }
+
+  /// Sieht in die geteilten Alben, auf die noch nie jemand sah (siehe
+  /// [Neuigkeiten.ungesehen]) – beim Start des Servers. Ihr erster Blick
+  /// nimmt alles darin als alt; fiele er erst, wenn jemand die Neuigkeiten
+  /// öffnet, gälte auch, was seit dem Start hineinkam, als alt, sobald es
+  /// vorher importiert war. Gibt zurück, wie viele es waren.
+  Future<int> beobachteUngesehene() async {
+    var n = 0;
+    for (final (besitzer, album) in _neu.ungesehen()) {
+      if (konten.konto(besitzer) == null) continue;
+      final db = (await bibliotheken.fuer(besitzer)).bibliothek.db;
+      if (await db.albumMitKennung(album) == null) continue;
+      await _beobachte(db, besitzer, album);
+      n++;
+    }
+    return n;
   }
 
   /// Die neuesten sichtbaren Aufnahmen in [album], höchstens [n].
@@ -172,7 +251,12 @@ class Neuigkeitenapi {
       };
       final album = vonBesitzer[t.album];
       if (album == null) {
-        _teilungen.entferneAlbum(t.besitzer, t.album);
+        // Aufräumen darf warten, wenn gerade ein anderer schreibt.
+        try {
+          _teilungen.entferneAlbum(t.besitzer, t.album);
+        } on Object catch (e) {
+          if (!_gesperrt(e)) rethrow;
+        }
         continue;
       }
       liste.add((t, db, album));
@@ -186,11 +270,12 @@ class Neuigkeitenapi {
     Map<String, int> staende,
     DateTime jetzt,
     List<_Quelle> quellen,
+    _Abruf abruf,
   ) async {
     final beobachtet = <String>{};
     for (final (t, db, album) in await _offene(ich, jetzt)) {
       if (beobachtet.add('${t.besitzer}/${t.album}')) {
-        await _beobachte(db, t.besitzer, t.album);
+        abruf.bis(await _blick(abruf, db, t.besitzer, t.album));
       }
       final ort = 'geteilt:${t.id}';
       final b = Neuigkeiten.stand(staende, ort);
@@ -463,24 +548,39 @@ class Neuigkeitenapi {
     }
   }
 
-  /// `{karten: [...], orte: {Ort: neue Fotos}}` – je Ort und Tag eine
-  /// Karte, die jüngste zuerst.
+  /// `{karten: [...], orte: {Ort: neue Fotos}, stand: …}` – je Ort und Tag
+  /// eine Karte, die jüngste zuerst.
+  ///
+  /// `stand` schickt die App zurück, wenn sie Orte als gesehen markiert
+  /// ([gesehen]): Alles, was diese Abfrage zeigt, liegt davor, und alles,
+  /// was danach kommt, dahinter – auch, was zwischen dieser Abfrage und dem
+  /// Markieren kam. Sonst markierte „Alles gesehen“ auch das, was die App
+  /// nie zeigte.
+  ///
+  /// Schreiben muss die Abfrage nur, wenn sich in einem geteilten Album
+  /// etwas tat (siehe [_beobachte]); hält ein anderer `server.sqlite`
+  /// gerade fest, antwortet sie trotzdem.
   Future<Response> liste(Request r) async {
     final ich = kontoVon(r).id;
     final jetzt = DateTime.now();
+    final abruf = _Abruf(_ms(jetzt));
     // Stände zu Teilungen und Freigaben, die es nicht mehr gibt, gehen.
-    _neu.raeumeAuf(
-      ich,
-      const ['geteilt:', 'partner:'],
-      {
-        for (final t in _teilungen.mitKonto(ich))
-          if (t.empfaenger == ich) 'geteilt:${t.id}',
-        for (final f in _teilungen.freigabenMit(ich)) 'partner:${f.besitzer}',
-      },
-    );
+    try {
+      _neu.raeumeAuf(
+        ich,
+        const ['geteilt:', 'partner:'],
+        {
+          for (final t in _teilungen.mitKonto(ich))
+            if (t.empfaenger == ich) 'geteilt:${t.id}',
+          for (final f in _teilungen.freigabenMit(ich)) 'partner:${f.besitzer}',
+        },
+      );
+    } on Object catch (e) {
+      if (!_gesperrt(e)) rethrow;
+    }
     final staende = _neu.staende(ich);
     final quellen = <_Quelle>[];
-    await _geteilte(ich, staende, jetzt, quellen);
+    await _geteilte(ich, staende, jetzt, quellen, abruf);
     await _partner(ich, staende, quellen);
     await _eigene(ich, staende, quellen);
 
@@ -574,12 +674,15 @@ class Neuigkeitenapi {
           },
       ],
       'orte': orte,
+      'stand': '${abruf.stand}',
     });
   }
 
-  /// `{orte: [...]}` → 204; der Ort `*` heisst: alles gesehen. Orte, die
-  /// nicht zu diesem Konto gehören, gehen still unter – sie verraten so
-  /// auch nichts.
+  /// `{orte: [...], stand: …}` → 204; der Ort `*` heisst: alles gesehen.
+  /// `stand` ist der aus der Abfrage, die die Orte zeigte (siehe [liste]);
+  /// bis dahin gelten sie als gesehen. Ohne ihn (eine App von vorher) bis
+  /// zu einem Blick in die geteilten Alben jetzt. Orte, die nicht zu diesem
+  /// Konto gehören, gehen still unter – sie verraten so auch nichts.
   Future<Response> gesehen(Request r) async {
     final Object? k;
     try {
@@ -595,15 +698,27 @@ class Neuigkeitenapi {
         orte.any((o) => o is! String)) {
       return _json({'fehler': 'orte fehlt'}, status: 400);
     }
+    final roh = k is Map ? k['stand'] : null;
+    var stand = roh is String ? int.tryParse(roh) : null;
+    if ((roh != null && stand == null) || (stand != null && stand < 0)) {
+      return _json({'fehler': 'stand ungültig'}, status: 400);
+    }
+    // Einen Stand nach jetzt kann es nur geben, wenn die Uhr des Servers
+    // zurückging: dann wie ohne.
+    if (stand != null && stand >= _ms(jetzt)) stand = null;
     if (orte.contains(Neuigkeiten.alles)) {
-      // Erst ansehen, was in den geteilten Alben liegt – sonst gälte, was
-      // vor diesem Blick hineinkam, danach als neu.
-      int? bis;
-      for (final (t, db, album) in await _offene(ich, jetzt)) {
-        final blick = await _beobachte(db, t.besitzer, album.id);
-        bis = bis == null ? blick : min(bis, blick);
+      if (stand != null) {
+        _neu.allesGesehen(ich, stand: stand);
+      } else {
+        // Erst ansehen, was in den geteilten Alben liegt – sonst gälte,
+        // was vor diesem Blick hineinkam, danach als neu.
+        int? bis;
+        for (final (t, db, album) in await _offene(ich, jetzt)) {
+          final blick = await _beobachte(db, t.besitzer, album.id);
+          bis = bis == null ? blick : min(bis, blick);
+        }
+        _neu.allesGesehen(ich, bis: bis);
       }
-      _neu.allesGesehen(ich, bis: bis);
       for (final n in _teilungen.neueBeitraege(ich)) {
         _teilungen.beitraegeGesehen(ich, n.album);
       }
@@ -616,7 +731,7 @@ class Neuigkeitenapi {
       if (ort.startsWith('geteilt:')) {
         final t = _teilungen.eine(ort.substring(8), ich);
         if (t == null || t.empfaenger != ich) continue;
-        if (!t.verschlossen(jetzt)) {
+        if (stand == null && !t.verschlossen(jetzt)) {
           final db = (await bibliotheken.fuer(t.besitzer)).bibliothek.db;
           bis[ort] = await _beobachte(db, t.besitzer, t.album);
         }
@@ -633,7 +748,21 @@ class Neuigkeitenapi {
         gueltig.add(ort);
       }
     }
-    _neu.gesehen(ich, gueltig, bis: bis);
+    _neu.gesehen(ich, gueltig, bis: bis, stand: stand);
     return Response(204);
   }
+}
+
+/// Was eine Abfrage von [Neuigkeitenapi.liste] unterwegs sammelt.
+class _Abruf {
+  _Abruf(this.stand);
+
+  /// Bis wann die Abfrage alles kennt: ihr Beginn, oder ein früherer Blick
+  /// in ein Album, wenn sie dort nicht hinsehen konnte.
+  int stand;
+
+  /// Ob `server.sqlite` in dieser Abfrage schon einmal gesperrt war.
+  bool gesperrt = false;
+
+  void bis(int blick) => stand = min(stand, blick);
 }

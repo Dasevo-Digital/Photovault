@@ -252,6 +252,18 @@ Future<void> main(List<String> argumente) async {
         protokoll('Bibliothek von ${k.name} nicht geöffnet: $fehler');
       }
     }
+    // Neues von der Familie (#721): der erste Blick in geteilte Alben, auf
+    // die noch niemand sah – sonst gälte, was bis zum ersten Öffnen der
+    // Neuigkeiten hineinkommt, als alt.
+    try {
+      final n = await Neuigkeitenapi(
+        konten: konten,
+        bibliotheken: bibliotheken,
+      ).beobachteUngesehene();
+      if (n > 0) protokoll('Neuigkeiten: $n geteilte Alben erstmals gesehen');
+    } catch (fehler) {
+      protokoll('Neuigkeiten: geteilte Alben nicht gesehen: $fehler');
+    }
   }());
   protokoll(
     'Photo Vault Server auf http://${e.adresse}:${server.port} – '

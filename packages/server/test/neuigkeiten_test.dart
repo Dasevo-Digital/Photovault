@@ -7,6 +7,7 @@ import 'package:kern/db/database.dart';
 import 'package:photo_vault_server/photo_vault_server.dart';
 import 'package:photo_vault_server/src/neuigkeiten.dart';
 import 'package:shelf/shelf.dart';
+import 'package:sqlite3/sqlite3.dart' show sqlite3;
 import 'package:test/test.dart';
 
 /// Neues von der Familie (#721): Erika teilt ihr Album „Urlaub“ mit Max
@@ -28,7 +29,8 @@ void main() {
 
   setUp(() async {
     ordner = await Directory.systemTemp.createTemp('pv_neuigkeiten_');
-    sdb = Serverdatenbank.imSpeicher();
+    // Als Datei: Ein Test hält sie von einer zweiten Verbindung aus fest.
+    sdb = Serverdatenbank.oeffne(File('${ordner.path}/server.sqlite'));
     konten = Kontodienst(
       sdb,
       Tresorschluessel(List.filled(32, 5)),
@@ -166,12 +168,12 @@ void main() {
   Future<List<Map>> karten(String token) async =>
       ((await neues(token))['karten']! as List).cast<Map>();
 
-  Future<void> gesehen(String token, List<String> orte) async {
+  Future<void> gesehen(String token, List<String> orte, {String? stand}) async {
     final r = await json(
       'POST',
       '/api/v1/neuigkeiten/gesehen',
       token: token,
-      daten: {'orte': orte},
+      daten: {'orte': orte, 'stand': ?stand},
     );
     expect(r.statusCode, 204);
     // Was danach geschieht, liegt sicher hinter dem Stand.
@@ -257,7 +259,9 @@ void main() {
 
     // Öffnen markiert als gesehen.
     await gesehen(maxToken, ['geteilt:$id']);
-    expect(await neues(maxToken), {'karten': <Object?>[], 'orte': {}});
+    final leer = await neues(maxToken);
+    expect(leer['karten'], isEmpty);
+    expect(leer['orte'], isEmpty);
     // Wer das Album nicht hat, sieht nichts davon.
     expect(await karten(paulToken), isEmpty);
     expect(await karten(moritzToken), isEmpty);
@@ -281,7 +285,9 @@ void main() {
       token: erikaToken,
     );
     expect(weg.statusCode, 204);
-    expect(await neues(maxToken), {'karten': <Object?>[], 'orte': {}});
+    final leer = await neues(maxToken);
+    expect(leer['karten'], isEmpty);
+    expect(leer['orte'], isEmpty);
     expect(konten.neuigkeiten.staende(max.id), isNot(contains('geteilt:$id')));
     // Ein Ort, der nicht (mehr) zu Max gehört, lässt sich nicht markieren.
     await gesehen(maxToken, ['geteilt:$id', 'album:urlaub', 'partner:x']);
@@ -334,7 +340,9 @@ void main() {
       token: erikaToken,
       daten: {'text': 'Bald!'},
     );
-    expect(await neues(maxToken), {'karten': <Object?>[], 'orte': {}});
+    final leer = await neues(maxToken);
+    expect(leer['karten'], isEmpty);
+    expect(leer['orte'], isEmpty);
     // Markieren nützt vorher nichts und schadet nicht.
     await gesehen(maxToken, ['geteilt:$id']);
     // Der Tag ist da.
@@ -451,6 +459,9 @@ void main() {
       '[]',
       '{"orte": "geteilt:$id"}',
       '{"orte": [1]}',
+      '{"orte": ["*"], "stand": 12}',
+      '{"orte": ["*"], "stand": "gestern"}',
+      '{"orte": ["*"], "stand": "-5"}',
       '{"orte": [${List.filled(201, '"x"').join(',')}]}',
       'kein json',
     ]) {
@@ -548,4 +559,181 @@ void main() {
     expect(stand, erster);
     expect(dienst.eingang(erika.id, 'urlaub', nach: stand).keys, ['b']);
   });
+
+  /// Erika legt ein Foto in „Urlaub“, das sie schon vorher importiert hat.
+  Future<String> nochEinFoto(String name, int farbe) async {
+    final foto = await ladeHoch(erikaToken, name, farbe);
+    await befehl(erikaToken, 'albumFuellen', {
+      'albumId': 'urlaub',
+      'ids': [foto],
+    });
+    return foto;
+  }
+
+  List<String> bilderIn(List<Map> k) => [
+    for (final karte in k)
+      for (final b in karte['bilder']! as List) (b as Map)['id']! as String,
+  ];
+
+  test('„Alles gesehen“ markiert nur bis zum Stand der Abfrage – was danach '
+      'kam, bleibt neu; eine App ohne Stand markiert wie bisher', () async {
+    final id = await urlaubMitMax();
+    var d = await neues(maxToken);
+    expect(d['karten'], hasLength(1));
+    var stand = d['stand']! as String;
+    expect(int.parse(stand), lessThanOrEqualTo(_jetzt()));
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    // Zwischen Abfrage und „Alles gesehen“ kommt ein Foto.
+    final spaet = await nochEinFoto('spaet.jpg', 60);
+    await gesehen(maxToken, ['*'], stand: stand);
+    var k = await karten(maxToken);
+    expect(bilderIn(k), [spaet]);
+    expect(k.single['neuGeteilt'], isFalse);
+
+    // Einzelne Orte ebenso.
+    d = await neues(maxToken);
+    stand = d['stand']! as String;
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    final nochSpaeter = await nochEinFoto('noch.jpg', 70);
+    await gesehen(maxToken, ['geteilt:$id'], stand: stand);
+    expect(bilderIn(await karten(maxToken)), [nochSpaeter]);
+
+    // Ein älterer Stand von einem anderen Gerät nimmt nichts zurück.
+    final frueher = '${int.parse(stand) - 60000}';
+    await gesehen(maxToken, ['geteilt:$id'], stand: frueher);
+    await gesehen(maxToken, ['*'], stand: frueher);
+    expect(bilderIn(await karten(maxToken)), [nochSpaeter]);
+
+    // Ohne Stand: alles bis zum Markieren, wie bisher.
+    await nochEinFoto('ohne.jpg', 80);
+    await gesehen(maxToken, ['*']);
+    expect(await karten(maxToken), isEmpty);
+
+    // Ein Stand nach jetzt (die Uhr des Servers ging zurück): wie ohne.
+    await nochEinFoto('zukunft.jpg', 110);
+    await gesehen(maxToken, ['*'], stand: '${_jetzt() + 86400000}');
+    expect(await karten(maxToken), isEmpty);
+    expect(
+      konten.neuigkeiten.staende(max.id)['*'],
+      lessThanOrEqualTo(_jetzt()),
+    );
+    final morgen = await nochEinFoto('morgen.jpg', 100);
+    expect(bilderIn(await karten(maxToken)), [morgen]);
+  });
+
+  test('die Weboberfläche schickt mit „Alles gesehen“ den Stand ihrer '
+      'Abfrage', () {
+    final app = File('web/app.js').readAsStringSync();
+    expect(app, contains('neuigkeitenStand = fam.stand || null;'));
+    expect(
+      app,
+      contains('if (neuigkeitenStand) json.stand = neuigkeitenStand;'),
+    );
+    // Ein neuer Stand allein baut die Seite nicht neu.
+    expect(app, contains('{ ...fam, stand: undefined }'));
+  });
+
+  test('der Blick liest ein Album nur, wenn sich an seinen Fotos etwas '
+      'tat', () async {
+    await urlaubMitMax();
+    await karten(maxToken);
+    final db = (await bibliotheken.fuer(erika.id)).bibliothek.db;
+    final strand = (await db.albumAufnahmen('urlaub')).first.id;
+    // Fehlt dem Eingang eine Aufnahme, merkt das nur ein Blick, der das
+    // Album liest.
+    sdb.db.execute('DELETE FROM albumeingang WHERE aufnahme = ?', [strand]);
+    Iterable<String> eingang() =>
+        konten.neuigkeiten.eingang(erika.id, 'urlaub', nach: 0).keys;
+    await karten(maxToken);
+    expect(eingang(), isNot(contains(strand)));
+    // Ein anderes Album von Erika ändert daran nichts …
+    final anderes = await ladeHoch(erikaToken, 'garten.jpg', 30);
+    await befehl(erikaToken, 'albumAnlegen', {
+      'albumId': 'garten',
+      'name': 'Garten',
+      'angelegtAm': '2026-10-17T10:00:00Z',
+    });
+    await befehl(erikaToken, 'albumFuellen', {
+      'albumId': 'garten',
+      'ids': [anderes],
+    });
+    await karten(maxToken);
+    expect(eingang(), isNot(contains(strand)));
+    // … ein neues Foto in „Urlaub“ schon.
+    final neu = await nochEinFoto('see.jpg', 50);
+    await karten(maxToken);
+    expect(eingang(), containsAll([strand, neu]));
+  });
+
+  test('ein Album, an dem sich nichts tat, kostet keinen Schreibzugriff; '
+      'hält ein anderer server.sqlite fest, antwortet die Abfrage trotzdem, '
+      'und was sie nicht festhalten konnte, ist danach neu', () async {
+    final id = await urlaubMitMax();
+    await gesehen(maxToken, ['geteilt:$id']);
+    expect(await karten(maxToken), isEmpty);
+    // Ein anderes Album von Erika ändert an „Urlaub“ nichts.
+    final anderes = await ladeHoch(erikaToken, 'garten.jpg', 30);
+    await befehl(erikaToken, 'albumAnlegen', {
+      'albumId': 'garten',
+      'name': 'Garten',
+      'angelegtAm': '2026-10-17T10:00:00Z',
+    });
+    await befehl(erikaToken, 'albumFuellen', {
+      'albumId': 'garten',
+      'ids': [anderes],
+    });
+    expect(await karten(maxToken), isEmpty);
+
+    final fremd = sqlite3.open('${ordner.path}/server.sqlite');
+    sdb.db.execute('PRAGMA busy_timeout = 0');
+    fremd.execute('BEGIN IMMEDIATE');
+    String stand;
+    try {
+      // Nichts geändert: Die Abfrage schreibt nicht.
+      var r = await frag('GET', '/api/v1/neuigkeiten', token: maxToken);
+      expect(r.statusCode, 200);
+      expect((await jsonAus(r))['karten'], isEmpty);
+      // Ein neues Foto: Festhalten geht gerade nicht, antworten schon.
+      fremd.execute('COMMIT');
+      final neu = await nochEinFoto('see.jpg', 50);
+      fremd.execute('BEGIN IMMEDIATE');
+      r = await frag('GET', '/api/v1/neuigkeiten', token: maxToken);
+      expect(r.statusCode, 200);
+      final d = await jsonAus(r);
+      expect(d['karten'], isEmpty);
+      stand = d['stand']! as String;
+      fremd.execute('COMMIT');
+      // Was die Abfrage nicht sah, liegt hinter ihrem Stand.
+      await gesehen(maxToken, ['*'], stand: stand);
+      expect(bilderIn(await karten(maxToken)), [neu]);
+    } finally {
+      if (!fremd.autocommit) fremd.execute('ROLLBACK');
+      fremd.close();
+    }
+  });
+
+  test('beim Start sieht der Server in geteilte Alben, auf die noch nie '
+      'jemand sah – was danach hineinkommt, ist neu, auch wenn es schon '
+      'länger in der Bibliothek liegt', () async {
+    final alt = await ladeHoch(erikaToken, 'alt.jpg', 70);
+    final id = await urlaubMitMax();
+    // Wie nach dem Einspielen von Schema 20: Max hat bis jetzt alles
+    // gesehen, und in „Urlaub“ hat noch niemand geschaut.
+    konten.neuigkeiten.allesGesehen(max.id);
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    final start = Neuigkeitenapi(konten: konten, bibliotheken: bibliotheken);
+    expect(konten.neuigkeiten.ungesehen(), [(erika.id, 'urlaub')]);
+    expect(await start.beobachteUngesehene(), 1);
+    expect(await start.beobachteUngesehene(), 0);
+    expect(await karten(maxToken), isEmpty);
+    await befehl(erikaToken, 'albumFuellen', {
+      'albumId': 'urlaub',
+      'ids': [alt],
+    });
+    final k = await karten(maxToken);
+    expect(k.single['ort'], 'geteilt:$id');
+    expect(bilderIn(k), [alt]);
+  });
 }
+
+int _jetzt() => DateTime.now().millisecondsSinceEpoch;

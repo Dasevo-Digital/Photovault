@@ -12,10 +12,26 @@ import 'konten/serverdatenbank.dart';
 /// alles, was keinen eigenen hat.
 class Neuigkeiten {
   Neuigkeiten(this._sdb, {DateTime Function()? uhr})
-    : _uhr = uhr ?? DateTime.now;
+    : _uhr = uhr ?? DateTime.now {
+    _start = _jetzt;
+  }
 
   final Serverdatenbank _sdb;
   final DateTime Function() _uhr;
+
+  /// Seit wann dieser Dienst läuft – siehe [_geprueft].
+  late final int _start;
+
+  /// Was dieser Server über ein geteiltes Album weiss, ohne es
+  /// aufzuschreiben: wann er zuletzt sah, dass darin genau liegt, was
+  /// `albumeingang` kennt, und an welcher Marke er das erkannte (siehe
+  /// [unveraendert]). So braucht ein Blick auf ein Album, in dem sich
+  /// nichts tat, weder seine Fotos noch eine Schreibsperre.
+  ///
+  /// Nach einem Neustart ist das fort. Was dann neu im Album auftaucht,
+  /// kam frühestens mit [_start] – vorher hätte ein Blick es gesehen und
+  /// aufgeschrieben.
+  final _geprueft = <(String, String), ({int? marke, int zeit})>{};
 
   /// So viele Orte nimmt ein Aufruf von [gesehen] höchstens.
   static const hoechstensOrte = 200;
@@ -56,34 +72,60 @@ class Neuigkeiten {
   static int stand(Map<String, int> staende, String ort) =>
       staende[ort] ?? staende[alles] ?? 0;
 
-  /// [konto] hat [orte] jetzt gesehen – ein geteiltes Album bis zu dem
-  /// Blick, den [beobachte] gerade darauf warf ([bis]): Was danach kam,
-  /// liegt sicher dahinter, auch wenn die Uhr inzwischen weiterlief.
+  /// [konto] hat [orte] gesehen – bis [stand], dem Stand der Abfrage, die
+  /// ihm die Orte zeigte (siehe `Neuigkeitenapi.liste`). Ohne ihn: ein
+  /// geteiltes Album bis zu dem Blick, den [beobachte] gerade darauf warf
+  /// ([bis]) – was danach kam, liegt sicher dahinter –, alles andere bis
+  /// jetzt. Ein Stand geht nie zurück: Was ein anderes Gerät schon als
+  /// gesehen markierte, bleibt es.
   void gesehen(
     String konto,
     Iterable<String> orte, {
     Map<String, int> bis = const {},
+    int? stand,
   }) {
     final jetzt = _jetzt;
     _inEinem(() {
+      final vorher = staende(konto);
       for (final ort in orte) {
+        final neu = stand == null ? bis[ort] ?? jetzt : min(stand, jetzt);
         _sdb.db.execute(
           'INSERT INTO neuigkeiten_gesehen (konto, ort, bis) VALUES (?, ?, ?) '
           'ON CONFLICT (konto, ort) DO UPDATE SET bis = excluded.bis',
-          [konto, ort, bis[ort] ?? jetzt],
+          [konto, ort, max(neu, Neuigkeiten.stand(vorher, ort))],
         );
       }
     });
   }
 
-  /// [konto] hat alles gesehen: Die einzelnen Stände gehen, es bleibt der
-  /// für alles – bis [bis], dem frühesten Blick in ein geteiltes Album
-  /// (siehe [gesehen]), sonst bis jetzt.
-  void allesGesehen(String konto, {int? bis}) => _inEinem(() {
-    _sdb.db.execute('DELETE FROM neuigkeiten_gesehen WHERE konto = ?', [konto]);
+  /// [konto] hat alles gesehen, was ihm die Abfrage mit [stand] zeigte
+  /// (siehe [gesehen]): Der Stand für alles rückt bis dahin vor, und die
+  /// Stände einzelner Orte, die er damit überholt, gehen. Wer einen Ort
+  /// danach noch ansah, behält ihn.
+  ///
+  /// Ohne [stand] (eine App von vorher) gehen alle einzelnen Stände, und
+  /// der für alles gilt bis [bis], dem frühesten Blick in ein geteiltes
+  /// Album, sonst bis jetzt.
+  void allesGesehen(String konto, {int? bis, int? stand}) => _inEinem(() {
+    if (stand == null) {
+      _sdb.db.execute('DELETE FROM neuigkeiten_gesehen WHERE konto = ?', [
+        konto,
+      ]);
+      _sdb.db.execute(
+        'INSERT INTO neuigkeiten_gesehen (konto, ort, bis) VALUES (?, ?, ?)',
+        [konto, alles, bis ?? _jetzt],
+      );
+      return;
+    }
+    final neu = max(min(stand, _jetzt), staende(konto)[alles] ?? 0);
     _sdb.db.execute(
-      'INSERT INTO neuigkeiten_gesehen (konto, ort, bis) VALUES (?, ?, ?)',
-      [konto, alles, bis ?? _jetzt],
+      'DELETE FROM neuigkeiten_gesehen WHERE konto = ? AND bis <= ?',
+      [konto, neu],
+    );
+    _sdb.db.execute(
+      'INSERT INTO neuigkeiten_gesehen (konto, ort, bis) VALUES (?, ?, ?) '
+      'ON CONFLICT (konto, ort) DO UPDATE SET bis = excluded.bis',
+      [konto, alles, neu],
     );
   });
 
@@ -100,49 +142,104 @@ class Neuigkeiten {
     }
   }
 
+  /// Ein kurzer Blick auf [album] von [besitzer]: Ist seine [marke] (die
+  /// jüngste Änderung an seinen Fotos, siehe `Neuigkeitenapi`) dieselbe
+  /// wie beim letzten Blick, liegt darin, was damals lag. Dann gilt der
+  /// Blick, ohne etwas zu lesen oder zu schreiben, und seine Zeit kommt
+  /// zurück – sonst `null`, und es braucht [beobachte].
+  int? unveraendert(String besitzer, String album, int marke) {
+    final schluessel = (besitzer, album);
+    final g = _geprueft[schluessel];
+    if (g == null || g.marke != marke) return null;
+    final blick = max(_jetzt, g.zeit);
+    _geprueft[schluessel] = (marke: marke, zeit: blick);
+    return blick;
+  }
+
+  /// Wonach in [album] von [besitzer] neu ist, was noch nicht in
+  /// `albumeingang` steht: der letzte Blick, den die Datenbank oder dieser
+  /// Server kennt. `null`, wenn noch nie jemand hinsah.
+  int? _untergrenze(String besitzer, String album, int? zuletzt) =>
+      zuletzt == null
+      ? null
+      : max(zuletzt, _geprueft[(besitzer, album)]?.zeit ?? _start);
+
+  /// Der letzte Blick auf [album], der gilt – für einen Blick, der nicht
+  /// schreiben konnte (siehe `Neuigkeitenapi`): Was danach kam, kennt
+  /// niemand. Hat noch nie jemand hingesehen, ist alles darin alt, und es
+  /// gilt jetzt.
+  int letzterBlick(String besitzer, String album) {
+    final z = _sdb.db.select(
+      'SELECT seit FROM albumeingang WHERE besitzer = ? AND album = ? '
+      'AND aufnahme = ?',
+      [besitzer, album, _zuletzt],
+    );
+    return _untergrenze(
+          besitzer,
+          album,
+          z.isEmpty ? null : z.first['seit']! as int,
+        ) ??
+        _jetzt;
+  }
+
   /// Hält fest, was gerade in [album] von [besitzer] liegt – [jetzt]:
-  /// Kennung → Importzeit in Millisekunden.
+  /// Kennung → Importzeit in Millisekunden. [marke] wie bei [unveraendert].
   ///
   /// Beim ersten Mal ist eine Aufnahme seit ihrem Import darin (eher
   /// kann sie nicht hineingekommen sein). Danach kam, was neu ist, nach
   /// dem letzten Blick: seit ihrem Import, frühestens kurz nach dem
-  /// letzten Blick. Wer einen Ort als gesehen markiert, schaut vorher
-  /// hierher und nimmt die Zeit dieses Blicks als seinen Stand – so liegt
-  /// alles, was später kommt, dahinter. Was nicht mehr darin liegt, geht.
+  /// letzten Blick (siehe [_geprueft]). Der Stand, den `GET` dem Konto
+  /// mitgibt, liegt vor jedem Blick dieser Abfrage – so liegt alles, was
+  /// später kommt, dahinter. Was nicht mehr darin liegt, geht.
   ///
+  /// Geschrieben wird nur beim ersten Mal und wenn sich etwas änderte.
   /// Gibt die Zeit des Blicks zurück; sie steigt von Blick zu Blick, auch
   /// wenn zwei in dieselbe Millisekunde fallen.
-  int beobachte(String besitzer, String album, Map<String, int> jetzt) {
-    return _inEinem(() {
-      final bekannt = <String, int>{
-        for (final z in _sdb.db.select(
-          'SELECT aufnahme, seit FROM albumeingang '
-          'WHERE besitzer = ? AND album = ?',
-          [besitzer, album],
-        ))
-          z['aufnahme']! as String: z['seit']! as int,
-      };
-      final zuletzt = bekannt.remove(_zuletzt);
-      final blick = zuletzt == null ? _jetzt : max(_jetzt, zuletzt + 1);
+  int beobachte(
+    String besitzer,
+    String album,
+    Map<String, int> jetzt, {
+    int? marke,
+  }) {
+    final schluessel = (besitzer, album);
+    final bekannt = <String, int>{
+      for (final z in _sdb.db.select(
+        'SELECT aufnahme, seit FROM albumeingang '
+        'WHERE besitzer = ? AND album = ?',
+        [besitzer, album],
+      ))
+        z['aufnahme']! as String: z['seit']! as int,
+    };
+    final zuletzt = bekannt.remove(_zuletzt);
+    final unten = _untergrenze(besitzer, album, zuletzt);
+    final blick = unten == null ? _jetzt : max(_jetzt, unten + 1);
+    final neu = <String, int>{
+      for (final MapEntry(key: id, value: importiert) in jetzt.entries)
+        if (!bekannt.containsKey(id) && id != _zuletzt)
+          id: unten == null
+              ? min(importiert, blick)
+              : importiert.clamp(unten + 1, blick),
+    };
+    final weg = [
+      for (final id in bekannt.keys)
+        if (!jetzt.containsKey(id)) id,
+    ];
+    if (zuletzt != null && neu.isEmpty && weg.isEmpty) {
+      _geprueft[schluessel] = (marke: marke, zeit: blick);
+      return blick;
+    }
+    _inEinem(() {
       final rein = _sdb.db.prepare(
         'INSERT OR IGNORE INTO albumeingang (besitzer, album, aufnahme, seit) '
         'VALUES (?, ?, ?, ?)',
       );
       try {
-        for (final MapEntry(key: id, value: importiert) in jetzt.entries) {
-          if (bekannt.containsKey(id) || id == _zuletzt) continue;
-          final seit = zuletzt == null
-              ? min(importiert, blick)
-              : importiert.clamp(zuletzt + 1, blick);
+        for (final MapEntry(key: id, value: seit) in neu.entries) {
           rein.execute([besitzer, album, id, seit]);
         }
       } finally {
         rein.close();
       }
-      final weg = [
-        for (final id in bekannt.keys)
-          if (!jetzt.containsKey(id)) id,
-      ];
       for (var i = 0; i < weg.length; i += 500) {
         final teil = weg.sublist(i, min(i + 500, weg.length));
         _sdb.db.execute(
@@ -157,9 +254,25 @@ class Neuigkeiten {
         'DO UPDATE SET seit = excluded.seit',
         [besitzer, album, _zuletzt, blick],
       );
-      return blick;
     });
+    _geprueft[schluessel] = (marke: marke, zeit: blick);
+    return blick;
   }
+
+  /// Die geteilten Alben, auf die noch nie jemand sah: Besitzer und Album.
+  /// Ihr erster Blick nimmt alles darin als alt (siehe [beobachte]) – er
+  /// soll fallen, bevor jemand etwas hineinlegt (siehe
+  /// `Neuigkeitenapi.beobachteUngesehene`).
+  List<(String, String)> ungesehen() => [
+    for (final z in _sdb.db.select(
+      'SELECT DISTINCT t.besitzer, t.album FROM albumteilungen t '
+      'WHERE NOT EXISTS (SELECT 1 FROM albumeingang e WHERE '
+      'e.besitzer = t.besitzer AND e.album = t.album AND e.aufnahme = ?) '
+      'ORDER BY t.besitzer, t.album',
+      [_zuletzt],
+    ))
+      (z['besitzer']! as String, z['album']! as String),
+  ];
 
   /// Was seit [nach] in [album] von [besitzer] kam: Kennung → seit.
   Map<String, int> eingang(

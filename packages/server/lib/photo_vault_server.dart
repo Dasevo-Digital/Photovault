@@ -52,6 +52,7 @@ export 'src/melder.dart' show Gesundheitsmeldungen, Melder;
 export 'src/meldeziel.dart' show Meldeart, Meldeziel;
 export 'src/nachlass.dart'
     show Nachlassablauf, Nachlasskontakt, Nachlasskontakte;
+export 'src/neuigkeiten_api.dart' show Neuigkeitenapi;
 export 'src/oidc.dart' show Oidc, OidcEinstellungen;
 export 'src/onnx_ffi.dart' show FfiOnnxPlattform, geprueftFassung;
 export 'src/papierkorb.dart' show Papierkorbablauf, leereImBereich;

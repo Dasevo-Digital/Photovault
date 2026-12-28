@@ -1466,6 +1466,10 @@ function neuigkeitenGesehen(orte) {
   api('/api/v1/neuigkeiten/gesehen', { methode: 'POST', json: { orte } }).catch(() => {});
 }
 
+// Der Stand der letzten Abfrage: „Alles gesehen“ markiert nur bis dahin,
+// was danach kam, bleibt neu. Ein älterer Server schickt keinen.
+let neuigkeitenStand = null;
+
 function zeigeNeuigkeiten(fam) {
   if (!fam.karten || !fam.karten.length) return;
   const kopf = el('h3', 'karten-abschnitt', t('Neues von der Familie'));
@@ -1474,8 +1478,10 @@ function zeigeNeuigkeiten(fam) {
   alle.style.marginLeft = '12px';
   alle.addEventListener('click', async () => {
     try {
-      // Der Ort „*“ heisst: alles.
-      await api('/api/v1/neuigkeiten/gesehen', { methode: 'POST', json: { orte: ['*'] } });
+      // Der Ort „*“ heisst: alles, was die Karten zeigen.
+      const json = { orte: ['*'] };
+      if (neuigkeitenStand) json.stand = neuigkeitenStand;
+      await api('/api/v1/neuigkeiten/gesehen', { methode: 'POST', json });
       await zeigeAlben();
     } catch (x) { meldung(x.message); }
   });
@@ -1510,7 +1516,10 @@ async function zeigeAlben() {
     // Neues von der Familie (#721); ein älterer Server kennt es nicht.
     api('/api/v1/neuigkeiten').catch(() => ({ karten: [], orte: {} })),
   ]);
-  if (unveraendert([d, neu, g, p, k, fam])) return;
+  // Der Stand ist bei jeder Abfrage ein anderer; er allein ändert nichts
+  // an der Seite.
+  neuigkeitenStand = fam.stand || null;
+  if (unveraendert([d, neu, g, p, k, { ...fam, stand: undefined }])) return;
   $('karten').replaceChildren();
   zeigeNeuigkeiten(fam);
   const neuAn = fam.orte || {};
