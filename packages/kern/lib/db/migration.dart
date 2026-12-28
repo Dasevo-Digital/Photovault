@@ -1840,6 +1840,9 @@ END''',
         'app_settings',
         'zeitleiste_ohne_empfangene',
       );
+      // Aufräumen (#723): Was behalten wurde. Leer: Bisher hat niemand
+      // aufgeräumt.
+      await m.createTable(aufraeumBehalten);
     }
   }
 

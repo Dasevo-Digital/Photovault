@@ -28340,6 +28340,276 @@ class VerworfeneDokumenteCompanion
   }
 }
 
+class $AufraeumBehaltenTable extends AufraeumBehalten
+    with TableInfo<$AufraeumBehaltenTable, AufraeumBehaltenZeile> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AufraeumBehaltenTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _assetIdMeta = const VerificationMeta(
+    'assetId',
+  );
+  @override
+  late final GeneratedColumn<String> assetId = GeneratedColumn<String>(
+    'asset_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _listeMeta = const VerificationMeta('liste');
+  @override
+  late final GeneratedColumn<String> liste = GeneratedColumn<String>(
+    'liste',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _behaltenAmMeta = const VerificationMeta(
+    'behaltenAm',
+  );
+  @override
+  late final GeneratedColumn<DateTime> behaltenAm = GeneratedColumn<DateTime>(
+    'behalten_am',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [assetId, liste, behaltenAm];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'aufraeum_behalten';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<AufraeumBehaltenZeile> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('asset_id')) {
+      context.handle(
+        _assetIdMeta,
+        assetId.isAcceptableOrUnknown(data['asset_id']!, _assetIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_assetIdMeta);
+    }
+    if (data.containsKey('liste')) {
+      context.handle(
+        _listeMeta,
+        liste.isAcceptableOrUnknown(data['liste']!, _listeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_listeMeta);
+    }
+    if (data.containsKey('behalten_am')) {
+      context.handle(
+        _behaltenAmMeta,
+        behaltenAm.isAcceptableOrUnknown(data['behalten_am']!, _behaltenAmMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_behaltenAmMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {assetId, liste};
+  @override
+  AufraeumBehaltenZeile map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return AufraeumBehaltenZeile(
+      assetId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}asset_id'],
+      )!,
+      liste: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}liste'],
+      )!,
+      behaltenAm: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}behalten_am'],
+      )!,
+    );
+  }
+
+  @override
+  $AufraeumBehaltenTable createAlias(String alias) {
+    return $AufraeumBehaltenTable(attachedDatabase, alias);
+  }
+}
+
+class AufraeumBehaltenZeile extends DataClass
+    implements Insertable<AufraeumBehaltenZeile> {
+  final String assetId;
+  final String liste;
+  final DateTime behaltenAm;
+  const AufraeumBehaltenZeile({
+    required this.assetId,
+    required this.liste,
+    required this.behaltenAm,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['asset_id'] = Variable<String>(assetId);
+    map['liste'] = Variable<String>(liste);
+    map['behalten_am'] = Variable<DateTime>(behaltenAm);
+    return map;
+  }
+
+  AufraeumBehaltenCompanion toCompanion(bool nullToAbsent) {
+    return AufraeumBehaltenCompanion(
+      assetId: Value(assetId),
+      liste: Value(liste),
+      behaltenAm: Value(behaltenAm),
+    );
+  }
+
+  factory AufraeumBehaltenZeile.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return AufraeumBehaltenZeile(
+      assetId: serializer.fromJson<String>(json['assetId']),
+      liste: serializer.fromJson<String>(json['liste']),
+      behaltenAm: serializer.fromJson<DateTime>(json['behaltenAm']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'assetId': serializer.toJson<String>(assetId),
+      'liste': serializer.toJson<String>(liste),
+      'behaltenAm': serializer.toJson<DateTime>(behaltenAm),
+    };
+  }
+
+  AufraeumBehaltenZeile copyWith({
+    String? assetId,
+    String? liste,
+    DateTime? behaltenAm,
+  }) => AufraeumBehaltenZeile(
+    assetId: assetId ?? this.assetId,
+    liste: liste ?? this.liste,
+    behaltenAm: behaltenAm ?? this.behaltenAm,
+  );
+  AufraeumBehaltenZeile copyWithCompanion(AufraeumBehaltenCompanion data) {
+    return AufraeumBehaltenZeile(
+      assetId: data.assetId.present ? data.assetId.value : this.assetId,
+      liste: data.liste.present ? data.liste.value : this.liste,
+      behaltenAm: data.behaltenAm.present
+          ? data.behaltenAm.value
+          : this.behaltenAm,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AufraeumBehaltenZeile(')
+          ..write('assetId: $assetId, ')
+          ..write('liste: $liste, ')
+          ..write('behaltenAm: $behaltenAm')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(assetId, liste, behaltenAm);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AufraeumBehaltenZeile &&
+          other.assetId == this.assetId &&
+          other.liste == this.liste &&
+          other.behaltenAm == this.behaltenAm);
+}
+
+class AufraeumBehaltenCompanion extends UpdateCompanion<AufraeumBehaltenZeile> {
+  final Value<String> assetId;
+  final Value<String> liste;
+  final Value<DateTime> behaltenAm;
+  final Value<int> rowid;
+  const AufraeumBehaltenCompanion({
+    this.assetId = const Value.absent(),
+    this.liste = const Value.absent(),
+    this.behaltenAm = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  AufraeumBehaltenCompanion.insert({
+    required String assetId,
+    required String liste,
+    required DateTime behaltenAm,
+    this.rowid = const Value.absent(),
+  }) : assetId = Value(assetId),
+       liste = Value(liste),
+       behaltenAm = Value(behaltenAm);
+  static Insertable<AufraeumBehaltenZeile> custom({
+    Expression<String>? assetId,
+    Expression<String>? liste,
+    Expression<DateTime>? behaltenAm,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (assetId != null) 'asset_id': assetId,
+      if (liste != null) 'liste': liste,
+      if (behaltenAm != null) 'behalten_am': behaltenAm,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  AufraeumBehaltenCompanion copyWith({
+    Value<String>? assetId,
+    Value<String>? liste,
+    Value<DateTime>? behaltenAm,
+    Value<int>? rowid,
+  }) {
+    return AufraeumBehaltenCompanion(
+      assetId: assetId ?? this.assetId,
+      liste: liste ?? this.liste,
+      behaltenAm: behaltenAm ?? this.behaltenAm,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (assetId.present) {
+      map['asset_id'] = Variable<String>(assetId.value);
+    }
+    if (liste.present) {
+      map['liste'] = Variable<String>(liste.value);
+    }
+    if (behaltenAm.present) {
+      map['behalten_am'] = Variable<DateTime>(behaltenAm.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AufraeumBehaltenCompanion(')
+          ..write('assetId: $assetId, ')
+          ..write('liste: $liste, ')
+          ..write('behaltenAm: $behaltenAm, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $GemerkteErinnerungenTable extends GemerkteErinnerungen
     with TableInfo<$GemerkteErinnerungenTable, GemerkteErinnerungenData> {
   @override
@@ -31542,6 +31812,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $WanderabfragenTable wanderabfragen = $WanderabfragenTable(this);
   late final $VerworfeneDokumenteTable verworfeneDokumente =
       $VerworfeneDokumenteTable(this);
+  late final $AufraeumBehaltenTable aufraeumBehalten = $AufraeumBehaltenTable(
+    this,
+  );
   late final $GemerkteErinnerungenTable gemerkteErinnerungen =
       $GemerkteErinnerungenTable(this);
   late final $AufgabenlaeufeTable aufgabenlaeufe = $AufgabenlaeufeTable(this);
@@ -31613,6 +31886,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     wanderpunkte,
     wanderabfragen,
     verworfeneDokumente,
+    aufraeumBehalten,
     gemerkteErinnerungen,
     aufgabenlaeufe,
     beschriftungsvorschlaege,
@@ -45900,6 +46174,191 @@ typedef $$VerworfeneDokumenteTableProcessedTableManager =
       VerworfeneDokumenteData,
       PrefetchHooks Function()
     >;
+typedef $$AufraeumBehaltenTableCreateCompanionBuilder =
+    AufraeumBehaltenCompanion Function({
+      required String assetId,
+      required String liste,
+      required DateTime behaltenAm,
+      Value<int> rowid,
+    });
+typedef $$AufraeumBehaltenTableUpdateCompanionBuilder =
+    AufraeumBehaltenCompanion Function({
+      Value<String> assetId,
+      Value<String> liste,
+      Value<DateTime> behaltenAm,
+      Value<int> rowid,
+    });
+
+class $$AufraeumBehaltenTableFilterComposer
+    extends Composer<_$AppDatabase, $AufraeumBehaltenTable> {
+  $$AufraeumBehaltenTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get assetId => $composableBuilder(
+    column: $table.assetId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get liste => $composableBuilder(
+    column: $table.liste,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get behaltenAm => $composableBuilder(
+    column: $table.behaltenAm,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$AufraeumBehaltenTableOrderingComposer
+    extends Composer<_$AppDatabase, $AufraeumBehaltenTable> {
+  $$AufraeumBehaltenTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get assetId => $composableBuilder(
+    column: $table.assetId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get liste => $composableBuilder(
+    column: $table.liste,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get behaltenAm => $composableBuilder(
+    column: $table.behaltenAm,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$AufraeumBehaltenTableAnnotationComposer
+    extends Composer<_$AppDatabase, $AufraeumBehaltenTable> {
+  $$AufraeumBehaltenTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get assetId =>
+      $composableBuilder(column: $table.assetId, builder: (column) => column);
+
+  GeneratedColumn<String> get liste =>
+      $composableBuilder(column: $table.liste, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get behaltenAm => $composableBuilder(
+    column: $table.behaltenAm,
+    builder: (column) => column,
+  );
+}
+
+class $$AufraeumBehaltenTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $AufraeumBehaltenTable,
+          AufraeumBehaltenZeile,
+          $$AufraeumBehaltenTableFilterComposer,
+          $$AufraeumBehaltenTableOrderingComposer,
+          $$AufraeumBehaltenTableAnnotationComposer,
+          $$AufraeumBehaltenTableCreateCompanionBuilder,
+          $$AufraeumBehaltenTableUpdateCompanionBuilder,
+          (
+            AufraeumBehaltenZeile,
+            BaseReferences<
+              _$AppDatabase,
+              $AufraeumBehaltenTable,
+              AufraeumBehaltenZeile
+            >,
+          ),
+          AufraeumBehaltenZeile,
+          PrefetchHooks Function()
+        > {
+  $$AufraeumBehaltenTableTableManager(
+    _$AppDatabase db,
+    $AufraeumBehaltenTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$AufraeumBehaltenTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$AufraeumBehaltenTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$AufraeumBehaltenTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> assetId = const Value.absent(),
+                Value<String> liste = const Value.absent(),
+                Value<DateTime> behaltenAm = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => AufraeumBehaltenCompanion(
+                assetId: assetId,
+                liste: liste,
+                behaltenAm: behaltenAm,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String assetId,
+                required String liste,
+                required DateTime behaltenAm,
+                Value<int> rowid = const Value.absent(),
+              }) => AufraeumBehaltenCompanion.insert(
+                assetId: assetId,
+                liste: liste,
+                behaltenAm: behaltenAm,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$AufraeumBehaltenTable, AufraeumBehaltenZeile>(
+                    table,
+                  ),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $AufraeumBehaltenTable,
+                    AufraeumBehaltenZeile
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$AufraeumBehaltenTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $AufraeumBehaltenTable,
+      AufraeumBehaltenZeile,
+      $$AufraeumBehaltenTableFilterComposer,
+      $$AufraeumBehaltenTableOrderingComposer,
+      $$AufraeumBehaltenTableAnnotationComposer,
+      $$AufraeumBehaltenTableCreateCompanionBuilder,
+      $$AufraeumBehaltenTableUpdateCompanionBuilder,
+      (
+        AufraeumBehaltenZeile,
+        BaseReferences<
+          _$AppDatabase,
+          $AufraeumBehaltenTable,
+          AufraeumBehaltenZeile
+        >,
+      ),
+      AufraeumBehaltenZeile,
+      PrefetchHooks Function()
+    >;
 typedef $$GemerkteErinnerungenTableCreateCompanionBuilder =
     GemerkteErinnerungenCompanion Function({
       required String id,
@@ -47849,6 +48308,8 @@ class $AppDatabaseManager {
       $$WanderabfragenTableTableManager(_db, _db.wanderabfragen);
   $$VerworfeneDokumenteTableTableManager get verworfeneDokumente =>
       $$VerworfeneDokumenteTableTableManager(_db, _db.verworfeneDokumente);
+  $$AufraeumBehaltenTableTableManager get aufraeumBehalten =>
+      $$AufraeumBehaltenTableTableManager(_db, _db.aufraeumBehalten);
   $$GemerkteErinnerungenTableTableManager get gemerkteErinnerungen =>
       $$GemerkteErinnerungenTableTableManager(_db, _db.gemerkteErinnerungen);
   $$AufgabenlaeufeTableTableManager get aufgabenlaeufe =>

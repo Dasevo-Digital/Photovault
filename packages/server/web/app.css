@@ -577,6 +577,19 @@ main#inhalt #jahresende h2 { margin: 0 36px 2px 0; font-size: 1.35em; }
 .gruppenkopf button.aufraeumen { background: var(--akzent); color: var(--auf-akzent); border-color: var(--akzent); }
 .gruppenkopf button.aufraeumen:disabled { opacity: .45; }
 
+/* --- Aufräumen (#723) ----------------------------------------------------- */
+.aufr-karte { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; margin-bottom: 8px; background: var(--karte); border: 1px solid var(--rand); border-radius: 12px; color: var(--text); text-decoration: none; }
+.aufr-karte.leer { opacity: .55; }
+.aufr-leiste { display: flex; gap: 12px; align-items: center; margin-bottom: 8px; }
+.aufr-bild { display: flex; justify-content: center; touch-action: none; user-select: none; }
+.aufr-bild img { max-width: 100%; max-height: 65vh; object-fit: contain; border-radius: 8px; background: var(--rand); }
+.aufr-knoepfe { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 8px 0; }
+.aufr-knoepfe button, .aufr-leiste button, .aufr-vorgemerkt button, .aufr-bilanz button { padding: 6px 14px; border: 1px solid var(--rand); border-radius: 8px; background: var(--grund); color: var(--text); }
+.aufr-knoepfe button.haupt, .aufr-vorgemerkt button.haupt { background: var(--akzent); color: var(--auf-akzent); border-color: var(--akzent); }
+.aufr-vorgemerkt { text-align: center; }
+.aufr-bilanz { text-align: center; }
+.aufr-gewonnen { font-weight: 600; }
+
 /* --- Angaben im Betrachter, Serien ---------------------------------------- */
 #info { font-size: 20px; font-weight: 700; font-family: Georgia, serif; }
 #info[aria-pressed=true] { background: var(--akzent); }

@@ -9,6 +9,7 @@ import '../l10n/app_localizations.dart';
 import '../sitzung.dart';
 import 'fotokammer.dart';
 import 'aufnahmedaten.dart';
+import 'aufraeumen.dart';
 import 'duplikate.dart';
 import 'einstellungen.dart';
 import 'karte.dart';
@@ -152,6 +153,13 @@ class Bibliothek extends StatelessWidget {
         farbe: Bibliotheksfarben.duplikate,
         onTap: () =>
             _oeffne(context, t.bibDuplikate, Duplikate(sitzung: sitzung)),
+      ),
+      (
+        icon: Bibliothekssymbole.aufraeumen,
+        text: t.bibAufraeumen,
+        farbe: Bibliotheksfarben.aufraeumen,
+        onTap: () =>
+            _oeffne(context, t.bibAufraeumen, Aufraeumen(sitzung: sitzung)),
       ),
       (
         icon: Bibliothekssymbole.aufnahmedaten,

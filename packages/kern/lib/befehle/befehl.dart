@@ -208,6 +208,7 @@ const Map<String, Befehl<Object?> Function(Map<String, Object?>)> _arten = {
   'variantenHauptbildSetzen': VariantenHauptbildSetzen.aus,
   'serienvorschlagVerwerfen': SerienvorschlagVerwerfen.aus,
   'dokumentvorschlaegeVerwerfen': DokumentvorschlaegeVerwerfen.aus,
+  'aufraeumenBehalten': AufraeumenBehalten.aus,
   'ortsvorschlagVerwerfen': OrtsvorschlagVerwerfen.aus,
   'ortsvorschlagUebernehmen': OrtsvorschlagUebernehmen.aus,
   'orteAusSpurSetzen': OrteAusSpurSetzen.aus,

@@ -6,9 +6,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kern/db/database.dart';
 import 'package:sqlite3/sqlite3.dart' as sqlite;
 
-/// Schritt 107 (#722): Regeln können archivieren, und die Zeitleiste kann
-/// Empfangenes ausblenden. Bestehende Regeln archivieren nicht, die
-/// Zeitleiste zeigt weiter alles.
+/// Schritt 107 (#722, #723): Regeln können archivieren, die Zeitleiste
+/// kann Empfangenes ausblenden, und was beim Aufräumen behalten wurde, hat
+/// eine eigene Tabelle. Bestehende Regeln archivieren nicht, die Zeitleiste
+/// zeigt weiter alles, behalten ist noch nichts.
 void main() {
   late Directory temp;
   late File datei;
@@ -40,11 +41,13 @@ void main() {
     roh.execute(
       'ALTER TABLE app_settings DROP COLUMN zeitleiste_ohne_empfangene',
     );
+    roh.execute('DROP TABLE aufraeum_behalten');
     roh.execute('PRAGMA user_version = 106');
     roh.close();
 
     final db = AppDatabase(NativeDatabase(datei));
     addTearDown(db.close);
+    expect(await db.select(db.aufraeumBehalten).get(), isEmpty);
     final r1 = (await db.allAutomationRules()).single;
     expect(r1.autoArchive, isNull);
     expect((r1.name, r1.aiTagTerm, r1.autoFavorite), ('Italien', 'rom', true));
@@ -73,6 +76,11 @@ void main() {
     expect((await db.allAutomationRules()).single.autoArchive, isTrue);
     await db.setzeZeitleisteOhneEmpfangene(true);
     expect(await db.zeitleisteOhneEmpfangeneWert(), isTrue);
+    await db.fuehreAus(AufraeumenBehalten(['a1'], 'unscharf'));
+    expect(
+      (await db.select(db.aufraeumBehalten).getSingle()).liste,
+      'unscharf',
+    );
   });
 
   test('der Schritt ist wiederholbar', () async {

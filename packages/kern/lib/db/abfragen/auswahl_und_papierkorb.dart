@@ -671,6 +671,9 @@ extension AuswahlAbfragen on AppDatabase {
         verworfeneDokumente,
       )..where((t) => t.assetId.isIn(stueck))).go();
       await (delete(
+        aufraeumBehalten,
+      )..where((t) => t.assetId.isIn(stueck))).go();
+      await (delete(
         beschriftungsvorschlaege,
       )..where((t) => t.assetId.isIn(stueck))).go();
       await (delete(
@@ -738,6 +741,9 @@ extension AuswahlAbfragen on AppDatabase {
     )..where((t) => t.assetId.isNotInQuery(vorhanden))).go();
     await (delete(
       verworfeneDokumente,
+    )..where((t) => t.assetId.isNotInQuery(vorhanden))).go();
+    await (delete(
+      aufraeumBehalten,
     )..where((t) => t.assetId.isNotInQuery(vorhanden))).go();
     await (delete(
       beschriftungsvorschlaege,

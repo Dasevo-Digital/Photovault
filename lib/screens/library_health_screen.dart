@@ -3,10 +3,12 @@ import 'package:intl/intl.dart';
 
 import 'package:kern/db/database.dart';
 import '../l10n/app_localizations.dart';
+import 'package:kern/services/groessentext.dart';
 import 'package:kern/services/storage_paths.dart';
 import '../state/library_state.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_theme.dart';
+import 'aufraeumen_screen.dart';
 import 'background_tasks_screen.dart';
 import 'speicherkarte_screen.dart';
 import 'dokumente_screen.dart';
@@ -41,6 +43,7 @@ class _LibraryHealthState {
     required this.vorschlaege,
     required this.beiseiteNieVerglichen,
     required this.dokumente,
+    required this.aufraeumen,
   });
 
   final bool databaseOk;
@@ -65,6 +68,9 @@ class _LibraryHealthState {
 
   /// Ausweise und Karten, die offen liegen – siehe [DokumenteScreen].
   final int dokumente;
+
+  /// Was die Aufräumlisten noch anbieten (#723) – siehe [AufraeumenScreen].
+  final Map<Aufraeumliste, ({int anzahl, int bytes})> aufraeumen;
 }
 
 /// Die Aufgabe, deren Lauf mit „Alle“ eine veraltete Verarbeitung
@@ -111,6 +117,7 @@ class _LibraryHealthScreenState extends State<LibraryHealthScreen> {
       widget.library.db.countVorschlaege(),
       widget.library.db.countBeiseiteNieVerglichen(),
       ladeDokumentvorschlaege(widget.library.db),
+      widget.library.db.aufraeumzahlen(),
     ]);
     final models = [
       widget.library.clipAvailable,
@@ -137,6 +144,7 @@ class _LibraryHealthScreenState extends State<LibraryHealthScreen> {
       vorschlaege: values[9] as int,
       beiseiteNieVerglichen: values[10] as int,
       dokumente: (values[11] as List).length,
+      aufraeumen: values[12] as Map<Aufraeumliste, ({int anzahl, int bytes})>,
     );
   }
 
@@ -338,6 +346,35 @@ class _LibraryHealthScreenState extends State<LibraryHealthScreen> {
                     },
                     icon: const Icon(Icons.arrow_forward),
                     label: Text(t.gesundheitDokumenteAnsehen),
+                  ),
+                ),
+              if (state.aufraeumen.entries.any(
+                (e) => e.key != Aufraeumliste.monat && e.value.anzahl > 0,
+              ))
+                _StatusCard(
+                  icon: Icons.cleaning_services_outlined,
+                  color: Theme.of(context).colorScheme.primary,
+                  title: t.aufrTitel,
+                  text: t.aufrText,
+                  details: [
+                    for (final MapEntry(key: l, value: z)
+                        in state.aufraeumen.entries)
+                      if (l != Aufraeumliste.monat && z.anzahl > 0)
+                        '${aufraeumlisteTexte(t, l).$1}: '
+                            '${t.aufrAnzahl(z.anzahl, groessentext(z.bytes))}',
+                  ],
+                  action: FilledButton.tonalIcon(
+                    onPressed: () async {
+                      await Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) =>
+                              AufraeumenScreen(library: widget.library),
+                        ),
+                      );
+                      if (mounted) _refresh();
+                    },
+                    icon: const Icon(Icons.arrow_forward),
+                    label: Text(t.aufrDurchsehen),
                   ),
                 ),
               if (state.ortsvorschlaege > 0)

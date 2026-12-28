@@ -40,6 +40,7 @@ import '../services/eigene_orte.dart';
 import '../services/reverse_geocoder.dart' show ReverseGeocoder;
 import '../services/reihenfolge.dart' show Albumsortierung;
 import 'rasterzeile.dart';
+import '../services/blur_detection.dart' show blurryScoreThreshold;
 import '../services/rasterstufen.dart'
     show
         zeitleisteKachelstufeVorgabe,
@@ -88,6 +89,7 @@ part 'abfragen/aufnahmen.dart';
 part 'abfragen/auswahl_und_papierkorb.dart';
 part 'abfragen/einstellungen.dart';
 part 'abfragen/nachtraege.dart';
+part 'abfragen/aufraeumen.dart';
 part 'abfragen/auswertungen.dart';
 part 'abfragen/orte_und_erinnerungen.dart';
 part 'abfragen/serien.dart';
@@ -317,6 +319,7 @@ Iterable<List<T>> inStuecken<T>(Iterable<T> alle, {int groesse = 10000}) sync* {
     Wanderpunkte,
     Wanderabfragen,
     VerworfeneDokumente,
+    AufraeumBehalten,
     GemerkteErinnerungen,
     Aufgabenlaeufe,
     Beschriftungsvorschlaege,

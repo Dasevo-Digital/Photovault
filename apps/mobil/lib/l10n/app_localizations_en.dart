@@ -1539,6 +1539,106 @@ class AppTexteEn extends AppTexte {
   String get bibDuplikate => 'Duplicates';
 
   @override
+  String get bibAufraeumen => 'Clean up';
+
+  @override
+  String get aufrText =>
+      'Lists to go through: screenshots, received images, blurry photos, the largest videos and month by month. Keep, archive or trash each photo.';
+
+  @override
+  String get aufrListeBildschirmfotos => 'Screenshots';
+
+  @override
+  String get aufrListeEmpfangen => 'Received';
+
+  @override
+  String get aufrListeUnscharf => 'Blurry';
+
+  @override
+  String get aufrListeGrosseVideos => 'Largest videos';
+
+  @override
+  String get aufrListeMonat => 'Month by month';
+
+  @override
+  String aufrAnzahl(int anzahl, String groesse) {
+    String _temp0 = intl.Intl.pluralLogic(
+      anzahl,
+      locale: localeName,
+      other: '$anzahl items',
+      one: '1 item',
+    );
+    return '$_temp0 · $groesse';
+  }
+
+  @override
+  String get aufrNichts => 'Nothing left to go through here.';
+
+  @override
+  String get aufrBehalten => 'Keep';
+
+  @override
+  String get aufrArchiv => 'Archive';
+
+  @override
+  String get aufrPapierkorb => 'Trash';
+
+  @override
+  String get aufrSpaeter => 'Later';
+
+  @override
+  String get aufrRueckgaengig => 'Undo';
+
+  @override
+  String get aufrWischen =>
+      'Swipe: right to keep, up to archive, left to trash.';
+
+  @override
+  String aufrPosition(int nummer, int gesamt) {
+    return '$nummer of $gesamt';
+  }
+
+  @override
+  String get aufrVorgemerkt => 'Marked for the trash';
+
+  @override
+  String get aufrFertigTitel => 'All done';
+
+  @override
+  String aufrBilanz(int behalten, int archiv, int papierkorb) {
+    return '$behalten kept, $archiv archived, $papierkorb marked for the trash.';
+  }
+
+  @override
+  String aufrPapierkorbFrage(int anzahl, String groesse) {
+    String _temp0 = intl.Intl.pluralLogic(
+      anzahl,
+      locale: localeName,
+      other: '$anzahl items',
+      one: '1 item',
+    );
+    return 'Move $_temp0 to the trash? $groesse will be freed once it is emptied.';
+  }
+
+  @override
+  String get aufrInDenPapierkorb => 'Move to trash';
+
+  @override
+  String get aufrVerwerfen => 'Discard marks';
+
+  @override
+  String get aufrWeiter => 'Keep reviewing';
+
+  @override
+  String aufrGewonnen(String groesse) {
+    return '$groesse gained once the trash is emptied.';
+  }
+
+  @override
+  String get aufrNichtsGewonnen =>
+      'No space gained: nothing went to the trash.';
+
+  @override
   String get duplAehnlichkeit => 'Similarity';
 
   @override

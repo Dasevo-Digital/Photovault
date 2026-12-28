@@ -392,6 +392,15 @@ const botennamen = [
   'scr-%', // Samsung: Screenshot als SCR-…
 ];
 
+/// Die Muster aus [botennamen], die Bildschirmfotos meinen – für die
+/// Aufräumliste „Bildschirmfotos“ (#723), getrennt von „Empfangen“.
+const bildschirmfotonamen = [
+  'screenshot%',
+  'screen shot%',
+  'bildschirmfoto%',
+  'scr-%',
+];
+
 /// Die Muster aus [botennamen] als Ausdrücke – `%` heisst beliebig viel,
 /// `_` genau ein Zeichen, wie bei `LIKE`.
 final _botenmuster = [

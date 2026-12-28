@@ -34,6 +34,7 @@ import 'scan_workspace_screen.dart';
 import 'xmp_import_screen.dart';
 import 'datierung_screen.dart';
 import 'aufnahmedaten_screen.dart';
+import 'aufraeumen_screen.dart';
 import '../services/meldungsdienst.dart';
 import '../widgets/stichwortliste_karten.dart';
 import 'ausrichtung_screen.dart';
@@ -615,6 +616,19 @@ class _ToolsScreenState extends State<ToolsScreen> {
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute(
                       builder: (_) => DuplicatesScreen(library: widget.library),
+                    ),
+                  ),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.cleaning_services_outlined),
+                  title: Text(t.aufrTitel),
+                  subtitle: Text(t.aufrText),
+                  isThreeLine: true,
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => AufraeumenScreen(library: widget.library),
                     ),
                   ),
                 ),

@@ -664,6 +664,81 @@
   "statProMonat": "Seasonality – items per month",
   "statKameras": "Most used cameras",
   "bibDuplikate": "Duplicates",
+  "bibAufraeumen": "Clean up",
+  "aufrText": "Lists to go through: screenshots, received images, blurry photos, the largest videos and month by month. Keep, archive or trash each photo.",
+  "aufrListeBildschirmfotos": "Screenshots",
+  "aufrListeEmpfangen": "Received",
+  "aufrListeUnscharf": "Blurry",
+  "aufrListeGrosseVideos": "Largest videos",
+  "aufrListeMonat": "Month by month",
+  "aufrAnzahl": "{anzahl, plural, =1{1 item} other{{anzahl} items}} · {groesse}",
+  "@aufrAnzahl": {
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      },
+      "groesse": {
+        "type": "String"
+      }
+    }
+  },
+  "aufrNichts": "Nothing left to go through here.",
+  "aufrBehalten": "Keep",
+  "aufrArchiv": "Archive",
+  "aufrPapierkorb": "Trash",
+  "aufrSpaeter": "Later",
+  "aufrRueckgaengig": "Undo",
+  "aufrWischen": "Swipe: right to keep, up to archive, left to trash.",
+  "aufrPosition": "{nummer} of {gesamt}",
+  "@aufrPosition": {
+    "placeholders": {
+      "nummer": {
+        "type": "int"
+      },
+      "gesamt": {
+        "type": "int"
+      }
+    }
+  },
+  "aufrVorgemerkt": "Marked for the trash",
+  "aufrFertigTitel": "All done",
+  "aufrBilanz": "{behalten} kept, {archiv} archived, {papierkorb} marked for the trash.",
+  "@aufrBilanz": {
+    "placeholders": {
+      "behalten": {
+        "type": "int"
+      },
+      "archiv": {
+        "type": "int"
+      },
+      "papierkorb": {
+        "type": "int"
+      }
+    }
+  },
+  "aufrPapierkorbFrage": "Move {anzahl, plural, =1{1 item} other{{anzahl} items}} to the trash? {groesse} will be freed once it is emptied.",
+  "@aufrPapierkorbFrage": {
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      },
+      "groesse": {
+        "type": "String"
+      }
+    }
+  },
+  "aufrInDenPapierkorb": "Move to trash",
+  "aufrVerwerfen": "Discard marks",
+  "aufrWeiter": "Keep reviewing",
+  "aufrGewonnen": "{groesse} gained once the trash is emptied.",
+  "@aufrGewonnen": {
+    "placeholders": {
+      "groesse": {
+        "type": "String"
+      }
+    }
+  },
+  "aufrNichtsGewonnen": "No space gained: nothing went to the trash.",
   "duplAehnlichkeit": "Similarity",
   "duplSuchen": "Search",
   "duplSucht": "Searching …",

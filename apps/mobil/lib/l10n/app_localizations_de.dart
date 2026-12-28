@@ -1542,6 +1542,106 @@ class AppTexteDe extends AppTexte {
   String get bibDuplikate => 'Duplikate';
 
   @override
+  String get bibAufraeumen => 'Aufräumen';
+
+  @override
+  String get aufrText =>
+      'Listen zum Durchsehen: Bildschirmfotos, Empfangenes, Unscharfes, die größten Videos und Monat für Monat. Je Foto behalten, ins Archiv oder in den Papierkorb.';
+
+  @override
+  String get aufrListeBildschirmfotos => 'Bildschirmfotos';
+
+  @override
+  String get aufrListeEmpfangen => 'Empfangenes';
+
+  @override
+  String get aufrListeUnscharf => 'Unscharfes';
+
+  @override
+  String get aufrListeGrosseVideos => 'Größte Videos';
+
+  @override
+  String get aufrListeMonat => 'Monat für Monat';
+
+  @override
+  String aufrAnzahl(int anzahl, String groesse) {
+    String _temp0 = intl.Intl.pluralLogic(
+      anzahl,
+      locale: localeName,
+      other: '$anzahl Aufnahmen',
+      one: '1 Aufnahme',
+    );
+    return '$_temp0 · $groesse';
+  }
+
+  @override
+  String get aufrNichts => 'Hier ist nichts mehr durchzusehen.';
+
+  @override
+  String get aufrBehalten => 'Behalten';
+
+  @override
+  String get aufrArchiv => 'Archiv';
+
+  @override
+  String get aufrPapierkorb => 'Papierkorb';
+
+  @override
+  String get aufrSpaeter => 'Später';
+
+  @override
+  String get aufrRueckgaengig => 'Rückgängig';
+
+  @override
+  String get aufrWischen =>
+      'Wischen: nach rechts behalten, nach oben ins Archiv, nach links in den Papierkorb.';
+
+  @override
+  String aufrPosition(int nummer, int gesamt) {
+    return '$nummer von $gesamt';
+  }
+
+  @override
+  String get aufrVorgemerkt => 'Für den Papierkorb vorgemerkt';
+
+  @override
+  String get aufrFertigTitel => 'Durchgesehen';
+
+  @override
+  String aufrBilanz(int behalten, int archiv, int papierkorb) {
+    return '$behalten behalten, $archiv ins Archiv, $papierkorb für den Papierkorb vorgemerkt.';
+  }
+
+  @override
+  String aufrPapierkorbFrage(int anzahl, String groesse) {
+    String _temp0 = intl.Intl.pluralLogic(
+      anzahl,
+      locale: localeName,
+      other: '$anzahl Aufnahmen',
+      one: '1 Aufnahme',
+    );
+    return '$_temp0 in den Papierkorb legen? Sobald er geleert ist, werden $groesse frei.';
+  }
+
+  @override
+  String get aufrInDenPapierkorb => 'In den Papierkorb legen';
+
+  @override
+  String get aufrVerwerfen => 'Vormerkungen verwerfen';
+
+  @override
+  String get aufrWeiter => 'Weiter durchsehen';
+
+  @override
+  String aufrGewonnen(String groesse) {
+    return '$groesse gewonnen, sobald der Papierkorb geleert ist.';
+  }
+
+  @override
+  String get aufrNichtsGewonnen =>
+      'Kein Platz gewonnen: Nichts ging in den Papierkorb.';
+
+  @override
   String get duplAehnlichkeit => 'Ähnlichkeit';
 
   @override

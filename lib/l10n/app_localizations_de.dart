@@ -2195,6 +2195,134 @@ class AppTexteDe extends AppTexte {
   String get werkzDuplikateText => 'Auf Basis der CLIP-Bild-Embeddings';
 
   @override
+  String get aufrTitel => 'Aufräumen';
+
+  @override
+  String get aufrText =>
+      'Listen zum Durchsehen: Bildschirmfotos, Empfangenes, Unscharfes, die größten Videos und Monat für Monat. Je Foto behalten, ins Archiv oder in den Papierkorb.';
+
+  @override
+  String get aufrListeBildschirmfotos => 'Bildschirmfotos';
+
+  @override
+  String get aufrListeBildschirmfotosText =>
+      'Nach dem Dateinamen oder PNG ohne Kameradaten';
+
+  @override
+  String get aufrListeEmpfangen => 'Empfangenes';
+
+  @override
+  String get aufrListeEmpfangenText =>
+      'Bilder aus Messengern und alles ohne Kameradaten';
+
+  @override
+  String get aufrListeUnscharf => 'Unscharfes';
+
+  @override
+  String get aufrListeUnscharfText => 'Das unschärfste Foto zuerst';
+
+  @override
+  String get aufrListeGrosseVideos => 'Größte Videos';
+
+  @override
+  String get aufrListeGrosseVideosText => 'Das größte Video zuerst';
+
+  @override
+  String get aufrListeMonat => 'Monat für Monat';
+
+  @override
+  String get aufrListeMonatText => 'Alles aus einem Monat, der älteste zuerst';
+
+  @override
+  String aufrAnzahl(int anzahl, String groesse) {
+    String _temp0 = intl.Intl.pluralLogic(
+      anzahl,
+      locale: localeName,
+      other: '$anzahl Aufnahmen',
+      one: '1 Aufnahme',
+    );
+    return '$_temp0 · $groesse';
+  }
+
+  @override
+  String get aufrNichts => 'Hier ist nichts mehr durchzusehen.';
+
+  @override
+  String get aufrDurchsehen => 'Durchsehen';
+
+  @override
+  String get aufrBehalten => 'Behalten';
+
+  @override
+  String get aufrArchiv => 'Archiv';
+
+  @override
+  String get aufrPapierkorb => 'Papierkorb';
+
+  @override
+  String get aufrSpaeter => 'Später';
+
+  @override
+  String get aufrTasten =>
+      'Tasten: → behalten, ↑ Archiv, ← oder Entf Papierkorb, ↓ später, Z rückgängig. Oder wischen: rechts, oben, links.';
+
+  @override
+  String aufrPosition(int nummer, int gesamt) {
+    return '$nummer von $gesamt';
+  }
+
+  @override
+  String get aufrVorgemerkt => 'Für den Papierkorb vorgemerkt';
+
+  @override
+  String get aufrFertigTitel => 'Durchgesehen';
+
+  @override
+  String aufrBilanz(int behalten, int archiv, int papierkorb) {
+    return '$behalten behalten, $archiv ins Archiv, $papierkorb für den Papierkorb vorgemerkt.';
+  }
+
+  @override
+  String aufrPapierkorbFrage(int anzahl, String groesse) {
+    String _temp0 = intl.Intl.pluralLogic(
+      anzahl,
+      locale: localeName,
+      other: '$anzahl Aufnahmen',
+      one: '1 Aufnahme',
+    );
+    return '$_temp0 in den Papierkorb legen? Sobald er geleert ist, werden $groesse frei.';
+  }
+
+  @override
+  String get aufrInDenPapierkorb => 'In den Papierkorb legen';
+
+  @override
+  String get aufrVerwerfen => 'Vormerkungen verwerfen';
+
+  @override
+  String get aufrWeiter => 'Weiter durchsehen';
+
+  @override
+  String aufrGewonnen(String groesse) {
+    return '$groesse gewonnen, sobald der Papierkorb geleert ist.';
+  }
+
+  @override
+  String get aufrNichtsGewonnen =>
+      'Kein Platz gewonnen: Nichts ging in den Papierkorb.';
+
+  @override
+  String aufrInPapierkorbGelegt(int anzahl) {
+    String _temp0 = intl.Intl.pluralLogic(
+      anzahl,
+      locale: localeName,
+      other: '$anzahl Aufnahmen',
+      one: '1 Aufnahme',
+    );
+    return '$_temp0 in den Papierkorb gelegt.';
+  }
+
+  @override
   String get werkzStapelTitel => 'Serienbilder gruppieren';
 
   @override

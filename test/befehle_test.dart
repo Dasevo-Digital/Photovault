@@ -295,6 +295,7 @@ void main() {
       const VariantenAufloesen('variante:v1'),
       const SerienvorschlagVerwerfen('a1|a2|a3'),
       const DokumentvorschlaegeVerwerfen(['a3']),
+      AufraeumenBehalten(['a3'], 'bildschirmfotos', zeit: DateTime.utc(2026)),
       const OrtsvorschlagVerwerfen('54.1|10.9'),
       const OrtsvorschlagUebernehmen(['a3'], 54.1, 10.9),
       const OrtsvorschlagUebernehmen(
@@ -525,6 +526,7 @@ void main() {
       VariantenAufloesen() => 'variantenAufloesen',
       SerienvorschlagVerwerfen() => 'serienvorschlagVerwerfen',
       DokumentvorschlaegeVerwerfen() => 'dokumentvorschlaegeVerwerfen',
+      AufraeumenBehalten() => 'aufraeumenBehalten',
       OrtsvorschlagVerwerfen() => 'ortsvorschlagVerwerfen',
       OrtsvorschlagUebernehmen() => 'ortsvorschlagUebernehmen',
       OrteAusSpurSetzen() => 'orteAusSpurSetzen',
@@ -1317,6 +1319,7 @@ const _einordnung = <String, _Art>{
   'verwirfSerienvorschlag': _Art.befehl,
   // Vorschläge, Erinnerungen, Orte
   'verwirfDokumentvorschlaege': _Art.befehl,
+  'setzeAufraeumBehalten': _Art.befehl,
   'verwirfOrtsvorschlag': _Art.befehl,
   'uebernimmOrtsvorschlag': _Art.befehl,
   'merkeErinnerung': _Art.befehl,

@@ -18,6 +18,7 @@ abstract final class Bibliotheksfarben {
   static const statistik = Color(0xFF0090FF);
   static const fotokammer = Color(0xFFAD7F58);
   static const duplikate = Color(0xFF3E63DD);
+  static const aufraeumen = Color(0xFF29A383);
   static const aufnahmedaten = Color(0xFFFFA01C);
   static const archiv = Color(0xFF6F6E77);
   static const papierkorb = Color(0xFF8B8D98);
@@ -51,6 +52,7 @@ abstract final class Bibliothekssymbole {
   static const statistik = Icons.bar_chart_rounded;
   static const fotokammer = Icons.move_to_inbox_outlined;
   static const duplikate = Icons.filter_none_rounded;
+  static const aufraeumen = Icons.cleaning_services_outlined;
   static const aufnahmedaten = Icons.event_available_outlined;
   static const archiv = Icons.archive_outlined;
   static const papierkorb = Icons.delete_outline_rounded;

@@ -33,6 +33,7 @@
   <symbol id="i-stammbaum" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2.3"/><circle cx="5.5" cy="19" r="2.3"/><circle cx="18.5" cy="19" r="2.3"/><path d="M12 7.3V12M5.5 16.7v-2.2A2.5 2.5 0 0 1 8 12h8a2.5 2.5 0 0 1 2.5 2.5v2.2"/></symbol>
   <symbol id="i-statistik" viewBox="0 0 24 24"><path d="M3.5 20.5h17"/><rect x="5" y="11" width="3.4" height="6.5" rx="1.2"/><rect x="10.3" y="5" width="3.4" height="12.5" rx="1.2"/><rect x="15.6" y="13.5" width="3.4" height="4" rx="1.2"/></symbol>
   <symbol id="i-duplikate" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="11.5" height="11.5" rx="2.5"/><rect x="9" y="9" width="11.5" height="11.5" rx="2.5"/></symbol>
+  <symbol id="i-aufraeumen" viewBox="0 0 24 24"><path d="M15 3.5l-3.2 8M6 12.5h10.5l1.5 8H4.5zM9 16v4.5M12.5 16v4.5"/></symbol>
   <symbol id="i-aufnahmedaten" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M8.5 15l2.5 2.5 4.5-5"/></symbol>
   <symbol id="i-fotokammer" viewBox="0 0 24 24"><path d="M4 13.5l2.2-7.4A1.5 1.5 0 0 1 7.6 5h8.8a1.5 1.5 0 0 1 1.4 1.1l2.2 7.4M4 13.5V18a1.5 1.5 0 0 0 1.5 1.5h13A1.5 1.5 0 0 0 20 18v-4.5M4 13.5h4.5l1 2h5l1-2H20M12 7.5v4.5M9.8 9.8L12 12l2.2-2.2"/></symbol>
   <symbol id="i-archiv" viewBox="0 0 24 24"><path d="M3.5 5.5h17v4h-17zM5 9.5v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9M10 13h4"/></symbol>
@@ -176,6 +177,13 @@
     </div>
     <p id="dupl-hinweis" class="leise"></p>
     <div id="dupl-gruppen"></div>
+  </section>
+  <section id="bereich-aufraeumen" hidden>
+    <div class="zeile">
+      <h2 id="aufr-titel">Aufräumen</h2>
+    </div>
+    <p id="aufr-hinweis" class="leise"></p>
+    <div id="aufr-inhalt"></div>
   </section>
   <section id="bereich-fotokammer" hidden>
     <div class="zeile">
@@ -1098,7 +1106,7 @@
 <script src="passkeys.js"></script>
 <script src="app.js"></script>
 <script src="beschriftungen.js"></script>
-<!-- entwickeln.js, lebensbaum.js, stammbaum.js und kammer.js lädt app.js erst, wenn sie gebraucht werden. -->
+<!-- entwickeln.js, lebensbaum.js, stammbaum.js, kammer.js und aufraeumen.js lädt app.js erst, wenn sie gebraucht werden. -->
 <script src="hochladen.js"></script>
 </body>
 </html>

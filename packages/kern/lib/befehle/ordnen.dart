@@ -277,6 +277,47 @@ final class DokumentvorschlaegeVerwerfen extends Befehl<void> {
   Future<void> anwenden(AppDatabase db) => db.verwirfDokumentvorschlaege(ids);
 }
 
+/// Beim Aufräumen behalten (#723): Die Liste [liste] bietet diese
+/// Aufnahmen nicht mehr an. Mit `an: false` wieder vergessen – so nimmt
+/// „Rückgängig“ ein Behalten zurück.
+///
+/// Den Zeitpunkt bringt der Befehl mit wie [InDenPapierkorb]: Sonst
+/// stünden auf Gerät und Server verschiedene Werte.
+final class AufraeumenBehalten extends Befehl<void> {
+  AufraeumenBehalten(this.ids, this.liste, {this.an = true, DateTime? zeit})
+    : zeit = zeit ?? DateTime.now();
+
+  static AufraeumenBehalten aus(Map<String, Object?> w) => AufraeumenBehalten(
+    _kennungen(w['ids']),
+    Aufraeumliste.values.byName(w['liste']! as String).name,
+    an: w['an'] as bool? ?? true,
+    zeit: switch (w['zeit']) {
+      final String z => DateTime.tryParse(z),
+      _ => null,
+    },
+  );
+
+  final List<String> ids;
+  final String liste;
+  final bool an;
+  final DateTime zeit;
+
+  @override
+  String get art => 'aufraeumenBehalten';
+
+  @override
+  Map<String, Object?> get werte => {
+    'ids': ids,
+    'liste': liste,
+    'an': an,
+    'zeit': zeit.toUtc().toIso8601String(),
+  };
+
+  @override
+  Future<void> anwenden(AppDatabase db) =>
+      db.setzeAufraeumBehalten(ids, liste, an: an, zeit: zeit);
+}
+
 /// Einen Ortsvorschlag nicht mehr zeigen.
 final class OrtsvorschlagVerwerfen extends Befehl<void> {
   const OrtsvorschlagVerwerfen(this.schluessel);

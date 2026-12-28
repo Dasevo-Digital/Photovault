@@ -443,6 +443,10 @@ Handler baueApi({
     ..get('/api/v1/stammbaum', api.stammbaum)
     ..get('/api/v1/lebensbaum', api.lebensbaum)
     ..get('/api/v1/duplikate', api.duplikate)
+    // Aufräumen (#723): die Listen wie am Rechner. Entschieden wird über
+    // die Befehle (aufraeumenBehalten, archivSetzen, inDenPapierkorb).
+    ..get('/api/v1/aufraeumen', api.aufraeumen)
+    ..get('/api/v1/aufraeumen/<liste>', api.aufraeumliste)
     ..get('/api/v1/aufnahmedaten', api.aufnahmedaten)
     ..post('/api/v1/aufnahmen/liste', api.liste)
     ..get('/api/v1/erinnerungen', api.erinnerungen)
@@ -1694,6 +1698,45 @@ class _Api {
             'behalten': g.behalten.id,
             'loeschbar': [for (final a in g.loeschbar) a.id],
           },
+      ],
+    });
+  }
+
+  /// Die Aufräumlisten wie am Rechner (#723): was jede noch anbietet, mit
+  /// Platz in Bytes, und die Monate für „Monat für Monat“. Was ein Gerät
+  /// behalten hat, fehlt hier schon – das Behalten wird abgeglichen.
+  Future<Response> aufraeumen(Request anfrage) async {
+    final db = (await _bereich(anfrage)).bibliothek.db;
+    final zahlen = await db.aufraeumzahlen();
+    return _json({
+      'listen': {
+        for (final MapEntry(key: l, value: z) in zahlen.entries)
+          l.name: {'anzahl': z.anzahl, 'bytes': z.bytes},
+      },
+      'monate': [
+        for (final m in await db.aufraeummonate())
+          {'jahr': m.jahr, 'monat': m.monat, 'anzahl': m.anzahl},
+      ],
+    });
+  }
+
+  /// Die Aufnahmen einer Aufräumliste, in der Reihenfolge des Rechners;
+  /// für „Monat für Monat“ mit `jahr` und `monat`.
+  Future<Response> aufraeumliste(Request anfrage, String liste) async {
+    final l = Aufraeumliste.values.asNameMap()[liste];
+    if (l == null) return _json({'fehler': 'liste'}, status: 404);
+    final q = anfrage.url.queryParameters;
+    final db = (await _bereich(anfrage)).bibliothek.db;
+    final posten = await db.aufraeumliste(
+      l,
+      jahr: int.tryParse(q['jahr'] ?? ''),
+      monat: int.tryParse(q['monat'] ?? ''),
+    );
+    return _json({
+      'liste': l.name,
+      'aufnahmen': [
+        for (final a in posten)
+          {...zeileAlsJson(Rasterzeile.aus(a)), 'bytes': a.fileSizeBytes},
       ],
     });
   }

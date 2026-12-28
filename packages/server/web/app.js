@@ -161,6 +161,8 @@ const BIBLIOTHEK = [
       // Nur hier und am Rechner, nicht auf dem Telefon (#336).
       { bereich: 'fotokammer', weg: '#/fotokammer', text: 'Fotokammer', symbol: 'fotokammer', farbe: '#ad7f58' },
       { bereich: 'duplikate', weg: '#/duplikate', text: 'Duplikate', symbol: 'duplikate', farbe: '#3e63dd' },
+      // Listen zum Durchsehen, wie am Rechner und auf dem Telefon (#723).
+      { bereich: 'aufraeumen', weg: '#/aufraeumen', text: 'Aufräumen', symbol: 'aufraeumen', farbe: '#29a383' },
       { bereich: 'aufnahmedaten', weg: '#/aufnahmedaten', text: 'Aufnahmedaten', symbol: 'aufnahmedaten', farbe: '#ffa01c' },
       // Aus der Zeitleiste genommen, ohne gesperrt zu sein (#304).
       { bereich: 'archiv', weg: '#/archiv', text: 'Archiv', symbol: 'archiv', farbe: '#6f6e77' },
@@ -9006,6 +9008,7 @@ async function zeigeWeg(art) {
       case 'stammbaum': await ladeSkript('lebensbaum.js'); await ladeSkript('stammbaum.js'); await zeigeStammbaum(teile[1]); break;
       case 'lebensbaum': await ladeSkript('lebensbaum.js'); await zeigeLebensbaum(teile[1]); break;
       case 'duplikate': await zeigeDuplikate(); break;
+      case 'aufraeumen': await ladeSkript('aufraeumen.js'); await zeigeAufraeumen(teile[1], teile[2], teile[3]); break;
       case 'fotokammer': await ladeSkript('kammer.js'); await zeigeKammer(); break;
       case 'aufnahmedaten': await zeigeAufnahmedaten(); break;
       case 'serie': await zeigeSerie(teile[1]); break;

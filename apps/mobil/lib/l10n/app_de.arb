@@ -925,6 +925,81 @@
   "statProMonat": "Saisonalität – Aufnahmen pro Monat",
   "statKameras": "Häufigste Kameras",
   "bibDuplikate": "Duplikate",
+  "bibAufraeumen": "Aufräumen",
+  "aufrText": "Listen zum Durchsehen: Bildschirmfotos, Empfangenes, Unscharfes, die größten Videos und Monat für Monat. Je Foto behalten, ins Archiv oder in den Papierkorb.",
+  "aufrListeBildschirmfotos": "Bildschirmfotos",
+  "aufrListeEmpfangen": "Empfangenes",
+  "aufrListeUnscharf": "Unscharfes",
+  "aufrListeGrosseVideos": "Größte Videos",
+  "aufrListeMonat": "Monat für Monat",
+  "aufrAnzahl": "{anzahl, plural, =1{1 Aufnahme} other{{anzahl} Aufnahmen}} · {groesse}",
+  "@aufrAnzahl": {
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      },
+      "groesse": {
+        "type": "String"
+      }
+    }
+  },
+  "aufrNichts": "Hier ist nichts mehr durchzusehen.",
+  "aufrBehalten": "Behalten",
+  "aufrArchiv": "Archiv",
+  "aufrPapierkorb": "Papierkorb",
+  "aufrSpaeter": "Später",
+  "aufrRueckgaengig": "Rückgängig",
+  "aufrWischen": "Wischen: nach rechts behalten, nach oben ins Archiv, nach links in den Papierkorb.",
+  "aufrPosition": "{nummer} von {gesamt}",
+  "@aufrPosition": {
+    "placeholders": {
+      "nummer": {
+        "type": "int"
+      },
+      "gesamt": {
+        "type": "int"
+      }
+    }
+  },
+  "aufrVorgemerkt": "Für den Papierkorb vorgemerkt",
+  "aufrFertigTitel": "Durchgesehen",
+  "aufrBilanz": "{behalten} behalten, {archiv} ins Archiv, {papierkorb} für den Papierkorb vorgemerkt.",
+  "@aufrBilanz": {
+    "placeholders": {
+      "behalten": {
+        "type": "int"
+      },
+      "archiv": {
+        "type": "int"
+      },
+      "papierkorb": {
+        "type": "int"
+      }
+    }
+  },
+  "aufrPapierkorbFrage": "{anzahl, plural, =1{1 Aufnahme} other{{anzahl} Aufnahmen}} in den Papierkorb legen? Sobald er geleert ist, werden {groesse} frei.",
+  "@aufrPapierkorbFrage": {
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      },
+      "groesse": {
+        "type": "String"
+      }
+    }
+  },
+  "aufrInDenPapierkorb": "In den Papierkorb legen",
+  "aufrVerwerfen": "Vormerkungen verwerfen",
+  "aufrWeiter": "Weiter durchsehen",
+  "aufrGewonnen": "{groesse} gewonnen, sobald der Papierkorb geleert ist.",
+  "@aufrGewonnen": {
+    "placeholders": {
+      "groesse": {
+        "type": "String"
+      }
+    }
+  },
+  "aufrNichtsGewonnen": "Kein Platz gewonnen: Nichts ging in den Papierkorb.",
   "duplAehnlichkeit": "Ähnlichkeit",
   "duplSuchen": "Suchen",
   "duplSucht": "Suche …",

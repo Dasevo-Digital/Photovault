@@ -3605,6 +3605,192 @@ abstract class AppTexte {
   /// **'Auf Basis der CLIP-Bild-Embeddings'**
   String get werkzDuplikateText;
 
+  /// No description provided for @aufrTitel.
+  ///
+  /// In de, this message translates to:
+  /// **'Aufräumen'**
+  String get aufrTitel;
+
+  /// No description provided for @aufrText.
+  ///
+  /// In de, this message translates to:
+  /// **'Listen zum Durchsehen: Bildschirmfotos, Empfangenes, Unscharfes, die größten Videos und Monat für Monat. Je Foto behalten, ins Archiv oder in den Papierkorb.'**
+  String get aufrText;
+
+  /// No description provided for @aufrListeBildschirmfotos.
+  ///
+  /// In de, this message translates to:
+  /// **'Bildschirmfotos'**
+  String get aufrListeBildschirmfotos;
+
+  /// No description provided for @aufrListeBildschirmfotosText.
+  ///
+  /// In de, this message translates to:
+  /// **'Nach dem Dateinamen oder PNG ohne Kameradaten'**
+  String get aufrListeBildschirmfotosText;
+
+  /// No description provided for @aufrListeEmpfangen.
+  ///
+  /// In de, this message translates to:
+  /// **'Empfangenes'**
+  String get aufrListeEmpfangen;
+
+  /// No description provided for @aufrListeEmpfangenText.
+  ///
+  /// In de, this message translates to:
+  /// **'Bilder aus Messengern und alles ohne Kameradaten'**
+  String get aufrListeEmpfangenText;
+
+  /// No description provided for @aufrListeUnscharf.
+  ///
+  /// In de, this message translates to:
+  /// **'Unscharfes'**
+  String get aufrListeUnscharf;
+
+  /// No description provided for @aufrListeUnscharfText.
+  ///
+  /// In de, this message translates to:
+  /// **'Das unschärfste Foto zuerst'**
+  String get aufrListeUnscharfText;
+
+  /// No description provided for @aufrListeGrosseVideos.
+  ///
+  /// In de, this message translates to:
+  /// **'Größte Videos'**
+  String get aufrListeGrosseVideos;
+
+  /// No description provided for @aufrListeGrosseVideosText.
+  ///
+  /// In de, this message translates to:
+  /// **'Das größte Video zuerst'**
+  String get aufrListeGrosseVideosText;
+
+  /// No description provided for @aufrListeMonat.
+  ///
+  /// In de, this message translates to:
+  /// **'Monat für Monat'**
+  String get aufrListeMonat;
+
+  /// No description provided for @aufrListeMonatText.
+  ///
+  /// In de, this message translates to:
+  /// **'Alles aus einem Monat, der älteste zuerst'**
+  String get aufrListeMonatText;
+
+  /// No description provided for @aufrAnzahl.
+  ///
+  /// In de, this message translates to:
+  /// **'{anzahl, plural, =1{1 Aufnahme} other{{anzahl} Aufnahmen}} · {groesse}'**
+  String aufrAnzahl(int anzahl, String groesse);
+
+  /// No description provided for @aufrNichts.
+  ///
+  /// In de, this message translates to:
+  /// **'Hier ist nichts mehr durchzusehen.'**
+  String get aufrNichts;
+
+  /// No description provided for @aufrDurchsehen.
+  ///
+  /// In de, this message translates to:
+  /// **'Durchsehen'**
+  String get aufrDurchsehen;
+
+  /// No description provided for @aufrBehalten.
+  ///
+  /// In de, this message translates to:
+  /// **'Behalten'**
+  String get aufrBehalten;
+
+  /// No description provided for @aufrArchiv.
+  ///
+  /// In de, this message translates to:
+  /// **'Archiv'**
+  String get aufrArchiv;
+
+  /// No description provided for @aufrPapierkorb.
+  ///
+  /// In de, this message translates to:
+  /// **'Papierkorb'**
+  String get aufrPapierkorb;
+
+  /// No description provided for @aufrSpaeter.
+  ///
+  /// In de, this message translates to:
+  /// **'Später'**
+  String get aufrSpaeter;
+
+  /// No description provided for @aufrTasten.
+  ///
+  /// In de, this message translates to:
+  /// **'Tasten: → behalten, ↑ Archiv, ← oder Entf Papierkorb, ↓ später, Z rückgängig. Oder wischen: rechts, oben, links.'**
+  String get aufrTasten;
+
+  /// No description provided for @aufrPosition.
+  ///
+  /// In de, this message translates to:
+  /// **'{nummer} von {gesamt}'**
+  String aufrPosition(int nummer, int gesamt);
+
+  /// No description provided for @aufrVorgemerkt.
+  ///
+  /// In de, this message translates to:
+  /// **'Für den Papierkorb vorgemerkt'**
+  String get aufrVorgemerkt;
+
+  /// No description provided for @aufrFertigTitel.
+  ///
+  /// In de, this message translates to:
+  /// **'Durchgesehen'**
+  String get aufrFertigTitel;
+
+  /// No description provided for @aufrBilanz.
+  ///
+  /// In de, this message translates to:
+  /// **'{behalten} behalten, {archiv} ins Archiv, {papierkorb} für den Papierkorb vorgemerkt.'**
+  String aufrBilanz(int behalten, int archiv, int papierkorb);
+
+  /// No description provided for @aufrPapierkorbFrage.
+  ///
+  /// In de, this message translates to:
+  /// **'{anzahl, plural, =1{1 Aufnahme} other{{anzahl} Aufnahmen}} in den Papierkorb legen? Sobald er geleert ist, werden {groesse} frei.'**
+  String aufrPapierkorbFrage(int anzahl, String groesse);
+
+  /// No description provided for @aufrInDenPapierkorb.
+  ///
+  /// In de, this message translates to:
+  /// **'In den Papierkorb legen'**
+  String get aufrInDenPapierkorb;
+
+  /// No description provided for @aufrVerwerfen.
+  ///
+  /// In de, this message translates to:
+  /// **'Vormerkungen verwerfen'**
+  String get aufrVerwerfen;
+
+  /// No description provided for @aufrWeiter.
+  ///
+  /// In de, this message translates to:
+  /// **'Weiter durchsehen'**
+  String get aufrWeiter;
+
+  /// No description provided for @aufrGewonnen.
+  ///
+  /// In de, this message translates to:
+  /// **'{groesse} gewonnen, sobald der Papierkorb geleert ist.'**
+  String aufrGewonnen(String groesse);
+
+  /// No description provided for @aufrNichtsGewonnen.
+  ///
+  /// In de, this message translates to:
+  /// **'Kein Platz gewonnen: Nichts ging in den Papierkorb.'**
+  String get aufrNichtsGewonnen;
+
+  /// No description provided for @aufrInPapierkorbGelegt.
+  ///
+  /// In de, this message translates to:
+  /// **'{anzahl, plural, =1{1 Aufnahme} other{{anzahl} Aufnahmen}} in den Papierkorb gelegt.'**
+  String aufrInPapierkorbGelegt(int anzahl);
+
   /// No description provided for @werkzStapelTitel.
   ///
   /// In de, this message translates to:

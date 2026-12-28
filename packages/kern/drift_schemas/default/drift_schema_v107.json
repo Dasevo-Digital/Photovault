@@ -5290,6 +5290,54 @@
       "references": [],
       "type": "table",
       "data": {
+        "name": "aufraeum_behalten",
+        "was_declared_in_moor": false,
+        "columns": [
+          {
+            "name": "asset_id",
+            "getter_name": "assetId",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "liste",
+            "getter_name": "liste",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "behalten_am",
+            "getter_name": "behaltenAm",
+            "moor_type": "dateTime",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          }
+        ],
+        "is_virtual": false,
+        "without_rowid": false,
+        "constraints": [],
+        "explicit_pk": [
+          "asset_id",
+          "liste"
+        ]
+      }
+    },
+    {
+      "id": 50,
+      "references": [],
+      "type": "table",
+      "data": {
         "name": "gemerkte_erinnerungen",
         "was_declared_in_moor": false,
         "columns": [
@@ -5353,7 +5401,7 @@
       }
     },
     {
-      "id": 50,
+      "id": 51,
       "references": [],
       "type": "table",
       "data": {
@@ -5390,7 +5438,7 @@
       }
     },
     {
-      "id": 51,
+      "id": 52,
       "references": [
         0
       ],
@@ -5535,7 +5583,7 @@
       }
     },
     {
-      "id": 52,
+      "id": 53,
       "references": [],
       "type": "table",
       "data": {
@@ -5592,7 +5640,7 @@
       }
     },
     {
-      "id": 53,
+      "id": 54,
       "references": [],
       "type": "table",
       "data": {
@@ -5697,7 +5745,7 @@
       }
     },
     {
-      "id": 54,
+      "id": 55,
       "references": [],
       "type": "table",
       "data": {
@@ -5754,7 +5802,7 @@
       }
     },
     {
-      "id": 55,
+      "id": 56,
       "references": [],
       "type": "table",
       "data": {
@@ -5895,7 +5943,7 @@
       }
     },
     {
-      "id": 56,
+      "id": 57,
       "references": [
         19
       ],
@@ -5914,7 +5962,7 @@
       }
     },
     {
-      "id": 57,
+      "id": 58,
       "references": [
         20
       ],
@@ -6372,6 +6420,15 @@
         {
           "dialect": "sqlite",
           "sql": "CREATE TABLE IF NOT EXISTS \"verworfene_dokumente\" (\"asset_id\" TEXT NOT NULL, \"verworfen_am\" INTEGER NOT NULL, PRIMARY KEY (\"asset_id\"));"
+        }
+      ]
+    },
+    {
+      "name": "aufraeum_behalten",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE TABLE IF NOT EXISTS \"aufraeum_behalten\" (\"asset_id\" TEXT NOT NULL, \"liste\" TEXT NOT NULL, \"behalten_am\" INTEGER NOT NULL, PRIMARY KEY (\"asset_id\", \"liste\"));"
         }
       ]
     },

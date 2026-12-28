@@ -743,6 +743,94 @@
   "werkzSichtenText": "Opens every photo and video that is still unrated in full-screen culling mode, for going through and rating them quickly.",
   "werkzDuplikateTitel": "Find duplicates & similar photos",
   "werkzDuplikateText": "Based on the CLIP image embeddings",
+  "aufrTitel": "Clean up",
+  "aufrText": "Lists to go through: screenshots, received images, blurry photos, the largest videos and month by month. Keep, archive or trash each photo.",
+  "aufrListeBildschirmfotos": "Screenshots",
+  "aufrListeBildschirmfotosText": "By file name, or PNG without camera data",
+  "aufrListeEmpfangen": "Received",
+  "aufrListeEmpfangenText": "Messenger images and anything without camera data",
+  "aufrListeUnscharf": "Blurry",
+  "aufrListeUnscharfText": "Blurriest photo first",
+  "aufrListeGrosseVideos": "Largest videos",
+  "aufrListeGrosseVideosText": "Largest video first",
+  "aufrListeMonat": "Month by month",
+  "aufrListeMonatText": "Everything from one month, oldest month first",
+  "aufrAnzahl": "{anzahl, plural, =1{1 item} other{{anzahl} items}} · {groesse}",
+  "@aufrAnzahl": {
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      },
+      "groesse": {
+        "type": "String"
+      }
+    }
+  },
+  "aufrNichts": "Nothing left to go through here.",
+  "aufrDurchsehen": "Review",
+  "aufrBehalten": "Keep",
+  "aufrArchiv": "Archive",
+  "aufrPapierkorb": "Trash",
+  "aufrSpaeter": "Later",
+  "aufrTasten": "Keys: → keep, ↑ archive, ← or Delete trash, ↓ later, Z undo. Or swipe: right, up, left.",
+  "aufrPosition": "{nummer} of {gesamt}",
+  "@aufrPosition": {
+    "placeholders": {
+      "nummer": {
+        "type": "int"
+      },
+      "gesamt": {
+        "type": "int"
+      }
+    }
+  },
+  "aufrVorgemerkt": "Marked for the trash",
+  "aufrFertigTitel": "All done",
+  "aufrBilanz": "{behalten} kept, {archiv} archived, {papierkorb} marked for the trash.",
+  "@aufrBilanz": {
+    "placeholders": {
+      "behalten": {
+        "type": "int"
+      },
+      "archiv": {
+        "type": "int"
+      },
+      "papierkorb": {
+        "type": "int"
+      }
+    }
+  },
+  "aufrPapierkorbFrage": "Move {anzahl, plural, =1{1 item} other{{anzahl} items}} to the trash? {groesse} will be freed once it is emptied.",
+  "@aufrPapierkorbFrage": {
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      },
+      "groesse": {
+        "type": "String"
+      }
+    }
+  },
+  "aufrInDenPapierkorb": "Move to trash",
+  "aufrVerwerfen": "Discard marks",
+  "aufrWeiter": "Keep reviewing",
+  "aufrGewonnen": "{groesse} gained once the trash is emptied.",
+  "@aufrGewonnen": {
+    "placeholders": {
+      "groesse": {
+        "type": "String"
+      }
+    }
+  },
+  "aufrNichtsGewonnen": "No space gained: nothing went to the trash.",
+  "aufrInPapierkorbGelegt": "{anzahl, plural, =1{1 item} other{{anzahl} items}} moved to the trash.",
+  "@aufrInPapierkorbGelegt": {
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      }
+    }
+  },
   "werkzStapelTitel": "Group burst shots",
   "werkzStapelText": "Finds similar photos taken close together in time – burst shots, typically – and, if you want, collapses them into one stack with a cover image.",
   "werkzIntegritaetTitel": "Library integrity check",

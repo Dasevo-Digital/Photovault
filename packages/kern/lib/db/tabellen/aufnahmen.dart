@@ -427,6 +427,22 @@ class VerworfeneDokumente extends Table {
   Set<Column> get primaryKey => {assetId};
 }
 
+/// Was beim Aufräumen behalten wurde (#723) – damit dieselbe Liste es nicht
+/// wieder anbietet, auf keinem Gerät.
+///
+/// **Je Liste.** Ein Bildschirmfoto, das bleiben soll, kann trotzdem
+/// unscharf sein; wer es unter „Unscharf“ noch einmal sieht, entscheidet
+/// dort neu. [liste] ist der Name einer `Aufraeumliste`.
+@DataClassName('AufraeumBehaltenZeile')
+class AufraeumBehalten extends Table {
+  TextColumn get assetId => text()();
+  TextColumn get liste => text()();
+  DateTimeColumn get behaltenAm => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {assetId, liste};
+}
+
 /// Weitere Einbettungen eines Videos – eine je zusaetzlich ausgewertetem
 /// Standbild.
 ///
