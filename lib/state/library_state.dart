@@ -3533,7 +3533,17 @@ class LibraryState extends ChangeNotifier {
   ///
   /// Der Durchgang durch `originals/` kostet an 15 358 Dateien 9 ms warm
   /// und 70 ms kalt; billig genug, um daraus einen Zähler zu speisen.
-  Future<List<({String von, String nach})>> verirrteBeipackzettel() async {
+  ///
+  /// Verglichen wird mit `/`, wie die Pfade in der Datenbank stehen
+  /// (#740): Unter Windows liefert [p.relative] `\`, der Sollpfad aus
+  /// [StoragePaths.xmpSidecarPath] aber `/`. Bis 3.89 galt dort deshalb
+  /// jeder Zettel als verirrt, und der Lauf benannte jeden auf sich selbst
+  /// um. [pfadregeln] ist nur für Tests: die eines anderen Systems.
+  Future<List<({String von, String nach})>> verirrteBeipackzettel({
+    p.Context? pfadregeln,
+  }) async {
+    final k = pfadregeln ?? p.context;
+    String alsBibliothekspfad(String x) => p.posix.joinAll(k.split(x));
     final wurzel = Directory(p.join(paths.root.path, 'originals'));
     if (!wurzel.existsSync()) return const [];
     final pfadJeKennung = await db.pfadeJeKennung();
@@ -3543,11 +3553,13 @@ class LibraryState extends ChangeNotifier {
       followLinks: false,
     )) {
       if (eintrag is! File) continue;
-      final rel = p.relative(eintrag.path, from: paths.root.path);
-      if (p.extension(rel).toLowerCase() != '.xmp') continue;
-      final aufnahme = pfadJeKennung[p.basenameWithoutExtension(rel)];
+      final rel = alsBibliothekspfad(
+        k.relative(eintrag.path, from: paths.root.path),
+      );
+      if (p.posix.extension(rel).toLowerCase() != '.xmp') continue;
+      final aufnahme = pfadJeKennung[p.posix.basenameWithoutExtension(rel)];
       if (aufnahme == null) continue;
-      final soll = paths.xmpSidecarPath(aufnahme);
+      final soll = alsBibliothekspfad(paths.xmpSidecarPath(aufnahme));
       if (soll != rel) gefunden.add((von: rel, nach: soll));
     }
     return gefunden;

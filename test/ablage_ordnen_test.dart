@@ -321,6 +321,33 @@ void main() {
     );
   });
 
+  // #740: Unter Windows liefert p.relative `\`, der Sollpfad hat `/`; jeder
+  // Zettel galt dort als verirrt. Die CI prüft nur unter Linux, deshalb hier
+  // mit den Pfadregeln von Windows.
+  test(
+    'mit den Pfadregeln von Windows liegt ein Zettel am Platz richtig',
+    () async {
+      final heil = await lege('w.jpg', DateTime(2020, 4, 5));
+      pfade
+          .absolute(pfade.xmpSidecarPath(heil.relativePath))
+          .writeAsStringSync('<x:xmpmeta/>');
+      final schief = await lege('v.jpg', DateTime(2021, 6, 7));
+      pfade.absolute('originals/00-1/11/${schief.id}.xmp')
+        ..parent.createSync(recursive: true)
+        ..writeAsStringSync('<x:xmpmeta/>');
+
+      // Dazu die des Systems, auf dem der Test läuft.
+      for (final regeln in [p.windows, p.context]) {
+        expect(await library.verirrteBeipackzettel(pfadregeln: regeln), [
+          (
+            von: 'originals/00-1/11/${schief.id}.xmp',
+            nach: pfade.xmpSidecarPath(schief.relativePath),
+          ),
+        ], reason: regeln.style.name);
+      }
+    },
+  );
+
   test('ein Zettel ohne Aufnahme wird in Ruhe gelassen', () async {
     // Löschen ist hier nicht die Aufgabe: Wem der Zettel gehört, weiss
     // niemand mehr, und ein Lauf, der Dateien wegwirft, muss anders
