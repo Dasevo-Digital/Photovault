@@ -135,6 +135,41 @@ void main() {
     },
   );
 
+  /// Ein Video ohne lesbare Kameradaten, wie viele Kameras es ablegen.
+  File video(String name, int n) => File('${ordner.path}/film_$n/$name')
+    ..createSync(recursive: true)
+    ..writeAsBytesSync(List.generate(4096, (i) => (i * n) % 251));
+
+  test(
+    'Hochladen: ein Kameravideo ohne Hersteller bleibt, eines aus dem Messenger nicht',
+    () async {
+      final eigen = await bereich.hochladen.importiereDatei(
+        video('MVI_0001.MOV', 3),
+        {'name': 'MVI_0001.MOV'},
+      );
+      final bote = await bereich.hochladen.importiereDatei(
+        video('VID-20241224-WA0001.mp4', 5),
+        {'name': 'VID-20241224-WA0001.mp4'},
+      );
+      expect(await archiviert(eigen), isFalse);
+      expect(await archiviert(bote), isTrue);
+
+      // Mit Plan genauso.
+      final stand = await ImportPlanDienst(
+        db,
+        bereich.bibliothek.importe,
+      ).aktuellerRegelstand();
+      final datei = video('MVI_0002.MOV', 7);
+      final r = await bereich.hochladen.importiereDatei(datei, {
+        'name': 'MVI_0002.MOV',
+        'sha256': sha256.convert(datei.readAsBytesSync()).toString(),
+        'regelstand': stand,
+      });
+      expect(await archiviert(r), isFalse);
+      expect((r['regeln'] as Map?)?['archivieren'] ?? false, isFalse);
+    },
+  );
+
   test('Hochladen mit Plan: der Beleg nennt das Archiv', () async {
     final stand = await ImportPlanDienst(
       db,
@@ -189,7 +224,7 @@ void main() {
     expect(laden, contains('if (p.archivieren)'));
     for (final d in [
       'Herkunft: Bildschirmfoto/Messenger',
-      'Wie der Suchfilter „Empfangen“: Bildschirmfotos, Bilder aus Messengern und alles ohne Kameradaten, auch Scans.',
+      'Wie der Suchfilter „Empfangen“: Bildschirmfotos, Bilder aus Messengern und Fotos ohne Kameradaten, auch Scans.',
       'Ins Archiv legen',
       'Ins Archiv',
       'Ins Archiv gelegt',

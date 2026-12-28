@@ -61,7 +61,7 @@ bool regelTrifftZu(
               p.extension(dateiname).toLowerCase().replaceFirst('.', ''),
             ),
   // Der Begriff ist der Name der Herkunft, heute nur `empfangen`:
-  // Bildschirmfotos, Bilder aus Boten und alles ohne Kameradaten (#722).
+  // Bildschirmfotos, Bilder aus Boten und Fotos ohne Kameradaten (#722).
   'herkunft' =>
     herkunft != null &&
         herkunft != Aufnahmeherkunft.alle &&

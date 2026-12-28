@@ -2213,7 +2213,7 @@ class AppTexteDe extends AppTexte {
 
   @override
   String get aufrListeEmpfangenText =>
-      'Bilder aus Messengern und alles ohne Kameradaten';
+      'Bilder aus Messengern und Fotos ohne Kameradaten';
 
   @override
   String get aufrListeUnscharf => 'Unscharfes';
@@ -6364,7 +6364,7 @@ class AppTexteDe extends AppTexte {
 
   @override
   String get zeitleisteOhneEmpfangene =>
-      'Empfangenes ausblenden – Bildschirmfotos, Bilder aus Messengern und alles ohne Kameradaten';
+      'Empfangenes ausblenden – Bildschirmfotos, Bilder aus Messengern und Fotos ohne Kameradaten';
 
   @override
   String get zeitleisteMitEmpfangenen => 'Empfangenes wieder zeigen';
@@ -12174,11 +12174,11 @@ class AppTexteDe extends AppTexte {
 
   @override
   String get regelHerkunftWert =>
-      'Bildschirmfotos, Bilder aus Messengern und alles ohne Kameradaten';
+      'Bildschirmfotos, Bilder aus Messengern und Fotos ohne Kameradaten';
 
   @override
   String get regelHerkunftHinweis =>
-      'Dieselbe Erkennung wie der Suchfilter „Empfangen“: kein Kamerahersteller in den Angaben oder ein Name, wie ihn WhatsApp, Signal, Telegram oder ein Bildschirmfoto vergibt. Auch Scans ohne Kameradaten zählen dazu – vor dem Speichern zeigt die Vorschau, welche vorhandenen Fotos passen.';
+      'Dieselbe Erkennung wie der Suchfilter „Empfangen“: ein Foto ohne Kamerahersteller in den Angaben oder ein Name, wie ihn WhatsApp, Signal, Telegram oder ein Bildschirmfoto vergibt. Videos zählen nur nach dem Namen, denn bei vielen Kameravideos fehlt der Hersteller. Auch Scans ohne Kameradaten zählen dazu – vor dem Speichern zeigt die Vorschau, welche vorhandenen Fotos passen.';
 
   @override
   String get regelArchivieren => 'Ins Archiv legen';

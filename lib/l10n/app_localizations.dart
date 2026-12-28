@@ -3638,7 +3638,7 @@ abstract class AppTexte {
   /// No description provided for @aufrListeEmpfangenText.
   ///
   /// In de, this message translates to:
-  /// **'Bilder aus Messengern und alles ohne Kameradaten'**
+  /// **'Bilder aus Messengern und Fotos ohne Kameradaten'**
   String get aufrListeEmpfangenText;
 
   /// No description provided for @aufrListeUnscharf.
@@ -10108,7 +10108,7 @@ abstract class AppTexte {
   /// No description provided for @zeitleisteOhneEmpfangene.
   ///
   /// In de, this message translates to:
-  /// **'Empfangenes ausblenden – Bildschirmfotos, Bilder aus Messengern und alles ohne Kameradaten'**
+  /// **'Empfangenes ausblenden – Bildschirmfotos, Bilder aus Messengern und Fotos ohne Kameradaten'**
   String get zeitleisteOhneEmpfangene;
 
   /// No description provided for @zeitleisteMitEmpfangenen.
@@ -18309,13 +18309,13 @@ abstract class AppTexte {
   /// No description provided for @regelHerkunftWert.
   ///
   /// In de, this message translates to:
-  /// **'Bildschirmfotos, Bilder aus Messengern und alles ohne Kameradaten'**
+  /// **'Bildschirmfotos, Bilder aus Messengern und Fotos ohne Kameradaten'**
   String get regelHerkunftWert;
 
   /// No description provided for @regelHerkunftHinweis.
   ///
   /// In de, this message translates to:
-  /// **'Dieselbe Erkennung wie der Suchfilter „Empfangen“: kein Kamerahersteller in den Angaben oder ein Name, wie ihn WhatsApp, Signal, Telegram oder ein Bildschirmfoto vergibt. Auch Scans ohne Kameradaten zählen dazu – vor dem Speichern zeigt die Vorschau, welche vorhandenen Fotos passen.'**
+  /// **'Dieselbe Erkennung wie der Suchfilter „Empfangen“: ein Foto ohne Kamerahersteller in den Angaben oder ein Name, wie ihn WhatsApp, Signal, Telegram oder ein Bildschirmfoto vergibt. Videos zählen nur nach dem Namen, denn bei vielen Kameravideos fehlt der Hersteller. Auch Scans ohne Kameradaten zählen dazu – vor dem Speichern zeigt die Vorschau, welche vorhandenen Fotos passen.'**
   String get regelHerkunftHinweis;
 
   /// No description provided for @regelArchivieren.

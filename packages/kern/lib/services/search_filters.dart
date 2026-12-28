@@ -417,27 +417,42 @@ final _botenmuster = [
 ];
 
 /// Woher eine Aufnahme kommt – in Dart, was der Suchfilter in SQL prüft
-/// (siehe [Aufnahmeherkunft] und `empfangenSql`): aus einer Kamera nur mit
-/// Hersteller und ohne einen Namen aus [botennamen].
+/// (siehe [Aufnahmeherkunft], `kameraSql` und `empfangenSql`): empfangen
+/// mit einem Namen aus [botennamen], sonst ein Foto ohne Hersteller.
+///
+/// **Videos nur nach dem Namen.** Viele Kameras schreiben den Hersteller
+/// nicht dorthin, wo `kameraAusMoov` ihn liest (Canon und Olympus etwa in
+/// einen eigenen Block). Ohne Hersteller galt jedes solche Video als
+/// empfangen: Die Regel „Ins Archiv legen“ räumte eigene Kameravideos weg,
+/// und das Aufräumen bot sie unter „Empfangenes“ zum Löschen an.
 ///
 /// Für die Regeln beim Import (#722), die eine Aufnahme einzeln ansehen.
 Aufnahmeherkunft herkunftVon({
   required String? hersteller,
   required String dateiname,
+  required bool istVideo,
 }) {
-  if (hersteller == null || hersteller.isEmpty) {
+  final name = dateiname.toLowerCase();
+  if (_botenmuster.any((m) => m.hasMatch(name))) {
     return Aufnahmeherkunft.empfangen;
   }
-  final name = dateiname.toLowerCase();
-  return _botenmuster.any((m) => m.hasMatch(name))
-      ? Aufnahmeherkunft.empfangen
-      : Aufnahmeherkunft.kamera;
+  return istVideo || (hersteller != null && hersteller.isNotEmpty)
+      ? Aufnahmeherkunft.kamera
+      : Aufnahmeherkunft.empfangen;
 }
+
+/// „Aus einer Kamera“ als SQL-Bedingung auf `assets` – dieselbe Regel wie
+/// [herkunftVon]: ein Video oder ein Foto mit Hersteller, beide ohne einen
+/// Namen aus [botennamen]. Nie `NULL`, darf also verneint werden: Ohne
+/// Hersteller wäre `<> ''` NULL, darum steht `IS NOT NULL` davor.
+/// [spalten] steht vor den Spaltennamen, etwa `assets.`.
+String kameraSql([String spalten = '']) =>
+    "((${spalten}type = 'VIDEO' OR (${spalten}camera_make IS NOT NULL "
+    "AND ${spalten}camera_make <> '')) "
+    'AND NOT (${[for (final m in botennamen) "lower(${spalten}original_file_name) LIKE '$m'"].join(' OR ')}))';
 
 /// „Empfangen“ als SQL-Bedingung auf `assets` – dieselbe wie der Suchfilter
 /// (`Aufnahmeherkunft.empfangen`), für Abfragen in rohem SQL: die
 /// Zeitleiste ohne Empfangenes und die Aufräumlisten (#722, #723).
 /// [spalten] steht vor den Spaltennamen, etwa `assets.`.
-String empfangenSql([String spalten = '']) =>
-    "(NOT (${spalten}camera_make IS NOT NULL AND ${spalten}camera_make <> '' "
-    'AND NOT (${[for (final m in botennamen) "lower(${spalten}original_file_name) LIKE '$m'"].join(' OR ')})))';
+String empfangenSql([String spalten = '']) => '(NOT ${kameraSql(spalten)})';

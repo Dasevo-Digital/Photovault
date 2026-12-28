@@ -2196,7 +2196,7 @@ class AppTexteEn extends AppTexte {
 
   @override
   String get aufrListeEmpfangenText =>
-      'Messenger images and anything without camera data';
+      'Messenger images and photos without camera data';
 
   @override
   String get aufrListeUnscharf => 'Blurry';
@@ -6321,7 +6321,7 @@ class AppTexteEn extends AppTexte {
 
   @override
   String get zeitleisteOhneEmpfangene =>
-      'Hide received – screenshots, messenger images and anything without camera data';
+      'Hide received – screenshots, messenger images and photos without camera data';
 
   @override
   String get zeitleisteMitEmpfangenen => 'Show received again';
@@ -12109,11 +12109,11 @@ class AppTexteEn extends AppTexte {
 
   @override
   String get regelHerkunftWert =>
-      'Screenshots, messenger images and anything without camera data';
+      'Screenshots, messenger images and photos without camera data';
 
   @override
   String get regelHerkunftHinweis =>
-      'The same detection as the search filter “Received”: no camera maker in the metadata, or a name as WhatsApp, Signal, Telegram or a screenshot gives it. Scans without camera data count as well – before saving, the preview shows which existing photos match.';
+      'The same detection as the search filter “Received”: a photo without a camera maker in the metadata, or a name as WhatsApp, Signal, Telegram or a screenshot gives it. Videos count by name only, since many camera videos lack the maker. Scans without camera data count as well – before saving, the preview shows which existing photos match.';
 
   @override
   String get regelArchivieren => 'Move to archive';

@@ -35,7 +35,12 @@ void main() {
     await temp.delete(recursive: true);
   });
 
-  Future<void> aufnahme(String id, String name, {String? hersteller}) => db
+  Future<void> aufnahme(
+    String id,
+    String name, {
+    String? hersteller,
+    String typ = 'IMAGE',
+  }) => db
       .into(db.assets)
       .insert(
         AssetsCompanion.insert(
@@ -43,7 +48,7 @@ void main() {
           originalFileName: name,
           relativePath: 'originals/$name',
           checksum: 'p-$id',
-          type: 'IMAGE',
+          type: typ,
           fileCreatedAt: DateTime(2026, 6, 1),
           importedAt: DateTime(2026, 6, 1),
           cameraMake: Value(hersteller),
@@ -95,6 +100,7 @@ void main() {
         herkunft: herkunftVon(
           hersteller: a.cameraMake,
           dateiname: a.originalFileName,
+          istVideo: a.type == 'VIDEO',
         ),
       );
     }
@@ -186,6 +192,52 @@ void main() {
       expect(r.outcome, ImportOutcome.imported);
       expect(await archiviert(r.assetId!), e.pfad == bote.path);
     }
+  });
+
+  test('Videos ohne Hersteller bleiben, Videos aus Messengern nicht', () async {
+    // Viele Kameras schreiben den Hersteller nicht dorthin, wo die App ihn
+    // liest. Sonst landeten eigene Videos still im Archiv.
+    await aufnahme('film', 'MVI_0001.MOV', typ: 'VIDEO');
+    await aufnahme('botenfilm', 'VID-20241224-WA0001.mp4', typ: 'VIDEO');
+    final library = LibraryState()
+      ..db = db
+      ..paths = pfade;
+    final r = await regel();
+    expect(await regelTreffer(db, r), ['botenfilm']);
+    final suche = await db.searchAssets(
+      const SearchFilters(herkunft: Aufnahmeherkunft.empfangen),
+    );
+    expect(suche.map((a) => a.id), ['botenfilm']);
+    expect(
+      (await db.watchRasterzeilen(ohneEmpfangene: true).first).map((z) => z.id),
+      ['film'],
+    );
+    for (final a in await db.select(db.assets).get()) {
+      await library.applyAutomationRules(
+        a.id,
+        fileCreatedAt: a.fileCreatedAt,
+        herkunft: herkunftVon(
+          hersteller: a.cameraMake,
+          dateiname: a.originalFileName,
+          istVideo: a.type == 'VIDEO',
+        ),
+      );
+    }
+    expect(await archiviert('film'), isFalse);
+    expect(await archiviert('botenfilm'), isTrue);
+
+    // Der Plan vor dem Import urteilt genauso.
+    File video(String name) => File(p.join(temp.path, 'quelle', name))
+      ..createSync(recursive: true)
+      ..writeAsBytesSync(List.generate(4096, (i) => (i * 7) % 251));
+    final eigen = video('MVI_0002.MOV');
+    final bote = video('VID-20241224-WA0002.mp4');
+    final plan = await ImportPlanDienst(
+      db,
+      importe,
+    ).erstelle([eigen.path, bote.path]);
+    expect(plan.nachPfad[eigen.path]!.archivieren, isFalse);
+    expect(plan.nachPfad[bote.path]!.archivieren, isTrue);
   });
 
   test('die Zeitleiste ohne Empfangenes – Raster und Liste', () async {

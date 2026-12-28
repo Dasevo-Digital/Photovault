@@ -27,8 +27,8 @@ Future<List<String>> regelTreffer(
       : const <String, Set<String>>{};
   final zeilen = await db
       .customSelect(
-        'SELECT id, latitude, longitude, file_created_at, original_file_name, '
-        'camera_make FROM assets WHERE $rasterSichtbar',
+        'SELECT id, type, latitude, longitude, file_created_at, '
+        'original_file_name, camera_make FROM assets WHERE $rasterSichtbar',
         readsFrom: {db.assets},
       )
       .get();
@@ -44,6 +44,7 @@ Future<List<String>> regelTreffer(
         herkunft: herkunftVon(
           hersteller: z.readNullable<String>('camera_make'),
           dateiname: z.read<String>('original_file_name'),
+          istVideo: z.read<String>('type') == 'VIDEO',
         ),
       ))
         z.read<String>('id'),

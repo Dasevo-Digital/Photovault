@@ -17,7 +17,7 @@
 
 const AUFR_LISTEN = [
   { liste: 'bildschirmfotos', titel: 'Bildschirmfotos', text: 'Nach dem Dateinamen oder PNG ohne Kameradaten' },
-  { liste: 'empfangen', titel: 'Empfangenes', text: 'Bilder aus Messengern und alles ohne Kameradaten' },
+  { liste: 'empfangen', titel: 'Empfangenes', text: 'Bilder aus Messengern und Fotos ohne Kameradaten' },
   { liste: 'unscharf', titel: 'Unscharfes', text: 'Das unschärfste Foto zuerst' },
   { liste: 'grosseVideos', titel: 'Größte Videos', text: 'Das größte Video zuerst' },
 ];

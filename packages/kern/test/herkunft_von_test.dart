@@ -1,13 +1,15 @@
 // #722: Regeln auf die Herkunft sehen eine Aufnahme einzeln an – in Dart,
 // was der Suchfilter „empfangen“ in SQL prüft.
+import 'package:drift/drift.dart' show Value;
+import 'package:drift/native.dart';
 import 'package:kern/db/database.dart';
 import 'package:kern/services/regelpruefung.dart';
 import 'package:kern/services/search_filters.dart';
 import 'package:test/test.dart';
 
 void main() {
-  Aufnahmeherkunft von(String? hersteller, String name) =>
-      herkunftVon(hersteller: hersteller, dateiname: name);
+  Aufnahmeherkunft von(String? hersteller, String name, {bool video = false}) =>
+      herkunftVon(hersteller: hersteller, dateiname: name, istVideo: video);
 
   test('mit Hersteller und gewöhnlichem Namen: aus einer Kamera', () {
     expect(von('Apple', 'IMG_0001.HEIC'), Aufnahmeherkunft.kamera);
@@ -42,12 +44,121 @@ void main() {
     expect(von('Apple', 'IMG_20240512_WA.jpg'), Aufnahmeherkunft.kamera);
   });
 
+  test('Videos ohne Hersteller kommen aus einer Kamera', () {
+    // Canon und Olympus legen ihn in einen eigenen Block, den die App
+    // nicht liest – fast die Hälfte der Videos einer Bibliothek.
+    expect(von(null, 'MVI_0001.MOV', video: true), Aufnahmeherkunft.kamera);
+    expect(von('', 'P1010001.MP4', video: true), Aufnahmeherkunft.kamera);
+    expect(von('Apple', 'IMG_0001.MOV', video: true), Aufnahmeherkunft.kamera);
+  });
+
+  test('Videos aus Messengern bleiben empfangen, mit und ohne Hersteller', () {
+    for (final name in [
+      'VID-20240512-WA0001.mp4',
+      'video_2024-05-12_10-15-00.mp4',
+      'signal-2024-05-12-101500.mp4',
+      'Screenshot_20240512-101500.mp4',
+    ]) {
+      expect(von(null, name, video: true), Aufnahmeherkunft.empfangen);
+      expect(von('Apple', name, video: true), Aufnahmeherkunft.empfangen);
+    }
+  });
+
   test('die SQL-Fassung nennt dieselben Muster', () {
     final sql = empfangenSql('assets.');
     for (final m in botennamen) {
       expect(sql, contains("lower(assets.original_file_name) LIKE '$m'"));
     }
+    expect(sql, contains("assets.type = 'VIDEO'"));
     expect(sql, startsWith('(NOT ('));
+  });
+
+  group('Dart und SQL urteilen gleich', () {
+    late AppDatabase db;
+    setUp(() => db = AppDatabase(NativeDatabase.memory()));
+    tearDown(() => db.close());
+
+    /// Fotos und Videos, mit und ohne Hersteller, mit gewöhnlichem Namen
+    /// und mit dem eines Messengers.
+    final faelle = [
+      for (final typ in ['IMAGE', 'VIDEO'])
+        for (final hersteller in [null, '', 'Canon'])
+          for (final name in ['MVI_0001', 'VID-20240512-WA0001'])
+            (
+              typ: typ,
+              hersteller: hersteller,
+              name: '$name.${typ == 'VIDEO' ? 'mp4' : 'jpg'}',
+            ),
+    ];
+
+    Future<void> lege() async {
+      for (final (i, f) in faelle.indexed) {
+        await db
+            .into(db.assets)
+            .insert(
+              AssetsCompanion.insert(
+                id: 'a$i',
+                originalFileName: f.name,
+                relativePath: 'originals/a$i/${f.name}',
+                checksum: 'p$i',
+                type: f.typ,
+                fileCreatedAt: DateTime(2026, 6, 1, 12, i),
+                importedAt: DateTime(2026, 6, 1),
+                cameraMake: Value(f.hersteller),
+              ),
+            );
+      }
+    }
+
+    Set<String> nachDart(Aufnahmeherkunft h) => {
+      for (final (i, f) in faelle.indexed)
+        if (herkunftVon(
+              hersteller: f.hersteller,
+              dateiname: f.name,
+              istVideo: f.typ == 'VIDEO',
+            ) ==
+            h)
+          'a$i',
+    };
+
+    test('empfangenSql und kameraSql', () async {
+      await lege();
+      Future<Set<String>> wo(String bedingung) async => {
+        for (final z
+            in await db
+                .customSelect('SELECT id FROM assets WHERE $bedingung')
+                .get())
+          z.read<String>('id'),
+      };
+      expect(await wo(empfangenSql()), nachDart(Aufnahmeherkunft.empfangen));
+      expect(await wo(kameraSql()), nachDart(Aufnahmeherkunft.kamera));
+      // Fünf Fotos und nur die drei Videos mit dem Namen eines Messengers.
+      expect(nachDart(Aufnahmeherkunft.empfangen), hasLength(8));
+    });
+
+    test('der Suchfilter', () async {
+      await lege();
+      for (final h in [Aufnahmeherkunft.kamera, Aufnahmeherkunft.empfangen]) {
+        final treffer = await db.searchAssets(SearchFilters(herkunft: h));
+        expect({for (final a in treffer) a.id}, nachDart(h), reason: h.name);
+      }
+    });
+
+    test(
+      'die Aufräumliste „Empfangenes“ bietet keine Kameravideos an',
+      () async {
+        await lege();
+        final liste = await db.aufraeumliste(Aufraeumliste.empfangen);
+        expect({
+          for (final a in liste) a.id,
+        }, nachDart(Aufnahmeherkunft.empfangen));
+        expect(liste.where((a) => a.type == 'VIDEO'), hasLength(3));
+        expect(
+          liste.where((a) => a.type == 'VIDEO').map((a) => a.originalFileName),
+          everyElement(startsWith('VID-')),
+        );
+      },
+    );
   });
 
   group('regelTrifftZu mit der Herkunft', () {

@@ -7,8 +7,8 @@ enum Aufraeumliste {
   /// ohne Kameradaten, wie iPhone und iPad sie ablegen.
   bildschirmfotos,
 
-  /// Der Rest von „Empfangen“ (wie der Suchfilter): Bilder aus Messengern
-  /// und alles ohne Kameradaten.
+  /// Der Rest von „Empfangen“ (wie der Suchfilter): Bilder und Videos aus
+  /// Messengern und Fotos ohne Kameradaten.
   empfangen,
 
   /// Fotos mit einem Schärfewert unter der Schwelle der Suche

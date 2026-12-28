@@ -77,6 +77,7 @@ class Nachbearbeitung {
         herkunft: herkunftVon(
           hersteller: asset.cameraMake,
           dateiname: asset.originalFileName,
+          istVideo: asset.type == 'VIDEO',
         ),
       );
     }

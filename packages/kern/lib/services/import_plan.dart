@@ -453,6 +453,7 @@ class ImportPlanDienst {
               herkunft: herkunftVon(
                 hersteller: a.kamera,
                 dateiname: p.basename(pfad),
+                istVideo: !a.istBild,
               ),
             )) {
               treffen.add(r.name);
