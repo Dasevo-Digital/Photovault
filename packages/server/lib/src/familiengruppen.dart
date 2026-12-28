@@ -269,13 +269,17 @@ class Familiengruppen {
     });
   }
 
+  /// Die Meldung, wenn es den Namen schon gibt – ohne den Namen, damit
+  /// Browser und Apps sie erkennen und in ihrer Sprache sagen.
+  static const nameVergeben = 'Eine Gruppe mit diesem Namen gibt es schon.';
+
   void _pruefeNameFrei(String besitzer, String name, {String? ausser}) {
     if (_db.select(
       'SELECT 1 FROM familiengruppen WHERE besitzer = ? '
       'AND name = ? COLLATE NOCASE AND id IS NOT ?',
       [besitzer, name, ausser],
     ).isNotEmpty) {
-      throw StateError('Eine Gruppe „$name“ gibt es schon.');
+      throw StateError(nameVergeben);
     }
   }
 

@@ -1304,6 +1304,10 @@ const EN = {
   'Sieht noch nichts – teile ein Album oder deine Bibliothek mit der Gruppe.': 'Sees nothing yet – share an album or your library with the group.',
   'Noch keine Gruppen.': 'No groups yet.',
   'Gruppe unbekannt': 'Unknown group',
+  'Eine Gruppe mit diesem Namen gibt es schon.': 'A group with this name already exists.',
+  'Eine Gruppe „{name}“ gibt es schon.': 'A group named “{name}” already exists.',
+  // Ein Name in Anführungszeichen, wie die Sprache sie setzt.
+  '„{name}“': '“{name}”',
   'über eine Gruppe geteilt': 'shared via a group – change it there',
   'Der Name fehlt oder ist zu lang.': 'The name is missing or too long.',
   'zu viele Gruppen': 'too many groups',

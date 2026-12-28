@@ -147,6 +147,14 @@
   "familiengruppeAnlegen": "Anlegen",
   "familiengruppeName": "Name der Gruppe",
   "familiengruppeUmbenennen": "Umbenennen",
+  "familiengruppeNameVergeben": "Eine Gruppe „{name}“ gibt es schon.",
+  "@familiengruppeNameVergeben": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "familiengruppeLoeschen": "Gruppe löschen",
   "familiengruppeLoeschenFrage": "Die Gruppe „{name}“ löschen? Ihre Mitglieder sehen danach nicht mehr, was du mit der Gruppe geteilt hast.",
   "@familiengruppeLoeschenFrage": {
@@ -175,6 +183,15 @@
     }
   },
   "familiengruppeSiehtNichts": "Sieht noch nichts – teile ein Album oder deine Bibliothek mit der Gruppe.",
+  "familiengruppeAlbum": "„{name}“",
+  "@familiengruppeAlbum": {
+    "description": "Ein Albumname in der Liste dessen, was die Gruppe sieht – mit den Anführungszeichen der Sprache.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "familiengruppeBibliothek": "die ganze Bibliothek",
   "familiengruppeMitglieder": "{n, plural, =1{1 Mitglied} other{{n} Mitglieder}}",
   "@familiengruppeMitglieder": {

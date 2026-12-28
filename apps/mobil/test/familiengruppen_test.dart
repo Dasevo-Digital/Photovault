@@ -17,8 +17,8 @@ void main() {
     headers: {'content-type': 'application/json; charset=utf-8'},
   );
 
-  Widget app(Widget kind) => MaterialApp(
-    locale: const Locale('de'),
+  Widget app(Widget kind, {Locale sprache = const Locale('de')}) => MaterialApp(
+    locale: sprache,
     localizationsDelegates: AppTexte.localizationsDelegates,
     supportedLocales: AppTexte.supportedLocales,
     home: kind,
@@ -52,9 +52,19 @@ void main() {
           ],
         });
       }
+      // Einen vergebenen Namen meldet der Server ohne den Namen.
+      bool vergeben(Object? name, [Object? ausser]) => gruppen.any(
+        (g) =>
+            g['id'] != ausser &&
+            '${g['name']}'.toLowerCase() == '$name'.toLowerCase(),
+      );
+      final schonDa = json({
+        'fehler': 'Eine Gruppe mit diesem Namen gibt es schon.',
+      }, 409);
       if (r.url.path == '/api/v1/gruppen') {
         if (r.method == 'POST') {
           final name = (jsonDecode(r.body) as Map)['name'];
+          if (vergeben(name)) return schonDa;
           final g = <String, Object?>{
             'id': 'g${gruppen.length + 1}',
             'name': name,
@@ -70,7 +80,9 @@ void main() {
       if (teile.length >= 4 && teile[2] == 'gruppen') {
         final g = gruppen.firstWhere((g) => g['id'] == teile[3]);
         if (teile.length == 4 && r.method == 'PUT') {
-          g['name'] = (jsonDecode(r.body) as Map)['name'];
+          final name = (jsonDecode(r.body) as Map)['name'];
+          if (vergeben(name, g['id'])) return schonDa;
+          g['name'] = name;
           return json(g);
         }
         if (teile.length == 4 && r.method == 'DELETE') {
@@ -109,13 +121,18 @@ void main() {
   Serververbindung verbindung(MockClient c) =>
       Serververbindung(Uri.parse('https://fotos.example/'), 't', client: c);
 
-  Widget knopf(String text, Future<void> Function(BuildContext) tue) => app(
+  Widget knopf(
+    String text,
+    Future<void> Function(BuildContext) tue, {
+    Locale sprache = const Locale('de'),
+  }) => app(
     Scaffold(
       body: Builder(
         builder: (context) =>
             TextButton(onPressed: () => tue(context), child: Text(text)),
       ),
     ),
+    sprache: sprache,
   );
 
   testWidgets('Gruppen anlegen, Mitglieder aufnehmen und entfernen, '
@@ -173,6 +190,56 @@ void main() {
     await ruhe(tester);
     expect(s.rufe, contains('DELETE /api/v1/gruppen/g1'));
     expect(find.text('Noch keine Gruppen.'), findsOneWidget);
+  });
+
+  testWidgets('auf Englisch: ein vergebener Name und die Alben einer Gruppe '
+      'in der Sprache der App', (tester) async {
+    final s = server();
+    s.gruppen.addAll([
+      {
+        'id': 'g1',
+        'name': 'Family',
+        'mitglieder': const [],
+        'alben': [
+          {'id': 'urlaub', 'name': 'Holiday'},
+        ],
+        'partner': true,
+      },
+      {
+        'id': 'g2',
+        'name': 'Grandparents',
+        'mitglieder': const [],
+        'alben': const [],
+        'partner': false,
+      },
+    ]);
+    final v = verbindung(s.client);
+    await tester.pumpWidget(
+      knopf(
+        'gruppen',
+        (c) => familiengruppenVerwalten(c, v),
+        sprache: const Locale('en'),
+      ),
+    );
+    await tester.tap(find.text('gruppen'));
+    await ruhe(tester);
+    expect(find.text('Sees: “Holiday”, the whole library'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'family');
+    await tester.ensureVisible(find.widgetWithText(FilledButton, 'Create'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Create'));
+    await ruhe(tester);
+    expect(find.text('A group named “family” already exists.'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Rename').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'FAMILY');
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await ruhe(tester);
+    expect(s.rufe, contains('PUT /api/v1/gruppen/g2'));
+    expect(find.text('A group named “FAMILY” already exists.'), findsOneWidget);
+    expect(find.textContaining('gibt es schon'), findsNothing);
   });
 
   testWidgets('mit Konten teilen: eine Gruppe wählen; was über sie geteilt '

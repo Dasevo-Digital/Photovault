@@ -398,6 +398,12 @@ abstract class TeilenTexte {
   /// **'Umbenennen'**
   String get familiengruppeUmbenennen;
 
+  /// No description provided for @familiengruppeNameVergeben.
+  ///
+  /// In de, this message translates to:
+  /// **'Eine Gruppe „{name}“ gibt es schon.'**
+  String familiengruppeNameVergeben(String name);
+
   /// No description provided for @familiengruppeLoeschen.
   ///
   /// In de, this message translates to:
@@ -439,6 +445,12 @@ abstract class TeilenTexte {
   /// In de, this message translates to:
   /// **'Sieht noch nichts – teile ein Album oder deine Bibliothek mit der Gruppe.'**
   String get familiengruppeSiehtNichts;
+
+  /// Ein Albumname in der Liste dessen, was die Gruppe sieht – mit den Anführungszeichen der Sprache.
+  ///
+  /// In de, this message translates to:
+  /// **'„{name}“'**
+  String familiengruppeAlbum(String name);
 
   /// No description provided for @familiengruppeBibliothek.
   ///

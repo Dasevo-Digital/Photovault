@@ -5,6 +5,8 @@ import 'dart:typed_data';
 import 'package:image/image.dart' as img;
 import 'package:photo_vault_server/photo_vault_server.dart';
 import 'package:photo_vault_server/src/albumteilungen.dart' show Albumteilungen;
+import 'package:photo_vault_server/src/familiengruppen.dart'
+    show Familiengruppen;
 import 'package:shelf/shelf.dart';
 import 'package:test/test.dart';
 
@@ -782,15 +784,18 @@ void main() {
 
   test('anlegen, umbenennen, Namen und Konten prüfen', () async {
     final gruppe = await grosseltern();
-    // Derselbe Name, anders geschrieben: vergeben.
+    // Derselbe Name, anders geschrieben: vergeben. Die Meldung trägt den
+    // Namen nicht – die Apps sagen ihn in ihrer Sprache.
+    final doppelt = await json(
+      'POST',
+      '/api/v1/gruppen',
+      token: erikaToken,
+      daten: {'name': ' großeltern '},
+    );
+    expect(doppelt.statusCode, 409);
     expect(
-      (await json(
-        'POST',
-        '/api/v1/gruppen',
-        token: erikaToken,
-        daten: {'name': ' großeltern '},
-      )).statusCode,
-      409,
+      (await jsonAus(doppelt))['fehler'],
+      'Eine Gruppe mit diesem Namen gibt es schon.',
     );
     // Ein anderes Konto darf ihn haben.
     expect(
@@ -850,6 +855,44 @@ void main() {
       [for (final g in await gruppenVon(erikaToken)) g['name']],
       ['Oma und Opa'],
     );
+    // Umbenennen auf einen vergebenen Namen: dieselbe Meldung.
+    final familie = await json(
+      'POST',
+      '/api/v1/gruppen',
+      token: erikaToken,
+      daten: {'name': 'Familie'},
+    );
+    final vergeben = await json(
+      'PUT',
+      '/api/v1/gruppen/${(await jsonAus(familie))['id']}',
+      token: erikaToken,
+      daten: {'name': 'oma und opa'},
+    );
+    expect(vergeben.statusCode, 409);
+    expect(
+      (await jsonAus(vergeben))['fehler'],
+      'Eine Gruppe mit diesem Namen gibt es schon.',
+    );
+  });
+
+  test('die Weboberfläche sagt einen vergebenen Namen und die Alben einer '
+      'Gruppe in ihrer Sprache', () {
+    final app = File('web/app.js').readAsStringSync();
+    final texte = File('web/texte.js').readAsStringSync();
+    final beginn = app.indexOf('async function zeigeGruppen()');
+    final gruppen = app.substring(beginn, app.indexOf('\n}\n', beginn));
+    // Kein Name in fest eingebauten deutschen Anführungszeichen.
+    expect(gruppen, isNot(contains('`„')));
+    expect(gruppen, contains("t('„{name}“', { name: a.name })"));
+    // Die Meldung des Servers erkennt sie und sagt den Namen dazu.
+    expect(app, contains("x.code === '${Familiengruppen.nameVergeben}'"));
+    for (final k in [
+      Familiengruppen.nameVergeben,
+      'Eine Gruppe „{name}“ gibt es schon.',
+      '„{name}“',
+    ]) {
+      expect(texte, contains("'$k':"), reason: k);
+    }
   });
 
   test('die Bibliothek mit der Gruppe teilen', () async {

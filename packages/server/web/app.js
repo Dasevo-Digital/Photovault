@@ -2438,12 +2438,18 @@ $('partner-gruppe-hinzu').addEventListener('click', async () => {
 // ändern kann sie nur, wer sie angelegt hat. Wer dazukommt, bekommt gleich,
 // was die Gruppe hat; wer geht, verliert es.
 
+// Einen vergebenen Namen meldet der Server ohne den Namen (409); hier steht
+// er in der Sprache der Oberfläche dabei.
+function gruppenfehler(x, name) {
+  return x.code === 'Eine Gruppe mit diesem Namen gibt es schon.' ? t('Eine Gruppe „{name}“ gibt es schon.', { name }) : x.message;
+}
+
 async function zeigeGruppen() {
   const [d, andere] = await Promise.all([api('/api/v1/gruppen'), api('/api/v1/konten/andere')]);
   const ul = $('gruppen');
   ul.replaceChildren();
-  const nochmal = async (schritt) => {
-    try { await schritt(); } catch (x) { meldung(x.message); }
+  const nochmal = async (schritt, name) => {
+    try { await schritt(); } catch (x) { meldung(gruppenfehler(x, name)); }
     await zeigeGruppen();
     await zeigePartner();
   };
@@ -2456,7 +2462,7 @@ async function zeigeGruppen() {
     umbenennen.addEventListener('click', () => {
       const name = prompt(t('Neuer Name für „{gruppe}“', { gruppe: g.name }), g.name);
       if (name === null || name.trim() === '' || name.trim() === g.name) return;
-      nochmal(() => api(pfad, { methode: 'PUT', json: { name: name.trim() } }));
+      nochmal(() => api(pfad, { methode: 'PUT', json: { name: name.trim() } }), name.trim());
     });
     const loeschen = el('button', 'knopf', t('Löschen'));
     loeschen.type = 'button';
@@ -2490,7 +2496,7 @@ async function zeigeGruppen() {
       z.append(wahl, hinzu);
       li.append(z);
     }
-    const sieht = [...g.alben.map((a) => `„${a.name}“`), ...(g.partner ? [t('die ganze Bibliothek')] : [])];
+    const sieht = [...g.alben.map((a) => t('„{name}“', { name: a.name })), ...(g.partner ? [t('die ganze Bibliothek')] : [])];
     li.append(el('p', 'leise klein', sieht.length ? t('Sieht: {was}', { was: sieht.join(', ') }) : t('Sieht noch nichts – teile ein Album oder deine Bibliothek mit der Gruppe.')));
     ul.append(li);
   }
@@ -2500,7 +2506,7 @@ async function zeigeGruppen() {
 $('gruppe-anlegen').addEventListener('click', async () => {
   const name = $('gruppe-name').value.trim();
   if (!name) return;
-  try { await api('/api/v1/gruppen', { methode: 'POST', json: { name } }); } catch (x) { meldung(x.message); return; }
+  try { await api('/api/v1/gruppen', { methode: 'POST', json: { name } }); } catch (x) { meldung(gruppenfehler(x, name)); return; }
   $('gruppe-name').value = '';
   await zeigeGruppen();
   await zeigePartner();

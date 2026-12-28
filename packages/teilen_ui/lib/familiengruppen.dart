@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:kern/abgleich/konten.dart' show grundAus;
 import 'package:kern/abgleich/verbindung.dart';
 
 import 'geteilte_alben.dart';
@@ -13,6 +14,10 @@ import 'geteilte_alben.dart';
 // Gruppe hat; wer geht, verliert es. Die Gruppen sieht nur, wer sie anlegt.
 
 String _k(String s) => Uri.encodeComponent(s);
+
+/// So meldet der Server einen Namen, den es unter den eigenen Gruppen schon
+/// gibt (409).
+const _vergeben = 'Eine Gruppe mit diesem Namen gibt es schon.';
 
 /// Eine eigene Familiengruppe, wie der Server sie schickt.
 class Familiengruppe {
@@ -178,11 +183,19 @@ class _GruppenblattState extends State<_Gruppenblatt> {
     }
   }
 
-  Future<void> _tue(Future<void> Function() schritt) async {
+  /// Einen vergebenen Namen meldet der Server ohne ihn; [name] sagt ihn in
+  /// der Sprache der App dazu.
+  Future<void> _tue(Future<void> Function() schritt, {String? name}) async {
     try {
       await schritt();
     } on Serverfehler catch (e) {
-      if (mounted) setState(() => _fehler = teilenFehlertext(context, e));
+      if (!mounted) return;
+      setState(
+        () => _fehler =
+            name != null && e.status == 409 && grundAus(e) == _vergeben
+            ? teilenTexte(context).familiengruppeNameVergeben(name)
+            : teilenFehlertext(context, e),
+      );
       return;
     } on KeineVerbindung {
       if (mounted) {
@@ -201,7 +214,7 @@ class _GruppenblattState extends State<_Gruppenblatt> {
         'name': name,
       });
       _name.clear();
-    });
+    }, name: name);
   }
 
   Future<void> _umbenennen(Familiengruppe g) async {
@@ -218,6 +231,7 @@ class _GruppenblattState extends State<_Gruppenblatt> {
         'api/v1/gruppen/${_k(g.id)}',
         {'name': rein},
       ),
+      name: rein,
     );
   }
 
@@ -263,7 +277,7 @@ class _GruppenblattState extends State<_Gruppenblatt> {
       _ => frei.firstOrNull?.$1,
     };
     final sieht = [
-      for (final a in g.alben) '„$a“',
+      for (final a in g.alben) t.familiengruppeAlbum(a),
       if (g.partner) t.familiengruppeBibliothek,
     ];
     return Card(

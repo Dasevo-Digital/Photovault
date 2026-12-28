@@ -221,6 +221,11 @@ class TeilenTexteEn extends TeilenTexte {
   String get familiengruppeUmbenennen => 'Rename';
 
   @override
+  String familiengruppeNameVergeben(String name) {
+    return 'A group named “$name” already exists.';
+  }
+
+  @override
   String get familiengruppeLoeschen => 'Delete group';
 
   @override
@@ -247,6 +252,11 @@ class TeilenTexteEn extends TeilenTexte {
   @override
   String get familiengruppeSiehtNichts =>
       'Sees nothing yet – share an album or your library with the group.';
+
+  @override
+  String familiengruppeAlbum(String name) {
+    return '“$name”';
+  }
 
   @override
   String get familiengruppeBibliothek => 'the whole library';
