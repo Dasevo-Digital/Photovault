@@ -22,25 +22,51 @@ class Speicherstand {
 /// eine Kopfzeile, dann `Dateisystem 1024-Blöcke Belegt Verfügbar
 /// Anteil Eingehängt`. Ein langer Gerätename steht dank `-P` in derselben
 /// Zeile.
+///
+/// **Von rechts gelesen (#737).** Gerätename und Einhängepunkt dürfen
+/// Leerzeichen enthalten – eine CIFS-Freigabe `//nas/Photo Vault`, ein
+/// Docker-Volume mit cifs-Treiber. Vorher zählten die Spalten 1 und 3 nach
+/// dem Leerraum; mit einem Leerzeichen im Gerätenamen rutschten die Zahlen
+/// weiter, das Ergebnis war `null`, und der Speicherwächter liess still
+/// jeden Upload zu. Jetzt zählt das Feld mit dem Anteil (`68%`), vor
+/// dem drei Zahlen stehen: Blöcke, belegt, verfügbar.
 Speicherstand? speicherAusDf(String ausgabe) {
   final zeilen = ausgabe.trim().split('\n');
   if (zeilen.length < 2) return null;
   final spalten = zeilen.last.trim().split(RegExp(r'\s+'));
   if (spalten.length < 6) return null;
-  final bloecke = int.tryParse(spalten[1]);
-  final verfuegbar = int.tryParse(spalten[3]);
-  if (bloecke == null || verfuegbar == null) return null;
-  return Speicherstand(gesamt: bloecke * 1024, frei: verfuegbar * 1024);
+  final anteil = RegExp(r'^(\d+%|-)$');
+  // Vorn mindestens der Gerätename, hinten mindestens der Einhängepunkt.
+  for (var i = spalten.length - 2; i >= 4; i--) {
+    if (!anteil.hasMatch(spalten[i])) continue;
+    final bloecke = int.tryParse(spalten[i - 3]);
+    final belegt = int.tryParse(spalten[i - 2]);
+    final verfuegbar = int.tryParse(spalten[i - 1]);
+    if (bloecke == null || belegt == null || verfuegbar == null) continue;
+    return Speicherstand(gesamt: bloecke * 1024, frei: verfuegbar * 1024);
+  }
+  return null;
 }
 
 Future<Speicherstand?> _df(Directory ort) async {
   try {
     final r = await Process.run('df', ['-Pk', ort.path]);
-    return r.exitCode == 0 ? speicherAusDf('${r.stdout}') : null;
-  } on ProcessException {
+    final s = r.exitCode == 0 ? speicherAusDf('${r.stdout}') : null;
+    if (s == null) {
+      final ausgabe = '${r.exitCode == 0 ? r.stdout : r.stderr}'.trim();
+      _grundDerMessung = r.exitCode == 0
+          ? 'df -Pk unlesbar: $ausgabe'
+          : 'df -Pk mit Code ${r.exitCode}: $ausgabe';
+    }
+    return s;
+  } on ProcessException catch (e) {
+    _grundDerMessung = 'df fehlt: ${e.message}';
     return null;
   }
 }
+
+/// Warum die letzte Messung mit `df` nichts ergab – fürs Protokoll.
+String? _grundDerMessung;
 
 /// Hält den freien Platz unter den Daten im Blick (Issue #123).
 ///
@@ -74,6 +100,9 @@ class Speicherwaechter {
   Speicherstand? _stand;
   Speicherstand? get stand => _stand;
   Speicherstufe? _stufe;
+
+  /// Ob schon im Protokoll steht, dass nichts zu messen war (#737).
+  var _ohneMessungGemeldet = false;
 
   /// `null`, solange nichts gemessen werden konnte (kein `df`).
   Speicherstufe? get stufe => _stufe;
@@ -166,6 +195,16 @@ class Speicherwaechter {
     final s = await _messung(ort);
     if (s == null) {
       _gemessenFrei.addAll(gesehen);
+      // Einmal ins Protokoll (#737): Ohne Messung nimmt der Server jeden
+      // Upload an, und bisher stand nirgends, warum.
+      if (!_ohneMessungGemeldet && _stand == null) {
+        _ohneMessungGemeldet = true;
+        protokoll(
+          'Speicher: freier Platz unter ${ort.path} nicht messbar'
+          '${_grundDerMessung == null ? '' : ' ($_grundDerMessung)'} – '
+          'Uploads werden ohne Prüfung des Platzes angenommen',
+        );
+      }
       return;
     }
     _stand = s;

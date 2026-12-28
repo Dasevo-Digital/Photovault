@@ -32,9 +32,29 @@ void main() {
       expect(s.anteilBelegt, closeTo(0.69, 0.01));
     });
 
+    test('Leerzeichen in Gerätename und Einhängepunkt (#737)', () {
+      final s = speicherAusDf(
+        'Filesystem         1024-blocks       Used  Available Capacity Mounted on\n'
+        '//nas/Photo Vault   3906250000 1000000000 2906250000      26% /mnt/Photo Vault/daten\n',
+      )!;
+      expect(s.gesamt, 3906250000 * 1024);
+      expect(s.frei, 2906250000 * 1024);
+      // Auch mit Ziffern und einem Prozentzeichen im Namen der Freigabe.
+      final t = speicherAusDf(
+        'Filesystem 1024-blocks Used Available Capacity Mounted on\n'
+        '//nas/Fotos 100% 2024 1000 400 600 40% /mnt/Fotos 2024\n',
+      )!;
+      expect(t.gesamt, 1000 * 1024);
+      expect(t.frei, 600 * 1024);
+    });
+
     test('Unsinn ergibt nichts', () {
       expect(speicherAusDf(''), isNull);
       expect(speicherAusDf('df: /x: No such file or directory'), isNull);
+      expect(
+        speicherAusDf('Filesystem a b c d e\n/dev/x eins zwei drei 5% /'),
+        isNull,
+      );
     });
 
     test('am echten Dateisystem', () async {
@@ -81,6 +101,31 @@ void main() {
       allOf(startsWith('Speicher voll'), contains('Uploads werden abgewiesen')),
       startsWith('Speicher wieder ausreichend'),
     ]);
+  });
+
+  test('ohne Messung steht es einmal im Protokoll (#737)', () async {
+    final zeilen = <String>[];
+    final vorher = protokollZiel;
+    protokollZiel = zeilen.add;
+    addTearDown(() => protokollZiel = vorher);
+    Speicherstand? stand;
+    final w = Speicherwaechter(
+      Directory.systemTemp,
+      messung: (_) async => stand,
+    );
+    await w.pruefe();
+    await w.pruefe();
+    expect(zeilen, [
+      allOf(contains('nicht messbar'), contains('ohne Prüfung des Platzes')),
+    ]);
+    expect(w.alsJson()['stufe'], 'unbekannt');
+    stand = const Speicherstand(gesamt: 200 * gb, frei: 100 * gb);
+    await w.pruefe();
+    expect(zeilen.last, startsWith('Speicher: 100.0 GB frei'));
+    // Fällt die Messung später aus, gilt der letzte Stand; kein neuer Eintrag.
+    stand = null;
+    await w.pruefe();
+    expect(zeilen, hasLength(2));
   });
 
   group('über die Schnittstelle', () {
