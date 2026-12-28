@@ -255,8 +255,19 @@ fotos.example.de {
 }
 ```
 
-nginx – Uploads kommen in Stücken; ein Stück darf so gross sein wie
-`client_max_body_size`:
+nginx – Uploads der Apps kommen in Stücken; ein Stück darf so gross sein
+wie `client_max_body_size`. Drei Wege schicken eine Datei aber in einer
+einzigen Anfrage und brauchen eine eigene, grosse Grenze:
+
+- `PUT /api/v1/sofort` – die Sofortsicherung von iOS, die das System im
+  Hintergrund hochlädt, mit Videos, wenn eingeschaltet
+- `POST /api/v1/teilen/<Link>/beitrag` – Dateien von Gästen über einen
+  Freigabe-Link (bis 2 GB)
+- `POST /api/v1/geteilt/<Album>/beitrag` – Beiträge zu einem geteilten
+  Album aus Weboberfläche und Apps (bis 2 GB)
+
+Ohne diese Blöcke antwortet nginx über 64 MB mit 413, obwohl der Server
+die Datei annähme; die Grenzen prüft der Server selbst.
 
 ```nginx
 server {
@@ -265,14 +276,29 @@ server {
     client_max_body_size 64m;
     proxy_request_buffering off;
     proxy_read_timeout 300s;
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
     location / {
         proxy_pass http://127.0.0.1:8790;
-        proxy_set_header Host $http_host;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+    # Eine Datei in einer Anfrage (siehe oben).
+    location = /api/v1/sofort {
+        client_max_body_size 0;
+        proxy_pass http://127.0.0.1:8790;
+    }
+    location ~ ^/api/v1/(teilen|geteilt)/[^/]+/beitrag$ {
+        client_max_body_size 2g;
+        proxy_pass http://127.0.0.1:8790;
     }
 }
 ```
+
+Ein Cloudflare-Tunnel lässt je Anfrage höchstens 100 MB durch, und das
+lässt sich nicht ändern. Über ihn kommen grössere Videos von Gästen und
+aus geteilten Alben nicht an; die Sofortsicherung von iOS lässt solche
+Videos dann liegen, und die App holt sie bei ihrem nächsten Lauf in
+Stücken nach.
 
 `$http_host` reicht den Namen samt Port weiter, so wie der Browser ihn
 schickt; `$host` lässt den Port weg. Ist der Proxy von aussen auf einem
