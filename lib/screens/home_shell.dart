@@ -15,22 +15,28 @@ import '../l10n/app_localizations.dart';
 import '../services/groessentext.dart';
 import '../state/importlauf.dart';
 import '../state/library_state.dart';
+import '../services/globale_suche.dart';
 import '../theme/app_spacing.dart';
 import '../widgets/arbeitsbereich.dart';
+import '../widgets/befehlspalette.dart';
 import '../widgets/pin_dialogs.dart';
 import '../widgets/seitenleiste.dart';
 import '../widgets/tastenkuerzel.dart';
+import 'album_detail_screen.dart';
 import 'albums_screen.dart';
 import 'calendar_screen.dart';
 import 'duplicates_screen.dart';
+import 'geteilt_rechner.dart';
 import 'explore_screen.dart';
 import 'import_progress_sheet.dart';
 import 'laenderliste_screen.dart';
 import 'map_screen.dart';
 import 'people_screen.dart';
+import 'person_detail_screen.dart';
 import '../services/meldungsdienst.dart';
 import '../services/tresor_waechter.dart';
 import 'restore_queue_screen.dart';
+import 'reise_detail_screen.dart';
 import 'reisen_screen.dart';
 import 'search_screen.dart';
 import 'settings_screen.dart';
@@ -622,18 +628,73 @@ class _HomeShellState extends State<HomeShell> {
     for (final g in _gruppen(t)) ...g.eintraege,
   ];
 
+  /// ⌘K: Bereiche, und was in der Bibliothek liegt (#728).
   Future<void> _showCommandPalette() async {
     final t = AppTexte.of(context);
-    final ziel = await showSearch<int?>(
+    final l = widget.library;
+    final fund = await showSearch<Fund?>(
       context: context,
-      delegate: _CommandPaletteDelegate(
+      delegate: Befehlspalette(
         ziele: _ziele(t),
         current: _seite.value,
-        hint: t.befehlspaletteHinweis,
-        empty: t.befehlspaletteLeer,
+        texte: t,
+        bestand: ladeSuchbestand(
+          l.db,
+          t,
+          sprache: Localizations.localeOf(context).languageCode,
+          zugang: teilungszugang(l),
+        ),
       ),
     );
-    if (ziel != null && mounted) _zielGewaehlt(ziel);
+    if (fund != null && mounted) _oeffneFund(fund, t);
+  }
+
+  /// Öffnet, was in der Palette gewählt wurde – neben der Leiste, wie
+  /// alles, was aus einem Bereich heraus aufgeht.
+  void _oeffneFund(Fund fund, AppTexte t) {
+    final l = widget.library;
+    final Widget seite;
+    switch (fund.wert) {
+      case final int bereich:
+        _zielGewaehlt(bereich);
+        return;
+      case final PersonData p:
+        seite = PersonDetailScreen(library: l, person: p);
+      case final AlbumData a:
+        seite = AlbumDetailScreen(library: l, albumId: a.id, albumName: a.name);
+      case final SavedSearchData s:
+        seite = SearchScreen(
+          library: l,
+          startFilter: l.db.decodeSavedSearchFilters(s.filtersJson),
+          titel: s.name,
+        );
+      case final GeteiltesAlbum g:
+        final zugang = teilungszugang(l);
+        if (zugang == null) return;
+        seite = GeteiltesAlbumSeite(zugang: zugang, album: g);
+      case final Ortsfund o:
+        seite = SearchScreen(
+          library: l,
+          startFilter: SearchFilters(
+            locationCountry: o.land,
+            locationCity: o.stadt,
+          ),
+          titel: o.name,
+        );
+      case final ReisenData r:
+        seite = ReiseDetailScreen(library: l, reise: r);
+      case final TagData s:
+        seite = SearchScreen(
+          library: l,
+          startFilter: SearchFilters(tagIds: [s.id]),
+          titel: s.name,
+        );
+      case final String satz:
+        seite = SearchScreen(library: l, startSatz: satz, titel: t.navSuche);
+      default:
+        return;
+    }
+    _bereich.currentState?.push(MaterialPageRoute(builder: (_) => seite));
   }
 
   /// „Bibliothek“ am schmalen Fenster: was nicht unten als Reiter steht,
@@ -1001,70 +1062,6 @@ class _HomeShellState extends State<HomeShell> {
           );
         },
       ),
-    );
-  }
-}
-
-class _CommandPaletteDelegate extends SearchDelegate<int?> {
-  _CommandPaletteDelegate({
-    required this.ziele,
-    required this.current,
-    required String hint,
-    required this.empty,
-  }) : super(searchFieldLabel: hint);
-
-  final List<Leisteneintrag> ziele;
-  final int current;
-  final String empty;
-
-  List<int> get _matches {
-    final needle = query.trim().toLowerCase();
-    return [
-      for (var i = 0; i < ziele.length; i++)
-        if (needle.isEmpty || ziele[i].text.toLowerCase().contains(needle)) i,
-    ];
-  }
-
-  @override
-  List<Widget> buildActions(BuildContext context) => [
-    if (query.isNotEmpty)
-      IconButton(
-        tooltip: MaterialLocalizations.of(context).deleteButtonTooltip,
-        onPressed: () => query = '',
-        icon: const Icon(Icons.clear),
-      ),
-  ];
-
-  @override
-  Widget buildLeading(BuildContext context) =>
-      BackButton(onPressed: () => close(context, null));
-
-  @override
-  Widget buildResults(BuildContext context) => _list(context);
-
-  @override
-  Widget buildSuggestions(BuildContext context) => _list(context);
-
-  Widget _list(BuildContext context) {
-    final matches = _matches;
-    if (matches.isEmpty) return Center(child: Text(empty));
-    return ListView.builder(
-      itemCount: matches.length,
-      itemBuilder: (context, index) {
-        final i = matches[index];
-        final z = ziele[i];
-        return ListTile(
-          leading: Farbsymbol(
-            icon: z.icon,
-            farbe: z.farbe ?? Theme.of(context).colorScheme.primary,
-            groesse: 32,
-            aktiv: i == current,
-          ),
-          title: Text(z.text),
-          selected: i == current,
-          onTap: () => close(context, i),
-        );
-      },
     );
   }
 }

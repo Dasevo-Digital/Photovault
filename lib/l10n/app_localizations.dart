@@ -14122,25 +14122,67 @@ abstract class AppTexte {
   /// No description provided for @befehlspaletteTitel.
   ///
   /// In de, this message translates to:
-  /// **'Befehl suchen'**
+  /// **'Suchen und springen'**
   String get befehlspaletteTitel;
 
   /// No description provided for @befehlspaletteHinweis.
   ///
   /// In de, this message translates to:
-  /// **'Bereich oder Werkzeug eingeben'**
+  /// **'Bereich, Person, Album, Ort, Reise oder Schlagwort'**
   String get befehlspaletteHinweis;
 
   /// No description provided for @befehlspaletteLeer.
   ///
   /// In de, this message translates to:
-  /// **'Kein passender Befehl'**
+  /// **'Nichts Passendes gefunden'**
   String get befehlspaletteLeer;
+
+  /// No description provided for @befehlspalettePraefixe.
+  ///
+  /// In de, this message translates to:
+  /// **'@ Personen · # Schlagwörter · / Alben · > Befehle'**
+  String get befehlspalettePraefixe;
+
+  /// No description provided for @befehlspaletteBefehle.
+  ///
+  /// In de, this message translates to:
+  /// **'Befehle'**
+  String get befehlspaletteBefehle;
+
+  /// No description provided for @befehlspaletteSchlagwoerter.
+  ///
+  /// In de, this message translates to:
+  /// **'Schlagwörter'**
+  String get befehlspaletteSchlagwoerter;
+
+  /// No description provided for @befehlspaletteLand.
+  ///
+  /// In de, this message translates to:
+  /// **'Land'**
+  String get befehlspaletteLand;
+
+  /// No description provided for @befehlspaletteIntelligent.
+  ///
+  /// In de, this message translates to:
+  /// **'Intelligentes Album'**
+  String get befehlspaletteIntelligent;
+
+  /// No description provided for @befehlspaletteGeteilt.
+  ///
+  /// In de, this message translates to:
+  /// **'Geteilt von {name}'**
+  String befehlspaletteGeteilt(String name);
+
+  /// No description provided for @befehlspaletteSatz.
+  ///
+  /// In de, this message translates to:
+  /// **'„{text}“ als Satz suchen'**
+  String befehlspaletteSatz(String text);
 
   /// No description provided for @kuerzelBefehlspalette.
   ///
   /// In de, this message translates to:
-  /// **'Befehlspalette öffnen'**
+  /// **'Suchen und springen: Bereiche, Personen, Alben, Orte'**
   String get kuerzelBefehlspalette;
 
   /// No description provided for @gesundheitTitel.

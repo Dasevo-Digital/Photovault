@@ -988,6 +988,15 @@
   </form>
 </dialog>
 
+<!-- ⌘K / Strg+K: suchen und springen (#728) -->
+<dialog id="palette" aria-label="Suchen und springen">
+  <div class="palette-innen">
+    <input id="palette-feld" type="search" placeholder="Bereich, Person, Album, Ort, Reise oder Schlagwort" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="palette-liste" aria-label="Suchen und springen">
+    <p id="palette-praefixe" class="leise klein">@ Personen · # Schlagwörter · / Alben · &gt; Befehle</p>
+    <ul id="palette-liste" role="listbox"></ul>
+  </div>
+</dialog>
+
 <dialog id="kuerzel-dialog">
   <h3>Tastaturkürzel</h3>
   <div id="kuerzel-liste"></div>

@@ -51,11 +51,17 @@ class SearchScreen extends StatefulWidget {
   /// heisst: Er sitzt in einem Reiter und braucht keine.
   final String? titel;
 
+  /// Ein Satz, mit dem der Bildschirm aufgeht und den er sofort sucht –
+  /// wie nach Enter im Suchfeld, also samt Deutung (Satzsuche). Aus der
+  /// Befehlspalette (#728).
+  final String? startSatz;
+
   const SearchScreen({
     super.key,
     required this.library,
     this.startFilter,
     this.titel,
+    this.startSatz,
   });
 
   @override
@@ -578,6 +584,15 @@ class _SearchScreenState extends State<SearchScreen>
     _aenderungen = db
         .tableUpdates(TableUpdateQuery.onTable(db.assets))
         .listen((_) => _beiAenderung());
+    final satz = widget.startSatz?.trim() ?? '';
+    if (satz.isNotEmpty) {
+      _filters = _filters.copyWith(query: satz);
+      _queryCtrl.text = satz;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_satzSuche());
+      });
+      return;
+    }
     final start = widget.startFilter;
     if (start == null) return;
     _filters = start;

@@ -796,4 +796,113 @@ void main() {
       );
     });
   });
+
+  group('Befehlspalette hinter ⌘K (#728)', () {
+    test('öffnet nicht über einem Eingabefeld oder einem Dialog', () {
+      final beginn = app.indexOf("document.addEventListener('keydown'");
+      final ende = app.indexOf('\n});', beginn);
+      final tasten = app.substring(beginn, ende);
+      final feld = tasten.indexOf('/^(INPUT|TEXTAREA|SELECT)\$/');
+      final dialog = tasten.indexOf("document.querySelector('dialog[open]')");
+      final palette = tasten.indexOf('oeffnePalette()');
+      expect(feld, isNonNegative);
+      expect(dialog, isNonNegative);
+      expect(palette, greaterThan(feld));
+      expect(palette, greaterThan(dialog));
+      expect(
+        tasten,
+        contains("strg && !e.shiftKey && (taste === 'k' || taste === 'K')"),
+      );
+      // Auch aus dem Betrachter: vor dessen „if (strg) return“.
+      expect(palette, lessThan(tasten.indexOf('if (offen >= 0)')));
+    });
+
+    test('dieselben Präfixe und Gruppen wie am Rechner', () {
+      expect(
+        app,
+        contains(
+          "const PALETTE_PRAEFIXE = { '@': 'person', '#': 'schlagwort', "
+          "'/': 'album', '>': 'befehl' };",
+        ),
+      );
+      expect(
+        app,
+        contains(
+          "const PALETTE_REIHE = ['befehl', 'person', 'album', 'ort', "
+          "'reise', 'schlagwort'];",
+        ),
+      );
+      final rechner = File(
+        '../../lib/services/globale_suche.dart',
+      ).readAsStringSync();
+      for (final zeile in [
+        "'@': Fundart.person,",
+        "'#': Fundart.schlagwort,",
+        "'/': Fundart.album,",
+        "'>': Fundart.befehl,",
+      ]) {
+        expect(rechner, contains(zeile));
+      }
+      final treffer = funktion('paletteTreffer');
+      // Ohne Eingabe nur die Befehle, sonst je Art fünf, zuletzt der Satz.
+      expect(treffer, contains("kandidaten.filter((k) => k.art === 'befehl')"));
+      expect(treffer, contains('jeArt = 5, nurEineArt = 60'));
+      expect(treffer, contains("if (!nur && text) aus.push({ art: 'satz'"));
+    });
+
+    test('fragt nur, was der Server für die Seiten schon schickt', () {
+      final laden = funktion('ladePalettenbestand');
+      for (final pfad in [
+        '/api/v1/suche/auswahl?sprache=',
+        "'/api/v1/alben'",
+        "'/api/v1/geteilt'",
+        "'/api/v1/intelligente-alben'",
+        '/api/v1/reisen?sprache=',
+      ]) {
+        expect(laden, contains(pfad), reason: pfad);
+      }
+      // Fehlt eine Quelle, fehlt nur sie.
+      expect(RegExp(r'\.catch\(').allMatches(laden), hasLength(5));
+      expect(laden, contains('w.schlagwoerter'));
+      expect(laden, contains('.filter((a) => !a.zeitkapsel)'));
+      // Enter öffnet den markierten Treffer, der Satz sucht nach dem Inhalt.
+      expect(
+        funktion('waehlePalette'),
+        contains("palettenSuche(f.titel, 'inhalt')"),
+      );
+    });
+
+    test('Dialog und Texte, auch auf Englisch', () {
+      final html = File('web/index.html').readAsStringSync();
+      for (final id in [
+        'palette',
+        'palette-feld',
+        'palette-praefixe',
+        'palette-liste',
+      ]) {
+        expect(html, contains('id="$id"'), reason: id);
+      }
+      final texte = File('web/texte.js').readAsStringSync();
+      final gefunden = {
+        'Suchen und springen',
+        'Bereich, Person, Album, Ort, Reise oder Schlagwort',
+        '@ Personen · # Schlagwörter · / Alben · > Befehle',
+        'Strg/⌘ + K',
+        for (final name in ['ladePalettenbestand', 'zeichnePalette'])
+          for (final m in RegExp(r"t\('([^']+)'").allMatches(funktion(name)))
+            m[1]!,
+        for (final m in RegExp(r"(\w+): '([^']+)'").allMatches(
+          app.substring(app.indexOf('const PALETTE_GRUPPEN')).split('\n').first,
+        ))
+          m[2]!,
+      };
+      expect(
+        gefunden,
+        containsAll(['Befehle', 'Schlagwörter', 'Nichts Passendes gefunden']),
+      );
+      for (final text in gefunden) {
+        expect(texte, contains("'$text':"), reason: text);
+      }
+    });
+  });
 }

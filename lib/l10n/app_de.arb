@@ -5999,10 +5999,31 @@
   "startFehlerTitel": "Die Bibliothek konnte nicht geöffnet werden",
   "startFehlerText": "Photo Vault ist beim Start auf einen Fehler gestoßen. Die technischen Einzelheiten helfen bei der Fehlersuche.",
   "startFehlerErneut": "Erneut versuchen",
-  "befehlspaletteTitel": "Befehl suchen",
-  "befehlspaletteHinweis": "Bereich oder Werkzeug eingeben",
-  "befehlspaletteLeer": "Kein passender Befehl",
-  "kuerzelBefehlspalette": "Befehlspalette öffnen",
+  "befehlspaletteTitel": "Suchen und springen",
+  "befehlspaletteHinweis": "Bereich, Person, Album, Ort, Reise oder Schlagwort",
+  "befehlspaletteLeer": "Nichts Passendes gefunden",
+  "befehlspalettePraefixe": "@ Personen · # Schlagwörter · / Alben · > Befehle",
+  "befehlspaletteBefehle": "Befehle",
+  "befehlspaletteSchlagwoerter": "Schlagwörter",
+  "befehlspaletteLand": "Land",
+  "befehlspaletteIntelligent": "Intelligentes Album",
+  "befehlspaletteGeteilt": "Geteilt von {name}",
+  "@befehlspaletteGeteilt": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "befehlspaletteSatz": "„{text}“ als Satz suchen",
+  "@befehlspaletteSatz": {
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "kuerzelBefehlspalette": "Suchen und springen: Bereiche, Personen, Alben, Orte",
   "gesundheitTitel": "Bibliothekszustand",
   "gesundheitWerkzeugText": "Sicherung, Datenbank, Speicher und lokale Modelle gemeinsam prüfen.",
   "gesundheitEinleitung": "Hier stehen die Punkte, die darüber entscheiden, ob die Bibliothek vollständig, gesichert und arbeitsbereit ist.",

@@ -8338,6 +8338,7 @@ const KUERZEL = [
   ['Überall', [
     ['?', 'Diese Übersicht'],
     ['/', 'Suchen'],
+    ['Strg/⌘ + K', 'Suchen und springen'],
   ]],
   ['Raster', [
     ['← ↑ ↓ →', 'Den Rahmen durchs Raster bewegen'],
@@ -8387,6 +8388,211 @@ function zeigeKuerzel() {
 $('kuerzel-zu').addEventListener('click', () => $('kuerzel-dialog').close());
 $('einst-kuerzel').addEventListener('click', zeigeKuerzel);
 
+// --- Befehlspalette (#728) ---------------------------------------------------
+//
+// ⌘K / Strg+K: die Bereiche und, was in der Bibliothek liegt – Personen,
+// Alben, Orte, Reisen, Schlagwörter –, nach Art gruppiert. Nach denselben
+// Regeln wie am Rechner (lib/services/globale_suche.dart): Präfixe
+// beschränken auf eine Art, Enter öffnet den markierten Treffer, zuletzt
+// steht die Suche nach dem ganzen Satz.
+
+const PALETTE_PRAEFIXE = { '@': 'person', '#': 'schlagwort', '/': 'album', '>': 'befehl' };
+const PALETTE_REIHE = ['befehl', 'person', 'album', 'ort', 'reise', 'schlagwort'];
+const PALETTE_GRUPPEN = { befehl: 'Befehle', person: 'Personen', album: 'Alben', ort: 'Orte', reise: 'Reisen', schlagwort: 'Schlagwörter' };
+const PALETTE_SYMBOLE = {
+  person: ['personen', '#8e4ec6'],
+  album: ['alben', 'var(--akzent)'],
+  ort: ['orte', '#00a2c7'],
+  reise: ['reisen', '#f76b15'],
+  schlagwort: ['suche', 'var(--akzent)'],
+  satz: ['suche', 'var(--akzent)'],
+};
+
+function zerlegePaletteneingabe(eingabe) {
+  const e = eingabe.trimStart();
+  const nur = e ? PALETTE_PRAEFIXE[e[0]] : undefined;
+  return nur ? { nur, text: e.slice(1).trim() } : { nur: null, text: e.trim() };
+}
+
+// Klein und ohne Akzente: „Zürich“ findet man auch mit „zur“.
+const paletteFalte = (s) => s.toLowerCase().replace(/ß/g, 'ss').replace(/ø/g, 'o')
+  .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+// 0 am Anfang, 1 am Anfang eines Wortes, 2 irgendwo, -1 gar nicht.
+function paletteRang(titel, nadel) {
+  const i = titel.indexOf(nadel);
+  if (i < 0) return -1;
+  if (i === 0) return 0;
+  const grenze = /[\s\-_.,/(]/g;
+  for (let m = grenze.exec(titel); m; m = grenze.exec(titel)) {
+    if (titel.startsWith(nadel, m.index + 1)) return 1;
+  }
+  return 2;
+}
+
+// Ohne Eingabe nur die Befehle; mit Präfix nur dessen Art (dann bis zu
+// 60), sonst je Art höchstens fünf und zuletzt die Satzsuche.
+function paletteTreffer(eingabe, kandidaten, jeArt = 5, nurEineArt = 60) {
+  const { nur, text } = zerlegePaletteneingabe(eingabe);
+  const nadel = paletteFalte(text);
+  if (!nur && !nadel) return kandidaten.filter((k) => k.art === 'befehl');
+  const aus = [];
+  for (const art of PALETTE_REIHE) {
+    if (nur && art !== nur) continue;
+    const passend = [];
+    kandidaten.forEach((k, i) => {
+      if (k.art !== art) return;
+      const r = paletteRang(paletteFalte(k.titel), nadel);
+      if (r >= 0) passend.push([r, i, k]);
+    });
+    passend.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    aus.push(...passend.slice(0, nur ? nurEineArt : jeArt).map((p) => p[2]));
+  }
+  if (!nur && text) aus.push({ art: 'satz', titel: text });
+  return aus;
+}
+
+const palette = { befehle: [], bestand: [], treffer: [], gewaehlt: 0, lauf: 0 };
+
+const palettenBefehle = () => [...HAUPTBEREICHE, ...BIBLIOTHEK.flatMap((g) => g.eintraege)].map((e) => ({
+  art: 'befehl', titel: t(e.text), weg: e.weg, symbol: e.symbol, farbe: e.farbe || 'var(--akzent)',
+}));
+
+// Was der Server schon für die Seiten schickt. Fehlt eine Quelle (etwa die
+// geteilten Alben), fehlt nur sie.
+async function ladePalettenbestand() {
+  const ohne = { alben: [] };
+  const [w, alben, geteilt, klug, reisen] = await Promise.all([
+    api(`/api/v1/suche/auswahl?sprache=${SPRACHE}`).catch(() => ({})),
+    api('/api/v1/alben').catch(() => ohne),
+    api('/api/v1/geteilt').catch(() => ohne),
+    api('/api/v1/intelligente-alben').catch(() => ohne),
+    api(`/api/v1/reisen?sprache=${SPRACHE}`).catch(() => ({ reisen: [] })),
+  ]);
+  const weg = (...teile) => `#/${teile.map((x, i) => (i ? encodeURIComponent(x) : x)).join('/')}`;
+  const jahre = (r) => {
+    const von = String(r.von || '').slice(0, 4);
+    const bis = String(r.bis || '').slice(0, 4);
+    return von === bis ? von : `${von}–${bis}`;
+  };
+  return [
+    ...(w.personen || []).map((p) => ({ art: 'person', titel: p.name, weg: weg('personen', p.id) })),
+    ...(alben.alben || []).map((a) => ({ art: 'album', titel: a.name, weg: weg('alben', a.id) })),
+    ...(klug.alben || []).map((a) => ({ art: 'album', titel: a.name, unter: t('Intelligentes Album'), weg: weg('alben/klug', a.id), symbol: 'intelligent' })),
+    // Eine verschlossene Zeitkapsel lässt sich noch nicht öffnen.
+    ...(geteilt.alben || []).filter((a) => !a.zeitkapsel).map((a) => ({ art: 'album', titel: a.name, unter: t('Geteilt von {name}', { name: a.besitzer }), weg: weg('geteilt', a.id), symbol: 'teilen' })),
+    ...(w.orte || []).flatMap((o) => [
+      { art: 'ort', titel: o.name, unter: t('Land'), weg: weg('orte', o.land) },
+      ...(o.staedte || []).map((s) => ({ art: 'ort', titel: s, unter: o.name, weg: weg('orte', o.land, s) })),
+    ]),
+    ...(reisen.reisen || []).map((r) => ({ art: 'reise', titel: r.name, unter: jahre(r), weg: weg('reisen', r.id) })),
+    ...(w.schlagwoerter || []).map((s) => ({ art: 'schlagwort', titel: s.name, suche: 'text' })),
+  ];
+}
+
+function oeffnePalette() {
+  const d = $('palette');
+  if (d.open) return;
+  palette.befehle = palettenBefehle();
+  $('palette-feld').value = '';
+  zeichnePalette();
+  d.showModal();
+  $('palette-feld').focus();
+  const lauf = ++palette.lauf;
+  ladePalettenbestand().then((b) => {
+    if (lauf !== palette.lauf) return;
+    palette.bestand = b;
+    if (d.open) zeichnePalette();
+  });
+}
+
+function zeichnePalette() {
+  const eingabe = $('palette-feld').value;
+  palette.treffer = paletteTreffer(eingabe, [...palette.befehle, ...palette.bestand]);
+  $('palette-praefixe').hidden = eingabe.trim() !== '';
+  const liste = $('palette-liste');
+  liste.replaceChildren();
+  let vorher = null;
+  palette.treffer.forEach((f, i) => {
+    if (f.art !== vorher && PALETTE_GRUPPEN[f.art]) {
+      const kopf = el('li', 'palette-gruppe', t(PALETTE_GRUPPEN[f.art]));
+      kopf.setAttribute('role', 'presentation');
+      liste.append(kopf);
+    }
+    vorher = f.art;
+    const zeile = el('li', 'palette-eintrag');
+    zeile.id = `palette-${i}`;
+    zeile.setAttribute('role', 'option');
+    const [symbolName, farbe] = PALETTE_SYMBOLE[f.art] || [];
+    const kachel = farbsymbol({ symbol: f.symbol || symbolName, farbe: f.farbe || farbe });
+    const text = el('span', 'palette-text');
+    text.append(el('span', null, f.art === 'satz' ? t('„{text}“ als Satz suchen', { text: f.titel }) : f.titel));
+    if (f.unter) text.append(el('span', 'leise klein', f.unter));
+    zeile.append(kachel, text);
+    // Der Fokus bleibt im Feld.
+    zeile.addEventListener('mousedown', (e) => e.preventDefault());
+    zeile.addEventListener('mousemove', () => { if (palette.gewaehlt !== i) markierePalette(i); });
+    zeile.addEventListener('click', () => waehlePalette(f));
+    liste.append(zeile);
+  });
+  if (!palette.treffer.length) liste.append(el('li', 'palette-leer leise', t('Nichts Passendes gefunden')));
+  markierePalette(0);
+}
+
+function markierePalette(i) {
+  palette.gewaehlt = i;
+  const feld = $('palette-feld');
+  feld.removeAttribute('aria-activedescendant');
+  for (const z of $('palette-liste').querySelectorAll('.palette-eintrag')) {
+    const an = z.id === `palette-${i}`;
+    z.classList.toggle('gewaehlt', an);
+    z.setAttribute('aria-selected', an ? 'true' : 'false');
+    if (an) {
+      feld.setAttribute('aria-activedescendant', z.id);
+      z.scrollIntoView({ block: 'nearest' });
+    }
+  }
+}
+
+// Suchen wie im Formular: ein Satz nach dem Bildinhalt, ein Schlagwort
+// als Text.
+async function palettenSuche(text, art) {
+  if (location.hash !== '#/suche') {
+    const gewechselt = new Promise((fertig) => window.addEventListener('hashchange', fertig, { once: true }));
+    location.hash = '#/suche';
+    await gewechselt;
+    await new Promise((fertig) => setTimeout(fertig, 0));
+    // Eine Rückfrage im Betrachter (#462) hat den Wechsel aufgehalten.
+    if ($('bereich-suche').hidden) return;
+  }
+  const f = $('form-suche');
+  f.text.value = text;
+  f.art.value = art;
+  f.querySelector('button[type="submit"]').click();
+}
+
+function waehlePalette(f) {
+  $('palette').close();
+  if (f.art === 'satz') palettenSuche(f.titel, 'inhalt').catch((x) => meldung(x.message));
+  else if (f.suche) palettenSuche(f.titel, f.suche).catch((x) => meldung(x.message));
+  else if (f.weg) location.hash = f.weg;
+}
+
+$('palette-feld').addEventListener('input', zeichnePalette);
+$('palette-feld').addEventListener('keydown', (e) => {
+  const n = palette.treffer.length;
+  if ((e.metaKey || e.ctrlKey) && (e.key === 'k' || e.key === 'K')) { e.preventDefault(); $('palette').close(); }
+  else if (e.key === 'ArrowDown' && n) { e.preventDefault(); markierePalette((palette.gewaehlt + 1) % n); }
+  else if (e.key === 'ArrowUp' && n) { e.preventDefault(); markierePalette((palette.gewaehlt - 1 + n) % n); }
+  else if (e.key === 'Enter') {
+    e.preventDefault();
+    const f = palette.treffer[palette.gewaehlt];
+    if (f) waehlePalette(f);
+  }
+});
+// Ein Klick neben die Palette schliesst sie.
+$('palette').addEventListener('click', (e) => { if (e.target === $('palette')) $('palette').close(); });
+
 document.addEventListener('keydown', async (e) => {
   // Die Landschaft hat ihre eigenen Tasten (gelaende.js).
   if (document.body.classList.contains('landschaft-offen')) return;
@@ -8410,6 +8616,8 @@ document.addEventListener('keydown', async (e) => {
       else if (taste === 'ArrowLeft') zeigeDia(dia.i - 1);
       return;
     }
+    // Suchen und springen (#728) – auch aus dem Betrachter heraus.
+    if (strg && !e.shiftKey && (taste === 'k' || taste === 'K')) { e.preventDefault(); oeffnePalette(); return; }
     if (offen >= 0) {
       if (strg) return;
       const a = liste.aufnahmen[offen];

@@ -9153,16 +9153,44 @@ class AppTexteEn extends AppTexte {
   String get startFehlerErneut => 'Try again';
 
   @override
-  String get befehlspaletteTitel => 'Find a command';
+  String get befehlspaletteTitel => 'Search and jump';
 
   @override
-  String get befehlspaletteHinweis => 'Enter a section or tool';
+  String get befehlspaletteHinweis =>
+      'Section, person, album, place, trip or tag';
 
   @override
-  String get befehlspaletteLeer => 'No matching command';
+  String get befehlspaletteLeer => 'Nothing matching found';
 
   @override
-  String get kuerzelBefehlspalette => 'Open the command palette';
+  String get befehlspalettePraefixe =>
+      '@ people · # tags · / albums · > commands';
+
+  @override
+  String get befehlspaletteBefehle => 'Commands';
+
+  @override
+  String get befehlspaletteSchlagwoerter => 'Tags';
+
+  @override
+  String get befehlspaletteLand => 'Country';
+
+  @override
+  String get befehlspaletteIntelligent => 'Smart album';
+
+  @override
+  String befehlspaletteGeteilt(String name) {
+    return 'Shared by $name';
+  }
+
+  @override
+  String befehlspaletteSatz(String text) {
+    return 'Search for “$text” as a sentence';
+  }
+
+  @override
+  String get kuerzelBefehlspalette =>
+      'Search and jump: sections, people, albums, places';
 
   @override
   String get gesundheitTitel => 'Library health';

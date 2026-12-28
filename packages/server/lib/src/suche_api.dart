@@ -159,7 +159,8 @@ class Suchapi {
   }
 
   /// Was sich in den Filtern wählen lässt (siehe [suchauswahl]), Länder
-  /// in der Sprache der Oberfläche (`?sprache=de|en`).
+  /// in der Sprache der Oberfläche (`?sprache=de|en`), dazu die
+  /// Schlagwörter für die Befehlspalette (#728).
   Future<Response> auswahl(Request anfrage) async {
     final b = (await bibliotheken.fuer(kontoVon(anfrage).id)).bibliothek;
     final sprache = anfrage.url.queryParameters['sprache'] == 'en'
@@ -180,6 +181,9 @@ class Suchapi {
           },
       ],
       'kameras': w.kameras,
+      'schlagwoerter': [
+        for (final s in await b.db.alleTags()) {'id': s.id, 'name': s.name},
+      ],
     });
   }
 

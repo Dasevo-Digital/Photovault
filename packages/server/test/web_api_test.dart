@@ -3320,6 +3320,9 @@ void main() {
       400,
     );
 
+    await db
+        .into(db.tags)
+        .insert(TagsCompanion.insert(id: 't1', name: 'Urlaub'));
     final w = await jsonAus(
       await frag('GET', '/api/v1/suche/auswahl?sprache=de', token: erikaToken),
     );
@@ -3331,6 +3334,10 @@ void main() {
     expect(orte.last['name'], 'Italien');
     expect(orte.last['staedte'], ['Bolzano', 'Rome']);
     expect(w['kameras'], ['iPhone 17 Pro']);
+    // Für die Befehlspalette (#728).
+    expect(w['schlagwoerter'], [
+      {'id': 't1', 'name': 'Urlaub'},
+    ]);
   });
 
   test(

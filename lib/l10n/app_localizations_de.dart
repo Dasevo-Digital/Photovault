@@ -9203,16 +9203,44 @@ class AppTexteDe extends AppTexte {
   String get startFehlerErneut => 'Erneut versuchen';
 
   @override
-  String get befehlspaletteTitel => 'Befehl suchen';
+  String get befehlspaletteTitel => 'Suchen und springen';
 
   @override
-  String get befehlspaletteHinweis => 'Bereich oder Werkzeug eingeben';
+  String get befehlspaletteHinweis =>
+      'Bereich, Person, Album, Ort, Reise oder Schlagwort';
 
   @override
-  String get befehlspaletteLeer => 'Kein passender Befehl';
+  String get befehlspaletteLeer => 'Nichts Passendes gefunden';
 
   @override
-  String get kuerzelBefehlspalette => 'Befehlspalette öffnen';
+  String get befehlspalettePraefixe =>
+      '@ Personen · # Schlagwörter · / Alben · > Befehle';
+
+  @override
+  String get befehlspaletteBefehle => 'Befehle';
+
+  @override
+  String get befehlspaletteSchlagwoerter => 'Schlagwörter';
+
+  @override
+  String get befehlspaletteLand => 'Land';
+
+  @override
+  String get befehlspaletteIntelligent => 'Intelligentes Album';
+
+  @override
+  String befehlspaletteGeteilt(String name) {
+    return 'Geteilt von $name';
+  }
+
+  @override
+  String befehlspaletteSatz(String text) {
+    return '„$text“ als Satz suchen';
+  }
+
+  @override
+  String get kuerzelBefehlspalette =>
+      'Suchen und springen: Bereiche, Personen, Alben, Orte';
 
   @override
   String get gesundheitTitel => 'Bibliothekszustand';
