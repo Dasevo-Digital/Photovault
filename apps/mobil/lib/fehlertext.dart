@@ -9,6 +9,7 @@ import 'l10n/app_localizations.dart';
 /// der da.
 String fehlertext(AppTexte t, Object fehler) => switch (fehler) {
   KeineVerbindung() => t.fehlerOhneServer,
+  AbzugOhnePlatz() => t.fehlerServerOhnePlatz,
   Serverfehler() => grundAus(fehler) ?? t.fehlerAllgemein,
   _ => t.fehlerAllgemein,
 };

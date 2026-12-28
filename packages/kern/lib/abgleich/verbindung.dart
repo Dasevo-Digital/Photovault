@@ -37,6 +37,32 @@ class Serverfehler implements Exception {
   String toString() => 'Serverfehler($status): $text';
 }
 
+/// Der Server hat keinen Platz für die Kopie der Bibliothek, die ein neues
+/// Gerät holt (507 `pv_abzug_kein_platz`, #736). Ein neuer Versuch hilft
+/// erst, wenn dort Platz geschaffen ist.
+class AbzugOhnePlatz implements Exception {
+  const AbzugOhnePlatz({this.noetig});
+
+  /// Wie viele Bytes die Kopie braucht, wenn der Server es sagt.
+  final int? noetig;
+
+  /// Aus der Antwort des Servers, sonst `null`.
+  static AbzugOhnePlatz? aus(Object fehler) {
+    if (fehler is! Serverfehler || fehler.status != 507) return null;
+    try {
+      final j = jsonDecode(fehler.text);
+      if (j is! Map || j['kennung'] != 'pv_abzug_kein_platz') return null;
+      final n = j['noetig'];
+      return AbzugOhnePlatz(noetig: n is int ? n : null);
+    } on FormatException {
+      return null;
+    }
+  }
+
+  @override
+  String toString() => 'AbzugOhnePlatz($noetig)';
+}
+
 /// Die Wartezeit aus `Retry-After` (Sekunden oder ein HTTP-Datum);
 /// `null`, wenn der Kopf fehlt oder sich nicht lesen lässt.
 Duration? erneutNachAus(Map<String, String> kopf) {

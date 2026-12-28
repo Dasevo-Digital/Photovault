@@ -185,7 +185,7 @@ Handler baueApi({
         konten.konto(konto) != null &&
         konten.geraete(konto).any((g) => g.id == geraet),
   );
-  final abgleich = Abgleichsapi(bibliotheken);
+  final abgleich = Abgleichsapi(bibliotheken, speicher: speicher);
   final umzug = Umzugsdienst(bibliotheken);
   final suche = Suchapi(bibliotheken);
   final rueckblick = Rueckblickapi(bibliotheken);

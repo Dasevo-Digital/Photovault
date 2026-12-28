@@ -7097,6 +7097,7 @@
   "serverPasskeyAbgebrochen": "Die Anmeldung mit Passkey wurde nicht abgeschlossen.",
   "serverNichtErreichbar": "Unter dieser Adresse antwortet kein Server.",
   "serverGeradeNichtErreichbar": "Der Server ist gerade nicht erreichbar.",
+  "serverAbzugOhnePlatz": "Auf dem Server ist zu wenig Platz frei, um die Bibliothek für dieses Gerät zu kopieren. Bitte dort Platz schaffen und es erneut versuchen.",
   "serverKeinPhotoVault": "Dort antwortet ein Server, aber kein Photo-Vault-Server in passender Fassung.",
   "serverNurHttps": "Ohne Verschlüsselung (http://) nur im eigenen Netz – für eine Adresse im Internet bitte https:// verwenden.",
   "serverAppZuAlt": "Der Server ist neuer als diese App – bitte Photo Vault aktualisieren. Bis dahin gleicht nichts ab.",

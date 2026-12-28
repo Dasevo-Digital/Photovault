@@ -238,6 +238,7 @@
   "anmeldenZurueck": "Back to sign-in",
   "fehlerAllgemein": "That did not work.",
   "fehlerOhneServer": "The server cannot be reached right now.",
+  "fehlerServerOhnePlatz": "The server does not have enough free space to copy the library for this device. Please free up space there and try again.",
   "speichern": "Save",
   "entfernen": "Remove",
   "kontenVerwalten": "Manage accounts",

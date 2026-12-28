@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:photo_vault_server/photo_vault_server.dart';
@@ -142,6 +143,61 @@ void main() {
     final weiter = await frag();
     expect(weiter.statusCode, 200);
     await weiter.read().drain<void>();
+  });
+
+  // #736: Die Kopie füllte eine knappe Platte, ohne dass jemand fragte.
+  group('mit Speicherwächter', () {
+    late Speicherwaechter speicher;
+    var frei = 0;
+    var messungen = 0;
+
+    setUp(() async {
+      speicher = Speicherwaechter(
+        ordner,
+        mindestFrei: 1000,
+        messung: (_) async {
+          messungen++;
+          return Speicherstand(gesamt: 1 << 40, frei: frei);
+        },
+      );
+      api = const Pipeline()
+          .addMiddleware(anmeldungNoetig(konten, Absender()))
+          .addHandler(
+            Abgleichsapi(
+              bibliotheken,
+              abzugsordner: ablage,
+              ohneLeser: const Duration(seconds: 2),
+              speicher: speicher,
+            ).abzug,
+          );
+    });
+
+    test('zu wenig Platz: 507 mit Kennung, keine Kopie', () async {
+      frei = 2000;
+      await speicher.pruefe();
+      final r = await frag();
+      expect(r.statusCode, 507);
+      final j = jsonDecode(await r.readAsString()) as Map;
+      expect(j['kennung'], 'pv_abzug_kein_platz');
+      expect(j['noetig'], greaterThan(1000));
+      expect(j['fehler'], contains('Platz'));
+      expect(kopien(), 0);
+      expect(speicher.reserviert, 0);
+    });
+
+    test('genug Platz: zugesagt, danach neu gemessen', () async {
+      frei = 1 << 30;
+      await speicher.pruefe();
+      final vorher = messungen;
+      final r = await frag();
+      expect(r.statusCode, 200);
+      await r.read().drain<void>();
+      // Die Kopie lag auf der Platte: Eine Messung zählt sie mit und
+      // löst die Zusage ab.
+      await Future<void>.delayed(Duration.zero);
+      expect(messungen, greaterThan(vorher));
+      expect(speicher.reserviert, 0);
+    });
   });
 
   test('wer zu Ende liest, bekommt alles', () async {

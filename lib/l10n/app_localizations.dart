@@ -16579,6 +16579,12 @@ abstract class AppTexte {
   /// **'Der Server ist gerade nicht erreichbar.'**
   String get serverGeradeNichtErreichbar;
 
+  /// No description provided for @serverAbzugOhnePlatz.
+  ///
+  /// In de, this message translates to:
+  /// **'Auf dem Server ist zu wenig Platz frei, um die Bibliothek für dieses Gerät zu kopieren. Bitte dort Platz schaffen und es erneut versuchen.'**
+  String get serverAbzugOhnePlatz;
+
   /// No description provided for @serverKeinPhotoVault.
   ///
   /// In de, this message translates to:

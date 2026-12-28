@@ -514,6 +514,10 @@ class AppTexteEn extends AppTexte {
   String get fehlerOhneServer => 'The server cannot be reached right now.';
 
   @override
+  String get fehlerServerOhnePlatz =>
+      'The server does not have enough free space to copy the library for this device. Please free up space there and try again.';
+
+  @override
   String get speichern => 'Save';
 
   @override

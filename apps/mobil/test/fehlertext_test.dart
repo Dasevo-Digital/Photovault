@@ -26,6 +26,11 @@ void main() {
     );
     expect(fehlertext(t, Serverfehler(500, '<html>')), t.fehlerAllgemein);
     expect(fehlertext(t, StateError('intern')), t.fehlerAllgemein);
+    // Kein Platz für die Kopie der Bibliothek am Server (#736).
+    expect(
+      fehlertext(t, const AbzugOhnePlatz(noetig: 4096)),
+      t.fehlerServerOhnePlatz,
+    );
   });
 
   testWidgets('Link löschen ohne Server: Meldung statt Ausnahme', (

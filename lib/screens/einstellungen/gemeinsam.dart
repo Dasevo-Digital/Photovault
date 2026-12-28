@@ -126,6 +126,7 @@ String fehlertextMit(AppTexte t, Object fehler) {
     // Der Server sagt den Grund als `{"fehler": …}`; roh stand sonst das
     // JSON da bzw. „KeineVerbindung(ClientException …)“ (SIC-132, SIC-137).
     KeineVerbindung() => t.serverGeradeNichtErreichbar,
+    AbzugOhnePlatz() => t.serverAbzugOhnePlatz,
     final Serverfehler f => grundAus(f) ?? t.serverFehler,
     _ => '$fehler',
   };

@@ -1,12 +1,16 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:kern/abgleich/abgleich.dart';
 import 'package:kern/abgleich/verbindung.dart';
 import 'package:path/path.dart' as p;
+import 'package:photo_vault/l10n/app_localizations.dart';
+import 'package:photo_vault/screens/einstellungen/gemeinsam.dart'
+    show fehlertextMit;
 import 'package:sqlite3/sqlite3.dart' as roh;
 
 /// Das Holen der Bibliothek beim Anmelden (Build 62 der Handy-App): Das
@@ -189,5 +193,34 @@ void main() {
       throwsA(isA<Serverfehler>().having((e) => e.status, 'status', 401)),
     );
     expect(anfragen, 1, reason: 'abgemeldet bleibt abgemeldet');
+  });
+
+  test('ohne Platz am Server: gleich ein eigener Fehler (#736)', () async {
+    var anfragen = 0;
+    final v = verbindung((_) async {
+      anfragen++;
+      return http.StreamedResponse(
+        Stream.value(
+          '{"fehler":"zu wenig Platz","kennung":"pv_abzug_kein_platz",'
+                  '"noetig":4096}'
+              .codeUnits,
+        ),
+        507,
+      );
+    });
+    await expectLater(
+      Abgleich.holeAbzug(
+        v,
+        ziel(),
+        pausen: const [Duration.zero, Duration.zero],
+      ),
+      throwsA(isA<AbzugOhnePlatz>().having((e) => e.noetig, 'noetig', 4096)),
+    );
+    expect(anfragen, 1);
+    // Eine andere 507 bleibt ein Serverfehler.
+    expect(AbzugOhnePlatz.aus(Serverfehler(507, '{"fehler":"voll"}')), isNull);
+    // Der Rechner sagt es in Worten.
+    final t = lookupAppTexte(const Locale('de'));
+    expect(fehlertextMit(t, const AbzugOhnePlatz()), t.serverAbzugOhnePlatz);
   });
 }

@@ -10901,6 +10901,10 @@ class AppTexteEn extends AppTexte {
       'The server cannot be reached right now.';
 
   @override
+  String get serverAbzugOhnePlatz =>
+      'The server does not have enough free space to copy the library for this device. Please free up space there and try again.';
+
+  @override
   String get serverKeinPhotoVault =>
       'A server responds there, but not a Photo Vault server of a matching version.';
 

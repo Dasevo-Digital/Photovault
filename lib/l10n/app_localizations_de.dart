@@ -10960,6 +10960,10 @@ class AppTexteDe extends AppTexte {
       'Der Server ist gerade nicht erreichbar.';
 
   @override
+  String get serverAbzugOhnePlatz =>
+      'Auf dem Server ist zu wenig Platz frei, um die Bibliothek für dieses Gerät zu kopieren. Bitte dort Platz schaffen und es erneut versuchen.';
+
+  @override
   String get serverKeinPhotoVault =>
       'Dort antwortet ein Server, aber kein Photo-Vault-Server in passender Fassung.';
 

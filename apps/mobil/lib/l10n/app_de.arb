@@ -287,6 +287,7 @@
   "anmeldenZurueck": "Zurück zur Anmeldung",
   "fehlerAllgemein": "Hat nicht geklappt.",
   "fehlerOhneServer": "Der Server ist gerade nicht zu erreichen.",
+  "fehlerServerOhnePlatz": "Auf dem Server ist zu wenig Platz frei, um die Bibliothek für dieses Gerät zu kopieren. Bitte dort Platz schaffen und es erneut versuchen.",
   "speichern": "Speichern",
   "entfernen": "Entfernen",
   "kontenVerwalten": "Konten verwalten",

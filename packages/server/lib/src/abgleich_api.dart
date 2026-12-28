@@ -42,7 +42,11 @@ class Abgleichsapi {
     this.abzugsordner,
     this.ohneLeser = const Duration(minutes: 1),
     this.leerlauf = uploadLeerlauf,
+    this.speicher,
   });
+
+  /// Sagt den Platz für jeden Abzug vorher zu (#736).
+  final Speicherwaechter? speicher;
 
   /// Wie lange eine abgelegte Datei ohne neue Bytes stehen darf (#534).
   final Duration leerlauf;
@@ -247,12 +251,30 @@ class Abgleichsapi {
   /// gibt es nicht (503). Geht die Antwort [ohneLeser] lang nicht weiter
   /// – niemand liest sie, oder der Leser steht –, bricht sie ab und gibt
   /// ihre Kopie frei.
+  ///
+  /// **Erst der Platz (#736).** Die Kopie ist so gross wie die Datenbank
+  /// des Kontos. Ohne Prüfung füllte sie eine knappe Platte bis zum Rand,
+  /// und Uploads mit schon zugesagtem Platz und die Datenbanken aller
+  /// Konten scheiterten mit vollem Speicher. Jetzt sagt der
+  /// [Speicherwaechter] den Platz vorher zu; reicht er nicht: 507 mit der
+  /// Kennung `pv_abzug_kein_platz` und den nötigen Bytes in `noetig`.
   Future<Response> abzug(Request anfrage) async {
     final b = await _bib(anfrage);
     // shelf_router nimmt HEAD mit; der Körper liefe nie, und nur er räumt auf.
     if (anfrage.method == 'HEAD') return Response.ok(null);
-    final kopie = await _abzugFuer(b);
-    if (kopie == null) {
+    final _Abzug? gefunden;
+    try {
+      gefunden = await _abzugFuer(b);
+    } on _OhnePlatz catch (e) {
+      return _json({
+        'fehler':
+            'Auf dem Server ist zu wenig Platz frei, um die Bibliothek für '
+            'dieses Gerät zu kopieren.',
+        'kennung': 'pv_abzug_kein_platz',
+        'noetig': e.noetig,
+      }, status: 507);
+    }
+    if (gefunden == null) {
       return Response(
         503,
         body: jsonEncode({'fehler': 'pv_abzug_belegt'}),
@@ -263,6 +285,7 @@ class Abgleichsapi {
         },
       );
     }
+    final kopie = gefunden;
     StreamSubscription<List<int>>? abo;
     var frei = false;
     Timer? wache;
@@ -345,13 +368,27 @@ class Abgleichsapi {
         if (k.stand == stand && k.nimm()) return k;
       }
       if (laufend.length >= hoechstensAbzuege) return null;
+      // Höchstens so gross wie die Datenbank; freie Seiten fallen weg.
+      final groesse = await b.db
+          .customSelect(
+            'SELECT page_count * page_size AS n '
+            'FROM pragma_page_count(), pragma_page_size()',
+          )
+          .getSingle()
+          .then((z) => z.read<int>('n'));
+      final platz = speicher?.reserviere(groesse);
+      if (speicher != null && platz == null) throw _OhnePlatz(groesse);
       final tmp = await (abzugsordner ?? Directory.systemTemp).createTemp(
         'pv_abzug_',
       );
       final datei = File(p.join(tmp.path, 'library.sqlite'));
       try {
         await b.db.customStatement('VACUUM INTO ?', [datei.path]);
+        // Die Kopie liegt jetzt auf der Platte; die nächste Messung sieht
+        // sie, bis sie wieder gelöscht ist.
+        platz?.gib(geschrieben: true);
       } catch (_) {
+        platz?.gib(geschrieben: false);
         await tmp.delete(recursive: true);
         rethrow;
       }
@@ -611,6 +648,12 @@ Object? ergebnisAlsJson(Object? e) => switch (e) {
 };
 
 /// Ein Abzug einer Bibliothek, den eine oder mehrere Antworten ausliefern.
+/// Für einen Abzug reicht der Platz nicht ([Abgleichsapi.abzug]).
+class _OhnePlatz implements Exception {
+  const _OhnePlatz(this.noetig);
+  final int noetig;
+}
+
 class _Abzug {
   _Abzug(this.stand, this.ordner, this.datei, this.laenge, this._weg);
 

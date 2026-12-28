@@ -234,7 +234,8 @@ class Abgleich {
   /// werden deshalb nach [pausen] wiederholt, von vorn – der Server legt
   /// jedes Mal eine frische Kopie an. Erst wenn alle scheitern, kommt der
   /// letzte Fehler zurück. [neuerVersuch] erfährt, der wievielte gleich
-  /// beginnt, [fortschritt] die empfangenen und gesamten Bytes.
+  /// beginnt, [fortschritt] die empfangenen und gesamten Bytes. Hat der
+  /// Server keinen Platz für die Kopie: gleich [AbzugOhnePlatz] (#736).
   static Future<int> holeAbzug(
     Serververbindung v,
     File ziel, {
@@ -253,6 +254,7 @@ class Abgleich {
         );
         break;
       } on Object catch (e) {
+        if (AbzugOhnePlatz.aus(e) case final ohnePlatz?) throw ohnePlatz;
         final wiederholbar =
             e is KeineVerbindung || (e is Serverfehler && e.status == 503);
         if (!wiederholbar || versuch >= von) rethrow;
