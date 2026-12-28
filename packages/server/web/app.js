@@ -2808,6 +2808,53 @@ function oeffneLinkDialog(fall, titel) {
   $('link-dialog').showModal();
 }
 
+// --- Heikle Fotos vor dem Teilen (#727) --------------------------------------
+//
+// Bevor ein Link entsteht, fragt die Seite den Server, ob darunter Fotos
+// sind, die heikel wirken (ohne Kleidung, Kinder in Badekleidung). Er
+// prüft mit den Bildvektoren der Suche. Kann er es nicht – kein Textmodell,
+// ältere Fassung –, wird ohne Frage geteilt wie bisher. Es ist nur ein
+// Hinweis: Wer „Trotzdem teilen“ wählt, teilt.
+async function heikleFotos(fall) {
+  try {
+    const d = await api('/api/v1/heikel', { methode: 'POST', json: fall });
+    return d && d.geprueft && Array.isArray(d.aufnahmen) ? d.aufnahmen : [];
+  } catch (_) {
+    return [];
+  }
+}
+
+// Zeigt [aufnahmen] und wartet auf die Wahl: 'trotzdem', 'weglassen' oder
+// null (abgebrochen).
+function frageHeikel(aufnahmen) {
+  const dialog = $('heikel-dialog');
+  $('heikel-text').textContent = aufnahmen.length === 1
+    ? t('1 Foto könnte heikel sein – etwa ohne Kleidung oder ein Kind in Badekleidung. Wer den Link hat, sieht es.')
+    : t('{n} Fotos könnten heikel sein – etwa ohne Kleidung oder Kinder in Badekleidung. Wer den Link hat, sieht sie.', { n: aufnahmen.length });
+  $('heikel-liste').replaceChildren(...aufnahmen.map((a) => {
+    const li = el('li');
+    const img = el('img');
+    img.alt = a.name || '';
+    img.loading = 'lazy';
+    img.src = miniaturUrl(a.id, a.stand);
+    li.append(img);
+    return li;
+  }));
+  return new Promise((fertig) => {
+    let wahl = null;
+    const waehle = (w) => () => { wahl = w; dialog.close(); };
+    $('heikel-trotzdem').onclick = waehle('trotzdem');
+    $('heikel-weglassen').onclick = waehle('weglassen');
+    $('heikel-abbrechen').onclick = waehle(null);
+    dialog.addEventListener('close', () => fertig(wahl), { once: true });
+    dialog.showModal();
+  });
+}
+
+// „Trotzdem teilen“ merkt sich der Server je Foto; danach fragt bei ihnen
+// keine App mehr.
+const trotzdemTeilen = (aufnahmen) => befehl('trotzdemTeilen', { ids: aufnahmen.map((a) => a.id), am: new Date().toISOString() });
+
 // --- Wasserzeichen für Links (#497) -------------------------------------------
 //
 // Den Text zeichnet der Browser zu einem PNG; eingerechnet wird es vom Server
@@ -2920,6 +2967,18 @@ async function linkAnlegen(f) {
     ...(linkFall.album && f.hochladen.checked ? { hochladen: true } : {}),
     ...(wasserzeichen ? { wasserzeichen } : {}),
   };
+  // Heikle Fotos (#727): erst fragen, dann anlegen. „Weglassen“ nimmt sie
+  // aus dem Link, das Album bleibt, wie es ist.
+  const heikel = await heikleFotos(linkFall);
+  if (heikel.length) {
+    const wahl = await frageHeikel(heikel);
+    if (!wahl) return;
+    if (wahl === 'weglassen') {
+      koerper.ohne = heikel.map((a) => a.id);
+    } else {
+      try { await trotzdemTeilen(heikel); } catch (x) { $('link-meldung').textContent = x.message; return; }
+    }
+  }
   try {
     const d = await api('/api/v1/freigaben', { methode: 'POST', json: koerper });
     $('link-adresse').value = d.link;
@@ -2987,6 +3046,8 @@ async function zeigeFreigaben() {
       x.hochladen ? (x.beitraege ? (x.beitraege === 1 ? t('1 Beitrag offen') : t('{n} Beiträge offen', { n: x.beitraege })) : t('Gäste dürfen hinzufügen')) : null,
       x.aufrufe === 1 ? t('1 Aufruf') : t('{n} Aufrufe', { n: x.aufrufe }),
       x.link ? null : t('Link nicht mehr lesbar – neu anlegen'),
+      // Später ins Album gekommen oder erst danach ausgewertet (#727).
+      x.heikel ? (x.heikel === 1 ? t('1 Foto möglicherweise heikel') : t('{n} Fotos möglicherweise heikel', { n: x.heikel })) : null,
     ].filter(Boolean);
     li.append(el('span', null, `${x.titel} · ${teile.join(' · ')}`));
     const knoepfe = el('span', 'knoepfe');
@@ -3000,7 +3061,21 @@ async function zeigeFreigaben() {
       if (!confirm(t('Den Link „{titel}“ löschen? Wer ihn hat, sieht danach nichts mehr.', { titel: x.titel }))) return;
       try { await api(`/api/v1/freigaben/${encodeURIComponent(x.id)}`, { methode: 'DELETE' }); li.remove(); zeigeBeitraege().catch(() => {}); } catch (y) { alert(y.message); }
     });
-    knoepfe.append(kopieren, weg);
+    const ansehen = el('button', null, t('Fotos ansehen'));
+    ansehen.type = 'button';
+    ansehen.hidden = !x.heikel;
+    ansehen.addEventListener('click', async () => {
+      const heikel = await heikleFotos({ freigabe: x.id });
+      const wahl = heikel.length ? await frageHeikel(heikel) : null;
+      try {
+        if (wahl === 'trotzdem') await trotzdemTeilen(heikel);
+        if (wahl === 'weglassen') {
+          await api(`/api/v1/freigaben/${encodeURIComponent(x.id)}/weglassen`, { methode: 'POST', json: { ids: heikel.map((a) => a.id) } });
+        }
+        if (wahl || !heikel.length) zeigeFreigaben().catch(() => {});
+      } catch (y) { alert(y.message); }
+    });
+    knoepfe.append(ansehen, kopieren, weg);
     li.append(knoepfe);
     ul.append(li);
   }

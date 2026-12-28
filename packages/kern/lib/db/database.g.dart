@@ -31726,6 +31726,435 @@ class TierfundeCompanion extends UpdateCompanion<TierfundData> {
   }
 }
 
+class $TrotzdemGeteiltTable extends TrotzdemGeteilt
+    with TableInfo<$TrotzdemGeteiltTable, TrotzdemGeteiltData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $TrotzdemGeteiltTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _assetIdMeta = const VerificationMeta(
+    'assetId',
+  );
+  @override
+  late final GeneratedColumn<String> assetId = GeneratedColumn<String>(
+    'asset_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _amMeta = const VerificationMeta('am');
+  @override
+  late final GeneratedColumn<DateTime> am = GeneratedColumn<DateTime>(
+    'am',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [assetId, am];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'trotzdem_geteilt';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<TrotzdemGeteiltData> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('asset_id')) {
+      context.handle(
+        _assetIdMeta,
+        assetId.isAcceptableOrUnknown(data['asset_id']!, _assetIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_assetIdMeta);
+    }
+    if (data.containsKey('am')) {
+      context.handle(_amMeta, am.isAcceptableOrUnknown(data['am']!, _amMeta));
+    } else if (isInserting) {
+      context.missing(_amMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {assetId};
+  @override
+  TrotzdemGeteiltData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return TrotzdemGeteiltData(
+      assetId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}asset_id'],
+      )!,
+      am: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}am'],
+      )!,
+    );
+  }
+
+  @override
+  $TrotzdemGeteiltTable createAlias(String alias) {
+    return $TrotzdemGeteiltTable(attachedDatabase, alias);
+  }
+}
+
+class TrotzdemGeteiltData extends DataClass
+    implements Insertable<TrotzdemGeteiltData> {
+  final String assetId;
+  final DateTime am;
+  const TrotzdemGeteiltData({required this.assetId, required this.am});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['asset_id'] = Variable<String>(assetId);
+    map['am'] = Variable<DateTime>(am);
+    return map;
+  }
+
+  TrotzdemGeteiltCompanion toCompanion(bool nullToAbsent) {
+    return TrotzdemGeteiltCompanion(assetId: Value(assetId), am: Value(am));
+  }
+
+  factory TrotzdemGeteiltData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return TrotzdemGeteiltData(
+      assetId: serializer.fromJson<String>(json['assetId']),
+      am: serializer.fromJson<DateTime>(json['am']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'assetId': serializer.toJson<String>(assetId),
+      'am': serializer.toJson<DateTime>(am),
+    };
+  }
+
+  TrotzdemGeteiltData copyWith({String? assetId, DateTime? am}) =>
+      TrotzdemGeteiltData(assetId: assetId ?? this.assetId, am: am ?? this.am);
+  TrotzdemGeteiltData copyWithCompanion(TrotzdemGeteiltCompanion data) {
+    return TrotzdemGeteiltData(
+      assetId: data.assetId.present ? data.assetId.value : this.assetId,
+      am: data.am.present ? data.am.value : this.am,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TrotzdemGeteiltData(')
+          ..write('assetId: $assetId, ')
+          ..write('am: $am')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(assetId, am);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is TrotzdemGeteiltData &&
+          other.assetId == this.assetId &&
+          other.am == this.am);
+}
+
+class TrotzdemGeteiltCompanion extends UpdateCompanion<TrotzdemGeteiltData> {
+  final Value<String> assetId;
+  final Value<DateTime> am;
+  final Value<int> rowid;
+  const TrotzdemGeteiltCompanion({
+    this.assetId = const Value.absent(),
+    this.am = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  TrotzdemGeteiltCompanion.insert({
+    required String assetId,
+    required DateTime am,
+    this.rowid = const Value.absent(),
+  }) : assetId = Value(assetId),
+       am = Value(am);
+  static Insertable<TrotzdemGeteiltData> custom({
+    Expression<String>? assetId,
+    Expression<DateTime>? am,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (assetId != null) 'asset_id': assetId,
+      if (am != null) 'am': am,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  TrotzdemGeteiltCompanion copyWith({
+    Value<String>? assetId,
+    Value<DateTime>? am,
+    Value<int>? rowid,
+  }) {
+    return TrotzdemGeteiltCompanion(
+      assetId: assetId ?? this.assetId,
+      am: am ?? this.am,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (assetId.present) {
+      map['asset_id'] = Variable<String>(assetId.value);
+    }
+    if (am.present) {
+      map['am'] = Variable<DateTime>(am.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TrotzdemGeteiltCompanion(')
+          ..write('assetId: $assetId, ')
+          ..write('am: $am, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $FreigabeAusnahmenTable extends FreigabeAusnahmen
+    with TableInfo<$FreigabeAusnahmenTable, FreigabeAusnahmenData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $FreigabeAusnahmenTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _freigabeMeta = const VerificationMeta(
+    'freigabe',
+  );
+  @override
+  late final GeneratedColumn<String> freigabe = GeneratedColumn<String>(
+    'freigabe',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _assetIdMeta = const VerificationMeta(
+    'assetId',
+  );
+  @override
+  late final GeneratedColumn<String> assetId = GeneratedColumn<String>(
+    'asset_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [freigabe, assetId];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'freigabe_ausnahmen';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<FreigabeAusnahmenData> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('freigabe')) {
+      context.handle(
+        _freigabeMeta,
+        freigabe.isAcceptableOrUnknown(data['freigabe']!, _freigabeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_freigabeMeta);
+    }
+    if (data.containsKey('asset_id')) {
+      context.handle(
+        _assetIdMeta,
+        assetId.isAcceptableOrUnknown(data['asset_id']!, _assetIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_assetIdMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {freigabe, assetId};
+  @override
+  FreigabeAusnahmenData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return FreigabeAusnahmenData(
+      freigabe: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}freigabe'],
+      )!,
+      assetId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}asset_id'],
+      )!,
+    );
+  }
+
+  @override
+  $FreigabeAusnahmenTable createAlias(String alias) {
+    return $FreigabeAusnahmenTable(attachedDatabase, alias);
+  }
+}
+
+class FreigabeAusnahmenData extends DataClass
+    implements Insertable<FreigabeAusnahmenData> {
+  /// Die Kennung der Freigabe (nicht der Link).
+  final String freigabe;
+  final String assetId;
+  const FreigabeAusnahmenData({required this.freigabe, required this.assetId});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['freigabe'] = Variable<String>(freigabe);
+    map['asset_id'] = Variable<String>(assetId);
+    return map;
+  }
+
+  FreigabeAusnahmenCompanion toCompanion(bool nullToAbsent) {
+    return FreigabeAusnahmenCompanion(
+      freigabe: Value(freigabe),
+      assetId: Value(assetId),
+    );
+  }
+
+  factory FreigabeAusnahmenData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return FreigabeAusnahmenData(
+      freigabe: serializer.fromJson<String>(json['freigabe']),
+      assetId: serializer.fromJson<String>(json['assetId']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'freigabe': serializer.toJson<String>(freigabe),
+      'assetId': serializer.toJson<String>(assetId),
+    };
+  }
+
+  FreigabeAusnahmenData copyWith({String? freigabe, String? assetId}) =>
+      FreigabeAusnahmenData(
+        freigabe: freigabe ?? this.freigabe,
+        assetId: assetId ?? this.assetId,
+      );
+  FreigabeAusnahmenData copyWithCompanion(FreigabeAusnahmenCompanion data) {
+    return FreigabeAusnahmenData(
+      freigabe: data.freigabe.present ? data.freigabe.value : this.freigabe,
+      assetId: data.assetId.present ? data.assetId.value : this.assetId,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('FreigabeAusnahmenData(')
+          ..write('freigabe: $freigabe, ')
+          ..write('assetId: $assetId')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(freigabe, assetId);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is FreigabeAusnahmenData &&
+          other.freigabe == this.freigabe &&
+          other.assetId == this.assetId);
+}
+
+class FreigabeAusnahmenCompanion
+    extends UpdateCompanion<FreigabeAusnahmenData> {
+  final Value<String> freigabe;
+  final Value<String> assetId;
+  final Value<int> rowid;
+  const FreigabeAusnahmenCompanion({
+    this.freigabe = const Value.absent(),
+    this.assetId = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  FreigabeAusnahmenCompanion.insert({
+    required String freigabe,
+    required String assetId,
+    this.rowid = const Value.absent(),
+  }) : freigabe = Value(freigabe),
+       assetId = Value(assetId);
+  static Insertable<FreigabeAusnahmenData> custom({
+    Expression<String>? freigabe,
+    Expression<String>? assetId,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (freigabe != null) 'freigabe': freigabe,
+      if (assetId != null) 'asset_id': assetId,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  FreigabeAusnahmenCompanion copyWith({
+    Value<String>? freigabe,
+    Value<String>? assetId,
+    Value<int>? rowid,
+  }) {
+    return FreigabeAusnahmenCompanion(
+      freigabe: freigabe ?? this.freigabe,
+      assetId: assetId ?? this.assetId,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (freigabe.present) {
+      map['freigabe'] = Variable<String>(freigabe.value);
+    }
+    if (assetId.present) {
+      map['asset_id'] = Variable<String>(assetId.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('FreigabeAusnahmenCompanion(')
+          ..write('freigabe: $freigabe, ')
+          ..write('assetId: $assetId, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -31824,6 +32253,11 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $EigeneOrteTable eigeneOrte = $EigeneOrteTable(this);
   late final $TiereTable tiere = $TiereTable(this);
   late final $TierfundeTable tierfunde = $TierfundeTable(this);
+  late final $TrotzdemGeteiltTable trotzdemGeteilt = $TrotzdemGeteiltTable(
+    this,
+  );
+  late final $FreigabeAusnahmenTable freigabeAusnahmen =
+      $FreigabeAusnahmenTable(this);
   late final Index developVariantsAsset = Index(
     'develop_variants_asset',
     'CREATE INDEX develop_variants_asset ON develop_variants (asset_id)',
@@ -31894,6 +32328,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     eigeneOrte,
     tiere,
     tierfunde,
+    trotzdemGeteilt,
+    freigabeAusnahmen,
     developVariantsAsset,
     developVariantFilesPath,
   ];
@@ -48201,6 +48637,337 @@ typedef $$TierfundeTableProcessedTableManager =
       TierfundData,
       PrefetchHooks Function()
     >;
+typedef $$TrotzdemGeteiltTableCreateCompanionBuilder =
+    TrotzdemGeteiltCompanion Function({
+      required String assetId,
+      required DateTime am,
+      Value<int> rowid,
+    });
+typedef $$TrotzdemGeteiltTableUpdateCompanionBuilder =
+    TrotzdemGeteiltCompanion Function({
+      Value<String> assetId,
+      Value<DateTime> am,
+      Value<int> rowid,
+    });
+
+class $$TrotzdemGeteiltTableFilterComposer
+    extends Composer<_$AppDatabase, $TrotzdemGeteiltTable> {
+  $$TrotzdemGeteiltTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get assetId => $composableBuilder(
+    column: $table.assetId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get am => $composableBuilder(
+    column: $table.am,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$TrotzdemGeteiltTableOrderingComposer
+    extends Composer<_$AppDatabase, $TrotzdemGeteiltTable> {
+  $$TrotzdemGeteiltTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get assetId => $composableBuilder(
+    column: $table.assetId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get am => $composableBuilder(
+    column: $table.am,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$TrotzdemGeteiltTableAnnotationComposer
+    extends Composer<_$AppDatabase, $TrotzdemGeteiltTable> {
+  $$TrotzdemGeteiltTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get assetId =>
+      $composableBuilder(column: $table.assetId, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get am =>
+      $composableBuilder(column: $table.am, builder: (column) => column);
+}
+
+class $$TrotzdemGeteiltTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $TrotzdemGeteiltTable,
+          TrotzdemGeteiltData,
+          $$TrotzdemGeteiltTableFilterComposer,
+          $$TrotzdemGeteiltTableOrderingComposer,
+          $$TrotzdemGeteiltTableAnnotationComposer,
+          $$TrotzdemGeteiltTableCreateCompanionBuilder,
+          $$TrotzdemGeteiltTableUpdateCompanionBuilder,
+          (
+            TrotzdemGeteiltData,
+            BaseReferences<
+              _$AppDatabase,
+              $TrotzdemGeteiltTable,
+              TrotzdemGeteiltData
+            >,
+          ),
+          TrotzdemGeteiltData,
+          PrefetchHooks Function()
+        > {
+  $$TrotzdemGeteiltTableTableManager(
+    _$AppDatabase db,
+    $TrotzdemGeteiltTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$TrotzdemGeteiltTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$TrotzdemGeteiltTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$TrotzdemGeteiltTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> assetId = const Value.absent(),
+                Value<DateTime> am = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => TrotzdemGeteiltCompanion(
+                assetId: assetId,
+                am: am,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String assetId,
+                required DateTime am,
+                Value<int> rowid = const Value.absent(),
+              }) => TrotzdemGeteiltCompanion.insert(
+                assetId: assetId,
+                am: am,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$TrotzdemGeteiltTable, TrotzdemGeteiltData>(
+                    table,
+                  ),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $TrotzdemGeteiltTable,
+                    TrotzdemGeteiltData
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$TrotzdemGeteiltTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $TrotzdemGeteiltTable,
+      TrotzdemGeteiltData,
+      $$TrotzdemGeteiltTableFilterComposer,
+      $$TrotzdemGeteiltTableOrderingComposer,
+      $$TrotzdemGeteiltTableAnnotationComposer,
+      $$TrotzdemGeteiltTableCreateCompanionBuilder,
+      $$TrotzdemGeteiltTableUpdateCompanionBuilder,
+      (
+        TrotzdemGeteiltData,
+        BaseReferences<
+          _$AppDatabase,
+          $TrotzdemGeteiltTable,
+          TrotzdemGeteiltData
+        >,
+      ),
+      TrotzdemGeteiltData,
+      PrefetchHooks Function()
+    >;
+typedef $$FreigabeAusnahmenTableCreateCompanionBuilder =
+    FreigabeAusnahmenCompanion Function({
+      required String freigabe,
+      required String assetId,
+      Value<int> rowid,
+    });
+typedef $$FreigabeAusnahmenTableUpdateCompanionBuilder =
+    FreigabeAusnahmenCompanion Function({
+      Value<String> freigabe,
+      Value<String> assetId,
+      Value<int> rowid,
+    });
+
+class $$FreigabeAusnahmenTableFilterComposer
+    extends Composer<_$AppDatabase, $FreigabeAusnahmenTable> {
+  $$FreigabeAusnahmenTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get freigabe => $composableBuilder(
+    column: $table.freigabe,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get assetId => $composableBuilder(
+    column: $table.assetId,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$FreigabeAusnahmenTableOrderingComposer
+    extends Composer<_$AppDatabase, $FreigabeAusnahmenTable> {
+  $$FreigabeAusnahmenTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get freigabe => $composableBuilder(
+    column: $table.freigabe,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get assetId => $composableBuilder(
+    column: $table.assetId,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$FreigabeAusnahmenTableAnnotationComposer
+    extends Composer<_$AppDatabase, $FreigabeAusnahmenTable> {
+  $$FreigabeAusnahmenTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get freigabe =>
+      $composableBuilder(column: $table.freigabe, builder: (column) => column);
+
+  GeneratedColumn<String> get assetId =>
+      $composableBuilder(column: $table.assetId, builder: (column) => column);
+}
+
+class $$FreigabeAusnahmenTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $FreigabeAusnahmenTable,
+          FreigabeAusnahmenData,
+          $$FreigabeAusnahmenTableFilterComposer,
+          $$FreigabeAusnahmenTableOrderingComposer,
+          $$FreigabeAusnahmenTableAnnotationComposer,
+          $$FreigabeAusnahmenTableCreateCompanionBuilder,
+          $$FreigabeAusnahmenTableUpdateCompanionBuilder,
+          (
+            FreigabeAusnahmenData,
+            BaseReferences<
+              _$AppDatabase,
+              $FreigabeAusnahmenTable,
+              FreigabeAusnahmenData
+            >,
+          ),
+          FreigabeAusnahmenData,
+          PrefetchHooks Function()
+        > {
+  $$FreigabeAusnahmenTableTableManager(
+    _$AppDatabase db,
+    $FreigabeAusnahmenTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$FreigabeAusnahmenTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$FreigabeAusnahmenTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$FreigabeAusnahmenTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> freigabe = const Value.absent(),
+                Value<String> assetId = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => FreigabeAusnahmenCompanion(
+                freigabe: freigabe,
+                assetId: assetId,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String freigabe,
+                required String assetId,
+                Value<int> rowid = const Value.absent(),
+              }) => FreigabeAusnahmenCompanion.insert(
+                freigabe: freigabe,
+                assetId: assetId,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$FreigabeAusnahmenTable, FreigabeAusnahmenData>(
+                    table,
+                  ),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $FreigabeAusnahmenTable,
+                    FreigabeAusnahmenData
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$FreigabeAusnahmenTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $FreigabeAusnahmenTable,
+      FreigabeAusnahmenData,
+      $$FreigabeAusnahmenTableFilterComposer,
+      $$FreigabeAusnahmenTableOrderingComposer,
+      $$FreigabeAusnahmenTableAnnotationComposer,
+      $$FreigabeAusnahmenTableCreateCompanionBuilder,
+      $$FreigabeAusnahmenTableUpdateCompanionBuilder,
+      (
+        FreigabeAusnahmenData,
+        BaseReferences<
+          _$AppDatabase,
+          $FreigabeAusnahmenTable,
+          FreigabeAusnahmenData
+        >,
+      ),
+      FreigabeAusnahmenData,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -48327,4 +49094,8 @@ class $AppDatabaseManager {
       $$TiereTableTableManager(_db, _db.tiere);
   $$TierfundeTableTableManager get tierfunde =>
       $$TierfundeTableTableManager(_db, _db.tierfunde);
+  $$TrotzdemGeteiltTableTableManager get trotzdemGeteilt =>
+      $$TrotzdemGeteiltTableTableManager(_db, _db.trotzdemGeteilt);
+  $$FreigabeAusnahmenTableTableManager get freigabeAusnahmen =>
+      $$FreigabeAusnahmenTableTableManager(_db, _db.freigabeAusnahmen);
 }

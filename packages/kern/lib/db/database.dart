@@ -81,6 +81,7 @@ part 'tabellen/alben_und_tags.dart';
 part 'tabellen/bearbeitung.dart';
 part 'tabellen/personen.dart';
 part 'tabellen/tiere.dart';
+part 'tabellen/heikel.dart';
 part 'tabellen/orte.dart';
 part 'tabellen/einstellungen.dart';
 part 'migration.dart';
@@ -106,6 +107,7 @@ part 'abfragen/ki_vokabular.dart';
 part 'abfragen/suchen.dart';
 part 'abfragen/personen.dart';
 part 'abfragen/tiere.dart';
+part 'abfragen/heikel.dart';
 part 'abfragen/stammbaum.dart';
 part 'abfragen/reisen.dart';
 part 'abfragen/aktivitaeten.dart';
@@ -327,6 +329,8 @@ Iterable<List<T>> inStuecken<T>(Iterable<T> alle, {int groesse = 10000}) sync* {
     EigeneOrte,
     Tiere,
     Tierfunde,
+    TrotzdemGeteilt,
+    FreigabeAusnahmen,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -515,7 +519,7 @@ class AppDatabase extends _$AppDatabase {
   @override
   int get schemaVersion => aktuelleSchemaVersion;
 
-  static const aktuelleSchemaVersion = 107;
+  static const aktuelleSchemaVersion = 108;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(

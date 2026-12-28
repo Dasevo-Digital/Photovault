@@ -2500,6 +2500,46 @@ class AppTexteDe extends AppTexte {
   String get linkNichtLesbar => 'Link nicht mehr lesbar – neu anlegen';
 
   @override
+  String linkHeikel(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n Fotos möglicherweise heikel',
+      one: '1 Foto möglicherweise heikel',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get linkHeikelAnsehen => 'Fotos ansehen';
+
+  @override
+  String get heikelTitel => 'Vor dem Teilen ansehen';
+
+  @override
+  String heikelText(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other:
+          '$n Fotos könnten heikel sein – etwa ohne Kleidung oder Kinder in Badekleidung. Wer den Link hat, sieht sie.',
+      one:
+          '1 Foto könnte heikel sein – etwa ohne Kleidung oder ein Kind in Badekleidung. Wer den Link hat, sieht es.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get heikelHinweis =>
+      'Die Prüfung ist nur ein Hinweis und kann sich irren. Gemerkt wird nur „Trotzdem teilen“ – bei diesen Fotos wird danach nicht mehr gefragt.';
+
+  @override
+  String get heikelTrotzdem => 'Trotzdem teilen';
+
+  @override
+  String get heikelWeglassen => 'Weglassen';
+
+  @override
   String get linksNichtLesbarHinweis =>
       'Einige Links lassen sich mit dem jetzigen Schlüssel des Servers (server.schluessel) nicht mehr lesen – die Datei ist verloren gegangen oder ersetzt worden. Die alte zurücklegen, sonst diese Freigaben löschen und neu anlegen.';
 

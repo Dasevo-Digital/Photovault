@@ -10,6 +10,7 @@ import 'package:kern/db/database.dart';
 import 'package:kern/protokoll.dart';
 import 'package:kern/services/asset_display_path.dart';
 import 'package:kern/services/dateikennung.dart';
+import 'package:kern/services/heikle_fotos.dart';
 import 'package:kern/services/import_service.dart'
     show ImportOutcome, ImportResult;
 import 'package:kern/services/wasserzeichen.dart';
@@ -26,6 +27,7 @@ import 'dateiantwort.dart';
 import 'freigaben.dart';
 import 'gastbeitraege.dart';
 import 'gastpruefung.dart';
+import 'heikel_api.dart';
 import 'konten/bremse.dart';
 import 'speicher.dart';
 import 'teilbilder.dart';
@@ -81,6 +83,7 @@ class Freigabeapi {
     this.gleichzeitigJeFreigabe = gastGleichzeitigJeFreigabe,
     this.hoechstensInPruefung = gastHoechstensInPruefung,
     this.leerlauf = uploadLeerlauf,
+    this.heikel,
   }) : bremse = bremse ?? Bremse(),
        pruefung = pruefung ?? Gastpruefung();
 
@@ -116,6 +119,10 @@ class Freigabeapi {
 
   /// Die grösste Datei, die ein Gast schicken darf.
   final int hoechstensBeitrag;
+
+  /// Die Prüfung auf heikle Fotos (#727) für `heikel` in der Liste; ohne
+  /// sie steht das Feld nicht da.
+  final Heikelquelle? heikel;
 
   /// Wie lange ein Beitrag ohne neues Stück stehen darf ([schreibeUpload]).
   final Duration leerlauf;
@@ -174,16 +181,21 @@ class Freigabeapi {
     String? link,
     AppDatabase db, {
     Map<String, int>? gezaehlt,
+    Heikelpruefung? pruefung,
   }) async {
     // Gezählt in der Datenbank, je Album einmal: Vorher lud jeder Link auf
     // ein Album alle dessen Zeilen, nur um sie zu zählen.
     final album = f.album;
-    final int anzahl;
+    final ohne = await ausnahmenVon(f, db);
+    int anzahl;
     if (album == null) {
       anzahl = f.aufnahmen!.length;
+      if (ohne.isNotEmpty) anzahl -= f.aufnahmen!.where(ohne.contains).length;
     } else {
       anzahl = gezaehlt?[album] ?? await db.sichtbareAnzahl(album);
       gezaehlt?[album] = anzahl;
+      // Was weggelassen ist (#727), je Link – nicht im Zähler des Albums.
+      if (ohne.isNotEmpty) anzahl -= (await db.sichtbarIn(album, ohne)).length;
     }
     final zeichen = dienst.wasserzeichenVon(f);
     return {
@@ -213,11 +225,25 @@ class Freigabeapi {
       if (f.mitWasserzeichen && zeichen == null) 'wasserzeichenUnlesbar': true,
       'aufrufe': f.aufrufe,
       'zuletzt': f.zuletzt?.toUtc().toIso8601String(),
+      // Wie viele Fotos im Link gerade nach einem Hinweis fragen (#727):
+      // ins Album gelegt, nachdem der Link entstand, oder erst danach
+      // ausgewertet. Nur, wenn der Server prüfen kann.
+      if (pruefung != null)
+        'heikel': (await heikleUnter(
+          db,
+          await kennungenImLink(f, db),
+          pruefung,
+        )).length,
     };
   }
 
   /// `{titel, album | ids, tage?, passwort?, herunterladen?, hochladen?,
-  /// wasserzeichen?}` → die neue Freigabe mit ihrem Link.
+  /// wasserzeichen?, ohne?}` → die neue Freigabe mit ihrem Link.
+  ///
+  /// **`ohne`** (#727): Kennungen, die nach dem Hinweis auf heikle Fotos
+  /// „weggelassen“ wurden. Aus einer Auswahl fallen sie gleich heraus; bei
+  /// einem Album merkt sich der Link sie ([HeikelAbfragen.lasseAusFreigabeWeg])
+  /// und zeigt das Album ohne sie – auch Gästen, die beitragen dürfen.
   ///
   /// **`wasserzeichen`** (#497) im Format von `Wasserzeichen.alsJson`, und
   /// immer mit `bild`: einem PNG, das genau so eingerechnet wird. Auch ein
@@ -241,9 +267,17 @@ class Freigabeapi {
       return _json({'fehler': 'Titel fehlt'}, status: 400);
     }
     final konto = kontoVon(r);
-    final db = (await bibliotheken.fuer(konto.id)).bibliothek.db;
+    final bibliothek = (await bibliotheken.fuer(konto.id)).bibliothek;
+    final db = bibliothek.db;
     final album = k['album'];
     final ids = k['ids'];
+    final ohneRoh = k['ohne'];
+    if (ohneRoh != null &&
+        (ohneRoh is! List ||
+            ohneRoh.length > Freigabedienst.hoechstensAufnahmen)) {
+      return _json({'fehler': 'ohne: eine Liste von Kennungen'}, status: 400);
+    }
+    final ohne = {for (final x in ohneRoh as List? ?? const []) '$x'};
     List<String>? aufnahmen;
     if (album is String) {
       final da = (await db.alleAlben()).any((a) => a.id == album);
@@ -256,7 +290,7 @@ class Freigabeapi {
       // Nur, was es gibt und was nicht gesperrt oder im Papierkorb ist.
       aufnahmen = [
         for (final a in await db.assetsByIds(gewollt.toList()))
-          if (!a.isLocked && !a.isTrashed) a.id,
+          if (!a.isLocked && !a.isTrashed && !ohne.contains(a.id)) a.id,
       ];
       if (aufnahmen.isEmpty) {
         return _json({'fehler': 'keine Aufnahmen'}, status: 400);
@@ -310,10 +344,49 @@ class Freigabeapi {
       hochladen: hochladen && beitraege != null,
       wasserzeichen: wasserzeichen,
     );
+    if (album is String && ohne.isNotEmpty) {
+      await db.lasseAusFreigabeWeg(neu.id, ohne);
+    }
     final f = (await dienst.von(
       konto.id,
     )).firstWhere((x) => x.freigabe.id == neu.id);
-    return _json(await _alsJson(r, f.freigabe, f.link, db), status: 201);
+    return _json(
+      await _alsJson(
+        r,
+        f.freigabe,
+        f.link,
+        db,
+        pruefung: await heikel?.call(bibliothek),
+      ),
+      status: 201,
+    );
+  }
+
+  /// `{ids}` → die Freigabe ohne diese Aufnahmen (#727): „Weglassen“ nach
+  /// dem Hinweis auf heikle Fotos in einem Link, der schon besteht – etwa
+  /// weil später etwas ins Album kam. Wer den Link hat, sieht sie danach
+  /// nicht mehr. Zurücknehmen lässt es sich nicht; dafür gibt es einen
+  /// neuen Link.
+  Future<Response> weglassen(Request r, String id) async {
+    final Object? k;
+    try {
+      k = jsonDecode(await r.readAsString());
+    } on FormatException {
+      return _json({'fehler': 'kein JSON'}, status: 400);
+    }
+    final ids = k is Map ? k['ids'] : null;
+    if (ids is! List ||
+        ids.isEmpty ||
+        ids.length > Freigabedienst.hoechstensAufnahmen) {
+      return _json({'fehler': 'ids fehlt'}, status: 400);
+    }
+    final konto = kontoVon(r).id;
+    if (!dienst.ohneLinkVon(konto).any((f) => f.id == id)) {
+      return _json({'fehler': 'unbekannt'}, status: 404);
+    }
+    final db = (await bibliotheken.fuer(konto)).bibliothek.db;
+    await db.lasseAusFreigabeWeg(id, [for (final x in ids) '$x']);
+    return _json({'weggelassen': ids.length});
   }
 
   /// Die Freigaben des Kontos: `{freigaben: [...], hinweis?}`.
@@ -324,13 +397,22 @@ class Freigabeapi {
   /// `hinweis` darüber. Vorher antwortete die ganze Liste mit 500.
   Future<Response> liste(Request r) async {
     final konto = kontoVon(r);
-    final db = (await bibliotheken.fuer(konto.id)).bibliothek.db;
+    final bibliothek = (await bibliotheken.fuer(konto.id)).bibliothek;
+    final db = bibliothek.db;
     final alle = await dienst.von(konto.id);
     final gezaehlt = <String, int>{};
+    final pruefung = alle.isEmpty ? null : await heikel?.call(bibliothek);
     return _json({
       'freigaben': [
         for (final x in alle)
-          await _alsJson(r, x.freigabe, x.link, db, gezaehlt: gezaehlt),
+          await _alsJson(
+            r,
+            x.freigabe,
+            x.link,
+            db,
+            gezaehlt: gezaehlt,
+            pruefung: pruefung,
+          ),
       ],
       if (alle.any((x) => x.link == null)) 'hinweis': linksUnlesbar,
     });
@@ -364,6 +446,9 @@ class Freigabeapi {
     if (!dienst.widerrufe(konto, id)) {
       return _json({'fehler': 'unbekannt'}, status: 404);
     }
+    await (await bibliotheken.fuer(
+      konto,
+    )).bibliothek.db.vergissFreigabeAusnahmen(id);
     if (offen.isNotEmpty) {
       final b = (await bibliotheken.fuer(konto)).bibliothek;
       for (final x in offen) {
@@ -418,16 +503,24 @@ class Freigabeapi {
       dienst.sitzungGilt(f, cookieWert(r, _cookieName(f)));
 
   Future<List<AssetData>> _aufnahmen(Freigabe f, AppDatabase db) async {
-    if (f.album != null) return db.albumAufnahmen(f.album!);
+    // Was nach dem Hinweis auf heikle Fotos weggelassen wurde (#727).
+    final ohne = await ausnahmenVon(f, db);
+    if (f.album != null) {
+      return [
+        for (final a in await db.albumAufnahmen(f.album!))
+          if (!ohne.contains(a.id)) a,
+      ];
+    }
     final liste = [
       for (final a in await db.assetsByIds(f.aufnahmen!))
-        if (!a.isLocked && !a.isTrashed) a,
+        if (!a.isLocked && !a.isTrashed && !ohne.contains(a.id)) a,
     ]..sort((a, b) => b.fileCreatedAt.compareTo(a.fileCreatedAt));
     return liste;
   }
 
   Future<bool> _gehoertDazu(Freigabe f, AppDatabase db, AssetData a) async {
     if (a.isLocked || a.isTrashed) return false;
+    if ((await ausnahmenVon(f, db)).contains(a.id)) return false;
     if (f.aufnahmen != null) return f.aufnahmen!.contains(a.id);
     final z =
         await (db.select(db.albumAssets)..where(

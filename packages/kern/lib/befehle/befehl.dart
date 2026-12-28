@@ -46,6 +46,7 @@ import '../services/verwandtschaftsgrad.dart';
 
 part 'alben.dart';
 part 'aufnahmen.dart';
+part 'heikel.dart';
 part 'ordnen.dart';
 part 'personen.dart';
 part 'reisen.dart';
@@ -209,6 +210,7 @@ const Map<String, Befehl<Object?> Function(Map<String, Object?>)> _arten = {
   'serienvorschlagVerwerfen': SerienvorschlagVerwerfen.aus,
   'dokumentvorschlaegeVerwerfen': DokumentvorschlaegeVerwerfen.aus,
   'aufraeumenBehalten': AufraeumenBehalten.aus,
+  'trotzdemTeilen': TrotzdemTeilen.aus,
   'ortsvorschlagVerwerfen': OrtsvorschlagVerwerfen.aus,
   'ortsvorschlagUebernehmen': OrtsvorschlagUebernehmen.aus,
   'orteAusSpurSetzen': OrteAusSpurSetzen.aus,

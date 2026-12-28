@@ -185,7 +185,7 @@ class Fotowidget : AppWidgetProvider() {
                     stand.leereBilder()
                     gesperrt(t)
                 }
-                else -> lade(t, v, stand.quelle(id), kante(context, manager, id))
+                else -> lade(t, v, stand.quelle(id), stand.ohne(id), kante(context, manager, id))
                     ?.let { e ->
                         // Während des Ladens eingeschaltet.
                         if (stand.appSperre) {
@@ -253,9 +253,9 @@ class Fotowidget : AppWidgetProvider() {
          * Das Foto der Quelle; `null` ohne Netz oder Server. [context] trägt
          * die Sprache der Texte ([Sprachwahl.kontext]).
          */
-        private fun lade(context: Context, v: Verbindung, quelle: String, kante: Int): Eintrag? {
+        private fun lade(context: Context, v: Verbindung, quelle: String, ohne: Set<String>, kante: Int): Eintrag? {
             val wahl = try {
-                waehle(context, v, quelle)
+                waehle(context, v, quelle, ohne)
             } catch (l: Leer) {
                 return Eintrag(l.text)
             } catch (_: Exception) {
@@ -279,7 +279,8 @@ class Fotowidget : AppWidgetProvider() {
             )
         }
 
-        private fun waehle(context: Context, v: Verbindung, quelle: String): Wahl {
+        /** [ohne]: bei der Wahl der Quelle weggelassen, weil heikel (#727). */
+        private fun waehle(context: Context, v: Verbindung, quelle: String, ohne: Set<String>): Wahl {
             val jetzt = Calendar.getInstance()
             val fach = ((jetzt.get(Calendar.DAY_OF_YEAR) - 1) * 24 + jetzt.get(Calendar.HOUR_OF_DAY)) / WECHSEL
             // Gestreut statt der Reihe nach: Nachbarn im Album sehen sich oft ähnlich.
@@ -312,7 +313,8 @@ class Fotowidget : AppWidgetProvider() {
             }
             val name = (i.optJSONObject("album") ?: i.optJSONObject("person"))
                 ?.optString("name")?.takeIf { it.isNotEmpty() } ?: Fotowidgetstand(context).name(quelle)
-            val fotos = i.optJSONArray("aufnahmen").objekte().filter { it.optString("art") == "bild" }
+            val fotos = i.optJSONArray("aufnahmen").objekte()
+                .filter { it.optString("art") == "bild" && it.optString("id") !in ohne }
             if (fotos.isEmpty()) throw Leer(name)
             return Wahl(an(fotos), name, geteilt = kennung.takeIf { art == "geteilt" })
         }
@@ -356,7 +358,7 @@ class Fotowidget : AppWidgetProvider() {
          * Der Server schreibt die Ortszeit der Aufnahme ohne Zone
          * („2023-10-19T14:30:00.000“) – die ersten 19 Zeichen genügen.
          */
-        private fun datum(iso: String, sprache: Locale): String? = try {
+        fun datum(iso: String, sprache: Locale): String? = try {
             SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).parse(iso.take(19))
                 ?.let { DateFormat.getDateInstance(DateFormat.LONG, sprache).format(it) }
         } catch (_: Exception) {
@@ -392,6 +394,24 @@ class Verbindung(private val server: String, private val token: String) {
             if (status == 404) throw Weg()
             if (status != 200) throw IllegalStateException("HTTP $status")
             return JSONObject(c.inputStream.bufferedReader().use { it.readText() })
+        } finally {
+            c.disconnect()
+        }
+    }
+
+    /** Ein POST mit JSON; wirft [Weg] bei 404, sonst bei jedem Fehler eine andere Ausnahme. */
+    fun schicke(pfad: String, inhalt: JSONObject): JSONObject {
+        val c = oeffne(pfad)
+        try {
+            c.requestMethod = "POST"
+            c.doOutput = true
+            c.setRequestProperty("Content-Type", "application/json")
+            c.outputStream.use { it.write(inhalt.toString().toByteArray(Charsets.UTF_8)) }
+            val status = c.responseCode
+            if (status == 404) throw Weg()
+            if (status !in 200..299) throw IllegalStateException("HTTP $status")
+            val text = c.inputStream.bufferedReader().use { it.readText() }
+            return if (text.isBlank()) JSONObject() else JSONObject(text)
         } finally {
             c.disconnect()
         }
@@ -480,8 +500,18 @@ class Fotowidgetstand(context: Context) {
         "Photo Vault"
     }
 
-    fun setzeQuelle(id: Int, quelle: String, name: String) {
-        File(ordner, "quelle_$id.json").writeText(JSONObject().put("quelle", quelle).put("name", name).toString())
+    /** Was bei der Wahl der Quelle weggelassen wurde, weil es heikel wirkte (#727). */
+    fun ohne(id: Int): Set<String> = try {
+        val a = JSONObject(File(ordner, "quelle_$id.json").readText()).optJSONArray("ohne")
+        if (a == null) emptySet() else (0 until a.length()).map { a.getString(it) }.toSet()
+    } catch (_: Exception) {
+        emptySet()
+    }
+
+    fun setzeQuelle(id: Int, quelle: String, name: String, ohne: Collection<String> = emptyList()) {
+        val j = JSONObject().put("quelle", quelle).put("name", name)
+        if (ohne.isNotEmpty()) j.put("ohne", JSONArray(ohne))
+        File(ordner, "quelle_$id.json").writeText(j.toString())
         File(ordner, "bild_$id.jpg").delete()
         File(ordner, "text_$id.json").delete()
     }

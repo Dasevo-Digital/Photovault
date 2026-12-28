@@ -14,6 +14,14 @@
     <string name="fotowidget_keine_erinnerung">Heute keine Erinnerung</string>
     <string name="fotowidget_weg">Nicht mehr vorhanden</string>
     <string name="fotowidget_gesperrt">Photo Vault ist gesperrt</string>
+    <string name="fotowidget_heikel_titel">Vor dem Zeigen ansehen</string>
+    <plurals name="fotowidget_heikel_text">
+        <item quantity="one">1 Foto könnte heikel sein – etwa ohne Kleidung oder ein Kind in Badekleidung. Das Widget zeigt es auf dem Startbildschirm, wo andere es sehen. Die Prüfung ist nur ein Hinweis und kann sich irren.</item>
+        <item quantity="other">%1$d Fotos könnten heikel sein – etwa ohne Kleidung oder Kinder in Badekleidung. Das Widget zeigt sie auf dem Startbildschirm, wo andere sie sehen. Die Prüfung ist nur ein Hinweis und kann sich irren.</item>
+    </plurals>
+    <string name="fotowidget_heikel_weitere">und %1$d weitere</string>
+    <string name="fotowidget_heikel_trotzdem">Trotzdem zeigen</string>
+    <string name="fotowidget_heikel_weglassen">Weglassen</string>
     <plurals name="fotowidget_vor_jahren">
         <item quantity="one">Vor einem Jahr</item>
         <item quantity="other">Vor %1$d Jahren</item>

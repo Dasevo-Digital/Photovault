@@ -458,6 +458,10 @@ dialog h3 { margin-top: 0; }
 dialog label { display: block; margin: 10px 0 4px; }
 dialog input[type=text], dialog input:not([type]) { width: 100%; padding: 8px 10px; border: 1px solid var(--rand); border-radius: 8px; background: var(--grund); color: var(--text); }
 dialog menu { display: flex; justify-content: flex-end; gap: 8px; padding: 0; margin: 16px 0 0; }
+/* Heikle Fotos vor dem Teilen (#727): die genannten Fotos als kleine Kacheln. */
+#heikel-dialog { max-width: 34em; width: calc(100vw - 32px); max-height: calc(100vh - 32px); overflow: auto; }
+#heikel-liste { list-style: none; padding: 0; margin: 12px 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 6px; }
+#heikel-liste img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 6px; display: block; background: var(--rand); }
 dialog menu button { padding: 8px 14px; border: 1px solid var(--rand); border-radius: 8px; background: var(--grund); color: var(--text); }
 dialog menu button[type=submit], dialog menu button.primaer { background: var(--akzent); color: var(--auf-akzent); border-color: var(--akzent); }
 

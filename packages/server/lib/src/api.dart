@@ -73,6 +73,7 @@ import 'ohne_ort.dart';
 import 'ohne_ort_fassung.dart';
 import 'konten_api.dart';
 import 'gastpruefung.dart';
+import 'heikel_api.dart';
 import 'gesundheit.dart';
 import 'gruppen_api.dart';
 import 'neuigkeiten_api.dart';
@@ -127,6 +128,7 @@ Handler baueApi({
   Kartenkacheln? karte,
   Fernsehadressen? fernsehadressen,
   Heimnetzweg? heimnetz,
+  Heikelquelle? heikelpruefung,
 }) {
   final von = absender ?? Absender();
   final dt = darktable ?? DarktableEntwickler();
@@ -169,6 +171,13 @@ Handler baueApi({
     speicher: speicher,
     belegungen: belegungen,
     ohneOrtAusliefern: api.dateiAus,
+    heikel: heikelpruefung ?? heikelpruefungDerBibliothek,
+  );
+  // Heikle Fotos vor dem Teilen (#727).
+  final heikel = Heikelapi(
+    bibliotheken,
+    konten.freigaben,
+    pruefung: heikelpruefung,
   );
   final teilung = Teilungsapi(
     konten: konten,
@@ -571,6 +580,8 @@ Handler baueApi({
     ..post('/api/v1/freigaben', freigabe.anlegen)
     ..get('/api/v1/freigaben', freigabe.liste)
     ..delete('/api/v1/freigaben/<id>', freigabe.loeschen)
+    ..post('/api/v1/freigaben/<id>/weglassen', freigabe.weglassen)
+    ..post('/api/v1/heikel', heikel.pruefe)
     ..get('/teilen/<link>', freigabe.seite)
     ..get('/api/v1/teilen/<link>', freigabe.inhalt)
     ..post('/api/v1/teilen/<link>/passwort', freigabe.passwort)

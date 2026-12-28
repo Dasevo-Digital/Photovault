@@ -9611,6 +9611,36 @@ class AppTexteDe extends AppTexte {
   }
 
   @override
+  String get heikelTitel => 'Vor dem Teilen ansehen';
+
+  @override
+  String heikelText(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other:
+          '$n Fotos könnten heikel sein – etwa ohne Kleidung oder Kinder in Badekleidung. Wer sie bekommt, kann sie weitergeben.',
+      one:
+          '1 Foto könnte heikel sein – etwa ohne Kleidung oder ein Kind in Badekleidung. Wer es bekommt, kann es weitergeben.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get heikelHinweis =>
+      'Die Prüfung ist nur ein Hinweis und kann sich irren. Gemerkt wird nur „Trotzdem teilen“ – bei diesen Fotos wird danach nicht mehr gefragt, auch nicht im Browser und auf dem Telefon.';
+
+  @override
+  String get heikelTrotzdem => 'Trotzdem teilen';
+
+  @override
+  String get heikelWeglassen => 'Weglassen';
+
+  @override
+  String get heikelNichtsUebrig =>
+      'Ohne die heiklen Fotos bleibt nichts zum Teilen.';
+
+  @override
   String get sicherTeilenTitel => 'Verschlüsseltes Austauschpaket';
 
   @override

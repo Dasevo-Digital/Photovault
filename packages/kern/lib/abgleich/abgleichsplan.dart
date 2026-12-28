@@ -20,6 +20,9 @@ class Abgleichsplan {
     // Zwischenspeicher der Wanderwege aus OpenStreetMap.
     'wanderabfragen',
     'wanderpunkte',
+    // Was aus einem Link weggelassen ist (#727): Links gibt es nur auf dem
+    // Server, ihre Kennung bedeutet anderswo nichts.
+    'freigabe_ausnahmen',
   };
 
   /// Tabellen, von denen nur einige Spalten allen gehören. Die anderen

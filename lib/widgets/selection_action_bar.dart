@@ -17,6 +17,7 @@ import 'package:kern/services/exif_camera.dart' show fruehesteAufnahme;
 import '../l10n/app_localizations.dart';
 import 'fotokalender_export.dart';
 import 'gesichterwahl_dialog.dart';
+import 'heikel_hinweis.dart';
 import 'namens_dialog.dart' show MitTextsteuerung;
 import '../screens/photo_compare_screen.dart';
 import '../screens/export_presets_screen.dart';
@@ -1577,6 +1578,14 @@ Future<void> runBatchExport(
     return runBatchExport(context, library, assets);
   }
   if (wahl is _WahlSicherTeilen) {
+    // Heikle Fotos (#727): erst fragen, „Weglassen“ nimmt sie aus dem Paket.
+    final zuTeilen = await heikleVorDemTeilen(context, library, assets);
+    if (zuTeilen == null || !context.mounted) return;
+    if (zuTeilen.isEmpty) {
+      melde.warnung(AppTexte.of(context).heikelNichtsUebrig);
+      return;
+    }
+    assets = zuTeilen;
     final t = AppTexte.of(context);
     final passphrase = await showSetPassphraseDialog(
       context,

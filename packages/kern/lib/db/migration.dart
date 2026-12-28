@@ -1844,6 +1844,23 @@ END''',
       // aufgeräumt.
       await m.createTable(aufraeumBehalten);
     }
+    if (from < 108) {
+      // Heikle Fotos vor dem Teilen (#727). Leer ist, was bisher galt:
+      // Niemand wurde gefragt, nichts ist aus einem Link weggelassen. Nur
+      // anlegen, was fehlt – ein abgebrochener Lauf darf neu beginnen.
+      final da = {
+        for (final z in await customSelect(
+          "SELECT name FROM sqlite_master WHERE type = 'table'",
+        ).get())
+          z.read<String>('name'),
+      };
+      if (!da.contains(trotzdemGeteilt.actualTableName)) {
+        await m.createTable(trotzdemGeteilt);
+      }
+      if (!da.contains(freigabeAusnahmen.actualTableName)) {
+        await m.createTable(freigabeAusnahmen);
+      }
+    }
   }
 
   /// Die Tabellen, deren Spalte `temperature` eine Farbtemperatur trägt.

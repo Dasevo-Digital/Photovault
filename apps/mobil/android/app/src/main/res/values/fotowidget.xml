@@ -15,6 +15,15 @@
     <string name="fotowidget_keine_erinnerung">No memory today</string>
     <string name="fotowidget_weg">No longer available</string>
     <string name="fotowidget_gesperrt">Photo Vault is locked</string>
+    <!-- Heikle Fotos bei der Wahl der Quelle (#727). -->
+    <string name="fotowidget_heikel_titel">Look before showing</string>
+    <plurals name="fotowidget_heikel_text">
+        <item quantity="one">1 photo may be sensitive – for example without clothes or a child in swimwear. The widget shows it on the home screen, where others can see it. The check is only a hint and can be wrong.</item>
+        <item quantity="other">%1$d photos may be sensitive – for example without clothes or children in swimwear. The widget shows them on the home screen, where others can see them. The check is only a hint and can be wrong.</item>
+    </plurals>
+    <string name="fotowidget_heikel_weitere">and %1$d more</string>
+    <string name="fotowidget_heikel_trotzdem">Show anyway</string>
+    <string name="fotowidget_heikel_weglassen">Leave out</string>
     <plurals name="fotowidget_vor_jahren">
         <item quantity="one">One year ago</item>
         <item quantity="other">%1$d years ago</item>

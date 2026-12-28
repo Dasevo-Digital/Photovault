@@ -14725,6 +14725,42 @@ abstract class AppTexte {
   /// **'{anzahl, plural, =1{1 Aufnahme aus einer Privatzone ausgelassen} other{{anzahl} Aufnahmen aus einer Privatzone ausgelassen}}: Aus Videos und Bildern, die sich nicht rendern lassen, lässt sich der Ort nicht entfernen.'**
   String privatzoneAusgelassen(int anzahl);
 
+  /// No description provided for @heikelTitel.
+  ///
+  /// In de, this message translates to:
+  /// **'Vor dem Teilen ansehen'**
+  String get heikelTitel;
+
+  /// No description provided for @heikelText.
+  ///
+  /// In de, this message translates to:
+  /// **'{n, plural, =1{1 Foto könnte heikel sein – etwa ohne Kleidung oder ein Kind in Badekleidung. Wer es bekommt, kann es weitergeben.} other{{n} Fotos könnten heikel sein – etwa ohne Kleidung oder Kinder in Badekleidung. Wer sie bekommt, kann sie weitergeben.}}'**
+  String heikelText(int n);
+
+  /// No description provided for @heikelHinweis.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Prüfung ist nur ein Hinweis und kann sich irren. Gemerkt wird nur „Trotzdem teilen“ – bei diesen Fotos wird danach nicht mehr gefragt, auch nicht im Browser und auf dem Telefon.'**
+  String get heikelHinweis;
+
+  /// No description provided for @heikelTrotzdem.
+  ///
+  /// In de, this message translates to:
+  /// **'Trotzdem teilen'**
+  String get heikelTrotzdem;
+
+  /// No description provided for @heikelWeglassen.
+  ///
+  /// In de, this message translates to:
+  /// **'Weglassen'**
+  String get heikelWeglassen;
+
+  /// No description provided for @heikelNichtsUebrig.
+  ///
+  /// In de, this message translates to:
+  /// **'Ohne die heiklen Fotos bleibt nichts zum Teilen.'**
+  String get heikelNichtsUebrig;
+
   /// No description provided for @sicherTeilenTitel.
   ///
   /// In de, this message translates to:

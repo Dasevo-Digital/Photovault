@@ -9558,6 +9558,36 @@ class AppTexteEn extends AppTexte {
   }
 
   @override
+  String get heikelTitel => 'Look before sharing';
+
+  @override
+  String heikelText(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other:
+          '$n photos may be sensitive – for example without clothes or children in swimwear. Whoever receives them can pass them on.',
+      one:
+          '1 photo may be sensitive – for example without clothes or a child in swimwear. Whoever receives it can pass it on.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get heikelHinweis =>
+      'The check is only a hint and can be wrong. Only “Share anyway” is remembered – you will not be asked about these photos again, in the browser and on the phone either.';
+
+  @override
+  String get heikelTrotzdem => 'Share anyway';
+
+  @override
+  String get heikelWeglassen => 'Leave out';
+
+  @override
+  String get heikelNichtsUebrig =>
+      'Without the sensitive photos there is nothing left to share.';
+
+  @override
   String get sicherTeilenTitel => 'Encrypted sharing package';
 
   @override

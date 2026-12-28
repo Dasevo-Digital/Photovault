@@ -65,6 +65,7 @@ import '../services/xmp_writer.dart';
 import '../services/meldungsdienst.dart';
 import '../services/zweitfenster.dart';
 import '../widgets/bibliotheksbild.dart';
+import '../widgets/heikel_hinweis.dart';
 
 enum _ContextMenuAction {
   showInTimeline,
@@ -1646,6 +1647,16 @@ class _AssetViewerScreenState extends State<AssetViewerScreen>
   /// eines Live Photos lässt sich nicht säubern und bleibt dann weg.
   Future<void> _shareAsset() async {
     final asset = _currentAsset;
+    // Heikle Fotos (#727): erst fragen. Weggelassen heisst hier: nicht
+    // geteilt.
+    if (widget.library case final library?) {
+      final zuTeilen = await heikleVorDemTeilen(context, library, [asset]);
+      if (zuTeilen == null || !mounted) return;
+      if (zuTeilen.isEmpty) {
+        melde.warnung(AppTexte.of(context).heikelNichtsUebrig);
+        return;
+      }
+    }
     try {
       final exporter = ExportService(widget.paths, library: widget.library);
       // Nur angelegt, wenn eine Fassung ohne Ort nötig ist; liegen bleibt

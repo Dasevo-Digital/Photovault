@@ -2493,6 +2493,46 @@ class AppTexteEn extends AppTexte {
   String get linkNichtLesbar => 'Link can no longer be read – create a new one';
 
   @override
+  String linkHeikel(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n photos possibly sensitive',
+      one: '1 photo possibly sensitive',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get linkHeikelAnsehen => 'Review photos';
+
+  @override
+  String get heikelTitel => 'Look before sharing';
+
+  @override
+  String heikelText(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other:
+          '$n photos may be sensitive – for example without clothes or children in swimwear. Anyone with the link will see them.',
+      one:
+          '1 photo may be sensitive – for example without clothes or a child in swimwear. Anyone with the link will see it.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get heikelHinweis =>
+      'The check is only a hint and can be wrong. Only “Share anyway” is remembered – you will not be asked about these photos again.';
+
+  @override
+  String get heikelTrotzdem => 'Share anyway';
+
+  @override
+  String get heikelWeglassen => 'Leave out';
+
+  @override
   String get linksNichtLesbarHinweis =>
       'Some links can no longer be read with the server’s current key (server.schluessel) – the file was lost or replaced. Put the old one back, otherwise delete these shares and create them again.';
 

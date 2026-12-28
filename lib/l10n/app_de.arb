@@ -6282,6 +6282,13 @@
       }
     }
   },
+  "heikelTitel": "Vor dem Teilen ansehen",
+  "heikelText": "{n, plural, =1{1 Foto könnte heikel sein – etwa ohne Kleidung oder ein Kind in Badekleidung. Wer es bekommt, kann es weitergeben.} other{{n} Fotos könnten heikel sein – etwa ohne Kleidung oder Kinder in Badekleidung. Wer sie bekommt, kann sie weitergeben.}}",
+  "@heikelText": {"placeholders": {"n": {"type": "int"}}},
+  "heikelHinweis": "Die Prüfung ist nur ein Hinweis und kann sich irren. Gemerkt wird nur „Trotzdem teilen“ – bei diesen Fotos wird danach nicht mehr gefragt, auch nicht im Browser und auf dem Telefon.",
+  "heikelTrotzdem": "Trotzdem teilen",
+  "heikelWeglassen": "Weglassen",
+  "heikelNichtsUebrig": "Ohne die heiklen Fotos bleibt nichts zum Teilen.",
   "sicherTeilenTitel": "Verschlüsseltes Austauschpaket",
   "sicherTeilenText": "Originale und Dateinamen in einer passwortgeschützten .pvshare-Datei weitergeben.",
   "sicherTeilenZiel": "Austauschpaket speichern",

@@ -14,6 +14,7 @@ import 'package:zierbild/wasserzeichen_text.dart';
 import '../einfuegbares_menue.dart';
 import '../fehlertext.dart';
 import '../l10n/app_localizations.dart';
+import 'heikel.dart';
 
 /// Als Link teilen (Issue #106) – wie im Browser (web/app.js,
 /// oeffneLinkDialog): ein Album oder eine Auswahl, mit Ablauf, auf Wunsch
@@ -123,6 +124,24 @@ class _LinkBlattState extends State<_LinkBlatt> {
           return;
         }
       }
+      // Heikle Fotos (#727): erst fragen, dann anlegen. „Weglassen“ nimmt
+      // sie aus dem Link; das Album bleibt, wie es ist.
+      final heikel = await heikleFotos(verbindung, {
+        'album': ?widget.albumId,
+        'ids': ?widget.ids,
+      });
+      List<String>? ohne;
+      if (heikel.isNotEmpty) {
+        if (!mounted) return;
+        final wahl = await frageHeikel(context, verbindung, heikel);
+        if (wahl == null) return;
+        final ids = [for (final z in heikel) '${z['id']}'];
+        if (wahl == Heikelwahl.weglassen) {
+          ohne = ids;
+        } else {
+          await trotzdemTeilen(verbindung, ids);
+        }
+      }
       // Der Text wird hier gezeichnet, nicht am Server: Der hat nur kleine
       // Bitmap-Schriften (siehe kern/services/wasserzeichen.dart). So breit,
       // wie das Zeichen in der grössten Ansicht der Gäste wird – kleiner
@@ -150,6 +169,7 @@ class _LinkBlattState extends State<_LinkBlatt> {
         'herunterladen': _herunterladen,
         if (widget.albumId != null && _hochladen) 'hochladen': true,
         'wasserzeichen': ?zeichen,
+        'ohne': ?ohne,
       });
       // **Ein Server von vor #497** kennt das Feld nicht, legt den Link
       // trotzdem an – ohne Zeichen – und sagt in der Antwort nichts dazu.
@@ -526,6 +546,34 @@ class _GeteilteLinksState extends State<GeteilteLinks> {
     }
   }
 
+  /// Was nach dem Anlegen ins Album kam oder erst danach ausgewertet wurde
+  /// und heikel wirkt (#727): ansehen, trotzdem teilen oder weglassen.
+  Future<void> _heikelAnsehen(Map<String, Object?> x) async {
+    final t = AppTexte.of(context);
+    final bote = ScaffoldMessenger.of(context);
+    final v = widget.verbindung;
+    final heikel = await heikleFotos(v, {'freigabe': x['id']});
+    if (!mounted) return;
+    final wahl = heikel.isEmpty ? null : await frageHeikel(context, v, heikel);
+    try {
+      final ids = [for (final z in heikel) '${z['id']}'];
+      switch (wahl) {
+        case Heikelwahl.trotzdem:
+          await trotzdemTeilen(v, ids);
+        case Heikelwahl.weglassen:
+          await v.schicke(
+            'api/v1/freigaben/${Uri.encodeComponent('${x['id']}')}/weglassen',
+            {'ids': ids},
+          );
+        case null:
+          if (heikel.isNotEmpty) return;
+      }
+      await _lade();
+    } catch (f) {
+      bote.showSnackBar(SnackBar(content: Text(fehlertext(t, f))));
+    }
+  }
+
   final _beitraege = GlobalKey<_GastbeitraegeState>();
 
   @override
@@ -587,6 +635,7 @@ class _GeteilteLinksState extends State<GeteilteLinks> {
                       : t.linkGaesteDuerfen,
                 t.linkAufrufe(x['aufrufe'] as int? ?? 0),
                 if (x['link'] is! String) t.linkNichtLesbar,
+                if (x['heikel'] case final int n when n > 0) t.linkHeikel(n),
               ].join(' · '),
               style: TextStyle(color: farben.onSurfaceVariant),
             ),
@@ -600,9 +649,16 @@ class _GeteilteLinksState extends State<GeteilteLinks> {
                     SharePlus.instance.share(ShareParams(uri: Uri.parse(link)));
                   case 'loeschen':
                     _loesche(x);
+                  case 'heikel':
+                    _heikelAnsehen(x);
                 }
               },
               itemBuilder: (context) => [
+                if (x['heikel'] case final int n when n > 0)
+                  PopupMenuItem(
+                    value: 'heikel',
+                    child: Text(t.linkHeikelAnsehen),
+                  ),
                 // Ohne lesbaren Link bleibt nur das Löschen.
                 if (x['link'] is String) ...[
                   PopupMenuItem(value: 'kopieren', child: Text(t.linkKopieren)),

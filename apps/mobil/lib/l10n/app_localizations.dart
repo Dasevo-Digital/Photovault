@@ -3859,6 +3859,48 @@ abstract class AppTexte {
   /// **'Link nicht mehr lesbar – neu anlegen'**
   String get linkNichtLesbar;
 
+  /// No description provided for @linkHeikel.
+  ///
+  /// In de, this message translates to:
+  /// **'{n, plural, =1{1 Foto möglicherweise heikel} other{{n} Fotos möglicherweise heikel}}'**
+  String linkHeikel(int n);
+
+  /// No description provided for @linkHeikelAnsehen.
+  ///
+  /// In de, this message translates to:
+  /// **'Fotos ansehen'**
+  String get linkHeikelAnsehen;
+
+  /// No description provided for @heikelTitel.
+  ///
+  /// In de, this message translates to:
+  /// **'Vor dem Teilen ansehen'**
+  String get heikelTitel;
+
+  /// No description provided for @heikelText.
+  ///
+  /// In de, this message translates to:
+  /// **'{n, plural, =1{1 Foto könnte heikel sein – etwa ohne Kleidung oder ein Kind in Badekleidung. Wer den Link hat, sieht es.} other{{n} Fotos könnten heikel sein – etwa ohne Kleidung oder Kinder in Badekleidung. Wer den Link hat, sieht sie.}}'**
+  String heikelText(int n);
+
+  /// No description provided for @heikelHinweis.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Prüfung ist nur ein Hinweis und kann sich irren. Gemerkt wird nur „Trotzdem teilen“ – bei diesen Fotos wird danach nicht mehr gefragt.'**
+  String get heikelHinweis;
+
+  /// No description provided for @heikelTrotzdem.
+  ///
+  /// In de, this message translates to:
+  /// **'Trotzdem teilen'**
+  String get heikelTrotzdem;
+
+  /// No description provided for @heikelWeglassen.
+  ///
+  /// In de, this message translates to:
+  /// **'Weglassen'**
+  String get heikelWeglassen;
+
   /// No description provided for @linksNichtLesbarHinweis.
   ///
   /// In de, this message translates to:

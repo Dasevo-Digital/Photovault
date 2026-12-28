@@ -8,6 +8,12 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
 import de.dasevo.photovault.Fotowidget.Companion.objekte
+import org.json.JSONArray
+import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 import kotlin.concurrent.thread
 
 /**
@@ -17,6 +23,12 @@ import kotlin.concurrent.thread
  *
  * Ist die App-Sperre an, gibt es nur „Vor x Jahren“: Die Liste stünde
  * sonst ohne Entsperren der App da, mit den Namen von Alben und Personen.
+ *
+ * Bei einem eigenen Album oder einer Person fragt sie vorher den Server
+ * nach heiklen Fotos (#727) – das Widget zeigt sie auf dem
+ * Startbildschirm. „Trotzdem zeigen“ merkt der Server sich je Foto,
+ * „Weglassen“ das Widget. Geteilte Alben gehören anderen Konten, und
+ * „Vor x Jahren“ wechselt täglich: Dort wird nicht gefragt.
  */
 class FotowidgetWahl : Activity() {
     private var id = AppWidgetManager.INVALID_APPWIDGET_ID
@@ -27,6 +39,15 @@ class FotowidgetWahl : Activity() {
     }
 
     private class Quelle(val kennung: String, val name: String, val anzeige: String)
+
+    private class Heikel(val id: String, val zeile: String)
+
+    /** Die Liste der Quellen, für den Schritt zurück. */
+    private var quellen: List<Quelle> = emptyList()
+    private var hinweis: String? = null
+
+    /** Ein Schritt läuft noch – das Schliessen eines Dialogs beendet dann nicht. */
+    private var weiter = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -41,7 +62,11 @@ class FotowidgetWahl : Activity() {
         }
         thread {
             val (quellen, hinweis) = lies()
-            runOnUiThread { if (!isFinishing) zeige(quellen, hinweis) }
+            runOnUiThread {
+                this.quellen = quellen
+                this.hinweis = hinweis
+                if (!isFinishing) zeige()
+            }
         }
     }
 
@@ -84,28 +109,121 @@ class FotowidgetWahl : Activity() {
         return liste to null
     }
 
-    private fun zeige(quellen: List<Quelle>, hinweis: String?) {
+    private fun stil(): Int {
         val dunkel = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
             Configuration.UI_MODE_NIGHT_YES
-        val stil = if (dunkel) {
+        return if (dunkel) {
             android.R.style.Theme_DeviceDefault_Dialog_Alert
         } else {
             android.R.style.Theme_DeviceDefault_Light_Dialog_Alert
         }
+    }
+
+    private fun zeige() {
         val titel = if (hinweis == null) {
             getString(R.string.fotowidget_wahl)
         } else {
             "${getString(R.string.fotowidget_wahl)}\n$hinweis"
         }
-        AlertDialog.Builder(this, stil)
+        AlertDialog.Builder(this, stil())
             .setTitle(titel)
-            .setItems(quellen.map { it.anzeige }.toTypedArray()) { _, i -> waehle(quellen[i]) }
-            .setOnDismissListener { finish() }
+            .setItems(quellen.map { it.anzeige }.toTypedArray()) { _, i -> pruefe(quellen[i]) }
+            .setOnDismissListener { if (!weiter) finish() }
             .show()
     }
 
-    private fun waehle(q: Quelle) {
-        Fotowidgetstand(applicationContext).setzeQuelle(id, q.kennung, q.name)
+    private fun pruefe(q: Quelle) {
+        val art = q.kennung.substringBefore(':')
+        if (art != "album" && art != "person") {
+            waehle(q)
+            return
+        }
+        weiter = true
+        thread {
+            val heikel = heikle(q)
+            runOnUiThread {
+                weiter = false
+                if (isFinishing) return@runOnUiThread
+                if (heikel.isEmpty()) {
+                    waehle(q)
+                    finish()
+                } else {
+                    frage(q, heikel)
+                }
+            }
+        }
+    }
+
+    /** Was der Server unter [q] heikel findet; leer, wenn er nicht prüfen kann. */
+    private fun heikle(q: Quelle): List<Heikel> = try {
+        val v = Fotowidgetstand(applicationContext).verbindung() ?: throw IllegalStateException()
+        val (art, kennung) = q.kennung.split(":", limit = 2)
+        val d = v.schicke("api/v1/heikel", JSONObject().put(art, kennung))
+        if (!d.optBoolean("geprueft")) {
+            emptyList()
+        } else {
+            d.optJSONArray("aufnahmen").objekte().map {
+                val datum = Fotowidget.datum(it.optString("aufgenommen"), resources.configuration.locales[0])
+                val name = it.optString("name").takeIf { n -> n.isNotEmpty() }
+                Heikel(it.getString("id"), listOfNotNull(datum, name).joinToString(" · "))
+            }
+        }
+    } catch (_: Exception) {
+        emptyList()
+    }
+
+    private fun frage(q: Quelle, heikel: List<Heikel>) {
+        val gezeigt = 12
+        val liste = heikel.take(gezeigt).joinToString("\n") { "• ${it.zeile}" } +
+            if (heikel.size > gezeigt) "\n" + getString(R.string.fotowidget_heikel_weitere, heikel.size - gezeigt) else ""
+        val text = resources.getQuantityString(R.plurals.fotowidget_heikel_text, heikel.size, heikel.size)
+        var zurueck = false
+        AlertDialog.Builder(this, stil())
+            .setTitle(R.string.fotowidget_heikel_titel)
+            .setMessage("$text\n\n$liste")
+            .setPositiveButton(R.string.fotowidget_heikel_trotzdem) { _, _ ->
+                weiter = true
+                thread {
+                    val gemerkt = trotzdem(heikel.map { it.id })
+                    runOnUiThread {
+                        weiter = false
+                        // Ohne Antwort des Servers lieber weglassen als ungefragt zeigen.
+                        waehle(q, ohne = if (gemerkt) emptyList() else heikel.map { it.id })
+                        finish()
+                    }
+                }
+            }
+            .setNegativeButton(R.string.fotowidget_heikel_weglassen) { _, _ -> waehle(q, ohne = heikel.map { it.id }) }
+            // Zurück zur Wahl der Quelle, sobald dieser Dialog zu ist.
+            .setNeutralButton(android.R.string.cancel) { _, _ -> zurueck = true }
+            .setOnDismissListener {
+                when {
+                    zurueck -> zeige()
+                    !weiter -> finish()
+                }
+            }
+            .show()
+    }
+
+    /** „Trotzdem“ merkt sich der Server je Foto – wie beim Teilen in der App. */
+    private fun trotzdem(ids: List<String>): Boolean = try {
+        val v = Fotowidgetstand(applicationContext).verbindung() ?: throw IllegalStateException()
+        val am = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US)
+            .apply { timeZone = TimeZone.getTimeZone("UTC") }
+            .format(Date())
+        v.schicke(
+            "api/v1/befehle",
+            JSONObject()
+                .put("art", "trotzdemTeilen")
+                .put("werte", JSONObject().put("ids", JSONArray(ids)).put("am", am)),
+        )
+        true
+    } catch (_: Exception) {
+        false
+    }
+
+    private fun waehle(q: Quelle, ohne: List<String> = emptyList()) {
+        Fotowidgetstand(applicationContext).setzeQuelle(id, q.kennung, q.name, ohne)
         Fotowidget.aktualisiere(applicationContext, id)
         setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id))
     }

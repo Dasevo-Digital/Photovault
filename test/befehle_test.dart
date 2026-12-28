@@ -400,10 +400,12 @@ void main() {
       ),
       const SchnittZuruecksetzen('v1'),
       DatierungSetzen(['a1'], AufnahmeDatierung.jahr(1985)),
+      TrotzdemTeilen(const ['a1'], DateTime.utc(2026, 12, 28)),
     ];
 
     String artVon(Befehl<Object?> b) => switch (b) {
       DatierungSetzen() => 'datierungSetzen',
+      TrotzdemTeilen() => 'trotzdemTeilen',
       EntwicklungsvarianteSpeichern() => 'entwicklungsvarianteSpeichern',
       EntwicklungsvarianteAktivieren() => 'entwicklungsvarianteAktivieren',
       EntwicklungsvarianteEntfernen() => 'entwicklungsvarianteEntfernen',
@@ -1320,6 +1322,11 @@ const _einordnung = <String, _Art>{
   // Vorschläge, Erinnerungen, Orte
   'verwirfDokumentvorschlaege': _Art.befehl,
   'setzeAufraeumBehalten': _Art.befehl,
+  // Heikle Fotos vor dem Teilen (#727). Was aus einem Link weggelassen
+  // ist, gilt nur auf dem Server, der die Links hält.
+  'merkeTrotzdemGeteilt': _Art.befehl,
+  'lasseAusFreigabeWeg': _Art.lokal,
+  'vergissFreigabeAusnahmen': _Art.lokal,
   'verwirfOrtsvorschlag': _Art.befehl,
   'uebernimmOrtsvorschlag': _Art.befehl,
   'merkeErinnerung': _Art.befehl,
