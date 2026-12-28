@@ -5,6 +5,7 @@ import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kern/db/database.dart';
+import 'package:kern/db/rasterzeile.dart';
 import 'package:kern/services/storage_paths.dart';
 import 'package:path/path.dart' as p;
 import 'package:photo_vault/l10n/app_localizations.dart';
@@ -60,7 +61,7 @@ void main() {
     wurzel.deleteSync(recursive: true);
   });
 
-  testWidgets('auch die Fotos ausserhalb des Ladefensters', (tester) async {
+  Future<void> zeige(WidgetTester tester) async {
     tester.view.physicalSize = const Size(1200, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -73,16 +74,38 @@ void main() {
         home: Scaffold(body: TimelineScreen(library: library)),
       ),
     );
-    Future<void> warte() async {
-      for (var i = 0; i < 4; i++) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 30)),
-        );
-        await tester.pump(const Duration(milliseconds: 50));
-      }
-    }
+  }
 
-    await warte();
+  Future<void> warte(WidgetTester tester) async {
+    for (var i = 0; i < 4; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 30)),
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+  }
+
+  List<Rasterzeile> geladenerJanuar(WidgetTester tester) => [
+    for (final a
+        in tester
+            .widget<MonthGroupedAssetGrid>(find.byType(MonthGroupedAssetGrid))
+            .assets)
+      if (a.fileCreatedAt.month == 1) a,
+  ];
+
+  /// Alles aus einer Kamera, nur zwanzig Januarfotos ohne Kameradaten –
+  /// empfangen (#722).
+  Future<void> zwanzigEmpfangene() async {
+    await db.customStatement("UPDATE assets SET camera_make = 'Testkamera'");
+    await db.customStatement(
+      'UPDATE assets SET camera_make = NULL WHERE id IN '
+      '(${[for (var i = 0; i < 20; i++) "'jan$i'"].join(',')})',
+    );
+  }
+
+  testWidgets('auch die Fotos ausserhalb des Ladefensters', (tester) async {
+    await zeige(tester);
+    await warte(tester);
     final raster = tester.widget<MonthGroupedAssetGrid>(
       find.byType(MonthGroupedAssetGrid),
     );
@@ -94,15 +117,56 @@ void main() {
     expect(januar, hasLength(10));
 
     raster.onHeaderTap!(januar);
-    await warte();
+    await warte(tester);
     expect(find.text(de.auswAnzahl(60)), findsOneWidget);
 
     // Ein zweiter Klick nimmt den ganzen Monat wieder heraus.
     tester
         .widget<MonthGroupedAssetGrid>(find.byType(MonthGroupedAssetGrid))
         .onHeaderTap!(januar);
-    await warte();
+    await warte(tester);
     expect(find.text(de.auswAnzahl(60)), findsNothing);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('ohne Empfangenes wählt die Überschrift nur, was sie zeigt', (
+    tester,
+  ) async {
+    await zwanzigEmpfangene();
+    await db.setzeZeitleisteOhneEmpfangene(true);
+    await zeige(tester);
+    await warte(tester);
+    final januar = geladenerJanuar(tester);
+    expect(januar, hasLength(10));
+
+    tester
+        .widget<MonthGroupedAssetGrid>(find.byType(MonthGroupedAssetGrid))
+        .onHeaderTap!(januar);
+    await warte(tester);
+    // Die vierzig aus einer Kamera, nicht die zwanzig ausgeblendeten.
+    expect(find.text(de.auswAnzahl(40)), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('wer Empfangenes ausblendet, nimmt es aus der Auswahl', (
+    tester,
+  ) async {
+    await zwanzigEmpfangene();
+    await zeige(tester);
+    await warte(tester);
+    tester
+        .widget<MonthGroupedAssetGrid>(find.byType(MonthGroupedAssetGrid))
+        .onHeaderTap!(geladenerJanuar(tester));
+    await warte(tester);
+    expect(find.text(de.auswAnzahl(60)), findsOneWidget);
+
+    await tester.tap(find.byTooltip(de.zeitleisteOhneEmpfangene));
+    await warte(tester);
+    expect(find.text(de.auswAnzahl(40)), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(seconds: 1));

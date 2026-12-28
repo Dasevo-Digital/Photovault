@@ -323,7 +323,7 @@ class _TimelineScreenState extends State<TimelineScreen>
     unawaited(widget.library.db.setzeZeitleisteMitTagen(_mitTagen));
   }
 
-  void _wechsleEmpfangene() {
+  Future<void> _wechsleEmpfangene() async {
     setState(() {
       _ohneEmpfangene = !_ohneEmpfangene;
       // Wie beim Umsortieren: Die Kachel unter dem Rahmen kann fehlen.
@@ -331,6 +331,12 @@ class _TimelineScreenState extends State<TimelineScreen>
       anker = null;
     });
     unawaited(widget.library.db.setzeZeitleisteOhneEmpfangene(_ohneEmpfangene));
+    // Was jetzt verschwindet, fällt auch aus der Auswahl: Löschen, Archiv
+    // oder Album träfen sonst Fotos, die gerade niemand sieht.
+    if (!_ohneEmpfangene || _selected.isEmpty) return;
+    final weg = await widget.library.db.empfangeneUnter(_selected.toList());
+    if (!mounted || !_ohneEmpfangene || weg.isEmpty) return;
+    setState(() => _selected.removeAll(weg));
   }
 
   void _setzeSpalten(Listenspaltenwahl wahl) {
@@ -416,7 +422,9 @@ class _TimelineScreenState extends State<TimelineScreen>
   /// Monat. Vorher wählte die Überschrift dieses Monats nur die geladenen
   /// Fotos und zeigte ihn trotzdem als ganz gewählt – die übrigen gingen
   /// bei einer Sammeländerung leer aus. Reicht die Gruppe an das Ende des
-  /// Fensters, kommen ihre Kennungen deshalb aus der Datenbank.
+  /// Fensters, kommen ihre Kennungen deshalb aus der Datenbank – mit
+  /// demselben Filter wie das Raster, sonst wählte die Überschrift bei
+  /// ausgeblendetem Empfangenen auch unsichtbare Fotos (#722).
   Future<void> _toggleGroup(
     List<Rasterzeile> groupAssets, {
     bool tag = false,
@@ -429,7 +437,11 @@ class _TimelineScreenState extends State<TimelineScreen>
         ids.contains(geladen.last.id);
     if (amEnde) {
       final d = groupAssets.first.fileCreatedAt;
-      final imMonat = await widget.library.db.aufnahmenImMonat(d.year, d.month);
+      final imMonat = await widget.library.db.aufnahmenImMonat(
+        d.year,
+        d.month,
+        ohneEmpfangene: _ohneEmpfangene,
+      );
       if (!mounted) return;
       final ganz = [
         for (final a in imMonat)

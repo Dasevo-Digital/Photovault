@@ -251,6 +251,21 @@ void main() {
     final liste = await db.watchTimeline(ohneEmpfangene: true).first;
     expect(liste.map((a) => a.id), ['kamera']);
     expect(await db.watchRasterzeilen().first, hasLength(4));
+    // Der ganze Monat für die Überschrift, mit demselben Filter.
+    expect(
+      (await db.aufnahmenImMonat(
+        2026,
+        6,
+        ohneEmpfangene: true,
+      )).map((a) => a.id),
+      ['kamera'],
+    );
+    expect(await db.aufnahmenImMonat(2026, 6), hasLength(4));
+    expect(await db.empfangeneUnter(['kamera', 'bote', 'bild', 'meme']), {
+      'bote',
+      'bild',
+      'meme',
+    });
     // Archiv und Favoriten zeigen weiter alles, was dort liegt.
     await db.fuehreAus(const FavoritSetzen(['meme'], true));
     expect(

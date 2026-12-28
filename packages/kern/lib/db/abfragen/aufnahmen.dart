@@ -313,6 +313,25 @@ extension AufnahmenAbfragen on AppDatabase {
     );
   }
 
+  /// Welche von [ids] die Zeitleiste ohne Empfangenes ausblendet (#722,
+  /// siehe `empfangenSql`) – damit eine Auswahl keine Fotos behält, die
+  /// gerade niemand sieht.
+  Future<Set<String>> empfangeneUnter(Iterable<String> ids) async {
+    final ergebnis = <String>{};
+    for (final stueck in inStuecken(ids)) {
+      final zeilen =
+          await (selectOnly(assets)
+                ..addColumns([assets.id])
+                ..where(
+                  assets.id.isIn(stueck) &
+                      CustomExpression<bool>(empfangenSql()),
+                ))
+              .get();
+      ergebnis.addAll([for (final z in zeilen) z.read(assets.id)!]);
+    }
+    return ergebnis;
+  }
+
   /// Dieselbe Liste wie [watchTimeline], aber einmalig statt als Strom.
   ///
   /// Für Ansichten, die eine Auswahl treffen und danach fertig sind
@@ -626,12 +645,24 @@ extension AufnahmenAbfragen on AppDatabase {
       watchAssetCountsByMonth(jahr).first;
 
   /// [watchTimelineForMonth] als einmalige Abfrage.
-  Future<List<AssetData>> aufnahmenImMonat(int jahr, int monat) =>
-      watchTimelineForMonth(jahr, monat).first;
+  Future<List<AssetData>> aufnahmenImMonat(
+    int jahr,
+    int monat, {
+    bool ohneEmpfangene = false,
+  }) =>
+      watchTimelineForMonth(jahr, monat, ohneEmpfangene: ohneEmpfangene).first;
 
   /// Alle Aufnahmen eines Monats, neueste zuerst – wie
   /// [watchTimelineForYear], nur enger.
-  Stream<List<AssetData>> watchTimelineForMonth(int jahr, int monat) {
+  ///
+  /// [ohneEmpfangene] wie in [watchRasterzeilen]: Die Zeitleiste wählt
+  /// über eine Monatsüberschrift sonst Fotos, die sie gar nicht zeigt
+  /// (#722).
+  Stream<List<AssetData>> watchTimelineForMonth(
+    int jahr,
+    int monat, {
+    bool ohneEmpfangene = false,
+  }) {
     final abfrage = select(assets)
       ..where(
         (t) =>
@@ -639,10 +670,13 @@ extension AufnahmenAbfragen on AppDatabase {
             t.isLocked.equals(false) &
             _inZeitleiste(t) &
             _kalendermonat(t, jahr, monat),
-      )
-      ..orderBy([
-        (t) => OrderingTerm.desc(coalesce([t.datumVon, t.fileCreatedAt])),
-      ]);
+      );
+    if (ohneEmpfangene) {
+      abfrage.where((_) => CustomExpression<bool>('NOT ${empfangenSql()}'));
+    }
+    abfrage.orderBy([
+      (t) => OrderingTerm.desc(coalesce([t.datumVon, t.fileCreatedAt])),
+    ]);
     return _gedrosselt(() => abfrage, TableUpdateQuery.onTable(assets));
   }
 
