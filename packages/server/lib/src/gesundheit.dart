@@ -43,6 +43,7 @@ class Gesundheit {
     this.speicher,
     this.sicherung,
     this.aussensicherung,
+    this.oeffentlich,
     DateTime Function()? uhr,
   }) : _uhr = uhr ?? DateTime.now;
 
@@ -51,6 +52,9 @@ class Gesundheit {
   final Speicherwaechter? speicher;
   final Serversicherung? sicherung;
   final Aussensicherung? aussensicherung;
+
+  /// Die Adresse von aussen (`PV_OEFFENTLICH`, #734).
+  final Uri? oeffentlich;
   final DateTime Function() _uhr;
 
   static var _probe = 0;
@@ -303,7 +307,9 @@ class Gesundheit {
       browser = token != null;
     }
     if (token == null) return null;
-    if (browser && !anfrageAusDerOberflaeche(r)) return null;
+    if (browser && !anfrageAusDerOberflaeche(r, oeffentlich: oeffentlich)) {
+      return null;
+    }
     return konten.pruefeToken(token, von.von(r))?.konto;
   }
 

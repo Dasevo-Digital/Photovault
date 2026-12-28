@@ -4,6 +4,8 @@ import 'dart:typed_data';
 
 import 'package:image/image.dart' as img;
 import 'package:photo_vault_server/photo_vault_server.dart';
+import 'package:photo_vault_server/src/anmeldung_api.dart'
+    show anfrageAusDerOberflaeche;
 import 'package:shelf/shelf.dart';
 import 'package:test/test.dart';
 
@@ -735,6 +737,82 @@ void main() {
         expect(ohne.headers['cache-control'], 'no-store');
       },
     );
+
+    group('hinter einem Proxy auf anderem Port (#734)', () {
+      // nginx mit `proxy_set_header Host $host` gibt den Port nicht weiter;
+      // der Browser schickt ihn aber in `Origin`.
+      Request schreiben(Map<String, String> kopf) => Request(
+        'POST',
+        Uri.parse('http://fotos.example/api/v1/befehle'),
+        headers: {'host': 'fotos.example', 'x-pv-web': '1', ...kopf},
+      );
+      final oeffentlich = Uri.parse('https://fotos.example:8443/');
+
+      test('same-origin genügt, auch ohne passenden Origin', () {
+        expect(
+          anfrageAusDerOberflaeche(
+            schreiben({
+              'origin': 'https://fotos.example:8443',
+              'sec-fetch-site': 'same-origin',
+            }),
+          ),
+          isTrue,
+        );
+      });
+
+      test('ohne Sec-Fetch-Site zählt PV_OEFFENTLICH', () {
+        final r = schreiben({'origin': 'https://fotos.example:8443'});
+        expect(anfrageAusDerOberflaeche(r), isFalse);
+        expect(anfrageAusDerOberflaeche(r, oeffentlich: oeffentlich), isTrue);
+      });
+
+      test('fremd bleibt verboten', () {
+        for (final kopf in [
+          {'origin': 'https://boese.example', 'sec-fetch-site': 'cross-site'},
+          {
+            'origin': 'https://fotos.example:8443',
+            'sec-fetch-site': 'same-site',
+          },
+          {'sec-fetch-site': 'cross-site'},
+          {'origin': 'https://boese.example'},
+          {'origin': 'https://fotos.example:9443'},
+        ]) {
+          expect(
+            anfrageAusDerOberflaeche(schreiben(kopf), oeffentlich: oeffentlich),
+            isFalse,
+            reason: '$kopf',
+          );
+        }
+        // Ohne den Kopf der Oberfläche hilft auch same-origin nicht.
+        expect(
+          anfrageAusDerOberflaeche(
+            Request(
+              'POST',
+              Uri.parse('http://fotos.example/api/v1/befehle'),
+              headers: {'sec-fetch-site': 'same-origin'},
+            ),
+            oeffentlich: oeffentlich,
+          ),
+          isFalse,
+        );
+      });
+
+      test('über die Schnittstelle', () async {
+        final (_, token) = await anmelden();
+        final antwort = await frag(
+          'POST',
+          '/api/v1/befehle',
+          kopf: mitCookie(token!, {
+            'x-pv-web': '1',
+            'origin': 'https://fotos.example:8443',
+            'sec-fetch-site': 'same-origin',
+          }),
+          inhalt: '',
+        );
+        // Durch die Prüfung; 400, weil kein JSON kam.
+        expect(antwort.statusCode, 400);
+      });
+    });
 
     test('Abmelden nimmt das Cookie und beendet die Sitzung', () async {
       final (_, token) = await anmelden();

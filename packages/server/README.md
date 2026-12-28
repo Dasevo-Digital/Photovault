@@ -267,12 +267,21 @@ server {
     proxy_read_timeout 300s;
     location / {
         proxy_pass http://127.0.0.1:8790;
-        proxy_set_header Host $host;
+        proxy_set_header Host $http_host;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
     }
 }
 ```
+
+`$http_host` reicht den Namen samt Port weiter, so wie der Browser ihn
+schickt; `$host` lässt den Port weg. Ist der Proxy von aussen auf einem
+anderen Port als 443 erreichbar (etwa `https://fotos.example.de:8443`,
+der Router leitet auf nginx weiter), passt dann die Herkunft der
+Weboberfläche nicht mehr zur Adresse, und ältere Browser ohne
+`Sec-Fetch-Site` bekommen bei jedem Schreiben 403. Neuere Browser sagen
+selbst, dass die Anfrage von derselben Seite kommt; dort genügt das. Mit
+`PV_OEFFENTLICH` vergleicht der Server zusätzlich mit dieser Adresse.
 
 Läuft der Server in Docker, kommt die Verbindung vom Docker-Netz, nicht
 von 127.0.0.1: dann `PV_PROXY=privat`. Nur über VPN: `PV_ADRESSE` auf die

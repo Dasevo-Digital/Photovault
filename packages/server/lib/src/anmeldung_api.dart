@@ -38,11 +38,20 @@ String? cookieWert(Request anfrage, String name) {
 /// damit nicht an der CORS-Vorabfrage vorbei, die der Server nie bejaht);
 /// und sagt der Browser, woher die Anfrage kommt (`Origin`,
 /// `Sec-Fetch-Site`), muss es dieselbe Seite sein.
-bool anfrageAusDerOberflaeche(Request anfrage) {
+///
+/// **Hinter einem Proxy auf anderem Port (#734).** Sagt der Browser
+/// `Sec-Fetch-Site: same-origin`, genügt das: Den Kopf setzt er selbst,
+/// keine Seite kann ihn fälschen. Der Vergleich mit `Origin` scheiterte
+/// sonst, wo der Proxy den Port nicht weitergibt (nginx' `$host`), etwa
+/// bei `https://fotos.example:8443`: Jedes Schreiben endete mit 403. Ohne
+/// diesen Kopf (ältere Browser) zählt neben der Anfrage selbst auch die
+/// Adresse von aussen, [oeffentlich] (`PV_OEFFENTLICH`).
+bool anfrageAusDerOberflaeche(Request anfrage, {Uri? oeffentlich}) {
   if (const {'GET', 'HEAD', 'OPTIONS'}.contains(anfrage.method)) return true;
   if (anfrage.headers['x-pv-web'] == null) return false;
   final sfs = anfrage.headers['sec-fetch-site'];
-  if (sfs != null && sfs != 'same-origin' && sfs != 'none') return false;
+  if (sfs == 'same-origin') return true;
+  if (sfs != null && sfs != 'none') return false;
   final herkunft = anfrage.headers['origin'];
   if (herkunft != null) {
     final h = Uri.tryParse(herkunft);
@@ -50,6 +59,7 @@ bool anfrageAusDerOberflaeche(Request anfrage) {
       anfrage.requestedUri.authority,
       ?anfrage.headers['host'],
       ?anfrage.headers['x-forwarded-host'],
+      ?oeffentlich?.authority,
     }..removeWhere((s) => s.isEmpty);
     if (h == null || !eigene.contains(h.authority)) return false;
   }
@@ -72,12 +82,14 @@ Request imNamenVon(Request anfrage, Konto konto) => anfrage.change(
 );
 
 /// Lässt nur Anfragen mit gültigem Geräte-Token durch; [offen] sind die
-/// Pfade ohne (Lebenszeichen, Anmeldung).
+/// Pfade ohne (Lebenszeichen, Anmeldung). [oeffentlich] ist die Adresse
+/// von aussen (siehe [anfrageAusDerOberflaeche]).
 Middleware anmeldungNoetig(
   Kontodienst konten,
   Absender absender, {
   Set<String> offen = const {},
   Set<String> offenPraefixe = const {},
+  Uri? oeffentlich,
 }) =>
     (innerer) => (anfrage) {
       final pfad = anfrage.url.path;
@@ -108,7 +120,8 @@ Middleware anmeldungNoetig(
           },
         );
       }
-      if (browser && !anfrageAusDerOberflaeche(anfrage)) {
+      if (browser &&
+          !anfrageAusDerOberflaeche(anfrage, oeffentlich: oeffentlich)) {
         return Response(
           403,
           body: jsonEncode({'fehler': 'Anfrage nicht aus der Weboberfläche'}),
@@ -530,7 +543,7 @@ class Anmeldungsapi {
         final kopf = anfrage.headers['authorization'];
         final token = kopf != null && kopf.startsWith('Bearer ')
             ? kopf.substring(7).trim()
-            : anfrageAusDerOberflaeche(anfrage)
+            : anfrageAusDerOberflaeche(anfrage, oeffentlich: o.e.oeffentlich)
             ? cookieWert(anfrage, webCookie)
             : null;
         final wer = token == null ? null : konten.pruefeToken(token, adresse);

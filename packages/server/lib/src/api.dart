@@ -260,6 +260,7 @@ Handler baueApi({
         speicher: speicher,
         sicherung: sicherung,
         aussensicherung: aussensicherung,
+        oeffentlich: oeffentlich,
       ).antwort(r, von),
     )
     ..get('/api/v1/konten', kontenapi.liste)
@@ -861,6 +862,7 @@ Handler baueApi({
         anmeldungNoetig(
           konten,
           von,
+          oeffentlich: oeffentlich,
           offen: {
             '',
             'api/v1/zustand',
