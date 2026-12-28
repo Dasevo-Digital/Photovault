@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -171,20 +172,24 @@ Future<VideoPlayerController> videospieler(
     return VideoPlayerController.networkUrl(mitToken, httpHeaders: kopf);
   }
 
-  // 200: liegt bereit, 202: entsteht gerade, sonst geht es nicht.
-  Future<int?> frage({bool klein = false}) async {
+  // 200: liegt bereit, 202: entsteht gerade, sonst geht es nicht. Dazu, ob
+  // der Server die kleine Stufe bestätigt hat (siehe [bestaetigtKlein]).
+  Future<({int status, bool klein})?> nachfrage({bool klein = false}) async {
     try {
       // Kurz: Die Frage steht vor dem Original, und ohne Antwort sähe man
       // sonst bis zu fünf Minuten nur den Kreis (#395).
-      return (await abgleich.verbindung.anfrage(
+      final r = await abgleich.verbindung.anfrage(
         'GET',
         '$pfad?${klein ? 'stufe=klein&' : ''}pruefen=1',
         zeitlimit: const Duration(seconds: 15),
-      )).statusCode;
+      );
+      return (status: r.statusCode, klein: bestaetigtKlein(r.body));
     } on Object {
       return null;
     }
   }
+
+  Future<int?> frage() async => (await nachfrage())?.status;
 
   Future<VideoPlayerController?> leichteFassung({bool klein = false}) async {
     final c = await vomServer(
@@ -205,7 +210,12 @@ Future<VideoPlayerController> videospieler(
     var gemeldet = false;
     for (var i = 0; i < 900; i++) {
       if (abgebrochen?.call() ?? false) throw StateError('abgebrochen');
-      final status = await frage(klein: true);
+      final antwort = await nachfrage(klein: true);
+      // Ein Server vor dieser Fassung übergeht die Stufe und wandelt die
+      // gewohnte Fassung um; auf die warten hiesse bis zu 15 Minuten für
+      // eine grosse Datei. Dann sofort weiter wie bei „Normal“.
+      if (antwort == null || !antwort.klein) break;
+      final status = antwort.status;
       if (status == 200) {
         if (await leichteFassung(klein: true) case final c?) return c;
         break;
@@ -244,6 +254,19 @@ Future<VideoPlayerController> videospieler(
     await Future<void>.delayed(const Duration(seconds: 1));
   }
   throw StateError('nicht abspielbar');
+}
+
+/// Ob die Antwort [body] des Servers auf `abspielbar?stufe=klein` die
+/// kleine Stufe bestätigt (#726). Ein älterer Server kennt sie nicht,
+/// antwortet für die gewohnte Fassung und sagt das nicht dazu.
+@visibleForTesting
+bool bestaetigtKlein(String body) {
+  try {
+    final j = jsonDecode(body);
+    return j is Map && j['stufe'] == 'klein';
+  } on FormatException {
+    return false;
+  }
 }
 
 /// Das Video aus der Mediathek des Telefons, wenn es dort unverändert

@@ -35,6 +35,9 @@ void main() {
   // Was der Server gefragt wurde, und wie er die kleine Stufe beantwortet.
   late List<String> anfragen;
   late int kleinStatus;
+  // Ob der Server die kleine Stufe kennt und bestätigt; ein älterer
+  // übergeht sie.
+  late bool kenntKlein;
   late int wlanFragen;
   late bool imWlan;
 
@@ -45,6 +48,7 @@ void main() {
     VideoPlayerPlatform.instance = spieler;
     anfragen = [];
     kleinStatus = 200;
+    kenntKlein = true;
     wlanFragen = 0;
     imWlan = false;
     final client = MockClient((r) async {
@@ -53,9 +57,13 @@ void main() {
         '${r.url.hasQuery ? '?${r.url.query}' : ''}',
       );
       final klein = r.url.queryParameters['stufe'] == 'klein';
+      final status = klein ? kleinStatus : 200;
       return http.Response(
-        jsonEncode({'bereit': true}),
-        klein ? kleinStatus : 200,
+        jsonEncode({
+          'bereit': status == 200,
+          if (klein && kenntKlein) 'stufe': 'klein',
+        }),
+        status,
       );
     });
     sitzung = Sitzung(ordner: () async => ordner)
@@ -139,6 +147,57 @@ void main() {
     addTearDown(c.dispose);
     expect(spielt(c), 'v.mov');
     expect(anfragen, ['abspielbar?stufe=klein&pruefen=1']);
+  });
+
+  test('sparsam bei einem älteren Server: ohne Warten wie „Normal“', () async {
+    // Er übergeht die Stufe und wandelt die gewohnte Fassung um. Bisher
+    // wartete die App darauf bis zu 15 Minuten, für eine grosse Datei.
+    await sitzung.setzeVideosMobil(VideosMobil.sparsam);
+    kenntKlein = false;
+    for (final status in [202, 200]) {
+      anfragen.clear();
+      kleinStatus = status;
+      var wandelt = 0;
+      final c = await videospieler(
+        sitzung,
+        await video('v$status', bytes: 90000000, sek: 60),
+        wandelt: () {
+          wandelt++;
+        },
+      ).timeout(const Duration(seconds: 5));
+      addTearDown(c.dispose);
+      expect(spielt(c), 'v$status.mov', reason: 'Status $status');
+      expect(anfragen, ['abspielbar?stufe=klein&pruefen=1']);
+      expect(wandelt, 0);
+    }
+  });
+
+  test('sparsam: entsteht die kleine Fassung noch, wird gewartet', () async {
+    await sitzung.setzeVideosMobil(VideosMobil.sparsam);
+    kleinStatus = 202;
+    var wandelt = 0;
+    final weiter = Future<void>.delayed(
+      const Duration(milliseconds: 1500),
+      () => kleinStatus = 200,
+    );
+    final c = await videospieler(
+      sitzung,
+      await minute(),
+      wandelt: () {
+        wandelt++;
+      },
+    );
+    addTearDown(c.dispose);
+    await weiter;
+    expect(spielt(c), 'abspielbar?stufe=klein');
+    expect(wandelt, 1);
+  });
+
+  test('bestaetigtKlein', () {
+    expect(bestaetigtKlein('{"bereit":false,"stufe":"klein"}'), isTrue);
+    expect(bestaetigtKlein('{"bereit":true}'), isFalse);
+    expect(bestaetigtKlein('<html>'), isFalse);
+    expect(bestaetigtKlein('[]'), isFalse);
   });
 
   test('sparsam: ein kleines Original (Live Photo) kommt direkt', () async {

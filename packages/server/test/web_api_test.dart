@@ -432,16 +432,17 @@ void main() {
     expect(text.substring(4, 8), 'ftyp');
     expect(text, contains('avc1'));
 
-    // Die kleine Stufe für Mobilfunk (#726) ist eine eigene Fassung.
+    // Die kleine Stufe für Mobilfunk (#726) ist eine eigene Fassung. Jede
+    // Antwort bestätigt sie: Ein älterer Server überging die Angabe, und
+    // die App wartete auf eine grosse Fassung.
     final klein = '$pfad?stufe=klein';
-    expect(
-      (await frag(
-        'GET',
-        '$klein&pruefen=1&nurWennDa=1',
-        token: erikaToken,
-      )).statusCode,
-      404,
+    final kleinNurDa = await frag(
+      'GET',
+      '$klein&pruefen=1&nurWennDa=1',
+      token: erikaToken,
     );
+    expect(kleinNurDa.statusCode, 404);
+    expect(await jsonAus(kleinNurDa), {'bereit': false, 'stufe': 'klein'});
     Response? kleinDa;
     for (var i = 0; i < 300 && kleinDa == null; i++) {
       final r = await frag('GET', klein, token: erikaToken);
@@ -449,10 +450,15 @@ void main() {
         kleinDa = r;
       } else {
         expect(r.statusCode, 202);
+        expect(await jsonAus(r), {'bereit': false, 'stufe': 'klein'});
         await Future<void>.delayed(const Duration(milliseconds: 100));
       }
     }
     expect(kleinDa, isNotNull, reason: 'nach 30 s keine kleine Fassung');
+    expect(
+      await jsonAus(await frag('GET', '$klein&pruefen=1', token: erikaToken)),
+      {'bereit': true, 'stufe': 'klein'},
+    );
     expect(kleinDa!.headers['content-type'], 'video/mp4');
     await kleinDa.read().drain<void>();
     // Ein Bild hat keine Videofassung.

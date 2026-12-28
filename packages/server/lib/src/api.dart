@@ -3654,24 +3654,30 @@ class _Api {
     // `?stufe=klein`: die kleine Fassung für Mobilfunk (#726). Ohne die
     // Angabe, wie bei älteren Apps und im Browser, die gewohnte.
     final klein = anfrage.url.queryParameters['stufe'] == 'klein';
+    // Jede Antwort darauf bestätigt die Stufe. Ein Server davor überging
+    // sie und wandelte die gewohnte Fassung; die App wartete dann bis zu
+    // 15 Minuten auf eine grosse Datei. Fehlt die Bestätigung, geht sie
+    // ohne Warten den gewohnten Weg.
+    Response antwort(Map<String, Object?> inhalt, {int status = 200}) =>
+        _json({...inhalt, if (klein) 'stufe': 'klein'}, status: status);
     final fertig = nurWennDa
         ? await videofassungen.vorhanden(speicher, name, original, klein: klein)
         : await videofassungen.bereit(speicher, name, original, klein: klein);
     // `?pruefen=1` fragt nur nach, ohne die Datei zu holen.
     if (fertig != null && anfrage.url.queryParameters['pruefen'] != null) {
-      return _json({'bereit': true});
+      return antwort({'bereit': true});
     }
     if (fertig != null) return dateiAntwort(anfrage, fertig);
-    if (nurWennDa) return _json({'bereit': false}, status: 404);
+    if (nurWennDa) return antwort({'bereit': false}, status: 404);
     if (videofassungen.gescheitert.contains(
       Videofassungen.ziel(speicher, name, klein: klein).path,
     )) {
-      return _json({
+      return antwort({
         'bereit': false,
         'fehler': 'nicht umwandelbar',
       }, status: 422);
     }
-    return _json({'bereit': false}, status: 202);
+    return antwort({'bereit': false}, status: 202);
   }
 }
 
