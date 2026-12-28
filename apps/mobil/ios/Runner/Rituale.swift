@@ -193,10 +193,27 @@ final class Rituale: NSObject, UNUserNotificationCenterDelegate {
 /// Bildschirm –, und die Vorlage deckt sich mit ihm. Wir rücken ihn unter
 /// die Statusleiste und legen Auslöser, Abbrechen, Kamerawechsel und den
 /// Schalter für die Vorlage selbst darunter.
+///
+/// **App-Sperre.** Die Kamera liegt über der Ansicht von Flutter, nicht an
+/// ihrer Stelle (`overFullScreen`): Bei `fullScreen` nimmt UIKit die
+/// Ansicht aus dem Fenster, Flutter meldet dann „paused“, und danach
+/// keinen Wechsel mehr (FlutterViewController.goToApplicationLifecycle
+/// fragt nach `viewIfLoaded.window`). Das Öffnen zählte als „weg“ – bei der
+/// Frist „Sofort“ sperrte jedes Foto –, ein echter Wechsel in den
+/// Hintergrund dagegen gar nicht, und die Kamera stand samt Vorlage noch
+/// nach Stunden ohne Face ID da. Geht die App bei eingeschalteter Sperre in
+/// den Hintergrund, schliesst die Kamera hier selbst; über die Sperre
+/// entscheidet beim Zurückkommen wie sonst Dart.
 final class Ritualkamera: NSObject, UIImagePickerControllerDelegate,
   UINavigationControllerDelegate
 {
   private static var offen: Ritualkamera?
+
+  /// Zählt jedes Schliessen von aussen. Eine Kamera, die beim Schliessen
+  /// noch auf die Frage nach dem Kamerazugriff wartet, geht danach nicht
+  /// mehr auf – sie stünde sonst über der Sperre.
+  private static var geschlossen = 0
+  private static var beobachtet = false
 
   private let fertig: FlutterResult
   private let texte: [String: String]
@@ -216,8 +233,16 @@ final class Ritualkamera: NSObject, UIImagePickerControllerDelegate,
       fertig(FlutterError(code: "keineKamera", message: nil, details: nil))
       return
     }
+    beobachteHintergrund()
     let bild = vorlage.flatMap { UIImage(contentsOfFile: $0) }
+    let stand = geschlossen
     let zeige = {
+      // Inzwischen gesperrt oder bei eingeschalteter Sperre im Hintergrund
+      // gewesen, während iOS nach der Kamera fragte.
+      guard stand == geschlossen else {
+        fertig(nil)
+        return
+      }
       // Ein zweiter Tipp, solange sie offen ist: Die erste bleibt.
       guard offen == nil else {
         fertig(nil)
@@ -251,9 +276,36 @@ final class Ritualkamera: NSObject, UIImagePickerControllerDelegate,
   /// Die App-Sperre greift: Die Vorlage ist ein Foto aus der Bibliothek und
   /// gehört nicht über die Sperre.
   static func schliesse() {
+    geschlossen += 1
     guard let k = offen else { return }
-    k.waehler?.presentingViewController?.dismiss(animated: false)
     k.antworte(nil)
+    guard let w = k.waehler else { return }
+    // Blendet sie gerade erst ein, ginge ein dismiss jetzt unter, und die
+    // Kamera stünde danach über der Sperre: dann erst, wenn sie steht
+    // (wie das Teilen-Blatt, #396).
+    if w.isBeingPresented, let lauf = w.transitionCoordinator,
+      lauf.animate(
+        alongsideTransition: nil,
+        completion: { _ in w.presentingViewController?.dismiss(animated: false) })
+    {
+      return
+    }
+    w.presentingViewController?.dismiss(animated: false)
+  }
+
+  /// Einmal: Geht die App bei eingeschalteter App-Sperre in den
+  /// Hintergrund, schliesst die Kamera. Beim Zurückkommen läge sie sonst
+  /// mit der Vorlage da, bis Dart von der Rückkehr erfährt und sperrt –
+  /// oder, wenn die Frist noch läuft, für jeden, der das Telefon hat.
+  /// Ohne Sperre bleibt sie offen.
+  private static func beobachteHintergrund() {
+    guard !beobachtet else { return }
+    beobachtet = true
+    NotificationCenter.default.addObserver(
+      forName: UIScene.didEnterBackgroundNotification, object: nil, queue: .main
+    ) { _ in
+      if Abdeckung.an { schliesse() }
+    }
   }
 
   private func antworte(_ wert: Any?) {
@@ -279,7 +331,11 @@ final class Ritualkamera: NSObject, UIImagePickerControllerDelegate,
     w.cameraCaptureMode = .photo
     w.showsCameraControls = false
     w.delegate = self
-    w.modalPresentationStyle = .fullScreen
+    // Über Flutter statt an seiner Stelle: Dann bleibt dessen Ansicht im
+    // Fenster, und die App-Sperre erfährt vom Hintergrund (siehe oben).
+    // Die Statusleiste bestimmt trotzdem die Kamera, wie bei fullScreen.
+    w.modalPresentationStyle = .overFullScreen
+    w.modalPresentationCapturesStatusBarAppearance = true
     waehler = w
     let flaeche = UIView(frame: ueber.view.bounds)
     flaeche.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -290,6 +346,8 @@ final class Ritualkamera: NSObject, UIImagePickerControllerDelegate,
 
   /// Erst, wenn die Kamera steht: Vorher kennt sie die sicheren Ränder nicht.
   private func richteAus(_ w: UIImagePickerController, auf flaeche: UIView) {
+    // Flutter liegt darunter: VoiceOver bleibt in der Kamera.
+    w.view.accessibilityViewIsModal = true
     flaeche.frame = w.view.bounds
     let rand = w.view.safeAreaInsets
     let breite = flaeche.bounds.width
@@ -404,6 +462,8 @@ final class Ritualkamera: NSObject, UIImagePickerControllerDelegate,
     didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]
   ) {
     picker.presentingViewController?.dismiss(animated: true)
+    // Schon von aussen geschlossen (Sperre, Hintergrund): keine Datei mehr.
+    guard !beantwortet else { return }
     guard let bild = info[.originalImage] as? UIImage, let daten = bild.jpegData(compressionQuality: 0.92)
     else {
       antworte(nil)

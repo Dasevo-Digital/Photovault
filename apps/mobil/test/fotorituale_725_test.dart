@@ -424,4 +424,38 @@ void main() {
       expect(find.text('Jeden Tag um 08:00'), findsOneWidget);
     });
   });
+
+  // Swift läuft hier nicht – geprüft wird am Quelltext, gebaut mit
+  // `flutter build ios --simulator --debug`.
+  group('die Kamera unter iOS und die App-Sperre', () {
+    late String swift;
+    setUpAll(() => swift = File('ios/Runner/Rituale.swift').readAsStringSync());
+
+    test('liegt über Flutter: Das Öffnen zählt nicht als weg, der '
+        'Hintergrund schon', () {
+      expect(swift, contains('w.modalPresentationStyle = .overFullScreen'));
+      expect(swift, isNot(contains('modalPresentationStyle = .fullScreen')));
+      expect(swift, contains('w.modalPresentationCapturesStatusBarAppearance'));
+    });
+
+    test('schliesst im Hintergrund selbst, wenn die Sperre an ist', () {
+      expect(swift, contains('UIScene.didEnterBackgroundNotification'));
+      expect(swift, contains('if Abdeckung.an { schliesse() }'));
+    });
+
+    test('schliessen während der Einblendung wartet, bis sie steht', () {
+      final schliesse = swift.substring(
+        swift.indexOf('static func schliesse()'),
+        swift.indexOf('private static func beobachteHintergrund()'),
+      );
+      expect(schliesse, contains('w.isBeingPresented'));
+      expect(schliesse, contains('w.transitionCoordinator'));
+    });
+
+    test('wartet sie beim Schliessen noch auf den Kamerazugriff, geht sie '
+        'nicht mehr auf', () {
+      expect(swift, contains('geschlossen += 1'));
+      expect(swift, contains('guard stand == geschlossen else {'));
+    });
+  });
 }
