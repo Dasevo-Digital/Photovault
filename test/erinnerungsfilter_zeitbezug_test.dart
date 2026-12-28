@@ -121,7 +121,10 @@ void main() {
         filter.zeitgrenzen,
       );
     },
-    timeout: const Timeout(Duration(minutes: 2)),
+    // Drei `dart run`, jedes übersetzt die Hilfe samt Bibliothek neu:
+    // lokal zwölf Sekunden, auf dem Intel-Mac der CI neben den anderen
+    // Testdateien über zwei Minuten (#720).
+    timeout: const Timeout(Duration(minutes: 6)),
   );
 
   test('Alte Kalendergrenzen verlangen Bestätigung und bleiben erhalten', () {

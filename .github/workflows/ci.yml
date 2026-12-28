@@ -176,7 +176,11 @@ jobs:
         run: python3 tool/raw16_nativ_probe.py
       - name: Handy-Katalog (Start und Anmeldung)
         if: matrix.target == 'apple'
-        timeout-minutes: 18
+        # Auf macos-26-intel (#720) brauchen Hochfahren und Sprachwechsel
+        # des Simulators rund acht Minuten, der Bau der Handy-App für den
+        # Simulator mehr als zehn; mit 18 Minuten brach der Schritt mitten
+        # im Bauen ab.
+        timeout-minutes: 45
         working-directory: apps/mobil
         shell: bash
         run: |
