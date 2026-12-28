@@ -29,6 +29,10 @@ import io.flutter.plugin.common.MethodChannel
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.text.ParseException
+import java.text.SimpleDateFormat
+import java.util.Locale
+import java.util.TimeZone
 
 /**
  * Die Fotorituale (#725, lib/rituale/ritualkanal.dart): Erinnerungen zur
@@ -37,9 +41,10 @@ import java.io.File
  * Dart plant jeden Termin einzeln (`plane`); ein wiederholter Wecker liesse
  * sich nicht für den Tag aussetzen, an dem schon ein Foto im Album liegt.
  * Der Plan liegt in den SharedPreferences: Nach einem Neustart des Telefons
- * stellt [RitualWecker] die Wecker daraus wieder. Ein Wecker zeigt die
- * Mitteilung; ein Tipp darauf merkt sich das Album ([RitualOeffner]), und
- * Dart holt es mit `offen` ab.
+ * stellt [RitualWecker] die Wecker daraus wieder, nach einem Wechsel der
+ * Zeitzone oder der Uhr aus Tag und Uhrzeit neu gerechnet. Ein Wecker zeigt
+ * die Mitteilung; ein Tipp darauf merkt sich das Album ([RitualOeffner]),
+ * und Dart holt es mit `offen` ab.
  *
  * Inexakte Wecker (`setAndAllowWhileIdle`): Für eine Erinnerung genügt es,
  * wenn sie ein paar Minuten später kommt, und die App braucht dafür keine
@@ -145,9 +150,13 @@ object Rituale {
             JSONObject()
                 .put("nummer", nummer)
                 .put("zeit", zeit)
+                .put("ortszeit", m["ortszeit"] as? String ?: "")
                 .put("album", album)
                 .put("titel", m["titel"] as? String ?: "")
                 .put("text", m["text"] as? String ?: "")
+                // Auch hier aus der Ortszeit in der Zone des Systems: So
+                // rechnen Planen und Neustellen ([stelleWieder]) gleich.
+                .also { e -> zeitIn(e, TimeZone.getDefault())?.let { e.put("zeit", it) } }
         }
         val bleibt = neu.map { it.getInt("nummer") }.toSet()
         for (alt in gelesen(c)) {
@@ -163,12 +172,41 @@ object Rituale {
         }
     }
 
-    /** Nach einem Neustart oder Update: Wecker sind dann weg. */
-    fun stelleWieder(c: Context) {
+    /**
+     * Nach einem Neustart oder Update sind die Wecker weg; nach einem Wechsel
+     * der Zeitzone oder der Uhr stehen sie falsch. Ein Wecker ist ein fester
+     * Zeitpunkt, die Erinnerung gilt aber zur Uhrzeit dort, wo das Telefon
+     * gerade ist (wie unter iOS): Ein Ritual um 10 Uhr kam nach dem Flug von
+     * Berlin nach New York sonst um 4 Uhr. Darum wird hier jeder Termin aus
+     * seiner Ortszeit in [zone] neu gerechnet; was danach schon vorbei ist,
+     * fällt weg.
+     */
+    fun stelleWieder(c: Context, zone: TimeZone = TimeZone.getDefault()) {
         val jetzt = System.currentTimeMillis()
-        val plan = gelesen(c).filter { it.getLong("zeit") > jetzt }
+        val (plan, vorbei) = gelesen(c)
+            .onEach { e -> zeitIn(e, zone)?.let { e.put("zeit", it) } }
+            .partition { it.getLong("zeit") > jetzt }
+        for (e in vorbei) streiche(c, e.getInt("nummer"))
         schreibe(c, plan)
         for (e in plan) stelle(c, e)
+    }
+
+    /**
+     * Der Termin [e] in [zone], aus Tag und Uhrzeit ohne Zone; `null` ohne
+     * Ortszeit (ein Plan von vor dieser Fassung – den plant Dart beim
+     * nächsten Öffnen neu). Eine Uhrzeit, die es am Tag der Umstellung auf
+     * die Sommerzeit nicht gibt, rückt nach vorn.
+     */
+    private fun zeitIn(e: JSONObject, zone: TimeZone): Long? {
+        val ort = e.optString("ortszeit").takeIf { it.isNotEmpty() } ?: return null
+        return try {
+            SimpleDateFormat("yyyy-MM-dd'T'HH:mm", Locale.US)
+                .apply { timeZone = zone }
+                .parse(ort)
+                ?.time
+        } catch (_: ParseException) {
+            null
+        }
     }
 
     /** Der Wecker eines Termins: die Mitteilung zeigen, ohne Foto. */
@@ -304,12 +342,26 @@ object Rituale {
     }
 }
 
-/** Die Wecker der Rituale – und nach Neustart oder Update stellt er sie neu. */
+/**
+ * Die Wecker der Rituale – und nach Neustart oder Update, nach einem Wechsel
+ * der Zeitzone oder der Uhr stellt er sie neu.
+ */
 class RitualWecker : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val c = context.applicationContext
         when (intent.action) {
-            Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> Rituale.stelleWieder(c)
+            Intent.ACTION_BOOT_COMPLETED,
+            Intent.ACTION_MY_PACKAGE_REPLACED,
+            Intent.ACTION_TIME_CHANGED,
+            -> Rituale.stelleWieder(c)
+            // Die neue Zone steht in der Absicht („time-zone“); unbekannt
+            // liefert getTimeZone GMT, dann gilt die des Systems.
+            Intent.ACTION_TIMEZONE_CHANGED -> Rituale.stelleWieder(
+                c,
+                intent.getStringExtra("time-zone")
+                    ?.let { id -> TimeZone.getTimeZone(id).takeIf { it.id == id } }
+                    ?: TimeZone.getDefault(),
+            )
             else -> {
                 val nummer = intent.getIntExtra("nummer", -1)
                 if (nummer >= 0) Rituale.zeige(c, nummer)

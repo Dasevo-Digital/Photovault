@@ -172,6 +172,66 @@ void main() {
     });
   });
 
+  group('nach einem Wechsel der Zeitzone (Android)', () {
+    test('die Erinnerung trägt Tag und Uhrzeit ohne Zone', () {
+      final e = Ritualerinnerung(
+        albumId: 'fenster',
+        tag: 20260307,
+        zeit: DateTime(2026, 3, 7, 9, 5),
+        titel: 'x',
+        text: 'y',
+      );
+      expect(e.ortszeit, '2026-03-07T09:05');
+      expect(e.alsKarte()['ortszeit'], '2026-03-07T09:05');
+      expect(
+        e.alsKarte()['zeit'],
+        DateTime(2026, 3, 7, 9, 5).millisecondsSinceEpoch,
+      );
+      // Auch aus einer Zeit in UTC die Ortszeit des Telefons.
+      final ort = DateTime.utc(2026, 3, 7, 12).toLocal();
+      String zwei(int n) => n.toString().padLeft(2, '0');
+      expect(
+        Ritualerinnerung(
+          albumId: 'a',
+          tag: 1,
+          zeit: DateTime.utc(2026, 3, 7, 12),
+          titel: '',
+          text: '',
+        ).ortszeit,
+        '${ort.year}-${zwei(ort.month)}-${zwei(ort.day)}'
+        'T${zwei(ort.hour)}:${zwei(ort.minute)}',
+      );
+    });
+
+    // Kotlin läuft hier nicht – geprüft wird am Quelltext, gebaut mit
+    // `flutter build apk --debug`.
+    test('der Wecker rechnet die Termine aus ihrer Ortszeit neu', () {
+      final kt = File(
+        'android/app/src/main/kotlin/de/dasevo/photovault/Rituale.kt',
+      ).readAsStringSync();
+      expect(kt, contains('.put("ortszeit", m["ortszeit"] as? String ?: "")'));
+      expect(
+        kt,
+        contains('Intent.ACTION_TIMEZONE_CHANGED -> Rituale.stelleWieder('),
+      );
+      expect(kt, contains('Intent.ACTION_TIME_CHANGED,'));
+      expect(kt, contains('zeitIn(e, zone)?.let { e.put("zeit", it) }'));
+      expect(
+        kt,
+        contains('zeitIn(e, TimeZone.getDefault())?.let { e.put("zeit", it) }'),
+      );
+      final manifest = File(
+        'android/app/src/main/AndroidManifest.xml',
+      ).readAsStringSync();
+      final wecker = manifest.substring(
+        manifest.indexOf('android:name=".RitualWecker"'),
+        manifest.indexOf('</receiver>', manifest.indexOf('.RitualWecker')),
+      );
+      expect(wecker, contains('android.intent.action.TIMEZONE_CHANGED'));
+      expect(wecker, contains('android.intent.action.TIME_SET'));
+    });
+  });
+
   group('aus der Bibliothek', () {
     late AppDatabase db;
 

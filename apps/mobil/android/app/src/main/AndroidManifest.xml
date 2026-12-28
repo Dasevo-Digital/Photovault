@@ -100,13 +100,18 @@
             android:taskAffinity=""
             android:theme="@android:style/Theme.NoDisplay"/>
         <!-- Die Fotorituale (#725, Rituale.kt): Wecker und Neustart, der Tipp
-             auf die Erinnerung, die Datei für die Kamera des Systems. -->
+             auf die Erinnerung, die Datei für die Kamera des Systems. Nach
+             einem Wechsel der Zeitzone oder der Uhr rechnet der Wecker die
+             Termine aus ihrer Ortszeit neu (beide Meldungen sind von der
+             Sperre für implizite Broadcasts ausgenommen). -->
         <receiver
             android:name=".RitualWecker"
             android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED"/>
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+                <action android:name="android.intent.action.TIMEZONE_CHANGED"/>
+                <action android:name="android.intent.action.TIME_SET"/>
             </intent-filter>
         </receiver>
         <activity

@@ -69,10 +69,22 @@ class Ritualerinnerung {
     return h & 0x7fffffff;
   }
 
+  /// Tag und Uhrzeit des Termins in der Ortszeit, ohne Zone
+  /// („2026-12-06T10:00“). Die Erinnerung gilt dort, wo das Telefon gerade
+  /// ist: Nach einem Wechsel der Zeitzone rechnet Android den Wecker daraus
+  /// neu (iOS plant ohnehin ohne Zone).
+  String get ortszeit {
+    final z = zeit.toLocal();
+    String zwei(int n) => n.toString().padLeft(2, '0');
+    return '${z.year.toString().padLeft(4, '0')}-${zwei(z.month)}-'
+        '${zwei(z.day)}T${zwei(z.hour)}:${zwei(z.minute)}';
+  }
+
   Map<String, Object?> alsKarte() => {
     'kennung': kennung,
     'nummer': nummer,
     'zeit': zeit.millisecondsSinceEpoch,
+    'ortszeit': ortszeit,
     'album': albumId,
     'titel': titel,
     'text': text,
