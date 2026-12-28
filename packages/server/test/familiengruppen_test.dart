@@ -215,7 +215,9 @@ void main() {
         for (final t in (teilungen['teilungen']! as List).cast<Map>())
           (t['name'], (t['gruppe'] as Map?)?['name']),
       ],
-      [('max', 'Großeltern'), ('moritz', 'Großeltern')],
+      // Mitglieder einer Gruppe entstehen in derselben Millisekunde; ihre
+      // Reihenfolge untereinander ist nicht festgelegt.
+      unorderedEquals([('max', 'Großeltern'), ('moritz', 'Großeltern')]),
     );
     expect((teilungen['gruppen']! as List).single, {
       'id': gruppe,
@@ -645,7 +647,9 @@ void main() {
         for (final m in (erikas['meine']! as List).cast<Map>())
           (m['name'], (m['gruppe'] as Map?)?['name']),
       ],
-      [('max', 'Großeltern'), ('moritz', 'Großeltern')],
+      // Mitglieder einer Gruppe entstehen in derselben Millisekunde; ihre
+      // Reihenfolge untereinander ist nicht festgelegt.
+      unorderedEquals([('max', 'Großeltern'), ('moritz', 'Großeltern')]),
     );
     expect(
       (await frag(
