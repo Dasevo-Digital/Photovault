@@ -196,6 +196,90 @@ class TeilenTexteEn extends TeilenTexte {
   String get kontenTeilenKnopf => 'Share';
 
   @override
+  String get familiengruppen => 'Family groups';
+
+  @override
+  String get familiengruppenHinweis =>
+      'Combine accounts into groups – such as “Family” or “Grandparents” – and share albums and your library with the whole group. Anyone who joins sees everything the group sees right away; anyone who leaves no longer does. Only the account that creates a group can see it.';
+
+  @override
+  String get familiengruppenKeine => 'No groups yet.';
+
+  @override
+  String get familiengruppenVerwalten => 'Manage groups …';
+
+  @override
+  String get familiengruppeNeu => 'New group, e.g. “Family”';
+
+  @override
+  String get familiengruppeAnlegen => 'Create';
+
+  @override
+  String get familiengruppeName => 'Group name';
+
+  @override
+  String get familiengruppeUmbenennen => 'Rename';
+
+  @override
+  String get familiengruppeLoeschen => 'Delete group';
+
+  @override
+  String familiengruppeLoeschenFrage(String name) {
+    return 'Delete the group “$name”? Its members will no longer see what you shared with the group.';
+  }
+
+  @override
+  String get familiengruppeNiemand => 'No one in this group yet.';
+
+  @override
+  String get familiengruppeAufnehmen => 'Add';
+
+  @override
+  String familiengruppeMitgliedEntfernen(String name) {
+    return 'Remove $name from the group';
+  }
+
+  @override
+  String familiengruppeSieht(String was) {
+    return 'Sees: $was';
+  }
+
+  @override
+  String get familiengruppeSiehtNichts =>
+      'Sees nothing yet – share an album or your library with the group.';
+
+  @override
+  String get familiengruppeBibliothek => 'the whole library';
+
+  @override
+  String familiengruppeMitglieder(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n members',
+      one: '1 member',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String familiengruppeUeber(String gruppe) {
+    return 'via “$gruppe”';
+  }
+
+  @override
+  String familiengruppeTitel(String gruppe) {
+    return 'Group “$gruppe”';
+  }
+
+  @override
+  String get familiengruppeTeilen => 'Share with group';
+
+  @override
+  String get familiengruppeTeilenHinweis =>
+      'Shared with a family group, every member sees the album – including anyone who joins later.';
+
+  @override
   String get abbrechen => 'Cancel';
 
   @override

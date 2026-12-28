@@ -2046,15 +2046,27 @@ async function oeffneKontenDialog(album, name) {
 async function zeigeTeilungen() {
   const album = kontenAlbum;
   const pfad = `/api/v1/alben/${encodeURIComponent(album)}/teilungen`;
-  let teilungen, andere;
+  let teilungen, andere, gruppen;
   try {
-    [teilungen, andere] = await Promise.all([api(pfad), api('/api/v1/konten/andere')]);
+    [teilungen, andere, gruppen] = await Promise.all([
+      api(pfad),
+      api('/api/v1/konten/andere'),
+      // Familiengruppen (#724) – ein älterer Server kennt sie nicht.
+      api('/api/v1/gruppen').catch(() => ({ gruppen: [] })),
+    ]);
   } catch (x) { $('konten-meldung').textContent = x.message; return; }
   if (album !== kontenAlbum) return;
   const zeilen = $('konten-liste');
   zeilen.replaceChildren();
   for (const z of teilungen.teilungen) {
     const zeile = el('li', 'teilungszeile');
+    // Über eine Familiengruppe (#724): Die Rechte kommen aus der Gruppe
+    // und ändern sich nur dort.
+    if (z.gruppe) {
+      zeile.append(el('span', 'name', z.name), el('span', 'leise klein', t('über „{gruppe}“', { gruppe: z.gruppe.name })));
+      zeilen.append(zeile);
+      continue;
+    }
     const recht = el('select');
     recht.append(new Option(t('Ansehen'), ''), new Option(t('Beitragen'), '1'));
     recht.value = z.beitragen ? '1' : '';
@@ -2097,7 +2109,70 @@ async function zeigeTeilungen() {
   wahl.replaceChildren(...frei.map((k) => new Option(k.name, k.id)));
   $('konten-neu').hidden = !frei.length;
   if (!andere.konten.length) zeilen.append(el('li', 'leise', t('Auf diesem Server gibt es kein weiteres Konto.')));
+  zeigeAlbumgruppen(teilungen.gruppen || [], gruppen.gruppen);
 }
+
+// Mit welchen Familiengruppen das Album geteilt ist (#724) – je Gruppe mit
+// einem Recht, dem Ort und wahlweise als Zeitkapsel, wie für ein Konto.
+function zeigeAlbumgruppen(geteilt, alle) {
+  const pfad = `/api/v1/alben/${encodeURIComponent(kontenAlbum)}/gruppen`;
+  const zeilen = $('konten-gruppen');
+  zeilen.replaceChildren();
+  const teile = async (gruppe, json) => {
+    try { await api(`${pfad}/${encodeURIComponent(gruppe)}`, { methode: 'PUT', json }); } catch (x) { $('konten-meldung').textContent = x.message; }
+    await zeigeTeilungen();
+  };
+  for (const g of geteilt) {
+    const zeile = el('li', 'teilungszeile');
+    const recht = el('select');
+    recht.append(new Option(t('Ansehen'), ''), new Option(t('Beitragen'), '1'));
+    recht.value = g.beitragen ? '1' : '';
+    recht.setAttribute('aria-label', t('Recht von {name}', { name: g.name }));
+    const ort = ortWahl(g.mitOrt, t('Ort für {name}', { name: g.name }));
+    const jetzt = () => ({ beitragen: recht.value === '1', mitOrt: ort.value === '1' });
+    recht.addEventListener('change', () => teile(g.id, jetzt()));
+    ort.addEventListener('change', () => teile(g.id, jetzt()));
+    const kapsel = kapselWahl(g.freiAb, t('Zeitkapsel für {name}: sichtbar ab', { name: g.name }));
+    let kapselStand = kapsel.value;
+    const kapselSpeichern = () => {
+      if (kapsel.value === kapselStand || !kapselGueltig(kapsel)) return;
+      kapselStand = kapsel.value;
+      teile(g.id, { ...jetzt(), freiAb: kapsel.value ? new Date(`${kapsel.value}T00:00:00`).toISOString() : null });
+    };
+    kapsel.addEventListener('blur', kapselSpeichern);
+    kapsel.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      kapselSpeichern();
+    });
+    const weg = el('button', 'knopf', t('Entfernen'));
+    weg.type = 'button';
+    weg.addEventListener('click', async () => {
+      try { await api(`${pfad}/${encodeURIComponent(g.id)}`, { methode: 'DELETE' }); } catch (x) { $('konten-meldung').textContent = x.message; return; }
+      await zeigeTeilungen();
+    });
+    zeile.append(el('span', 'name', `${g.name} · ${g.mitglieder === 1 ? t('1 Mitglied') : t('{n} Mitglieder', { n: g.mitglieder })}`), recht, ort, kapsel, weg);
+    zeilen.append(zeile);
+  }
+  const schon = new Set(geteilt.map((g) => g.id));
+  const frei = alle.filter((g) => !schon.has(g.id));
+  $('konten-gruppe-wahl').replaceChildren(...frei.map((g) => new Option(g.name, g.id)));
+  $('konten-gruppe-neu').hidden = !frei.length;
+}
+
+$('konten-gruppe-hinzu').addEventListener('click', async () => {
+  const gruppe = $('konten-gruppe-wahl').value;
+  if (!gruppe) return;
+  try {
+    await api(`/api/v1/alben/${encodeURIComponent(kontenAlbum)}/gruppen/${encodeURIComponent(gruppe)}`, {
+      methode: 'PUT',
+      json: { beitragen: $('konten-gruppe-recht').value === '1', mitOrt: $('konten-gruppe-ort').value === '1' },
+    });
+  } catch (x) { $('konten-meldung').textContent = x.message; return; }
+  $('konten-gruppe-recht').value = '';
+  $('konten-gruppe-ort').value = '';
+  await zeigeTeilungen();
+});
 
 // „Ohne Ort“ oder „Mit Ort“ für ein anderes Konto (#463): Mit Ort lädt es
 // die Originale unverändert, sonst kommen alle Bilder ohne Ort.
@@ -2174,11 +2249,21 @@ $('konten-hinzu').addEventListener('click', async () => {
 // Kontoseite, zu sehen unter „Geteilt mit mir“ als blätternde Zeitleiste.
 
 async function zeigePartner() {
-  const [p, andere] = await Promise.all([api('/api/v1/partner'), api('/api/v1/konten/andere')]);
+  const [p, andere, gruppen] = await Promise.all([
+    api('/api/v1/partner'),
+    api('/api/v1/konten/andere'),
+    api('/api/v1/gruppen').catch(() => ({ gruppen: [] })),
+  ]);
   const zeilen = $('partner');
   zeilen.replaceChildren();
   for (const k of p.meine) {
     const zeile = el('li', 'teilungszeile');
+    // Über eine Familiengruppe (#724): ändern nur dort.
+    if (k.gruppe) {
+      zeile.append(el('span', 'name', k.name), el('span', 'leise klein', t('über „{gruppe}“', { gruppe: k.gruppe.name })));
+      zeilen.append(zeile);
+      continue;
+    }
     const weg = el('button', 'knopf', t('Entfernen'));
     weg.type = 'button';
     weg.addEventListener('click', async () => {
@@ -2205,7 +2290,117 @@ async function zeigePartner() {
   const frei = andere.konten.filter((k) => !schon.has(k.id));
   $('partner-wahl').replaceChildren(...frei.map((k) => new Option(k.name, k.id)));
   $('partner-neu').hidden = !frei.length;
+  // Die Bibliothek für eine ganze Familiengruppe (#724).
+  const gz = $('partner-gruppen');
+  gz.replaceChildren();
+  for (const g of p.gruppen || []) {
+    const zeile = el('li', 'teilungszeile');
+    const ort = ortWahl(g.mitOrt, t('Ort für {name}', { name: g.name }));
+    ort.addEventListener('change', async () => {
+      try { await api(`/api/v1/partner/gruppen/${encodeURIComponent(g.id)}`, { methode: 'PUT', json: { mitOrt: ort.value === '1' } }); } catch (x) { meldung(x.message); }
+      await zeigePartner();
+    });
+    const weg = el('button', 'knopf', t('Entfernen'));
+    weg.type = 'button';
+    weg.addEventListener('click', async () => {
+      try { await api(`/api/v1/partner/gruppen/${encodeURIComponent(g.id)}`, { methode: 'DELETE' }); } catch (x) { meldung(x.message); return; }
+      await zeigePartner();
+    });
+    zeile.append(el('span', 'name', t('Gruppe „{gruppe}“', { gruppe: g.name })), ort, weg);
+    gz.append(zeile);
+  }
+  const mit = new Set((p.gruppen || []).map((g) => g.id));
+  const offen = gruppen.gruppen.filter((g) => !mit.has(g.id));
+  $('partner-gruppe-wahl').replaceChildren(...offen.map((g) => new Option(g.name, g.id)));
+  $('partner-gruppe-neu').hidden = !offen.length;
 }
+
+$('partner-gruppe-hinzu').addEventListener('click', async () => {
+  const gruppe = $('partner-gruppe-wahl').value;
+  if (!gruppe) return;
+  try { await api(`/api/v1/partner/gruppen/${encodeURIComponent(gruppe)}`, { methode: 'PUT', json: { mitOrt: $('partner-gruppe-ort').value === '1' } }); } catch (x) { meldung(x.message); return; }
+  await zeigePartner();
+});
+
+// --- Familiengruppen (#724) ----------------------------------------------------
+//
+// Gruppen anderer Konten – „Familie“, „Großeltern“ –, mit denen dieses Konto
+// Alben (im Teilen-Dialog) und seine Bibliothek (oben) teilt. Sehen und
+// ändern kann sie nur, wer sie angelegt hat. Wer dazukommt, bekommt gleich,
+// was die Gruppe hat; wer geht, verliert es.
+
+async function zeigeGruppen() {
+  const [d, andere] = await Promise.all([api('/api/v1/gruppen'), api('/api/v1/konten/andere')]);
+  const ul = $('gruppen');
+  ul.replaceChildren();
+  const nochmal = async (schritt) => {
+    try { await schritt(); } catch (x) { meldung(x.message); }
+    await zeigeGruppen();
+    await zeigePartner();
+  };
+  for (const g of d.gruppen) {
+    const pfad = `/api/v1/gruppen/${encodeURIComponent(g.id)}`;
+    const li = el('li', 'gruppe');
+    const kopf = el('div', 'teilungszeile');
+    const umbenennen = el('button', 'knopf', t('Umbenennen …'));
+    umbenennen.type = 'button';
+    umbenennen.addEventListener('click', () => {
+      const name = prompt(t('Neuer Name für „{gruppe}“', { gruppe: g.name }), g.name);
+      if (name === null || name.trim() === '' || name.trim() === g.name) return;
+      nochmal(() => api(pfad, { methode: 'PUT', json: { name: name.trim() } }));
+    });
+    const loeschen = el('button', 'knopf', t('Löschen'));
+    loeschen.type = 'button';
+    loeschen.addEventListener('click', () => {
+      if (!confirm(t('Die Gruppe „{gruppe}“ löschen? Ihre Mitglieder sehen danach nicht mehr, was du mit der Gruppe geteilt hast.', { gruppe: g.name }))) return;
+      nochmal(() => api(pfad, { methode: 'DELETE' }));
+    });
+    kopf.append(el('strong', 'name', g.name), umbenennen, loeschen);
+    const mitglieder = el('ul', 'teilungsliste');
+    for (const m of g.mitglieder) {
+      const z = el('li', 'teilungszeile');
+      const weg = el('button', 'knopf', t('Entfernen'));
+      weg.type = 'button';
+      weg.setAttribute('aria-label', t('{name} aus der Gruppe nehmen', { name: m.name }));
+      weg.addEventListener('click', () => nochmal(() => api(`${pfad}/mitglieder/${encodeURIComponent(m.konto)}`, { methode: 'DELETE' })));
+      z.append(el('span', 'name', m.name), weg);
+      mitglieder.append(z);
+    }
+    if (!g.mitglieder.length) mitglieder.append(el('li', 'leise', t('Noch niemand in der Gruppe.')));
+    li.append(kopf, mitglieder);
+    const schon = new Set(g.mitglieder.map((m) => m.konto));
+    const frei = andere.konten.filter((k) => !schon.has(k.id));
+    if (frei.length) {
+      const z = el('div', 'teilungszeile');
+      const wahl = el('select');
+      wahl.setAttribute('aria-label', t('Konto'));
+      wahl.append(...frei.map((k) => new Option(k.name, k.id)));
+      const hinzu = el('button', 'knopf', t('Aufnehmen'));
+      hinzu.type = 'button';
+      hinzu.addEventListener('click', () => nochmal(() => api(`${pfad}/mitglieder/${encodeURIComponent(wahl.value)}`, { methode: 'PUT' })));
+      z.append(wahl, hinzu);
+      li.append(z);
+    }
+    const sieht = [...g.alben.map((a) => `„${a.name}“`), ...(g.partner ? [t('die ganze Bibliothek')] : [])];
+    li.append(el('p', 'leise klein', sieht.length ? t('Sieht: {was}', { was: sieht.join(', ') }) : t('Sieht noch nichts – teile ein Album oder deine Bibliothek mit der Gruppe.')));
+    ul.append(li);
+  }
+  if (!d.gruppen.length) ul.append(el('li', 'leise', t('Noch keine Gruppen.')));
+}
+
+$('gruppe-anlegen').addEventListener('click', async () => {
+  const name = $('gruppe-name').value.trim();
+  if (!name) return;
+  try { await api('/api/v1/gruppen', { methode: 'POST', json: { name } }); } catch (x) { meldung(x.message); return; }
+  $('gruppe-name').value = '';
+  await zeigeGruppen();
+  await zeigePartner();
+});
+$('gruppe-name').addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter') return;
+  e.preventDefault();
+  $('gruppe-anlegen').click();
+});
 
 $('partner-hinzu').addEventListener('click', async () => {
   const konto = $('partner-wahl').value;
@@ -4600,6 +4795,7 @@ async function zeigeKonto() {
   if (k.verwalter) zeigeVerwaltung().catch((x) => { $('server-stand').replaceChildren(el('li', null, x.message)); });
   zeigeFreigaben().catch((x) => $('freigaben').replaceChildren(el('li', 'fehler', x.message)));
   zeigePartner().catch((x) => $('partner').replaceChildren(el('li', 'fehler', x.message)));
+  zeigeGruppen().catch((x) => $('gruppen').replaceChildren(el('li', 'fehler', x.message)));
   zeigeNachlass().catch((x) => $('nachlass-meine').replaceChildren(el('li', 'fehler', x.message)));
   zeigeBeitraege().catch(() => {});
   zeigeOidc(k).catch(() => {});

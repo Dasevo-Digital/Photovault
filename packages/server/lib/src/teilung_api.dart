@@ -159,7 +159,10 @@ class Teilungsapi {
     return (await db.alleAlben()).where((a) => a.id == album).firstOrNull;
   }
 
-  Map<String, Object?>? _empfaengerJson(Albumteilung t) {
+  Map<String, Object?>? _empfaengerJson(
+    Albumteilung t, [
+    Map<String, String> gruppen = const {},
+  ]) {
     final k = konten.konto(t.empfaenger);
     if (k == null) return null;
     return {
@@ -170,19 +173,41 @@ class Teilungsapi {
       'mitOrt': t.mitOrt,
       'angelegt': t.angelegt.toUtc().toIso8601String(),
       if (t.freiAb case final ab?) 'freiAb': ab.toUtc().toIso8601String(),
+      if (t.gruppe case final g?) 'gruppe': {'id': g, 'name': gruppen[g] ?? ''},
     };
   }
 
   /// Mit wem [album] geteilt ist, nach Namen: `{teilungen: [{id, konto,
-  /// name, beitragen, mitOrt, angelegt}]}`.
+  /// name, beitragen, mitOrt, angelegt, gruppe?: {id, name}}], gruppen:
+  /// [{id, name, beitragen, mitOrt, freiAb?, mitglieder}]}` – `gruppe` an
+  /// einer Teilung heisst: Das Konto hat das Album über diese
+  /// Familiengruppe (#724); ändern lässt es sich dann nur dort.
   Future<Response> vonAlbum(Request r, String album) async {
     if (await _eigenesAlbum(r, album) == null) {
       return _json({'fehler': 'Album unbekannt'}, status: 404);
     }
+    final ich = kontoVon(r).id;
+    final teilungen = _dienst.vonAlbum(ich, album);
+    final mitGruppen = konten.familiengruppen.mitAlbum(ich, album);
+    final namen = konten.familiengruppen.namen(ich, [
+      for (final t in teilungen) ?t.gruppe,
+      for (final g in mitGruppen) g.gruppe,
+    ]);
     return _json({
-      'teilungen': [
-        for (final t in _dienst.vonAlbum(kontoVon(r).id, album))
-          ?_empfaengerJson(t),
+      'teilungen': [for (final t in teilungen) ?_empfaengerJson(t, namen)]
+        ..sort((a, b) => '${a['name']}'.compareTo('${b['name']}')),
+      'gruppen': [
+        for (final g in mitGruppen)
+          if (namen[g.gruppe] case final name?)
+            {
+              'id': g.gruppe,
+              'name': name,
+              'beitragen': g.beitragen,
+              'mitOrt': g.mitOrt,
+              if (g.freiAb case final ab?)
+                'freiAb': ab.toUtc().toIso8601String(),
+              'mitglieder': teilungen.where((t) => t.gruppe == g.gruppe).length,
+            },
       ]..sort((a, b) => '${a['name']}'.compareTo('${b['name']}')),
     });
   }
@@ -243,7 +268,10 @@ class Teilungsapi {
     }
   }
 
-  /// Hört auf, [album] mit [empfaenger] zu teilen.
+  /// Hört auf, [album] mit [empfaenger] zu teilen. Hat er es über eine
+  /// Familiengruppe (#724), geht das nur dort (409); gab der Besitzer es
+  /// ihm selbst und teilt es zugleich mit einer seiner Gruppen, behält er
+  /// es über die Gruppe.
   Future<Response> nichtMehrTeilen(
     Request r,
     String album,
@@ -255,7 +283,16 @@ class Teilungsapi {
         .where((t) => t.empfaenger == empfaenger)
         .firstOrNull;
     if (t == null) return _json({'fehler': 'unbekannt'}, status: 404);
+    if (t.gruppe != null) {
+      return _json({'fehler': 'über eine Gruppe geteilt'}, status: 409);
+    }
     _dienst.entferne(t.id, ich);
+    konten.familiengruppen.gleicheAlbumAb(
+      ich,
+      album,
+      empfaenger,
+      einfuegen: true,
+    );
     return Response(204);
   }
 
@@ -912,10 +949,11 @@ class Teilungsapi {
   // Die Einschränkung gilt für alles, auch für jede einzelne Datei – nicht
   // nur für die Liste.
 
-  /// `{meine: [{konto, name, ab?, personen?: [{id, name}], mitOrt}],
-  /// mitMir: [{konto, name, anzahl, titelbild?, titelstand?, inZeitleiste,
-  /// eingeschraenkt, mitOrt}]}` – wen dieses Konto seine Bibliothek sehen
-  /// lässt, und wessen Bibliothek es sieht.
+  /// `{meine: [{konto, name, ab?, personen?: [{id, name}], mitOrt,
+  /// gruppe?: {id, name}}], gruppen: [{id, name, mitOrt}], mitMir: [{konto,
+  /// name, anzahl, titelbild?, titelstand?, inZeitleiste, eingeschraenkt,
+  /// mitOrt}]}` – wen dieses Konto seine Bibliothek sehen lässt (einzeln
+  /// oder über Familiengruppen, #724), und wessen Bibliothek es sieht.
   Future<Response> partner(Request r) async {
     // Was als Nachlass fällig ist, gilt vor dem Nachsehen (#300).
     konten.nachlass.gibFaelligeFrei();
@@ -955,6 +993,11 @@ class Teilungsapi {
     }
     final meine = <Map<String, Object?>>[];
     final freigaben = _dienst.freigabenVon(ich);
+    final gruppen = [
+      for (final g in konten.familiengruppen.vonBesitzer(ich))
+        if (g.partner) g,
+    ];
+    final gruppennamen = {for (final g in gruppen) g.id: g.name};
     final eigene = freigaben.any((f) => f.personen != null)
         ? (await bibliotheken.fuer(ich)).bibliothek.db
         : null;
@@ -977,9 +1020,18 @@ class Teilungsapi {
         if (f.personen case final ps?)
           'fehlend': ps.where((p) => !da.containsKey(p)).length,
         'mitOrt': f.mitOrt,
+        if (f.gruppe case final g?)
+          'gruppe': {'id': g, 'name': gruppennamen[g] ?? ''},
       });
     }
-    return _json({'meine': meine, 'mitMir': mitMir});
+    return _json({
+      'meine': meine,
+      'gruppen': [
+        for (final g in gruppen)
+          {'id': g.id, 'name': g.name, 'mitOrt': g.partnerMitOrt},
+      ],
+      'mitMir': mitMir,
+    });
   }
 
   /// Lässt [konto] die eigene Bibliothek sehen. Mit `{ab?, personen?}` im
@@ -1043,9 +1095,15 @@ class Teilungsapi {
     return Response(204);
   }
 
-  /// Hört auf, [konto] die eigene Bibliothek sehen zu lassen.
+  /// Hört auf, [konto] die eigene Bibliothek sehen zu lassen – wie bei
+  /// [nichtMehrTeilen] nicht, wenn es sie über eine Familiengruppe sieht.
   Response partnerEntfernen(Request r, String konto) {
-    _dienst.partnerEntfernen(kontoVon(r).id, konto);
+    final ich = kontoVon(r).id;
+    if (_dienst.partnerfreigabe(ich, konto)?.gruppe != null) {
+      return _json({'fehler': 'über eine Gruppe geteilt'}, status: 409);
+    }
+    _dienst.partnerEntfernen(ich, konto);
+    konten.familiengruppen.gleichePartnerAb(ich, konto, einfuegen: true);
     return Response(204);
   }
 

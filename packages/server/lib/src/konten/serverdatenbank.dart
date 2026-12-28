@@ -44,7 +44,7 @@ class Serverdatenbank {
     db.execute('ROLLBACK');
   }
 
-  static const schema = 18;
+  static const schema = 19;
 
   void _bereite() {
     db.execute('PRAGMA journal_mode = WAL');
@@ -507,6 +507,73 @@ class Serverdatenbank {
           db.execute('ALTER TABLE konten ADD COLUMN kontingent INTEGER');
         }
         db.execute('PRAGMA user_version = 18');
+        db.execute('COMMIT');
+      } on Object {
+        db.execute('ROLLBACK');
+        rethrow;
+      }
+    }
+    if (stand < 19) {
+      // Familiengruppen (#724): Ein Konto fasst andere zu Gruppen
+      // zusammen und teilt Alben und seine Bibliothek mit der ganzen
+      // Gruppe. Die Rechte bleiben je Mitglied eine Zeile in
+      // `albumteilungen` bzw. `partnerfreigaben` – jetzt mit `gruppe`, damit
+      // jede Zugriffsprüfung bleibt, wie sie ist. Geht die Gruppe, gehen
+      // ihre Zeilen mit. Nur, was fehlt – wie Schritt 12.
+      db.execute('BEGIN');
+      try {
+        db.execute('''
+          CREATE TABLE IF NOT EXISTS familiengruppen (
+            id TEXT PRIMARY KEY,
+            besitzer TEXT NOT NULL REFERENCES konten(id) ON DELETE CASCADE,
+            name TEXT NOT NULL,
+            partner INTEGER NOT NULL DEFAULT 0,
+            partner_mit_ort INTEGER NOT NULL DEFAULT 0,
+            angelegt INTEGER NOT NULL
+          )
+        ''');
+        db.execute(
+          'CREATE UNIQUE INDEX IF NOT EXISTS familiengruppen_name '
+          'ON familiengruppen(besitzer, name COLLATE NOCASE)',
+        );
+        db.execute('''
+          CREATE TABLE IF NOT EXISTS familiengruppen_mitglieder (
+            gruppe TEXT NOT NULL REFERENCES familiengruppen(id)
+              ON DELETE CASCADE,
+            konto TEXT NOT NULL REFERENCES konten(id) ON DELETE CASCADE,
+            angelegt INTEGER NOT NULL,
+            PRIMARY KEY (gruppe, konto)
+          )
+        ''');
+        db.execute(
+          'CREATE INDEX IF NOT EXISTS familiengruppen_mitglieder_konto '
+          'ON familiengruppen_mitglieder(konto)',
+        );
+        db.execute('''
+          CREATE TABLE IF NOT EXISTS gruppenteilungen (
+            gruppe TEXT NOT NULL REFERENCES familiengruppen(id)
+              ON DELETE CASCADE,
+            album TEXT NOT NULL,
+            beitragen INTEGER NOT NULL DEFAULT 0,
+            mit_ort INTEGER NOT NULL DEFAULT 0,
+            frei_ab INTEGER,
+            angelegt INTEGER NOT NULL,
+            PRIMARY KEY (gruppe, album)
+          )
+        ''');
+        for (final tabelle in const ['albumteilungen', 'partnerfreigaben']) {
+          final spalten = db
+              .select('PRAGMA table_info($tabelle)')
+              .map((r) => r['name'])
+              .toSet();
+          if (spalten.isNotEmpty && !spalten.contains('gruppe')) {
+            db.execute(
+              'ALTER TABLE $tabelle ADD COLUMN gruppe TEXT '
+              'REFERENCES familiengruppen(id) ON DELETE CASCADE',
+            );
+          }
+        }
+        db.execute('PRAGMA user_version = 19');
         db.execute('COMMIT');
       } on Object {
         db.execute('ROLLBACK');

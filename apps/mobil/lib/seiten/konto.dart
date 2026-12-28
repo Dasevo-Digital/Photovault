@@ -204,6 +204,13 @@ class Konto extends StatelessWidget {
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => bibliothekTeilen(context, a.verbindung),
                 ),
+                // Gruppen von Konten, mit denen sich teilen lässt (#724).
+                ListTile(
+                  leading: const Icon(Icons.groups_outlined),
+                  title: Text(teilenTexte(context).familiengruppen),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => familiengruppenVerwalten(context, a.verbindung),
+                ),
                 // Wer Zugang verlangen darf, wenn einem etwas zustösst (#300).
                 ListTile(
                   leading: const Icon(Icons.key_outlined),

@@ -12,12 +12,14 @@ import 'package:kern/abgleich/verbindung.dart';
 import 'package:path/path.dart' as p;
 
 import 'aktivitaet.dart';
+import 'familiengruppen.dart';
 import 'l10n/teilen_texte.dart';
 import 'regeln.dart';
 import 'uebernehmen.dart';
 
 export 'aktivitaet.dart';
 export 'collage.dart';
+export 'familiengruppen.dart';
 export 'nachlass.dart';
 export 'regeln.dart';
 
@@ -1231,6 +1233,7 @@ class _Empfaenger {
     this.beitragen,
     this.mitOrt, [
     this.freiAb,
+    this.gruppe,
   ]);
 
   final String konto;
@@ -1241,6 +1244,29 @@ class _Empfaenger {
   final bool mitOrt;
 
   /// Eine Zeitkapsel (#612): erst ab diesem Tag sichtbar.
+  final DateTime? freiAb;
+
+  /// Hat das Konto das Album über eine Familiengruppe (#724), ihr Name –
+  /// ändern lässt es sich dann nur bei der Gruppe.
+  final String? gruppe;
+}
+
+/// Ein Album, das der Besitzer mit einer Familiengruppe teilt (#724).
+class _Gruppenfreigabe {
+  const _Gruppenfreigabe(
+    this.id,
+    this.name,
+    this.beitragen,
+    this.mitOrt,
+    this.mitglieder, [
+    this.freiAb,
+  ]);
+
+  final String id;
+  final String name;
+  final bool beitragen;
+  final bool mitOrt;
+  final int mitglieder;
   final DateTime? freiAb;
 }
 
@@ -1290,6 +1316,14 @@ class _KontenBlattState extends State<_KontenBlatt> {
   DateTime? _neuFreiAb;
   String? _fehler;
 
+  /// Mit welchen Familiengruppen das Album geteilt ist, und welche es
+  /// gibt (#724).
+  List<_Gruppenfreigabe> _gruppenGeteilt = const [];
+  List<Familiengruppe> _gruppen = const [];
+  String? _neueGruppe;
+  var _neueGruppeBeitragen = false;
+  var _neueGruppeMitOrt = false;
+
   String get _pfad => 'api/v1/alben/${_k(widget.albumId)}/teilungen';
 
   @override
@@ -1300,9 +1334,10 @@ class _KontenBlattState extends State<_KontenBlatt> {
 
   Future<void> _lade() async {
     try {
-      final (d, k) = await (
+      final (d, k, gruppen) = await (
         widget.verbindung.hole(_pfad),
         widget.verbindung.hole('api/v1/konten/andere'),
+        holeFamiliengruppen(widget.verbindung),
       ).wait;
       if (!mounted) return;
       final geteilt = [
@@ -1314,11 +1349,37 @@ class _KontenBlattState extends State<_KontenBlatt> {
               x['beitragen'] == true,
               x['mitOrt'] == true,
               DateTime.tryParse('${x['freiAb']}')?.toLocal(),
+              switch (x['gruppe']) {
+                {'name': final String n} => n,
+                _ => null,
+              },
+            ),
+      ];
+      final mitGruppen = [
+        for (final x in (d['gruppen'] as List? ?? const []))
+          if (x case {'id': final id, 'name': final name})
+            _Gruppenfreigabe(
+              '$id',
+              '$name',
+              x['beitragen'] == true,
+              x['mitOrt'] == true,
+              (x['mitglieder'] as num?)?.toInt() ?? 0,
+              DateTime.tryParse('${x['freiAb']}')?.toLocal(),
             ),
       ];
       final schon = {for (final g in geteilt) g.konto};
+      final schonGruppen = {for (final g in mitGruppen) g.id};
       setState(() {
         _geteilt = geteilt;
+        _gruppenGeteilt = mitGruppen;
+        _gruppen = gruppen;
+        final freieGruppen = [
+          for (final g in gruppen)
+            if (!schonGruppen.contains(g.id)) g.id,
+        ];
+        if (!freieGruppen.contains(_neueGruppe)) {
+          _neueGruppe = freieGruppen.firstOrNull;
+        }
         _andere = [
           for (final x in (k['konten'] as List? ?? const []))
             if (x case {'id': final id, 'name': final name})
@@ -1391,6 +1452,177 @@ class _KontenBlattState extends State<_KontenBlatt> {
     if (r.statusCode != 204) throw Serverfehler(r.statusCode, r.body);
   });
 
+  String get _gruppenpfad => 'api/v1/alben/${_k(widget.albumId)}/gruppen';
+
+  /// Teilt das Album mit der Gruppe [gruppe] (#724) oder ändert ihre
+  /// Rechte – wie [_teile] für ein Konto.
+  Future<void> _teileGruppe(
+    String gruppe,
+    bool beitragen,
+    bool mitOrt, {
+    Object? freiAb = _unveraendert,
+  }) => _aendere(
+    () => sendeAnGruppen(
+      widget.verbindung,
+      'PUT',
+      '$_gruppenpfad/${_k(gruppe)}',
+      {
+        'beitragen': beitragen,
+        'mitOrt': mitOrt,
+        if (!identical(freiAb, _unveraendert))
+          'freiAb': (freiAb as DateTime?)?.toUtc().toIso8601String(),
+      },
+    ),
+  );
+
+  Future<void> _entferneGruppe(String gruppe) => _aendere(
+    () => sendeAnGruppen(
+      widget.verbindung,
+      'DELETE',
+      '$_gruppenpfad/${_k(gruppe)}',
+    ),
+  );
+
+  /// Die Zeitkapsel einer Zeile: einen Tag wählen oder sofort.
+  Widget _kapselKnopf(
+    DateTime? freiAb,
+    Future<void> Function(DateTime? tag) setze,
+  ) {
+    final t = teilenTexte(context);
+    return PopupMenuButton<String>(
+      tooltip: t.zeitkapselTitel,
+      icon: Icon(
+        freiAb == null
+            ? Icons.hourglass_empty_outlined
+            : Icons.hourglass_top_outlined,
+      ),
+      onSelected: (w) async {
+        if (w == 'sofort') {
+          await setze(null);
+          return;
+        }
+        final tag = await _frageTag(freiAb);
+        if (tag is DateTime) await setze(tag);
+      },
+      itemBuilder: (_) => [
+        PopupMenuItem(value: 'tag', child: Text(t.zeitkapselTagWaehlen)),
+        if (freiAb != null)
+          PopupMenuItem(value: 'sofort', child: Text(t.zeitkapselSofort)),
+      ],
+    );
+  }
+
+  /// Die Familiengruppen im Blatt (#724): mit welchen das Album geteilt
+  /// ist, eine weitere wählen, und der Weg zum Verwalten.
+  List<Widget> _gruppenteil(
+    BuildContext context,
+    DropdownButton<bool> Function(bool, ValueChanged<bool>) recht,
+  ) {
+    final t = teilenTexte(context);
+    final klein = Theme.of(context).textTheme.bodySmall;
+    final schon = {for (final g in _gruppenGeteilt) g.id};
+    final frei = [
+      for (final g in _gruppen)
+        if (!schon.contains(g.id)) g,
+    ];
+    return [
+      const SizedBox(height: 16),
+      Text(t.familiengruppen, style: Theme.of(context).textTheme.titleSmall),
+      for (final g in _gruppenGeteilt)
+        Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(g.name),
+                  Text(t.familiengruppeMitglieder(g.mitglieder), style: klein),
+                  _ortWahl(
+                    context,
+                    g.mitOrt,
+                    (w) => _teileGruppe(g.id, g.beitragen, w),
+                  ),
+                  if (g.freiAb case final ab?)
+                    Text(
+                      t.zeitkapselBis(
+                        MaterialLocalizations.of(context).formatMediumDate(ab),
+                      ),
+                      style: klein,
+                    ),
+                ],
+              ),
+            ),
+            recht(g.beitragen, (w) => _teileGruppe(g.id, w, g.mitOrt)),
+            _kapselKnopf(
+              g.freiAb,
+              (tag) => _teileGruppe(g.id, g.beitragen, g.mitOrt, freiAb: tag),
+            ),
+            IconButton(
+              tooltip: t.entfernen,
+              icon: const Icon(Icons.close),
+              onPressed: () => _entferneGruppe(g.id),
+            ),
+          ],
+        ),
+      if (frei.isNotEmpty) ...[
+        Row(
+          children: [
+            Expanded(
+              child: DropdownButton<String>(
+                isExpanded: true,
+                value: _neueGruppe,
+                items: [
+                  for (final g in frei)
+                    DropdownMenuItem(value: g.id, child: Text(g.name)),
+                ],
+                onChanged: (w) => setState(() => _neueGruppe = w),
+              ),
+            ),
+            const SizedBox(width: 8),
+            recht(
+              _neueGruppeBeitragen,
+              (w) => setState(() => _neueGruppeBeitragen = w),
+            ),
+          ],
+        ),
+        Row(
+          children: [
+            Expanded(
+              child: _ortWahl(
+                context,
+                _neueGruppeMitOrt,
+                (w) => setState(() => _neueGruppeMitOrt = w),
+              ),
+            ),
+            const SizedBox(width: 8),
+            FilledButton(
+              onPressed: _neueGruppe == null
+                  ? null
+                  : () => _teileGruppe(
+                      _neueGruppe!,
+                      _neueGruppeBeitragen,
+                      _neueGruppeMitOrt,
+                    ),
+              child: Text(t.familiengruppeTeilen),
+            ),
+          ],
+        ),
+      ],
+      Text(t.familiengruppeTeilenHinweis, style: klein),
+      Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: TextButton.icon(
+          icon: const Icon(Icons.groups_outlined),
+          label: Text(t.familiengruppenVerwalten),
+          onPressed: () async {
+            await familiengruppenVerwalten(context, widget.verbindung);
+            if (mounted) await _lade();
+          },
+        ),
+      ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = teilenTexte(context);
@@ -1428,77 +1660,92 @@ class _KontenBlattState extends State<_KontenBlatt> {
                   child: Text(t.kontenNiemand),
                 ),
               for (final g in geteilt)
-                Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(g.name),
-                          _ortWahl(
-                            context,
-                            g.mitOrt,
-                            (w) => _teile(g.konto, g.beitragen, w),
-                          ),
-                          if (g.freiAb case final ab?)
-                            Text(
-                              t.zeitkapselBis(
-                                MaterialLocalizations.of(
-                                  context,
-                                ).formatMediumDate(ab),
+                if (g.gruppe case final gruppe?)
+                  // Über eine Familiengruppe (#724): ändern nur dort.
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: Row(
+                      children: [
+                        Expanded(child: Text(g.name)),
+                        Text(
+                          t.familiengruppeUeber(gruppe),
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                  )
+                else
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(g.name),
+                            _ortWahl(
+                              context,
+                              g.mitOrt,
+                              (w) => _teile(g.konto, g.beitragen, w),
+                            ),
+                            if (g.freiAb case final ab?)
+                              Text(
+                                t.zeitkapselBis(
+                                  MaterialLocalizations.of(
+                                    context,
+                                  ).formatMediumDate(ab),
+                                ),
+                                style: Theme.of(context).textTheme.bodySmall,
                               ),
-                              style: Theme.of(context).textTheme.bodySmall,
+                          ],
+                        ),
+                      ),
+                      recht(g.beitragen, (w) => _teile(g.konto, w, g.mitOrt)),
+                      PopupMenuButton<String>(
+                        tooltip: t.zeitkapselTitel,
+                        icon: Icon(
+                          g.freiAb == null
+                              ? Icons.hourglass_empty_outlined
+                              : Icons.hourglass_top_outlined,
+                        ),
+                        onSelected: (w) async {
+                          if (w == 'sofort') {
+                            await _teile(
+                              g.konto,
+                              g.beitragen,
+                              g.mitOrt,
+                              freiAb: null,
+                            );
+                            return;
+                          }
+                          final tag = await _frageTag(g.freiAb);
+                          if (tag is DateTime) {
+                            await _teile(
+                              g.konto,
+                              g.beitragen,
+                              g.mitOrt,
+                              freiAb: tag,
+                            );
+                          }
+                        },
+                        itemBuilder: (_) => [
+                          PopupMenuItem(
+                            value: 'tag',
+                            child: Text(t.zeitkapselTagWaehlen),
+                          ),
+                          if (g.freiAb != null)
+                            PopupMenuItem(
+                              value: 'sofort',
+                              child: Text(t.zeitkapselSofort),
                             ),
                         ],
                       ),
-                    ),
-                    recht(g.beitragen, (w) => _teile(g.konto, w, g.mitOrt)),
-                    PopupMenuButton<String>(
-                      tooltip: t.zeitkapselTitel,
-                      icon: Icon(
-                        g.freiAb == null
-                            ? Icons.hourglass_empty_outlined
-                            : Icons.hourglass_top_outlined,
+                      IconButton(
+                        tooltip: t.entfernen,
+                        icon: const Icon(Icons.close),
+                        onPressed: () => _entferne(g.konto),
                       ),
-                      onSelected: (w) async {
-                        if (w == 'sofort') {
-                          await _teile(
-                            g.konto,
-                            g.beitragen,
-                            g.mitOrt,
-                            freiAb: null,
-                          );
-                          return;
-                        }
-                        final tag = await _frageTag(g.freiAb);
-                        if (tag is DateTime) {
-                          await _teile(
-                            g.konto,
-                            g.beitragen,
-                            g.mitOrt,
-                            freiAb: tag,
-                          );
-                        }
-                      },
-                      itemBuilder: (_) => [
-                        PopupMenuItem(
-                          value: 'tag',
-                          child: Text(t.zeitkapselTagWaehlen),
-                        ),
-                        if (g.freiAb != null)
-                          PopupMenuItem(
-                            value: 'sofort',
-                            child: Text(t.zeitkapselSofort),
-                          ),
-                      ],
-                    ),
-                    IconButton(
-                      tooltip: t.entfernen,
-                      icon: const Icon(Icons.close),
-                      onPressed: () => _entferne(g.konto),
-                    ),
-                  ],
-                ),
+                    ],
+                  ),
               if (_andere.isNotEmpty) ...[
                 Row(
                   children: [
@@ -1581,6 +1828,7 @@ class _KontenBlattState extends State<_KontenBlatt> {
                 ),
               ] else if (geteilt.isEmpty)
                 Text(t.kontenKeineAnderen),
+              ..._gruppenteil(context, recht),
             ],
             if (_fehler case final f?)
               Padding(
@@ -1965,7 +2213,9 @@ Future<void> bibliothekTeilen(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                blatt,
+                // Flexibel, damit das Blatt scrollt, wenn das Fenster
+                // niedrig ist – mit den Gruppen (#724) wurde es länger.
+                Flexible(child: blatt),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(0, 0, 12, 12),
                   child: TextButton(
@@ -1999,11 +2249,18 @@ class _PartnerBlatt extends StatefulWidget {
 }
 
 class _PartnerBlattState extends State<_PartnerBlatt> {
-  List<(String, String, Regel, bool)>? _meine;
+  List<(String, String, Regel, bool, String?)>? _meine;
   List<(String, String)> _andere = const [];
   String? _neu;
   var _neuMitOrt = false;
   String? _fehler;
+
+  /// Die Familiengruppen, die die Bibliothek sehen (#724): Kennung, Name,
+  /// mit Ort – und alle eigenen Gruppen zur Wahl.
+  List<(String, String, bool)> _gruppenMit = const [];
+  List<Familiengruppe> _gruppen = const [];
+  String? _neueGruppe;
+  var _neueGruppeMitOrt = false;
 
   @override
   void initState() {
@@ -2013,9 +2270,10 @@ class _PartnerBlattState extends State<_PartnerBlatt> {
 
   Future<void> _lade() async {
     try {
-      final (d, k) = await (
+      final (d, k, gruppen) = await (
         widget.verbindung.hole('api/v1/partner'),
         widget.verbindung.hole('api/v1/konten/andere'),
+        holeFamiliengruppen(widget.verbindung),
       ).wait;
       if (!mounted) return;
       final meine = [
@@ -2026,11 +2284,28 @@ class _PartnerBlattState extends State<_PartnerBlatt> {
               '$name',
               Regel.aus(x.cast<String, Object?>()),
               x['mitOrt'] == true,
+              switch (x['gruppe']) {
+                {'name': final String n} => n,
+                _ => null,
+              },
             ),
       ];
+      final mit = [
+        for (final x in (d['gruppen'] as List? ?? const []))
+          if (x case {'id': final id, 'name': final name})
+            ('$id', '$name', x['mitOrt'] == true),
+      ];
       final schon = {for (final m in meine) m.$1};
+      final schonGruppen = {for (final g in mit) g.$1};
       setState(() {
         _meine = meine;
+        _gruppenMit = mit;
+        _gruppen = gruppen;
+        final frei = [
+          for (final g in gruppen)
+            if (!schonGruppen.contains(g.id)) g.id,
+        ];
+        if (!frei.contains(_neueGruppe)) _neueGruppe = frei.firstOrNull;
         _andere = [
           for (final x in (k['konten'] as List? ?? const []))
             if (x case {'id': final id, 'name': final name})
@@ -2071,12 +2346,111 @@ class _PartnerBlattState extends State<_PartnerBlatt> {
     await _lade();
   }
 
+  /// Die Gruppe [gruppe] sieht die Bibliothek (`PUT`, mit [mitOrt]) oder
+  /// nicht mehr (`DELETE`).
+  Future<void> _gruppe(String methode, String gruppe, {bool? mitOrt}) async {
+    try {
+      await sendeAnGruppen(
+        widget.verbindung,
+        methode,
+        'api/v1/partner/gruppen/${_k(gruppe)}',
+        mitOrt == null ? null : {'mitOrt': mitOrt},
+      );
+    } on Serverfehler catch (e) {
+      if (mounted) setState(() => _fehler = teilenFehlertext(context, e));
+      return;
+    } on KeineVerbindung {
+      if (mounted) {
+        setState(() => _fehler = teilenTexte(context).geteiltOffline);
+      }
+      return;
+    }
+    await _lade();
+  }
+
+  List<Widget> _gruppenteil(BuildContext context) {
+    final t = teilenTexte(context);
+    final schon = {for (final g in _gruppenMit) g.$1};
+    final frei = [
+      for (final g in _gruppen)
+        if (!schon.contains(g.id)) g,
+    ];
+    return [
+      const SizedBox(height: 16),
+      Text(t.familiengruppen, style: Theme.of(context).textTheme.titleSmall),
+      for (final (id, name, mitOrt) in _gruppenMit)
+        Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(t.familiengruppeTitel(name)),
+                  _ortWahl(
+                    context,
+                    mitOrt,
+                    (w) => _gruppe('PUT', id, mitOrt: w),
+                  ),
+                ],
+              ),
+            ),
+            IconButton(
+              tooltip: t.entfernen,
+              icon: const Icon(Icons.close),
+              onPressed: () => _gruppe('DELETE', id),
+            ),
+          ],
+        ),
+      if (frei.isNotEmpty) ...[
+        DropdownButton<String>(
+          isExpanded: true,
+          value: _neueGruppe,
+          items: [
+            for (final g in frei)
+              DropdownMenuItem(value: g.id, child: Text(g.name)),
+          ],
+          onChanged: (w) => setState(() => _neueGruppe = w),
+        ),
+        Row(
+          children: [
+            Expanded(
+              child: _ortWahl(
+                context,
+                _neueGruppeMitOrt,
+                (w) => setState(() => _neueGruppeMitOrt = w),
+              ),
+            ),
+            const SizedBox(width: 8),
+            FilledButton(
+              onPressed: _neueGruppe == null
+                  ? null
+                  : () =>
+                        _gruppe('PUT', _neueGruppe!, mitOrt: _neueGruppeMitOrt),
+              child: Text(t.familiengruppeTeilen),
+            ),
+          ],
+        ),
+      ],
+      Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: TextButton.icon(
+          icon: const Icon(Icons.groups_outlined),
+          label: Text(t.familiengruppenVerwalten),
+          onPressed: () async {
+            await familiengruppenVerwalten(context, widget.verbindung);
+            if (mounted) await _lade();
+          },
+        ),
+      ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = teilenTexte(context);
     final meine = _meine;
     return SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -2097,51 +2471,66 @@ class _PartnerBlattState extends State<_PartnerBlatt> {
                   padding: const EdgeInsets.symmetric(vertical: 8),
                   child: Text(t.kontenNiemand),
                 ),
-              for (final (konto, name, regel, mitOrt) in meine)
-                Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(name),
-                          Text(
-                            regel.leer
-                                ? t.partnerGanz
-                                : regelText(context, regel),
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                          _ortWahl(
-                            context,
-                            mitOrt,
-                            (w) => _aendere('PUT', konto, mitOrt: w),
-                          ),
-                        ],
+              for (final (konto, name, regel, mitOrt, gruppe) in meine)
+                if (gruppe != null)
+                  // Über eine Familiengruppe (#724): ändern nur dort.
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: Row(
+                      children: [
+                        Expanded(child: Text(name)),
+                        Text(
+                          t.familiengruppeUeber(gruppe),
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                  )
+                else
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(name),
+                            Text(
+                              regel.leer
+                                  ? t.partnerGanz
+                                  : regelText(context, regel),
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                            _ortWahl(
+                              context,
+                              mitOrt,
+                              (w) => _aendere('PUT', konto, mitOrt: w),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                    // Nur ab einem Tag, nur mit bestimmten Personen (#299).
-                    IconButton(
-                      tooltip: t.partnerEinschraenken,
-                      icon: const Icon(Icons.tune),
-                      onPressed: () async {
-                        if (await partnerEinschraenken(
-                          context,
-                          widget.verbindung,
-                          konto: konto,
-                          name: name,
-                          vorher: regel.leer ? null : regel,
-                        )) {
-                          await _lade();
-                        }
-                      },
-                    ),
-                    IconButton(
-                      tooltip: t.entfernen,
-                      icon: const Icon(Icons.close),
-                      onPressed: () => _aendere('DELETE', konto),
-                    ),
-                  ],
-                ),
+                      // Nur ab einem Tag, nur mit bestimmten Personen (#299).
+                      IconButton(
+                        tooltip: t.partnerEinschraenken,
+                        icon: const Icon(Icons.tune),
+                        onPressed: () async {
+                          if (await partnerEinschraenken(
+                            context,
+                            widget.verbindung,
+                            konto: konto,
+                            name: name,
+                            vorher: regel.leer ? null : regel,
+                          )) {
+                            await _lade();
+                          }
+                        },
+                      ),
+                      IconButton(
+                        tooltip: t.entfernen,
+                        icon: const Icon(Icons.close),
+                        onPressed: () => _aendere('DELETE', konto),
+                      ),
+                    ],
+                  ),
               if (_andere.isNotEmpty) ...[
                 DropdownButton<String>(
                   isExpanded: true,
@@ -2172,6 +2561,7 @@ class _PartnerBlattState extends State<_PartnerBlatt> {
                 ),
               ] else if (meine.isEmpty)
                 Text(t.kontenKeineAnderen),
+              ..._gruppenteil(context),
               const SizedBox(height: 12),
               Text(
                 t.kontenOrtHinweis,

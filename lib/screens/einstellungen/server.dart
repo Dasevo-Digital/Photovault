@@ -161,6 +161,15 @@ class ServerGruppe extends StatelessWidget {
               onPressed: () => bibliothekTeilen(context, a.verbindung),
             ),
           ),
+          // Gruppen von Konten, mit denen sich teilen lässt (#724).
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.md),
+            child: OutlinedButton.icon(
+              icon: const Icon(Icons.groups_outlined),
+              label: Text(teilenTexte(context).familiengruppen),
+              onPressed: () => familiengruppenVerwalten(context, a.verbindung),
+            ),
+          ),
           // Wer Zugang verlangen darf, wenn einem etwas zustösst (#300).
           Padding(
             padding: const EdgeInsets.only(top: AppSpacing.md),

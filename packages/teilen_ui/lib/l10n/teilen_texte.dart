@@ -350,6 +350,132 @@ abstract class TeilenTexte {
   /// **'Teilen'**
   String get kontenTeilenKnopf;
 
+  /// No description provided for @familiengruppen.
+  ///
+  /// In de, this message translates to:
+  /// **'Familiengruppen'**
+  String get familiengruppen;
+
+  /// No description provided for @familiengruppenHinweis.
+  ///
+  /// In de, this message translates to:
+  /// **'Fasse Konten zu Gruppen zusammen – etwa „Familie“ oder „Großeltern“ – und teile Alben und deine Bibliothek mit der ganzen Gruppe. Wer dazukommt, sieht gleich alles, was die Gruppe sieht; wer geht, sieht es nicht mehr. Die Gruppen sieht nur, wer sie anlegt.'**
+  String get familiengruppenHinweis;
+
+  /// No description provided for @familiengruppenKeine.
+  ///
+  /// In de, this message translates to:
+  /// **'Noch keine Gruppen.'**
+  String get familiengruppenKeine;
+
+  /// No description provided for @familiengruppenVerwalten.
+  ///
+  /// In de, this message translates to:
+  /// **'Gruppen verwalten …'**
+  String get familiengruppenVerwalten;
+
+  /// No description provided for @familiengruppeNeu.
+  ///
+  /// In de, this message translates to:
+  /// **'Neue Gruppe, etwa „Familie“'**
+  String get familiengruppeNeu;
+
+  /// No description provided for @familiengruppeAnlegen.
+  ///
+  /// In de, this message translates to:
+  /// **'Anlegen'**
+  String get familiengruppeAnlegen;
+
+  /// No description provided for @familiengruppeName.
+  ///
+  /// In de, this message translates to:
+  /// **'Name der Gruppe'**
+  String get familiengruppeName;
+
+  /// No description provided for @familiengruppeUmbenennen.
+  ///
+  /// In de, this message translates to:
+  /// **'Umbenennen'**
+  String get familiengruppeUmbenennen;
+
+  /// No description provided for @familiengruppeLoeschen.
+  ///
+  /// In de, this message translates to:
+  /// **'Gruppe löschen'**
+  String get familiengruppeLoeschen;
+
+  /// No description provided for @familiengruppeLoeschenFrage.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Gruppe „{name}“ löschen? Ihre Mitglieder sehen danach nicht mehr, was du mit der Gruppe geteilt hast.'**
+  String familiengruppeLoeschenFrage(String name);
+
+  /// No description provided for @familiengruppeNiemand.
+  ///
+  /// In de, this message translates to:
+  /// **'Noch niemand in der Gruppe.'**
+  String get familiengruppeNiemand;
+
+  /// No description provided for @familiengruppeAufnehmen.
+  ///
+  /// In de, this message translates to:
+  /// **'Aufnehmen'**
+  String get familiengruppeAufnehmen;
+
+  /// No description provided for @familiengruppeMitgliedEntfernen.
+  ///
+  /// In de, this message translates to:
+  /// **'{name} aus der Gruppe nehmen'**
+  String familiengruppeMitgliedEntfernen(String name);
+
+  /// No description provided for @familiengruppeSieht.
+  ///
+  /// In de, this message translates to:
+  /// **'Sieht: {was}'**
+  String familiengruppeSieht(String was);
+
+  /// No description provided for @familiengruppeSiehtNichts.
+  ///
+  /// In de, this message translates to:
+  /// **'Sieht noch nichts – teile ein Album oder deine Bibliothek mit der Gruppe.'**
+  String get familiengruppeSiehtNichts;
+
+  /// No description provided for @familiengruppeBibliothek.
+  ///
+  /// In de, this message translates to:
+  /// **'die ganze Bibliothek'**
+  String get familiengruppeBibliothek;
+
+  /// No description provided for @familiengruppeMitglieder.
+  ///
+  /// In de, this message translates to:
+  /// **'{n, plural, =1{1 Mitglied} other{{n} Mitglieder}}'**
+  String familiengruppeMitglieder(int n);
+
+  /// No description provided for @familiengruppeUeber.
+  ///
+  /// In de, this message translates to:
+  /// **'über „{gruppe}“'**
+  String familiengruppeUeber(String gruppe);
+
+  /// No description provided for @familiengruppeTitel.
+  ///
+  /// In de, this message translates to:
+  /// **'Gruppe „{gruppe}“'**
+  String familiengruppeTitel(String gruppe);
+
+  /// No description provided for @familiengruppeTeilen.
+  ///
+  /// In de, this message translates to:
+  /// **'Mit Gruppe teilen'**
+  String get familiengruppeTeilen;
+
+  /// No description provided for @familiengruppeTeilenHinweis.
+  ///
+  /// In de, this message translates to:
+  /// **'Mit einer Familiengruppe geteilt, sieht jedes Mitglied das Album – auch wer später dazukommt.'**
+  String get familiengruppeTeilenHinweis;
+
   /// No description provided for @abbrechen.
   ///
   /// In de, this message translates to:

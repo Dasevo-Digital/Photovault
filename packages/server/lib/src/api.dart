@@ -74,6 +74,7 @@ import 'ohne_ort_fassung.dart';
 import 'konten_api.dart';
 import 'gastpruefung.dart';
 import 'gesundheit.dart';
+import 'gruppen_api.dart';
 import 'kartenkacheln.dart';
 import 'oidc.dart';
 import 'passkey_api.dart';
@@ -176,6 +177,7 @@ Handler baueApi({
     belegungen: belegungen,
   );
   final nachlass = Nachlassapi(konten);
+  final gruppen = Gruppenapi(konten: konten, bibliotheken: bibliotheken);
   // Videos auf den Fernseher (#542), siehe [Fernsehadressen].
   final fernsehen = Fernsehapi(
     adressen: fernsehadressen ?? Fernsehadressen(),
@@ -464,6 +466,20 @@ Handler baueApi({
     ..delete('/api/v1/partner/von/<konto>', teilung.partnerVerlassen)
     // In der eigenen Zeitleiste zeigen (#299).
     ..put('/api/v1/partner/von/<konto>/zeitleiste', teilung.partnerZeitleiste)
+    // Familiengruppen (#724): verwalten nur der Besitzer.
+    ..get('/api/v1/gruppen', gruppen.liste)
+    ..post('/api/v1/gruppen', gruppen.anlegen)
+    ..put('/api/v1/gruppen/<id>', gruppen.umbenennen)
+    ..delete('/api/v1/gruppen/<id>', gruppen.loeschen)
+    ..put('/api/v1/gruppen/<id>/mitglieder/<konto>', gruppen.mitgliedAufnehmen)
+    ..delete(
+      '/api/v1/gruppen/<id>/mitglieder/<konto>',
+      gruppen.mitgliedEntfernen,
+    )
+    ..put('/api/v1/alben/<album>/gruppen/<id>', gruppen.albumTeilen)
+    ..delete('/api/v1/alben/<album>/gruppen/<id>', gruppen.albumNichtMehr)
+    ..put('/api/v1/partner/gruppen/<id>', gruppen.partnerSetzen)
+    ..delete('/api/v1/partner/gruppen/<id>', gruppen.partnerEntfernen)
     // Nachlasskontakt (#300).
     ..get('/api/v1/nachlass', nachlass.liste)
     ..put('/api/v1/nachlass/<konto>', nachlass.benennen)

@@ -139,6 +139,69 @@
   "kontenNiemand": "Mit niemandem geteilt.",
   "kontenKeineAnderen": "Auf diesem Server gibt es kein weiteres Konto.",
   "kontenTeilenKnopf": "Teilen",
+  "familiengruppen": "Familiengruppen",
+  "familiengruppenHinweis": "Fasse Konten zu Gruppen zusammen – etwa „Familie“ oder „Großeltern“ – und teile Alben und deine Bibliothek mit der ganzen Gruppe. Wer dazukommt, sieht gleich alles, was die Gruppe sieht; wer geht, sieht es nicht mehr. Die Gruppen sieht nur, wer sie anlegt.",
+  "familiengruppenKeine": "Noch keine Gruppen.",
+  "familiengruppenVerwalten": "Gruppen verwalten …",
+  "familiengruppeNeu": "Neue Gruppe, etwa „Familie“",
+  "familiengruppeAnlegen": "Anlegen",
+  "familiengruppeName": "Name der Gruppe",
+  "familiengruppeUmbenennen": "Umbenennen",
+  "familiengruppeLoeschen": "Gruppe löschen",
+  "familiengruppeLoeschenFrage": "Die Gruppe „{name}“ löschen? Ihre Mitglieder sehen danach nicht mehr, was du mit der Gruppe geteilt hast.",
+  "@familiengruppeLoeschenFrage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "familiengruppeNiemand": "Noch niemand in der Gruppe.",
+  "familiengruppeAufnehmen": "Aufnehmen",
+  "familiengruppeMitgliedEntfernen": "{name} aus der Gruppe nehmen",
+  "@familiengruppeMitgliedEntfernen": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "familiengruppeSieht": "Sieht: {was}",
+  "@familiengruppeSieht": {
+    "placeholders": {
+      "was": {
+        "type": "String"
+      }
+    }
+  },
+  "familiengruppeSiehtNichts": "Sieht noch nichts – teile ein Album oder deine Bibliothek mit der Gruppe.",
+  "familiengruppeBibliothek": "die ganze Bibliothek",
+  "familiengruppeMitglieder": "{n, plural, =1{1 Mitglied} other{{n} Mitglieder}}",
+  "@familiengruppeMitglieder": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "familiengruppeUeber": "über „{gruppe}“",
+  "@familiengruppeUeber": {
+    "placeholders": {
+      "gruppe": {
+        "type": "String"
+      }
+    }
+  },
+  "familiengruppeTitel": "Gruppe „{gruppe}“",
+  "@familiengruppeTitel": {
+    "placeholders": {
+      "gruppe": {
+        "type": "String"
+      }
+    }
+  },
+  "familiengruppeTeilen": "Mit Gruppe teilen",
+  "familiengruppeTeilenHinweis": "Mit einer Familiengruppe geteilt, sieht jedes Mitglied das Album – auch wer später dazukommt.",
   "abbrechen": "Abbrechen",
   "entfernen": "Entfernen",
   "schliessen": "Schliessen",

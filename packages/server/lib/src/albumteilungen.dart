@@ -14,6 +14,7 @@ class Albumteilung {
     required this.angelegt,
     this.mitOrt = false,
     this.freiAb,
+    this.gruppe,
   });
 
   final String id;
@@ -37,6 +38,11 @@ class Albumteilung {
   /// das Album – zum 18. Geburtstag, zur Hochzeit. Bis dahin weiss er nur,
   /// dass es da ist und wann es aufgeht. `null`: sofort.
   final DateTime? freiAb;
+
+  /// Über welche Familiengruppe des Besitzers das Konto das Album hat
+  /// (#724) – `null`, wenn er es ihm selbst gegeben hat. Die Rechte kommen
+  /// dann aus der Gruppe ([Familiengruppen]).
+  final String? gruppe;
 
   /// Ob die Kapsel zur Zeit [jetzt] noch zu ist.
   bool verschlossen(DateTime jetzt) =>
@@ -81,6 +87,7 @@ class Partnerfreigabe {
     required this.angelegt,
     this.mitOrt = false,
     this.nachlass = false,
+    this.gruppe,
   });
 
   final String besitzer;
@@ -105,6 +112,10 @@ class Partnerfreigabe {
   /// Ob der Zugang als Nachlasskontakt gilt (#300). Dann zeigt die
   /// Freigabe alles – auch den Ort in Privatzonen (#542).
   final bool nachlass;
+
+  /// Über welche Familiengruppe der Partner die Bibliothek sieht (#724),
+  /// wie bei [Albumteilung.gruppe].
+  final String? gruppe;
 
   bool get eingeschraenkt => ab != null || personen != null;
 }
@@ -149,6 +160,7 @@ class Albumteilungen {
       final int ms => DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true),
       _ => null,
     },
+    gruppe: z['gruppe'] as String?,
   );
 
   /// Teilt [album] von [besitzer] mit [empfaenger] – oder ändert, ob er
@@ -156,6 +168,9 @@ class Albumteilungen {
   /// bekommt; `null` lässt es, wie es ist (neu: ohne Ort). [freiAb]: ab
   /// wann der Empfänger es sieht (#612) – ein [DateTime], `null` für
   /// sofort, oder [freiAbUnveraendert].
+  ///
+  /// Hatte [empfaenger] das Album über eine Familiengruppe (#724), gilt es
+  /// danach für ihn allein: Es bleibt, auch wenn er die Gruppe verlässt.
   Albumteilung teile({
     required String besitzer,
     required String album,
@@ -179,7 +194,7 @@ class Albumteilungen {
       'INSERT INTO albumteilungen (id, besitzer, album, empfaenger, '
       'beitragen, angelegt, mit_ort, frei_ab) VALUES (?, ?, ?, ?, ?, ?, ?, ?) '
       'ON CONFLICT (besitzer, album, empfaenger) '
-      'DO UPDATE SET beitragen = excluded.beitragen'
+      'DO UPDATE SET beitragen = excluded.beitragen, gruppe = NULL'
       '${mitOrt == null ? '' : ', mit_ort = excluded.mit_ort'}'
       '${identical(freiAb, freiAbUnveraendert) ? '' : ', frei_ab = excluded.frei_ab'}',
       [
@@ -252,9 +267,14 @@ class Albumteilungen {
   }
 
   /// Alle Teilungen eines Albums, das es nicht mehr gibt – samt seinen
-  /// Kommentaren und „Gefällt mir“ (#297) und der Regel, die es füllte
-  /// (#298).
+  /// Kommentaren und „Gefällt mir“ (#297), der Regel, die es füllte
+  /// (#298), und den Teilungen mit Familiengruppen (#724).
   void entferneAlbum(String besitzer, String album) {
+    _sdb.db.execute(
+      'DELETE FROM gruppenteilungen WHERE album = ? AND gruppe IN '
+      '(SELECT id FROM familiengruppen WHERE besitzer = ?)',
+      [album, besitzer],
+    );
     for (final tabelle in const [
       'albumteilungen',
       'albumkommentare',
@@ -501,14 +521,15 @@ class Albumteilungen {
 
   /// [besitzer] lässt [partner] seine ganze Bibliothek sehen. [mitOrt]:
   /// ob der Partner den Ort bekommt; `null` lässt es, wie es ist (neu: ohne
-  /// Ort).
+  /// Ort). Sah er sie über eine Familiengruppe (#724), gilt die Freigabe
+  /// danach für ihn allein – wie bei [teile].
   void partnerSetzen(String besitzer, String partner, {bool? mitOrt}) {
     if (besitzer == partner) throw ArgumentError('mit sich selbst teilen');
     _sdb.db.execute(
       'INSERT INTO partnerfreigaben (besitzer, partner, angelegt, mit_ort) '
       'VALUES (?, ?, ?, ?) ON CONFLICT (besitzer, partner) DO UPDATE SET '
       // Von Hand freigegeben: bleibt, auch wenn ein Nachlasszugang geht.
-      'nachlass = 0'
+      'nachlass = 0, gruppe = NULL'
       '${mitOrt == null ? '' : ', mit_ort = excluded.mit_ort'}',
       [
         besitzer,
@@ -585,6 +606,7 @@ class Albumteilungen {
     angelegt: DateTime.fromMillisecondsSinceEpoch(z['angelegt']! as int),
     mitOrt: z['mit_ort'] == 1 || z['nachlass_frei'] == 1,
     nachlass: z['nachlass_frei'] == 1,
+    gruppe: z['gruppe'] as String?,
   );
 
   /// Die Freigabe von [besitzer] für [partner], wenn es sie gibt.
