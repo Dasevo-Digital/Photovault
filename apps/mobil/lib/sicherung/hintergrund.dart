@@ -19,6 +19,7 @@ import 'photo_manager_rolle.dart';
 import 'sofort.dart' show Sofortstand;
 import 'stand.dart';
 import 'tempo.dart';
+import '../sprache.dart';
 
 /// Die Sicherung, wenn die App nicht offen ist.
 ///
@@ -111,6 +112,9 @@ Future<Laufbericht?> sichereImHintergrund({
   final ordner = await Sitzung.vorgabeOrdner();
   final v = await Verbindungsdatei.lies(ordner);
   if (v == null) return null;
+  // Die Sprache aus den Einstellungen gilt auch für die Benachrichtigung
+  // (#733); dieser Prozess kennt die App nicht.
+  Sprachregel.gewaehlt = v.sprache;
   final stand = Sicherungsstand.oeffne(ordner);
   // Dieselbe Wahl wie in der App (#699): vor dem Lauf und bei jedem
   // Netzwechsel zuerst die Heimadresse.
@@ -298,13 +302,15 @@ Future<void> uebergib(Sicherungseinstellungen e) async {
 /// alle zwei Sekunden – jede Meldung schreibt in die Datenbank von
 /// WorkManager.
 void Function(Fortschritt) _meldeInBenachrichtigung() {
-  final sprache = telefonsprache();
-  final t = lookupAppTexte(sprache);
   var zuletzt = DateTime.fromMillisecondsSinceEpoch(0);
   return (f) {
     final jetzt = DateTime.now();
     if (jetzt.difference(zuletzt) < const Duration(seconds: 2)) return;
     zuletzt = jetzt;
+    // Erst hier: Die Wahl der Sprache liest der Lauf aus der
+    // Verbindungsdatei (#733).
+    final sprache = telefonsprache();
+    final t = lookupAppTexte(sprache);
     unawaited(
       Workmanager()
           .reportProgress(benachrichtigungsstand(t, f, sprache.languageCode))
@@ -337,14 +343,11 @@ Map<String, Object> benachrichtigungsstand(
   };
 }
 
-/// Die Sprache des Telefons, wenn die App sie kennt, sonst Deutsch – für
-/// Texte ohne Oberfläche (Benachrichtigungen, Anzeigen des Systems).
-Locale telefonsprache() {
-  final l = PlatformDispatcher.instance.locale;
-  return AppTexte.supportedLocales.any((s) => s.languageCode == l.languageCode)
-      ? Locale(l.languageCode)
-      : const Locale('de');
-}
+/// Die Sprache für Texte ohne Oberfläche (Benachrichtigungen, Anzeigen des
+/// Systems): nach derselben Regel wie die App (#733, [Sprachregel]) – die
+/// Wahl aus den Einstellungen, sonst die erste Sprache des Telefons, die
+/// die App kann, sonst Englisch. Vorher nur die erste und sonst Deutsch.
+Locale telefonsprache() => Sprachregel.aktuell;
 
 /// Beendet, was [beobachteNetz] begann. Auch das Abmelden beim Plugin kann
 /// scheitern, wenn es fehlt – das ist dann kein Fehler des Laufs. Das

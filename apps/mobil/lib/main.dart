@@ -14,6 +14,7 @@ import 'seiten/start.dart';
 import 'seiten/startfehler.dart';
 import 'sicherung/hintergrund.dart';
 import 'sitzung.dart';
+import 'sprache.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -129,6 +130,9 @@ class _PhotoVaultMobilState extends State<PhotoVaultMobil> {
       final s? => Locale(s),
       null => null,
     },
+    // Ohne Wahl dieselbe Regel wie ausserhalb der App (#733): Sprachen
+    // ausser Deutsch und Englisch auf Englisch.
+    localeListResolutionCallback: Sprachregel.aufloesen,
     home: switch (_zustand) {
       Sitzungszustand.laedt => const Scaffold(
         body: Center(child: CircularProgressIndicator()),

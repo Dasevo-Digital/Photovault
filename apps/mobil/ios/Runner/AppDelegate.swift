@@ -99,6 +99,12 @@ import workmanager_apple
           GemeinsameVerbindung.schreibe(nil)
           WidgetCenter.shared.reloadAllTimelines()
           antwort(nil)
+        case "sprache":
+          // Die Wahl aus den Einstellungen für Widget und Teilen (#733).
+          if Sprache.schreibe(aufruf.arguments as? String) {
+            WidgetCenter.shared.reloadAllTimelines()
+          }
+          antwort(nil)
         case "sofort":
           guard let w = aufruf.arguments as? [String: Any],
             let an = w["an"] as? Bool, let videos = w["videos"] as? Bool,

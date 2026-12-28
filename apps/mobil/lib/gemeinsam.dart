@@ -44,8 +44,14 @@ abstract final class Gemeinsam {
   /// Manifest.
   static Future<void> ohneBackup(String ordner) => _rufe('ohneBackup', ordner);
 
+  /// Die Sprache aus den Einstellungen der App (#733), `null` für
+  /// automatisch: Widget, Teilen und unter iOS auch die Anzeigen der
+  /// Erweiterungen folgen ihr (lib/sprache.dart).
+  static Future<void> setzeSprache(String? sprache) =>
+      _rufe('sprache', sprache);
+
   /// Was das Widget unter Android braucht.
-  static const _auchAndroid = {'setze', 'loesche', 'appSperre'};
+  static const _auchAndroid = {'setze', 'loesche', 'appSperre', 'sprache'};
 
   static Future<void> _rufe(String methode, [Object? werte]) async {
     // defaultTargetPlatform statt Platform.isIOS: Es ist dasselbe, lässt

@@ -75,8 +75,8 @@ class MainActivity : FlutterFragmentActivity() {
                     // Geräts, auch im Tiefschlaf. Anders als die Uhrzeit lässt
                     // sie sich nicht zurückstellen.
                     "laufzeit" -> antwort.success(SystemClock.elapsedRealtime())
-                    // Verbindung und App-Sperre für das Widget (#701).
-                    "setze", "loesche", "appSperre" -> {
+                    // Verbindung, App-Sperre (#701) und Sprache (#733) fürs Widget.
+                    "setze", "loesche", "appSperre", "sprache" -> {
                         Fotowidget.gemeinsam(applicationContext, aufruf)
                         antwort.success(null)
                     }

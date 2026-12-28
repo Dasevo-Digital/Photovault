@@ -3,6 +3,7 @@ package de.dasevo.photovault
 import android.app.Activity
 import android.app.AlertDialog
 import android.appwidget.AppWidgetManager
+import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
@@ -19,6 +20,11 @@ import kotlin.concurrent.thread
  */
 class FotowidgetWahl : Activity() {
     private var id = AppWidgetManager.INVALID_APPWIDGET_ID
+
+    // In der Sprache der App (#733) wie das Widget selbst.
+    override fun attachBaseContext(neu: Context) {
+        super.attachBaseContext(Sprachwahl.kontext(neu))
+    }
 
     private class Quelle(val kennung: String, val name: String, val anzeige: String)
 

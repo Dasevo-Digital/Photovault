@@ -127,6 +127,7 @@ class Fotowidget : AppWidgetProvider() {
             val server = if (methode == "setze") aufruf.argument<String>("server") else null
             val token = if (methode == "setze") aufruf.argument<String>("token") else null
             val sperre = aufruf.arguments == true
+            val sprache = if (methode == "sprache") aufruf.arguments as? String else null
             val ids = AppWidgetManager.getInstance(c)
                 .getAppWidgetIds(ComponentName(c, Fotowidget::class.java))
             reihe.execute {
@@ -135,6 +136,9 @@ class Fotowidget : AppWidgetProvider() {
                     "setze" -> stand.setzeVerbindung(server, token)
                     "loesche" -> stand.setzeVerbindung(null, null)
                     "appSperre" -> stand.setzeAppSperre(sperre)
+                    // Die App sagt sie bei jedem Start; neu gezeichnet wird
+                    // nur, wenn sie sich geändert hat (#733).
+                    "sprache" -> if (!stand.setzeSprache(sprache)) return@execute
                 }
                 ids.forEach { zeichne(c, it) }
             }
@@ -168,29 +172,32 @@ class Fotowidget : AppWidgetProvider() {
         private fun zeichne(context: Context, id: Int) {
             val manager = AppWidgetManager.getInstance(context)
             val stand = Fotowidgetstand(context)
+            // Die Texte in der Sprache der App (#733), nicht in der ersten
+            // des Telefons.
+            val t = Sprachwahl.kontext(context)
             val v = stand.verbindung()
             val eintrag = when {
                 v == null -> {
                     stand.leereBilder()
-                    Eintrag("Photo Vault", context.getString(R.string.fotowidget_anmelden))
+                    Eintrag("Photo Vault", t.getString(R.string.fotowidget_anmelden))
                 }
                 stand.appSperre -> {
                     stand.leereBilder()
-                    gesperrt(context)
+                    gesperrt(t)
                 }
-                else -> lade(context, v, stand.quelle(id), kante(context, manager, id))
+                else -> lade(t, v, stand.quelle(id), kante(context, manager, id))
                     ?.let { e ->
                         // Während des Ladens eingeschaltet.
                         if (stand.appSperre) {
                             stand.leereBilder()
-                            gesperrt(context)
+                            gesperrt(t)
                         } else {
                             if (e.bild != null) stand.merke(id, e)
                             e
                         }
                     }
                     ?: stand.letztes(id)
-                    ?: Eintrag("Photo Vault", context.getString(R.string.fotowidget_kein_server))
+                    ?: Eintrag("Photo Vault", t.getString(R.string.fotowidget_kein_server))
             }
             manager.updateAppWidget(id, ansicht(context, id, eintrag))
         }
@@ -242,7 +249,10 @@ class Fotowidget : AppWidgetProvider() {
             return r
         }
 
-        /** Das Foto der Quelle; `null` ohne Netz oder Server. */
+        /**
+         * Das Foto der Quelle; `null` ohne Netz oder Server. [context] trägt
+         * die Sprache der Texte ([Sprachwahl.kontext]).
+         */
         private fun lade(context: Context, v: Verbindung, quelle: String, kante: Int): Eintrag? {
             val wahl = try {
                 waehle(context, v, quelle)
@@ -262,7 +272,7 @@ class Fotowidget : AppWidgetProvider() {
             } ?: return null
             return Eintrag(
                 titel = wahl.titel,
-                unterzeile = datum(wahl.foto.optString("aufgenommen")),
+                unterzeile = datum(wahl.foto.optString("aufgenommen"), context.resources.configuration.locales[0]),
                 bild = bild,
                 aufnahme = id,
                 geteilt = wahl.geteilt,
@@ -346,9 +356,9 @@ class Fotowidget : AppWidgetProvider() {
          * Der Server schreibt die Ortszeit der Aufnahme ohne Zone
          * („2023-10-19T14:30:00.000“) – die ersten 19 Zeichen genügen.
          */
-        private fun datum(iso: String): String? = try {
+        private fun datum(iso: String, sprache: Locale): String? = try {
             SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).parse(iso.take(19))
-                ?.let { DateFormat.getDateInstance(DateFormat.LONG).format(it) }
+                ?.let { DateFormat.getDateInstance(DateFormat.LONG, sprache).format(it) }
         } catch (_: Exception) {
             null
         }
@@ -431,6 +441,22 @@ class Fotowidgetstand(context: Context) {
         } catch (_: Exception) {
             true
         }
+
+    /** Die Sprache aus den Einstellungen der App (#733); `null`: automatisch. */
+    val sprache: String?
+        get() = try {
+            File(ordner, "sprache").readText().trim().takeIf { it.isNotEmpty() }
+        } catch (_: Exception) {
+            null
+        }
+
+    /** Ob sie sich damit geändert hat. */
+    fun setzeSprache(s: String?): Boolean {
+        if (s == sprache) return false
+        val f = File(ordner, "sprache")
+        if (s.isNullOrEmpty()) f.delete() else f.writeText(s)
+        return true
+    }
 
     fun setzeAppSperre(an: Boolean) {
         File(ordner, "sperre").writeText(if (an) "an" else "aus")

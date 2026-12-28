@@ -473,7 +473,9 @@ enum Texte {
     f.locale = Locale(identifier: "en_US_POSIX")
     f.dateFormat = "yyyy-MM-dd'T'HH:mm:ss"
     guard let d = f.date(from: String(iso.prefix(19))) else { return nil }
-    return d.formatted(date: .long, time: .omitted)
+    // In der Sprache der Texte (#733), nicht in der des iPhones.
+    return d.formatted(
+      Date.FormatStyle(date: .long, time: .omitted, locale: Locale(identifier: Sprache.code)))
   }
 }
 

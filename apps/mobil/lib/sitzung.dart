@@ -43,6 +43,7 @@ import 'sicherung/hintergrund.dart'
     show beobachteNetz, kuendigeNetz, netzwechselVomTelefon;
 import 'sicherung/netz.dart';
 import 'sicherung/photo_manager_rolle.dart';
+import 'sprache.dart';
 
 enum Sitzungszustand { laedt, abgemeldet, bereit, fehler }
 
@@ -402,6 +403,8 @@ class Sitzung extends ChangeNotifier {
     a.starte();
     verbindung = v;
     abgleich = a;
+    // Vor der Verbindung: Das Widget zeichnet danach gleich in ihr.
+    _teileSprache(v.sprache);
     // Widget und Teilen-Erweiterung sprechen selbst mit dem Server.
     unawaited(Gemeinsam.setze(v.server, v.token, heim: v.heimadresse));
     final d = sicherung = Sicherungsdienst(
@@ -889,7 +892,15 @@ class Sitzung extends ChangeNotifier {
     if (v == null || s == sprache) return;
     verbindung = v.mitSprache(s);
     await verbindung!.schreibe(await _ordner());
+    _teileSprache(s);
     notifyListeners();
+  }
+
+  /// Die Wahl gilt auch ausserhalb der App (#733): für Benachrichtigungen
+  /// aus diesem Prozess, Widget und Teilen (lib/sprache.dart).
+  void _teileSprache(String? s) {
+    Sprachregel.gewaehlt = s;
+    unawaited(Gemeinsam.setzeSprache(s));
   }
 
   /// Die App-Sperre dieses Geräts (#376); `null` in Tests ohne sie.
@@ -1121,6 +1132,7 @@ class Sitzung extends ChangeNotifier {
     verbindung = null;
     abgleichszustand = null;
     await Gemeinsam.loesche();
+    _teileSprache(null);
     // Kopien zum Teilen und aus der Fotomediathek gehören zum alten Konto
     // (#437), die erstellten Videos mit seinen Fotos und Routen auch
     // (#640).

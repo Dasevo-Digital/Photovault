@@ -228,8 +228,56 @@ enum GemeinsamerSpeicher {
 }
 
 /// Deutsch oder Englisch, wie das Telefon – wie die App.
+/// Die Sprache der Erweiterungen (#733) – dieselbe Regel wie in der App
+/// (lib/sprache.dart): die Wahl aus den Einstellungen der App, sonst die
+/// erste Sprache des iPhones, die die App kann, sonst Englisch. Vorher galt
+/// Deutsch nur bei deutscher erster Sprache, und die Wahl der App galt hier
+/// nicht.
 enum Sprache {
-  static var deutsch: Bool {
-    (Locale.preferredLanguages.first ?? "de").hasPrefix("de")
+  static var deutsch: Bool { code == "de" }
+
+  static var code: String { regel(gewaehlt: gewaehlt, telefon: Locale.preferredLanguages) }
+
+  static let bekannt: Set<String> = ["de", "en"]
+
+  static func regel(gewaehlt: String?, telefon: [String]) -> String {
+    if let gewaehlt, bekannt.contains(gewaehlt) { return gewaehlt }
+    for s in telefon {
+      // „de-CH“, „en-GB“, „zh-Hans-CN“: nur die Sprache.
+      let c = String(s.prefix { $0 != "-" && $0 != "_" }).lowercased()
+      if bekannt.contains(c) { return c }
+    }
+    return "en"
+  }
+
+  private static let konto = "sprache"
+
+  /// Schreibt die App (AppDelegate, Kanal „gemeinsam“); `nil`: automatisch.
+  /// Sagt, ob sich etwas geändert hat.
+  static func schreibe(_ s: String?) -> Bool {
+    guard s != gelesen() else { return false }
+    _ = GemeinsamerSpeicher.schreibe(konto, s.map { Data($0.utf8) })
+    schloss.lock()
+    zuletzt = nil
+    schloss.unlock()
+    return true
+  }
+
+  private static let schloss = NSLock()
+  private static var zuletzt: (wann: Date, wert: String?)?
+
+  /// Die Texte fragen oft hintereinander; der Schlüsselbund wird darum
+  /// höchstens alle zwei Sekunden gelesen.
+  private static var gewaehlt: String? {
+    schloss.lock()
+    defer { schloss.unlock() }
+    if let z = zuletzt, Date().timeIntervalSince(z.wann) < 2 { return z.wert }
+    let wert = gelesen()
+    zuletzt = (Date(), wert)
+    return wert
+  }
+
+  private static func gelesen() -> String? {
+    GemeinsamerSpeicher.lies(konto).flatMap { String(data: $0, encoding: .utf8) }
   }
 }
