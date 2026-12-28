@@ -6370,6 +6370,10 @@ class AppTexteDe extends AppTexte {
   String get zeitleisteMitEmpfangenen => 'Empfangenes wieder zeigen';
 
   @override
+  String get zeitleisteEmpfangeneFuerSprung =>
+      'Empfangenes wird wieder gezeigt, damit das Foto zu sehen ist.';
+
+  @override
   String get tagHeute => 'Heute';
 
   @override

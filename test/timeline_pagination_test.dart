@@ -159,6 +159,21 @@ void main() {
   );
 
   test(
+    'timelineRankOfAsset zählt ohne Empfangenes wie die Zeitleiste (#722)',
+    () async {
+      await insertSyntheticAssets(db, 20, baseDate: DateTime(2024, 1, 1));
+      // Alles aus einer Kamera, nur die fünf neuesten sind Bildschirmfotos.
+      await db.customStatement("UPDATE assets SET camera_make = 'Testkamera'");
+      await db.customStatement(
+        "UPDATE assets SET original_file_name = 'Screenshot_' || id || '.png' "
+        "WHERE id IN ('asset_15','asset_16','asset_17','asset_18','asset_19')",
+      );
+      expect(await db.timelineRankOfAsset('asset_10'), 9);
+      expect(await db.timelineRankOfAsset('asset_10', ohneEmpfangene: true), 4);
+    },
+  );
+
+  test(
     'timelineRankOfAsset liefert null für ein nicht existierendes Asset',
     () async {
       expect(await db.timelineRankOfAsset('does-not-exist'), isNull);

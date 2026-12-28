@@ -592,7 +592,12 @@ extension AufnahmenAbfragen on AppDatabase {
   /// das Zielfoto enthalten ist – auch wenn es weit "unten" in einer sehr
   /// großen Bibliothek liegt. Gibt `null` zurück, wenn das Asset nicht
   /// existiert.
-  Future<int?> timelineRankOfAsset(String assetId) async {
+  ///
+  /// [ohneEmpfangene] zählt wie die Zeitleiste mit diesem Schalter (#722).
+  Future<int?> timelineRankOfAsset(
+    String assetId, {
+    bool ohneEmpfangene = false,
+  }) async {
     final asset = await assetById(assetId);
     if (asset == null) return null;
     final Expression<int> countExpr = assets.id.count();
@@ -607,6 +612,9 @@ extension AufnahmenAbfragen on AppDatabase {
               assets.fileCreatedAt,
             ]).isBiggerThanValue(asset.datumVon ?? asset.fileCreatedAt),
       );
+    if (ohneEmpfangene) {
+      query.where(CustomExpression<bool>('NOT ${empfangenSql()}'));
+    }
     final row = await query.getSingle();
     return row.read<int>(countExpr) ?? 0;
   }

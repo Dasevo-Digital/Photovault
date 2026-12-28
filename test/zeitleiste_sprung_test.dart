@@ -7,6 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:kern/db/database.dart';
 import 'package:photo_vault/l10n/app_localizations.dart';
+import 'package:photo_vault/l10n/app_localizations_de.dart';
+import 'package:photo_vault/services/meldungsdienst.dart';
 import 'package:photo_vault/screens/timeline_screen.dart';
 import 'package:kern/services/storage_paths.dart';
 import 'package:photo_vault/state/library_state.dart';
@@ -55,6 +57,7 @@ void main() {
   });
 
   tearDown(() async {
+    Meldungsdienst.zentral.verlaufLeeren();
     await db.close();
     wurzel.deleteSync(recursive: true);
   });
@@ -99,5 +102,71 @@ void main() {
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(seconds: 2));
+  });
+
+  group('mit ausgeblendetem Empfangenen (#722)', () {
+    final de = AppTexteDe();
+
+    /// Alles aus einer Kamera, nur m2_1 ist ein Bildschirmfoto.
+    setUp(() async {
+      await db.customStatement("UPDATE assets SET camera_make = 'Testkamera'");
+      await db.customStatement(
+        "UPDATE assets SET original_file_name = 'Screenshot_20260206.png' "
+        "WHERE id = 'm2_1'",
+      );
+      await db.setzeZeitleisteOhneEmpfangene(true);
+    });
+
+    Future<void> springe(WidgetTester tester, String ziel) async {
+      tester.view.physicalSize = const Size(1200, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      await zeige(tester, ziel: ziel);
+      await zeige(tester);
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    List<String> imRaster(WidgetTester tester) => [
+      for (final a
+          in tester
+              .widget<MonthGroupedAssetGrid>(find.byType(MonthGroupedAssetGrid))
+              .assets)
+        a.id,
+    ];
+
+    bool gemeldet(String text) =>
+        Meldungsdienst.zentral.verlauf.any((m) => m.text == text);
+
+    testWidgets('ein Bildschirmfoto als Ziel zeigt Empfangenes wieder', (
+      tester,
+    ) async {
+      await springe(tester, 'm2_1');
+      expect(rasterZiel(tester), 'm2_1');
+      expect(imRaster(tester), contains('m2_1'));
+      expect(gemeldet(de.zeitleisteEmpfangeneFuerSprung), isTrue);
+      expect(gemeldet(de.rasterFotoNichtGefunden), isFalse);
+      // Nur für diesen Besuch: Gemerkt bleibt der Schalter.
+      expect(await tester.runAsync(db.zeitleisteOhneEmpfangeneWert), isTrue);
+
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 2));
+    });
+
+    testWidgets('ein Kamerafoto als Ziel lässt den Filter stehen', (
+      tester,
+    ) async {
+      await springe(tester, 'm3_2');
+      expect(rasterZiel(tester), 'm3_2');
+      expect(imRaster(tester), isNot(contains('m2_1')));
+      expect(imRaster(tester), hasLength(23));
+      expect(gemeldet(de.zeitleisteEmpfangeneFuerSprung), isFalse);
+
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 2));
+    });
   });
 }

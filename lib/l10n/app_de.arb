@@ -4003,6 +4003,7 @@
   "zeitleisteNachMonaten": "Nur nach Monaten gliedern",
   "zeitleisteOhneEmpfangene": "Empfangenes ausblenden – Bildschirmfotos, Bilder aus Messengern und Fotos ohne Kameradaten",
   "zeitleisteMitEmpfangenen": "Empfangenes wieder zeigen",
+  "zeitleisteEmpfangeneFuerSprung": "Empfangenes wird wieder gezeigt, damit das Foto zu sehen ist.",
   "tagHeute": "Heute",
   "tagGestern": "Gestern",
   "gruppeKamera": "Nach Kamera",

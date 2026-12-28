@@ -10117,6 +10117,12 @@ abstract class AppTexte {
   /// **'Empfangenes wieder zeigen'**
   String get zeitleisteMitEmpfangenen;
 
+  /// No description provided for @zeitleisteEmpfangeneFuerSprung.
+  ///
+  /// In de, this message translates to:
+  /// **'Empfangenes wird wieder gezeigt, damit das Foto zu sehen ist.'**
+  String get zeitleisteEmpfangeneFuerSprung;
+
   /// No description provided for @tagHeute.
   ///
   /// In de, this message translates to:

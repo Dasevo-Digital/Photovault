@@ -2534,6 +2534,7 @@
   "zeitleisteNachMonaten": "Group by month only",
   "zeitleisteOhneEmpfangene": "Hide received – screenshots, messenger images and photos without camera data",
   "zeitleisteMitEmpfangenen": "Show received again",
+  "zeitleisteEmpfangeneFuerSprung": "Showing received items again so the photo can be seen.",
   "tagHeute": "Today",
   "tagGestern": "Yesterday",
   "gruppeKamera": "By camera",

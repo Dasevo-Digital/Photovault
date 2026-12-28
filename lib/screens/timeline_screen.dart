@@ -9,6 +9,7 @@ import 'package:kern/services/storage_paths.dart';
 import 'package:kern/db/rasterzeile.dart';
 import '../l10n/app_localizations.dart';
 import '../services/asset_grouping.dart';
+import '../services/meldungsdienst.dart';
 import '../theme/app_spacing.dart';
 import '../state/library_state.dart';
 import '../widgets/empty_state.dart';
@@ -258,10 +259,14 @@ class _TimelineScreenState extends State<TimelineScreen>
   ListenGruppierung get _wirksameGruppierung =>
       _gliedert ? _gruppierung : ListenGruppierung.keine;
 
+  /// Bis die gemerkten Einstellungen geladen sind – [_resolveHighlight]
+  /// muss wissen, ob Empfangenes ausgeblendet ist.
+  late final Future<void> _einstellungen;
+
   @override
   void initState() {
     super.initState();
-    _ladeKachelstufe();
+    _einstellungen = _ladeKachelstufe();
     final id = widget.highlightAssetId;
     if (id != null) {
       _jahresuebersicht = false;
@@ -371,16 +376,37 @@ class _TimelineScreenState extends State<TimelineScreen>
   /// `highlightAssetId` baut, sonst würde dessen eigene (nur einmal pro ID
   /// ausgeführte) Scroll-Logik das Foto in einem noch zu schmalen Ausschnitt
   /// nicht finden und fälschlich "nicht gefunden" melden.
+  ///
+  /// **Ein ausgeblendetes Ziel** (Empfangenes, #722) fände das Raster nie
+  /// und meldete „nicht gefunden“. Dann zeigt die Zeitleiste Empfangenes
+  /// wieder, mit einem Hinweis – nur für diesen Besuch; gemerkt bleibt der
+  /// Schalter, wie er war.
   Future<void> _resolveHighlight(String assetId) async {
     setState(() => _resolvingHighlight = true);
-    final rank = await widget.library.db.timelineRankOfAsset(assetId);
+    // Beim ersten Aufbau kommt der Wunsch zugleich mit dem Laden.
+    await _einstellungen;
+    final db = widget.library.db;
+    final freigeben =
+        _ohneEmpfangene && (await db.empfangeneUnter([assetId])).isNotEmpty;
+    final rank = await db.timelineRankOfAsset(
+      assetId,
+      ohneEmpfangene: _ohneEmpfangene && !freigeben,
+    );
     if (!mounted) return;
     setState(() {
+      if (freigeben) {
+        _ohneEmpfangene = false;
+        aktiveKachel = null;
+        anker = null;
+      }
       if (rank != null) {
         _windowSize = math.max(_windowSize, rank + 1 + _windowGrowth);
       }
       _resolvingHighlight = false;
     });
+    if (freigeben) {
+      melde.hinweis(AppTexte.of(context).zeitleisteEmpfangeneFuerSprung);
+    }
   }
 
   /// Ob für [_hervorheben] das Abklingen schon geplant ist.
