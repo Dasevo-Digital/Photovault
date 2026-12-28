@@ -41,6 +41,7 @@ import 'package:kern/services/translation_service.dart';
 import 'package:kern/services/embedding_codec.dart';
 import 'package:kern/services/eye_state_service.dart';
 import 'package:kern/services/face_engine_service.dart';
+import 'package:kern/services/farbtabellen.dart';
 import '../services/geo_data_download_service.dart';
 import 'package:kern/services/import_service.dart';
 import 'package:kern/services/import_koordinator.dart';
@@ -3876,7 +3877,7 @@ class LibraryState extends ChangeNotifier {
       d,
       lut: await ladeFarbtabelle(paths, d.lutPath),
     ),
-    lutPath: d.lutPath,
+    lutPath: farbtabellenpfad(d.lutPath),
     toneCurveJson: d.toneCurveJson,
     colorMixerJson: d.colorMixerJson,
     quellAssetId: quellAssetId,

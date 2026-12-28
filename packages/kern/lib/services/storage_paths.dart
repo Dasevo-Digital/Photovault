@@ -21,7 +21,7 @@ import 'original_referenzen.dart';
 ///                                       bis 3.52 restored/{assetId}.jpg)
 ///     trimmed/{assetId}.mp4          (nur mit Video-Zuschnitt, siehe VideoTrimScreen)
 ///     masks/{maskId}.png             (KI-Objektmasken, siehe MaskEditor)
-///     luts/{name}.cube               (importierte Farbtabellen)
+///     luts/{name}-{summe}.cube       (importierte Farbtabellen, #739)
 ///     faces/{faceId}.jpg            (neu gezeichnet faces/{faceId}-2.jpg, #459)
 ///     trash/{assetId}.{ext}          (physisch verschoben bis "Papierkorb leeren")
 ///   library.sqlite
@@ -88,7 +88,10 @@ class StoragePaths {
   /// nicht.
   Directory get lutsDir => Directory(p.join(root.path, 'luts'));
 
-  String lutRelativePath(String dateiname) => p.join('luts', dateiname);
+  /// Mit `/` auf jedem System, wie alle Pfade der Datenbank (#739). Bis
+  /// 3.89 stand unter Windows `luts\Film.cube` darin, und kein anderes
+  /// Gerät fand die Datei (siehe `farbtabellenpfad`).
+  String lutRelativePath(String dateiname) => p.posix.join('luts', dateiname);
 
   Directory get masksDir => Directory(p.join(root.path, 'masks'));
   Directory get facesDir => Directory(p.join(root.path, 'faces'));

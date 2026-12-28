@@ -6020,8 +6020,17 @@ class AppTexteDe extends AppTexte {
 
   @override
   String entwLutFehlt(String name) {
-    return 'Die Farbtabelle „$name“ lässt sich nicht mehr lesen und wurde entfernt.';
+    return 'Die Farbtabelle „$name“ fehlt auf diesem Rechner oder lässt sich nicht lesen. Das Bild erscheint ohne sie, sie bleibt aber eingetragen.';
   }
+
+  @override
+  String entwLutFehltSpeichern(String name) {
+    return 'Die Farbtabelle „$name“ fehlt auf diesem Rechner. Ohne sie verlöre das Bild seinen Look – entferne sie, wenn du ohne sie speichern willst.';
+  }
+
+  @override
+  String get entwLutNichtAbgelegt =>
+      'Der Server hat die Farbtabelle nicht angenommen – sie ist nicht gespeichert.';
 
   @override
   String entwLutNichtLesbar(String fehler) {

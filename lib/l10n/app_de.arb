@@ -3775,7 +3775,7 @@
   "entwLutWaehlen": "Farbtabelle wählen (.cube)",
   "entwLutEntfernen": "Farbtabelle entfernen",
   "entwLutStaerke": "Stärke",
-  "entwLutFehlt": "Die Farbtabelle „{name}“ lässt sich nicht mehr lesen und wurde entfernt.",
+  "entwLutFehlt": "Die Farbtabelle „{name}“ fehlt auf diesem Rechner oder lässt sich nicht lesen. Das Bild erscheint ohne sie, sie bleibt aber eingetragen.",
   "@entwLutFehlt": {
     "placeholders": {
       "name": {
@@ -3783,6 +3783,15 @@
       }
     }
   },
+  "entwLutFehltSpeichern": "Die Farbtabelle „{name}“ fehlt auf diesem Rechner. Ohne sie verlöre das Bild seinen Look – entferne sie, wenn du ohne sie speichern willst.",
+  "@entwLutFehltSpeichern": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "entwLutNichtAbgelegt": "Der Server hat die Farbtabelle nicht angenommen – sie ist nicht gespeichert.",
   "entwLutNichtLesbar": "Die Datei lässt sich nicht lesen: {fehler}",
   "@entwLutNichtLesbar": {
     "placeholders": {

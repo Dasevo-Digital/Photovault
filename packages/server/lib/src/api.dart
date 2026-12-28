@@ -18,7 +18,8 @@ import 'package:kern/services/asset_display_path.dart';
 import 'package:kern/services/aufnahmeangaben.dart';
 import 'package:kern/services/herkunft.dart';
 import 'package:kern/services/bibliothekseinstellungen.dart';
-import 'package:kern/services/cube_lut.dart';
+import 'package:kern/services/entwicklungswerte.dart' show ladeFarbtabelle;
+import 'package:kern/services/farbtabellen.dart';
 import 'package:kern/services/datumsvorschlag.dart';
 import 'package:kern/services/develop_color.dart';
 import 'package:kern/services/duplikatsuche.dart';
@@ -2158,15 +2159,12 @@ class _Api {
 
     final kurve = toneCurveAus(e?.toneCurveJson);
     final mischer = colorMixerAus(e?.colorMixerJson);
-    CubeLut? lut;
-    final lutPfad = e?.lutPath;
-    if (lutPfad != null && (e?.lutStrength ?? 0) > 0) {
-      try {
-        lut = parseCubeLut(await b.pfade.absolute(lutPfad).readAsString());
-      } catch (_) {
-        // Eine fehlende oder kaputte Tabelle wirkt eben nicht.
-      }
-    }
+    // Mit `/`, auch wenn ein Windows-Rechner vor 3.90 `luts\…` schrieb
+    // (#739). Eine fehlende oder kaputte Tabelle wirkt eben nicht.
+    final lutPfad = farbtabellenpfad(e?.lutPath);
+    final lut = (e?.lutStrength ?? 0) > 0
+        ? await ladeFarbtabelle(b.pfade, lutPfad)
+        : null;
     return _json({
       'aufnahme': zeileAlsJson(Rasterzeile.aus(a)),
       'quelle': browserTauglich ? 'original' : 'vorschau',
@@ -2185,7 +2183,7 @@ class _Api {
               'noise_reduction': e.noiseReduction,
               'clarity': e.clarity,
               'vignette': e.vignette,
-              'lut_path': e.lutPath,
+              'lut_path': lutPfad,
               'lut_strength': e.lutStrength,
               'lens_correction_enabled': e.lensCorrectionEnabled,
               'tone_curve_json': e.toneCurveJson,

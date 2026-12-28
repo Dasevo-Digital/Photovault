@@ -383,6 +383,9 @@ mixin _Verlauf on _EntwickelnBasis {
   Future<void> _setzeKopierteEinstellungen() async {
     final w = widget.kopierteEinstellungen?.call();
     if (w == null) return;
+    // Die Farbtabelle gehört zum Look; bis 3.89 kam nur ihre Stärke mit.
+    await _ladeLut(w.lutPath);
+    if (!mounted) return;
     setState(() {
       _exposure = w.exposure;
       _autoWhiteBalance = w.temperature == null;
@@ -437,6 +440,12 @@ mixin _Verlauf on _EntwickelnBasis {
 
   Future<void> _save() async {
     setState(() => _saving = true);
+    // Vor dem Rendern: Ohne ihre Farbtabelle gespeichert, verlöre das Bild
+    // seinen Look, und andere Geräte sähen ihn nie (#739).
+    if (!await _farbtabelleAblegen()) {
+      if (mounted) setState(() => _saving = false);
+      return;
+    }
     final adjustments = _currentAdjustments();
     final maskLayers = _currentMaskLayers();
     // In einer verbundenen Kopie liegt das Original erst hier, wenn es

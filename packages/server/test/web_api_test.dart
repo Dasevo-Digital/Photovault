@@ -1866,6 +1866,46 @@ void main() {
     expect((d['einstellungen']! as Map)['crop_json'], zuschnitt);
   });
 
+  // #739: Die Farbtabelle vom Rechner ging nie mit zum Server, und unter
+  // Windows stand ihr Pfad mit `\` in der Datenbank.
+  test('Entwickeln: die abgelegte Farbtabelle wirkt, auch mit \\', () async {
+    final a = await ladeHoch(erikaToken, 'l1.jpg', 40);
+    const pfad = 'luts/Film-0123456789abcdef.cube';
+    final tabelle = Uint8List.fromList(
+      utf8.encode(
+        'LUT_3D_SIZE 2\n'
+        '1 1 1\n0 1 1\n1 0 1\n0 0 1\n1 1 0\n0 1 0\n1 0 0\n0 0 0\n',
+      ),
+    );
+    // So legt sie der Rechner ab, bevor ein Befehl auf sie zeigt.
+    expect(
+      (await frag(
+        'PUT',
+        '/api/v1/dateien/$pfad',
+        token: erikaToken,
+        kopf: {'content-length': '${tabelle.length}'},
+        inhalt: Stream.value(tabelle),
+      )).statusCode,
+      204,
+    );
+    final db = (await bibliotheken.fuer(erika.id)).bibliothek.db;
+    await db
+        .into(db.developSettings)
+        .insert(
+          DevelopSettingsCompanion.insert(
+            assetId: a,
+            lutPath: Value(pfad.replaceAll('/', r'\')),
+            updatedAt: DateTime(2026, 12, 28),
+          ),
+        );
+    final d = await jsonAus(
+      await frag('GET', '/api/v1/entwickeln/$a', token: erikaToken),
+    );
+    expect(d['wuerfel'], isNotNull);
+    // Der Browser schickt ihn beim Speichern so zurück.
+    expect((d['einstellungen']! as Map)['lut_path'], pfad);
+  });
+
   test(
     'Lebensbaum: Anordnung aus dem Kern, Grad je Person, Optionen',
     () async {

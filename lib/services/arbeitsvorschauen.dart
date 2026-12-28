@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:kern/db/database.dart';
+import 'package:kern/services/farbtabellen.dart';
 import 'package:kern/services/storage_paths.dart';
 import 'package:path/path.dart' as p;
 
@@ -169,7 +170,7 @@ class Arbeitsvorschauen {
       final dateien = <String, String>{};
       var neuBytes = jpeg.length;
       for (final pfad in {
-        if (einstellungen?.lutPath != null) einstellungen!.lutPath!,
+        ?farbtabellenpfad(einstellungen?.lutPath),
         for (final m in masken) m.maskRelativePath,
       }) {
         final f = await paths.bereit(pfad);

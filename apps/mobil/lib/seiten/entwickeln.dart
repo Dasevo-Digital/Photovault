@@ -9,6 +9,7 @@ import 'package:kern/services/bildzuschnitt.dart';
 import 'package:kern/services/cube_lut.dart';
 import 'package:kern/services/develop_color.dart';
 import 'package:kern/services/entwicklungswerte.dart';
+import 'package:kern/services/farbtabellen.dart';
 import 'package:kern/services/weissabgleich.dart';
 import 'package:path/path.dart' as p;
 import 'package:zierbild/entwickeln_rechnung.dart';
@@ -233,18 +234,12 @@ class _EntwickelnState extends State<Entwickeln> {
       } finally {
         codec.dispose();
       }
-      CubeLut? lut;
-      final lutPfad = e?.lutPath;
-      if (lutPfad != null && (e?.lutStrength ?? 0) > 0) {
-        try {
-          lut = parseCubeLut(
-            await (await widget.sitzung.paths.bereit(lutPfad)).readAsString(),
-          );
-        } catch (_) {
-          // Eine fehlende oder kaputte Tabelle wirkt eben nicht – wie im
-          // Browser.
-        }
-      }
+      // Eine fehlende oder kaputte Tabelle wirkt eben nicht – wie im
+      // Browser. Ein Pfad mit `\` von einem Windows-Rechner wird dabei
+      // umgestellt (#739).
+      final lut = (e?.lutStrength ?? 0) > 0
+          ? await ladeFarbtabelle(widget.sitzung.paths, e?.lutPath)
+          : null;
       var zuschnitt = Bildzuschnitt.ganz;
       try {
         zuschnitt = Bildzuschnitt.aus(e?.cropJson);
@@ -436,7 +431,7 @@ class _EntwickelnState extends State<Entwickeln> {
             clarity: Value(w('clarity')),
             vignette: Value(w('vignette')),
             lensCorrectionEnabled: Value(e?.lensCorrectionEnabled ?? true),
-            lutPath: Value(e?.lutPath),
+            lutPath: Value(farbtabellenpfad(e?.lutPath)),
             lutStrength: Value(e?.lutStrength ?? 1),
             toneCurveJson: Value(e?.toneCurveJson),
             colorMixerJson: Value(e?.colorMixerJson),

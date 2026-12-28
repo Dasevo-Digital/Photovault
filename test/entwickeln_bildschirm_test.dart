@@ -14,6 +14,7 @@ import 'package:kern/services/bildzuschnitt.dart';
 import 'package:photo_vault/l10n/app_localizations.dart';
 import 'package:photo_vault/screens/develop_screen.dart';
 import 'package:photo_vault/services/develop_render.dart';
+import 'package:photo_vault/services/meldungsdienst.dart';
 import 'package:kern/services/storage_paths.dart';
 import 'package:photo_vault/theme/app_theme.dart';
 import 'package:photo_vault/widgets/develop_preview.dart'
@@ -409,6 +410,93 @@ void main() {
       await tester.tap(ansicht);
       await takte(tester, 20);
       expect(ansicht, findsNothing);
+      await abbauen(tester);
+    });
+  });
+
+  group('Eine Farbtabelle von einem anderen Gerät (#739)', () {
+    /// **Wer ohne die Datei speicherte, entfernte den Look für alle.** Bis
+    /// 3.89 fiel der Pfad beim Öffnen weg, wenn die Tabelle hier fehlte;
+    /// unter Windows stand er mit `\` in der Datenbank, und kein anderes
+    /// Gerät fand sie.
+    const pfad = 'luts/Film-0123456789abcdef.cube';
+    late List<String> abgelegt;
+
+    setUp(() async {
+      DevelopRender.istMassgeblichFuerTests = false;
+      melde.verlaufLeeren();
+      abgelegt = [];
+      paths.ablege = (relativ) async => abgelegt.add(relativ);
+      await db.saveDevelopResult(
+        'a1',
+        settings: DevelopSettingsCompanion.insert(
+          assetId: 'a1',
+          exposure: const Value(0.5),
+          // So schrieb ihn ein Windows-Rechner.
+          lutPath: Value(pfad.replaceAll('/', r'\')),
+          updatedAt: DateTime(2026, 3, 7),
+        ),
+        developedRelativePath: 'developed/a1.jpg',
+      );
+      foto = (await db.assetById('a1'))!;
+    });
+    tearDown(() {
+      DevelopRender.istMassgeblichFuerTests = null;
+      melde.verlaufLeeren();
+    });
+
+    Iterable<String> meldungen() => melde.verlauf.map((m) => m.text);
+
+    Future<void> speichere(WidgetTester tester) async {
+      await tester.tap(find.byTooltip('Speichern'));
+      for (var i = 0; i < 20; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump(const Duration(milliseconds: 25));
+      }
+    }
+
+    testWidgets('fehlt sie hier, bleibt sie eingetragen', (tester) async {
+      await zeige(tester);
+      expect(
+        meldungen(),
+        contains(contains('„Film“ fehlt auf diesem Rechner')),
+      );
+
+      await speichere(tester);
+      expect(
+        meldungen(),
+        contains(contains('Ohne sie verlöre das Bild seinen Look')),
+      );
+      expect(abgelegt, isEmpty);
+      final gespeichert = await tester.runAsync(
+        () => db.developSettingsForAsset('a1'),
+      );
+      expect(gespeichert!.lutPath, pfad.replaceAll('/', r'\'));
+      expect(find.byType(DevelopScreen), findsOneWidget);
+      await abbauen(tester);
+    });
+
+    testWidgets('liegt sie hier, geht sie vor dem Speichern zum Server', (
+      tester,
+    ) async {
+      await tester.runAsync(() async {
+        final datei = paths.absolute(pfad);
+        await datei.parent.create(recursive: true);
+        await datei.writeAsString(
+          'LUT_3D_SIZE 2\n'
+          '0 0 0\n1 0 0\n0 1 0\n1 1 0\n0 0 1\n1 0 1\n0 1 1\n1 1 1\n',
+        );
+      });
+      await zeige(tester);
+      expect(meldungen(), isNot(contains(contains('fehlt auf diesem'))));
+
+      await speichere(tester);
+      // Mit `/`: So findet der Server sie, und so steht sie nach dem
+      // Speichern in der Datenbank.
+      expect(abgelegt, isNotEmpty);
+      expect(abgelegt.first, pfad);
       await abbauen(tester);
     });
   });

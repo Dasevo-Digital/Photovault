@@ -22,6 +22,7 @@ import '../widgets/selection_action_bar.dart' show confirmDialog;
 import 'package:kern/services/asset_display_path.dart';
 import 'package:kern/services/cube_lut.dart';
 import 'package:kern/services/develop_color.dart';
+import 'package:kern/services/farbtabellen.dart';
 import 'package:kern/services/bildzuschnitt.dart';
 import '../services/entwicklungsvarianten_dienst.dart';
 import '../services/arbeitsvorschauen.dart';
@@ -340,9 +341,15 @@ abstract class _EntwickelnBasis extends State<DevelopScreen> {
   /// Die eingelesene Fassung wird mitgeführt, damit nicht bei jedem
   /// Reglerzug erneut eine Datei gelesen und geparst wird – bei einer
   /// 64er-Tabelle sind das eine Viertelmillion Zahlen.
+  ///
+  /// Fehlt die Datei hier, bleibt der Pfad stehen und [_lut] ist `null`
+  /// (#739).
   String? _lutPfad;
   CubeLut? _lut;
   double _lutStaerke = 1;
+
+  /// Die Tabelle, die in dieser Sitzung schon zum Server ging (#739).
+  String? _lutAbgelegt;
   bool _lensCorrectionEnabled = true;
 
   /// Was die Objektivkorrektur für DIESE Datei überhaupt leisten kann –
@@ -483,6 +490,7 @@ abstract class _EntwickelnBasis extends State<DevelopScreen> {
   Future<void> _deleteMask(DevelopMaskData mask);
   void _merkeMaskenentwurf();
   Future<bool> _maskendateienAblegen();
+  Future<bool> _farbtabelleAblegen();
   Future<void> _maskenUebernehmen();
   Future<void> _alleMaskenLoeschen();
   Future<void> _startMaskCreation({DevelopMaskData? editingMask});

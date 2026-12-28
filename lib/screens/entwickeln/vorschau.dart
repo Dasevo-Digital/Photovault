@@ -208,23 +208,26 @@ mixin _Vorschau on _EntwickelnBasis {
   /// der Nutzer bekommt einen Hinweis. Ohne diesen Zweig bliebe das
   /// Entwickeln für ein Foto dauerhaft unerreichbar, nur weil eine
   /// Zusatzdatei fehlt.
+  ///
+  /// Der Pfad bleibt dabei stehen (#739): Bis 3.89 fiel er weg, und wer
+  /// danach speicherte, entfernte den Look für alle Geräte – auch für den
+  /// Rechner, der die Datei hat. Gespeichert wird jetzt erst, wenn die
+  /// Tabelle da ist oder der Nutzer sie entfernt hat (siehe
+  /// [_farbtabelleAblegen]). Verbunden holt [StoragePaths.bereit] die
+  /// Datei vom Server.
   @override
   Future<void> _ladeLut(String? relativerPfad) async {
-    if (relativerPfad == null) {
-      _lutPfad = null;
-      _lut = null;
-      return;
-    }
+    final pfad = farbtabellenpfad(relativerPfad);
+    _lutPfad = pfad;
+    _lut = null;
+    if (pfad == null) return;
     try {
-      final datei = widget.paths.absolute(relativerPfad);
+      final datei = await widget.paths.bereit(pfad);
       _lut = parseCubeLut(await datei.readAsString());
-      _lutPfad = relativerPfad;
     } catch (_) {
-      _lut = null;
-      _lutPfad = null;
       if (mounted) {
         melde.warnung(
-          AppTexte.of(context).entwLutFehlt(p.basename(relativerPfad)),
+          AppTexte.of(context).entwLutFehlt(farbtabellenname(pfad)),
         );
       }
     }
@@ -235,7 +238,8 @@ mixin _Vorschau on _EntwickelnBasis {
   ///
   /// Kopiert statt verwiesen: Eine Entwicklung, die auf eine Datei im
   /// Download-Ordner zeigt, sähe nach dem nächsten Aufräumen anders aus,
-  /// und ein Backup enthielte den Look nicht.
+  /// und ein Backup enthielte den Look nicht. Verbunden geht sie gleich mit
+  /// zum Server (#739), siehe [farbtabelleUebernehmen].
   @override
   Future<void> _lutWaehlen() async {
     final auswahl = await FilePicker.pickFile(
@@ -247,18 +251,16 @@ mixin _Vorschau on _EntwickelnBasis {
     if (quelle == null) return;
 
     try {
-      final inhalt = await File(quelle).readAsString();
-      final tabelle = parseCubeLut(inhalt);
-
-      final name = p.basename(quelle);
-      final ziel = widget.paths.absolute(widget.paths.lutRelativePath(name));
-      await ziel.parent.create(recursive: true);
-      await ziel.writeAsString(inhalt);
+      final (:pfad, :tabelle) = await farbtabelleUebernehmen(
+        widget.paths,
+        File(quelle),
+      );
+      _lutAbgelegt = pfad;
 
       if (!mounted) return;
       setState(() {
         _lut = tabelle;
-        _lutPfad = widget.paths.lutRelativePath(name);
+        _lutPfad = pfad;
         _lutStaerke = 1;
         _dragging = false;
       });
@@ -266,9 +268,37 @@ mixin _Vorschau on _EntwickelnBasis {
     } on CubeAusnahme catch (e) {
       if (!mounted) return;
       melde.fehler(_lutFehlertext(AppTexte.of(context), e));
+    } on FarbtabelleNichtAbgelegt {
+      if (!mounted) return;
+      melde.fehler(AppTexte.of(context).entwLutNichtAbgelegt);
     } catch (e) {
       if (!mounted) return;
       melde.fehler(AppTexte.of(context).entwLutNichtLesbar('$e'));
+    }
+  }
+
+  /// Vor dem Speichern (#739): Fehlt die Tabelle hier, wird nicht
+  /// gespeichert – das Bild verlöre sonst seinen Look, auf allen Geräten.
+  /// Entfernt der Nutzer sie selbst, geht es ohne. Liegt sie hier, geht
+  /// sie einmal je Sitzung zum Server, bevor ein Befehl auf sie zeigt; so
+  /// kommt auch eine Tabelle von vor 3.90 dort an. `false` mit Meldung.
+  @override
+  Future<bool> _farbtabelleAblegen() async {
+    final pfad = _lutPfad;
+    if (pfad == null) return true;
+    final t = AppTexte.of(context);
+    if (_lut == null) {
+      melde.fehler(t.entwLutFehltSpeichern(farbtabellenname(pfad)));
+      return false;
+    }
+    if (_lutAbgelegt == pfad) return true;
+    try {
+      await widget.paths.abgelegt(pfad);
+      _lutAbgelegt = pfad;
+      return true;
+    } catch (_) {
+      if (mounted) melde.fehler(t.entwLutNichtAbgelegt);
+      return false;
     }
   }
 

@@ -4,6 +4,7 @@ import 'automasken.dart' show Automaskenvorgabe;
 import '../protokoll.dart';
 import 'cube_lut.dart';
 import 'develop_color.dart';
+import 'farbtabellen.dart';
 import 'storage_paths.dart';
 import 'bildzuschnitt.dart';
 import 'weissabgleich.dart';
@@ -231,6 +232,10 @@ DevelopAdjustments reglerAusEinstellungen(
 
 /// Lädt die Farbtabelle unter [relativerPfad], wenn eine hinterlegt ist.
 ///
+/// Über [StoragePaths.bereit]: In einer verbundenen Bibliothek kommt die
+/// Datei vom Server, wenn sie hier fehlt (#739). Ein Pfad mit `\` von
+/// einem Windows-Rechner wird vorher umgestellt ([farbtabellenpfad]).
+///
 /// Fehlt die `.cube`-Datei inzwischen, geht es ohne sie weiter statt
 /// abzubrechen: Der Rest der Werte ist deswegen nicht falsch, und ein
 /// Abbruch mitten in einer Auswahl wäre die schlechtere Antwort.
@@ -240,7 +245,8 @@ Future<CubeLut?> ladeFarbtabelle(
 ) async {
   if (relativerPfad == null) return null;
   try {
-    return parseCubeLut(await paths.absolute(relativerPfad).readAsString());
+    final datei = await paths.bereit(farbtabellenpfad(relativerPfad)!);
+    return parseCubeLut(await datei.readAsString());
   } catch (e) {
     protokoll('Farbtabelle $relativerPfad nicht lesbar: $e');
     return null;

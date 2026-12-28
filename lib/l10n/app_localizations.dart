@@ -9574,8 +9574,20 @@ abstract class AppTexte {
   /// No description provided for @entwLutFehlt.
   ///
   /// In de, this message translates to:
-  /// **'Die Farbtabelle „{name}“ lässt sich nicht mehr lesen und wurde entfernt.'**
+  /// **'Die Farbtabelle „{name}“ fehlt auf diesem Rechner oder lässt sich nicht lesen. Das Bild erscheint ohne sie, sie bleibt aber eingetragen.'**
   String entwLutFehlt(String name);
+
+  /// No description provided for @entwLutFehltSpeichern.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Farbtabelle „{name}“ fehlt auf diesem Rechner. Ohne sie verlöre das Bild seinen Look – entferne sie, wenn du ohne sie speichern willst.'**
+  String entwLutFehltSpeichern(String name);
+
+  /// No description provided for @entwLutNichtAbgelegt.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Server hat die Farbtabelle nicht angenommen – sie ist nicht gespeichert.'**
+  String get entwLutNichtAbgelegt;
 
   /// No description provided for @entwLutNichtLesbar.
   ///

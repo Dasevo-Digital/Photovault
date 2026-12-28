@@ -5977,8 +5977,17 @@ class AppTexteEn extends AppTexte {
 
   @override
   String entwLutFehlt(String name) {
-    return 'The colour table “$name” can no longer be read and was removed.';
+    return 'The colour table “$name” is missing on this computer or cannot be read. The photo is shown without it, but it stays assigned.';
   }
+
+  @override
+  String entwLutFehltSpeichern(String name) {
+    return 'The colour table “$name” is missing on this computer. Without it the photo would lose its look – remove it if you want to save without it.';
+  }
+
+  @override
+  String get entwLutNichtAbgelegt =>
+      'The server did not accept the colour table – it has not been saved.';
 
   @override
   String entwLutNichtLesbar(String fehler) {

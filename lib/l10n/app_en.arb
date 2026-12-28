@@ -2317,7 +2317,7 @@
   "entwLutWaehlen": "Choose colour table (.cube)",
   "entwLutEntfernen": "Remove colour table",
   "entwLutStaerke": "Strength",
-  "entwLutFehlt": "The colour table “{name}” can no longer be read and was removed.",
+  "entwLutFehlt": "The colour table “{name}” is missing on this computer or cannot be read. The photo is shown without it, but it stays assigned.",
   "@entwLutFehlt": {
     "placeholders": {
       "name": {
@@ -2325,6 +2325,15 @@
       }
     }
   },
+  "entwLutFehltSpeichern": "The colour table “{name}” is missing on this computer. Without it the photo would lose its look – remove it if you want to save without it.",
+  "@entwLutFehltSpeichern": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "entwLutNichtAbgelegt": "The server did not accept the colour table – it has not been saved.",
   "entwLutNichtLesbar": "The file cannot be read: {fehler}",
   "@entwLutNichtLesbar": {
     "placeholders": {

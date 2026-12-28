@@ -1079,9 +1079,7 @@ mixin _Bedienfelder on _EntwickelnBasis {
   /// Die Farbtabelle: auswählen, Stärke einstellen, entfernen.
   Widget _lutBedienfeld() {
     final t = AppTexte.of(context);
-    final name = _lutPfad == null
-        ? null
-        : p.basenameWithoutExtension(_lutPfad!);
+    final name = _lutPfad == null ? null : farbtabellenname(_lutPfad!);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

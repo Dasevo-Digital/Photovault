@@ -7,6 +7,7 @@ import 'package:crypto/crypto.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:kern/db/database.dart';
 import 'package:kern/services/entwicklungsvariante.dart';
+import 'package:kern/services/farbtabellen.dart';
 import 'package:kern/services/storage_paths.dart';
 import 'package:uuid/uuid.dart';
 import 'package:kern/services/pruefsumme.dart';
@@ -93,14 +94,10 @@ class EntwicklungsvariantenDienst {
             random.nextInt(1 << 26) * (1 << 26) + random.nextInt(1 << 26);
         eingefroren.add(m.copyWith(id: kennung, maskRelativePath: pfad));
       }
-      final lut = einstellungen.lutPath == null
+      final lutPfad = farbtabellenpfad(einstellungen.lutPath);
+      final lut = lutPfad == null
           ? null
-          : await einfrieren(
-              einstellungen.lutPath!,
-              'luts',
-              'cube',
-              4 * 1024 * 1024,
-            );
+          : await einfrieren(lutPfad, 'luts', 'cube', 4 * 1024 * 1024);
       final vorschau = 'developed/var-$id.jpg';
       final bild = paths.absolute(vorschau);
       await bild.parent.create(recursive: true);
