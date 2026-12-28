@@ -8,6 +8,7 @@ import 'package:crypto/crypto.dart';
 import '../albumregeln.dart';
 import '../albumteilungen.dart';
 import '../familiengruppen.dart';
+import '../neuigkeiten.dart';
 import '../nachlass.dart';
 import '../freigaben.dart';
 import '../gastbeitraege.dart';
@@ -265,6 +266,9 @@ class Kontodienst {
 
   /// Gruppen von Konten, mit denen ein Konto teilt (#724).
   late final familiengruppen = Familiengruppen(_sdb, uhr: _uhr);
+
+  /// Was jedes Konto schon gesehen hat (#721).
+  late final neuigkeiten = Neuigkeiten(_sdb, uhr: _uhr);
 
   /// Welche Alben sich selbst füllen (#298).
   late final albumregeln = Albumregeln(_sdb, uhr: _uhr);

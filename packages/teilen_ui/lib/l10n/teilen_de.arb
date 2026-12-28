@@ -208,6 +208,81 @@
   "neueBeitraegeTitel": "Neu in deinen geteilten Alben",
   "neueBeitraegeAlbum": "{n, plural, =1{„{name}“: 1 neue Aufnahme} other{„{name}“: {n} neue Aufnahmen}}",
   "neueBeitraegeVon": "von {namen}",
+  "neuesTitel": "Neues von der Familie",
+  "neuesAllesGesehen": "Alles gesehen",
+  "neuesNeuGeteilt": "Neu mit dir geteilt",
+  "neuesNeuFreigegeben": "Neu für dich freigegeben",
+  "neuesZeitkapsel": "Zeitkapsel geöffnet",
+  "neuesFotos": "{n, plural, =1{1 neues Foto} other{{n} neue Fotos}}",
+  "@neuesFotos": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "neuesKommentare": "{n, plural, =1{1 Kommentar} other{{n} Kommentare}}",
+  "@neuesKommentare": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "neuesGefaellt": "{n, plural, =1{1-mal „Gefällt mir“} other{{n}-mal „Gefällt mir“}}",
+  "@neuesGefaellt": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "neuesBeschriftungen": "{n, plural, =1{1 Beschriftungsvorschlag} other{{n} Beschriftungsvorschläge}}",
+  "@neuesBeschriftungen": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "neuesVon": "von {namen} · {tag}",
+  "@neuesVon": {
+    "placeholders": {
+      "namen": {
+        "type": "String"
+      },
+      "tag": {
+        "type": "String"
+      }
+    }
+  },
+  "neuesKommentar": "{name}: „{text}“",
+  "@neuesKommentar": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "neuesMarke": "{n} neu",
+  "@neuesMarke": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "neuesWeitere": "{n, plural, =1{1 weitere zeigen} other{{n} weitere zeigen}}",
+  "@neuesWeitere": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
   "@neueBeitraegeAlbum": {
     "placeholders": {
       "name": {

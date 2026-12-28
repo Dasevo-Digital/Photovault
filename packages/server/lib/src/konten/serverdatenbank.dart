@@ -44,7 +44,7 @@ class Serverdatenbank {
     db.execute('ROLLBACK');
   }
 
-  static const schema = 19;
+  static const schema = 20;
 
   void _bereite() {
     db.execute('PRAGMA journal_mode = WAL');
@@ -574,6 +574,48 @@ class Serverdatenbank {
           }
         }
         db.execute('PRAGMA user_version = 19');
+        db.execute('COMMIT');
+      } on Object {
+        db.execute('ROLLBACK');
+        rethrow;
+      }
+    }
+    if (stand < 20) {
+      // Neues von der Familie (#721): bis wann ein Konto einen Ort
+      // gesehen hat – `geteilt:<Teilung>`, `partner:<Konto>`,
+      // `album:<Album>` oder `*` für alles, was keinen eigenen Stand hat.
+      // Wer schon da ist, hat bis jetzt alles gesehen: Sonst stünde nach
+      // dem Update jedes geteilte Foto als neu da.
+      //
+      // `albumeingang` hält fest, seit wann eine Aufnahme in einem
+      // geteilten Album liegt – album_assets in der Bibliothek kennt
+      // keine Zeit. Die Zeile mit leerer Aufnahme sagt, wann das Album
+      // zuletzt angesehen wurde.
+      db.execute('BEGIN');
+      try {
+        db.execute('''
+          CREATE TABLE IF NOT EXISTS neuigkeiten_gesehen (
+            konto TEXT NOT NULL REFERENCES konten(id) ON DELETE CASCADE,
+            ort TEXT NOT NULL,
+            bis INTEGER NOT NULL,
+            PRIMARY KEY (konto, ort)
+          )
+        ''');
+        db.execute('''
+          CREATE TABLE IF NOT EXISTS albumeingang (
+            besitzer TEXT NOT NULL REFERENCES konten(id) ON DELETE CASCADE,
+            album TEXT NOT NULL,
+            aufnahme TEXT NOT NULL,
+            seit INTEGER NOT NULL,
+            PRIMARY KEY (besitzer, album, aufnahme)
+          )
+        ''');
+        db.execute(
+          'INSERT OR IGNORE INTO neuigkeiten_gesehen (konto, ort, bis) '
+          "SELECT id, '*', ? FROM konten",
+          [DateTime.now().millisecondsSinceEpoch],
+        );
+        db.execute('PRAGMA user_version = 20');
         db.execute('COMMIT');
       } on Object {
         db.execute('ROLLBACK');

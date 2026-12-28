@@ -164,10 +164,9 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
 
                     return CustomScrollView(
                       slivers: [
-                        NeueBeitraege(
-                          verbindung: zugang?.verbindung,
-                          oeffne: oeffneAlbum,
-                        ),
+                        // Neues von der Familie (#721), mit den Beiträgen
+                        // anderer in eigenen Alben (#295).
+                        NeuesVonDerFamilie(zugang: zugang, oeffne: oeffneAlbum),
                         if (albums.isEmpty && klug.isEmpty && ordner.isEmpty)
                           SliverToBoxAdapter(child: Center(child: leer)),
                         // Die intelligenten Alben zuerst: Sie sind die kleinere

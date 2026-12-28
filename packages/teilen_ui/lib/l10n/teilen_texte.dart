@@ -512,6 +512,84 @@ abstract class TeilenTexte {
   /// **'von {namen}'**
   String neueBeitraegeVon(String namen);
 
+  /// No description provided for @neuesTitel.
+  ///
+  /// In de, this message translates to:
+  /// **'Neues von der Familie'**
+  String get neuesTitel;
+
+  /// No description provided for @neuesAllesGesehen.
+  ///
+  /// In de, this message translates to:
+  /// **'Alles gesehen'**
+  String get neuesAllesGesehen;
+
+  /// No description provided for @neuesNeuGeteilt.
+  ///
+  /// In de, this message translates to:
+  /// **'Neu mit dir geteilt'**
+  String get neuesNeuGeteilt;
+
+  /// No description provided for @neuesNeuFreigegeben.
+  ///
+  /// In de, this message translates to:
+  /// **'Neu für dich freigegeben'**
+  String get neuesNeuFreigegeben;
+
+  /// No description provided for @neuesZeitkapsel.
+  ///
+  /// In de, this message translates to:
+  /// **'Zeitkapsel geöffnet'**
+  String get neuesZeitkapsel;
+
+  /// No description provided for @neuesFotos.
+  ///
+  /// In de, this message translates to:
+  /// **'{n, plural, =1{1 neues Foto} other{{n} neue Fotos}}'**
+  String neuesFotos(int n);
+
+  /// No description provided for @neuesKommentare.
+  ///
+  /// In de, this message translates to:
+  /// **'{n, plural, =1{1 Kommentar} other{{n} Kommentare}}'**
+  String neuesKommentare(int n);
+
+  /// No description provided for @neuesGefaellt.
+  ///
+  /// In de, this message translates to:
+  /// **'{n, plural, =1{1-mal „Gefällt mir“} other{{n}-mal „Gefällt mir“}}'**
+  String neuesGefaellt(int n);
+
+  /// No description provided for @neuesBeschriftungen.
+  ///
+  /// In de, this message translates to:
+  /// **'{n, plural, =1{1 Beschriftungsvorschlag} other{{n} Beschriftungsvorschläge}}'**
+  String neuesBeschriftungen(int n);
+
+  /// No description provided for @neuesVon.
+  ///
+  /// In de, this message translates to:
+  /// **'von {namen} · {tag}'**
+  String neuesVon(String namen, String tag);
+
+  /// No description provided for @neuesKommentar.
+  ///
+  /// In de, this message translates to:
+  /// **'{name}: „{text}“'**
+  String neuesKommentar(String name, String text);
+
+  /// No description provided for @neuesMarke.
+  ///
+  /// In de, this message translates to:
+  /// **'{n} neu'**
+  String neuesMarke(int n);
+
+  /// No description provided for @neuesWeitere.
+  ///
+  /// In de, this message translates to:
+  /// **'{n, plural, =1{1 weitere zeigen} other{{n} weitere zeigen}}'**
+  String neuesWeitere(int n);
+
   /// No description provided for @partnerBibliothekVon.
   ///
   /// In de, this message translates to:

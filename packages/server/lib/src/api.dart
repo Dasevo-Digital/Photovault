@@ -75,6 +75,7 @@ import 'konten_api.dart';
 import 'gastpruefung.dart';
 import 'gesundheit.dart';
 import 'gruppen_api.dart';
+import 'neuigkeiten_api.dart';
 import 'kartenkacheln.dart';
 import 'oidc.dart';
 import 'passkey_api.dart';
@@ -178,6 +179,10 @@ Handler baueApi({
   );
   final nachlass = Nachlassapi(konten);
   final gruppen = Gruppenapi(konten: konten, bibliotheken: bibliotheken);
+  final neuigkeiten = Neuigkeitenapi(
+    konten: konten,
+    bibliotheken: bibliotheken,
+  );
   // Videos auf den Fernseher (#542), siehe [Fernsehadressen].
   final fernsehen = Fernsehapi(
     adressen: fernsehadressen ?? Fernsehadressen(),
@@ -459,6 +464,9 @@ Handler baueApi({
     // Alben zwischen Konten teilen (#105).
     ..get('/api/v1/konten/andere', teilung.andereKonten)
     ..get('/api/v1/kontobeitraege', teilung.neueBeitraege)
+    // Neues von der Familie (#721).
+    ..get('/api/v1/neuigkeiten', neuigkeiten.liste)
+    ..post('/api/v1/neuigkeiten/gesehen', neuigkeiten.gesehen)
     // Partnerfreigabe (#293).
     ..get('/api/v1/partner', teilung.partner)
     ..put('/api/v1/partner/<konto>', teilung.partnerSetzen)

@@ -329,8 +329,12 @@ class Teilungsapi {
   }
 
   /// Der Besitzer hat [album] geöffnet: Seine neuen Beiträge sind gesehen.
+  /// Auch das Neue von der Familie (#721) in [album] ist damit gesehen.
   Future<Response> beitraegeGesehen(Request r, String album) async {
     _dienst.beitraegeGesehen(kontoVon(r).id, album);
+    if (await _eigenesAlbum(r, album) != null) {
+      konten.neuigkeiten.gesehen(kontoVon(r).id, ['album:$album']);
+    }
     return Response(204);
   }
 

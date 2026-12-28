@@ -1424,20 +1424,91 @@ function karte(bildUrl, titel, untertitel, ziel, { zusatz, kennzeichen } = {}) {
   return a;
 }
 
+// --- Neues von der Familie (#721) ---------------------------------------------
+//
+// Über den Alben: je Ort und Tag eine Karte mit dem, was seit dem letzten
+// Blick neu ist – in Alben, die andere mit diesem Konto teilen, in
+// Bibliotheken, die es sehen darf, und in den eigenen Alben, in denen
+// andere etwas tun. Ein Klick öffnet den Ort; das Öffnen markiert ihn.
+
+function neuigkeitenBild(k) {
+  const b = k.bilder && k.bilder[0];
+  if (!b) return null;
+  const v = b.stand ? `?v=${encodeURIComponent(b.stand)}` : '';
+  if (k.art === 'geteilt') return `/api/v1/geteilt/${encodeURIComponent(k.ziel)}/aufnahmen/${encodeURIComponent(b.id)}/miniatur${v}`;
+  if (k.art === 'partner') return `/api/v1/partner/von/${encodeURIComponent(k.ziel)}/aufnahmen/${encodeURIComponent(b.id)}/miniatur${v}`;
+  return miniaturUrl(b.id, b.stand);
+}
+
+function neuigkeitenText(k) {
+  const teile = [];
+  if (k.zeitkapsel) teile.push(t('Zeitkapsel geöffnet'));
+  else if (k.neuGeteilt) teile.push(k.art === 'partner' ? t('Neu für dich freigegeben') : t('Neu mit dir geteilt'));
+  if (k.fotos) teile.push(k.fotos === 1 ? t('1 neues Foto') : t('{n} neue Fotos', { n: k.fotos }));
+  if (k.kommentare) teile.push(k.kommentare === 1 ? t('1 Kommentar') : t('{n} Kommentare', { n: k.kommentare }));
+  if (k.gefaellt) teile.push(k.gefaellt === 1 ? t('1-mal „Gefällt mir“') : t('{n}-mal „Gefällt mir“', { n: k.gefaellt }));
+  if (k.beschriftungen) teile.push(k.beschriftungen === 1 ? t('1 Beschriftungsvorschlag') : t('{n} Beschriftungsvorschläge', { n: k.beschriftungen }));
+  return teile.join(' · ');
+}
+
+function neuigkeitenZiel(k) {
+  const z = encodeURIComponent(k.ziel);
+  return k.art === 'geteilt' ? `#/geteilt/${z}` : k.art === 'partner' ? `#/partner/${z}` : `#/alben/${z}`;
+}
+
+// Markiert Orte als gesehen; ein älterer Server kennt das nicht.
+function neuigkeitenGesehen(orte) {
+  api('/api/v1/neuigkeiten/gesehen', { methode: 'POST', json: { orte } }).catch(() => {});
+}
+
+function zeigeNeuigkeiten(fam) {
+  if (!fam.karten || !fam.karten.length) return;
+  const kopf = el('h3', 'karten-abschnitt', t('Neues von der Familie'));
+  const alle = el('button', 'knopf', t('Alles gesehen'));
+  alle.type = 'button';
+  alle.style.marginLeft = '12px';
+  alle.addEventListener('click', async () => {
+    try {
+      // Der Ort „*“ heisst: alles.
+      await api('/api/v1/neuigkeiten/gesehen', { methode: 'POST', json: { orte: ['*'] } });
+      await zeigeAlben();
+    } catch (x) { meldung(x.message); }
+  });
+  kopf.append(alle);
+  $('karten').append(kopf);
+  for (const k of fam.karten) {
+    const titel = k.art === 'partner' ? t('Bibliothek von {name}', { name: k.name }) : k.name;
+    const wann = kapselTag.format(new Date(k.zuletzt));
+    const karteNeu = karte(neuigkeitenBild(k), titel, neuigkeitenText(k), neuigkeitenZiel(k), {
+      zusatz: k.von && k.von.length ? `${t('von {name}', { name: k.von.join(', ') })} · ${wann}` : wann,
+      kennzeichen: k.fotos ? t('{n} neu', { n: k.fotos }) : t('Neu'),
+    });
+    if (k.kommentar) {
+      const zitat = el('div', 'leise klein', `${k.kommentar.name}: „${k.kommentar.text}“`);
+      karteNeu.append(zitat);
+    }
+    $('karten').append(karteNeu);
+  }
+}
+
 async function zeigeAlben() {
   markiereNav('alben');
   zeigeBereich(['karten']);
   $('karten-titel').textContent = t('Alben');
-  const [d, neu, g, p, k] = await Promise.all([
+  const [d, neu, g, p, k, fam] = await Promise.all([
     api('/api/v1/alben'),
     // Was andere in geteilte Alben gelegt haben (#295).
     api('/api/v1/kontobeitraege').catch(() => ({ alben: [] })),
     api('/api/v1/geteilt').catch(() => ({ alben: [] })),
     api('/api/v1/partner').catch(() => ({ mitMir: [] })),
     api('/api/v1/intelligente-alben').catch(() => ({ alben: [] })),
+    // Neues von der Familie (#721); ein älterer Server kennt es nicht.
+    api('/api/v1/neuigkeiten').catch(() => ({ karten: [], orte: {} })),
   ]);
-  if (unveraendert([d, neu, g, p, k])) return;
+  if (unveraendert([d, neu, g, p, k, fam])) return;
   $('karten').replaceChildren();
+  zeigeNeuigkeiten(fam);
+  const neuAn = fam.orte || {};
   const neuIn = new Map(neu.alben.map((x) => [x.id, x.anzahl]));
   if (d.alben.length === 0) $('karten').append(el('p', 'leise', t('Noch keine Alben.')));
   // Albenordner (#542): oben die Alben ohne Ordner, dann jeder Ordner als
@@ -1467,8 +1538,9 @@ async function zeigeAlben() {
     for (const b of p.mitMir) {
       const basis = `/api/v1/partner/von/${encodeURIComponent(b.konto)}/aufnahmen`;
       const bild = b.titelbild ? `${basis}/${encodeURIComponent(b.titelbild)}/miniatur${b.titelstand ? `?v=${encodeURIComponent(b.titelstand)}` : ''}` : null;
+      const n = neuAn[`partner:${b.konto}`];
       $('karten').append(karte(bild, t('Bibliothek von {name}', { name: b.name }), anzahlText(b.anzahl), `#/partner/${encodeURIComponent(b.konto)}`, {
-        kennzeichen: t('Ganze Bibliothek'),
+        kennzeichen: n ? t('{n} neu', { n }) : t('Ganze Bibliothek'),
       }));
     }
     for (const a of g.alben) {
@@ -1484,8 +1556,10 @@ async function zeigeAlben() {
       }
       const basis = `/api/v1/geteilt/${encodeURIComponent(a.id)}/aufnahmen`;
       const bild = a.titelbild ? `${basis}/${encodeURIComponent(a.titelbild)}/miniatur${a.titelstand ? `?v=${encodeURIComponent(a.titelstand)}` : ''}` : null;
+      const n = neuAn[`geteilt:${a.id}`];
       $('karten').append(karte(bild, a.name, anzahlText(a.anzahl), `#/geteilt/${encodeURIComponent(a.id)}`, {
         zusatz: t('von {name}', { name: a.besitzer }),
+        kennzeichen: n ? t('{n} neu', { n }) : null,
       }));
     }
   }
@@ -1602,6 +1676,8 @@ async function zeigeAlbum(id) {
     kopf.append(el('span', 'leise', t('{n} neu von {namen}', { n: hier.anzahl, namen: hier.von.join(', ') })));
     api(`/api/v1/alben/${encodeURIComponent(id)}/kontobeitraege/gesehen`, { methode: 'POST' }).catch(() => {});
   }
+  // Auch Kommentare, „Gefällt mir“ und Vorschläge darin sind gesehen (#721).
+  neuigkeitenGesehen([`album:${id}`]);
   const teilen = el('button', 'knopf', t('Als Link teilen …'));
   teilen.type = 'button';
   teilen.addEventListener('click', () => oeffneLinkDialog({ album: d.album.id }, d.album.name));
@@ -2426,6 +2502,8 @@ async function zeigePartnerbibliothek(konto) {
     if (x.status === 404) { meldung(t('Diese Bibliothek ist nicht mehr mit dir geteilt.')); location.hash = '#/alben'; return; }
     throw x;
   }
+  // Geöffnet heisst gesehen (#721).
+  neuigkeitenGesehen([`partner:${konto}`]);
   const kopf = el('div', 'reisekopf');
   const diashow = el('button', 'knopf', t('Diashow'));
   diashow.type = 'button';
@@ -2475,6 +2553,8 @@ async function zeigeGeteiltesAlbum(id) {
     if (x.status === 404) { meldung(t('Dieses Album ist nicht mehr mit dir geteilt.')); location.hash = '#/alben'; return; }
     throw x;
   }
+  // Geöffnet heisst gesehen (#721).
+  neuigkeitenGesehen([`geteilt:${id}`]);
   const kopf = el('div', 'reisekopf');
   kopf.append(el('span', 'leise', t('Geteilt von {name}', { name: d.album.besitzer })));
   if (d.album.beschreibung) kopf.append(el('p', 'notiz', d.album.beschreibung));

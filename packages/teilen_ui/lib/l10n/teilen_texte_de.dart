@@ -310,6 +310,91 @@ class TeilenTexteDe extends TeilenTexte {
   }
 
   @override
+  String get neuesTitel => 'Neues von der Familie';
+
+  @override
+  String get neuesAllesGesehen => 'Alles gesehen';
+
+  @override
+  String get neuesNeuGeteilt => 'Neu mit dir geteilt';
+
+  @override
+  String get neuesNeuFreigegeben => 'Neu für dich freigegeben';
+
+  @override
+  String get neuesZeitkapsel => 'Zeitkapsel geöffnet';
+
+  @override
+  String neuesFotos(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n neue Fotos',
+      one: '1 neues Foto',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String neuesKommentare(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n Kommentare',
+      one: '1 Kommentar',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String neuesGefaellt(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n-mal „Gefällt mir“',
+      one: '1-mal „Gefällt mir“',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String neuesBeschriftungen(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n Beschriftungsvorschläge',
+      one: '1 Beschriftungsvorschlag',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String neuesVon(String namen, String tag) {
+    return 'von $namen · $tag';
+  }
+
+  @override
+  String neuesKommentar(String name, String text) {
+    return '$name: „$text“';
+  }
+
+  @override
+  String neuesMarke(int n) {
+    return '$n neu';
+  }
+
+  @override
+  String neuesWeitere(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n weitere zeigen',
+      one: '1 weitere zeigen',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String partnerBibliothekVon(String name) {
     return 'Bibliothek von $name';
   }

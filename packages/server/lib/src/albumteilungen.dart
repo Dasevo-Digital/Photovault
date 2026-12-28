@@ -268,12 +268,17 @@ class Albumteilungen {
 
   /// Alle Teilungen eines Albums, das es nicht mehr gibt – samt seinen
   /// Kommentaren und „Gefällt mir“ (#297), der Regel, die es füllte
-  /// (#298), und den Teilungen mit Familiengruppen (#724).
+  /// (#298), den Teilungen mit Familiengruppen (#724) und dem, was das
+  /// Neue von der Familie über das Album wusste (#721).
   void entferneAlbum(String besitzer, String album) {
     _sdb.db.execute(
       'DELETE FROM gruppenteilungen WHERE album = ? AND gruppe IN '
       '(SELECT id FROM familiengruppen WHERE besitzer = ?)',
       [album, besitzer],
+    );
+    _sdb.db.execute(
+      'DELETE FROM neuigkeiten_gesehen WHERE konto = ? AND ort = ?',
+      [besitzer, 'album:$album'],
     );
     for (final tabelle in const [
       'albumteilungen',
@@ -281,6 +286,7 @@ class Albumteilungen {
       'albumgefaellt',
       'albumregeln',
       'albumregel_aufgenommen',
+      'albumeingang',
     ]) {
       _sdb.db.execute('DELETE FROM $tabelle WHERE besitzer = ? AND album = ?', [
         besitzer,
@@ -354,8 +360,9 @@ class Albumteilungen {
   /// [besitzer] hat [aufnahmen] endgültig gelöscht (#296): Was andere dazu
   /// beigetragen haben, braucht keinen Hinweis mehr.
   ///
-  /// Kommentare und „Gefällt mir“ zu ihnen gehen ebenso (#297), und was
-  /// eine Albumregel über sie wusste (#298).
+  /// Kommentare und „Gefällt mir“ zu ihnen gehen ebenso (#297), was
+  /// eine Albumregel über sie wusste (#298) und seit wann sie in einem
+  /// geteilten Album lagen (#721).
   void vergissBeitraege(String besitzer, List<String> aufnahmen) {
     for (var i = 0; i < aufnahmen.length; i += 500) {
       final teil = aufnahmen.sublist(i, min(i + 500, aufnahmen.length));
@@ -364,6 +371,7 @@ class Albumteilungen {
         'albumkommentare',
         'albumgefaellt',
         'albumregel_aufgenommen',
+        'albumeingang',
       ]) {
         _sdb.db.execute(
           'DELETE FROM $tabelle WHERE besitzer = ? AND aufnahme IN '

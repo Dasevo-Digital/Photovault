@@ -14,6 +14,7 @@ import 'package:path/path.dart' as p;
 import 'aktivitaet.dart';
 import 'familiengruppen.dart';
 import 'l10n/teilen_texte.dart';
+import 'neuigkeiten.dart';
 import 'regeln.dart';
 import 'uebernehmen.dart';
 
@@ -21,6 +22,7 @@ export 'aktivitaet.dart';
 export 'collage.dart';
 export 'familiengruppen.dart';
 export 'nachlass.dart';
+export 'neuigkeiten.dart';
 export 'regeln.dart';
 
 // Alben zwischen Konten teilen (#105) – wie im Browser (web/app.js,
@@ -343,10 +345,32 @@ class GeteilteAlben extends StatefulWidget {
 class _GeteilteAlbenState extends State<GeteilteAlben> {
   List<GeteiltesAlbum> _alben = const [];
 
+  /// Wie viele Fotos je Ort neu sind (#721): `geteilt:<Teilung>` bzw.
+  /// `partner:<Konto>`.
+  Map<String, int> _neu = const {};
+
   @override
   void initState() {
     super.initState();
+    neuigkeitenStand.addListener(_ladeNeu);
     _lade();
+  }
+
+  @override
+  void dispose() {
+    neuigkeitenStand.removeListener(_ladeNeu);
+    super.dispose();
+  }
+
+  Future<void> _ladeNeu() async {
+    final v = widget.zugang?.verbindung;
+    if (v == null) return;
+    try {
+      final n = await holeNeuigkeiten(v);
+      if (mounted) setState(() => _neu = n?.orte ?? const {});
+    } on Object {
+      // Ohne Marken – beim nächsten Blick.
+    }
   }
 
   Future<void> _lade() async {
@@ -383,6 +407,7 @@ class _GeteilteAlbenState extends State<GeteilteAlben> {
           GeteiltesAlbum.aus((x as Map).cast<String, Object?>()),
       ];
       if (mounted) setState(() => _alben = liste);
+      unawaited(_ladeNeu());
       // Nur mit vollständiger Antwort: Sonst hiesse fehlend nicht „nicht
       // mehr geteilt“.
       if (partner != null) await _raeumeAuf(liste);
@@ -432,8 +457,16 @@ class _GeteilteAlbenState extends State<GeteilteAlben> {
           sliver: SliverGrid.builder(
             gridDelegate: widget.raster,
             itemCount: _alben.length,
-            itemBuilder: (context, i) =>
-                _GeteilteKachel(zugang: z, album: _alben[i], geaendert: _lade),
+            itemBuilder: (context, i) => _GeteilteKachel(
+              zugang: z,
+              album: _alben[i],
+              geaendert: _lade,
+              neu:
+                  _neu[_alben[i].partner == null
+                      ? 'geteilt:${_alben[i].id}'
+                      : 'partner:${_alben[i].partner}'] ??
+                  0,
+            ),
           ),
         ),
       ],
@@ -446,11 +479,15 @@ class _GeteilteKachel extends StatelessWidget {
     required this.zugang,
     required this.album,
     required this.geaendert,
+    this.neu = 0,
   });
 
   final Teilungszugang zugang;
   final GeteiltesAlbum album;
   final VoidCallback geaendert;
+
+  /// Wie viele Fotos seit dem letzten Blick dazukamen (#721).
+  final int neu;
 
   @override
   Widget build(BuildContext context) {
@@ -483,30 +520,46 @@ class _GeteilteKachel extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: SizedBox.expand(
-                child: tag != null
-                    ? ColoredBox(
-                        color: farben.surfaceContainerHighest,
-                        child: Icon(
-                          Icons.hourglass_top_outlined,
-                          size: 40,
-                          color: farben.onSurfaceVariant,
-                        ),
-                      )
-                    : titel == null
-                    ? ColoredBox(color: farben.surfaceContainerHighest)
-                    : _FernMiniatur(
-                        album.bild(
-                          zugang.verbindung,
-                          zugang.ablage,
-                          titel,
-                          'miniatur',
-                          album.titelstand,
-                        ),
-                      ),
-              ),
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: SizedBox.expand(
+                      child: tag != null
+                          ? ColoredBox(
+                              color: farben.surfaceContainerHighest,
+                              child: Icon(
+                                Icons.hourglass_top_outlined,
+                                size: 40,
+                                color: farben.onSurfaceVariant,
+                              ),
+                            )
+                          : titel == null
+                          ? ColoredBox(color: farben.surfaceContainerHighest)
+                          : _FernMiniatur(
+                              album.bild(
+                                zugang.verbindung,
+                                zugang.ablage,
+                                titel,
+                                'miniatur',
+                                album.titelstand,
+                              ),
+                            ),
+                    ),
+                  ),
+                ),
+                if (neu > 0)
+                  Positioned(
+                    top: 6,
+                    right: 6,
+                    child: Badge(
+                      label: Text(t.neuesMarke(neu)),
+                      backgroundColor: farben.primary,
+                      textColor: farben.onPrimary,
+                    ),
+                  ),
+              ],
             ),
           ),
           const SizedBox(height: 6),
@@ -602,6 +655,12 @@ class _GeteiltesAlbumSeiteState extends State<GeteiltesAlbumSeite> {
           GeteilteAufnahme.aus((x as Map).cast<String, Object?>()),
       ];
       if (!mounted) return;
+      // Geöffnet heisst gesehen (#721).
+      unawaited(
+        neuigkeitenGesehen(widget.zugang.verbindung, [
+          'geteilt:${widget.album.id}',
+        ]),
+      );
       setState(() {
         _album = GeteiltesAlbum(
           id: widget.album.id,
@@ -2033,6 +2092,12 @@ class _PartnerBibliothekSeiteState extends State<PartnerBibliothekSeite> {
         parameter: {'anzahl': '300', 'nach': ?_weiter},
       );
       if (!mounted) return;
+      // Die erste Seite ist da: geöffnet heisst gesehen (#721).
+      if (_weiter == null) {
+        unawaited(
+          neuigkeitenGesehen(widget.zugang.verbindung, ['partner:$_konto']),
+        );
+      }
       setState(() {
         _aufnahmen.addAll([
           for (final x in (d['aufnahmen'] as List? ?? const []))

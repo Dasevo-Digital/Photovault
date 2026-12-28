@@ -61,9 +61,11 @@ class Alben extends StatelessWidget {
           );
           return CustomScrollView(
             slivers: [
-              // Was andere Konten in eigene Alben gelegt haben (#295).
-              NeueBeitraege(
-                verbindung: sitzung.abgleich?.verbindung,
+              // Neues von der Familie (#721): was andere in geteilten Alben,
+              // Bibliotheken und den eigenen Alben getan haben – mit den
+              // Beiträgen (#295).
+              NeuesVonDerFamilie(
+                zugang: teilungszugang(sitzung),
                 oeffne: (id, name) async {
                   final a = alben.where((x) => x.id == id).firstOrNull;
                   if (a == null) return;

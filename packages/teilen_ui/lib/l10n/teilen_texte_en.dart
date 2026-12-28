@@ -308,6 +308,91 @@ class TeilenTexteEn extends TeilenTexte {
   }
 
   @override
+  String get neuesTitel => 'News from the family';
+
+  @override
+  String get neuesAllesGesehen => 'Mark all as seen';
+
+  @override
+  String get neuesNeuGeteilt => 'Newly shared with you';
+
+  @override
+  String get neuesNeuFreigegeben => 'Newly shared with you';
+
+  @override
+  String get neuesZeitkapsel => 'Time capsule opened';
+
+  @override
+  String neuesFotos(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n new photos',
+      one: '1 new photo',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String neuesKommentare(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n comments',
+      one: '1 comment',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String neuesGefaellt(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n likes',
+      one: '1 like',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String neuesBeschriftungen(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n caption suggestions',
+      one: '1 caption suggestion',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String neuesVon(String namen, String tag) {
+    return 'from $namen · $tag';
+  }
+
+  @override
+  String neuesKommentar(String name, String text) {
+    return '$name: “$text”';
+  }
+
+  @override
+  String neuesMarke(int n) {
+    return '$n new';
+  }
+
+  @override
+  String neuesWeitere(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'Show $n more',
+      one: 'Show 1 more',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String partnerBibliothekVon(String name) {
     return 'Library of $name';
   }
