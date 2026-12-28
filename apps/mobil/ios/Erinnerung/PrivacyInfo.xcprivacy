@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!-- Datenschutz-Manifest des Widgets (#506). Es liest nur vom eigenen
-     Server des Nutzers und ruft keine begründungspflichtige Schnittstelle
-     auf; siehe das Manifest der App (Runner/PrivacyInfo.xcprivacy). -->
+     Server des Nutzers; siehe das Manifest der App
+     (Runner/PrivacyInfo.xcprivacy). Apple prüft jede Erweiterung für sich
+     (ITMS-91053, #732). -->
 <plist version="1.0">
 <dict>
 	<key>NSPrivacyTracking</key>
@@ -12,6 +13,17 @@
 	<key>NSPrivacyCollectedDataTypes</key>
 	<array/>
 	<key>NSPrivacyAccessedAPITypes</key>
-	<array/>
+	<array>
+		<!-- Die Namen der Quellen zur Wahl liegen in den eigenen
+		     UserDefaults des Widgets (Quellen.merke, #701). -->
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryUserDefaults</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>CA92.1</string>
+			</array>
+		</dict>
+	</array>
 </dict>
 </plist>

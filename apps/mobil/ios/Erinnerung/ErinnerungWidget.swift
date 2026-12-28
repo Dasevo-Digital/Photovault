@@ -381,8 +381,9 @@ struct Erinnerungsanbieter: AppIntentTimelineProvider {
 }
 
 /// Das zuletzt gezeigte Foto je Quelle, damit es ohne Netz stehen bleibt.
-/// Liegt im eigenen Speicher der Erweiterung; App-Sperre und Abmelden
-/// leeren ihn.
+/// Liegt im eigenen Speicher der Erweiterung, nicht im Backup (#732, wie
+/// unter Android `noBackupFilesDir`, #595); App-Sperre und Abmelden leeren
+/// ihn.
 enum Ablage {
   private struct Angaben: Codable {
     let titel: String
@@ -404,8 +405,21 @@ enum Ablage {
       let angaben = try? JSONEncoder().encode(Angaben(titel: e.titel, unterzeile: e.unterzeile, ziel: e.ziel))
     else { return }
     try? FileManager.default.createDirectory(at: ordner, withIntermediateDirectories: true)
+    ohneBackup(ordner)
     try? bild.write(to: ordner.appendingPathComponent("\(name(quelle)).jpg"), options: .atomic)
     try? angaben.write(to: ordner.appendingPathComponent("\(name(quelle)).json"), options: .atomic)
+  }
+
+  /// Foto, Titel (Album- und Personennamen) und Datum gehören nicht in
+  /// iCloud- und Rechner-Backups: Sie lassen sich jederzeit neu laden, und
+  /// ein unverschlüsseltes Backup ist lesbar. Gilt für den Ordner samt
+  /// Inhalt; ein schon bestehender Ordner wird beim nächsten Merken mit
+  /// ausgenommen.
+  private static func ohneBackup(_ ordner: URL) {
+    var url = ordner
+    var werte = URLResourceValues()
+    werte.isExcludedFromBackup = true
+    try? url.setResourceValues(werte)
   }
 
   static func letztes(_ quelle: String) -> Erinnerungseintrag? {
