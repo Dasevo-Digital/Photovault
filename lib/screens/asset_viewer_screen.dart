@@ -1649,10 +1649,11 @@ class _AssetViewerScreenState extends State<AssetViewerScreen>
     final asset = _currentAsset;
     // Heikle Fotos (#727): erst fragen. Weggelassen heisst hier: nicht
     // geteilt.
+    Heikelergebnis? heikel;
     if (widget.library case final library?) {
-      final zuTeilen = await heikleVorDemTeilen(context, library, [asset]);
-      if (zuTeilen == null || !mounted) return;
-      if (zuTeilen.isEmpty) {
+      heikel = await heikleVorDemTeilen(context, library, [asset]);
+      if (heikel == null || !mounted) return;
+      if (heikel.assets.isEmpty) {
         melde.warnung(AppTexte.of(context).heikelNichtsUebrig);
         return;
       }
@@ -1689,13 +1690,16 @@ class _AssetViewerScreenState extends State<AssetViewerScreen>
       final origin = box != null
           ? (box.localToGlobal(Offset.zero) & box.size)
           : null;
-      await SharePlus.instance.share(
+      final r = await SharePlus.instance.share(
         ShareParams(
           files: files,
           fileNameOverrides: names,
           sharePositionOrigin: origin,
         ),
       );
+      // „Trotzdem teilen“ erst, wenn der Dialog die Datei weitergegeben hat
+      // (#727). Unter Linux und Windows sagt er es nicht: dann auch.
+      if (r.status != ShareResultStatus.dismissed) await heikel?.geteilt();
     } on OrtNichtEntfernbar {
       if (mounted) melde.warnung(AppTexte.of(context).privatzoneAusgelassen(1));
     } catch (e) {

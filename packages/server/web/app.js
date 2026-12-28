@@ -3001,17 +3001,19 @@ async function linkAnlegen(f) {
   // Heikle Fotos (#727): erst fragen, dann anlegen. „Weglassen“ nimmt sie
   // aus dem Link, das Album bleibt, wie es ist.
   const heikel = await heikleFotos(linkFall);
+  let trotzdem = null;
   if (heikel.length) {
     const wahl = await frageHeikel(heikel);
     if (!wahl) return;
-    if (wahl === 'weglassen') {
-      koerper.ohne = heikel.map((a) => a.id);
-    } else {
-      try { await trotzdemTeilen(heikel); } catch (x) { $('link-meldung').textContent = x.message; return; }
-    }
+    if (wahl === 'weglassen') koerper.ohne = heikel.map((a) => a.id);
+    else trotzdem = heikel;
   }
   try {
     const d = await api('/api/v1/freigaben', { methode: 'POST', json: koerper });
+    // „Trotzdem teilen“ erst, wenn der Link steht: Scheitert das Anlegen,
+    // wird beim nächsten Mal wieder gefragt. Geht nur das Merken schief,
+    // fragt die Seite eben noch einmal.
+    if (trotzdem) trotzdemTeilen(trotzdem).catch(() => {});
     $('link-adresse').value = d.link;
     $('link-heimnetz').hidden = !nurImHeimnetz(d.link);
     $('link-anlegen').hidden = true;

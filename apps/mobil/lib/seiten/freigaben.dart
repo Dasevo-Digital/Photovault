@@ -131,6 +131,7 @@ class _LinkBlattState extends State<_LinkBlatt> {
         'ids': ?widget.ids,
       });
       List<String>? ohne;
+      List<String>? trotzdem;
       if (heikel.isNotEmpty) {
         if (!mounted) return;
         final wahl = await frageHeikel(context, verbindung, heikel);
@@ -139,7 +140,7 @@ class _LinkBlattState extends State<_LinkBlatt> {
         if (wahl == Heikelwahl.weglassen) {
           ohne = ids;
         } else {
-          await trotzdemTeilen(verbindung, ids);
+          trotzdem = ids;
         }
       }
       // Der Text wird hier gezeichnet, nicht am Server: Der hat nur kleine
@@ -185,6 +186,14 @@ class _LinkBlattState extends State<_LinkBlatt> {
               : t.linkWasserzeichenNichtWiderrufen,
         );
         return;
+      }
+      // „Trotzdem teilen“ erst, wenn der Link steht: Scheitert das Anlegen
+      // oder geht der Link oben gleich wieder, wird beim nächsten Mal
+      // wieder gefragt. Geht nur das Merken schief, ebenso.
+      if (trotzdem != null) {
+        unawaited(
+          trotzdemTeilen(verbindung, trotzdem).catchError((Object _) {}),
+        );
       }
       if (!mounted) return;
       setState(() => _link = '${d['link']}');

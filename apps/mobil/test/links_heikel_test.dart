@@ -29,9 +29,19 @@ class _Mitschrift {
   Map<String, Object?>? get angelegt => _koerper('api/v1/freigaben');
   Map<String, Object?>? get befehl => _koerper('api/v1/befehle');
   Map<String, Object?>? get gefragt => _koerper('api/v1/heikel');
+
+  /// Die Pfade der POST-Anfragen, der Reihe nach.
+  List<String> get reihe => [
+    for (final r in anfragen)
+      if (r.method == 'POST') r.url.path.split('api/v1/').last,
+  ];
 }
 
-Future<_Mitschrift> _oeffne(WidgetTester tester, {bool geprueft = true}) async {
+Future<_Mitschrift> _oeffne(
+  WidgetTester tester, {
+  bool geprueft = true,
+  bool anlegenScheitert = false,
+}) async {
   final m = _Mitschrift();
   final client = MockClient((r) async {
     m.anfragen.add(r);
@@ -49,6 +59,9 @@ Future<_Mitschrift> _oeffne(WidgetTester tester, {bool geprueft = true}) async {
     }
     if (pfad.endsWith('api/v1/befehle')) return http.Response('{}', 200);
     if (pfad.endsWith('api/v1/freigaben')) {
+      if (anlegenScheitert) {
+        return http.Response(jsonEncode({'fehler': 'kaputt'}), 500);
+      }
       return http.Response(
         jsonEncode({
           'id': 'f1',
@@ -149,6 +162,20 @@ void main() {
     expect((b['werte']! as Map)['ids'], ['b']);
     expect(m.angelegt, isNotNull);
     expect(m.angelegt!.containsKey('ohne'), isFalse);
+    // Gemerkt wird erst, wenn der Link steht.
+    expect(m.reihe, ['heikel', 'freigaben', 'befehle']);
+  });
+
+  testWidgets('scheitert das Anlegen, wird „Trotzdem teilen“ nicht gemerkt', (
+    tester,
+  ) async {
+    final m = await _oeffne(tester, anlegenScheitert: true);
+    await _erstellen(tester);
+    await tester.tap(find.text(t.heikelTrotzdem));
+    await _warte(tester);
+    expect(m.angelegt, isNotNull);
+    expect(m.befehl, isNull, reason: 'beim nächsten Mal wieder fragen');
+    expect(find.text(t.linkErstellen), findsOneWidget);
   });
 
   testWidgets('abgebrochen: kein Link', (tester) async {

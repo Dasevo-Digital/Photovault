@@ -27,6 +27,18 @@ void main() {
     },
   );
 
+  test('„Trotzdem teilen“ geht erst hinaus, wenn der Link steht', () {
+    final anlegen = app.indexOf('async function linkAnlegen(');
+    final ende = app.indexOf('\n}\n', anlegen);
+    final rumpf = app.substring(anlegen, ende);
+    final senden = rumpf.indexOf("api('/api/v1/freigaben', { methode: 'POST'");
+    final merken = rumpf.indexOf('trotzdemTeilen(trotzdem)');
+    expect(senden, greaterThan(0));
+    expect(merken, greaterThan(senden), reason: 'erst anlegen, dann merken');
+    // Abgebrochen oder gescheitert: nichts gemerkt.
+    expect(rumpf.indexOf('trotzdemTeilen('), merken);
+  });
+
   test('kann der Server nicht prüfen, wird ohne Frage geteilt', () {
     expect(
       app,

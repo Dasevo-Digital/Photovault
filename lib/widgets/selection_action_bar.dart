@@ -1581,11 +1581,11 @@ Future<void> runBatchExport(
     // Heikle Fotos (#727): erst fragen, „Weglassen“ nimmt sie aus dem Paket.
     final zuTeilen = await heikleVorDemTeilen(context, library, assets);
     if (zuTeilen == null || !context.mounted) return;
-    if (zuTeilen.isEmpty) {
+    if (zuTeilen.assets.isEmpty) {
       melde.warnung(AppTexte.of(context).heikelNichtsUebrig);
       return;
     }
-    assets = zuTeilen;
+    assets = zuTeilen.assets;
     final t = AppTexte.of(context);
     final passphrase = await showSetPassphraseDialog(
       context,
@@ -1642,6 +1642,8 @@ Future<void> runBatchExport(
       final privat = await SecureShareService(
         ExportService(library.paths, library: library),
       ).createPackage(assets, File(path), passphrase, expiresAt: expiresAt);
+      // „Trotzdem teilen“ erst jetzt, wo das Paket steht (#727).
+      await zuTeilen.geteilt();
       if (context.mounted) {
         melde.erfolg(AppTexte.of(context).sicherTeilenFertig(path));
         if (privat > 0) {

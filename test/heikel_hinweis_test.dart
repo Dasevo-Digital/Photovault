@@ -72,12 +72,12 @@ void main() {
   });
 
   /// Öffnet die Prüfung und tippt [wahl]; gibt zurück, was geteilt würde.
-  Future<List<AssetData>?> teile(
+  Future<Heikelergebnis?> teile(
     WidgetTester tester,
     String? wahl, {
     Heikelpruefung? mit,
   }) async {
-    List<AssetData>? ergebnis;
+    Heikelergebnis? ergebnis;
     var fertig = false;
     await tester.pumpWidget(
       MaterialApp(
@@ -126,19 +126,31 @@ void main() {
 
   testWidgets('„Weglassen“: nur das harmlose Foto geht hinaus', (tester) async {
     final r = await teile(tester, t.heikelWeglassen, mit: pruefung);
-    expect([for (final a in r!) a.id], ['a']);
+    expect([for (final a in r!.assets) a.id], ['a']);
+    await tester.runAsync(r.geteilt);
     expect(await db.trotzdemGeteilteUnter(['a', 'b']), isEmpty);
   });
 
-  testWidgets('„Trotzdem teilen“: alles, und danach keine Frage mehr', (
-    tester,
-  ) async {
+  testWidgets('„Trotzdem teilen“: alles, und nach dem Teilen keine Frage '
+      'mehr', (tester) async {
     final r = await teile(tester, t.heikelTrotzdem, mit: pruefung);
-    expect([for (final a in r!) a.id], ['a', 'b']);
+    expect([for (final a in r!.assets) a.id], ['a', 'b']);
+    // Gemerkt erst, wenn das Paket bzw. die Weitergabe steht.
+    expect(await db.trotzdemGeteilteUnter(['a', 'b']), isEmpty);
+    await tester.runAsync(r.geteilt);
     expect(await db.trotzdemGeteilteUnter(['a', 'b']), {'b'});
     // Beim nächsten Teilen kein Dialog.
     final wieder = await teile(tester, null, mit: pruefung);
-    expect([for (final a in wieder!) a.id], ['a', 'b']);
+    expect([for (final a in wieder!.assets) a.id], ['a', 'b']);
+  });
+
+  testWidgets('„Trotzdem teilen“, dann abgebrochen: beim nächsten Mal wieder '
+      'gefragt', (tester) async {
+    // Etwa die Passphrase nicht gesetzt: geteilt() kommt nie.
+    await teile(tester, t.heikelTrotzdem, mit: pruefung);
+    expect(await db.trotzdemGeteilteUnter(['a', 'b']), isEmpty);
+    final wieder = await teile(tester, t.heikelWeglassen, mit: pruefung);
+    expect([for (final a in wieder!.assets) a.id], ['a']);
   });
 
   testWidgets('abgebrochen: nichts wird geteilt', (tester) async {
@@ -149,6 +161,6 @@ void main() {
     tester,
   ) async {
     final r = await teile(tester, null);
-    expect([for (final a in r!) a.id], ['a', 'b']);
+    expect([for (final a in r!.assets) a.id], ['a', 'b']);
   });
 }

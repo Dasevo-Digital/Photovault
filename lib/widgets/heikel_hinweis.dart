@@ -7,6 +7,35 @@ import '../l10n/app_localizations.dart';
 import '../state/library_state.dart';
 import 'bibliotheksbild.dart';
 
+/// Was nach dem Hinweis auf heikle Fotos geteilt wird (#727).
+class Heikelergebnis {
+  const Heikelergebnis._(this.assets, [this._db, this._trotzdem = const []]);
+
+  /// Was hinausgeht.
+  final List<AssetData> assets;
+
+  final AppDatabase? _db;
+
+  /// Die heiklen, bei denen „Trotzdem teilen“ gewählt wurde.
+  final List<String> _trotzdem;
+
+  /// Merkt sich „Trotzdem teilen“, sobald das Paket bzw. die Weitergabe
+  /// wirklich entstanden ist – danach fragt bei diesen Fotos keine App
+  /// mehr. Vorher nicht: Bricht der Nutzer danach ab (Passphrase,
+  /// Speicherort, Teilen-Dialog) oder scheitert es, wird beim nächsten Mal
+  /// wieder gefragt. Ein Fehler beim Merken bleibt still, mit derselben
+  /// Folge.
+  Future<void> geteilt() async {
+    final db = _db;
+    if (db == null || _trotzdem.isEmpty) return;
+    try {
+      await db.fuehreAus(TrotzdemTeilen(_trotzdem, DateTime.now()));
+    } on Object catch (f) {
+      debugPrint('Trotzdem teilen nicht gemerkt: $f');
+    }
+  }
+}
+
 /// Heikle Fotos vor dem Teilen (#727) am Rechner – wie im Browser und auf
 /// dem Telefon, nur ohne Server: Bildvektoren und Textmodell der Suche
 /// liegen hier.
@@ -15,20 +44,20 @@ import 'bibliotheksbild.dart';
 /// oder nichts wirkt heikel, oder es lässt sich nicht prüfen), ohne die
 /// heiklen („Weglassen“) – `null`, wenn abgebrochen wurde. Ohne
 /// Textmodell wird ohne Frage geteilt wie bisher: Es ist ein Hinweis, kein
-/// Filter.
+/// Filter. Ist geteilt, ruft der Aufrufer [Heikelergebnis.geteilt].
 ///
 /// [pruefung] nur für Tests – sonst die aus dem Textmodell der Bibliothek.
-Future<List<AssetData>?> heikleVorDemTeilen(
+Future<Heikelergebnis?> heikleVorDemTeilen(
   BuildContext context,
   LibraryState library,
   List<AssetData> assets, {
   Heikelpruefung? pruefung,
 }) async {
-  if (assets.isEmpty) return assets;
+  if (assets.isEmpty) return Heikelergebnis._(assets);
   final p = pruefung ?? await heikelpruefungMit(library.clipTextHalter);
-  if (p == null) return assets;
+  if (p == null) return Heikelergebnis._(assets);
   final ids = await heikleUnter(library.db, [for (final a in assets) a.id], p);
-  if (ids.isEmpty || !context.mounted) return assets;
+  if (ids.isEmpty || !context.mounted) return Heikelergebnis._(assets);
   final heikel = {for (final id in ids) id};
   final wahl = await showDialog<_Wahl>(
     context: context,
@@ -44,13 +73,12 @@ Future<List<AssetData>?> heikleVorDemTeilen(
     case null:
       return null;
     case _Wahl.trotzdem:
-      await library.db.fuehreAus(TrotzdemTeilen(ids, DateTime.now()));
-      return assets;
+      return Heikelergebnis._(assets, library.db, ids);
     case _Wahl.weglassen:
-      return [
+      return Heikelergebnis._([
         for (final a in assets)
           if (!heikel.contains(a.id)) a,
-      ];
+      ]);
   }
 }
 
