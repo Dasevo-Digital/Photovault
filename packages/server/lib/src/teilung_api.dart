@@ -217,6 +217,12 @@ class Teilungsapi {
   /// ohne Ort). `freiAb` (ISO-8601 oder `null`) macht eine Zeitkapsel
   /// daraus (#612) oder wieder eine gewöhnliche Teilung; fehlt es, bleibt
   /// es, wie es war.
+  ///
+  /// Hat [empfaenger] das Album über eine Familiengruppe (#724), ändert es
+  /// sich nur dort (409) – wie beim Aufheben. Eine ältere App kennt keine
+  /// Gruppen: Stellte sie hier den Ort um, gälte die Teilung danach für
+  /// das Konto allein und bliebe, wenn es die Gruppe verlässt. Wer das
+  /// wirklich will, schickt `einzeln: true` mit.
   Future<Response> teile(Request r, String album, String empfaenger) async {
     final ich = kontoVon(r).id;
     if (await _eigenesAlbum(r, album) == null) {
@@ -252,6 +258,12 @@ class Teilungsapi {
       } else {
         return _json({'fehler': 'freiAb ist kein Datum'}, status: 400);
       }
+    }
+    final ueberGruppe = _dienst
+        .vonAlbum(ich, album)
+        .any((t) => t.empfaenger == empfaenger && t.gruppe != null);
+    if (ueberGruppe && !(k is Map && k['einzeln'] == true)) {
+      return _json({'fehler': 'über eine Gruppe geteilt'}, status: 409);
     }
     try {
       final t = _dienst.teile(
@@ -1044,6 +1056,10 @@ class Teilungsapi {
   /// eine bestehende, wie sie ist; ein leerer hebt die Einschränkung auf.
   /// `mitOrt` (#463) sagt, ob [konto] den Ort bekommt; allein im Körper
   /// ändert es nur das, fehlt es, bleibt es, wie es war (neu: ohne Ort).
+  ///
+  /// Sieht [konto] die Bibliothek über eine Familiengruppe (#724), ändert
+  /// sie sich nur dort (409), ausser mit `einzeln: true` – wie bei
+  /// [teile].
   Future<Response> partnerSetzen(Request r, String konto) async {
     final ich = kontoVon(r).id;
     if (konto == ich || konten.konto(konto) == null) {
@@ -1065,6 +1081,10 @@ class Teilungsapi {
     final mitOrt = k?['mitOrt'];
     if (mitOrt != null && mitOrt is! bool) {
       return _json({'fehler': 'mitOrt unlesbar'}, status: 400);
+    }
+    if (_dienst.partnerfreigabe(ich, konto)?.gruppe != null &&
+        k?['einzeln'] != true) {
+      return _json({'fehler': 'über eine Gruppe geteilt'}, status: 409);
     }
     // Ein Körper setzt die Einschränkung (ein leerer hebt sie auf) – nur
     // einer, der allein `mitOrt` ändert, lässt sie, wie sie ist.

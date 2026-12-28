@@ -423,12 +423,15 @@ void main() {
     );
     expect(await mitMir(maxToken), hasLength(1));
 
-    // Selbst geteilt, zum Beitragen: gilt allein.
-    await json(
-      'PUT',
-      '/api/v1/alben/urlaub/teilungen/${max.id}',
-      token: erikaToken,
-      daten: {'beitragen': true},
+    // Ausdrücklich selbst geteilt, zum Beitragen: gilt allein.
+    expect(
+      (await json(
+        'PUT',
+        '/api/v1/alben/urlaub/teilungen/${max.id}',
+        token: erikaToken,
+        daten: {'beitragen': true, 'einzeln': true},
+      )).statusCode,
+      200,
     );
     expect((await mitMir(maxToken)).single['beitragen'], isTrue);
     // Hebt sie das auf, sieht Max es wieder über die Gruppe.
@@ -453,6 +456,66 @@ void main() {
     );
     expect(await mitMir(maxToken), isEmpty);
     expect(await mitMir(moritzToken), isEmpty);
+  });
+
+  test('eine App ohne Gruppen macht aus einer Teilung über die Gruppe '
+      'keine eigene: Wer die Gruppe verlässt, sieht nichts mehr', () async {
+    await urlaub();
+    await ladeHoch(erikaToken, 'garten.jpg', 50);
+    final gruppe = await grosseltern();
+    await json(
+      'PUT',
+      '/api/v1/alben/urlaub/gruppen/$gruppe',
+      token: erikaToken,
+      daten: {'beitragen': false},
+    );
+    await json(
+      'PUT',
+      '/api/v1/partner/gruppen/$gruppe',
+      token: erikaToken,
+      daten: {},
+    );
+    // So stellt eine ältere App den Ort für Max um – oder schränkt ein.
+    for (final (pfad, daten) in <(String, Object?)>[
+      ('/api/v1/alben/urlaub/teilungen/${max.id}', {'beitragen': false}),
+      (
+        '/api/v1/alben/urlaub/teilungen/${max.id}',
+        {'beitragen': true, 'mitOrt': true},
+      ),
+      ('/api/v1/partner/${max.id}', {'mitOrt': true}),
+      ('/api/v1/partner/${max.id}', {'ab': '2026-01-01'}),
+      ('/api/v1/partner/${max.id}', null),
+    ]) {
+      final r = await json('PUT', pfad, token: erikaToken, daten: daten);
+      expect(r.statusCode, 409, reason: '$pfad $daten');
+      expect((await jsonAus(r))['fehler'], 'über eine Gruppe geteilt');
+    }
+    expect(
+      Albumteilungen(sdb).vonAlbum(erika.id, 'urlaub').map((t) => t.gruppe),
+      everyElement(gruppe),
+    );
+    expect(
+      Albumteilungen(sdb).partnerfreigabe(erika.id, max.id)!.gruppe,
+      gruppe,
+    );
+    expect((await mitMir(maxToken)).single['mitOrt'], isFalse);
+
+    // Erika nimmt Max aus der Gruppe: Album und Bibliothek sind für ihn zu.
+    await frag(
+      'DELETE',
+      '/api/v1/gruppen/$gruppe/mitglieder/${max.id}',
+      token: erikaToken,
+    );
+    expect(await mitMir(maxToken), isEmpty);
+    expect(
+      (await frag(
+        'GET',
+        '/api/v1/partner/von/${erika.id}/aufnahmen',
+        token: maxToken,
+      )).statusCode,
+      404,
+    );
+    expect(await mitMir(moritzToken), hasLength(1));
   });
 
   test('wer ein Gruppenalbum verlässt, bekommt es nicht beim nächsten '

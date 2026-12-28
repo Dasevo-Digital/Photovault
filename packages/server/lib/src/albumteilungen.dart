@@ -171,6 +171,8 @@ class Albumteilungen {
   ///
   /// Hatte [empfaenger] das Album über eine Familiengruppe (#724), gilt es
   /// danach für ihn allein: Es bleibt, auch wenn er die Gruppe verlässt.
+  /// Der Weg über die Schnittstelle tut das nur auf ausdrücklichen Wunsch
+  /// (`Teilungsapi.teile`).
   Albumteilung teile({
     required String besitzer,
     required String album,
