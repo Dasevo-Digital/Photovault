@@ -118,11 +118,13 @@ class _JahresendKarteState extends State<JahresendKarte> {
     // Das erste Laden; der Strom hält die Meldung, bis jemand zuhört.
     _aenderungen.add(null);
     // Die erste Meldung ist der Stand beim Abonnieren, keine Änderung.
+    // Ein Fehler ist keine Änderung: Er kommt etwa, wenn die Bibliothek
+    // beim Abmelden schliesst, solange die Seite noch steht.
     _bibliothek = widget.sitzung.db.erinnerungsAenderungen().skip(1).listen((
       _,
     ) {
       if (!_aenderungen.isClosed) _aenderungen.add(null);
-    });
+    }, onError: (Object _, StackTrace _) {});
     _lebenslauf = AppLifecycleListener(onResume: () => _tagPruefen.add(null));
   }
 

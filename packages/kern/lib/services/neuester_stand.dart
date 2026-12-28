@@ -35,7 +35,8 @@ DateTime kalendertag(DateTime zeit) =>
 /// sofort, am Fenster vorbei.
 ///
 /// Gibt [laden] einen Fehler, kommt er als Fehler im Strom; die nächste
-/// Meldung versucht es neu.
+/// Meldung versucht es neu. Ein Fehler in [aenderungen] selbst wird
+/// übergangen.
 Stream<T> neuesterStand<T>({
   required Stream<void> aenderungen,
   required Future<T> Function(DateTime heute) laden,
@@ -105,7 +106,17 @@ Stream<T> neuesterStand<T>({
 
   regler = StreamController<T>(
     onListen: () {
-      horcher = aenderungen.listen((_) => gemeldet());
+      // Auch [aenderungen] kann scheitern: `erinnerungsAenderungen()`
+      // fragt die Bibliothek, und schliesst sie (Wechseln, Verlegen,
+      // Verbinden mit dem Server), während der Abschnitt steht, kommt die
+      // Abfrage als Fehler an. Ohne eigenen Abnehmer war das ein
+      // unbehandelter Fehler der Zone – im Katalogtest unter Linux ein
+      // roter Lauf. Eine gescheiterte Meldung ist keine Änderung; die
+      // nächste Meldung lädt wie sonst.
+      horcher = aenderungen.listen(
+        (_) => gemeldet(),
+        onError: (Object _, StackTrace _) {},
+      );
       wecker = tagPruefen?.listen((_) => pruefeTag());
       uhr = Timer.periodic(tagespruefung, (_) => pruefeTag());
     },

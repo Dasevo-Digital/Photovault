@@ -199,6 +199,36 @@ void main() {
     });
   });
 
+  test('ein Fehler der Änderungsmeldung bleibt nicht unbehandelt', () {
+    // `erinnerungsAenderungen()` fragt die Bibliothek. Schliesst sie,
+    // während der Abschnitt steht, kommt ein Fehler im Strom an – ohne
+    // eigenen Abnehmer ein unbehandelter Fehler der Zone (rot im
+    // Katalogtest unter Linux, beim Schliessen am Testende).
+    fakeAsync((zeit) {
+      final aenderungen = StreamController<void>();
+      var laeufe = 0;
+      final fehler = <Object>[];
+      neuesterStand<int>(
+        aenderungen: aenderungen.stream,
+        laden: (_) async => ++laeufe,
+        fenster: const Duration(seconds: 1),
+      ).listen((_) {}, onError: fehler.add);
+      aenderungen.add(null);
+      zeit.flushMicrotasks();
+      expect(laeufe, 1);
+
+      aenderungen.addError(StateError('Bibliothek geschlossen'));
+      zeit.elapse(const Duration(seconds: 2));
+      expect(laeufe, 1, reason: 'ein Fehler ist keine Änderung');
+      expect(fehler, isEmpty);
+
+      aenderungen.add(null);
+      zeit.elapse(const Duration(seconds: 2));
+      expect(laeufe, 2, reason: 'die nächste Meldung lädt wie sonst');
+      unawaited(aenderungen.close());
+    });
+  });
+
   test('nach dem Abmelden lädt nichts mehr', () {
     fakeAsync((zeit) {
       final aenderungen = StreamController<void>.broadcast();

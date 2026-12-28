@@ -170,9 +170,12 @@ class _AlbumAnordnenState extends State<AlbumAnordnen> {
   @override
   void initState() {
     super.initState();
+    // Scheitert eine Abfrage (etwa, weil die Bibliothek beim Abmelden
+    // schliesst), bleibt die letzte Liste stehen; die nächste Änderung
+    // fragt neu.
     _abo = _db.watchAlbumAssets(widget.album.id).listen((a) {
       if (mounted) setState(() => _aufnahmen = a);
-    });
+    }, onError: (Object _, StackTrace _) {});
   }
 
   @override
