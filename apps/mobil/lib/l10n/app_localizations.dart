@@ -1663,6 +1663,12 @@ abstract class AppTexte {
   /// **'Gesicherte Aufnahmen vom Gerät löschen – auf dem Server bleiben sie.'**
   String get sicherungFreigebenHinweis;
 
+  /// No description provided for @sicherungFreigebenHinweisIos.
+  ///
+  /// In de, this message translates to:
+  /// **'Gesicherte Aufnahmen vom Gerät löschen – auf dem Server bleiben sie. Mit iCloud-Fotos gehen sie auch dort und auf deinen anderen Geräten.'**
+  String get sicherungFreigebenHinweisIos;
+
   /// No description provided for @sicherungFreigebenGesperrt.
   ///
   /// In de, this message translates to:
@@ -1794,6 +1800,12 @@ abstract class AppTexte {
   /// In de, this message translates to:
   /// **'{n, plural, =0{Nichts ausgewählt} =1{1 Aufnahme, etwa {groesse}} other{{n} Aufnahmen, etwa {groesse}}}'**
   String sicherungFreigebenVorschau(int n, String groesse);
+
+  /// No description provided for @sicherungFreigebenNurIcloud.
+  ///
+  /// In de, this message translates to:
+  /// **'{n, plural, =1{Von 1 Aufnahme liegt nur eine Vorschau auf dem Gerät, das Original in iCloud: Sie gibt kaum Platz frei und zählt oben nicht mit.} other{Von {n} Aufnahmen liegt nur eine Vorschau auf dem Gerät, das Original in iCloud: Sie geben kaum Platz frei und zählen oben nicht mit.}}'**
+  String sicherungFreigebenNurIcloud(int n);
 
   /// No description provided for @sicherungFreigegeben.
   ///
@@ -5260,7 +5272,7 @@ abstract class AppTexte {
   /// No description provided for @loeschenAuchTelefonHinweisIos.
   ///
   /// In de, this message translates to:
-  /// **'Das Gerät fragt gleich selbst noch einmal nach. In Fotos liegen sie danach 30 Tage unter „Zuletzt gelöscht“.'**
+  /// **'Das Gerät fragt gleich selbst noch einmal nach. Mit iCloud-Fotos verschwinden sie auch aus iCloud und von deinen anderen Geräten, etwa aus Fotos am Mac. In Fotos liegen sie danach 30 Tage unter „Zuletzt gelöscht“.'**
   String get loeschenAuchTelefonHinweisIos;
 
   /// No description provided for @loeschenAuchTelefonHinweisAndroid10.

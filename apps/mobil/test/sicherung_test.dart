@@ -53,6 +53,21 @@ class _Rolle implements Kamerarolle {
     );
   }
 
+  /// Das Original von [id] liegt nur in iCloud, auf dem Telefon eine
+  /// Vorschau (#730) – `lokal` sagt nein.
+  void nurInIcloud(String id) {
+    final i = eintraege_.indexWhere((x) => x.id == id);
+    final alt = eintraege_[i];
+    eintraege_[i] = Rolleneintrag(
+      id: id,
+      geaendert: alt.geaendert,
+      aufgenommen: alt.aufgenommen,
+      video: alt.video,
+      dateien: alt.dateien,
+      lokal: () async => false,
+    );
+  }
+
   void livePhoto(String id, File bild, File film) => eintraege_.insert(
     0,
     _eintrag(id, [('bild', bild), ('video', film)], null),
@@ -538,6 +553,27 @@ void main() {
     }
     return db;
   }
+
+  test('Speicher freigeben: liegt das Original nur in iCloud, steht es dabei '
+      '(#730)', () async {
+    rolle
+      ..foto('g730a', server.jpeg('FREI_730A.JPG', 87))
+      ..foto('g730b', server.jpeg('FREI_730B.JPG', 246));
+    await lauf().laufe();
+    rolle.nurInIcloud('g730b');
+    final db = await kopieMit(await eigene('FREI_730'));
+    final f = Speicherfreigabe(
+      stand: stand,
+      rolle: rolle,
+      db: db,
+      verbindung: telefon,
+    );
+    final k = {for (final x in await f.kandidatenMitAngaben()) x.lokal: x};
+    // Beide dürfen gehen, aber nur eines gibt Platz frei.
+    expect(k.keys, unorderedEquals(['g730a', 'g730b']));
+    expect(k['g730a']!.aufDemGeraet, isTrue);
+    expect(k['g730b']!.aufDemGeraet, isFalse);
+  });
 
   test(
     'Serie: alle Bilder gesichert, gestapelt, nichts davon zum Löschen (#314)',

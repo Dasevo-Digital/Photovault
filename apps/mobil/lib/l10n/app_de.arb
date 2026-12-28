@@ -650,6 +650,7 @@
   },
   "sicherungFreigeben": "Speicher freigeben",
   "sicherungFreigebenHinweis": "Gesicherte Aufnahmen vom Gerät löschen – auf dem Server bleiben sie.",
+  "sicherungFreigebenHinweisIos": "Gesicherte Aufnahmen vom Gerät löschen – auf dem Server bleiben sie. Mit iCloud-Fotos gehen sie auch dort und auf deinen anderen Geräten.",
   "sicherungFreigebenGesperrt": "Geht nur, solange der Abgleich mit dem Server läuft. Sonst lässt sich nicht prüfen, ob die Aufnahmen dort noch liegen.",
   "sicherungFreigebenUngeprueft": "Nichts gelöscht: Der Server konnte nicht bestätigen, was er noch hat. {grund}",
   "@sicherungFreigebenUngeprueft": {
@@ -703,6 +704,8 @@
       }
     }
   },
+  "sicherungFreigebenNurIcloud": "{n, plural, =1{Von 1 Aufnahme liegt nur eine Vorschau auf dem Gerät, das Original in iCloud: Sie gibt kaum Platz frei und zählt oben nicht mit.} other{Von {n} Aufnahmen liegt nur eine Vorschau auf dem Gerät, das Original in iCloud: Sie geben kaum Platz frei und zählen oben nicht mit.}}",
+  "@sicherungFreigebenNurIcloud": {"placeholders": {"n": {"type": "int"}}},
   "sicherungFreigegeben": "{n, plural, =0{Nichts gelöscht} =1{1 Aufnahme vom Gerät gelöscht} other{{n} Aufnahmen vom Gerät gelöscht}}",
   "@sicherungFreigegeben": {
     "placeholders": {
@@ -1781,7 +1784,7 @@
     }
   },
   "loeschenAuchTelefonHinweis": "Das Gerät fragt gleich selbst noch einmal nach. In der Galerie liegen sie danach 30 Tage im Papierkorb.",
-  "loeschenAuchTelefonHinweisIos": "Das Gerät fragt gleich selbst noch einmal nach. In Fotos liegen sie danach 30 Tage unter „Zuletzt gelöscht“.",
+  "loeschenAuchTelefonHinweisIos": "Das Gerät fragt gleich selbst noch einmal nach. Mit iCloud-Fotos verschwinden sie auch aus iCloud und von deinen anderen Geräten, etwa aus Fotos am Mac. In Fotos liegen sie danach 30 Tage unter „Zuletzt gelöscht“.",
   "loeschenAuchTelefonHinweisAndroid10": "Android 10 fragt bei jeder Aufnahme einzeln nach, darum gehen höchstens {n} auf einmal. Einen Papierkorb gibt es dort nicht.",
   "@loeschenAuchTelefonHinweisAndroid10": {"placeholders": {"n": {"type": "int"}}},
   "loeschenAuchTelefonHinweisAndroidAlt": "Diese Android-Version fragt nicht noch einmal nach und hat keinen Papierkorb: Vom Gerät sind sie dann endgültig weg.",

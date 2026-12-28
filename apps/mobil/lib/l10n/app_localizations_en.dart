@@ -1101,6 +1101,10 @@ class AppTexteEn extends AppTexte {
       'Delete backed-up photos from this device – they stay on the server.';
 
   @override
+  String get sicherungFreigebenHinweisIos =>
+      'Delete backed-up photos from this device – they stay on the server. With iCloud Photos they also go from iCloud and your other devices.';
+
+  @override
   String get sicherungFreigebenGesperrt =>
       'Only available while syncing with the server works. Otherwise there is no way to check that the photos are still there.';
 
@@ -1187,6 +1191,19 @@ class AppTexteEn extends AppTexte {
       other: '$n items, about $groesse',
       one: '1 item, about $groesse',
       zero: 'Nothing selected',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String sicherungFreigebenNurIcloud(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other:
+          'For $n items only a preview is on this device and the original is in iCloud: they free hardly any space and are not counted above.',
+      one:
+          'For 1 item only a preview is on this device and the original is in iCloud: it frees hardly any space and is not counted above.',
     );
     return '$_temp0';
   }
@@ -3496,7 +3513,7 @@ class AppTexteEn extends AppTexte {
 
   @override
   String get loeschenAuchTelefonHinweisIos =>
-      'The device will ask once more. In Photos they stay under “Recently Deleted” for 30 days.';
+      'The device will ask once more. With iCloud Photos they are also removed from iCloud and your other devices, such as Photos on the Mac. In Photos they stay under “Recently Deleted” for 30 days.';
 
   @override
   String loeschenAuchTelefonHinweisAndroid10(int n) {

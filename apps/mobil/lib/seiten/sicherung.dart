@@ -170,9 +170,13 @@ class Sicherungsseite extends StatelessWidget {
                   // auf dem Server noch liegt (#425).
                   enabled: dienst.freigabeMoeglich,
                   subtitle: Text(
-                    dienst.freigabeMoeglich
-                        ? t.sicherungFreigebenHinweis
-                        : t.sicherungFreigebenGesperrt,
+                    !dienst.freigabeMoeglich
+                        ? t.sicherungFreigebenGesperrt
+                        // Mit iCloud-Fotos geht es auch dort und auf den
+                        // anderen Geräten (#730).
+                        : Platform.isIOS
+                        ? t.sicherungFreigebenHinweisIos
+                        : t.sicherungFreigebenHinweis,
                   ),
                   onTap: () => _freigeben(context, db!),
                 ),

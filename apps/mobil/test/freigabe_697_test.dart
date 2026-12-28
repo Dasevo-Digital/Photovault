@@ -38,6 +38,7 @@ Freigabekandidat _k(
   bool video = false,
   bool favorit = false,
   int bytes = _mb,
+  bool aufDemGeraet = true,
 }) => Freigabekandidat(
   lokal: id,
   aufnahme: 'pv-$id',
@@ -45,9 +46,12 @@ Freigabekandidat _k(
   video: video,
   favorit: favorit,
   bytes: bytes,
+  aufDemGeraet: aufDemGeraet,
 );
 
-final _kandidaten = [
+var _kandidaten = _vorgabe;
+
+final _vorgabe = [
   _k('foto'),
   _k('video', video: true, bytes: 100 * _mb),
   _k('im-album', bytes: 2 * _mb),
@@ -150,6 +154,7 @@ void main() {
     tearDown(() {
       stand.schliesse();
       ordner.deleteSync(recursive: true);
+      _kandidaten = _vorgabe;
     });
 
     Future<({AppTexte t, List<String>? Function() ergebnis})> oeffne(
@@ -238,6 +243,37 @@ void main() {
       expect(w.art, Freigabeart.fotos);
       expect(w.favoritenBehalten, isTrue);
       expect(w.albenBehalten, {'urlaub'});
+    });
+
+    testWidgets('nur Originale auf dem Gerät zählen für die Grösse (#730)', (
+      tester,
+    ) async {
+      // Mit iCloud-Fotos und „Speicher optimieren“ liegt oft nur eine
+      // Vorschau auf dem Telefon: Die Vorschau versprach trotzdem die
+      // ganze Grösse des Originals.
+      _kandidaten = [
+        _k('hier', bytes: 3 * _mb),
+        _k('icloud-1', bytes: 400 * _mb, aufDemGeraet: false),
+        _k('icloud-2', video: true, bytes: 900 * _mb, aufDemGeraet: false),
+      ];
+      final (:t, :ergebnis) = await oeffne(tester);
+      expect(
+        find.text(t.sicherungFreigebenVorschau(3, groessentext(3 * _mb))),
+        findsOneWidget,
+      );
+      expect(find.text(t.sicherungFreigebenNurIcloud(2)), findsOneWidget);
+      // Gelöscht werden sie trotzdem, wenn sie gewählt sind.
+      await tester.tap(find.text(t.sicherungFreigebenFotos));
+      await tester.pumpAndSettle();
+      expect(find.text(t.sicherungFreigebenNurIcloud(1)), findsOneWidget);
+      await tester.tap(find.text(t.sicherungFreigebenLoeschen));
+      await tester.pumpAndSettle();
+      expect(ergebnis(), ['hier', 'icloud-1']);
+    });
+
+    testWidgets('ohne iCloud-Originale kein Hinweis darauf', (tester) async {
+      await oeffne(tester);
+      expect(find.textContaining('iCloud'), findsNothing);
     });
 
     testWidgets('Abbrechen löscht nichts und merkt nichts', (tester) async {

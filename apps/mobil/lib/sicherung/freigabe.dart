@@ -98,8 +98,19 @@ class Speicherfreigabe {
       ]))
         a.id: a,
     };
+    // Ob das Original auf dem Telefon liegt (#730) – je ein Aufruf, darum
+    // in Stücken nebeneinander.
+    final hier = <bool>[];
+    for (var i = 0; i < bleiben.length; i += 32) {
+      final ende = i + 32 > bleiben.length ? bleiben.length : i + 32;
+      hier.addAll(
+        await Future.wait([
+          for (final x in bleiben.sublist(i, ende)) _liegtHier(x.e),
+        ]),
+      );
+    }
     final aus = <Freigabekandidat>[];
-    for (final (:lokal, :aufnahme, :e) in bleiben) {
+    for (final (i, (:lokal, :aufnahme, :e)) in bleiben.indexed) {
       final a = aufnahmen[aufnahme];
       final p = partner[a?.linkedAssetId];
       aus.add(
@@ -110,10 +121,21 @@ class Speicherfreigabe {
           video: e.video,
           favorit: e.favorit || (a?.isFavorite ?? false),
           bytes: (a?.fileSizeBytes ?? 0) + (p?.fileSizeBytes ?? 0),
+          aufDemGeraet: hier[i],
         ),
       );
     }
     return aus;
+  }
+
+  /// Ob das Original von [e] auf dem Telefon liegt; weiss die Rolle es
+  /// nicht oder scheitert die Frage, wie bisher ja.
+  static Future<bool> _liegtHier(Rolleneintrag e) async {
+    try {
+      return await e.lokal?.call() ?? true;
+    } on Object {
+      return true;
+    }
   }
 
   /// Welche von [ids] der Server als vorhanden meldet. `aufnahmen/liste`
@@ -165,6 +187,7 @@ class Freigabekandidat {
     required this.video,
     this.favorit = false,
     this.bytes = 0,
+    this.aufDemGeraet = true,
   });
 
   /// Die Kennung auf dem Telefon.
@@ -184,6 +207,12 @@ class Freigabekandidat {
   /// Wie viel Platz sie belegt, laut Bibliothek (beim Live Photo Bild und
   /// Video); 0, wenn unbekannt.
   final int bytes;
+
+  /// Ob ihr Original auf dem Telefon liegt (#730). Mit iCloud-Fotos und
+  /// „iPhone-Speicher optimieren“ liegt dort oft nur eine Vorschau, das
+  /// Original in iCloud: Löschen gibt dann kaum Platz frei, und [bytes]
+  /// zählt für die Vorschau des Blatts nicht mit.
+  final bool aufDemGeraet;
 }
 
 /// Ab welchem Alter „Speicher freigeben“ löscht (#697).

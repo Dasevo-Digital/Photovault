@@ -117,7 +117,15 @@ class _FreigabeblattState extends State<Freigabeblatt> {
       inAlben: {for (final id in _wahl.albenBehalten) ...?_inhalt[id]},
       jetzt: widget.jetzt(),
     );
-    final bytes = gewaehlt.fold<int>(0, (s, k) => s + k.bytes);
+    // Was wirklich frei wird (#730): Liegt nur eine Vorschau auf dem
+    // Telefon und das Original in iCloud, zählt die Grösse nicht. Vorher
+    // versprach die Vorschau mit iCloud-Fotos oft Gigabytes, frei wurde
+    // kaum etwas.
+    final bytes = gewaehlt.fold<int>(
+      0,
+      (s, k) => s + (k.aufDemGeraet ? k.bytes : 0),
+    );
+    final nurIcloud = gewaehlt.where((k) => !k.aufDemGeraet).length;
     final fehler = [
       for (final id in _wahl.albenBehalten) ?_fehler[id],
     ].firstOrNull;
@@ -245,6 +253,11 @@ class _FreigabeblattState extends State<Freigabeblatt> {
             t.sicherungFreigebenVorschau(gewaehlt.length, groessentext(bytes)),
             style: themen.titleMedium,
           ),
+          if (nurIcloud > 0)
+            Text(
+              t.sicherungFreigebenNurIcloud(nurIcloud),
+              style: themen.bodySmall,
+            ),
           const SizedBox(height: 8),
           Row(
             mainAxisAlignment: MainAxisAlignment.end,

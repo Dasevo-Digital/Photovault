@@ -1104,6 +1104,10 @@ class AppTexteDe extends AppTexte {
       'Gesicherte Aufnahmen vom Gerät löschen – auf dem Server bleiben sie.';
 
   @override
+  String get sicherungFreigebenHinweisIos =>
+      'Gesicherte Aufnahmen vom Gerät löschen – auf dem Server bleiben sie. Mit iCloud-Fotos gehen sie auch dort und auf deinen anderen Geräten.';
+
+  @override
   String get sicherungFreigebenGesperrt =>
       'Geht nur, solange der Abgleich mit dem Server läuft. Sonst lässt sich nicht prüfen, ob die Aufnahmen dort noch liegen.';
 
@@ -1190,6 +1194,19 @@ class AppTexteDe extends AppTexte {
       other: '$n Aufnahmen, etwa $groesse',
       one: '1 Aufnahme, etwa $groesse',
       zero: 'Nichts ausgewählt',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String sicherungFreigebenNurIcloud(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other:
+          'Von $n Aufnahmen liegt nur eine Vorschau auf dem Gerät, das Original in iCloud: Sie geben kaum Platz frei und zählen oben nicht mit.',
+      one:
+          'Von 1 Aufnahme liegt nur eine Vorschau auf dem Gerät, das Original in iCloud: Sie gibt kaum Platz frei und zählt oben nicht mit.',
     );
     return '$_temp0';
   }
@@ -3506,7 +3523,7 @@ class AppTexteDe extends AppTexte {
 
   @override
   String get loeschenAuchTelefonHinweisIos =>
-      'Das Gerät fragt gleich selbst noch einmal nach. In Fotos liegen sie danach 30 Tage unter „Zuletzt gelöscht“.';
+      'Das Gerät fragt gleich selbst noch einmal nach. Mit iCloud-Fotos verschwinden sie auch aus iCloud und von deinen anderen Geräten, etwa aus Fotos am Mac. In Fotos liegen sie danach 30 Tage unter „Zuletzt gelöscht“.';
 
   @override
   String loeschenAuchTelefonHinweisAndroid10(int n) {

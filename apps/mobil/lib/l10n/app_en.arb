@@ -518,6 +518,7 @@
   },
   "sicherungFreigeben": "Free up space",
   "sicherungFreigebenHinweis": "Delete backed-up photos from this device – they stay on the server.",
+  "sicherungFreigebenHinweisIos": "Delete backed-up photos from this device – they stay on the server. With iCloud Photos they also go from iCloud and your other devices.",
   "sicherungFreigebenGesperrt": "Only available while syncing with the server works. Otherwise there is no way to check that the photos are still there.",
   "sicherungFreigebenUngeprueft": "Nothing deleted: the server could not confirm what it still has. {grund}",
   "@sicherungFreigebenUngeprueft": {
@@ -554,6 +555,7 @@
   "sicherungFreigebenKeineAlben": "No albums on the device",
   "sicherungFreigebenAlbenFehler": "The albums could not be read – so nothing will be deleted. {grund}",
   "sicherungFreigebenVorschau": "{n, plural, =0{Nothing selected} =1{1 item, about {groesse}} other{{n} items, about {groesse}}}",
+  "sicherungFreigebenNurIcloud": "{n, plural, =1{For 1 item only a preview is on this device and the original is in iCloud: it frees hardly any space and is not counted above.} other{For {n} items only a preview is on this device and the original is in iCloud: they free hardly any space and are not counted above.}}",
   "sicherungFreigegeben": "{n, plural, =0{Nothing deleted} =1{1 photo deleted from this device} other{{n} photos deleted from this device}}",
   "@sicherungFreigegeben": {
     "placeholders": {
@@ -1170,7 +1172,7 @@
   "einstSicherungText": "New photos and videos on this device go to the server by themselves. Applies to this device only.",
   "loeschenAuchTelefon": "{n, plural, =1{Also delete from this device's photo library} other{Also delete {n} of them from this device's photo library}}",
   "loeschenAuchTelefonHinweis": "The device will ask once more. In the gallery they stay in the trash for 30 days.",
-  "loeschenAuchTelefonHinweisIos": "The device will ask once more. In Photos they stay under “Recently Deleted” for 30 days.",
+  "loeschenAuchTelefonHinweisIos": "The device will ask once more. With iCloud Photos they are also removed from iCloud and your other devices, such as Photos on the Mac. In Photos they stay under “Recently Deleted” for 30 days.",
   "loeschenAuchTelefonHinweisAndroid10": "Android 10 asks for each item separately, so at most {n} go at once. There is no trash there.",
   "loeschenAuchTelefonHinweisAndroidAlt": "This Android version does not ask again and has no trash: they are then gone from the device for good.",
   "vomTelefonGeloescht": "{n, plural, =0{Nothing deleted from the device} =1{1 item also deleted from the device} other{{n} items also deleted from the device}}",
