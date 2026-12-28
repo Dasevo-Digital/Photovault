@@ -1549,6 +1549,12 @@ abstract class AppTexte {
   /// **'{n, plural, =1{1 ließ sich nicht laden.} other{{n} ließen sich nicht laden.}}'**
   String originaleFehlgeschlagen(int n);
 
+  /// No description provided for @auswahlNichtAbgelegt.
+  ///
+  /// In de, this message translates to:
+  /// **'{n, plural, =1{1 ließ sich nicht auf dem Gerät ablegen.} other{{n} ließen sich nicht auf dem Gerät ablegen.}}'**
+  String auswahlNichtAbgelegt(int n);
+
   /// No description provided for @auswahlKeinZugriff.
   ///
   /// In de, this message translates to:
@@ -1690,7 +1696,7 @@ abstract class AppTexte {
   /// No description provided for @sicherungFreigebenText.
   ///
   /// In de, this message translates to:
-  /// **'Nur Aufnahmen, die unverändert und sicher auf dem Server liegen. Das Gerät fragt gleich noch einmal nach.'**
+  /// **'Nur Aufnahmen, die unverändert und sicher auf dem Server liegen.'**
   String get sicherungFreigebenText;
 
   /// No description provided for @sicherungFreigebenLoeschen.
@@ -5248,7 +5254,7 @@ abstract class AppTexte {
   /// No description provided for @loeschenAuchTelefonHinweis.
   ///
   /// In de, this message translates to:
-  /// **'Das Gerät fragt gleich selbst noch einmal nach.'**
+  /// **'Das Gerät fragt gleich selbst noch einmal nach. In der Galerie liegen sie danach 30 Tage im Papierkorb.'**
   String get loeschenAuchTelefonHinweis;
 
   /// No description provided for @loeschenAuchTelefonHinweisIos.
@@ -5257,11 +5263,35 @@ abstract class AppTexte {
   /// **'Das Gerät fragt gleich selbst noch einmal nach. In Fotos liegen sie danach 30 Tage unter „Zuletzt gelöscht“.'**
   String get loeschenAuchTelefonHinweisIos;
 
+  /// No description provided for @loeschenAuchTelefonHinweisAndroid10.
+  ///
+  /// In de, this message translates to:
+  /// **'Android 10 fragt bei jeder Aufnahme einzeln nach, darum gehen höchstens {n} auf einmal. Einen Papierkorb gibt es dort nicht.'**
+  String loeschenAuchTelefonHinweisAndroid10(int n);
+
+  /// No description provided for @loeschenAuchTelefonHinweisAndroidAlt.
+  ///
+  /// In de, this message translates to:
+  /// **'Diese Android-Version fragt nicht noch einmal nach und hat keinen Papierkorb: Vom Gerät sind sie dann endgültig weg.'**
+  String get loeschenAuchTelefonHinweisAndroidAlt;
+
   /// No description provided for @vomTelefonGeloescht.
   ///
   /// In de, this message translates to:
   /// **'{n, plural, =0{Vom Gerät nichts gelöscht} =1{1 Aufnahme auch vom Gerät gelöscht} other{{n} Aufnahmen auch vom Gerät gelöscht}}'**
   String vomTelefonGeloescht(int n);
+
+  /// No description provided for @vomGeraetFehler.
+  ///
+  /// In de, this message translates to:
+  /// **'Vom Gerät ließ sich nichts löschen: Das System hat es abgelehnt. Die Aufnahmen liegen dort weiter.'**
+  String get vomGeraetFehler;
+
+  /// No description provided for @vomGeraetRest.
+  ///
+  /// In de, this message translates to:
+  /// **'{n, plural, =1{1 weitere bleibt vorerst auf dem Gerät – Android 10 fragt bei jeder einzeln.} other{{n} weitere bleiben vorerst auf dem Gerät – Android 10 fragt bei jeder einzeln.}}'**
+  String vomGeraetRest(int n);
 
   /// No description provided for @sicherungVomTelefon.
   ///
@@ -5296,7 +5326,7 @@ abstract class AppTexte {
   /// No description provided for @sicherungPapierkorbTelefonText.
   ///
   /// In de, this message translates to:
-  /// **'Diese Aufnahmen liegen in Photo Vault im Papierkorb. Das Gerät fragt gleich noch einmal nach.'**
+  /// **'Diese Aufnahmen liegen in Photo Vault im Papierkorb.'**
   String get sicherungPapierkorbTelefonText;
 
   /// No description provided for @lokalVomTelefonLoeschen.
@@ -5304,6 +5334,12 @@ abstract class AppTexte {
   /// In de, this message translates to:
   /// **'Vom Gerät löschen'**
   String get lokalVomTelefonLoeschen;
+
+  /// No description provided for @lokalLoeschenFrage.
+  ///
+  /// In de, this message translates to:
+  /// **'Diese Aufnahme ist noch nicht gesichert und liegt nur auf dem Gerät. Diese Android-Version fragt nicht noch einmal nach: Sie ist dann endgültig weg.'**
+  String get lokalLoeschenFrage;
 
   /// No description provided for @teilenOriginal.
   ///

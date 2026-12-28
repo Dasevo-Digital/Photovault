@@ -279,9 +279,18 @@ class Sicherungsdienst extends ChangeNotifier {
   Future<void> starte() async {
     if (!einstellungen.an) return;
     try {
-      zugriff = _zugriffAus(
-        await PhotoManager.getPermissionState(requestOption: _option),
-      );
+      var stand = await PhotoManager.getPermissionState(requestOption: _option);
+      // Android 7 bis 9 (#729): Seit das Manifest das Schreibrecht nennt,
+      // meldet photo_manager ohne es „verweigert“ – auch bei einer
+      // Sicherung, die bisher lief. Es gehört zur selben Gruppe wie das
+      // Lesen; ist das erteilt, gibt das System es ohne Dialog dazu.
+      if (stand == PermissionState.denied &&
+          (await PhotoManagerRolle.androidVersion() ?? 99) <= 28) {
+        stand = await PhotoManager.requestPermissionExtend(
+          requestOption: _option,
+        );
+      }
+      zugriff = _zugriffAus(stand);
       await _plane(einstellungen);
       _beobachte();
     } on MissingPluginException {

@@ -1,10 +1,10 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:kern/abgleich/papierkorb.dart';
 
 import '../l10n/app_localizations.dart';
+import '../sicherung/photo_manager_rolle.dart';
 import '../sicherung/telefonloeschung.dart';
 import '../sitzung.dart';
 
@@ -40,6 +40,10 @@ Future<bool?> fragePapierkorb(
   final t = AppTexte.of(context);
   final d = sitzung.sicherung;
   var auchTelefon = telefon != null && (d?.einstellungen.vomTelefon ?? true);
+  final hinweis = telefon == null
+      ? null
+      : loeschhinweis(t, await PhotoManagerRolle.loeschweise());
+  if (!context.mounted) return null;
   final ja = await showDialog<bool>(
     context: context,
     builder: (context) => StatefulBuilder(
@@ -58,11 +62,7 @@ Future<bool?> fragePapierkorb(
                 value: auchTelefon,
                 onChanged: (an) => setze(() => auchTelefon = an ?? false),
                 title: Text(t.loeschenAuchTelefon(telefon.lokal.length)),
-                subtitle: Text(
-                  Platform.isIOS
-                      ? t.loeschenAuchTelefonHinweisIos
-                      : t.loeschenAuchTelefonHinweis,
-                ),
+                subtitle: Text(hinweis!),
               ),
             ],
           ],
@@ -97,12 +97,77 @@ Future<void> loescheVomTelefon(
   Sitzung sitzung,
   Telefonteil telefon,
 ) async {
-  final n = await telefon.loeschung.loesche(telefon.lokal);
+  final r = await vomGeraetLoeschen(
+    bote,
+    t,
+    telefon.lokal,
+    telefon.loeschung.loesche,
+  );
+  if (r == null) return;
   bote
     ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(t.vomTelefonGeloescht(n))));
+    ..showSnackBar(
+      SnackBar(
+        content: Text(mitRest(t, t.vomTelefonGeloescht(r.geloescht), r)),
+      ),
+    );
   unawaited(sitzung.sicherung?.zaehleUngesicherte());
 }
+
+/// Wie viele Aufnahmen unter Android 10 höchstens auf einmal vom Gerät
+/// gehen (#729): Dort fragt das System bei jeder einzeln, und „Speicher
+/// freigeben“ mit „Alle“ öffnete sonst Tausende Dialoge nacheinander.
+const einzelnHoechstens = 20;
+
+/// Was [vomGeraetLoeschen] geschafft hat: wie viele gingen und wie viele
+/// unter Android 10 für das nächste Mal liegen blieben.
+typedef Geraeteloeschung = ({int geloescht, int offen});
+
+/// Löscht [ids] mit [loesche] vom Gerät (#729) – unter Android 10
+/// höchstens [einzelnHoechstens] auf einmal ([weise]). Lehnt das System
+/// ab, sagt unten eine Meldung Bescheid, und es kommt `null`.
+///
+/// **Warum.** Vorher lief das ohne Fang: Unter Android 7 bis 9 warf das
+/// Plugin ohne Schreibrecht, die Suchmeldung von „Speicher freigeben“
+/// verschwand, und sonst geschah nichts.
+Future<Geraeteloeschung?> vomGeraetLoeschen(
+  ScaffoldMessengerState bote,
+  AppTexte t,
+  List<String> ids,
+  Future<int> Function(List<String> ids) loesche, {
+  Future<Loeschweise> Function() weise = PhotoManagerRolle.loeschweise,
+}) async {
+  final teil =
+      await weise() == Loeschweise.einzeln && ids.length > einzelnHoechstens
+      ? ids.sublist(0, einzelnHoechstens)
+      : ids;
+  try {
+    return (geloescht: await loesche(teil), offen: ids.length - teil.length);
+  } on Object catch (f) {
+    debugPrint('Vom Gerät löschen: $f');
+    bote
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(t.vomGeraetFehler)));
+    return null;
+  }
+}
+
+/// [text] und, wenn unter Android 10 etwas liegen blieb, wie viel.
+String mitRest(AppTexte t, String text, Geraeteloeschung r) =>
+    r.offen == 0 ? text : '$text ${t.vomGeraetRest(r.offen)}';
+
+/// Was das System beim Löschen vom Gerät tut (#729) – der Satz unter jeder
+/// Rückfrage dazu. Vorher hiess es unter Android immer, das Gerät frage
+/// noch einmal; unter Android 7 bis 9 tut es das nicht, und einen
+/// Papierkorb gibt es erst ab Android 11.
+String loeschhinweis(AppTexte t, Loeschweise w) => switch (w) {
+  Loeschweise.zuletztGeloescht => t.loeschenAuchTelefonHinweisIos,
+  Loeschweise.papierkorb => t.loeschenAuchTelefonHinweis,
+  Loeschweise.einzeln => t.loeschenAuchTelefonHinweisAndroid10(
+    einzelnHoechstens,
+  ),
+  Loeschweise.sofort => t.loeschenAuchTelefonHinweisAndroidAlt,
+};
 
 /// Die Rückfrage vor dem endgültigen Löschen aus dem Papierkorb (#296).
 Future<bool?> frageEndgueltig(BuildContext context, int anzahl) {

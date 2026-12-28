@@ -7,6 +7,7 @@ import 'package:photo_manager_image_provider/photo_manager_image_provider.dart';
 import 'package:video_player/video_player.dart';
 
 import '../l10n/app_localizations.dart';
+import '../seiten/loeschen.dart' show vomGeraetLoeschen;
 import '../seiten/sicherung.dart';
 import '../sicherung/photo_manager_rolle.dart';
 import '../app_sperre.dart';
@@ -44,11 +45,37 @@ class _LokalbetrachterState extends State<Lokalbetrachter> {
   }
 
   /// Nur auf dem Telefon, also nur dort zu löschen (#205); das System
-  /// fragt selbst noch einmal.
+  /// fragt selbst noch einmal – ausser unter Android 7 bis 9: Dort fragt
+  /// die App selbst (#729), denn die Aufnahme ist noch nicht gesichert.
   Future<void> _vomTelefonLoeschen(LokaleAufnahme a) async {
     final t = AppTexte.of(context);
     final bote = ScaffoldMessenger.of(context);
-    final n = await PhotoManagerRolle().loesche([a.id]);
+    if (await PhotoManagerRolle.loeschweise() == Loeschweise.sofort) {
+      if (!mounted) return;
+      final ja = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(t.lokalVomTelefonLoeschen),
+          content: Text(t.lokalLoeschenFrage),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(t.abbrechen),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(t.sicherungFreigebenLoeschen),
+            ),
+          ],
+        ),
+      );
+      if (ja != true) return;
+    }
+    final r = await vomGeraetLoeschen(bote, t, [
+      a.id,
+    ], PhotoManagerRolle().loesche);
+    if (r == null) return;
+    final n = r.geloescht;
     bote.showSnackBar(SnackBar(content: Text(t.vomTelefonGeloescht(n))));
     if (n == 0) return;
     await widget.sitzung.sicherung?.zaehleUngesicherte();

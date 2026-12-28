@@ -562,6 +562,8 @@
   "@originaleNurTeils": {"placeholders": {"n": {"type": "int"}, "gesamt": {"type": "int"}}},
   "originaleFehlgeschlagen": "{n, plural, =1{1 ließ sich nicht laden.} other{{n} ließen sich nicht laden.}}",
   "@originaleFehlgeschlagen": {"placeholders": {"n": {"type": "int"}}},
+  "auswahlNichtAbgelegt": "{n, plural, =1{1 ließ sich nicht auf dem Gerät ablegen.} other{{n} ließen sich nicht auf dem Gerät ablegen.}}",
+  "@auswahlNichtAbgelegt": {"placeholders": {"n": {"type": "int"}}},
   "auswahlKeinZugriff": "Kein Zugriff auf die Fotomediathek – in den Einstellungen des Geräts erlauben.",
   "kontoZwischenspeicher": "Zwischenspeicher auf dem Gerät",
   "kontoZwischenspeicherStand": "{belegt} von {grenze} – Fotos und Videos, die du angesehen hast, in jeder Fassung. Antippen für die Grenze.",
@@ -667,7 +669,7 @@
       }
     }
   },
-  "sicherungFreigebenText": "Nur Aufnahmen, die unverändert und sicher auf dem Server liegen. Das Gerät fragt gleich noch einmal nach.",
+  "sicherungFreigebenText": "Nur Aufnahmen, die unverändert und sicher auf dem Server liegen.",
   "sicherungFreigebenLoeschen": "Löschen",
   "sicherungFreigebenAlter": "Älter als",
   "sicherungFreigebenAlter30Tage": "30 Tage",
@@ -1778,8 +1780,11 @@
       }
     }
   },
-  "loeschenAuchTelefonHinweis": "Das Gerät fragt gleich selbst noch einmal nach.",
+  "loeschenAuchTelefonHinweis": "Das Gerät fragt gleich selbst noch einmal nach. In der Galerie liegen sie danach 30 Tage im Papierkorb.",
   "loeschenAuchTelefonHinweisIos": "Das Gerät fragt gleich selbst noch einmal nach. In Fotos liegen sie danach 30 Tage unter „Zuletzt gelöscht“.",
+  "loeschenAuchTelefonHinweisAndroid10": "Android 10 fragt bei jeder Aufnahme einzeln nach, darum gehen höchstens {n} auf einmal. Einen Papierkorb gibt es dort nicht.",
+  "@loeschenAuchTelefonHinweisAndroid10": {"placeholders": {"n": {"type": "int"}}},
+  "loeschenAuchTelefonHinweisAndroidAlt": "Diese Android-Version fragt nicht noch einmal nach und hat keinen Papierkorb: Vom Gerät sind sie dann endgültig weg.",
   "vomTelefonGeloescht": "{n, plural, =0{Vom Gerät nichts gelöscht} =1{1 Aufnahme auch vom Gerät gelöscht} other{{n} Aufnahmen auch vom Gerät gelöscht}}",
   "@vomTelefonGeloescht": {
     "placeholders": {
@@ -1788,13 +1793,17 @@
       }
     }
   },
+  "vomGeraetFehler": "Vom Gerät ließ sich nichts löschen: Das System hat es abgelehnt. Die Aufnahmen liegen dort weiter.",
+  "vomGeraetRest": "{n, plural, =1{1 weitere bleibt vorerst auf dem Gerät – Android 10 fragt bei jeder einzeln.} other{{n} weitere bleiben vorerst auf dem Gerät – Android 10 fragt bei jeder einzeln.}}",
+  "@vomGeraetRest": {"placeholders": {"n": {"type": "int"}}},
   "sicherungVomTelefon": "Beim Löschen auch vom Gerät löschen",
   "sicherungVomTelefonHinweis": "Für Fotos, die dieses Gerät gesichert hat. Die Rückfrage beim Löschen zeigt das Häkchen so voreingestellt.",
   "sicherungPapierkorbTelefon": "Gelöschtes auch vom Gerät entfernen",
   "sicherungPapierkorbTelefonHinweis": "Was in Photo Vault im Papierkorb liegt – auch auf einem anderen Gerät gelöscht – aus der Fotomediathek dieses Geräts löschen.",
   "sicherungPapierkorbTelefonNichts": "Nichts zu entfernen: Kein Foto aus dem Papierkorb liegt noch auf dem Gerät.",
-  "sicherungPapierkorbTelefonText": "Diese Aufnahmen liegen in Photo Vault im Papierkorb. Das Gerät fragt gleich noch einmal nach.",
+  "sicherungPapierkorbTelefonText": "Diese Aufnahmen liegen in Photo Vault im Papierkorb.",
   "lokalVomTelefonLoeschen": "Vom Gerät löschen",
+  "lokalLoeschenFrage": "Diese Aufnahme ist noch nicht gesichert und liegt nur auf dem Gerät. Diese Android-Version fragt nicht noch einmal nach: Sie ist dann endgültig weg.",
   "teilenOriginal": "Original",
   "teilenOriginalHinweis": "Die Datei, wie sie aufgenommen wurde – auch RAW und Video.",
   "teilenPrivatzone": "Aus einer Privatzone ohne Ort.",

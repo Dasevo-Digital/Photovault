@@ -355,6 +355,10 @@ class _AuswahlleisteState extends State<Auswahlleiste> {
         if (!schonDa.contains(z.id)) z,
     ];
     if (!context.mounted) return;
+    // Was geladen war, aber nicht in die Fotomediathek ging (#729) – etwa
+    // unter Android 7 bis 9 ohne Schreibrecht. Das hiess bisher „ließ sich
+    // nicht laden“.
+    var nichtAbgelegt = 0;
     final l = offen.isEmpty
         ? (
             geladen: const <(Rasterzeile, File, String)>[],
@@ -369,23 +373,30 @@ class _AuswahlleisteState extends State<Auswahlleiste> {
               final bewegung = ablage.livePhotos
                   ? await _bewegungsteil(z)
                   : null;
-              final neu = await ablage.speichere(
-                f,
-                z,
-                Geraeteangaben.fuer(z, bewegung: bewegung),
-              );
+              final ({String id, DateTime geaendert})? neu;
+              try {
+                neu = await ablage.speichere(
+                  f,
+                  z,
+                  Geraeteangaben.fuer(z, bewegung: bewegung),
+                );
+              } on Object {
+                nichtAbgelegt++;
+                rethrow;
+              }
               if (neu != null) d?.merkeAufsTelefon(neu.id, neu.geaendert, z.id);
             },
           );
     if (l == null) return; // abgebrochen; was gespeichert ist, bleibt
+    final nichtGeladen = l.fehlgeschlagen - nichtAbgelegt;
     bote.showSnackBar(
       SnackBar(
         content: Text(
           [
             t.auswahlGespeichert(l.geladen.length),
             if (schonDa.isNotEmpty) t.auswahlSchonAufDemGeraet(schonDa.length),
-            if (l.fehlgeschlagen > 0)
-              t.originaleFehlgeschlagen(l.fehlgeschlagen),
+            if (nichtGeladen > 0) t.originaleFehlgeschlagen(nichtGeladen),
+            if (nichtAbgelegt > 0) t.auswahlNichtAbgelegt(nichtAbgelegt),
           ].join(' '),
         ),
       ),

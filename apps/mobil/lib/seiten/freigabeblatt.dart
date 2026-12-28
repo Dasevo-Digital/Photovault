@@ -4,6 +4,8 @@ import 'package:kern/services/groessentext.dart';
 import '../fehlertext.dart';
 import '../l10n/app_localizations.dart';
 import '../sicherung/freigabe.dart';
+import '../sicherung/photo_manager_rolle.dart' show Loeschweise;
+import 'loeschen.dart' show loeschhinweis;
 
 /// Das Blatt vor „Speicher freigeben“ (#697): Was von den [kandidaten]
 /// gehen soll – älter als …, Fotos oder Videos, Favoriten und bestimmte
@@ -15,19 +17,25 @@ import '../sicherung/freigabe.dart';
 /// [Speicherfreigabe.kandidatenMitAngaben]); das Blatt nimmt nur weg.
 ///
 /// Gibt die Kennungen zurück, die vom Telefon sollen; `null`, wenn
-/// abgebrochen. Danach fragt das Gerät selbst noch einmal.
+/// abgebrochen. Was das System danach tut – noch einmal fragen, in den
+/// Papierkorb legen –, sagt das Blatt nach der [weise] (#729).
 Future<List<String>?> waehleFreigabe(
   BuildContext context,
   Speicherfreigabe freigabe,
   List<Freigabekandidat> kandidaten, {
   DateTime Function() jetzt = DateTime.now,
+  Loeschweise weise = Loeschweise.papierkorb,
 }) => showModalBottomSheet<List<String>>(
   context: context,
   isScrollControlled: true,
   useSafeArea: true,
   showDragHandle: true,
-  builder: (_) =>
-      Freigabeblatt(freigabe: freigabe, kandidaten: kandidaten, jetzt: jetzt),
+  builder: (_) => Freigabeblatt(
+    freigabe: freigabe,
+    kandidaten: kandidaten,
+    jetzt: jetzt,
+    weise: weise,
+  ),
 );
 
 class Freigabeblatt extends StatefulWidget {
@@ -36,11 +44,15 @@ class Freigabeblatt extends StatefulWidget {
     required this.freigabe,
     required this.kandidaten,
     this.jetzt = DateTime.now,
+    this.weise = Loeschweise.papierkorb,
   });
 
   final Speicherfreigabe freigabe;
   final List<Freigabekandidat> kandidaten;
   final DateTime Function() jetzt;
+
+  /// Wie das Telefon löscht (#729).
+  final Loeschweise weise;
 
   @override
   State<Freigabeblatt> createState() => _FreigabeblattState();
@@ -117,7 +129,10 @@ class _FreigabeblattState extends State<Freigabeblatt> {
         children: [
           Text(t.sicherungFreigeben, style: themen.titleLarge),
           const SizedBox(height: 4),
-          Text(t.sicherungFreigebenText, style: themen.bodySmall),
+          Text(
+            '${t.sicherungFreigebenText} ${loeschhinweis(t, widget.weise)}',
+            style: themen.bodySmall,
+          ),
           Flexible(
             child: ListView(
               shrinkWrap: true,

@@ -18,6 +18,7 @@ import '../sicherung/photo_manager_rolle.dart';
 import '../sicherung/sofort.dart';
 import '../sicherung/tempo.dart';
 import 'freigabeblatt.dart';
+import 'loeschen.dart' show loeschhinweis, mitRest, vomGeraetLoeschen;
 
 /// Kamerarolle sichern: ein- und ausschalten, sehen, wie weit es ist, und
 /// was mitgeht.
@@ -57,11 +58,25 @@ class Sicherungsseite extends StatelessWidget {
       bote.showSnackBar(SnackBar(content: Text(t.sicherungFreigebenNichts)));
       return;
     }
+    final weise = await PhotoManagerRolle.loeschweise();
+    if (!context.mounted) return;
     // Was davon gehen soll: älter als …, Favoriten und Alben behalten (#697).
-    final ids = await waehleFreigabe(context, f, kandidaten);
+    final ids = await waehleFreigabe(context, f, kandidaten, weise: weise);
     if (ids == null || ids.isEmpty) return;
-    final n = await f.gib(ids);
-    bote.showSnackBar(SnackBar(content: Text(t.sicherungFreigegeben(n))));
+    // Lehnt das System ab, sagt es eine Meldung (#729).
+    final r = await vomGeraetLoeschen(
+      bote,
+      t,
+      ids,
+      f.gib,
+      weise: () async => weise,
+    );
+    if (r == null) return;
+    bote.showSnackBar(
+      SnackBar(
+        content: Text(mitRest(t, t.sicherungFreigegeben(r.geloescht), r)),
+      ),
+    );
   }
 
   /// Was in Photo Vault im Papierkorb liegt, auch vom Telefon löschen –
@@ -74,6 +89,7 @@ class Sicherungsseite extends StatelessWidget {
     final bote = ScaffoldMessenger.of(context);
     final l = dienst.loeschung(db);
     final ids = await l.ausDemPapierkorb();
+    final weise = await PhotoManagerRolle.loeschweise();
     if (!context.mounted) return;
     if (ids.isEmpty) {
       bote.showSnackBar(
@@ -85,7 +101,9 @@ class Sicherungsseite extends StatelessWidget {
       context: context,
       builder: (context) => AlertDialog(
         title: Text(t.sicherungFreigebenTitel(ids.length)),
-        content: Text(t.sicherungPapierkorbTelefonText),
+        content: Text(
+          '${t.sicherungPapierkorbTelefonText} ${loeschhinweis(t, weise)}',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -99,8 +117,19 @@ class Sicherungsseite extends StatelessWidget {
       ),
     );
     if (ja != true) return;
-    final n = await l.loesche(ids);
-    bote.showSnackBar(SnackBar(content: Text(t.vomTelefonGeloescht(n))));
+    final r = await vomGeraetLoeschen(
+      bote,
+      t,
+      ids,
+      l.loesche,
+      weise: () async => weise,
+    );
+    if (r == null) return;
+    bote.showSnackBar(
+      SnackBar(
+        content: Text(mitRest(t, t.vomTelefonGeloescht(r.geloescht), r)),
+      ),
+    );
   }
 
   Future<void> _einschalten(BuildContext context, bool an) async {

@@ -1003,6 +1003,17 @@ class AppTexteDe extends AppTexte {
   }
 
   @override
+  String auswahlNichtAbgelegt(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n ließen sich nicht auf dem Gerät ablegen.',
+      one: '1 ließ sich nicht auf dem Gerät ablegen.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get auswahlKeinZugriff =>
       'Kein Zugriff auf die Fotomediathek – in den Einstellungen des Geräts erlauben.';
 
@@ -1121,7 +1132,7 @@ class AppTexteDe extends AppTexte {
 
   @override
   String get sicherungFreigebenText =>
-      'Nur Aufnahmen, die unverändert und sicher auf dem Server liegen. Das Gerät fragt gleich noch einmal nach.';
+      'Nur Aufnahmen, die unverändert und sicher auf dem Server liegen.';
 
   @override
   String get sicherungFreigebenLoeschen => 'Löschen';
@@ -3491,11 +3502,20 @@ class AppTexteDe extends AppTexte {
 
   @override
   String get loeschenAuchTelefonHinweis =>
-      'Das Gerät fragt gleich selbst noch einmal nach.';
+      'Das Gerät fragt gleich selbst noch einmal nach. In der Galerie liegen sie danach 30 Tage im Papierkorb.';
 
   @override
   String get loeschenAuchTelefonHinweisIos =>
       'Das Gerät fragt gleich selbst noch einmal nach. In Fotos liegen sie danach 30 Tage unter „Zuletzt gelöscht“.';
+
+  @override
+  String loeschenAuchTelefonHinweisAndroid10(int n) {
+    return 'Android 10 fragt bei jeder Aufnahme einzeln nach, darum gehen höchstens $n auf einmal. Einen Papierkorb gibt es dort nicht.';
+  }
+
+  @override
+  String get loeschenAuchTelefonHinweisAndroidAlt =>
+      'Diese Android-Version fragt nicht noch einmal nach und hat keinen Papierkorb: Vom Gerät sind sie dann endgültig weg.';
 
   @override
   String vomTelefonGeloescht(int n) {
@@ -3505,6 +3525,23 @@ class AppTexteDe extends AppTexte {
       other: '$n Aufnahmen auch vom Gerät gelöscht',
       one: '1 Aufnahme auch vom Gerät gelöscht',
       zero: 'Vom Gerät nichts gelöscht',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get vomGeraetFehler =>
+      'Vom Gerät ließ sich nichts löschen: Das System hat es abgelehnt. Die Aufnahmen liegen dort weiter.';
+
+  @override
+  String vomGeraetRest(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other:
+          '$n weitere bleiben vorerst auf dem Gerät – Android 10 fragt bei jeder einzeln.',
+      one:
+          '1 weitere bleibt vorerst auf dem Gerät – Android 10 fragt bei jeder einzeln.',
     );
     return '$_temp0';
   }
@@ -3530,10 +3567,14 @@ class AppTexteDe extends AppTexte {
 
   @override
   String get sicherungPapierkorbTelefonText =>
-      'Diese Aufnahmen liegen in Photo Vault im Papierkorb. Das Gerät fragt gleich noch einmal nach.';
+      'Diese Aufnahmen liegen in Photo Vault im Papierkorb.';
 
   @override
   String get lokalVomTelefonLoeschen => 'Vom Gerät löschen';
+
+  @override
+  String get lokalLoeschenFrage =>
+      'Diese Aufnahme ist noch nicht gesichert und liegt nur auf dem Gerät. Diese Android-Version fragt nicht noch einmal nach: Sie ist dann endgültig weg.';
 
   @override
   String get teilenOriginal => 'Original';

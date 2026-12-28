@@ -93,9 +93,72 @@ class PhotoManagerRolle implements Kamerarolle {
     return aus;
   }
 
+  /// Löscht über das System (#729):
+  /// - **iOS** und **ab Android 11** in den Papierkorb – „Zuletzt gelöscht“
+  ///   in Fotos bzw. der Papierkorb der Galerie, je 30 Tage. Vorher löschte
+  ///   Android 11 und neuer endgültig (`deleteWithIds` nimmt dort
+  ///   `createDeleteRequest`), anders als das iPhone.
+  /// - **Android 10** ohne Papierkorb; das System fragt je Aufnahme einzeln
+  ///   (siehe [Loeschweise.einzeln]).
+  /// - **Android 7 bis 9** ohne Papierkorb und ohne Rückfrage des Systems;
+  ///   dafür braucht die App `WRITE_EXTERNAL_STORAGE`, sonst wirft das
+  ///   Plugin.
+  ///
+  /// Wirft [PlatformException], wenn das System das Löschen ablehnt.
   @override
-  Future<int> loesche(List<String> ids) async =>
-      (await PhotoManager.editor.deleteWithIds(ids)).length;
+  Future<int> loesche(List<String> ids) async {
+    if (ids.isEmpty) return 0;
+    if (await loeschweise() == Loeschweise.papierkorb) {
+      // Das Plugin braucht die Einträge; wer schon weg ist, fehlt – sonst
+      // scheiterte der ganze Auftrag an ihm.
+      final da = [for (final id in ids) ?await AssetEntity.fromId(id)];
+      if (da.isEmpty) return 0;
+      return (await PhotoManager.editor.android.moveToTrash(da)).length;
+    }
+    if (await loeschweise() == Loeschweise.sofort) {
+      // Unter Android 7 bis 9 gehört das Schreibrecht zur selben Gruppe
+      // wie das Lesen: Ist das erteilt, gibt es das System ohne Dialog.
+      await PhotoManager.requestPermissionExtend();
+    }
+    return (await PhotoManager.editor.deleteWithIds(ids)).length;
+  }
+
+  /// Wie dieses Telefon löscht (#729); einmal gefragt, dann gemerkt.
+  static Future<Loeschweise> loeschweise() =>
+      _loeschweise ??= _frageLoeschweise();
+  static Future<Loeschweise>? _loeschweise;
+
+  static Future<Loeschweise> _frageLoeschweise() async {
+    if (!Platform.isAndroid) {
+      return Platform.isIOS
+          ? Loeschweise.zuletztGeloescht
+          : Loeschweise.papierkorb;
+    }
+    return loeschweiseFuer(await androidVersion());
+  }
+
+  /// Die Löschweise unter Android mit der API-Stufe [sdk] (`null`:
+  /// unbekannt, dann wie ab Android 11).
+  @visibleForTesting
+  static Loeschweise loeschweiseFuer(int? sdk) => switch (sdk) {
+    null => Loeschweise.papierkorb,
+    >= 30 => Loeschweise.papierkorb,
+    29 => Loeschweise.einzeln,
+    _ => Loeschweise.sofort,
+  };
+
+  /// Die API-Stufe von Android (`Build.VERSION.SDK_INT`); `null` sonst
+  /// oder wenn das Plugin fehlt.
+  static Future<int?> androidVersion() async {
+    if (!Platform.isAndroid) return null;
+    try {
+      return int.tryParse(await PhotoManager.systemVersion());
+    } on PlatformException {
+      return null;
+    } on MissingPluginException {
+      return null;
+    }
+  }
 
   @override
   Future<List<String>> vorhanden(List<String> ids) async {
@@ -292,6 +355,25 @@ class PhotoManagerRolle implements Kamerarolle {
     await PhotoManager.clearFileCache();
     if (Platform.isIOS) await _zusatzkanal.invokeMethod<void>('aufraeumen');
   }
+}
+
+/// Wie das System Fotos vom Telefon löscht (#729) – danach richten sich
+/// die Hinweise vor dem Löschen.
+enum Loeschweise {
+  /// iOS: nach einer Rückfrage des Systems 30 Tage unter „Zuletzt
+  /// gelöscht“ in Fotos.
+  zuletztGeloescht,
+
+  /// Ab Android 11: nach einer Rückfrage des Systems 30 Tage im Papierkorb
+  /// der Galerie.
+  papierkorb,
+
+  /// Android 10: ohne Papierkorb, und das System fragt bei jeder Aufnahme
+  /// einzeln – bei vielen auf einmal wären das ebenso viele Dialoge.
+  einzeln,
+
+  /// Android 7 bis 9: ohne Papierkorb und ohne Rückfrage des Systems.
+  sofort,
 }
 
 /// Ein Eintrag von `Zusatzfotos.liste`.

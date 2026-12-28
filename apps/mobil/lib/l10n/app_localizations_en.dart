@@ -1000,6 +1000,17 @@ class AppTexteEn extends AppTexte {
   }
 
   @override
+  String auswahlNichtAbgelegt(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n could not be saved to the device.',
+      one: '1 could not be saved to the device.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get auswahlKeinZugriff =>
       'No access to the photo library – allow it in the device\'s settings.';
 
@@ -1118,7 +1129,7 @@ class AppTexteEn extends AppTexte {
 
   @override
   String get sicherungFreigebenText =>
-      'Only photos that are unchanged and safely on the server. The device will ask once more.';
+      'Only photos that are unchanged and safely on the server.';
 
   @override
   String get sicherungFreigebenLoeschen => 'Delete';
@@ -3480,11 +3491,21 @@ class AppTexteEn extends AppTexte {
   }
 
   @override
-  String get loeschenAuchTelefonHinweis => 'The device will ask once more.';
+  String get loeschenAuchTelefonHinweis =>
+      'The device will ask once more. In the gallery they stay in the trash for 30 days.';
 
   @override
   String get loeschenAuchTelefonHinweisIos =>
       'The device will ask once more. In Photos they stay under “Recently Deleted” for 30 days.';
+
+  @override
+  String loeschenAuchTelefonHinweisAndroid10(int n) {
+    return 'Android 10 asks for each item separately, so at most $n go at once. There is no trash there.';
+  }
+
+  @override
+  String get loeschenAuchTelefonHinweisAndroidAlt =>
+      'This Android version does not ask again and has no trash: they are then gone from the device for good.';
 
   @override
   String vomTelefonGeloescht(int n) {
@@ -3494,6 +3515,23 @@ class AppTexteEn extends AppTexte {
       other: '$n items also deleted from the device',
       one: '1 item also deleted from the device',
       zero: 'Nothing deleted from the device',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get vomGeraetFehler =>
+      'Nothing could be deleted from the device: the system refused. The items are still there.';
+
+  @override
+  String vomGeraetRest(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other:
+          '$n more stay on the device for now – Android 10 asks for each one separately.',
+      one:
+          '1 more stays on the device for now – Android 10 asks for each one separately.',
     );
     return '$_temp0';
   }
@@ -3519,10 +3557,14 @@ class AppTexteEn extends AppTexte {
 
   @override
   String get sicherungPapierkorbTelefonText =>
-      'These items are in the Photo Vault trash. The device will ask once more.';
+      'These items are in the Photo Vault trash.';
 
   @override
   String get lokalVomTelefonLoeschen => 'Delete from the device';
+
+  @override
+  String get lokalLoeschenFrage =>
+      'This item is not backed up yet and exists only on this device. This Android version does not ask again: it will be gone for good.';
 
   @override
   String get teilenOriginal => 'Original';
