@@ -62,13 +62,141 @@ class DarktableBruecke extends Bearbeitungsbruecke {
   );
 }
 
-/// Wo die Ordner der Arbeitskopien liegen (siehe [DarktableBruecke.standard]).
-String arbeitsordnerBasis() {
-  final heim =
-      Platform.environment['HOME'] ??
-      Platform.environment['USERPROFILE'] ??
-      Directory.systemTemp.path;
-  return Platform.isMacOS ? heim : p.join(heim, 'Pictures');
+/// Wo die Ordner der Arbeitskopien liegen (siehe [DarktableBruecke.standard]):
+/// im Bilderordner des Systems (#741).
+///
+/// * **macOS:** direkt in HOME, in der Sandbox also im Container.
+/// * **Linux:** im Ordner aus `XDG_PICTURES_DIR` (`user-dirs.dirs`), auf
+///   einem deutschen System `~/Bilder`. Bis 3.89 stand hier fest
+///   `~/Pictures`: Die App legte einen zweiten, englischen Bilderordner an,
+///   und ein Programm aus dem Flatpak, das nur `xdg-pictures` sehen darf,
+///   kam an die Arbeitskopie nicht heran.
+/// * **Windows:** im Ordner „Bilder“ aus der Registrierung, auch wenn
+///   OneDrive ihn umgeleitet hat, sonst unter `%USERPROFILE%\Pictures`.
+///   USERPROFILE geht vor HOME: Ein systemweit gesetztes HOME (etwa von
+///   MSYS) zeigt nicht auf das Benutzerverzeichnis.
+///
+/// Ein Ordner aus `user-dirs.dirs` oder der Registrierung zählt nur, wenn
+/// es ihn gibt; sonst gilt `Pictures` im Benutzerverzeichnis wie bisher.
+///
+/// [umgebung], [system], [lies], [registrierung] und [gibtEs] ersetzen in
+/// Tests Umgebung, Betriebssystem, Dateien, `reg query` und das Nachsehen,
+/// ob ein Ordner da ist.
+String arbeitsordnerBasis({
+  Map<String, String>? umgebung,
+  String? system,
+  String? Function(String pfad)? lies,
+  String? Function(List<String> argumente)? registrierung,
+  bool Function(String pfad)? gibtEs,
+}) {
+  final env = umgebung ?? Platform.environment;
+  final os = system ?? Platform.operatingSystem;
+  final da = gibtEs ?? (pfad) => Directory(pfad).existsSync();
+  final temp = Directory.systemTemp.path;
+  switch (os) {
+    case 'macos':
+      return env['HOME'] ?? env['USERPROFILE'] ?? temp;
+    case 'windows':
+      final heim = env['USERPROFILE'] ?? env['HOME'] ?? temp;
+      final umgeleitet = _bilderordnerWindows(
+        env,
+        registrierung ?? (argumente) => _fragRegistrierung(env, argumente),
+      );
+      if (umgeleitet != null && da(umgeleitet)) return umgeleitet;
+      return p.windows.join(heim, 'Pictures');
+    default:
+      final heim = env['HOME'] ?? temp;
+      final xdg = bilderordnerXdg(env, heim, lies ?? _liesDatei);
+      if (xdg != null && da(xdg)) return xdg;
+      return p.posix.join(heim, 'Pictures');
+  }
+}
+
+/// `XDG_PICTURES_DIR` unter Linux: aus der Umgebung, sonst aus
+/// `user-dirs.dirs` unter `XDG_CONFIG_HOME` bzw. `~/.config`. In der
+/// Datei stehen Zeilen wie `XDG_PICTURES_DIR="$HOME/Bilder"`; ersetzt wird
+/// nur `$HOME`, wie es die Datei vorsieht. `null`, wenn nichts Brauchbares
+/// dasteht.
+String? bilderordnerXdg(
+  Map<String, String> umgebung,
+  String heim,
+  String? Function(String pfad) lies,
+) {
+  String? absolut(String? wert) {
+    if (wert == null) return null;
+    final pfad = wert.replaceFirst(
+      RegExp(r'^\$(?:HOME|\{HOME\})(?=/|$)'),
+      heim,
+    );
+    return p.posix.isAbsolute(pfad) ? p.posix.normalize(pfad) : null;
+  }
+
+  final ausUmgebung = absolut(umgebung['XDG_PICTURES_DIR']);
+  if (ausUmgebung != null) return ausUmgebung;
+  final konfig = umgebung['XDG_CONFIG_HOME'];
+  for (final ordner in {
+    if (konfig != null && p.posix.isAbsolute(konfig)) konfig,
+    p.posix.join(heim, '.config'),
+  }) {
+    final inhalt = lies(p.posix.join(ordner, 'user-dirs.dirs'));
+    if (inhalt == null) continue;
+    String? gefunden;
+    for (final zeile in inhalt.split('\n')) {
+      final m = RegExp(
+        r'^\s*XDG_PICTURES_DIR\s*=\s*"((?:[^"\\]|\\.)*)"\s*$',
+      ).firstMatch(zeile);
+      if (m == null) continue;
+      // Wie in der Shell gilt die letzte Zeile.
+      gefunden =
+          absolut(
+            m.group(1)!.replaceAllMapped(RegExp(r'\\(.)'), (x) => x[1]!),
+          ) ??
+          gefunden;
+    }
+    if (gefunden != null) return gefunden;
+  }
+  return null;
+}
+
+/// Der Ordner „Bilder“ unter Windows aus `User Shell Folders` – dort
+/// steht er auch, wenn OneDrive ihn verlegt hat. `null`, wenn die Abfrage
+/// nichts Brauchbares liefert.
+String? _bilderordnerWindows(
+  Map<String, String> umgebung,
+  String? Function(List<String> argumente) registrierung,
+) {
+  final ausgabe = registrierung(const [
+    'query',
+    r'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders',
+    '/v',
+    'My Pictures',
+  ]);
+  if (ausgabe == null) return null;
+  final pfad = appPfadAus(ausgabe, umgebung);
+  return pfad != null && p.windows.isAbsolute(pfad) ? pfad : null;
+}
+
+/// `reg.exe query …` aus dem Systemordner (siehe [regPfad]). Einmal je
+/// Start der App: `Bearbeitungsprogramme.standard` fragt nur einmal.
+String? _fragRegistrierung(
+  Map<String, String> umgebung,
+  List<String> argumente,
+) {
+  try {
+    final r = Process.runSync(regPfad(umgebung), argumente);
+    return r.exitCode == 0 ? '${r.stdout}' : null;
+  } on Object {
+    return null;
+  }
+}
+
+String? _liesDatei(String pfad) {
+  try {
+    return File(pfad).readAsStringSync();
+  } on Exception {
+    // Fehlt sie oder ist sie kein Text, gilt der Ordner wie bisher.
+    return null;
+  }
 }
 
 /// Startet darktable mit [datei]; `false`, wenn das nicht geht. Aus dem
