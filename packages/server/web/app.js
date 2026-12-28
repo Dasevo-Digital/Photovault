@@ -2659,18 +2659,28 @@ async function linkAnlegen(f) {
 }
 
 async function kopiere(text) {
+  let ok = true;
   try {
     await navigator.clipboard.writeText(text);
   } catch (_) {
-    // Ohne HTTPS gibt es keine Zwischenablage-Schnittstelle.
-    const feld = el('textarea');
+    // Ohne HTTPS gibt es keine Zwischenablage-Schnittstelle. Das Feld kommt
+    // in den offenen Dialog (#738): Unter showModal ist alles ausserhalb
+    // inert, ein Feld an document.body liess sich nicht markieren, und es
+    // hiess „Link kopiert“, ohne dass etwas kopiert war.
+    const ort = [...document.querySelectorAll('dialog[open]')].pop() || document.body;
+    const vorher = document.activeElement;
+    const feld = el('textarea', 'kopierfeld');
     feld.value = text;
-    document.body.append(feld);
+    feld.readOnly = true;
+    ort.append(feld);
+    feld.focus();
     feld.select();
-    document.execCommand('copy');
+    feld.setSelectionRange(0, text.length);
+    try { ok = document.execCommand('copy'); } catch (_) { ok = false; }
     feld.remove();
+    if (vorher && vorher.focus) vorher.focus();
   }
-  meldung(t('Link kopiert'));
+  meldung(ok ? t('Link kopiert') : t('Kopieren ging nicht – bitte den Link markieren und selbst kopieren.'));
 }
 
 $('link-kopieren').addEventListener('click', () => kopiere($('link-adresse').value));

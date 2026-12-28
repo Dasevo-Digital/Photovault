@@ -112,6 +112,7 @@ const EN = {
   'Link erstellen': 'Create link',
   'Bitte einen Titel eingeben.': 'Please enter a title.',
   'Link kopiert': 'Link copied',
+  'Kopieren ging nicht – bitte den Link markieren und selbst kopieren.': 'Copying did not work – please select the link and copy it yourself.',
   'Geteilte Links': 'Shared links',
   'Noch nichts geteilt.': 'Nothing shared yet.',
   'abgelaufen': 'expired',

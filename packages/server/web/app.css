@@ -33,8 +33,13 @@ input { font: inherit; }
    Wie die Handy-App: vier Hauptbereiche und die Bibliothek in Gruppen. Breit
    eine Seitenleiste, schmal die Reiter unten. --seite und --unten sind der
    Platz, den die Navigation links bzw. unten belegt. */
-:root { --kopf: 56px; --seite: 0px; --unten: 0px; }
-#kopf { display: flex; align-items: center; gap: 8px; height: var(--kopf); padding: 0 16px; position: sticky; top: 0; z-index: 3; margin-left: var(--seite); background: color-mix(in srgb, var(--grund) 86%, transparent); -webkit-backdrop-filter: saturate(1.4) blur(14px); backdrop-filter: saturate(1.4) blur(14px); border-bottom: 1px solid var(--rand); }
+/* Die Ränder des iPhones (#738): Mit viewport-fit=cover reicht die Seite
+   unter Statusleiste, Kameraaussparung und Home-Leiste, und env() nennt,
+   wie viel davon verdeckt ist. Ohne cover war env() als Web-App immer 0,
+   und die Leisten lagen unter der Home-Leiste. */
+:root { --sicher-oben: env(safe-area-inset-top, 0px); --sicher-links: env(safe-area-inset-left, 0px); --sicher-rechts: env(safe-area-inset-right, 0px); --sicher-unten: env(safe-area-inset-bottom, 0px); }
+:root { --kopf: calc(56px + var(--sicher-oben)); --seite: 0px; --unten: 0px; }
+#kopf { display: flex; align-items: center; gap: 8px; height: var(--kopf); padding: var(--sicher-oben) calc(16px + var(--sicher-rechts)) 0 calc(16px + var(--sicher-links)); position: sticky; top: 0; z-index: 3; margin-left: var(--seite); background: color-mix(in srgb, var(--grund) 86%, transparent); -webkit-backdrop-filter: saturate(1.4) blur(14px); backdrop-filter: saturate(1.4) blur(14px); border-bottom: 1px solid var(--rand); }
 #kopf-titel { flex: 1; min-width: 0; margin: 0; font-size: 1.2em; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #kopf button { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; border-radius: 18px; border: 1px solid var(--rand); background: var(--karte); color: var(--text); font-weight: 560; }
 #kopf button:hover { border-color: color-mix(in srgb, var(--akzent) 55%, var(--rand)); }
@@ -80,10 +85,12 @@ input { font: inherit; }
   /* Ohne Pinnnadel belegt die Leiste nur die Symbolspalte; geöffnet legt
      sie sich über den Inhalt. Die Symbole stehen in beiden Zuständen an
      derselben Stelle, damit beim Öffnen nichts springt. */
-  :root { --seite: 68px; --nav-offen: 248px; }
+  :root { --seite: calc(68px + var(--sicher-links)); --nav-offen: calc(248px + var(--sicher-links)); }
   body.nav-fixiert { --seite: var(--nav-offen); }
-  #inhalt { margin-left: var(--seite); }
-  #nav { position: fixed; left: 0; top: 0; bottom: 0; width: var(--seite); z-index: 6; display: flex; flex-direction: column; gap: 2px; overflow-x: hidden; overflow-y: auto; padding: 14px 10px 14px; background: var(--karte); border-right: 1px solid var(--rand); transition: width .18s ease .25s, box-shadow .18s ease .25s; }
+  #inhalt { margin-left: var(--seite); padding-right: var(--sicher-rechts); }
+  /* Den linken Rand des iPhones deckt hier schon die Leiste ab. */
+  #kopf { padding-left: 16px; }
+  #nav { position: fixed; left: 0; top: 0; bottom: 0; width: var(--seite); z-index: 6; display: flex; flex-direction: column; gap: 2px; overflow-x: hidden; overflow-y: auto; padding: calc(14px + var(--sicher-oben)) 10px calc(14px + var(--sicher-unten)) calc(10px + var(--sicher-links)); background: var(--karte); border-right: 1px solid var(--rand); transition: width .18s ease .25s, box-shadow .18s ease .25s; }
   body:not(.nav-fixiert) #nav:hover, body:not(.nav-fixiert) #nav:focus-within { width: var(--nav-offen); box-shadow: 6px 0 24px rgba(0,0,0,.16); transition-delay: .06s; }
   .nav-text, .nav-marke span, .nav-gruppe h2 { white-space: nowrap; transition: opacity .12s ease .25s; }
   body:not(.nav-fixiert) #nav:not(:hover):not(:focus-within) :is(.nav-text, .nav-marke span, .nav-gruppe h2) { opacity: 0; }
@@ -115,14 +122,14 @@ input { font: inherit; }
   #kopf, #inhalt, #auswahlleiste { transition: margin-left .2s ease, left .2s ease; }
 }
 @media (max-width: 899.98px) {
-  :root { --unten: calc(64px + env(safe-area-inset-bottom)); }
+  :root { --unten: calc(64px + var(--sicher-unten)); }
   .nav-marke, .nav-gruppe, .nav-fuss { display: none; }
-  #nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 4; height: var(--unten); padding-bottom: env(safe-area-inset-bottom); background: color-mix(in srgb, var(--karte) 90%, transparent); -webkit-backdrop-filter: saturate(1.4) blur(14px); backdrop-filter: saturate(1.4) blur(14px); border-top: 1px solid var(--rand); }
+  #nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 4; height: var(--unten); padding: 0 var(--sicher-rechts) var(--sicher-unten) var(--sicher-links); background: color-mix(in srgb, var(--karte) 90%, transparent); -webkit-backdrop-filter: saturate(1.4) blur(14px); backdrop-filter: saturate(1.4) blur(14px); border-top: 1px solid var(--rand); }
   .nav-haupt { display: flex; height: 64px; }
   #nav .nav-haupt a { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: var(--leise); font-size: .75em; font-weight: 600; }
   #nav .nav-haupt a.aktiv { color: var(--text); }
-  #inhalt { padding-bottom: var(--unten); }
-  #kopf { padding: 0 10px 0 14px; }
+  #inhalt { padding: 0 var(--sicher-rechts) var(--unten) var(--sicher-links); }
+  #kopf { padding: var(--sicher-oben) calc(10px + var(--sicher-rechts)) 0 calc(14px + var(--sicher-links)); }
   #kopf .lang { display: none; }
   #kopf button { width: 40px; padding: 0; justify-content: center; }
   #hochladen-stand { bottom: calc(var(--unten) + 12px); }
@@ -237,7 +244,7 @@ body[data-seite=passkey] #los:disabled { opacity: .5; }
    Felder nebeneinander oder übereinander. */
 #vergleich { position: fixed; inset: 0; z-index: 12; display: flex; flex-direction: column; background: #111; color: #eee; }
 #vergleich[hidden] { display: none; }
-#vergleich .vergleich-leiste { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 12px; border-bottom: 1px solid #333; }
+#vergleich .vergleich-leiste { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: calc(8px + var(--sicher-oben)) calc(12px + var(--sicher-rechts)) 8px calc(12px + var(--sicher-links)); border-bottom: 1px solid #333; }
 #vergleich .vergleich-leiste h3 { margin: 0 auto 0 0; font-size: 1em; font-weight: 600; }
 #vergleich .vergleich-leiste button { padding: 6px 10px; border: 1px solid #444; border-radius: 8px; background: #222; color: #eee; }
 #vergleich .vergleich-leiste #vergleich-zu { font-size: 1.2em; line-height: 1; }
@@ -288,7 +295,7 @@ body.waehlt #raster .kachel > .herz { display: none; }
 
 #betrachter { position: fixed; inset: 0; background: #000; z-index: 10; display: flex; align-items: center; justify-content: center; }
 #betrachter figure { margin: 0; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-#betrachter img, #betrachter video { max-width: 100vw; max-height: calc(100vh - 40px); object-fit: contain; }
+#betrachter img, #betrachter video { max-width: 100vw; max-height: calc(100vh - 40px - var(--sicher-unten)); object-fit: contain; }
 #betrachter figure { touch-action: none; position: relative; }
 /* Gesichtsrahmen im Betrachter (#190) – Farben wie am Rechner: benannt
    grün, unbenannt orange, beiseitegelegt grau. Die Fläche liegt genau über
@@ -310,13 +317,13 @@ body.waehlt #raster .kachel > .herz { display: none; }
 #betrachter .gleitet { transition: transform .18s ease-out; }
 #betrachter > button, #betrachter > a, #betrachter figcaption { transition: opacity .2s; z-index: 1; }
 #betrachter.still > button, #betrachter.still > a, #betrachter.still figcaption { opacity: 0; pointer-events: none; }
-#betrachter figcaption { color: #ddd; font-size: 0.9em; padding: 8px; height: 40px; }
+#betrachter figcaption { color: #ddd; font-size: 0.9em; padding: 8px; height: 40px; margin-bottom: var(--sicher-unten); }
 #betrachter > button { position: absolute; background: rgba(0,0,0,.45); color: #fff; border: 0; border-radius: 50%; width: 44px; height: 44px; font-size: 26px; line-height: 44px; padding: 0; }
-#zu { top: 12px; right: 12px; }
-#zurueck { left: 12px; top: 50%; transform: translateY(-50%); }
-#vor { right: 12px; top: 50%; transform: translateY(-50%); }
+#zu { top: calc(12px + var(--sicher-oben)); right: calc(12px + var(--sicher-rechts)); }
+#zurueck { left: calc(12px + var(--sicher-links)); top: 50%; transform: translateY(-50%); }
+#vor { right: calc(12px + var(--sicher-rechts)); top: 50%; transform: translateY(-50%); }
 #favorit { font-size: 22px; }
-#betrachter .oben-links { top: 12px; left: calc(12px + var(--platz, 0) * 56px); }
+#betrachter .oben-links { top: calc(12px + var(--sicher-oben)); left: calc(12px + var(--sicher-links) + var(--platz, 0) * 56px); }
 #teilen, #weg, #holen { font-size: 20px; }
 
 /* --- Stufe 2: Wege, Karten, Auswahl, Konto -------------------------------- */
@@ -353,7 +360,7 @@ body.waehlt #raster .kachel::before { content: ''; position: absolute; left: 6px
 #raster .tageskopf.alle .kreis::after { content: '✓'; position: absolute; inset: 0; color: var(--auf-akzent); font-size: 12px; line-height: 18px; text-align: center; }
 
 /* Das Blatt unter dem Raster, sobald etwas gewählt ist. */
-#auswahlleiste { position: fixed; left: var(--seite); right: 0; bottom: 0; z-index: 5; background: var(--karte); border-top: 1px solid var(--rand); border-radius: 18px 18px 0 0; box-shadow: 0 -4px 18px rgba(0,0,0,.18); padding: 6px 12px calc(10px + env(safe-area-inset-bottom)); max-width: 720px; margin: 0 auto; }
+#auswahlleiste { position: fixed; left: var(--seite); right: 0; bottom: 0; z-index: 5; background: var(--karte); border-top: 1px solid var(--rand); border-radius: 18px 18px 0 0; box-shadow: 0 -4px 18px rgba(0,0,0,.18); padding: 6px 12px calc(10px + var(--sicher-unten)); max-width: 720px; margin: 0 auto; }
 #auswahlleiste .griffleiste { width: 36px; height: 4px; border-radius: 2px; background: var(--leise); opacity: .4; margin: 2px auto 4px; }
 #auswahlleiste .auswahl-kopf { display: flex; align-items: center; gap: 8px; }
 #auswahlleiste #auswahl-zu { background: none; border: 0; color: var(--text); font-size: 24px; width: 40px; height: 40px; padding: 0; }
@@ -379,7 +386,7 @@ body.waehlt #raster .kachel::before { content: ''; position: absolute; left: 6px
 body.mit-leiste #ende { padding-bottom: 280px; }
 
 /* Bildlaufleiste mit Monat beim Ziehen. */
-#bildlauf { position: fixed; right: 0; top: 60px; bottom: 12px; width: 44px; z-index: 4; pointer-events: none; opacity: 0; transition: opacity .2s; }
+#bildlauf { position: fixed; right: var(--sicher-rechts); top: calc(var(--kopf) + 4px); bottom: 12px; width: 44px; z-index: 4; pointer-events: none; opacity: 0; transition: opacity .2s; }
 #bildlauf.sichtbar, #bildlauf.zieht { opacity: 1; }
 #bildlauf.sichtbar #bildlauf-griff, #bildlauf.zieht #bildlauf-griff { pointer-events: auto; }
 #bildlauf-griff { position: absolute; right: 0; top: 0; width: 40px; height: 44px; border-radius: 22px 0 0 22px; background: var(--karte); border: 1px solid var(--rand); border-right: 0; box-shadow: 0 1px 6px rgba(0,0,0,.3); display: flex; align-items: center; justify-content: center; color: var(--leise); cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; }
@@ -849,6 +856,8 @@ body.teilen { min-height: 100vh; }
 #link-dialog input[type=password] { width: 100%; padding: 8px 10px; border: 1px solid var(--rand); border-radius: 8px; background: var(--grund); color: var(--text); }
 #link-dialog label.haken { display: flex; align-items: center; gap: 8px; }
 #link-dialog input[type=range] { width: 100%; }
+/* Nur zum Kopieren ohne Zwischenablage-Schnittstelle (kopiere). */
+.kopierfeld { position: fixed; top: 0; left: 0; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; }
 #link-adresse { width: 100%; padding: 10px; border: 1px solid var(--akzent); border-radius: 8px; background: var(--grund); color: var(--text); font-family: ui-monospace, monospace; font-size: .85em; }
 /* API-Schlüssel (#542) */
 #schluessel-dialog { max-width: 30em; width: calc(100vw - 32px); }
@@ -893,7 +902,7 @@ body.teilen { min-height: 100vh; }
 @keyframes dia-zoom-links { from { transform: scale(1); } to { transform: scale(1.06) translate(-1%, -1%); } }
 @keyframes dia-zoom-rechts { from { transform: scale(1); } to { transform: scale(1.06) translate(1%, 1%); } }
 @media (prefers-reduced-motion: reduce) { #diashow .dia.sichtbar.links, #diashow .dia.sichtbar.rechts { animation: none; } }
-#dia-leiste { position: absolute; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 999px; background: rgba(0,0,0,.55); color: #fff; opacity: 0; transition: opacity .25s; pointer-events: none; }
+#dia-leiste { position: absolute; left: 50%; bottom: calc(18px + var(--sicher-unten)); transform: translateX(-50%); display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 999px; background: rgba(0,0,0,.55); color: #fff; opacity: 0; transition: opacity .25s; pointer-events: none; }
 #diashow.mit-leiste #dia-leiste { opacity: 1; pointer-events: auto; }
 #dia-leiste button { width: 40px; height: 40px; border: 0; border-radius: 50%; background: transparent; color: #fff; font-size: 20px; cursor: pointer; }
 #dia-leiste button:hover { background: rgba(255,255,255,.15); }
@@ -926,7 +935,7 @@ body.teilen { min-height: 100vh; }
 
 body.landschaft-offen { overflow: hidden; }
 .landschaft { position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; background: var(--grund); }
-.l-kopf { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--rand); flex-wrap: wrap; }
+.l-kopf { display: flex; align-items: center; gap: 8px; padding: calc(8px + var(--sicher-oben)) calc(12px + var(--sicher-rechts)) 8px calc(12px + var(--sicher-links)); border-bottom: 1px solid var(--rand); flex-wrap: wrap; }
 .l-titel { flex: 1; min-width: 10em; }
 .l-titel h2 { margin: 0; font-size: 1.1em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .l-titel .leise { text-align: left; padding: 0; margin: 0; }
@@ -944,7 +953,7 @@ body.landschaft-offen { overflow: hidden; }
 .l-zahlen b { font-size: 20px; }
 .l-zahlen .leise, .l-wert .leise { padding: 0; text-align: inherit; }
 .l-fuss { position: absolute; z-index: 2; left: 8px; right: 8px; bottom: 4px; margin: 0; font-size: 11px; color: #fff; text-shadow: 0 0 3px rgba(0,0,0,.8); pointer-events: none; text-align: right; }
-.l-leiste { padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); border-top: 1px solid var(--rand); display: flex; flex-direction: column; gap: 6px; }
+.l-leiste { padding: 8px calc(12px + var(--sicher-rechts)) calc(8px + var(--sicher-unten)) calc(12px + var(--sicher-links)); border-top: 1px solid var(--rand); display: flex; flex-direction: column; gap: 6px; }
 .l-reihe { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .l-reihe input[type=range] { flex: 1; min-width: 120px; accent-color: var(--akzent); }
 .l-km { font-variant-numeric: tabular-nums; min-width: 5.5em; text-align: right; }
@@ -1065,7 +1074,7 @@ body.landschaft-offen { overflow: hidden; }
 .kammerkachel.gewaehlt::after { background: var(--akzent); border-color: #fff; }
 #kammer-gross { position: fixed; inset: 0; z-index: 60; background: #000; display: grid; grid-template-columns: 48px 1fr 48px; grid-template-rows: auto 1fr; align-items: center; }
 #kammer-gross[hidden] { display: none; }
-.kammer-gross-kopf { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; padding: 8px 12px; color: #ddd; }
+.kammer-gross-kopf { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; padding: calc(8px + var(--sicher-oben)) calc(12px + var(--sicher-rechts)) 8px calc(12px + var(--sicher-links)); color: #ddd; }
 .kammer-gross-kopf span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kammer-gross-kopf button { padding: 6px 12px; border: 1px solid #555; border-radius: 8px; background: #222; color: #eee; }
 .kammer-gross-kopf button.primaer { background: var(--akzent); border-color: var(--akzent); color: #fff; }

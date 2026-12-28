@@ -766,4 +766,34 @@ void main() {
     expect(moment, contains('i < ablauf.length - 1'));
     expect(funktion('jahresfilmAblauf'), contains('if (n <= 0) return;'));
   });
+
+  group('am iPhone als Web-App (#738)', () {
+    test('die Seite reicht unter die Ränder, die Leisten weichen aus', () {
+      final html = File('web/index.html').readAsStringSync();
+      final css = File('web/app.css').readAsStringSync();
+      expect(html, contains('viewport-fit=cover'));
+      // env() nur an einer Stelle; alles andere rechnet mit den Variablen.
+      expect(RegExp(r'env\(safe-area-inset-').allMatches(css), hasLength(4));
+      for (final regel in [
+        '--kopf: calc(56px + var(--sicher-oben))',
+        '--unten: calc(64px + var(--sicher-unten))',
+        '#zu { top: calc(12px + var(--sicher-oben)); right: calc(12px + var(--sicher-rechts)); }',
+      ]) {
+        expect(css, contains(regel), reason: regel);
+      }
+    });
+
+    test('ohne Zwischenablage kopiert ein Feld im offenen Dialog', () {
+      final kopiere = funktion('kopiere');
+      expect(kopiere, contains("document.querySelectorAll('dialog[open]')"));
+      expect(kopiere, contains('ort.append(feld)'));
+      expect(kopiere, isNot(contains('document.body.append(feld)')));
+      // Scheitert es, steht nicht „Link kopiert“ da.
+      expect(kopiere, contains("ok ? t('Link kopiert')"));
+      expect(
+        File('web/texte.js').readAsStringSync(),
+        contains("'Kopieren ging nicht – bitte den Link markieren"),
+      );
+    });
+  });
 }
