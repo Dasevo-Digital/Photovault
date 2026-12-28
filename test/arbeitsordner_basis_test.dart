@@ -86,6 +86,41 @@ void main() {
       );
     });
 
+    test('der Heimordner selbst heisst abgeschaltet und gilt nicht', () {
+      // So schreibt xdg-user-dirs einen abgeschalteten Ordner. Bisher lagen
+      // die Arbeitsordner dann lose im Heimordner.
+      for (final wert in [r'$HOME/', r'$HOME', r'${HOME}/.', '/home/nutzer/']) {
+        expect(
+          basis(
+            dateien: {
+              '/home/nutzer/.config/user-dirs.dirs':
+                  'XDG_PICTURES_DIR="$wert"\n',
+            },
+            ordner: const {heim, '/home/nutzer/Bilder'},
+          ),
+          '/home/nutzer/Pictures',
+          reason: wert,
+        );
+      }
+      expect(
+        basis(
+          umgebung: const {'HOME': '$heim/', 'XDG_PICTURES_DIR': heim},
+          ordner: const {heim, '$heim/'},
+        ),
+        '/home/nutzer/Pictures',
+      );
+      // Gegenprobe: ein Ordner darunter gilt.
+      expect(
+        basis(
+          dateien: {
+            '/home/nutzer/.config/user-dirs.dirs':
+                'XDG_PICTURES_DIR="\$HOME/Bilder"\n',
+          },
+        ),
+        '/home/nutzer/Bilder',
+      );
+    });
+
     test('ohne Datei oder Ordner bleibt es bei ~/Pictures', () {
       expect(basis(), '/home/nutzer/Pictures');
       expect(

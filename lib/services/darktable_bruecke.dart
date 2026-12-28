@@ -124,6 +124,10 @@ String arbeitsordnerBasis({
 /// Datei stehen Zeilen wie `XDG_PICTURES_DIR="$HOME/Bilder"`; ersetzt wird
 /// nur `$HOME`, wie es die Datei vorsieht. `null`, wenn nichts Brauchbares
 /// dasteht.
+///
+/// Der Heimordner selbst (`"$HOME/"`) heisst bei xdg-user-dirs, dass der
+/// Ordner abgeschaltet ist; er gilt deshalb nicht. Sonst lägen die
+/// Arbeitsordner lose im Heimordner.
 String? bilderordnerXdg(
   Map<String, String> umgebung,
   String heim,
@@ -135,7 +139,9 @@ String? bilderordnerXdg(
       RegExp(r'^\$(?:HOME|\{HOME\})(?=/|$)'),
       heim,
     );
-    return p.posix.isAbsolute(pfad) ? p.posix.normalize(pfad) : null;
+    if (!p.posix.isAbsolute(pfad)) return null;
+    final sauber = p.posix.normalize(pfad);
+    return p.posix.equals(sauber, p.posix.normalize(heim)) ? null : sauber;
   }
 
   final ausUmgebung = absolut(umgebung['XDG_PICTURES_DIR']);
