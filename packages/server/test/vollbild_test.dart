@@ -338,8 +338,17 @@ void main() {
       final halb = lege(abspielbar, 'v.mp4.teil');
       final videoWeg = lege(abspielbar, 'weg.mp4');
       final ohneStand = lege(abspielbar, 'v.mp4');
+      // Die kleine Stufe (#726) gehört zur Aufnahme wie die gewohnte.
+      final klein = lege(
+        abspielbar,
+        p.basename(Videofassungen.ziel(abspielbar, 'v', klein: true).path),
+      );
+      final kleinWeg = lege(
+        abspielbar,
+        p.basename(Videofassungen.ziel(abspielbar, 'weg', klein: true).path),
+      );
 
-      expect(await raeumeFassungenAuf(b, beimOeffnen: true), 7);
+      expect(await raeumeFassungenAuf(b, beimOeffnen: true), 8);
 
       expect(heute.existsSync(), isTrue, reason: 'was der Betrachter zeigt');
       expect(papierkorb.existsSync(), isTrue, reason: 'lässt sich zurückholen');
@@ -351,6 +360,8 @@ void main() {
       expect(halb.existsSync(), isFalse, reason: 'abgebrochene Wandlung');
       expect(videoWeg.existsSync(), isFalse);
       expect(ohneStand.existsSync(), isFalse, reason: 'vor Stand 2 (#395)');
+      expect(klein.existsSync(), isTrue, reason: 'kleine Stufe (#726)');
+      expect(kleinWeg.existsSync(), isFalse);
     },
   );
 

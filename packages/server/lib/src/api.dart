@@ -3565,9 +3565,12 @@ class _Api {
     final speicher = Directory(p.join(b.ordner.path, 'abspielbar'));
     final name = gekuerzt ? '${a.id}-gekuerzt' : a.id;
     final nurWennDa = anfrage.url.queryParameters['nurWennDa'] != null;
+    // `?stufe=klein`: die kleine Fassung für Mobilfunk (#726). Ohne die
+    // Angabe, wie bei älteren Apps und im Browser, die gewohnte.
+    final klein = anfrage.url.queryParameters['stufe'] == 'klein';
     final fertig = nurWennDa
-        ? await videofassungen.vorhanden(speicher, name, original)
-        : await videofassungen.bereit(speicher, name, original);
+        ? await videofassungen.vorhanden(speicher, name, original, klein: klein)
+        : await videofassungen.bereit(speicher, name, original, klein: klein);
     // `?pruefen=1` fragt nur nach, ohne die Datei zu holen.
     if (fertig != null && anfrage.url.queryParameters['pruefen'] != null) {
       return _json({'bereit': true});
@@ -3575,7 +3578,7 @@ class _Api {
     if (fertig != null) return dateiAntwort(anfrage, fertig);
     if (nurWennDa) return _json({'bereit': false}, status: 404);
     if (videofassungen.gescheitert.contains(
-      Videofassungen.ziel(speicher, name).path,
+      Videofassungen.ziel(speicher, name, klein: klein).path,
     )) {
       return _json({
         'bereit': false,

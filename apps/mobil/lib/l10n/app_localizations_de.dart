@@ -1622,6 +1622,22 @@ class AppTexteDe extends AppTexte {
   String get einstAutomatisch => 'Automatisch';
 
   @override
+  String get einstVideosMobil => 'Videos über Mobilfunk';
+
+  @override
+  String get einstVideosMobilHinweis =>
+      'Unterwegs spielt „Sparsam“ eine kleine Fassung vom Server (etwa 720p), „Normal“ das Original und nur sehr große Videos verkleinert, „Original“ immer die Originaldatei. Im WLAN wie „Normal“. Gilt nur auf diesem Gerät.';
+
+  @override
+  String get einstVideosSparsam => 'Sparsam';
+
+  @override
+  String get einstVideosNormal => 'Normal';
+
+  @override
+  String get einstVideosOriginal => 'Original';
+
+  @override
   String get einstGespeichert => 'Gespeichert.';
 
   @override

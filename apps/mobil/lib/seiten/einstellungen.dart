@@ -159,6 +159,36 @@ class _EinstellungenState extends State<Einstellungen> {
             ),
           ),
         ),
+        // Datensparmodus (#726): wie die Sprache nur für dieses Telefon.
+        ListenableBuilder(
+          listenable: widget.sitzung,
+          builder: (context, _) => _Zeile(
+            titel: t.einstVideosMobil,
+            text: t.einstVideosMobilHinweis,
+            zusatz: Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: SegmentedButton<VideosMobil>(
+                segments: [
+                  ButtonSegment(
+                    value: VideosMobil.sparsam,
+                    label: Text(t.einstVideosSparsam),
+                  ),
+                  ButtonSegment(
+                    value: VideosMobil.normal,
+                    label: Text(t.einstVideosNormal),
+                  ),
+                  ButtonSegment(
+                    value: VideosMobil.original,
+                    label: Text(t.einstVideosOriginal),
+                  ),
+                ],
+                selected: {widget.sitzung.videosMobil},
+                onSelectionChanged: (w) =>
+                    widget.sitzung.setzeVideosMobil(w.first),
+              ),
+            ),
+          ),
+        ),
         if (widget.sitzung.appSperre case final sperre?)
           ListenableBuilder(
             listenable: sperre,

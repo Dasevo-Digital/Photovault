@@ -23,6 +23,24 @@ bool istSchweresVideo(AssetData a) {
   return a.fileSizeBytes * 8 / dauer > schwerAbBitProSekunde;
 }
 
+/// Ob sich über Mobilfunk die kleine Fassung des Servers lohnt (#726):
+/// nicht für ein Original, das ohnehin klein ist – etwa das Video eines Live
+/// Photos mit ein paar MB. Man wartete sonst auf eine Umwandlung, die kaum
+/// etwas spart. Ohne Dauer oder Grösse ja.
+bool lohntKleineFassung(AssetData a) {
+  if (a.fileSizeBytes > 0 && a.fileSizeBytes <= kleinGenugBytes) return false;
+  final dauer = a.durationSeconds;
+  if (dauer == null || dauer <= 0 || a.fileSizeBytes <= 0) return true;
+  return a.fileSizeBytes * 8 / dauer > kleinBitProSekunde;
+}
+
+/// Bis zu dieser Grösse spielt auch „sparsam“ das Original.
+const kleinGenugBytes = 5 * 1000 * 1000;
+
+/// Bis zu dieser Datenrate ist das Original nicht grösser als die kleine
+/// Fassung des Servers (2 Mbit/s Bild, 96 kbit/s Ton, etwas Spielraum).
+const kleinBitProSekunde = 3 * 1000 * 1000;
+
 /// Ob [c] die leichte Fassung des Servers spielt (`abspielbar`: H.264 bis
 /// 1080p, HDR auf SDR abgebildet, Index am Anfang) und nicht das Original.
 bool spieltLeichteFassung(VideoPlayerController c) =>
@@ -110,8 +128,17 @@ class Stillstand {
 ///   sie mit [leicht] (#393).
 /// - **mit [leicht]** gleich und nur sie.
 ///
+/// Über Mobilfunk nach der Einstellung (#726, [Sitzung.videosJetzt]):
+/// „sparsam“ holt statt alledem die kleine Fassung des Servers
+/// (`abspielbar?stufe=klein`, rund 720p mit 2 Mbit/s) – ein älterer Server
+/// kennt sie nicht und schickt die leichte. Entsteht auch sie nicht, geht
+/// es weiter wie ohne Sparen. „original“ nimmt auch ein schweres Original
+/// zuerst. Was schon auf dem Telefon liegt, kostet nichts und geht immer
+/// vor.
+///
 /// Mit [fuerFernseher] (AirPlay, #542) holt der Spieler, was vom Server
-/// kommt, über eine [fernsehadresse] statt mit dem Token der App.
+/// kommt, über eine [fernsehadresse] statt mit dem Token der App – immer
+/// in der gewohnten Grösse.
 Future<VideoPlayerController> videospieler(
   Sitzung sitzung,
   AssetData a, {
@@ -145,13 +172,13 @@ Future<VideoPlayerController> videospieler(
   }
 
   // 200: liegt bereit, 202: entsteht gerade, sonst geht es nicht.
-  Future<int?> frage() async {
+  Future<int?> frage({bool klein = false}) async {
     try {
       // Kurz: Die Frage steht vor dem Original, und ohne Antwort sähe man
       // sonst bis zu fünf Minuten nur den Kreis (#395).
       return (await abgleich.verbindung.anfrage(
         'GET',
-        '$pfad?pruefen=1',
+        '$pfad?${klein ? 'stufe=klein&' : ''}pruefen=1',
         zeitlimit: const Duration(seconds: 15),
       )).statusCode;
     } on Object {
@@ -159,13 +186,41 @@ Future<VideoPlayerController> videospieler(
     }
   }
 
-  Future<VideoPlayerController?> leichteFassung() async {
-    final c = await vomServer('abspielbar', abgleich.verbindung.adresse(pfad));
+  Future<VideoPlayerController?> leichteFassung({bool klein = false}) async {
+    final c = await vomServer(
+      'abspielbar',
+      abgleich.verbindung.adresse(
+        pfad,
+        klein ? const {'stufe': 'klein'} : null,
+      ),
+    );
     return await _bereit(c) ? c : null;
   }
 
+  final weise = fuerFernseher
+      ? VideosMobil.normal
+      : await sitzung.videosJetzt();
+  if (weise == VideosMobil.sparsam && lohntKleineFassung(a)) {
+    // Liegt sie schon bereit, ohne Hinweis aufs Umwandeln.
+    var gemeldet = false;
+    for (var i = 0; i < 900; i++) {
+      if (abgebrochen?.call() ?? false) throw StateError('abgebrochen');
+      final status = await frage(klein: true);
+      if (status == 200) {
+        if (await leichteFassung(klein: true) case final c?) return c;
+        break;
+      }
+      if (status != 202) break;
+      if (!gemeldet) wandelt?.call();
+      gemeldet = true;
+      await Future<void>.delayed(const Duration(seconds: 1));
+    }
+  }
+
   if (!leicht) {
-    if (istSchweresVideo(a) && await frage() == 200) {
+    if (weise != VideosMobil.original &&
+        istSchweresVideo(a) &&
+        await frage() == 200) {
       if (await leichteFassung() case final c?) return c;
     }
     final direkt = await vomServer(

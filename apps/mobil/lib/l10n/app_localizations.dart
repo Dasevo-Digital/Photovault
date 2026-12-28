@@ -2413,6 +2413,36 @@ abstract class AppTexte {
   /// **'Automatisch'**
   String get einstAutomatisch;
 
+  /// No description provided for @einstVideosMobil.
+  ///
+  /// In de, this message translates to:
+  /// **'Videos über Mobilfunk'**
+  String get einstVideosMobil;
+
+  /// No description provided for @einstVideosMobilHinweis.
+  ///
+  /// In de, this message translates to:
+  /// **'Unterwegs spielt „Sparsam“ eine kleine Fassung vom Server (etwa 720p), „Normal“ das Original und nur sehr große Videos verkleinert, „Original“ immer die Originaldatei. Im WLAN wie „Normal“. Gilt nur auf diesem Gerät.'**
+  String get einstVideosMobilHinweis;
+
+  /// No description provided for @einstVideosSparsam.
+  ///
+  /// In de, this message translates to:
+  /// **'Sparsam'**
+  String get einstVideosSparsam;
+
+  /// No description provided for @einstVideosNormal.
+  ///
+  /// In de, this message translates to:
+  /// **'Normal'**
+  String get einstVideosNormal;
+
+  /// No description provided for @einstVideosOriginal.
+  ///
+  /// In de, this message translates to:
+  /// **'Original'**
+  String get einstVideosOriginal;
+
   /// No description provided for @einstGespeichert.
   ///
   /// In de, this message translates to:

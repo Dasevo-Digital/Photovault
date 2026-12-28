@@ -115,7 +115,8 @@ Future<int> raeumeFassungenAuf(
   if (dateien.isEmpty) return 0;
 
   // Die Kennungen aus den Namen: `<id>-<12 Zeichen>.jpg`, `<id>.s<Stand>.mp4`
-  // und `<id>-gekuerzt.s<Stand>.mp4` (vor Stand 2 ohne `.s<Stand>`).
+  // und `<id>-gekuerzt.s<Stand>.mp4` (vor Stand 2 ohne `.s<Stand>`), beide
+  // auch mit `-klein` vor dem Stand (#726).
   String? kennung(File f) {
     var name = p.basename(f.path);
     if (name.endsWith('.teil')) return null;
@@ -135,6 +136,9 @@ Future<int> raeumeFassungenAuf(
     name = name
         .substring(0, name.length - 4)
         .replaceFirst(RegExp(r'\.s\d+$'), '');
+    if (name.endsWith(Videofassungen.kleinZusatz)) {
+      name = name.substring(0, name.length - Videofassungen.kleinZusatz.length);
+    }
     return name.endsWith('-gekuerzt')
         ? name.substring(0, name.length - '-gekuerzt'.length)
         : name;
@@ -167,6 +171,7 @@ Future<int> raeumeFassungenAuf(
       if (a.type == 'VIDEO') {
         final name = a.trimmedRelativePath != null ? '${a.id}-gekuerzt' : a.id;
         behalten.add(Videofassungen.ziel(abspielbar, name).path);
+        behalten.add(Videofassungen.ziel(abspielbar, name, klein: true).path);
       } else {
         final quelle = b.pfade.absolute(vollbildQuelle(a)).path;
         behalten.add(Vollbilder.ziel(vollbild, a.id, quelle).path);

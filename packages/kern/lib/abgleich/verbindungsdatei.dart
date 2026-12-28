@@ -62,6 +62,7 @@ class Verbindungsdatei {
     this.gliederung,
     this.listenspalten,
     this.sprache,
+    this.videosMobil,
     this.tokenkennung,
     this.heimadresse,
   });
@@ -114,6 +115,11 @@ class Verbindungsdatei {
   /// wie die Sprachwahl im Browser.
   final String? sprache;
 
+  /// Wie die Handy-App Videos über Mobilfunk abspielt (#726): `sparsam`
+  /// (die kleine Fassung des Servers) oder `original`; `null` heisst
+  /// normal – das Original, solange es nicht zu schwer ist.
+  final String? videosMobil;
+
   Verbindungsdatei _mit({
     bool? rechenhilfe,
     Rechenzeit? rechenzeit,
@@ -126,6 +132,7 @@ class Verbindungsdatei {
     int? Function()? gliederung,
     String? Function()? listenspalten,
     String? Function()? sprache,
+    String? Function()? videosMobil,
     Heimadresse? Function()? heimadresse,
   }) => Verbindungsdatei(
     server: server,
@@ -145,6 +152,7 @@ class Verbindungsdatei {
     gliederung: gliederung == null ? this.gliederung : gliederung(),
     listenspalten: listenspalten == null ? this.listenspalten : listenspalten(),
     sprache: sprache == null ? this.sprache : sprache(),
+    videosMobil: videosMobil == null ? this.videosMobil : videosMobil(),
     tokenkennung: tokenkennung,
     heimadresse: heimadresse == null ? this.heimadresse : heimadresse(),
   );
@@ -175,6 +183,8 @@ class Verbindungsdatei {
   );
 
   Verbindungsdatei mitSprache(String? s) => _mit(sprache: () => s);
+
+  Verbindungsdatei mitVideosMobil(String? w) => _mit(videosMobil: () => w);
 
   Verbindungsdatei mitHeimadresse(Heimadresse? h) => _mit(heimadresse: () => h);
 
@@ -213,6 +223,7 @@ class Verbindungsdatei {
       gliederung: (j['gliederung'] as num?)?.toInt(),
       listenspalten: j['listenspalten'] as String?,
       sprache: j['sprache'] as String?,
+      videosMobil: j['videosMobil'] as String?,
       tokenkennung: kennung,
       heimadresse: Heimadresse.ausJson(j['heimnetz']),
     );
@@ -280,6 +291,7 @@ class Verbindungsdatei {
         if (gliederung != null) 'gliederung': gliederung,
         if (listenspalten != null) 'listenspalten': listenspalten,
         if (sprache != null) 'sprache': sprache,
+        if (videosMobil != null) 'videosMobil': videosMobil,
         if (heimadresse case final h?) 'heimnetz': h.alsJson(),
       }),
       flush: true,
@@ -301,6 +313,7 @@ class Verbindungsdatei {
       gliederung: gliederung,
       listenspalten: listenspalten,
       sprache: sprache,
+      videosMobil: videosMobil,
       tokenkennung: kennung,
       heimadresse: heimadresse,
     );

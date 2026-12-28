@@ -431,6 +431,30 @@ void main() {
     final text = latin1.decode(mp4, allowInvalid: true);
     expect(text.substring(4, 8), 'ftyp');
     expect(text, contains('avc1'));
+
+    // Die kleine Stufe für Mobilfunk (#726) ist eine eigene Fassung.
+    final klein = '$pfad?stufe=klein';
+    expect(
+      (await frag(
+        'GET',
+        '$klein&pruefen=1&nurWennDa=1',
+        token: erikaToken,
+      )).statusCode,
+      404,
+    );
+    Response? kleinDa;
+    for (var i = 0; i < 300 && kleinDa == null; i++) {
+      final r = await frag('GET', klein, token: erikaToken);
+      if (r.statusCode == 200) {
+        kleinDa = r;
+      } else {
+        expect(r.statusCode, 202);
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+    }
+    expect(kleinDa, isNotNull, reason: 'nach 30 s keine kleine Fassung');
+    expect(kleinDa!.headers['content-type'], 'video/mp4');
+    await kleinDa.read().drain<void>();
     // Ein Bild hat keine Videofassung.
     final bild = await ladeHoch(erikaToken, 'bild.jpg', 30);
     expect(

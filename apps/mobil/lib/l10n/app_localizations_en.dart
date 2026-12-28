@@ -1619,6 +1619,22 @@ class AppTexteEn extends AppTexte {
   String get einstAutomatisch => 'Automatic';
 
   @override
+  String get einstVideosMobil => 'Videos on mobile data';
+
+  @override
+  String get einstVideosMobilHinweis =>
+      'On the go, “Data saver” plays a small version from the server (about 720p), “Normal” the original and only very large videos scaled down, “Original” always the original file. On Wi-Fi like “Normal”. Applies to this device only.';
+
+  @override
+  String get einstVideosSparsam => 'Data saver';
+
+  @override
+  String get einstVideosNormal => 'Normal';
+
+  @override
+  String get einstVideosOriginal => 'Original';
+
+  @override
   String get einstGespeichert => 'Saved.';
 
   @override

@@ -47,6 +47,22 @@ import 'sprache.dart';
 
 enum Sitzungszustand { laedt, abgemeldet, bereit, fehler }
 
+/// Wie die App Videos über Mobilfunk abspielt (#726) – in den
+/// Einstellungen gewählt, nur für dieses Telefon. Im WLAN gilt immer
+/// [normal] (siehe [Sitzung.videosJetzt]).
+enum VideosMobil {
+  /// Die kleine Fassung des Servers: rund 720p mit 2 Mbit/s, eine Minute
+  /// etwa 15 MB.
+  sparsam,
+
+  /// Das Original, nur ein schweres in der leichten Fassung des Servers
+  /// (`istSchweresVideo`).
+  normal,
+
+  /// Immer das Original.
+  original,
+}
+
 /// Die Verbindung des Telefons mit seinem Server und die Kopie der
 /// Bibliothek darauf.
 ///
@@ -519,6 +535,29 @@ class Sitzung extends ChangeNotifier {
   }
 
   Future<void>? _offlinePflege;
+
+  /// Wie Videos über Mobilfunk spielen (#726), wie in den Einstellungen
+  /// gewählt.
+  VideosMobil get videosMobil =>
+      VideosMobil.values.asNameMap()[verbindung?.videosMobil] ??
+      VideosMobil.normal;
+
+  Future<void> setzeVideosMobil(VideosMobil w) async {
+    final v = verbindung;
+    if (v == null || w == videosMobil) return;
+    verbindung = v.mitVideosMobil(w == VideosMobil.normal ? null : w.name);
+    await verbindung!.schreibe(await _ordner());
+    notifyListeners();
+  }
+
+  /// Wie ein Video gerade spielt: nach [videosMobil], im WLAN aber normal.
+  /// Ein fremder Hotspot und ein WLAN im Datensparmodus zählen wie
+  /// Mobilfunk ([imWlan]).
+  Future<VideosMobil> videosJetzt() async {
+    final w = videosMobil;
+    if (w == VideosMobil.normal) return w;
+    return await imWlan() ? VideosMobil.normal : w;
+  }
 
   /// Ob das Telefon gerade im WLAN (oder über Ethernet) hängt – für Tests
   /// ersetzbar. Der Hotspot eines anderen Telefons und ein WLAN im

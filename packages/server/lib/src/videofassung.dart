@@ -104,9 +104,22 @@ class Videofassungen {
   /// 2: höchstens 8 Mbit/s (3.67.4, #393).
   static const stand = 2;
 
-  /// Wo die Fassung von [id] liegt (oder liegen wird).
-  static File ziel(Directory zwischenspeicher, String id) =>
-      File(p.join(zwischenspeicher.path, '$id.s$stand.mp4'));
+  /// Wo die Fassung von [id] liegt (oder liegen wird); mit [klein] die
+  /// kleine Stufe.
+  static File ziel(
+    Directory zwischenspeicher,
+    String id, {
+    bool klein = false,
+  }) => File(
+    p.join(zwischenspeicher.path, '$id${klein ? kleinZusatz : ''}.s$stand.mp4'),
+  );
+
+  /// Die kleine Stufe (#726): höchstens 1280 Punkte an der langen Seite und
+  /// rund 2 Mbit/s, für die Handy-App im Datensparmodus über Mobilfunk. Eine
+  /// Minute kostet so rund 15 MB statt bis zu 60. Nur auf Anfrage
+  /// (`abspielbar?stufe=klein`); ältere Apps fragen nicht danach und
+  /// bekommen dieselbe Fassung wie bisher.
+  static const kleinZusatz = '-klein';
 
   /// Die fertige Fassung – oder `null`, dann ist sie angestossen (oder
   /// gescheitert, siehe [gescheitert]). Jede Nachfrage hält eine wartende
@@ -123,8 +136,9 @@ class Videofassungen {
     String id,
     File original, {
     bool gast = false,
+    bool klein = false,
   }) async {
-    final datei = ziel(zwischenspeicher, id);
+    final datei = ziel(zwischenspeicher, id, klein: klein);
     if (await _aktuell(datei, original)) return datei;
     if (gescheitert.contains(datei.path)) return null;
     final jetzt = _uhr();
@@ -138,7 +152,14 @@ class Videofassungen {
       _machePlatz(zwischenspeicher);
     }
     unawaited(
-      _einreihen(zwischenspeicher, id, original, gefragt: jetzt, gast: gast),
+      _einreihen(
+        zwischenspeicher,
+        id,
+        original,
+        gefragt: jetzt,
+        gast: gast,
+        klein: klein,
+      ),
     );
     return null;
   }
@@ -148,9 +169,10 @@ class Videofassungen {
   Future<File?> vorhanden(
     Directory zwischenspeicher,
     String id,
-    File original,
-  ) async {
-    final datei = ziel(zwischenspeicher, id);
+    File original, {
+    bool klein = false,
+  }) async {
+    final datei = ziel(zwischenspeicher, id, klein: klein);
     return await _aktuell(datei, original) ? datei : null;
   }
 
@@ -260,8 +282,12 @@ class Videofassungen {
   /// Erzeugt die Fassung (oder wartet auf die schon laufende). Wer so
   /// wartet, hält sie in der Reihe: Sie verfällt nicht und zählt nicht zu
   /// [hoechstensJeBibliothek].
-  Future<File?> erzeuge(Directory zwischenspeicher, String id, File original) =>
-      _einreihen(zwischenspeicher, id, original, gefragt: null);
+  Future<File?> erzeuge(
+    Directory zwischenspeicher,
+    String id,
+    File original, {
+    bool klein = false,
+  }) => _einreihen(zwischenspeicher, id, original, gefragt: null, klein: klein);
 
   Future<File?> _einreihen(
     Directory speicher,
@@ -269,8 +295,9 @@ class Videofassungen {
     File original, {
     required DateTime? gefragt,
     bool gast = false,
+    bool klein = false,
   }) {
-    final pfad = ziel(speicher, id).path;
+    final pfad = ziel(speicher, id, klein: klein).path;
     final schon = _laufend[pfad];
     if (schon != null) {
       if (gefragt == null) _wartend[pfad]?.gefragt = null;
@@ -282,6 +309,7 @@ class Videofassungen {
       pfad,
       gefragt: gefragt,
       gast: gast,
+      klein: klein,
     );
     _wartend[pfad] = auftrag;
     _laufend[pfad] = auftrag.fertig.future;
@@ -324,7 +352,11 @@ class Videofassungen {
   Future<void> _fuehreAus(_Auftrag auftrag) async {
     File? fertig;
     try {
-      fertig = await _wandle(File(auftrag.pfad), auftrag.original);
+      fertig = await _wandle(
+        File(auftrag.pfad),
+        auftrag.original,
+        klein: auftrag.klein,
+      );
     } catch (_) {
       // Etwa kein ffmpeg: nicht bei jedem Abruf neu versuchen.
       gescheitert.add(auftrag.pfad);
@@ -345,7 +377,7 @@ class Videofassungen {
       await datei.exists() &&
       !(await datei.lastModified()).isBefore(await original.lastModified());
 
-  Future<File?> _wandle(File datei, File original) async {
+  Future<File?> _wandle(File datei, File original, {bool klein = false}) async {
     if (await _aktuell(datei, original)) return datei;
     await datei.parent.create(recursive: true);
     final teil = File('${datei.path}.teil');
@@ -353,8 +385,9 @@ class Videofassungen {
     // Erst auf die lange Seite begrenzen, dann – bei HDR – über lineares
     // Licht auf BT.709 abbilden; ohne das wäre ein HLG-Video vom iPhone
     // in 8 Bit blass und flau.
-    const groesse =
-        "scale='if(gt(iw,ih),min(1920,iw),-2)':'if(gt(iw,ih),-2,min(1920,ih))'";
+    final kante = klein ? 1280 : 1920;
+    final groesse =
+        "scale='if(gt(iw,ih),min($kante,iw),-2)':'if(gt(iw,ih),-2,min($kante,ih))'";
     final filter = hdr
         ? '$groesse,zscale=t=linear:npl=100,format=gbrpf32le,'
               'zscale=p=bt709,tonemap=hable:desat=0,'
@@ -375,8 +408,9 @@ class Videofassungen {
         // Höchstens 8 Mbit/s: Die Fassung muss auch über den Upload daheim
         // oder ein Mobilnetz anlaufen. Ohne Grenze kam ein 4K-Video vom
         // iPhone mit Laub und Wasser auf 24 Mbit/s (#393).
-        '-maxrate', '8M', '-bufsize', '16M',
-        '-c:a', 'aac', '-b:a', '128k',
+        // Die kleine Stufe (#726) mit 2 Mbit/s für Mobilfunk.
+        '-maxrate', klein ? '2M' : '8M', '-bufsize', klein ? '4M' : '16M',
+        '-c:a', 'aac', '-b:a', klein ? '96k' : '128k',
         '-movflags', '+faststart',
         '-f', 'mp4', teil.path,
       ],
@@ -430,6 +464,7 @@ class _Auftrag {
     this.pfad, {
     required this.gefragt,
     required this.gast,
+    required this.klein,
   });
 
   final Directory speicher;
@@ -441,6 +476,9 @@ class _Auftrag {
   /// Über einen geteilten Link angestossen
   /// ([Videofassungen.hoechstensFuerGaeste]).
   final bool gast;
+
+  /// Die kleine Stufe ([Videofassungen.kleinZusatz]).
+  final bool klein;
 
   /// Wann zuletzt jemand nach der Fassung gefragt hat – `null`, wenn ein
   /// Aufrufer selbst auf sie wartet ([Videofassungen.erzeuge]): Dann
