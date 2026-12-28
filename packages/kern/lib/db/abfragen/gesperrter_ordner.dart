@@ -125,6 +125,12 @@ extension GesperrteAbfragen on AppDatabase {
     )..where((t) => t.assetId.equals(assetId))).go();
     await (delete(assetTags)..where((t) => t.assetId.equals(assetId))).go();
     await (delete(albumAssets)..where((a) => a.assetId.equals(assetId))).go();
+    // Was beim Aufräumen behalten wurde, verrät die Art der Aufnahme
+    // (etwa „bildschirmfotos“, #723). Die Zeile geht wie die übrigen über
+    // den Abgleich auch auf den anderen Geräten weg.
+    await (delete(
+      aufraeumBehalten,
+    )..where((t) => t.assetId.equals(assetId))).go();
   });
 
   /// Die Datierung einer Aufnahme (Bereich, Genauigkeit, Quelle und

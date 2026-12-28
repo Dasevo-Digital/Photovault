@@ -153,6 +153,39 @@ void main() {
     );
 
     test(
+      'Behaltenes beim Aufräumen geht beim Sperren auch am Gerät weg',
+      () async {
+        await aufnahme(server, 'a1');
+        await aufnahme(server, 'a2');
+        await server.fuehreAus(
+          AufraeumenBehalten(['a1', 'a2'], Aufraeumliste.bildschirmfotos.name),
+        );
+        final stand = await gleicheAb(0);
+        expect(
+          await geraet.select(geraet.aufraeumBehalten).get(),
+          hasLength(2),
+        );
+
+        await server.hidePrivateMetadata('a1');
+        expect(
+          [
+            for (final z in await server.select(server.aufraeumBehalten).get())
+              z.assetId,
+          ],
+          ['a2'],
+        );
+        await gleicheAb(stand);
+        expect(
+          [
+            for (final z in await geraet.select(geraet.aufraeumBehalten).get())
+              z.assetId,
+          ],
+          ['a2'],
+        );
+      },
+    );
+
+    test(
       'Änderungen kommen an – samt Bytes, Löschungen und Befehlen',
       () async {
         await aufnahme(server, 'a1');
