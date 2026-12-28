@@ -77,8 +77,16 @@ jobs:
   # libheif, ffmpeg und die übrigen Werkzeuge aus tool/windows_*.ps1 werden
   # erst beim Verpacken neben das fertige Bündel gelegt und nicht gelinkt.
   # Ob sie im Paket starten, prüft weiter tool/windows_bauen.ps1 -Pruefen.
+  #
+  # Der Apple-Lauf auf einem Intel-Bild (#720): Mit macos-latest (macOS 26,
+  # arm64) bekam er seit dem 16.12.2026 keinen Rechner mehr, GitHub meldete
+  # knappe arm64-Kapazität. macos-15 ginge nicht: Sein neuestes Xcode ist
+  # 26.3, die Erweiterung Sofortsicherung der Handy-App braucht das SDK von
+  # iOS 26.5. macos-26-intel bringt Xcode 26.6 mit.
   native:
     if: github.event_name != 'pull_request'
+    # Ein hängender Bau oder Simulator hält den Lauf nicht sechs Stunden auf.
+    timeout-minutes: ${{ matrix.target == 'apple' && 120 || 90 }}
     strategy:
       fail-fast: false
       matrix:
@@ -88,11 +96,18 @@ jobs:
           - target: linux
             runner: ubuntu-24.04
           - target: apple
-            runner: macos-latest
+            runner: macos-26-intel
           - target: windows
             runner: windows-latest
     runs-on: ${{ matrix.runner }}
+    # Nur der Apple-Lauf setzt ihn; siehe kein_mac_runner.
+    outputs:
+      apple_gestartet: ${{ steps.gestartet.outputs.apple }}
     steps:
+      - id: gestartet
+        if: matrix.target == 'apple'
+        shell: bash
+        run: echo "apple=ja" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # GitHub's Windows images no longer have unzip, which flutter-action
       # needs (subosito/flutter-action#408).
@@ -209,6 +224,20 @@ jobs:
             echo "::error title=Installationsabläufe unter Windows::$ende"
             exit "$status"
           fi
+
+  # Bekommt der Apple-Lauf keinen Rechner, startet kein Schritt, und es gibt
+  # weder Protokoll noch Anmerkung – nur „The job was not acquired by
+  # Runner“ (#720). Dann steht hier, was das heisst.
+  kein_mac_runner:
+    needs: native
+    if: ${{ !cancelled() && github.event_name != 'pull_request' && needs.native.outputs.apple_gestartet != 'ja' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Kein Mac-Runner
+        run: |
+          echo "::error title=Kein Mac-Runner::Der Apple-Lauf hat keinen macOS-Rechner bekommen und ist nicht gestartet. macOS-App, iOS-Simulatorbau, Handy-App (iOS), Desktop-Regressionen und Handy-Katalog sind in diesem Lauf ungeprüft. Vor einem Release lokal bauen oder den Lauf wiederholen."
+          exit 1
 
   # Baut das Server-Bild je Plattform auf einem passenden Läufer und prüft,
   # dass es startet und antwortet. Nur gebaut und geprüft, nirgends
