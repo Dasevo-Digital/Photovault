@@ -15,6 +15,7 @@ import 'package:photo_vault/l10n/app_localizations.dart';
 import 'package:photo_vault/screens/develop_screen.dart';
 import 'package:photo_vault/services/develop_render.dart';
 import 'package:photo_vault/services/meldungsdienst.dart';
+import 'package:photo_vault/services/native_image_converter.dart';
 import 'package:kern/services/storage_paths.dart';
 import 'package:photo_vault/theme/app_theme.dart';
 import 'package:photo_vault/widgets/develop_preview.dart'
@@ -314,6 +315,10 @@ void main() {
 
     setUp(() async {
       DevelopRender.istMassgeblichFuerTests = false;
+      // Auch unter Linux und Windows über den nachgebildeten Kanal (#690):
+      // Ohne den Haken fragte isSupported dort gar nicht erst, es entstand
+      // kein Vorschaubild, und die Pixelansicht wurde nie gebaut.
+      NativeImageConverter.kanalFuerTests = true;
       renders = [];
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(
@@ -338,7 +343,10 @@ void main() {
       await db.updateThumbnailInfo('a1', widthPx: 6000, heightPx: 4000);
       foto = (await db.assetById('a1'))!;
     });
-    tearDown(() => DevelopRender.istMassgeblichFuerTests = null);
+    tearDown(() {
+      DevelopRender.istMassgeblichFuerTests = null;
+      NativeImageConverter.kanalFuerTests = null;
+    });
 
     Future<void> waehle(WidgetTester tester, String eintrag) async {
       await tester.tap(find.byKey(const ValueKey('ansichtsschalter')));

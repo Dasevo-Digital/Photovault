@@ -99,6 +99,14 @@ class NativeImageConverter {
 
   static bool? _supported;
 
+  /// Nur für Tests (#690): `true` nimmt den nativen Kanal auf jedem System
+  /// als vorhanden, ohne Plattformschalter und ohne den Zwischenstand in
+  /// [_supported]. Ein Prüfstand, der den Kanal nachbildet, bekam unter
+  /// Linux sonst nie ein Bild: [isSupported] sagte dort sofort `false`,
+  /// ohne ihn zu fragen.
+  @visibleForTesting
+  static bool? kanalFuerTests;
+
   /// Prüft (und cached), ob der native macOS-Kanal verfügbar ist (Swift-Datei
   /// muss dafür manuell ins Xcode-Projekt eingebunden sein, siehe README).
   ///
@@ -106,6 +114,7 @@ class NativeImageConverter {
   /// [DesktopImageTools] über Kommandozeilenwerkzeuge, siehe
   /// [_ueberWerkzeuge].
   static Future<bool> isSupported() async {
+    if (kanalFuerTests case final vorgabe?) return vorgabe;
     if (_supported != null) return _supported!;
     if (!Platform.isMacOS) {
       _supported = false;
@@ -776,6 +785,13 @@ class AppBildwerkzeuge implements Bildwerkzeuge {
   @visibleForTesting
   static bool? jpegUeberDekoderFuerTests;
 
+  /// Wie viele Miniaturen der Dekoder der Oberfläche geliefert hat
+  /// ([_jpegUeberDekoder]) – damit ein Test unter jedem System sieht,
+  /// welcher Weg es war (#690). Am Ergebnis allein erkennt er es nicht:
+  /// Ausserhalb von macOS liefert auch der bisherige Weg ein Bild.
+  @visibleForTesting
+  static int vomDekoderFuerTests = 0;
+
   @override
   Future<Uint8List?> convertToJpegBytes(
     File file, {
@@ -821,11 +837,13 @@ class AppBildwerkzeuge implements Bildwerkzeuge {
       }
       if (kennungAus(kopf) != '.jpg') return null;
       final bytes = await file.readAsBytes();
-      return await verkleinertesJpeg(
+      final jpeg = await verkleinertesJpeg(
         bytes,
         kante: maxDimension,
         qualitaet: (quality * 100).round().clamp(1, 100),
       );
+      if (jpeg != null) vomDekoderFuerTests++;
+      return jpeg;
     } on FileSystemException {
       return null;
     }

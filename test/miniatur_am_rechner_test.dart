@@ -190,12 +190,23 @@ void main() {
   /// JPEG gleich verkleinert; die Miniatur muss so aussehen wie die aus
   /// Dart.
   ///
-  /// Im Prüfstand gibt es keinen nativen Kanal: Was der Dekoderweg nicht
-  /// liefert, kommt hier als `null` zurück. Ein Ergebnis von
-  /// [AppBildwerkzeuge] belegt also, dass er es war.
+  /// Welcher Weg es war, sagt [AppBildwerkzeuge.vomDekoderFuerTests]
+  /// (#690). Am Ergebnis allein lässt es sich nicht ablesen: Am Mac gibt
+  /// es im Prüfstand keinen Kanal, der bisherige Weg liefert `null`; unter
+  /// Linux und Windows rechnet er in Dart und liefert ein Bild.
   group('ohne libvips über den Dekoder (#683)', () {
-    setUp(() => AppBildwerkzeuge.jpegUeberDekoderFuerTests = true);
+    setUp(() {
+      AppBildwerkzeuge.jpegUeberDekoderFuerTests = true;
+      AppBildwerkzeuge.vomDekoderFuerTests = 0;
+    });
     tearDown(() => AppBildwerkzeuge.jpegUeberDekoderFuerTests = null);
+
+    /// Was der bisherige Weg aus [datei] macht – ohne den Dekoder.
+    Future<Uint8List?> bisherigerWeg(File datei) =>
+        NativeImageConverter.convertToJpegBytes(
+          datei,
+          maxDimension: miniaturKante,
+        );
 
     /// Wie [foto], das Farbprofil aber so in Teilen abgelegt, wie Kameras
     /// es schreiben (`package:image` lässt Nummer und Anzahl weg).
@@ -223,6 +234,7 @@ void main() {
           quality: 0.8,
         );
         expect(direkt, isNotNull, reason: 'der Dekoderweg');
+        expect(AppBildwerkzeuge.vomDekoderFuerTests, 1);
 
         final neu = await ImportService(
           db,
@@ -288,15 +300,17 @@ void main() {
       Process.runSync('chmod', ['+x', vips.path]);
       DesktopImageTools.stelleWerkzeuge({'vipsthumbnail': vips.path});
 
+      final datei = kamerafoto('vips.jpg', 1);
       final r = await const AppBildwerkzeuge().convertToJpegBytes(
-        kamerafoto('vips.jpg', 1),
+        datei,
         maxDimension: miniaturKante,
       );
 
-      // Im Prüfstand ohne Kanal kommt danach nichts – der Dekoder kam
-      // nicht dran.
-      expect(r, isNull);
-      expect(File('${vips.path}.log').existsSync(), isFalse);
+      // Der Dekoder kam nicht dran; es blieb beim bisherigen Weg. Der fragt
+      // unter Linux libvips selbst (das hier scheitert, dann rechnet Dart),
+      // am Mac im Prüfstand nichts.
+      expect(AppBildwerkzeuge.vomDekoderFuerTests, 0);
+      expect(r, await bisherigerWeg(datei));
     }, testOn: '!windows');
 
     test('was kein JPEG ist, nimmt den bisherigen Weg', () async {
@@ -306,7 +320,8 @@ void main() {
         png,
         maxDimension: miniaturKante,
       );
-      expect(r, isNull, reason: 'im Prüfstand ohne Kanal');
+      expect(AppBildwerkzeuge.vomDekoderFuerTests, 0);
+      expect(r, await bisherigerWeg(png));
     });
 
     test('ein kleines JPEG wird nicht vergrössert', () async {
@@ -316,7 +331,8 @@ void main() {
         klein,
         maxDimension: miniaturKante,
       );
-      expect(r, isNull, reason: 'nicht über den Dekoder');
+      expect(AppBildwerkzeuge.vomDekoderFuerTests, 0, reason: 'nicht über ihn');
+      expect(r, await bisherigerWeg(klein));
     });
   });
 
