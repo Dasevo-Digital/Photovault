@@ -10,6 +10,7 @@ import 'package:photo_manager/photo_manager.dart';
 
 import 'package:kern/db/database.dart';
 
+import '../benachrichtigungen.dart';
 import '../lokal/ungesichert.dart';
 import 'freigabe.dart';
 import 'hintergrund.dart';
@@ -291,6 +292,7 @@ class Sicherungsdienst extends ChangeNotifier {
         );
       }
       zugriff = _zugriffAus(stand);
+      benachrichtigungen = await benachrichtigungenErlaubt();
       await _plane(einstellungen);
       _beobachte();
     } on MissingPluginException {
@@ -317,6 +319,9 @@ class Sicherungsdienst extends ChangeNotifier {
       notifyListeners();
       return false;
     }
+    // Ab Android 13 ein Laufzeitrecht (#731); ohne es bleibt die
+    // Benachrichtigung des Vordergrunddiensts unsichtbar.
+    benachrichtigungen = await frageNachBenachrichtigungen();
     await setze(einstellungen.mit(an: true));
     _beobachte();
     unawaited(sichere(vomNutzer: true));
@@ -357,6 +362,11 @@ class Sicherungsdienst extends ChangeNotifier {
 
   /// Android: Ob die App von der Akku-Optimierung ausgenommen ist.
   bool akkuAusgenommen = true;
+
+  /// Ob die App Benachrichtigungen zeigen darf (#731). Ohne sie lädt der
+  /// Vordergrunddienst unter Android weiter, sein Stand erscheint aber
+  /// nirgends; die Sicherung zeigt dann einen Hinweis.
+  bool benachrichtigungen = true;
 
   /// Android: Fragt nach der Ausnahme von der Akku-Optimierung.
   Future<void> nimmVomAkkuAus() async {
@@ -527,6 +537,11 @@ class Sicherungsdienst extends ChangeNotifier {
   /// nur bei eingeschalteter Sicherung nach.
   Future<void> zurueckInDerApp() async {
     unawaited(_weiter?.zurueck());
+    // Vielleicht in den Einstellungen des Systems erlaubt (#731).
+    if (!benachrichtigungen) {
+      benachrichtigungen = await benachrichtigungenErlaubt();
+      if (benachrichtigungen && !_beendet) notifyListeners();
+    }
     if (!einstellungen.an &&
         (zugriff == Zugriff.verweigert || zugriff == Zugriff.teilweise)) {
       try {

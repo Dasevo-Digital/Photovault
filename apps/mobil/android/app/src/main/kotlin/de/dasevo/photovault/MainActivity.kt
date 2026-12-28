@@ -1,13 +1,16 @@
 package de.dasevo.photovault
 
+import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.Uri
+import android.os.Build
 import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.Settings
 import android.view.WindowManager
+import androidx.core.app.NotificationManagerCompat
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -21,6 +24,12 @@ class MainActivity : FlutterFragmentActivity() {
         get() =
             getSystemService(PowerManager::class.java)
                 .isIgnoringBatteryOptimizations(packageName)
+
+    private var benachrichtigungsAntwort: MethodChannel.Result? = null
+
+    /** Ab Android 13 auch false, solange POST_NOTIFICATIONS fehlt. */
+    private val benachrichtigungenAn: Boolean
+        get() = NotificationManagerCompat.from(this).areNotificationsEnabled()
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -94,8 +103,59 @@ class MainActivity : FlutterFragmentActivity() {
                     else -> antwort.notImplemented()
                 }
             }
+        // Das Recht für Benachrichtigungen (#731, lib/benachrichtigungen.dart):
+        // Ab Android 13 ein Laufzeitrecht, nach dem sonst niemand fragte.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "de.dasevo.photovault/benachrichtigungen")
+            .setMethodCallHandler { aufruf, antwort ->
+                when (aufruf.method) {
+                    "erlaubt" -> antwort.success(benachrichtigungenAn)
+                    "frage" -> {
+                        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || benachrichtigungenAn) {
+                            antwort.success(benachrichtigungenAn)
+                        } else {
+                            // Ein zweiter Aufruf, solange der Dialog offen ist.
+                            benachrichtigungsAntwort?.success(benachrichtigungenAn)
+                            benachrichtigungsAntwort = antwort
+                            requestPermissions(
+                                arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                                BENACHRICHTIGUNG_ANFRAGE,
+                            )
+                        }
+                    }
+                    "einstellungen" -> {
+                        try {
+                            startActivity(
+                                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                    .putExtra(Settings.EXTRA_APP_PACKAGE, packageName),
+                            )
+                        } catch (_: ActivityNotFoundException) {
+                            startActivity(
+                                Intent(
+                                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                    Uri.parse("package:$packageName"),
+                                ),
+                            )
+                        }
+                        antwort.success(null)
+                    }
+                    else -> antwort.notImplemented()
+                }
+            }
         // Ein Tipp auf das Widget öffnet das Foto (lib/widgetziel.dart).
         Fotowidget.verbinde(flutterEngine)
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        // Die Plugins (photo_manager, geolocator) hören hinter super mit.
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == BENACHRICHTIGUNG_ANFRAGE) {
+            benachrichtigungsAntwort?.success(benachrichtigungenAn)
+            benachrichtigungsAntwort = null
+        }
     }
 
     @Deprecated("Der Kanal braucht das Ergebnis des Systemdialogs.")
@@ -109,5 +169,6 @@ class MainActivity : FlutterFragmentActivity() {
 
     private companion object {
         const val AKKU_ANFRAGE = 4711
+        const val BENACHRICHTIGUNG_ANFRAGE = 4712
     }
 }

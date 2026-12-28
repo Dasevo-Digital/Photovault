@@ -18,6 +18,10 @@
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="28"/>
+    <!-- Benachrichtigungen (#731): ab Android 13 ein Laufzeitrecht, nach
+         dem die App beim Einschalten der Sicherung und vor einer
+         Aufzeichnung fragt (lib/benachrichtigungen.dart). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <!-- Strecke aufzeichnen (#611): genauer Standort, und ein
          Vordergrunddienst mit Mitteilung, damit die Ortung bei
          ausgeschaltetem Bildschirm weiterläuft. Den Dienst selbst bringt

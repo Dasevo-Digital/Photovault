@@ -62,14 +62,14 @@ object Sicherungsmeldung {
         val text = stand.getString("${PAYLOAD_PREFIX}text") ?: return
         val titel = stand.getString("${PAYLOAD_PREFIX}titel")
         val prozent = stand.getInt("${PAYLOAD_PREFIX}prozent", -1)
-        val icon = context.applicationInfo.icon.takeIf { it != 0 }
-            ?: android.R.drawable.ic_dialog_info
         val meldung =
             NotificationCompat.Builder(context, KANAL)
                 .setContentTitle(titel)
                 .setContentText(text)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(text))
-                .setSmallIcon(icon)
+                // Einfarbig (#731): Das farbige, adaptive Startsymbol zeigt
+                // Android in der Statusleiste als weisse Fläche.
+                .setSmallIcon(R.drawable.ic_benachrichtigung)
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
                 .setSilent(true)
@@ -80,7 +80,8 @@ object Sicherungsmeldung {
             gezeigt = true
         } catch (_: SecurityException) {
             // Ohne Erlaubnis für Benachrichtigungen bleibt es beim Text
-            // des Plugins.
+            // des Plugins. Die App fragt beim Einschalten danach und zeigt
+            // in der Sicherung einen Hinweis, solange sie fehlt (#731).
         }
     }
 }

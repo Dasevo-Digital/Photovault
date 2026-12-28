@@ -335,6 +335,8 @@
   "sicherungHinweisAndroid": "While the app is open, it backs up right away; in the background it checks every 15 minutes. Whatever is still missing when you leave the app continues to upload with a notification.",
   "sicherungKeinZugriff": "No access to photos",
   "sicherungKeinZugriffHinweis": "Allow it in the device's settings.",
+  "sicherungOhneBenachrichtigung": "Notifications are off",
+  "sicherungOhneBenachrichtigungHinweis": "Whatever is still missing when you leave the app keeps uploading – you just won't see the progress. Allow them in the device settings.",
   "sicherungEinstellungenOeffnen": "Settings",
   "sicherungTeilweise": "Only selected photos shared",
   "sicherungTeilweiseHinweis": "Only what the app may see is backed up.",

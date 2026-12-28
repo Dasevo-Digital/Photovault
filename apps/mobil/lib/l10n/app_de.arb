@@ -391,6 +391,8 @@
   "sicherungHinweisAndroid": "Ist die App offen, sichert sie sofort; im Hintergrund schaut sie alle 15 Minuten nach. Was beim Verlassen der App noch fehlt, lädt sie mit einer Benachrichtigung weiter.",
   "sicherungKeinZugriff": "Kein Zugriff auf die Fotos",
   "sicherungKeinZugriffHinweis": "In den Einstellungen des Geräts erlauben.",
+  "sicherungOhneBenachrichtigung": "Benachrichtigungen sind aus",
+  "sicherungOhneBenachrichtigungHinweis": "Was beim Verlassen der App noch fehlt, lädt sie trotzdem weiter – nur siehst du den Stand nicht. In den Einstellungen des Geräts erlauben.",
   "sicherungEinstellungenOeffnen": "Einstellungen",
   "sicherungTeilweise": "Nur ausgewählte Fotos freigegeben",
   "sicherungTeilweiseHinweis": "Gesichert wird nur, was die App sehen darf.",

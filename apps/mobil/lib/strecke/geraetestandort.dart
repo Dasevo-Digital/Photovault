@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 
+import '../benachrichtigungen.dart';
 import 'streckenaufzeichnung.dart';
 
 /// Die Standorte des Geräts – auch, wenn die App im Hintergrund ist.
@@ -31,12 +32,16 @@ class Geraetestandort implements Standortquelle {
     if (e == LocationPermission.denied) {
       e = await Geolocator.requestPermission();
     }
-    return switch (e) {
+    final erlaubt = switch (e) {
       LocationPermission.always ||
       LocationPermission.whileInUse => Standorterlaubnis.ja,
       LocationPermission.deniedForever => Standorterlaubnis.nieMehr,
       _ => Standorterlaubnis.nein,
     };
+    // Die Mitteilung des Vordergrunddiensts sieht ab Android 13 nur, wer
+    // Benachrichtigungen erlaubt (#731). Die Aufzeichnung läuft auch ohne.
+    if (erlaubt == Standorterlaubnis.ja) await frageNachBenachrichtigungen();
+    return erlaubt;
   }
 
   @override
@@ -64,6 +69,11 @@ class Geraetestandort implements Standortquelle {
         foregroundNotificationConfig: ForegroundNotificationConfig(
           notificationTitle: mitteilungTitel,
           notificationText: mitteilungText,
+          // Einfarbig (#731); das Startsymbol wäre eine weisse Fläche.
+          notificationIcon: const AndroidResource(
+            name: 'ic_benachrichtigung',
+            defType: 'drawable',
+          ),
           enableWakeLock: true,
         ),
       ),

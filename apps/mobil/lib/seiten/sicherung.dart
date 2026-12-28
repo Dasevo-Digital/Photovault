@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:kern/abgleich/verbindung.dart';
@@ -9,6 +10,7 @@ import 'package:kern/db/database.dart';
 import 'package:photo_manager/photo_manager.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import '../benachrichtigungen.dart';
 import '../fehlertext.dart';
 import '../l10n/app_localizations.dart';
 import '../sicherung/dienst.dart';
@@ -156,6 +158,20 @@ class Sicherungsseite extends StatelessWidget {
                 onChanged: (an) => _einschalten(context, an),
               ),
               ..._zugriff(t),
+              // Abgelehnt (#731): Die Sicherung läuft, nur ihr Stand
+              // erscheint ausserhalb der App nirgends.
+              if (e.an &&
+                  defaultTargetPlatform == TargetPlatform.android &&
+                  !dienst.benachrichtigungen)
+                ListTile(
+                  leading: const Icon(Icons.notifications_off_outlined),
+                  title: Text(t.sicherungOhneBenachrichtigung),
+                  subtitle: Text(t.sicherungOhneBenachrichtigungHinweis),
+                  trailing: TextButton(
+                    onPressed: oeffneBenachrichtigungseinstellungen,
+                    child: Text(t.sicherungEinstellungenOeffnen),
+                  ),
+                ),
               if (dienst.abgemeldet)
                 ListTile(
                   leading: const Icon(Icons.error_outline),

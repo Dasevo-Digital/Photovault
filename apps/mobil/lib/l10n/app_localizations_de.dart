@@ -697,6 +697,13 @@ class AppTexteDe extends AppTexte {
       'In den Einstellungen des Geräts erlauben.';
 
   @override
+  String get sicherungOhneBenachrichtigung => 'Benachrichtigungen sind aus';
+
+  @override
+  String get sicherungOhneBenachrichtigungHinweis =>
+      'Was beim Verlassen der App noch fehlt, lädt sie trotzdem weiter – nur siehst du den Stand nicht. In den Einstellungen des Geräts erlauben.';
+
+  @override
   String get sicherungEinstellungenOeffnen => 'Einstellungen';
 
   @override

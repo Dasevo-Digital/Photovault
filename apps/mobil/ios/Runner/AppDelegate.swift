@@ -1,6 +1,7 @@
 import BackgroundTasks
 import Flutter
 import UIKit
+import UserNotifications
 import WidgetKit
 import workmanager_apple
 
@@ -51,6 +52,10 @@ import workmanager_apple
     // AirPlay im Betrachter (lib/fernseher.dart).
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "Fernseher") {
       Fernseherkanal.richteEin(registrar)
+    }
+    // Das Recht für Mitteilungen (lib/benachrichtigungen.dart, #731).
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "Benachrichtigungen") {
+      Benachrichtigungskanal.richteEin(registrar)
     }
     // Ort und Datum für „Aufs Gerät“ (lib/seiten/auswahl.dart, #706).
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "Geraeteablage") {
@@ -170,6 +175,45 @@ extension GemeinsameAppSperre {
     let ok = schreibe(an)
     WidgetCenter.shared.reloadAllTimelines()
     return ok
+  }
+}
+
+/// Das Recht für Mitteilungen (#731, lib/benachrichtigungen.dart). Die
+/// Sicherung braucht es unter iOS nicht; die Dart-Seite fragt nur, wenn
+/// ein Aufrufer Mitteilungen auch unter iOS zeigen will.
+enum Benachrichtigungskanal {
+  static func richteEin(_ registrar: FlutterPluginRegistrar) {
+    let kanal = FlutterMethodChannel(
+      name: "de.dasevo.photovault/benachrichtigungen", binaryMessenger: registrar.messenger())
+    kanal.setMethodCallHandler { aufruf, antwort in
+      let zentrale = UNUserNotificationCenter.current()
+      switch aufruf.method {
+      case "erlaubt":
+        zentrale.getNotificationSettings { e in
+          let erlaubt: [UNAuthorizationStatus] = [.authorized, .provisional, .ephemeral]
+          let an = erlaubt.contains(e.authorizationStatus)
+          DispatchQueue.main.async { antwort(an) }
+        }
+      case "frage":
+        // Einmal entschieden, fragt iOS nicht noch einmal und sagt nur, wie.
+        zentrale.requestAuthorization(options: [.alert, .sound, .badge]) { an, _ in
+          DispatchQueue.main.async { antwort(an) }
+        }
+      case "einstellungen":
+        let ziel: String
+        if #available(iOS 16.0, *) {
+          ziel = UIApplication.openNotificationSettingsURLString
+        } else {
+          ziel = UIApplication.openSettingsURLString
+        }
+        if let url = URL(string: ziel) {
+          UIApplication.shared.open(url)
+        }
+        antwort(nil)
+      default:
+        antwort(FlutterMethodNotImplemented)
+      }
+    }
   }
 }
 

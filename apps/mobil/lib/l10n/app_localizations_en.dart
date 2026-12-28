@@ -693,6 +693,13 @@ class AppTexteEn extends AppTexte {
       'Allow it in the device\'s settings.';
 
   @override
+  String get sicherungOhneBenachrichtigung => 'Notifications are off';
+
+  @override
+  String get sicherungOhneBenachrichtigungHinweis =>
+      'Whatever is still missing when you leave the app keeps uploading – you just won\'t see the progress. Allow them in the device settings.';
+
+  @override
   String get sicherungEinstellungenOeffnen => 'Settings';
 
   @override

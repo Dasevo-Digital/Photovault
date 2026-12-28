@@ -1159,6 +1159,18 @@ abstract class AppTexte {
   /// **'In den Einstellungen des Geräts erlauben.'**
   String get sicherungKeinZugriffHinweis;
 
+  /// No description provided for @sicherungOhneBenachrichtigung.
+  ///
+  /// In de, this message translates to:
+  /// **'Benachrichtigungen sind aus'**
+  String get sicherungOhneBenachrichtigung;
+
+  /// No description provided for @sicherungOhneBenachrichtigungHinweis.
+  ///
+  /// In de, this message translates to:
+  /// **'Was beim Verlassen der App noch fehlt, lädt sie trotzdem weiter – nur siehst du den Stand nicht. In den Einstellungen des Geräts erlauben.'**
+  String get sicherungOhneBenachrichtigungHinweis;
+
   /// No description provided for @sicherungEinstellungenOeffnen.
   ///
   /// In de, this message translates to:
