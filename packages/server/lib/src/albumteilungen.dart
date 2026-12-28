@@ -558,12 +558,17 @@ class Albumteilungen {
       'DELETE FROM partnerfreigaben WHERE besitzer = ? AND partner = ?',
       [besitzer, partner],
     );
-    _sdb.db.execute(
-      'UPDATE nachlass SET freigegeben = NULL, angefordert = NULL '
-      'WHERE besitzer = ? AND kontakt = ?',
-      [besitzer, partner],
-    );
+    nachlasszugangZurueck(besitzer, partner);
   }
+
+  /// Ein freigegebener oder verlangter Zugang von [partner] als
+  /// Nachlasskontakt (#300) endet; verlangt werden kann er wieder.
+  void nachlasszugangZurueck(String besitzer, String partner) =>
+      _sdb.db.execute(
+        'UPDATE nachlass SET freigegeben = NULL, angefordert = NULL '
+        'WHERE besitzer = ? AND kontakt = ?',
+        [besitzer, partner],
+      );
 
   /// Wen [besitzer] seine Bibliothek sehen lässt.
   List<String> partnerVon(String besitzer) => [

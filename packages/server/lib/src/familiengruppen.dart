@@ -451,11 +451,17 @@ class Familiengruppen {
   /// keine Zeile mehr, wenn keine es tut. Eine Teilung ohne Gruppe bleibt,
   /// wie sie ist. Mit [einfuegen] legt es eine fehlende Zeile an – sonst
   /// ändert es nur eine, die es gibt.
+  ///
+  /// Mit [eigeneAufheben] zählt eine Teilung ohne Gruppe nicht mehr – der
+  /// Besitzer hebt sie auf. Deckt eine Gruppe das Album ab, bleibt die
+  /// Zeile mit Kennung und Tag und gilt fortan über sie: Für das Konto ist
+  /// es dann nicht neu geteilt, und was dazu gemerkt ist, bleibt.
   void gleicheAlbumAb(
     String besitzer,
     String album,
     String konto, {
     required bool einfuegen,
+    bool eigeneAufheben = false,
   }) {
     final quellen = _db.select(
       'SELECT gt.gruppe, gt.beitragen, gt.mit_ort, gt.frei_ab '
@@ -471,7 +477,9 @@ class Familiengruppen {
       'AND album = ? AND empfaenger = ?',
       [besitzer, album, konto],
     );
-    if (da.isNotEmpty && da.first['gruppe'] == null) return;
+    if (da.isNotEmpty && da.first['gruppe'] == null && !eigeneAufheben) {
+      return;
+    }
     if (quellen.isEmpty) {
       if (da.isNotEmpty) {
         _db.execute('DELETE FROM albumteilungen WHERE id = ?', [
@@ -523,10 +531,16 @@ class Familiengruppen {
 
   /// Wie [gleicheAlbumAb], für die Partnerfreigabe. Ein freigegebener
   /// Nachlasszugang (#300) braucht die Zeile: Sie bleibt dann als seine.
+  ///
+  /// Eine Zeile, die nur der Nachlasszugang anlegte, ist keine eigene
+  /// Freigabe: Sieht das Konto die Bibliothek auch über eine Gruppe, gilt
+  /// sie fortan über diese – sonst nähme das Zurücknehmen des Kontakts
+  /// (`Nachlasskontakte.entferne`) sie mit, obwohl die Gruppe sie gibt.
   void gleichePartnerAb(
     String besitzer,
     String konto, {
     required bool einfuegen,
+    bool eigeneAufheben = false,
   }) {
     final quellen = _db.select(
       'SELECT g.id, g.partner_mit_ort FROM familiengruppen g '
@@ -536,10 +550,15 @@ class Familiengruppen {
       [besitzer, konto],
     );
     final da = _db.select(
-      'SELECT gruppe FROM partnerfreigaben WHERE besitzer = ? AND partner = ?',
+      'SELECT gruppe, nachlass FROM partnerfreigaben WHERE besitzer = ? '
+      'AND partner = ?',
       [besitzer, konto],
     );
-    if (da.isNotEmpty && da.first['gruppe'] == null) return;
+    final eigene =
+        da.isNotEmpty &&
+        da.first['gruppe'] == null &&
+        da.first['nachlass'] != 1;
+    if (eigene && !eigeneAufheben) return;
     if (quellen.isEmpty) {
       if (da.isEmpty) return;
       final nachlass = _db.select(
@@ -559,8 +578,12 @@ class Familiengruppen {
     final mitOrt = quellen.any((q) => q['partner_mit_ort'] == 1);
     final gruppe = quellen.first['id']! as String;
     if (da.isNotEmpty) {
+      // Was eine eigene Freigabe einschränkte, gilt für die Gruppe nicht;
+      // ob der Partner die Fotos in seiner Zeitleiste will und seit wann
+      // er sie sieht, bleibt.
       _db.execute(
-        'UPDATE partnerfreigaben SET mit_ort = ?, gruppe = ? '
+        'UPDATE partnerfreigaben SET mit_ort = ?, gruppe = ?, nachlass = 0'
+        '${da.first['gruppe'] == null ? ', ab = NULL, personen = NULL' : ''} '
         'WHERE besitzer = ? AND partner = ?',
         [mitOrt ? 1 : 0, gruppe, besitzer, konto],
       );

@@ -518,6 +518,176 @@ void main() {
     expect(await mitMir(moritzToken), hasLength(1));
   });
 
+  test(
+    'hebt Erika eine eigene Teilung auf, die auch die Gruppe gibt, '
+    'bleibt die Zeile: nicht neu geteilt, mit den Rechten der Gruppe',
+    () async {
+      await urlaub();
+      await json(
+        'PUT',
+        '/api/v1/alben/urlaub/teilungen/${max.id}',
+        token: erikaToken,
+        daten: {'beitragen': true, 'mitOrt': true},
+      );
+      final vorher = Albumteilungen(sdb).vonAlbum(erika.id, 'urlaub').single;
+      final gruppe = await grosseltern();
+      await json(
+        'PUT',
+        '/api/v1/alben/urlaub/gruppen/$gruppe',
+        token: erikaToken,
+        daten: {'beitragen': false},
+      );
+      // Max hat das Album angesehen.
+      expect(
+        (await json(
+          'POST',
+          '/api/v1/neuigkeiten/gesehen',
+          token: maxToken,
+          daten: {
+            'orte': ['geteilt:${vorher.id}'],
+          },
+        )).statusCode,
+        204,
+      );
+      expect(
+        (await frag(
+          'DELETE',
+          '/api/v1/alben/urlaub/teilungen/${max.id}',
+          token: erikaToken,
+        )).statusCode,
+        204,
+      );
+      final nachher = Albumteilungen(
+        sdb,
+      ).vonAlbum(erika.id, 'urlaub').firstWhere((t) => t.empfaenger == max.id);
+      expect(nachher.id, vorher.id);
+      expect(nachher.angelegt, vorher.angelegt);
+      expect(nachher.gruppe, gruppe);
+      expect(nachher.beitragen, isFalse);
+      expect(nachher.mitOrt, isFalse);
+      // Für Max ist es nicht „neu mit dir geteilt“.
+      final neu = await jsonAus(
+        await frag('GET', '/api/v1/neuigkeiten', token: maxToken),
+      );
+      expect(neu['karten'], isEmpty);
+    },
+  );
+
+  test('hebt Erika ihre eigene Freigabe der Bibliothek auf, die auch die '
+      'Gruppe gibt, bleibt die Zeile samt Zeitleiste', () async {
+    await ladeHoch(erikaToken, 'strand.jpg', 10);
+    await json(
+      'PUT',
+      '/api/v1/partner/${max.id}',
+      token: erikaToken,
+      daten: {'ab': '2020-01-01'},
+    );
+    expect(
+      (await json(
+        'PUT',
+        '/api/v1/partner/von/${erika.id}/zeitleiste',
+        token: maxToken,
+        daten: {'an': true},
+      )).statusCode,
+      204,
+    );
+    final vorher = Albumteilungen(sdb).partnerfreigabe(erika.id, max.id)!;
+    expect(vorher.inZeitleiste, isTrue);
+    expect(vorher.ab, isNotNull);
+    final gruppe = await grosseltern();
+    await json(
+      'PUT',
+      '/api/v1/partner/gruppen/$gruppe',
+      token: erikaToken,
+      daten: {'mitOrt': true},
+    );
+    expect(Albumteilungen(sdb).partnerfreigabe(erika.id, max.id)!.gruppe, null);
+
+    expect(
+      (await frag(
+        'DELETE',
+        '/api/v1/partner/${max.id}',
+        token: erikaToken,
+      )).statusCode,
+      204,
+    );
+    final nachher = Albumteilungen(sdb).partnerfreigabe(erika.id, max.id)!;
+    expect(nachher.gruppe, gruppe);
+    expect(nachher.inZeitleiste, isTrue);
+    expect(nachher.angelegt, vorher.angelegt);
+    // Die Einschränkung war die der eigenen Freigabe.
+    expect(nachher.ab, isNull);
+    expect(nachher.mitOrt, isTrue);
+
+    // Ohne die Gruppe ist sie ganz weg.
+    await frag(
+      'DELETE',
+      '/api/v1/gruppen/$gruppe/mitglieder/${max.id}',
+      token: erikaToken,
+    );
+    expect(Albumteilungen(sdb).partnerfreigabe(erika.id, max.id), isNull);
+  });
+
+  test(
+    'ein Nachlasszugang, den auch die Gruppe gibt: Nimmt Erika den '
+    'Kontakt zurück, sieht er die Bibliothek weiter über die Gruppe',
+    () async {
+      await ladeHoch(erikaToken, 'strand.jpg', 10);
+      // Max und Lena verlangten vor langer Zeit Zugang; niemand widersprach.
+      for (final k in [max, lena]) {
+        sdb.db.execute(
+          'INSERT INTO nachlass (besitzer, kontakt, frist_tage, angelegt, '
+          'angefordert) VALUES (?, ?, 7, 1, 1)',
+          [erika.id, k.id],
+        );
+      }
+      expect(konten.nachlass.gibFaelligeFrei(), hasLength(2));
+      expect(
+        Albumteilungen(sdb).partnerfreigabe(erika.id, max.id)!.nachlass,
+        true,
+      );
+
+      // Die „Großeltern“ mit Max sehen die Bibliothek; Lena kommt später dazu.
+      final gruppe = await grosseltern();
+      await json(
+        'PUT',
+        '/api/v1/partner/gruppen/$gruppe',
+        token: erikaToken,
+        daten: {},
+      );
+      await frag(
+        'PUT',
+        '/api/v1/gruppen/$gruppe/mitglieder/${lena.id}',
+        token: erikaToken,
+      );
+      for (final (k, token) in [(max, maxToken), (lena, lenaToken)]) {
+        expect(
+          Albumteilungen(sdb).partnerfreigabe(erika.id, k.id)!.gruppe,
+          gruppe,
+        );
+        expect(
+          (await frag(
+            'DELETE',
+            '/api/v1/nachlass/${k.id}',
+            token: erikaToken,
+          )).statusCode,
+          204,
+        );
+        final f = Albumteilungen(sdb).partnerfreigabe(erika.id, k.id);
+        expect(f?.gruppe, gruppe, reason: k.name);
+        expect(f!.nachlass, isFalse);
+        expect(
+          (await frag(
+            'GET',
+            '/api/v1/partner/von/${erika.id}/aufnahmen',
+            token: token,
+          )).statusCode,
+          200,
+        );
+      }
+    },
+  );
+
   test('wer ein Gruppenalbum verlässt, bekommt es nicht beim nächsten '
       'Mitglied zurück', () async {
     await urlaub();

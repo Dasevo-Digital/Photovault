@@ -283,7 +283,8 @@ class Teilungsapi {
   /// Hört auf, [album] mit [empfaenger] zu teilen. Hat er es über eine
   /// Familiengruppe (#724), geht das nur dort (409); gab der Besitzer es
   /// ihm selbst und teilt es zugleich mit einer seiner Gruppen, behält er
-  /// es über die Gruppe.
+  /// es über die Gruppe – in derselben Zeile, damit es für ihn nicht neu
+  /// geteilt aussieht (#721).
   Future<Response> nichtMehrTeilen(
     Request r,
     String album,
@@ -298,12 +299,12 @@ class Teilungsapi {
     if (t.gruppe != null) {
       return _json({'fehler': 'über eine Gruppe geteilt'}, status: 409);
     }
-    _dienst.entferne(t.id, ich);
     konten.familiengruppen.gleicheAlbumAb(
       ich,
       album,
       empfaenger,
-      einfuegen: true,
+      einfuegen: false,
+      eigeneAufheben: true,
     );
     return Response(204);
   }
@@ -1121,13 +1122,20 @@ class Teilungsapi {
 
   /// Hört auf, [konto] die eigene Bibliothek sehen zu lassen – wie bei
   /// [nichtMehrTeilen] nicht, wenn es sie über eine Familiengruppe sieht.
+  /// Gibt eine Gruppe sie ihm auch, bleibt die Zeile und gilt fortan über
+  /// sie: mit dem Schalter für seine Zeitleiste und dem Tag der Freigabe.
   Response partnerEntfernen(Request r, String konto) {
     final ich = kontoVon(r).id;
     if (_dienst.partnerfreigabe(ich, konto)?.gruppe != null) {
       return _json({'fehler': 'über eine Gruppe geteilt'}, status: 409);
     }
-    _dienst.partnerEntfernen(ich, konto);
-    konten.familiengruppen.gleichePartnerAb(ich, konto, einfuegen: true);
+    _dienst.nachlasszugangZurueck(ich, konto);
+    konten.familiengruppen.gleichePartnerAb(
+      ich,
+      konto,
+      einfuegen: false,
+      eigeneAufheben: true,
+    );
     return Response(204);
   }
 
