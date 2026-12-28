@@ -71,10 +71,13 @@ class DarktableBruecke extends Bearbeitungsbruecke {
 ///   `~/Pictures`: Die App legte einen zweiten, englischen Bilderordner an,
 ///   und ein Programm aus dem Flatpak, das nur `xdg-pictures` sehen darf,
 ///   kam an die Arbeitskopie nicht heran.
-/// * **Windows:** im Ordner „Bilder“ aus der Registrierung, auch wenn
-///   OneDrive ihn umgeleitet hat, sonst unter `%USERPROFILE%\Pictures`.
-///   USERPROFILE geht vor HOME: Ein systemweit gesetztes HOME (etwa von
-///   MSYS) zeigt nicht auf das Benutzerverzeichnis.
+/// * **Windows:** im Ordner „Bilder“ aus der Registrierung, sonst unter
+///   `%USERPROFILE%\Pictures`. USERPROFILE geht vor HOME: Ein systemweit
+///   gesetztes HOME (etwa von MSYS) zeigt nicht auf das
+///   Benutzerverzeichnis. **Ein Bilderordner unter OneDrive zählt nicht**
+///   (siehe [unterOneDrive]): Die Arbeitskopie ist Klartext des Fotos,
+///   auch eines, das später gesperrt wird. OneDrive lüde sie in die Cloud,
+///   und beim Sperren ginge sie nur hier weg, nicht dort.
 ///
 /// Ein Ordner aus `user-dirs.dirs` oder der Registrierung zählt nur, wenn
 /// es ihn gibt; sonst gilt `Pictures` im Benutzerverzeichnis wie bisher.
@@ -102,7 +105,11 @@ String arbeitsordnerBasis({
         env,
         registrierung ?? (argumente) => _fragRegistrierung(env, argumente),
       );
-      if (umgeleitet != null && da(umgeleitet)) return umgeleitet;
+      if (umgeleitet != null &&
+          !unterOneDrive(umgeleitet, env) &&
+          da(umgeleitet)) {
+        return umgeleitet;
+      }
       return p.windows.join(heim, 'Pictures');
     default:
       final heim = env['HOME'] ?? temp;
@@ -174,6 +181,27 @@ String? _bilderordnerWindows(
   if (ausgabe == null) return null;
   final pfad = appPfadAus(ausgabe, umgebung);
   return pfad != null && p.windows.isAbsolute(pfad) ? pfad : null;
+}
+
+/// Ob [pfad] unter Windows in einem Ordner von OneDrive liegt (#741): in
+/// einem der Ordner aus `OneDrive`, `OneDriveConsumer` oder
+/// `OneDriveCommercial`, oder in einem Ordner, dessen Name mit „OneDrive“
+/// beginnt (`OneDrive - Firma` für ein Geschäftskonto). Lieber einmal zu
+/// vorsichtig: Dann liegt die Arbeitskopie eben unter
+/// `%USERPROFILE%\Pictures`.
+bool unterOneDrive(String pfad, Map<String, String> umgebung) {
+  const namen = {'onedrive', 'onedriveconsumer', 'onedrivecommercial'};
+  for (final MapEntry(:key, :value) in umgebung.entries) {
+    if (!namen.contains(key.toLowerCase()) || !p.windows.isAbsolute(value)) {
+      continue;
+    }
+    if (p.windows.equals(value, pfad) || p.windows.isWithin(value, pfad)) {
+      return true;
+    }
+  }
+  return p.windows
+      .split(pfad)
+      .any((teil) => teil.toLowerCase().startsWith('onedrive'));
 }
 
 /// `reg.exe query …` aus dem Systemordner (siehe [regPfad]). Einmal je

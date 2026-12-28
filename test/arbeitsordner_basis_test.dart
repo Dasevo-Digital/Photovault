@@ -5,8 +5,10 @@ import 'package:photo_vault/services/darktable_bruecke.dart';
 ///
 /// Ausserhalb von macOS stand fest `<HOME>/Pictures` da. Auf einem
 /// deutschen Linux heisst der Bilderordner `~/Bilder`, und die App legte
-/// einen zweiten, englischen an; unter Windows übersah sie einen von
-/// OneDrive umgeleiteten Ordner, und ein HOME von MSYS schlug USERPROFILE.
+/// einen zweiten, englischen an; unter Windows übersah sie einen
+/// umgeleiteten Ordner, und ein HOME von MSYS schlug USERPROFILE. Einen
+/// Bilderordner unter OneDrive meidet sie mit Absicht: Die Arbeitskopien
+/// sind Klartext.
 ///
 /// Umgebung, Dateien und Registrierung kommen hier von aussen: Die CI
 /// läuft nur unter Linux, und echte Ordner des Prüfrechners zählen nicht.
@@ -139,20 +141,59 @@ void main() {
       expect(basis(null), r'D:\Konten\nutzer\Pictures');
     });
 
-    test('nimmt den von OneDrive umgeleiteten Bilderordner', () {
-      const ausgabe =
-          '\r\n'
-          r'HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion'
-          r'\Explorer\User Shell Folders'
-          '\r\n'
-          r'    My Pictures    REG_EXPAND_SZ    %OneDrive%\Bilder'
-          '\r\n\r\n';
-      expect(
-        basis(ausgabe, ordner: {r'D:\Konten\nutzer\OneDrive\Bilder'}),
-        r'D:\Konten\nutzer\OneDrive\Bilder',
-      );
+    String ausgabe(String wert) =>
+        '\r\n'
+        r'HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion'
+        r'\Explorer\User Shell Folders'
+        '\r\n'
+        '    My Pictures    REG_EXPAND_SZ    $wert'
+        '\r\n\r\n';
+
+    test('nimmt einen umgeleiteten Bilderordner', () {
+      expect(basis(ausgabe(r'E:\Fotos'), ordner: {r'E:\Fotos'}), r'E:\Fotos');
       expect(gefragt.single, contains('My Pictures'));
       expect(gefragt.single.join(' '), contains('User Shell Folders'));
+    });
+
+    test('meidet einen Bilderordner unter OneDrive', () {
+      // Die Klartextkopien gingen sonst in die Cloud, und beim Sperren
+      // verschwänden sie nur auf diesem Rechner.
+      const lokal = r'D:\Konten\nutzer\Pictures';
+      expect(
+        basis(
+          ausgabe(r'%OneDrive%\Bilder'),
+          ordner: {r'D:\Konten\nutzer\OneDrive\Bilder'},
+        ),
+        lokal,
+      );
+      // Auch ohne Variable, an einem Ordnernamen wie beim Geschäftskonto,
+      // und gross oder klein geschrieben.
+      expect(
+        basis(
+          ausgabe(r'D:\Konten\nutzer\OneDrive - Firma\Bilder'),
+          ordner: {r'D:\Konten\nutzer\OneDrive - Firma\Bilder'},
+        ),
+        lokal,
+      );
+      expect(
+        basis(
+          ausgabe(r'd:\konten\NUTZER\onedrive\Bilder'),
+          ordner: {r'd:\konten\NUTZER\onedrive\Bilder'},
+        ),
+        lokal,
+      );
+    });
+
+    test('unterOneDrive', () {
+      const env = {
+        'OneDriveCommercial': r'E:\Sync\Firma',
+        'onedriveconsumer': r'E:\Sync\Privat',
+      };
+      expect(unterOneDrive(r'E:\Sync\Firma\Bilder', env), isTrue);
+      expect(unterOneDrive(r'E:\Sync\Privat', env), isTrue);
+      expect(unterOneDrive(r'E:\Sync\Bilder', env), isFalse);
+      expect(unterOneDrive(r'D:\Konten\nutzer\OneDrive\Bilder', {}), isTrue);
+      expect(unterOneDrive(r'D:\Konten\nutzer\Pictures', {}), isFalse);
     });
 
     test('was es nicht gibt oder sich nicht auflösen lässt, gilt nicht', () {
