@@ -6,6 +6,7 @@ import 'package:sqlite3/sqlite3.dart';
 import 'backup_dateinamen.dart';
 import 'backup_manifest.dart';
 import 'backup_modelle.dart';
+import 'backup_pfade.dart';
 import 'backup_schnappschuss.dart';
 import 'import_service.dart';
 import 'vault_crypto.dart';
@@ -138,12 +139,10 @@ class RestorePlaner {
           );
         } else {
           if (importe == null && a.ablage == null) continue;
-          relativ = (a.ablage ?? '').replaceAll(r'\', '/');
+          relativ = a.ablage ?? '';
         }
-        final path = p.normalize(p.join(root, relativ));
-        if (relativ.isEmpty ||
-            p.isAbsolute(relativ) ||
-            !p.isWithin(root, path)) {
+        final path = Sicherungspfad.lexikalisch(root, relativ);
+        if (path == null) {
           if (streng) throw const FormatException('pv_probe_pfad');
           meldeProblem(
             'pv_restore_pfad',
@@ -152,8 +151,7 @@ class RestorePlaner {
           continue;
         }
         final f = File(path);
-        if (await f.exists() &&
-            !p.isWithin(echt, await f.resolveSymbolicLinks())) {
+        if (!await Sicherungspfad.echtInnen(echt, f)) {
           throw const FormatException('pv_probe_pfad');
         }
         dateien.add(

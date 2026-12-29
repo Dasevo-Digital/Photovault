@@ -61,6 +61,62 @@ void main() {
     expect(ende.beschaedigt, 1);
   });
 
+  group('#751: Manifestpfade aus der Sicherung heraus', () {
+    // Draussen liegt eine Datei mit genau der Prüfsumme aus dem Manifest;
+    // in der Sicherung fehlt sie. Gültig darf das nie heissen.
+    Future<Directory> sicherungMit(String Function(String) ort) async {
+      final draussen = File(p.join(temp.path, 'original.jpg'))
+        ..writeAsBytesSync([1, 2, 3, 4]);
+      final backup = Directory(p.join(temp.path, 'a', 'PhotoVault-Backup'))
+        ..createSync(recursive: true);
+      Directory(p.join(backup.path, 'originals')).createSync();
+      await File(p.join(backup.path, 'metadata.json')).writeAsString(
+        jsonEncode({
+          'assets': [
+            {
+              'checksum': sha256.convert([1, 2, 3, 4]).toString(),
+              'originalFileName': 'a.jpg',
+              'backupRelativePath': ort(draussen.path),
+            },
+          ],
+        }),
+      );
+      return backup;
+    }
+
+    Future<void> erwarteBeschaedigt(Directory backup) async {
+      final ende =
+          (await BackupPruefdienst().pruefe(backup.path).toList()).last;
+      expect(ende.erfolgreich, isFalse);
+      expect(ende.gueltig, 0);
+      expect(ende.beschaedigt, 1);
+    }
+
+    test('mit ..', () async {
+      await erwarteBeschaedigt(
+        await sicherungMit((_) => 'originals/../../../original.jpg'),
+      );
+    });
+
+    test('mit Rückwärtsschrägstrichen', () async {
+      await erwarteBeschaedigt(
+        await sicherungMit((_) => r'originals\..\..\..\original.jpg'),
+      );
+    });
+
+    test('mit absolutem Pfad', () async {
+      await erwarteBeschaedigt(await sicherungMit((pfad) => pfad));
+    });
+
+    test('über eine Verknüpfung', () async {
+      final backup = await sicherungMit((_) => 'originals/a.jpg');
+      Link(
+        p.join(backup.path, 'originals', 'a.jpg'),
+      ).createSync(p.join(temp.path, 'original.jpg'));
+      await erwarteBeschaedigt(backup);
+    }, skip: Platform.isWindows ? 'Verknüpfungen brauchen Rechte' : false);
+  });
+
   test('entschlüsselt verschlüsselte Backups nur für die Prüfung', () async {
     final backup = Directory(p.join(temp.path, 'PhotoVault-Backup'))
       ..createSync();

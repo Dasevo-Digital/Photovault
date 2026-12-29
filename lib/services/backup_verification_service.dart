@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:cryptography/cryptography.dart';
+import 'package:kern/services/backup_pfade.dart';
 import 'package:kern/services/pruefsumme.dart';
 import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
@@ -167,6 +168,7 @@ class BackupPruefdienst {
       final alteDateien = istVerschluesselt
           ? const <String, File>{}
           : await _alteDateienNachPruefsumme(wurzel);
+      final echteWurzel = await Directory(wurzel).resolveSymbolicLinks();
 
       for (final eintrag in erwartet.entries) {
         final checksum = eintrag.key;
@@ -182,7 +184,27 @@ class BackupPruefdienst {
             RegExp(r'^originals[\\/]'),
             '',
           );
-          datei = File(p.join(wurzel, 'originals', relativ));
+          // #751: Nur, was wirklich in der Sicherung liegt. Ein Manifest,
+          // das mit `..`, absolutem Pfad oder Verknüpfung hinausführt, ist
+          // beschädigt – auch wenn draußen eine passende Datei liegt.
+          final pfad = Sicherungspfad.lexikalisch(
+            wurzel,
+            p.join('originals', relativ),
+          );
+          if (pfad == null ||
+              !await Sicherungspfad.echtInnen(echteWurzel, File(pfad))) {
+            beschaedigt++;
+            erledigt++;
+            yield BackupPrueffortschritt(
+              erledigt: erledigt,
+              gesamt: erwartet.length,
+              gueltig: gueltig,
+              fehlend: fehlend,
+              beschaedigt: beschaedigt,
+            );
+            continue;
+          }
+          datei = File(pfad);
         } else {
           datei = alteDateien[checksum];
         }
