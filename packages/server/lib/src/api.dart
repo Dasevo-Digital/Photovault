@@ -228,17 +228,21 @@ Handler baueApi({
       (r) => speicher?.voll ?? false ? _speicherVoll() : h(r);
 
   /// Über der Grenze des Kontos keine neuen Uploads (#698). Die Länge
-  /// steht im Kopf [laenge]; was angenommen ist (201), zählt gleich mit –
-  /// auch gleichzeitige Uploads sehen es so.
+  /// steht im Kopf [laenge]. Sie ist reserviert, solange die Anfrage läuft,
+  /// und zählt nach der Annahme (201) als belegt – so sehen gleichzeitige
+  /// Uploads einander (#754).
   Handler wennKontingent(Handler h, String laenge) => (r) async {
     final konto = kontoVon(r).id;
     final bytes = int.tryParse(r.headers[laenge] ?? '') ?? 0;
-    if (!await belegungen.passt(konto, bytes)) {
-      return _json(kontingentVoll(), status: 507);
+    final platz = await belegungen.reserviere(konto, bytes);
+    if (platz == null) return _json(kontingentVoll(), status: 507);
+    try {
+      final antwort = await h(r);
+      if (antwort.statusCode == 201) platz.angenommen();
+      return antwort;
+    } finally {
+      platz.freigeben();
     }
-    final antwort = await h(r);
-    if (antwort.statusCode == 201) belegungen.wachse(konto, bytes);
-    return antwort;
   };
 
   final r = Router()

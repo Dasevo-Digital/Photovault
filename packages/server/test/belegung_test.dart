@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -306,6 +307,64 @@ void main() {
       final zweiter = await kuendigeAn('noch.jpg');
       expect(zweiter.statusCode, 507);
       expect((await jsonAus(zweiter))['code'], kontingentVollCode);
+    });
+
+    test('gleichzeitige Uploads sehen einander; ein abgebrochener gibt '
+        'seinen Platz frei (#754)', () async {
+      await bibliotheken.fuer(eins.id);
+      final leer = (await belegung(einsToken))['belegt']! as int;
+      final foto = jpeg(160, 4);
+      // Platz für ein Foto, nicht für zwei.
+      final gesetzt = await frag(
+        'POST',
+        '/api/v1/konten/${eins.id}/kontingent',
+        token: verwalterToken,
+        inhalt: {'bytes': leer + foto.length + foto.length ~/ 2},
+      );
+      expect(gesetzt.statusCode, 200);
+      final b = bibliotheken.belegungen!;
+      Future<Response> sofort(
+        String name,
+        Stream<List<int>> inhalt, [
+        int? laenge,
+      ]) => frag(
+        'PUT',
+        '/api/v1/sofort?name=$name',
+        token: einsToken,
+        kopf: {
+          'content-type': 'application/octet-stream',
+          'content-length': '${laenge ?? foto.length}',
+        },
+        inhalt: inhalt,
+      );
+
+      // Abgebrochen: Die Reservierung ist danach wieder frei.
+      final kurz = await sofort('kurz.jpg', Stream.value(foto.sublist(0, 10)));
+      expect(kurz.statusCode, 400);
+      expect(b.reserviert(eins.id), 0);
+
+      // Der erste schickt noch …
+      final erster = StreamController<List<int>>();
+      final laeuft = sofort('a.jpg', erster.stream);
+      for (var i = 0; i < 400 && b.reserviert(eins.id) == 0; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+      expect(b.reserviert(eins.id), foto.length);
+      // … der zweite sah ihn bis #754 nicht und kam mit durch.
+      final noch = jpeg(160, 5);
+      final zweiter = await sofort('b.jpg', Stream.value(noch), noch.length);
+      expect(zweiter.statusCode, 507);
+      expect((await jsonAus(zweiter))['code'], kontingentVollCode);
+
+      erster.add(foto);
+      await erster.close();
+      expect((await laeuft).statusCode, 201);
+      expect(b.reserviert(eins.id), 0);
+      final danach = await belegung(einsToken);
+      expect(
+        danach['belegt']! as int,
+        lessThanOrEqualTo(danach['grenze']! as int),
+      );
     });
 
     test('ein Beitrag zum geteilten Album zählt beim Besitzer', () async {

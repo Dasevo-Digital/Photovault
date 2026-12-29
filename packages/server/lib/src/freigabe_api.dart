@@ -842,28 +842,37 @@ class Freigabeapi {
       return _json({'fehler': 'Datei zu gross'}, status: 413);
     }
     // Vor dem Zählen unten: Dazwischen darf nichts warten, sonst kämen
-    // gleichzeitige Uploads an den Grenzen vorbei.
-    if (belegungen case final b? when !await b.passt(f.konto, laenge)) {
+    // gleichzeitige Uploads an den Grenzen vorbei. Die Grenze des Kontos
+    // hält eine Reservierung (#754); jeder Ausgang unten gibt sie frei.
+    final kontingent = await belegungen?.reserviere(f.konto, laenge);
+    if (belegungen != null && kontingent == null) {
       return _json({'fehler': 'Der Speicher ist voll.'}, status: 507);
     }
+    Response frei(Response antwort) {
+      kontingent?.freigeben();
+      return antwort;
+    }
+
     final adresse = absender.von(r);
     // Erst, was nur warten heisst (503, die Seite versucht es wieder) …
     if ((_laufendJeAbsender[adresse] ?? 0) >= gleichzeitigJeAbsender ||
         (_laufendJeFreigabe[f.id] ?? 0) >= gleichzeitigJeFreigabe) {
-      return _spaeter(5);
+      return frei(_spaeter(5));
     }
-    if (ablage.inPruefung() >= hoechstensInPruefung) return _spaeter(30);
+    if (ablage.inPruefung() >= hoechstensInPruefung) {
+      return frei(_spaeter(30));
+    }
     // … dann, was erst der Besitzer wieder frei macht.
     if (ablage.offen(f.id) >= Gastbeitraege.hoechstensOffen ||
         ablage.offeneBytes(f.id) + laenge > hoechstensOffeneBytes ||
         _zuViele(adresse)) {
-      return _json({'fehler': 'zu viele Dateien'}, status: 429);
+      return frei(_json({'fehler': 'zu viele Dateien'}, status: 429));
     }
     // Ob diese Datei mit allem, was gerade ankommt, noch passt; zugesagt
     // wird mit dem Gelesenen (Speicherwaechter.sageZu, #483).
     final platz = speicher?.sageZu(laenge);
     if (speicher != null && platz == null) {
-      return _json({'fehler': 'Der Speicher ist voll.'}, status: 507);
+      return frei(_json({'fehler': 'Der Speicher ist voll.'}, status: 507));
     }
     final q = r.url.queryParameters;
     final von = (q['von'] ?? '').trim();
@@ -895,7 +904,7 @@ class Freigabeapi {
         return _json({'fehler': 'unvollständig'}, status: 400);
       }
       angekommen = true;
-      belegungen?.wachse(f.konto, laenge);
+      kontingent?.angenommen();
     } on TimeoutException {
       await _raeumeWeg(b, eintrag.id);
       return _json(
@@ -917,6 +926,7 @@ class Freigabeapi {
       _zaehle(_laufendJeAbsender, adresse, -1);
       _zaehle(_laufendJeFreigabe, f.id, -1);
       platz?.gib(geschrieben: angekommen);
+      kontingent?.freigeben();
     }
     final geaendert = zeitAusText(q['geaendert']);
     unawaited(_pruefe(b, eintrag.id, roh, geaendert));

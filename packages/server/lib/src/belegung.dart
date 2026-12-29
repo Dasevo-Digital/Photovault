@@ -201,6 +201,7 @@ class Belegungen {
 
   final _gemessen = <String, Belegung>{};
   final _seither = <String, int>{};
+  final _reserviert = <String, int>{};
   final _laeuft = <String, Future<Belegung>>{};
 
   /// Der Stand von [kontoId]; gemessen wird, wenn die letzte Messung älter
@@ -307,17 +308,41 @@ class Belegungen {
     return summe;
   }
 
-  /// Ob [bytes] mehr unter die Grenze von [kontoId] passen; ohne Grenze
-  /// immer.
-  Future<bool> passt(String kontoId, int bytes) async {
+  /// Reserviert [bytes] für einen Upload von [kontoId], wenn sie mit allem,
+  /// was belegt und von laufenden Uploads reserviert ist, unter die Grenze
+  /// passen; `null`, wenn nicht. Ohne Grenze passt es immer.
+  ///
+  /// Bis #754 wurde nur geprüft und erst nach dem Upload gezählt: Zwei
+  /// gleichzeitige Uploads sahen einander nicht und kamen zusammen über die
+  /// Grenze. Zwischen der letzten Prüfung und dem Reservieren wartet hier
+  /// nichts. Die [Reservierung] endet mit [Reservierung.angenommen] oder
+  /// [Reservierung.freigeben] – Letzteres in einem `finally`.
+  Future<Reservierung?> reserviere(String kontoId, int bytes) async {
+    final b = bytes > 0 ? bytes : 0;
     final grenze = grenzeVon(kontoId);
-    if (grenze == null) return true;
-    var s = await stand(kontoId);
-    if (s.belegt + bytes <= grenze) return true;
-    if (_uhr().difference(s.belegung.gemessen) >= vorDemNein) {
-      s = await stand(kontoId, frist: Duration.zero);
+    if (grenze != null) {
+      bool passt(Kontostand s) =>
+          s.belegt + (_reserviert[kontoId] ?? 0) + b <= grenze;
+      var s = await stand(kontoId);
+      if (!passt(s) && _uhr().difference(s.belegung.gemessen) >= vorDemNein) {
+        s = await stand(kontoId, frist: Duration.zero);
+      }
+      if (!passt(s)) return null;
     }
-    return s.belegt + bytes <= grenze;
+    _reserviert[kontoId] = (_reserviert[kontoId] ?? 0) + b;
+    return Reservierung._(this, kontoId, b);
+  }
+
+  /// Was laufende Uploads von [kontoId] gerade reserviert haben.
+  int reserviert(String kontoId) => _reserviert[kontoId] ?? 0;
+
+  void _gibFrei(String kontoId, int bytes) {
+    final rest = (_reserviert[kontoId] ?? 0) - bytes;
+    if (rest > 0) {
+      _reserviert[kontoId] = rest;
+    } else {
+      _reserviert.remove(kontoId);
+    }
   }
 
   /// [bytes] sind für [kontoId] angenommen worden.
@@ -331,6 +356,34 @@ class Belegungen {
   void vergiss(String kontoId) {
     _gemessen.remove(kontoId);
     _seither.remove(kontoId);
+  }
+}
+
+/// Platz, den ein laufender Upload unter der Grenze seines Kontos schon
+/// belegt (#754); siehe [Belegungen.reserviere].
+class Reservierung {
+  Reservierung._(this._belegungen, this.kontoId, this.bytes);
+
+  final Belegungen _belegungen;
+  final String kontoId;
+  final int bytes;
+  var _offen = true;
+
+  /// Der Upload ist angenommen und zählt jetzt als belegt – mit
+  /// [tatsaechlich] Bytes, wenn das mehr oder weniger als die reservierten
+  /// sind. Danach ohne Wirkung.
+  void angenommen([int? tatsaechlich]) {
+    if (!_offen) return;
+    freigeben();
+    _belegungen.wachse(kontoId, tatsaechlich ?? bytes);
+  }
+
+  /// Der Upload kam nicht an; sein Platz ist wieder frei. Danach ohne
+  /// Wirkung, auch nach [angenommen].
+  void freigeben() {
+    if (!_offen) return;
+    _offen = false;
+    _belegungen._gibFrei(kontoId, bytes);
   }
 }
 

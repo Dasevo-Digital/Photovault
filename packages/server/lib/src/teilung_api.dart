@@ -720,7 +720,10 @@ class Teilungsapi {
       return _json({'fehler': 'Datei zu gross'}, status: 413);
     }
     final besitzer = g.teilung.besitzer;
-    if (belegungen case final b? when !await b.passt(besitzer, laenge)) {
+    // Bis zum Import reserviert, damit gleichzeitige Beiträge einander
+    // sehen (#754); jeder Ausgang unten gibt den Platz frei.
+    final kontingent = await belegungen?.reserviere(besitzer, laenge);
+    if (belegungen != null && kontingent == null) {
       return _json(kontingentVoll(fremd: true), status: 507);
     }
     // Ob diese Datei mit allem, was gerade ankommt, noch passt – nicht nur
@@ -728,6 +731,7 @@ class Teilungsapi {
     // (Speicherwaechter.sageZu, #483).
     final platz = speicher?.sageZu(laenge);
     if (speicher != null && platz == null) {
+      kontingent?.freigeben();
       return _json({'fehler': 'Der Speicher ist voll.'}, status: 507);
     }
     final b = g.bereich.bibliothek;
@@ -741,6 +745,7 @@ class Teilungsapi {
       ).create(recursive: true)).createTemp('beitrag_');
     } catch (_) {
       platz?.gib(geschrieben: false);
+      kontingent?.freigeben();
       rethrow;
     }
     var importiert = false;
@@ -780,7 +785,7 @@ class Teilungsapi {
       var aufnahme = ergebnis.assetId;
       if (ergebnis.outcome == ImportOutcome.imported && aufnahme != null) {
         importiert = true;
-        belegungen?.wachse(besitzer, laenge);
+        kontingent?.angenommen();
         final ich = kontoVon(r);
         _dienst.vermerkeBeitrag(
           besitzer: g.teilung.besitzer,
@@ -826,6 +831,7 @@ class Teilungsapi {
       await ordner.delete(recursive: true);
       // Importiert liegt sie in der Bibliothek; sonst ist sie wieder weg.
       platz?.gib(geschrieben: importiert);
+      kontingent?.freigeben();
     }
   }
 
@@ -1314,14 +1320,19 @@ class Teilungsapi {
       return {'ausgang': antwort.statusCode == 202 ? 'wartet' : 'fehler'};
     }
     final laenge = antwort.contentLength;
-    // Die Kopie zählt zur Grenze des übernehmenden Kontos (#698).
-    if (belegungen case final bel?
-        when !await bel.passt(konto, laenge ?? a.fileSizeBytes)) {
+    // Die Kopie zählt zur Grenze des übernehmenden Kontos (#698), bis zum
+    // Import reserviert (#754).
+    final kontingent = await belegungen?.reserviere(
+      konto,
+      laenge ?? a.fileSizeBytes,
+    );
+    if (belegungen != null && kontingent == null) {
       await antwort.read().drain<void>();
       return {'ausgang': 'voll', 'code': kontingentVollCode};
     }
     final platz = speicher?.sageZu(laenge ?? a.fileSizeBytes);
     if (speicher != null && platz == null) {
+      kontingent?.freigeben();
       await antwort.read().drain<void>();
       return {'ausgang': 'voll'};
     }
@@ -1358,7 +1369,7 @@ class Teilungsapi {
       final aufnahme = ergebnis.assetId;
       if (ergebnis.outcome == ImportOutcome.imported && aufnahme != null) {
         importiert = true;
-        belegungen?.wachse(konto, await datei.length());
+        kontingent?.angenommen(await datei.length());
         await uebernimmAngaben(
           b.db,
           aufnahme,
@@ -1387,6 +1398,7 @@ class Teilungsapi {
     } finally {
       await ordner?.delete(recursive: true);
       platz?.gib(geschrieben: importiert);
+      kontingent?.freigeben();
     }
   }
 
