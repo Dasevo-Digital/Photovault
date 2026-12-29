@@ -75,6 +75,13 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="3.91.1" date="2026-12-29">
+      <description>
+        <p>Concurrent uploads can no longer push an account past its storage limit together: the server now reserves the space when an upload starts and releases it if the upload does not arrive.</p>
+        <p>Also: the backup check only accepts files that really lie in the backup folder, the mobile app retries a failed slow-motion version after a week or on request, and it reports when local data could not be excluded from device backups.</p>
+        <p>Library format stays at 109.</p>
+      </description>
+    </release>
     <release version="3.91.0" date="2026-12-29">
       <description>
         <p>Slow-motion videos from the iPhone keep their slow motion: the mobile app now also backs up the version the Photos app plays and the server places it over the original clip, which stays behind it as a variant. Videos already backed up are caught up.</p>

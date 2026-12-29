@@ -1,6 +1,6 @@
 # Privacy Policy
 
-As of 29 December 2026 · Photo Vault 3.91.0
+As of 29 December 2026 · Photo Vault 3.91.1
 
 ## In short
 
