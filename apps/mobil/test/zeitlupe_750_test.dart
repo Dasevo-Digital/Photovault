@@ -1,0 +1,132 @@
+// #750: Von einer Zeitlupe geht auch die Fassung zum Server, die die
+// Fotos-App abspielt – und dieselbe nur einmal, obwohl sie bei jedem
+// Rendern andere Bytes hat.
+import 'dart:async';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:photo_vault_mobil/sicherung/kamerarolle.dart';
+import 'package:photo_vault_mobil/sicherung/photo_manager_rolle.dart';
+
+void main() {
+  test('#750 erkennt die Zeitlupe am Untertyp', () {
+    expect(PhotoManagerRolle.istZeitlupe(1 << 17), isTrue);
+    // Mit anderen Untertypen zusammen, etwa einem Bildschirmvideo.
+    expect(PhotoManagerRolle.istZeitlupe((1 << 17) | (1 << 15)), isTrue);
+    expect(PhotoManagerRolle.istZeitlupe(0), isFalse);
+    expect(PhotoManagerRolle.istZeitlupe(1 << 15), isFalse);
+    // Live Photo.
+    expect(PhotoManagerRolle.istZeitlupe(1 << 3), isFalse);
+  });
+
+  Future<(Object?, Bereitstellung, List<String?>)> lade({
+    bool zeitlupe = true,
+    bool bearbeitet = false,
+    String? bekannt,
+    required Future<Map<String, String>?> Function() kanal,
+    Duration frist = const Duration(minutes: 30),
+  }) async {
+    final b = Bereitstellung(bekannteVideofassung: bekannt);
+    final gefragt = <String?>[];
+    final f = await PhotoManagerRolle.videofassungLaden(
+      b,
+      zeitlupe: zeitlupe,
+      bearbeitet: () async => bearbeitet,
+      kanal: (k) {
+        gefragt.add(k);
+        return kanal();
+      },
+      frist: frist,
+    );
+    return (f?.path, b, gefragt);
+  }
+
+  test('#750 neue Fassung: Datei und Kennzeichen', () async {
+    final (pfad, b, gefragt) = await lade(
+      kanal: () async => {
+        'kennzeichen': 'zeitlupe:ohne',
+        'pfad': '/tmp/zusatzfotos/x/IMG_0100_bearbeitet.mov',
+      },
+    );
+    expect(pfad, '/tmp/zusatzfotos/x/IMG_0100_bearbeitet.mov');
+    expect(b.videofassung, 'zeitlupe:ohne');
+    expect(b.videofassungGescheitert, isFalse);
+    expect(gefragt, [null]);
+  });
+
+  test('#750 schon gegangen: keine Datei, das Kennzeichen bleibt', () async {
+    final (pfad, b, gefragt) = await lade(
+      bekannt: 'zeitlupe:ohne',
+      kanal: () async => {'kennzeichen': 'zeitlupe:ohne'},
+    );
+    expect(pfad, isNull);
+    expect(b.videofassung, 'zeitlupe:ohne');
+    expect(b.videofassungGescheitert, isFalse);
+    expect(gefragt, ['zeitlupe:ohne']);
+  });
+
+  test('#750 ein gewöhnliches Video fragt den Kanal gar nicht', () async {
+    final (pfad, b, gefragt) = await lade(
+      zeitlupe: false,
+      kanal: () async => fail('nicht fragen'),
+    );
+    expect(pfad, isNull);
+    expect(b.videofassung, isNull);
+    expect(b.videofassungGescheitert, isFalse);
+    expect(gefragt, isEmpty);
+  });
+
+  test('#750 ein in Fotos bearbeitetes Video wird gefragt', () async {
+    final (pfad, b, _) = await lade(
+      zeitlupe: false,
+      bearbeitet: true,
+      kanal: () async => {
+        'kennzeichen': 'bearbeitet:ab12',
+        'pfad': '/tmp/zusatzfotos/y/FullSizeRender.mov',
+      },
+    );
+    expect(pfad, '/tmp/zusatzfotos/y/FullSizeRender.mov');
+    expect(b.videofassung, 'bearbeitet:ab12');
+  });
+
+  test('#750 nichts zu holen: kein Fehlschlag', () async {
+    final (pfad, b, _) = await lade(kanal: () async => null);
+    expect(pfad, isNull);
+    expect(b.videofassung, isNull);
+    expect(b.videofassungGescheitert, isFalse);
+  });
+
+  test(
+    '#750 scheitert es, ist das vermerkt – das Original geht trotzdem',
+    () async {
+      for (final kanal in <Future<Map<String, String>?> Function()>[
+        () async => {'fehler': 'Export abgebrochen'},
+        () async => throw PlatformException(code: 'fotos'),
+        () async => throw MissingPluginException(),
+        () => Completer<Map<String, String>?>().future,
+      ]) {
+        final (pfad, b, _) = await lade(
+          kanal: kanal,
+          frist: const Duration(milliseconds: 50),
+        );
+        expect(pfad, isNull);
+        expect(b.videofassung, isNull);
+        expect(b.videofassungGescheitert, isTrue);
+      }
+    },
+  );
+
+  test('#750 bricht der Lauf ab, wartet es nicht weiter', () async {
+    final b = Bereitstellung();
+    final f = PhotoManagerRolle.videofassungLaden(
+      b,
+      zeitlupe: true,
+      bearbeitet: () async => false,
+      kanal: (_) => Completer<Map<String, String>?>().future,
+    );
+    await Future<void>.delayed(Duration.zero);
+    b.brichAb();
+    expect(await f, isNull);
+    expect(b.videofassungGescheitert, isFalse);
+  });
+}

@@ -1,3 +1,5 @@
+import AVFoundation
+import CryptoKit
 import Foundation
 import ImageIO
 import Photos
@@ -175,6 +177,160 @@ enum Zusatzfotos {
       }
       fertig(jpegFassung(datei, art: quelle.uniformTypeIdentifier)?.path)
     }
+  }
+
+  /// Die Fassung eines Videos, wie Fotos sie abspielt (#750): bei einer
+  /// Zeitlupe der verlangsamte Film, bei einem in Fotos bearbeiteten Video
+  /// die Bearbeitung. Das Original einer Zeitlupe ist ein Clip mit 120 oder
+  /// 240 Bildern je Sekunde; wo er langsam läuft, steht nur in den Angaben
+  /// zur Bearbeitung. Bis 3.90 ging nur der Clip zum Server, und jede
+  /// Zeitlupe lief in Photo Vault in Echtzeit.
+  ///
+  /// Antwortet mit dem Kennzeichen der Fassung (aus den Angaben zur
+  /// Bearbeitung, `.adjustmentData`) und, ist es nicht [bekannt], dem Pfad
+  /// der Datei. Das Kennzeichen bleibt, bis jemand das Video in Fotos neu
+  /// bearbeitet; das Rendern dagegen gibt jedes Mal andere Bytes. `nil`,
+  /// wenn das Video keine eigene Fassung hat; `["fehler": …]`, wenn sie
+  /// sich nicht holen lässt.
+  static func videofassung(
+    kennung: String, bekannt: String?, fertig: @escaping ([String: String]?) -> Void
+  ) {
+    guard
+      let film = PHAsset.fetchAssets(withLocalIdentifiers: [kennung], options: ohneFilter)
+        .firstObject,
+      film.mediaType == .video
+    else {
+      fertig(nil)
+      return
+    }
+    let zeitlupe = film.mediaSubtypes.contains(.videoHighFrameRate)
+    let alle = PHAssetResource.assetResources(for: film)
+    guard zeitlupe || film.hasAdjustments else {
+      fertig(nil)
+      return
+    }
+    let ziel = ordner.appendingPathComponent(UUID().uuidString, isDirectory: true)
+    do {
+      try FileManager.default.createDirectory(at: ziel, withIntermediateDirectories: true)
+    } catch {
+      fertig(["fehler": "Kein Zwischenspeicher"])
+      return
+    }
+    let optionen = PHAssetResourceRequestOptions()
+    optionen.isNetworkAccessAllowed = true
+    let stamm = ((alle.first { $0.type == .video }?.originalFilename ?? "Video") as NSString)
+      .deletingPathExtension
+
+    func weiter(_ angaben: String) {
+      let kennzeichen = (zeitlupe ? "zeitlupe:" : "bearbeitet:") + angaben
+      if kennzeichen == bekannt {
+        fertig(["kennzeichen": kennzeichen])
+        return
+      }
+      // Ein bearbeitetes Video legt Fotos fertig gerendert ab; das geht
+      // ohne neues Kodieren. Eine Zeitlupe rendert es nur beim Abspielen.
+      if !zeitlupe, let gerendert = alle.first(where: { $0.type == .fullSizeVideo }) {
+        let datei = ziel.appendingPathComponent(gerendert.originalFilename)
+        PHAssetResourceManager.default().writeData(
+          for: gerendert, toFile: datei, options: optionen
+        ) { fehler in
+          if let fehler {
+            fertig(["fehler": fehler.localizedDescription])
+          } else {
+            fertig(["kennzeichen": kennzeichen, "pfad": datei.path])
+          }
+        }
+        return
+      }
+      exportiere(film, nach: ziel.appendingPathComponent("\(stamm)_bearbeitet.mov")) { fehler in
+        if let fehler {
+          fertig(["fehler": fehler])
+        } else {
+          fertig([
+            "kennzeichen": kennzeichen,
+            "pfad": ziel.appendingPathComponent("\(stamm)_bearbeitet.mov").path,
+          ])
+        }
+      }
+    }
+
+    // Das Kennzeichen: die Prüfsumme der Angaben zur Bearbeitung. Eine
+    // Zeitlupe, an der niemand etwas änderte, hat womöglich keine.
+    guard let angaben = alle.first(where: { $0.type == .adjustmentData }) else {
+      weiter("ohne")
+      return
+    }
+    let datei = ziel.appendingPathComponent("angaben-\(UUID().uuidString)")
+    PHAssetResourceManager.default().writeData(for: angaben, toFile: datei, options: optionen) {
+      fehler in
+      defer { try? FileManager.default.removeItem(at: datei) }
+      guard fehler == nil, let inhalt = try? Data(contentsOf: datei) else {
+        fertig(["fehler": fehler?.localizedDescription ?? "Angaben zur Bearbeitung fehlen"])
+        return
+      }
+      weiter(SHA256.hash(data: inhalt).map { String(format: "%02x", $0) }.joined())
+    }
+  }
+
+  /// Rendert [film] so, wie Fotos ihn abspielt (`.current`), samt Ton,
+  /// als QuickTime in HEVC (sonst H.264), mit Aufnahmezeit und Ort.
+  private static func exportiere(
+    _ film: PHAsset, nach datei: URL, fertig: @escaping (String?) -> Void
+  ) {
+    let optionen = PHVideoRequestOptions()
+    optionen.version = .current
+    optionen.deliveryMode = .highQualityFormat
+    optionen.isNetworkAccessAllowed = true
+    func versuche(_ vorgaben: [String]) {
+      guard let vorgabe = vorgaben.first else {
+        fertig("Keine Exportsitzung")
+        return
+      }
+      PHImageManager.default().requestExportSession(
+        forVideo: film, options: optionen, exportPreset: vorgabe
+      ) { sitzung, _ in
+        guard let sitzung, sitzung.supportedFileTypes.contains(.mov) else {
+          versuche(Array(vorgaben.dropFirst()))
+          return
+        }
+        sitzung.outputURL = datei
+        sitzung.outputFileType = .mov
+        sitzung.shouldOptimizeForNetworkUse = true
+        sitzung.metadata = angaben(film)
+        sitzung.exportAsynchronously {
+          if sitzung.status == .completed {
+            fertig(nil)
+          } else {
+            try? FileManager.default.removeItem(at: datei)
+            fertig(sitzung.error?.localizedDescription ?? "Export abgebrochen")
+          }
+        }
+      }
+    }
+    versuche([AVAssetExportPresetHEVCHighestQuality, AVAssetExportPresetHighestQuality])
+  }
+
+  /// Aufnahmezeit und Ort für den gerenderten Film: Ohne sie trüge er die
+  /// Zeit des Exports, und der Server sortierte ihn falsch ein, wenn das
+  /// Original dort fehlt.
+  private static func angaben(_ film: PHAsset) -> [AVMetadataItem] {
+    var aus: [AVMetadataItem] = []
+    if let zeit = film.creationDate {
+      let eintrag = AVMutableMetadataItem()
+      eintrag.identifier = .quickTimeMetadataCreationDate
+      eintrag.value = ISO8601DateFormatter().string(from: zeit) as NSString
+      aus.append(eintrag)
+    }
+    if let ort = film.location {
+      let eintrag = AVMutableMetadataItem()
+      eintrag.identifier = .quickTimeMetadataLocationISO6709
+      eintrag.value =
+        String(
+          format: "%+09.5f%+010.5f%+.0fCRSWGS_84/", ort.coordinate.latitude,
+          ort.coordinate.longitude, ort.altitude) as NSString
+      aus.append(eintrag)
+    }
+    return aus
   }
 
   /// [datei] als JPEG: ein JPEG, wie es ist; sonst (HEIC) über ImageIO

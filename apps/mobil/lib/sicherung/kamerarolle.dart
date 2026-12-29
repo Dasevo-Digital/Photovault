@@ -38,6 +38,7 @@ class Rolleneintrag {
     this.quelle,
     this.bearbeitetesVideo,
     this.bearbeitetAmTelefon,
+    this.zeitlupe = false,
     this.serie,
     this.serientitel = false,
     this.serienauswahl = false,
@@ -63,9 +64,17 @@ class Rolleneintrag {
   /// käme); `null`, wenn die Rolle es nicht weiss.
   final Future<bool> Function()? lokal;
 
-  /// Ob dieses Video auf dem Telefon bearbeitet wurde. Gesichert wird nur
-  /// sein Original; löschte man es vom Telefon, wäre die Bearbeitung fort.
+  /// Ob dieses Video auf dem Telefon bearbeitet wurde oder eine Zeitlupe
+  /// ist. Solche bleiben beim Freigeben auf dem Telefon: Was die Fotos-App
+  /// abspielt, ist nicht das Original.
   final Future<bool> Function()? bearbeitetesVideo;
+
+  /// Ob es eine Zeitlupe vom iPhone ist (#750): im Original ein Clip mit
+  /// 120 oder 240 Bildern je Sekunde, verlangsamt erst beim Abspielen. Für
+  /// sie geht auch die Fassung zum Server, die Fotos abspielt
+  /// ([Rollendatei.teil] `bearbeitet`); fehlt sie dort noch, holt der Lauf
+  /// sie nach.
+  final bool zeitlupe;
 
   /// Ob der Eintrag gerade eine Bearbeitung trägt (unter iOS
   /// `hasAdjustments`); `null`, wenn die Rolle es nicht weiss (#595).
@@ -126,7 +135,8 @@ class Rollendatei {
 
   /// `bild` oder `video` – unterscheidet die Hälften eines Live Photos im
   /// Sicherungsstand. `bearbeitet` ist die in der Fotos-App bearbeitete
-  /// Fassung des Bildes (#271); der Server legt sie über das Original.
+  /// Fassung des Bildes (#271) oder des Videos, etwa einer Zeitlupe
+  /// (#750); der Server legt sie über das Original.
   final String teil;
 
   /// Der Name auf dem Server. Bei einem Live Photo tragen beide Hälften
@@ -144,6 +154,24 @@ class Rollendatei {
 /// sich ein laufender Abruf abbrechen lässt ([beiAbbruch]); der Lauf bricht
 /// ab, wenn er aufhören soll oder es zu lange nicht vorangeht.
 class Bereitstellung {
+  Bereitstellung({this.bekannteVideofassung});
+
+  /// Das Kennzeichen der Videofassung, die schon zum Server ging (#750,
+  /// siehe [videofassung]); ist es noch dasselbe, holt die Rolle sie nicht
+  /// noch einmal.
+  final String? bekannteVideofassung;
+
+  /// Das Kennzeichen der Fassung, die die Fotos-App von diesem Video
+  /// abspielt – einer Zeitlupe oder einer Bearbeitung (#750); von der Rolle
+  /// eingetragen. Es ändert sich nur mit der Bearbeitung. Die Fassung muss
+  /// die Rolle erst rendern, und dabei kommen jedes Mal andere Bytes
+  /// heraus: Ohne das Kennzeichen läge nach jedem neuen Änderungsstand
+  /// (Favorit, Analyse der Fotos-App) eine weitere Variante auf dem Server.
+  String? videofassung;
+
+  /// Ob sich die Fassung nicht holen liess; das Original geht trotzdem.
+  bool videofassungGescheitert = false;
+
   final _abbrecher = <Future<void> Function()>[];
   var _abgebrochen = false;
   var _zuletzt = DateTime.now();

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -37,6 +38,14 @@ class PhotoManagerRolle implements Kamerarolle {
   static const _seite = 500;
 
   static const _zusatzkanal = MethodChannel('de.dasevo.photovault/zusatzfotos');
+
+  /// `PHAssetMediaSubtypeVideoHighFrameRate`: eine Zeitlupe (#750).
+  static const _zeitlupe = 1 << 17;
+
+  /// Ob [subtype] (`AssetEntity.subtype`, unter iOS `mediaSubtypes`) eine
+  /// Zeitlupe ist.
+  @visibleForTesting
+  static bool istZeitlupe(int subtype) => subtype & _zeitlupe != 0;
 
   /// Die Alben zur Auswahl, „Alle Fotos“ zuerst.
   static Future<List<AssetPathEntity>> albenZurAuswahl() =>
@@ -227,23 +236,32 @@ class PhotoManagerRolle implements Kamerarolle {
         .toList();
   }
 
-  static Rolleneintrag _eintrag(AssetEntity a, _Zusatzfoto? z) => Rolleneintrag(
-    id: a.id,
-    geaendert: a.modifiedDateTime,
-    aufgenommen: a.createDateTime,
-    video: a.type == AssetType.video,
-    dateien: (b) => _dateien(a, b),
-    lokal: () => a.isLocallyAvailable(isOrigin: true),
-    quelle: a,
-    bearbeitetesVideo: a.type == AssetType.video && Platform.isIOS
-        ? () => a.darwin.hasAdjustments
-        : null,
-    bearbeitetAmTelefon: Platform.isIOS ? () => a.darwin.hasAdjustments : null,
-    serie: z?.serie,
-    serientitel: z?.titel ?? false,
-    serienauswahl: z?.auswahl ?? false,
-    favorit: a.isFavorite,
-  );
+  static Rolleneintrag _eintrag(AssetEntity a, _Zusatzfoto? z) {
+    final zeitlupe =
+        Platform.isIOS && a.type == AssetType.video && istZeitlupe(a.subtype);
+    return Rolleneintrag(
+      id: a.id,
+      geaendert: a.modifiedDateTime,
+      aufgenommen: a.createDateTime,
+      video: a.type == AssetType.video,
+      dateien: (b) => _dateien(a, b),
+      lokal: () => a.isLocallyAvailable(isOrigin: true),
+      quelle: a,
+      bearbeitetesVideo: a.type == AssetType.video && Platform.isIOS
+          ? () async => zeitlupe || await a.darwin.hasAdjustments
+          : null,
+      // Nur die Bearbeitung, nicht die Zeitlupe: Ihre Fassung ändert sich
+      // nicht mit dem Änderungsstand (Favorit, Analyse der Fotos-App).
+      bearbeitetAmTelefon: Platform.isIOS
+          ? () => a.darwin.hasAdjustments
+          : null,
+      zeitlupe: zeitlupe,
+      serie: z?.serie,
+      serientitel: z?.titel ?? false,
+      serienauswahl: z?.auswahl ?? false,
+      favorit: a.isFavorite,
+    );
+  }
 
   /// Meldet unter iOS, wie ein Download aus iCloud vorangeht – einer für
   /// alle Abrufe (je Abruf einer liesse einen Kanal liegen); ein Lauf
@@ -320,6 +338,29 @@ class PhotoManagerRolle implements Kamerarolle {
         );
       }
     }
+    if (a.type == AssetType.video && Platform.isIOS) {
+      final fassung = await videofassungLaden(
+        b,
+        zeitlupe: istZeitlupe(a.subtype),
+        bearbeitet: () => a.darwin.hasAdjustments,
+        kanal: (bekannt) => _zusatzkanal.invokeMapMethod<String, String>(
+          'videofassung',
+          {'kennung': a.id, 'bekannt': ?bekannt},
+        ),
+      );
+      if (fassung != null && fassung.path != original.path) {
+        final endung = p.extension(fassung.path);
+        dateien.add(
+          Rollendatei(
+            teil: 'bearbeitet',
+            // Ein eigener Stamm wie bei Fotos: Ohne Original auf dem Server
+            // wird sie gewöhnlich aufgenommen.
+            name: '${stamm}_bearbeitet${endung.isEmpty ? '.mov' : endung}',
+            datei: fassung,
+          ),
+        );
+      }
+    }
     if (a.type == AssetType.image &&
         Platform.isIOS &&
         await a.darwin.hasAdjustments) {
@@ -364,6 +405,77 @@ class PhotoManagerRolle implements Kamerarolle {
       // Ohne den Kanal (in Tests, in einer fremden Engine).
     }
     return rueckfall();
+  }
+
+  /// Die Fassung eines Videos, wie die Fotos-App es abspielt (#750) – einer
+  /// Zeitlupe ([zeitlupe]) oder eines dort bearbeiteten Videos
+  /// ([bearbeitet]) –, über den eigenen Kanal ([kanal],
+  /// `Zusatzfotos.videofassung`). Trägt ihr Kennzeichen in [b] ein
+  /// ([Bereitstellung.videofassung]). `null`, wenn es keine gibt, wenn sie
+  /// dieselbe ist, die schon ging ([Bereitstellung.bekannteVideofassung]),
+  /// oder wenn sie sich nicht holen lässt
+  /// ([Bereitstellung.videofassungGescheitert]); das Original geht dann
+  /// trotzdem.
+  ///
+  /// Nicht über photo_manager: Es exportiert eine Zeitlupe ohne die
+  /// Anpassung ihres Tons und ohne Aufnahmedaten. Rendern meldet keinen
+  /// Fortschritt, geht aber voran; statt der Frist des Laufs gilt [frist].
+  @visibleForTesting
+  static Future<File?> videofassungLaden(
+    Bereitstellung b, {
+    required bool zeitlupe,
+    required Future<bool> Function() bearbeitet,
+    required Future<Map<String, String>?> Function(String? bekannt) kanal,
+    Duration frist = const Duration(minutes: 30),
+    Duration puls = const Duration(seconds: 15),
+  }) async {
+    if (b.abgebrochen) return null;
+    try {
+      if (!zeitlupe && !await bearbeitet()) return null;
+    } on PlatformException {
+      return null;
+    }
+    final abbruch = Completer<Map<String, String>?>();
+    b.beiAbbruch(() async {
+      if (!abbruch.isCompleted) abbruch.complete(null);
+    });
+    final takt = Timer.periodic(puls, (_) => b.geht());
+    try {
+      final w = await Future.any([
+        kanal(b.bekannteVideofassung),
+        abbruch.future,
+      ]).timeout(frist);
+      if (w == null || b.abgebrochen) return null;
+      final kennzeichen = w['kennzeichen'];
+      final pfad = w['pfad'];
+      if (kennzeichen == null) {
+        debugPrint('Videofassung nicht zu holen: ${w['fehler']}');
+        b.videofassungGescheitert = true;
+        return null;
+      }
+      if (pfad == null) {
+        // Nichts Neues – sonst kam sie wider Erwarten ohne Datei.
+        if (kennzeichen == b.bekannteVideofassung) {
+          b.videofassung = kennzeichen;
+        } else {
+          b.videofassungGescheitert = true;
+        }
+        return null;
+      }
+      b.videofassung = kennzeichen;
+      return File(pfad);
+    } on TimeoutException {
+      b.videofassungGescheitert = true;
+    } on PlatformException catch (f) {
+      debugPrint('Videofassung nicht zu holen: $f');
+      b.videofassungGescheitert = true;
+    } on MissingPluginException {
+      // Ohne den Kanal (in einer fremden Engine).
+      b.videofassungGescheitert = true;
+    } finally {
+      takt.cancel();
+    }
+    return null;
   }
 
   @override

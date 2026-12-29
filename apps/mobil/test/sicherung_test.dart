@@ -68,6 +68,58 @@ class _Rolle implements Kamerarolle {
     );
   }
 
+  /// Eine Zeitlupe vom iPhone (#750), wie [PhotoManagerRolle] sie liefert:
+  /// der Clip und, ist ihr [kennzeichen] neu, die Fassung, die Fotos
+  /// abspielt – bei jedem Rendern mit anderen Bytes ([fassung]). Ohne
+  /// [fassung] wie bis 3.90: nur der Clip. [scheitert]: Die Fassung lässt
+  /// sich nicht holen.
+  void zeitlupe(
+    String id,
+    File clip, {
+    File Function()? fassung,
+    String kennzeichen = 'zeitlupe:ohne',
+    bool scheitert = false,
+    DateTime? geaendert,
+  }) {
+    eintraege_.removeWhere((x) => x.id == id);
+    eintraege_.insert(
+      0,
+      Rolleneintrag(
+        id: id,
+        geaendert: geaendert ?? DateTime(2025, 6, 1),
+        aufgenommen: DateTime(2025, 6, 1, 12),
+        video: true,
+        zeitlupe: true,
+        dateien: (b) async {
+          beimBereitstellen?.call(id);
+          final dateien = [
+            Rollendatei(
+              teil: 'video',
+              name: p.basename(clip.path),
+              datei: clip,
+            ),
+          ];
+          if (scheitert) {
+            b.videofassungGescheitert = true;
+          } else if (fassung != null) {
+            b.videofassung = kennzeichen;
+            if (b.bekannteVideofassung != kennzeichen) {
+              dateien.add(
+                Rollendatei(
+                  teil: 'bearbeitet',
+                  name:
+                      '${p.basenameWithoutExtension(clip.path)}_bearbeitet.mov',
+                  datei: fassung(),
+                ),
+              );
+            }
+          }
+          return dateien;
+        },
+      ),
+    );
+  }
+
   void livePhoto(String id, File bild, File film) => eintraege_.insert(
     0,
     _eintrag(id, [('bild', bild), ('video', film)], null),
@@ -119,6 +171,7 @@ class _Rolle implements Kamerarolle {
       video: alt.video,
       dateien: alt.dateien,
       bearbeitetAmTelefon: amTelefon == null ? null : () async => amTelefon,
+      zeitlupe: alt.zeitlupe,
     );
   }
 
@@ -1100,6 +1153,117 @@ void main() {
         expect((await lauf().laufe()).hochgeladen, 0, reason: 'nichts doppelt');
       },
     );
+
+    /// Ein Film, wie ihn der Server als Video erkennt (`ftyp`), mit
+    /// zufälligem Inhalt.
+    File film(String name, int saat) {
+      final r = Random(saat);
+      return File(
+          p.join(
+            server.ordner.path,
+            'rolle',
+            '${DateTime.now().microsecondsSinceEpoch}',
+            name,
+          ),
+        )
+        ..createSync(recursive: true)
+        ..writeAsBytesSync([
+          0, 0, 0, 20, ...'ftypqt  '.codeUnits, //
+          ...List.generate(3000, (_) => r.nextInt(256)),
+        ]);
+    }
+
+    test('eine Zeitlupe: über dem Clip liegt die Fassung, die Fotos '
+        'abspielt, und dieselbe nur einmal (#750)', () async {
+      final clip = film('IMG_0750.MOV', 750);
+      var gerendert = 0;
+      File fassung() => film('IMG_0750_bearbeitet.mov', 7500 + gerendert++);
+      rolle.zeitlupe('z', clip, fassung: fassung);
+      final r = await lauf().laufe();
+      expect(r.hochgeladen, 1);
+      final z = await zeile('IMG_0750.MOV');
+      final id = z['id'] as String;
+      expect((z['serie'] as Map)['groesse'], 2, reason: 'der Clip dahinter');
+      final oben = await original(id);
+      expect(oben, isNot(clip.readAsBytesSync()));
+      expect(stand.videofassung('z'), 'zeitlupe:ohne');
+      expect(stand.gesichert('z')?.aufnahme, id);
+      expect((await lauf().laufe()).hochgeladen, 0, reason: 'nichts doppelt');
+
+      // Favorit oder Analyse der Fotos-App bei einem bearbeiteten Video: Es
+      // wird neu angesehen, doch die Fassung ist dieselbe – sie wird nicht
+      // noch einmal gerendert und liegt nicht ein zweites Mal da.
+      rolle.bearbeite('z', amTelefon: true);
+      final neu = await lauf().laufe();
+      expect(neu.hochgeladen, 0);
+      expect(gerendert, 1);
+      expect(((await zeile('IMG_0750.MOV'))['serie'] as Map)['groesse'], 2);
+      expect(stand.gesichert('z')?.aufnahme, id, reason: 'nicht der Clip');
+      expect(await original(id), oben);
+
+      // In Fotos anders verlangsamt: wieder auf die Hauptversion.
+      rolle.zeitlupe(
+        'z',
+        clip,
+        fassung: fassung,
+        kennzeichen: 'zeitlupe:ab12',
+        geaendert: DateTime(2025, 9),
+      );
+      expect((await lauf().laufe()).hochgeladen, 1);
+      final zuletzt = await zeile('IMG_0750.MOV');
+      expect(zuletzt['id'], id);
+      expect((zuletzt['serie'] as Map)['groesse'], 3);
+      expect(stand.videofassung('z'), 'zeitlupe:ab12');
+    });
+
+    test(
+      'Zeitlupen, die bis 3.90 nur als Clip gingen, kommen nach (#750)',
+      () async {
+        final clip = film('IMG_0751.MOV', 751);
+        rolle.zeitlupe('y', clip);
+        expect((await lauf().laufe()).hochgeladen, 1);
+        final id = (await zeile('IMG_0751.MOV'))['id'] as String;
+        expect(await original(id), clip.readAsBytesSync());
+
+        // Mit 3.91: Der Eintrag ist sicher, doch die Fassung fehlt noch.
+        rolle.zeitlupe('y', clip, fassung: () => film('f.mov', 7510));
+        final angefragt = <String>[];
+        rolle.beimBereitstellen = angefragt.add;
+        final r = await lauf().laufe();
+        expect(angefragt, ['y']);
+        expect(r.hochgeladen, 1, reason: 'nur die Fassung, der Clip war da');
+        final z = await zeile('IMG_0751.MOV');
+        expect(z['id'], id);
+        expect((z['serie'] as Map)['groesse'], 2);
+        expect(stand.videofassung('y'), 'zeitlupe:ohne');
+
+        // Danach nicht mehr.
+        final danach = await lauf().laufe();
+        expect(angefragt, ['y']);
+        expect(danach.offen, 0);
+      },
+    );
+
+    test('lässt sich die Fassung nicht holen, geht der Clip, und nach drei '
+        'Versuchen hört das Nachholen auf (#750)', () async {
+      final clip = film('IMG_0752.MOV', 752);
+      rolle.zeitlupe('x', clip, scheitert: true);
+      final angefragt = <String>[];
+      rolle.beimBereitstellen = angefragt.add;
+      final r = await lauf().laufe();
+      expect(r.hochgeladen, 1);
+      expect(r.fehlgeschlagen, 0);
+      expect(
+        await original((await zeile('IMG_0752.MOV'))['id'] as String),
+        clip.readAsBytesSync(),
+      );
+      await lauf().laufe();
+      await lauf().laufe();
+      expect(angefragt, ['x', 'x', 'x']);
+      await lauf().laufe();
+      expect(angefragt, hasLength(3));
+      expect(stand.videofassung('x'), isNull);
+    });
 
     test(
       'ohne bekanntes Original wird die Datei gewöhnlich aufgenommen',

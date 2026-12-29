@@ -720,6 +720,9 @@ extension ErinnerungsAbfragen on AppDatabase {
       // müsste sie sonst nach jedem Zuschnitt neu einstellen), nur der
       // veraltete gerenderte Cache wird hier zurückgesetzt.
       developedRelativePath: const Value(null),
+      // Dasselbe für den Zuschnitt eines Videos (#750): Er wurde aus der
+      // alten Datei geschnitten. Bei Fotos ist er ohnehin leer.
+      trimmedRelativePath: const Value(null),
     ),
   );
 

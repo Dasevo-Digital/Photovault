@@ -1105,10 +1105,15 @@ class ImportService {
   /// Das Standbild wird deshalb in [videoStandbildKante] geholt statt in
   /// Miniaturgrösse: Die Miniatur entsteht daraus, die Vorschau bleibt
   /// gross genug für Gesichtserkennung und Texterkennung.
+  ///
+  /// [zusatz] gibt Miniatur und Vorschau einen neuen Namen – wie bei
+  /// [generateThumbnailAndPreview], wenn eine Bearbeitung die Datei ersetzt
+  /// (#750): Verbundene Geräte halten Dateien unter ihrem Namen vor.
   Future<ThumbnailResult> generateVideoThumbnail(
     File sourceFile,
-    String assetId,
-  ) async {
+    String assetId, {
+    String zusatz = '',
+  }) async {
     final native = await _bild.generateVideoThumbnail(
       sourceFile,
       maxDimension: videoStandbildKante,
@@ -1122,10 +1127,10 @@ class ImportService {
       return ThumbnailResult(durationSeconds: native.durationSeconds);
     }
 
-    final thumbRelativePath = _paths.thumbnailRelativePath(assetId);
+    final thumbRelativePath = _paths.thumbnailRelativePath(assetId, zusatz);
     await _paths.absolute(thumbRelativePath).writeAsBytes(result.jpegBytes);
 
-    final previewRelativePath = _paths.previewRelativePath(assetId);
+    final previewRelativePath = _paths.previewRelativePath(assetId, zusatz);
     await _paths.absolute(previewRelativePath).writeAsBytes(native.jpegBytes);
 
     return ThumbnailResult(

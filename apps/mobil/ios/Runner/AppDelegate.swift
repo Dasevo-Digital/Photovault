@@ -231,8 +231,9 @@ enum Benachrichtigungskanal {
   }
 }
 
-/// Serienbilder (#314) und Bearbeitungen aus der Fotos-App (#704) für die
-/// Sicherung, in der App und in der Engine der Hintergrundaufgabe.
+/// Serienbilder (#314), Bearbeitungen aus der Fotos-App (#704) und
+/// Zeitlupen (#750) für die Sicherung, in der App und in der Engine der
+/// Hintergrundaufgabe.
 enum Zusatzfotokanal {
   private static let reihe = DispatchQueue(
     label: "de.dasevo.photovault.zusatzfotos", qos: .userInitiated)
@@ -262,6 +263,15 @@ enum Zusatzfotokanal {
             return
           }
           Zusatzfotos.bearbeitung(kennung: kennung, fertig: melde)
+        case "videofassung":
+          // Zeitlupen und in Fotos bearbeitete Videos, wie Fotos sie
+          // abspielt (#750).
+          guard let kennung = w["kennung"] as? String else {
+            melde(nil)
+            return
+          }
+          Zusatzfotos.videofassung(
+            kennung: kennung, bekannt: w["bekannt"] as? String, fertig: melde)
         case "aufraeumen":
           Zusatzfotos.aufraeumen()
           melde(nil)

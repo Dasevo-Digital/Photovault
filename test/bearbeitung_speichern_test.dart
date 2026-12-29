@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
@@ -179,6 +180,78 @@ void main() {
     );
     expect(await db.select(db.assets).get(), vorher);
     expect(await restImArbeitsordner(), isEmpty);
+  });
+
+  test('Video (#750): die Zeitlupenfassung wird die Hauptdatei, der Clip '
+      'bleibt als Variante', () async {
+    final clip = Uint8List.fromList([0, 0, 0, 20, ...'ftypqt  '.codeUnits, 1]);
+    final a = await aufnahme('IMG_0100.MOV', clip);
+    expect(a.type, 'VIDEO');
+    // Ein Zuschnitt der alten Datei passt nicht mehr zur neuen.
+    final zuschnitt = 'trimmed/${a.id}.mp4';
+    await pfade.absolute(zuschnitt).create(recursive: true);
+    await (db.update(db.assets)..where((t) => t.id.equals(a.id))).write(
+      AssetsCompanion(trimmedRelativePath: Value(zuschnitt)),
+    );
+    final zeitlupe = File(
+      p.join(temp.path, 'eingang', 'IMG_0100_bearbeitet.mov'),
+    )..writeAsBytesSync([0, 0, 0, 20, ...'ftypqt  '.codeUnits, 2, 3, 4]);
+    // Wie am Server: die Aufnahmezeit als Zeit der Datei.
+    zeitlupe.setLastModifiedSync(DateTime(2024, 5, 1));
+
+    final e = await speichereBearbeitung(
+      db: db,
+      paths: pfade,
+      asset: (await db.assetById(a.id))!,
+      video: zeitlupe,
+    );
+
+    final nachher = (await db.assetById(a.id))!;
+    final neu = zeitlupe.readAsBytesSync();
+    expect(nachher.type, 'VIDEO');
+    expect(nachher.checksum, sha256.convert(neu).toString());
+    expect(p.extension(nachher.relativePath), '.mov');
+    expect(await pfade.absolute(nachher.relativePath).readAsBytes(), neu);
+    expect(nachher.fileSizeBytes, neu.length);
+    expect(nachher.trimmedRelativePath, isNull);
+    // Neuer als jede leichte Fassung des Clips am Server.
+    expect(
+      pfade
+          .absolute(nachher.relativePath)
+          .lastModifiedSync()
+          .isAfter(DateTime.now().subtract(const Duration(minutes: 5))),
+      isTrue,
+    );
+    expect(await pfade.absolute(zuschnitt).exists(), isFalse);
+    // Kopiert, nicht verschoben: Die Quelle räumt auf, wer sie anlegte.
+    expect(zeitlupe.existsSync(), isTrue);
+
+    final original = (await db.assetById(e.original!))!;
+    expect(original.type, 'VIDEO');
+    expect(original.checksum, a.checksum);
+    expect(await pfade.absolute(original.relativePath).readAsBytes(), clip);
+    expect(original.originalFileName, 'IMG_0100.MOV');
+    expect(istVariantenstapel(nachher.stackId), isTrue);
+    expect(original.stackId, nachher.stackId);
+    expect(nachher.isStackCover, isTrue);
+    expect(await restImArbeitsordner(), isEmpty);
+  });
+
+  test('Video (#750): nur über ein Video, und genau eine Quelle', () async {
+    final foto = await aufnahme('IMG_0101.JPG', bild(300, 200, 50));
+    final film = File(p.join(temp.path, 'eingang', 'film.mov'))
+      ..createSync(recursive: true)
+      ..writeAsBytesSync([9, 9, 9]);
+    await expectLater(
+      speichereBearbeitung(db: db, paths: pfade, asset: foto, video: film),
+      throwsArgumentError,
+    );
+    await expectLater(
+      speichereBearbeitung(db: db, paths: pfade, asset: foto),
+      throwsArgumentError,
+    );
+    expect(await db.assetById(foto.id), foto);
+    expect(await db.select(db.assets).get(), hasLength(1));
   });
 
   test(

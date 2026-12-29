@@ -10,6 +10,8 @@ import 'package:kern/protokoll.dart';
 import 'package:kern/services/bearbeitung_speichern.dart';
 import 'package:kern/services/gleiche_aufnahme.dart';
 import 'package:kern/services/import_service.dart';
+import 'package:kern/services/pruefsumme.dart';
+import 'package:kern/services/videoformate.dart';
 import 'package:path/path.dart' as p;
 import 'package:shelf/shelf.dart';
 import 'package:uuid/uuid.dart';
@@ -42,8 +44,9 @@ import 'package:kern/services/import_plan.dart';
 /// ohne sie wäre es der Zeitpunkt des Hochladens.
 ///
 /// `bearbeitungVon` (die SHA-256 eines Originals) kennzeichnet eine in der
-/// Fotos-App des Telefons bearbeitete Fassung (#271): Sie wird nicht als
-/// eigene Aufnahme aufgenommen, sondern über das Original gelegt – siehe
+/// Fotos-App des Telefons bearbeitete Fassung (#271) – eines Fotos oder,
+/// seit #750, eines Videos wie einer Zeitlupe: Sie wird nicht als eigene
+/// Aufnahme aufgenommen, sondern über das Original gelegt – siehe
 /// [_bearbeitung].
 ///
 /// `quelle=kamerarolle` kennzeichnet ein Original aus der Kamerarolle eines
@@ -115,10 +118,11 @@ class Hochladen {
   /// Grösste Datei, die angenommen wird.
   final int hoechstens;
 
-  /// Grösste Bearbeitung vom Telefon, die über ihr Original gelegt wird
-  /// (#594). Ein JPEG mit 200 Megapixeln hat selten mehr als 100 MB; was
-  /// grösser ist, wird gewöhnlich aufgenommen, statt ganz in den Speicher
-  /// zu kommen.
+  /// Grösste Bearbeitung eines Fotos vom Telefon, die über ihr Original
+  /// gelegt wird (#594). Ein JPEG mit 200 Megapixeln hat selten mehr als
+  /// 100 MB; was grösser ist, wird gewöhnlich aufgenommen, statt ganz in
+  /// den Speicher zu kommen. Die Bearbeitung eines Videos (#750) kommt
+  /// nicht in den Speicher; für sie gilt nur [hoechstens].
   static const hoechstensBearbeitung = 256 * 1024 * 1024;
 
   /// Nach jeder neu aufgenommenen Datei.
@@ -734,8 +738,14 @@ class Hochladen {
   /// Aufnahme, als die der Server es erkannt hat, auch mit anderen Bytes
   /// (#516). Wurde das Foto schon einmal bearbeitet, liegt das Original als
   /// Variante hinter der ersten Bearbeitung; die neue gehört dann auf die
-  /// Hauptversion, und die erste rückt ebenfalls als Variante dahinter. `null`, wenn es kein passendes
-  /// Original gibt oder die Datei kein JPEG ist – dann wird sie gewöhnlich
+  /// Hauptversion, und die erste rückt ebenfalls als Variante dahinter.
+  ///
+  /// Ein Video (#750) – die Zeitlupe vom iPhone, wie die Fotos-App sie
+  /// abspielt – gehört ebenso über sein Original, den Clip mit 120 oder
+  /// 240 Bildern je Sekunde; bis 3.90 kam nur der, und jede Zeitlupe lief
+  /// in Photo Vault in Echtzeit. `null`, wenn es kein passendes Original
+  /// gibt, wenn ein Foto über ein Video gehörte oder umgekehrt, oder wenn
+  /// die Datei weder JPEG noch MP4/QuickTime ist – dann wird sie gewöhnlich
   /// aufgenommen.
   Future<Map<String, Object?>?> _bearbeitung(
     Bibliothek b,
@@ -743,18 +753,27 @@ class Hochladen {
     String vonSumme, {
     String? vonAufnahme,
   }) async {
-    // Das Telefon liefert die Bearbeitung als JPEG (photo_manager rendert
-    // sie so); speichereBearbeitung legt sie als .jpg ab. Kopf und Grösse
-    // zuerst (#594): Bis 3.84 kam jede Datei mit `bearbeitungVon` ganz in
-    // den Speicher, bevor sich zeigte, dass sie gar kein JPEG ist – ein
-    // Upload darf bis zu [hoechstens] gross sein.
-    if (await datei.length() > hoechstensBearbeitung) return null;
+    // Das Telefon liefert die Bearbeitung eines Fotos als JPEG,
+    // speichereBearbeitung legt sie als .jpg ab. Kopf und Grösse zuerst
+    // (#594): Bis 3.84 kam jede Datei mit `bearbeitungVon` ganz in den
+    // Speicher, bevor sich zeigte, dass sie gar kein JPEG ist – ein Upload
+    // darf bis zu [hoechstens] gross sein. Die eines Videos kommt als MP4
+    // oder QuickTime (`ftyp` an vierter Stelle) und nie in den Speicher.
     final kopf = await datei
-        .openRead(0, 3)
+        .openRead(0, 12)
         .fold(<int>[], (alle, teil) => alle..addAll(teil));
-    if (kopf.length < 3 || kopf[0] != 0xFF || kopf[1] != 0xD8) return null;
-    final bytes = await datei.readAsBytes();
-    final summe = sha256.convert(bytes).toString();
+    final jpeg = kopf.length >= 3 && kopf[0] == 0xFF && kopf[1] == 0xD8;
+    final video =
+        !jpeg &&
+        kopf.length >= 8 &&
+        String.fromCharCodes(kopf.sublist(4, 8)) == 'ftyp' &&
+        videoEndungen.contains(p.extension(datei.path).toLowerCase());
+    if (!jpeg && !video) return null;
+    if (jpeg && await datei.length() > hoechstensBearbeitung) return null;
+    final bytes = jpeg ? await datei.readAsBytes() : null;
+    final summe = bytes != null
+        ? sha256.convert(bytes).toString()
+        : await pruefsummeDerDatei(datei.path);
     final schon = await b.kennungFuer(summe);
     if (schon != null) {
       return {'ausgang': 'duplicateSkipped', 'aufnahme': schon};
@@ -783,7 +802,7 @@ class Hochladen {
       }
     }
     if (ziel == null ||
-        ziel.type != 'IMAGE' ||
+        ziel.type != (video ? 'VIDEO' : 'IMAGE') ||
         ziel.isLocked ||
         ziel.isTrashed) {
       return null;
@@ -793,6 +812,7 @@ class Hochladen {
       paths: b.pfade,
       asset: ziel,
       jpeg: bytes,
+      video: video ? datei : null,
       importe: b.importe,
     );
     protokoll('Bearbeitung vom Telefon über ${ziel.originalFileName} gelegt');

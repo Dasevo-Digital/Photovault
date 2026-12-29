@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:http/http.dart' as http;
@@ -805,6 +806,66 @@ void main() {
       expect(eigen['pv-aufnahme'], isNot(id));
     },
   );
+
+  test('eine Zeitlupe vom Telefon legt sich über ihren Clip (#750)', () async {
+    final token = konten.meldeAn(erika.id, 'Telefon', 'x').token;
+    final v = Serververbindung(Uri.parse('http://127.0.0.1:$port/'), token);
+    addTearDown(v.schliesse);
+    File film(String name, List<int> rest) =>
+        File('${ordner.path}/$name')
+          ..writeAsBytesSync([0, 0, 0, 20, ...'ftypqt  '.codeUnits, ...rest]);
+
+    final tus = TusHochladen(v);
+    final clip = await tus.lade(film('clip.mov', [1, 1]), 'api/v1/hochladen', {
+      'filename': 'IMG_0100.MOV',
+      'quelle': 'kamerarolle',
+    });
+    final id = clip['pv-aufnahme']!;
+    final db = (await bibliotheken.fuer(erika.id)).bibliothek.db;
+    final vorher = (await db.assetById(id))!;
+    expect(vorher.type, 'VIDEO');
+
+    final zeitlupe = film('zeitlupe.mov', [2, 2, 2, 2]);
+    final neu = await tus.lade(zeitlupe, 'api/v1/hochladen', {
+      'filename': 'IMG_0100_bearbeitet.mov',
+      'quelle': 'kamerarolle',
+      'bearbeitungVon': vorher.checksum,
+    });
+    expect(neu['pv-ausgang'], 'imported');
+    expect(neu['pv-aufnahme'], id);
+    final nachher = (await db.assetById(id))!;
+    expect(nachher.type, 'VIDEO');
+    expect(
+      nachher.checksum,
+      sha256.convert(zeitlupe.readAsBytesSync()).toString(),
+    );
+    expect(nachher.stackId, isNotNull, reason: 'der Clip liegt dahinter');
+    final alle = await db.select(db.assets).get();
+    expect(alle, hasLength(2));
+    final dahinter = alle.singleWhere((a) => a.id != id);
+    expect((dahinter.type, dahinter.checksum), ('VIDEO', vorher.checksum));
+
+    // Noch einmal dieselbe Fassung: nichts Neues.
+    final nochmal = await tus.lade(zeitlupe, 'api/v1/hochladen', {
+      'filename': 'IMG_0100_bearbeitet.mov',
+      'quelle': 'kamerarolle',
+      'bearbeitungVon': vorher.checksum,
+    });
+    expect(nochmal['pv-ausgang'], 'duplicateSkipped');
+    expect(nochmal['pv-aufnahme'], id);
+
+    // Ein Foto gehört nicht über ein Video: Es wird gewöhnlich aufgenommen.
+    final b = img.Image(width: 16, height: 12);
+    final foto = File('${ordner.path}/foto.jpg')
+      ..writeAsBytesSync(img.encodeJpg(b));
+    final eigen = await tus.lade(foto, 'api/v1/hochladen', {
+      'filename': 'IMG_0100_bearbeitet.jpg',
+      'bearbeitungVon': nachher.checksum,
+    });
+    expect(eigen['pv-ausgang'], 'imported');
+    expect(eigen['pv-aufnahme'], isNot(id));
+    expect((await db.assetById(id))!.checksum, nachher.checksum);
+  });
 
   test('eine Bearbeitung vom Telefon zu einem aufgeräumten Sicherungsdoppel '
       'legt sich über die Aufnahme, die blieb (#517)', () async {

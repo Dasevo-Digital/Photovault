@@ -165,12 +165,21 @@ class Sicherungslauf {
       final e = stand.einstellungen;
       final eintraege = await rolle.eintraege(videos: e.videos);
       final bekannt = stand.bekannt();
+      final mitFassung = stand.videofassungErledigt();
       for (final x in eintraege) {
         final ms = x.geaendert.millisecondsSinceEpoch;
         final damals = bekannt.erledigt[x.id];
-        if (damals == ms) {
+        // Eine Zeitlupe, gesichert ohne die Fassung, die Fotos abspielt
+        // (#750): Bis 3.90 ging nur ihr Clip zum Server, und sie lief dort
+        // in Echtzeit. Sie kommt noch einmal dran; den Clip hat der Server
+        // schon, er geht nicht wieder hoch.
+        final nachholen =
+            damals != null && x.zeitlupe && !mitFassung.contains(x.id);
+        if (damals == ms && !nachholen) {
           sicher++;
-        } else if (damals != null && await _nurAngabenGeaendert(x)) {
+        } else if (damals != null &&
+            !nachholen &&
+            await _nurAngabenGeaendert(x)) {
           stand.nurStandNachtragen(x.id, x.geaendert);
           sicher++;
         } else if (bekannt.abgelehnt[x.id] == ms) {
@@ -369,6 +378,10 @@ class Sicherungslauf {
     }
   }
 
+  /// Was die Rolle beim Bereitstellen über die Fassung eines Videos sagte
+  /// (#750), je Eintrag – gemerkt wird es erst, wenn er sicher ist.
+  final _fassungen = <String, Bereitstellung>{};
+
   /// Die Dateien eines Eintrags samt Prüfsummen; `null` (und ein
   /// vermerkter Fehlschlag), wenn sie sich nicht bereitstellen lassen.
   /// Wirft [Abgebrochen], wenn [halt] es unterwegs verlangt.
@@ -378,7 +391,11 @@ class Sicherungslauf {
     bool Function() halt,
   ) async {
     try {
-      final d = await _warte(x, halt);
+      final b = Bereitstellung(bekannteVideofassung: stand.videofassung(x.id));
+      final d = await _warte(x, halt, b);
+      if (b.videofassung != null || b.videofassungGescheitert) {
+        _fassungen[x.id] = b;
+      }
       if (d == null || d.isEmpty) {
         _scheitert(x, 'Datei nicht verfügbar', aus);
         return null;
@@ -408,8 +425,11 @@ class Sicherungslauf {
   /// der Lauf aufhören ([halt]), wirft es [Abgebrochen]; geht es länger als
   /// [bereitstellFrist] nicht voran, [_ZuLange]. In beiden Fällen bricht die
   /// Rolle den Abruf ab, soweit sie kann; was danach noch kommt, verfällt.
-  Future<List<Rollendatei>?> _warte(Rolleneintrag x, bool Function() halt) {
-    final b = Bereitstellung();
+  Future<List<Rollendatei>?> _warte(
+    Rolleneintrag x,
+    bool Function() halt,
+    Bereitstellung b,
+  ) {
     final fertig = Completer<List<Rollendatei>?>();
     late final Timer uhr;
     void ende(Object grund) {
@@ -474,6 +494,7 @@ class Sicherungslauf {
 
     // Der Rest geht hoch.
     for (final MapEntry(key: x, value: liste) in bereit.entries) {
+      final fassung = _fassungen.remove(x.id);
       _halteSperre();
       var hoch = false;
       var endgueltig = false;
@@ -483,11 +504,17 @@ class Sicherungslauf {
       String? sichtbar;
       String? abgelehnt;
       // Die Prüfsumme des Originals: Eine bearbeitete Fassung (#271) nennt
-      // sie, damit der Server sie über das Original legt.
-      final original = [
-        for (final (f, s) in liste)
-          if (f.teil == 'bild') s,
-      ].firstOrNull;
+      // sie, damit der Server sie über das Original legt – beim Live Photo
+      // das Bild, bei einem Video wie einer Zeitlupe das Video (#750).
+      final original =
+          [
+            for (final (f, s) in liste)
+              if (f.teil == 'bild') s,
+          ].firstOrNull ??
+          [
+            for (final (f, s) in liste)
+              if (f.teil == 'video') s,
+          ].firstOrNull;
       for (final (f, summe) in liste) {
         // Die Bearbeitung ist, was man sieht – sie nennt die Aufnahme.
         final bearbeitet = f.teil == 'bearbeitet';
@@ -588,6 +615,18 @@ class Sicherungslauf {
         }
         continue;
       }
+      final kennzeichen = fassung?.videofassung;
+      if (kennzeichen != null &&
+          kennzeichen == fassung?.bekannteVideofassung &&
+          !liste.any((d) => d.$1.teil == 'bearbeitet')) {
+        // Die Fassung ging schon und blieb dieselbe (#750); sie ist, was
+        // man sieht, und nicht der Clip, an dem der Server den Eintrag
+        // eben wiedererkannte.
+        final vorher = stand.gesichert(x.id);
+        if (vorher?.aufnahme != null) {
+          (aufnahme, sichtbar) = (vorher!.aufnahme, vorher.pruefsumme);
+        }
+      }
       stand.erledige(
         x.id,
         x.geaendert,
@@ -597,6 +636,11 @@ class Sicherungslauf {
         serientitel: x.serientitel,
         pruefsumme: sichtbar,
       );
+      if (kennzeichen != null) {
+        stand.merkeVideofassung(x.id, kennzeichen);
+      } else if (fassung?.videofassungGescheitert ?? false) {
+        stand.videofassungGescheitert(x.id);
+      }
       aus[x.id] = hoch ? _Erfolg.hochgeladen : _Erfolg.vorhanden;
     }
   }

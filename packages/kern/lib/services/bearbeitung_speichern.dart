@@ -10,6 +10,7 @@ import 'bildnachlauf.dart' show naechsterZusatz;
 import 'import_service.dart';
 import 'pruefsumme.dart';
 import 'storage_paths.dart';
+import 'videoformate.dart';
 
 /// Was [speichereBearbeitung] getan hat.
 typedef Bearbeitungsergebnis = ({
@@ -51,23 +52,43 @@ typedef Bearbeitungsergebnis = ({
 /// Funktion über sein Original, wie eine Bearbeitung am Rechner. Deshalb
 /// bekommt die Miniatur einen neuen Namen: Verbundene Geräte halten
 /// Dateien unter ihrem Namen vor und sähen eine neue unter dem alten nie.
+///
+/// **Auch für Videos (#750).** Ein Zeitlupenvideo vom iPhone ist im
+/// Original ein Clip mit 120 oder 240 Bildern je Sekunde; welcher Abschnitt
+/// langsam läuft, legt die Fotos-App als Bearbeitung ab. Das Telefon
+/// schickt die Fassung, wie Fotos sie abspielt, als [video]; sie wird
+/// genauso die Hauptdatei, und der Clip liegt als Variante dahinter. Die
+/// Datei wird kopiert, nicht in den Speicher gelesen. Genau eins von
+/// [jpeg] und [video] ist anzugeben, und [video] nur für ein Video.
 Future<Bearbeitungsergebnis> speichereBearbeitung({
   required AppDatabase db,
   required StoragePaths paths,
   required AssetData asset,
-  required Uint8List jpeg,
+  Uint8List? jpeg,
+  File? video,
   ImportService? importe,
 }) async {
+  if ((jpeg == null) == (video == null)) {
+    throw ArgumentError('Genau eins von jpeg und video');
+  }
+  final endung = video == null ? '.jpg' : p.extension(video.path).toLowerCase();
+  if (video != null &&
+      (asset.type != 'VIDEO' || !videoEndungen.contains(endung))) {
+    throw ArgumentError('pv_bearbeitung_kein_video');
+  }
   if (paths.istReferenziert(asset.relativePath)) {
     throw StateError('pv_referenzen_uebernehmen');
   }
   final import = importe ?? ImportService(db, paths);
-  final pruefsumme = await pruefsummeDerBytes(jpeg);
+  final pruefsumme = video == null
+      ? await pruefsummeDerBytes(jpeg!)
+      : await pruefsummeDerDatei(video.path);
+  final groesse = video == null ? jpeg!.length : await video.length();
   final altRelativ = asset.relativePath;
   final neuRelativ = paths.originalRelativePath(
     asset.fileCreatedAt,
     asset.id,
-    '.jpg',
+    endung,
   );
   final altDatei = paths.absolute(altRelativ);
   final neuDatei = paths.absolute(neuRelativ);
@@ -97,6 +118,7 @@ Future<Bearbeitungsergebnis> speichereBearbeitung({
           fileSizeBytes: Value(asset.fileSizeBytes),
           previewRelativePath: Value(asset.previewRelativePath),
           developedRelativePath: Value(asset.developedRelativePath),
+          trimmedRelativePath: Value(asset.trimmedRelativePath),
         ),
       );
     }
@@ -113,7 +135,15 @@ Future<Bearbeitungsergebnis> speichereBearbeitung({
   final ImportResult r;
   try {
     await neuDatei.parent.create(recursive: true);
-    await teil.writeAsBytes(jpeg, flush: true);
+    if (video == null) {
+      await teil.writeAsBytes(jpeg!, flush: true);
+    } else {
+      await video.copy(teil.path);
+      // Jetzt, wie beim JPEG: Das Kopieren behält unter macOS die Zeit der
+      // Quelle (beim Upload die Aufnahmezeit), und der Server hielte seine
+      // leichte Fassung des Clips für neuer als die Zeitlupe.
+      await teil.setLastModified(DateTime.now());
+    }
     await arbeit.create(recursive: true);
     await altDatei.rename(geparkt.path);
     verschoben = true;
@@ -126,7 +156,7 @@ Future<Bearbeitungsergebnis> speichereBearbeitung({
       asset.id,
       relativePath: neuRelativ,
       checksum: pruefsumme,
-      fileSizeBytes: jpeg.length,
+      fileSizeBytes: groesse,
     );
     eingetragen = true;
     // Kopiert, nicht verschoben: Bis hierher liegt das alte Original nur
@@ -182,18 +212,24 @@ Future<Bearbeitungsergebnis> speichereBearbeitung({
   for (final abgeleitet in [
     asset.previewRelativePath,
     asset.developedRelativePath,
+    asset.trimmedRelativePath,
   ]) {
     if (abgeleitet != null && !await db.varianteVerwendetDatei(abgeleitet)) {
       await paths.deletePermanently(abgeleitet);
     }
   }
-  final vorschau = await import.generateThumbnailAndPreview(
-    neuDatei,
-    asset.id,
-    '.jpg',
-    alreadyReadBytes: jpeg,
-    zusatz: naechsterZusatz(asset.id, asset.thumbnailRelativePath),
-  );
+  final zusatz = naechsterZusatz(asset.id, asset.thumbnailRelativePath);
+  final vorschau = video == null
+      ? await import.generateThumbnailAndPreview(
+          neuDatei,
+          asset.id,
+          '.jpg',
+          alreadyReadBytes: jpeg,
+          zusatz: zusatz,
+        )
+      // Das Standbild der neuen Fassung, und ihre Länge: Eine Zeitlupe
+      // dauert länger als der Clip dahinter.
+      : await import.generateVideoThumbnail(neuDatei, asset.id, zusatz: zusatz);
   await db.updateThumbnailInfo(
     asset.id,
     thumbnailRelativePath: vorschau.thumbnailRelativePath,
@@ -202,9 +238,14 @@ Future<Bearbeitungsergebnis> speichereBearbeitung({
     previewRelativePath: vorschau.previewRelativePath,
     widthPx: vorschau.width,
     heightPx: vorschau.height,
+    durationSeconds: vorschau.durationSeconds,
   );
+  // Nur, wenn eine neue da ist: Ohne Standbild (keine native Anbindung)
+  // bleibt beim Video die alte Miniatur – sie zeigt dieselbe Szene.
   final alteMiniatur = asset.thumbnailRelativePath;
-  if (alteMiniatur != null && alteMiniatur != vorschau.thumbnailRelativePath) {
+  if (alteMiniatur != null &&
+      vorschau.thumbnailRelativePath != null &&
+      alteMiniatur != vorschau.thumbnailRelativePath) {
     await paths.deletePermanently(alteMiniatur);
   }
   return (original: original, vorschau: vorschau);

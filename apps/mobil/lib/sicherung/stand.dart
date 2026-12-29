@@ -127,6 +127,14 @@ class Sicherungsstand {
     db.execute(
       'CREATE INDEX IF NOT EXISTS erledigt_aufnahme ON erledigt (aufnahme)',
     );
+    // Seit #750: welche Fassung eines Videos (einer Zeitlupe, einer
+    // Bearbeitung) schon zum Server ging, siehe [videofassung].
+    db.execute('''
+      CREATE TABLE IF NOT EXISTS videofassung (
+        lokal TEXT PRIMARY KEY,
+        kennzeichen TEXT,
+        versuche INTEGER NOT NULL DEFAULT 0
+      )''');
     return Sicherungsstand._(db);
   }
 
@@ -278,6 +286,58 @@ class Sicherungsstand {
        ON CONFLICT (lokal) DO UPDATE SET
          text = excluded.text, versuche = versuche + 1, zeit = excluded.zeit''',
     [lokal, text, _jetzt],
+  );
+
+  /// Die Aufnahme auf dem Server, als die [lokal] gesichert ist, und die
+  /// Prüfsumme der Datei, die sie wurde; `null`, wenn es nicht gesichert
+  /// ist.
+  ({String? aufnahme, String? pruefsumme})? gesichert(String lokal) {
+    final z = _db.select(
+      "SELECT aufnahme, pruefsumme FROM erledigt WHERE lokal = ? AND ausgang IN ('hochgeladen', 'vorhanden')",
+      [lokal],
+    );
+    if (z.isEmpty) return null;
+    return (
+      aufnahme: z.first['aufnahme'] as String?,
+      pruefsumme: z.first['pruefsumme'] as String?,
+    );
+  }
+
+  // --- Fassungen von Videos (#750) -----------------------------------------
+
+  /// So oft versucht der Lauf, die Fassung einer schon gesicherten
+  /// Zeitlupe nachzuholen. Danach erst wieder, wenn sie sich am Telefon
+  /// ändert: Jeder Versuch rendert das Video neu und liest das Original.
+  static const videofassungVersuche = 3;
+
+  /// Das Kennzeichen der Fassung von [lokal], die zuletzt zum Server ging
+  /// (siehe `Bereitstellung.videofassung`); `null`, wenn noch keine ging.
+  String? videofassung(String lokal) =>
+      _db.select('SELECT kennzeichen FROM videofassung WHERE lokal = ?', [
+            lokal,
+          ]).firstOrNull?['kennzeichen']
+          as String?;
+
+  /// Die Einträge, deren Fassung schon ging oder [videofassungVersuche]-mal
+  /// scheiterte – der Lauf holt bei ihnen nichts mehr nach.
+  Set<String> videofassungErledigt() => {
+    for (final z in _db.select(
+      'SELECT lokal FROM videofassung WHERE kennzeichen IS NOT NULL OR versuche >= ?',
+      [videofassungVersuche],
+    ))
+      z['lokal'] as String,
+  };
+
+  void merkeVideofassung(String lokal, String kennzeichen) => _db.execute(
+    'INSERT OR REPLACE INTO videofassung (lokal, kennzeichen, versuche) '
+    'VALUES (?, ?, 0)',
+    [lokal, kennzeichen],
+  );
+
+  void videofassungGescheitert(String lokal) => _db.execute(
+    'INSERT INTO videofassung (lokal, versuche) VALUES (?, 1) '
+    'ON CONFLICT (lokal) DO UPDATE SET versuche = versuche + 1',
+    [lokal],
   );
 
   /// Die Einträge, die zuletzt scheiterten, mit Grund.
