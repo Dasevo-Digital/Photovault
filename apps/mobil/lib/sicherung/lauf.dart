@@ -174,7 +174,10 @@ class Sicherungslauf {
         // in Echtzeit. Sie kommt noch einmal dran; den Clip hat der Server
         // schon, er geht nicht wieder hoch.
         final nachholen =
-            damals != null && x.zeitlupe && !mitFassung.contains(x.id);
+            damals != null &&
+            x.zeitlupe &&
+            !mitFassung.contains(x.id) &&
+            await _nimmtVideofassungen();
         if (damals == ms && !nachholen) {
           sicher++;
         } else if (damals != null &&
@@ -378,6 +381,23 @@ class Sicherungslauf {
     }
   }
 
+  /// Ob der Server die Fassung eines Videos über sein Original legt (#750)
+  /// – einmal je Lauf gefragt, erst wenn es darauf ankommt. Ein Server bis
+  /// 3.90 kann es nicht: Er nähme eine Zeitlupe als eigenes Video neben
+  /// ihren Clip. Ohne Antwort gilt nein; der nächste Lauf fragt wieder.
+  Future<bool> _nimmtVideofassungen() => _videofassungen ??= () async {
+    try {
+      final z = await verbindung.hole('api/v1/zustand');
+      return (z['funktionen'] as Map?)?['videobearbeitung'] != null;
+    } on KeineVerbindung {
+      return false;
+    } on Serverfehler catch (f) {
+      if (f.abgemeldet) rethrow;
+      return false;
+    }
+  }();
+  Future<bool>? _videofassungen;
+
   /// Was die Rolle beim Bereitstellen über die Fassung eines Videos sagte
   /// (#750), je Eintrag – gemerkt wird es erst, wenn er sicher ist.
   final _fassungen = <String, Bereitstellung>{};
@@ -391,7 +411,10 @@ class Sicherungslauf {
     bool Function() halt,
   ) async {
     try {
-      final b = Bereitstellung(bekannteVideofassung: stand.videofassung(x.id));
+      final b = Bereitstellung(
+        bekannteVideofassung: stand.videofassung(x.id),
+        videofassungen: x.video && await _nimmtVideofassungen(),
+      );
       final d = await _warte(x, halt, b);
       if (b.videofassung != null || b.videofassungGescheitert) {
         _fassungen[x.id] = b;

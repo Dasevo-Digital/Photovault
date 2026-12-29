@@ -429,7 +429,7 @@ class PhotoManagerRolle implements Kamerarolle {
     Duration frist = const Duration(minutes: 30),
     Duration puls = const Duration(seconds: 15),
   }) async {
-    if (b.abgebrochen) return null;
+    if (b.abgebrochen || !b.videofassungen) return null;
     try {
       if (!zeitlupe && !await bearbeitet()) return null;
     } on PlatformException {

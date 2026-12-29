@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:drift/drift.dart' show Value;
@@ -10,6 +11,7 @@ import 'dart:math';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:image/image.dart' as img;
 import 'package:kern/abgleich/papierkorb.dart';
 import 'package:kern/abgleich/tus.dart';
@@ -99,7 +101,9 @@ class _Rolle implements Kamerarolle {
               datei: clip,
             ),
           ];
-          if (scheitert) {
+          if (!b.videofassungen) {
+            // Ein Server bis 3.90: Die Rolle holt sie gar nicht.
+          } else if (scheitert) {
             b.videofassungGescheitert = true;
           } else if (fassung != null) {
             b.videofassung = kennzeichen;
@@ -213,6 +217,34 @@ class _Rolle implements Kamerarolle {
     eintraege_.removeWhere((x) => ids.contains(x.id));
     return vorher - eintraege_.length;
   }
+}
+
+/// Ein Server bis 3.90: kennt keine Bearbeitung eines Videos (#750) und
+/// sagt das in `/api/v1/zustand`.
+class _OhneVideobearbeitung extends http.BaseClient {
+  final _innen = http.Client();
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest anfrage) async {
+    final antwort = await _innen.send(anfrage);
+    if (!anfrage.url.path.endsWith('api/v1/zustand')) return antwort;
+    final z = jsonDecode(await antwort.stream.bytesToString()) as Map;
+    (z['funktionen'] as Map).remove('videobearbeitung');
+    final bytes = utf8.encode(jsonEncode(z));
+    return http.StreamedResponse(
+      Stream.value(bytes),
+      antwort.statusCode,
+      contentLength: bytes.length,
+      request: anfrage,
+      headers: {
+        for (final MapEntry(:key, :value) in antwort.headers.entries)
+          if (key != 'content-length') key: value,
+      },
+    );
+  }
+
+  @override
+  void close() => _innen.close();
 }
 
 void main() {
@@ -1243,6 +1275,39 @@ void main() {
         expect(danach.offen, 0);
       },
     );
+
+    test('ein Server bis 3.90 bekommt keine Fassung – nach seinem Update '
+        'kommt sie nach (#750)', () async {
+      final alt = Serververbindung(
+        server.adresse,
+        telefon.token,
+        client: _OhneVideobearbeitung(),
+      );
+      addTearDown(alt.schliesse);
+      final clip = film('IMG_0753.MOV', 753);
+      var gerendert = 0;
+      rolle.zeitlupe(
+        'w',
+        clip,
+        fassung: () => film('IMG_0753_bearbeitet.mov', 7530 + gerendert++),
+      );
+      final r = await Sicherungslauf(
+        rolle: rolle,
+        verbindung: alt,
+        stand: stand,
+        wer: 'app',
+      ).laufe();
+      expect(r.hochgeladen, 1);
+      expect(gerendert, 0);
+      expect(await eigene('IMG_0753'), hasLength(1), reason: 'nur der Clip');
+      expect(stand.videofassung('w'), isNull);
+
+      expect((await lauf().laufe()).hochgeladen, 1);
+      expect(gerendert, 1);
+      final z = await zeile('IMG_0753.MOV');
+      expect((z['serie'] as Map)['groesse'], 2);
+      expect(stand.videofassung('w'), 'zeitlupe:ohne');
+    });
 
     test('lässt sich die Fassung nicht holen, geht der Clip, und nach drei '
         'Versuchen hört das Nachholen auf (#750)', () async {

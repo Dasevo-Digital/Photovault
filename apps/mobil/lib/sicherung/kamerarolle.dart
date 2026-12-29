@@ -154,7 +154,12 @@ class Rollendatei {
 /// sich ein laufender Abruf abbrechen lässt ([beiAbbruch]); der Lauf bricht
 /// ab, wenn er aufhören soll oder es zu lange nicht vorangeht.
 class Bereitstellung {
-  Bereitstellung({this.bekannteVideofassung});
+  Bereitstellung({this.bekannteVideofassung, this.videofassungen = true});
+
+  /// Ob der Server die Fassung eines Videos über sein Original legt (#750,
+  /// `funktionen.videobearbeitung` in `/api/v1/zustand`). Ein älterer
+  /// nähme sie als eigenes Video auf; dann holt die Rolle sie gar nicht.
+  final bool videofassungen;
 
   /// Das Kennzeichen der Videofassung, die schon zum Server ging (#750,
   /// siehe [videofassung]); ist es noch dasselbe, holt die Rolle sie nicht

@@ -89,6 +89,19 @@ void main() {
     expect(b.videofassung, 'bearbeitet:ab12');
   });
 
+  test('#750 ein Server bis 3.90: nicht fragen, nichts vermerken', () async {
+    final b = Bereitstellung(videofassungen: false);
+    final f = await PhotoManagerRolle.videofassungLaden(
+      b,
+      zeitlupe: true,
+      bearbeitet: () async => true,
+      kanal: (_) async => fail('nicht fragen'),
+    );
+    expect(f, isNull);
+    expect(b.videofassung, isNull);
+    expect(b.videofassungGescheitert, isFalse);
+  });
+
   test('#750 nichts zu holen: kein Fehlschlag', () async {
     final (pfad, b, _) = await lade(kanal: () async => null);
     expect(pfad, isNull);

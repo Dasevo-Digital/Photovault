@@ -1135,6 +1135,11 @@ class _Api {
           // mit bis zu zwölf Fotos und `jahr`) in `POST /api/v1/collage`
           // (#684–#687). Ein älterer Server kennt nichts davon.
           'jahresrueckblick': 1,
+          // Die Bearbeitung eines Videos vom Telefon, etwa eine Zeitlupe,
+          // über ihr Original (#750). Ein älterer Server nähme sie als
+          // eigenes Video neben den Clip; die Handy-App schickt sie dann
+          // nicht.
+          'videobearbeitung': 1,
         },
         'fassung': serverFassung,
         if (serverCommit.isNotEmpty) 'commit': serverCommit,

@@ -814,6 +814,9 @@ void main() {
     File film(String name, List<int> rest) =>
         File('${ordner.path}/$name')
           ..writeAsBytesSync([0, 0, 0, 20, ...'ftypqt  '.codeUnits, ...rest]);
+    // Daran erkennt die Handy-App, dass sie die Zeitlupe schicken kann.
+    final zustand = await v.hole('api/v1/zustand');
+    expect((zustand['funktionen'] as Map)['videobearbeitung'], 1);
 
     final tus = TusHochladen(v);
     final clip = await tus.lade(film('clip.mov', [1, 1]), 'api/v1/hochladen', {
