@@ -42,7 +42,27 @@ abstract final class Gemeinsam {
   /// derselben Gerätekennung wie das alte. Die Kopie lässt sich jederzeit
   /// neu vom Server holen. Unter Android regeln das die Backup-Regeln im
   /// Manifest.
-  static Future<void> ohneBackup(String ordner) => _rufe('ohneBackup', ordner);
+  ///
+  /// Scheitert es, sagt das der Rückgabewert, und das Protokoll nennt den
+  /// Grund (#753): Vorher verschwand der Fehler mit denen von Widget und
+  /// Teilen, und Kopie und Token gingen unbemerkt mit ins Backup. Ein
+  /// zweiter Versuch folgt sofort; jeder Start der App setzt es neu.
+  static Future<bool> ohneBackup(String ordner) async {
+    for (var versuch = 1; ; versuch++) {
+      try {
+        await _rufe('ohneBackup', ordner, true);
+        return true;
+      } on PlatformException catch (e) {
+        if (versuch >= 2) {
+          debugPrint(
+            'Kopie nicht aus den Gerätesicherungen genommen: '
+            '${e.code} ${e.message ?? ''}',
+          );
+          return false;
+        }
+      }
+    }
+  }
 
   /// Die Sprache aus den Einstellungen der App (#733), `null` für
   /// automatisch: Widget, Teilen und unter iOS auch die Anzeigen der
@@ -53,7 +73,13 @@ abstract final class Gemeinsam {
   /// Was das Widget unter Android braucht.
   static const _auchAndroid = {'setze', 'loesche', 'appSperre', 'sprache'};
 
-  static Future<void> _rufe(String methode, [Object? werte]) async {
+  /// Mit [kritisch] kommt eine [PlatformException] beim Aufrufer an; sonst
+  /// gehen ohne gemeinsamen Schlüsselbund nur Widget und Teilen nicht.
+  static Future<void> _rufe(
+    String methode, [
+    Object? werte,
+    bool kritisch = false,
+  ]) async {
     // defaultTargetPlatform statt Platform.isIOS: Es ist dasselbe, lässt
     // sich in Tests aber umstellen.
     final p = defaultTargetPlatform;
@@ -65,6 +91,7 @@ abstract final class Gemeinsam {
       await _kanal.invokeMethod<void>(methode, werte);
     } on PlatformException {
       // Ohne gemeinsamen Schlüsselbund gehen nur Widget und Teilen nicht.
+      if (kritisch) rethrow;
     } on MissingPluginException {
       // In Tests und in der Hintergrund-Engine der Sicherung.
     } on FlutterError {
