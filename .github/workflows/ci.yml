@@ -203,6 +203,40 @@ jobs:
           xcrun simctl spawn "$simulator" defaults write -g AppleLocale -string de_DE
           xcrun simctl shutdown "$simulator"
           xcrun simctl bootstatus "$simulator" -b
+          # Vor dem Bauen fragt Flutter `xcodebuild -showBuildSettings` mit
+          # diesem Simulator als Ziel und gibt nach zweimal einer Minute auf:
+          # „No Xcode build settings have been found“, ohne den Grund zu
+          # nennen (#749). Lokal dauert die Abfrage Sekunden. Darum hier
+          # dieselbe Abfrage ohne Zeitgrenze, bis eine gelingt und unter
+          # 40 Sekunden bleibt; Dauer und Meldungen stehen im Protokoll.
+          baudir="$PWD/build/ios"
+          gelungen=nein
+          for versuch in 1 2 3 4; do
+            beginn=$SECONDS
+            if xcrun xcodebuild -clonedSourcePackagesDirPath "$baudir/SourcePackages" \
+                -skipPackagePluginValidation -skipPackageSignatureValidation \
+                -project "$PWD/ios/Runner.xcodeproj" -scheme Runner -configuration Debug \
+                -sdk iphonesimulator -destination "id=$simulator" \
+                -showBuildSettings "BUILD_DIR=$baudir" > einstellungen.log 2>&1; then
+              gelungen=ja
+            else
+              gelungen=nein
+              grep -m 5 'error:' einstellungen.log || true
+            fi
+            dauer=$((SECONDS - beginn))
+            echo "Xcode-Einstellungen, Versuch $versuch: $dauer s, gelungen: $gelungen"
+            if [ "$gelungen" = ja ] && [ "$dauer" -lt 40 ]; then
+              break
+            fi
+            if [ "$gelungen" = nein ]; then
+              sleep 20
+            fi
+          done
+          if [ "$gelungen" = nein ]; then
+            ende=$(tail -n 60 einstellungen.log | sed -e 's/%/%25/g' -e 's/\r//g' | awk '{printf "%s%%0A", $0}')
+            echo "::error title=Xcode-Einstellungen::$ende"
+            exit 1
+          fi
           set +e
           flutter test -d "$simulator" integration_test/katalog_mob_kurz_test.dart --reporter expanded 2>&1 | tee handy.log
           status=${PIPESTATUS[0]}
