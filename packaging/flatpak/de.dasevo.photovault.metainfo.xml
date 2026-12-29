@@ -75,6 +75,14 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="3.90.0" date="2026-12-29">
+      <description>
+        <p>New: family groups for sharing, a “News from the family” view for shared photos, comments and contributions, taking photos from partner and shared libraries into your own library, a global search (Ctrl+K), review lists for tidying up, rules that archive screenshots and received photos, photo rituals with reminders and a warning before sharing sensitive photos.</p>
+        <p>Also new: moving a Lightroom Classic catalogue with collections, people and develop settings, converting film negatives, a 100 % and 200 % view while developing, per-account storage usage with an optional limit on the server, and automatic use of the server’s home address on the home network.</p>
+        <p>Fixes include colour lookup tables travelling with edits to the server, the working folder of “Edit in …” and the shortcut sheet on Linux and Windows, XMP sidecars on Windows, the year in review counting archived photos, and interrupted uploads that can now be resumed.</p>
+        <p>Library format rises to 109 and server format to 20: desktop apps, mobile app and server must be updated together.</p>
+      </description>
+    </release>
     <release version="3.89.1" date="2026-12-22">
       <description>
         <p>Fixes the server shutting down with an error when it was stopped shortly after starting. The desktop app is unchanged from 3.89.0. Library format 105 and server format 17 are unchanged.</p>
