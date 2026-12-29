@@ -790,6 +790,21 @@ class AppTexteDe extends AppTexte {
   }
 
   @override
+  String sicherungZeitlupenOhneFassung(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n Zeitlupen laufen im Archiv ohne Verlangsamung',
+      one: '1 Zeitlupe läuft im Archiv ohne Verlangsamung',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get sicherungZeitlupenHinweis =>
+      'Das Telefon konnte die verlangsamte Fassung nicht erstellen. Die App versucht es nach einer Woche wieder.';
+
+  @override
   String get sicherungErneut => 'Erneut versuchen';
 
   @override

@@ -22,6 +22,7 @@ import 'package:photo_vault_mobil/sicherung/lauf.dart';
 import 'package:photo_vault_mobil/sicherung/serien.dart';
 import 'package:photo_vault_mobil/sicherung/stand.dart';
 import 'package:photo_vault_mobil/sicherung/telefonloeschung.dart';
+import 'package:sqlite3/sqlite3.dart';
 
 import 'hilfen/testserver.dart';
 
@@ -1328,6 +1329,64 @@ void main() {
       await lauf().laufe();
       expect(angefragt, hasLength(3));
       expect(stand.videofassung('x'), isNull);
+      expect(stand.zeitlupenOhneFassung, 1);
+    });
+
+    test('eine gescheiterte Fassung kommt nach einer Woche und auf Wunsch '
+        'wieder dran (#752)', () async {
+      addTearDown(() => Sicherungsstand.uhr = DateTime.now);
+      final clip = film('IMG_0754.MOV', 754);
+      rolle.zeitlupe('v', clip, scheitert: true);
+      final angefragt = <String>[];
+      rolle.beimBereitstellen = angefragt.add;
+      for (var i = 0; i < 4; i++) {
+        await lauf().laufe();
+      }
+      expect(angefragt, hasLength(3));
+
+      // Sechs Tage später noch nicht, nach der Pause einmal.
+      final start = DateTime.now();
+      Sicherungsstand.uhr = () => start.add(const Duration(days: 6));
+      await lauf().laufe();
+      expect(angefragt, hasLength(3));
+      Sicherungsstand.uhr = () => start.add(const Duration(days: 8));
+      await lauf().laufe();
+      await lauf().laufe();
+      expect(angefragt, hasLength(4));
+      expect(stand.zeitlupenOhneFassung, 1);
+
+      // „Erneut versuchen“ auf der Sicherungsseite: sofort, und diesmal
+      // klappt es.
+      stand.vergissVideofassungFehler();
+      expect(stand.zeitlupenOhneFassung, 0);
+      rolle.zeitlupe(
+        'v',
+        clip,
+        fassung: () => film('IMG_0754_bearbeitet.mov', 7540),
+      );
+      expect((await lauf().laufe()).hochgeladen, 1);
+      expect(angefragt, hasLength(5));
+      expect(stand.videofassung('v'), 'zeitlupe:ohne');
+      expect(stand.zeitlupenOhneFassung, 0);
+    });
+
+    test('ein Stand von vor #752 bekommt die Spalte, und seine gescheiterten '
+        'Fassungen kommen gleich wieder dran', () {
+      final ordner = Directory.systemTemp.createTempSync('pv_stand_752_');
+      addTearDown(() => ordner.deleteSync(recursive: true));
+      final alt = sqlite3.open(p.join(ordner.path, Sicherungsstand.dateiname));
+      alt
+        ..execute(
+          'CREATE TABLE videofassung (lokal TEXT PRIMARY KEY, '
+          'kennzeichen TEXT, versuche INTEGER NOT NULL DEFAULT 0)',
+        )
+        ..execute("INSERT INTO videofassung VALUES ('a', NULL, 3)")
+        ..execute("INSERT INTO videofassung VALUES ('b', 'zeitlupe:ohne', 0)")
+        ..close();
+      final s = Sicherungsstand.oeffne(ordner);
+      addTearDown(s.schliesse);
+      expect(s.videofassungErledigt(), {'b'});
+      expect(s.zeitlupenOhneFassung, 1);
     });
 
     test(

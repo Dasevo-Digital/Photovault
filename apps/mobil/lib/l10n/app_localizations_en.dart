@@ -786,6 +786,21 @@ class AppTexteEn extends AppTexte {
   }
 
   @override
+  String sicherungZeitlupenOhneFassung(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n slow-motion videos play at normal speed in the archive',
+      one: '1 slow-motion video plays at normal speed in the archive',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get sicherungZeitlupenHinweis =>
+      'The phone could not create the slowed-down version. The app tries again after a week.';
+
+  @override
   String get sicherungErneut => 'Try again';
 
   @override

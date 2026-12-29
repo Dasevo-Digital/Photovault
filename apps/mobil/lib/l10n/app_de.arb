@@ -466,6 +466,15 @@
       }
     }
   },
+  "sicherungZeitlupenOhneFassung": "{n, plural, =1{1 Zeitlupe läuft im Archiv ohne Verlangsamung} other{{n} Zeitlupen laufen im Archiv ohne Verlangsamung}}",
+  "@sicherungZeitlupenOhneFassung": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "sicherungZeitlupenHinweis": "Das Telefon konnte die verlangsamte Fassung nicht erstellen. Die App versucht es nach einer Woche wieder.",
   "sicherungErneut": "Erneut versuchen",
   "sicherungJetzt": "Jetzt sichern",
   "sicherungBenachrichtigungTitel": "Photo Vault sichert Fotos",

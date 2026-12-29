@@ -503,6 +503,17 @@ class Sicherungsdienst extends ChangeNotifier {
     _stand.erledige(lokal, geaendert, ausgang: 'vorhanden', aufnahme: aufnahme);
   }
 
+  /// Wie viele gesicherte Zeitlupen ohne ihre verlangsamte Fassung sind,
+  /// weil sie dreimal scheiterte (#752).
+  int get zeitlupenOhneFassung => _stand.zeitlupenOhneFassung;
+
+  /// Die Fassungen dieser Zeitlupen gleich noch einmal versuchen.
+  void versucheZeitlupenErneut() {
+    _stand.vergissVideofassungFehler();
+    notifyListeners();
+    unawaited(sichere(vomNutzer: true));
+  }
+
   /// Was scheiterte, noch einmal versuchen.
   void versucheFehlerErneut() {
     _stand.vergissFehler();

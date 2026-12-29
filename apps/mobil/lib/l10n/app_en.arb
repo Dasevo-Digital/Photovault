@@ -357,6 +357,8 @@
   "sicherungZuletzt": "Last run: {zeit}",
   "sicherungFehler": "The server stopped the backup. It will continue with the next run.",
   "sicherungProbleme": "{n, plural, =1{1 item could not be backed up} other{{n} items could not be backed up}}",
+  "sicherungZeitlupenOhneFassung": "{n, plural, =1{1 slow-motion video plays at normal speed in the archive} other{{n} slow-motion videos play at normal speed in the archive}}",
+  "sicherungZeitlupenHinweis": "The phone could not create the slowed-down version. The app tries again after a week.",
   "sicherungErneut": "Try again",
   "sicherungJetzt": "Back up now",
   "sicherungBenachrichtigungTitel": "Photo Vault is backing up photos",

@@ -459,6 +459,17 @@ class Sicherungsseite extends StatelessWidget {
             child: Text(t.sicherungErneut),
           ),
         ),
+      // Gesichert sind sie, aber nur als Clip in Echtzeit (#752).
+      if (dienst.zeitlupenOhneFassung case final n when n > 0)
+        ListTile(
+          leading: const Icon(Icons.slow_motion_video),
+          title: Text(t.sicherungZeitlupenOhneFassung(n)),
+          subtitle: Text(t.sicherungZeitlupenHinweis),
+          trailing: TextButton(
+            onPressed: dienst.laeuft ? null : dienst.versucheZeitlupenErneut,
+            child: Text(t.sicherungErneut),
+          ),
+        ),
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
         child: FilledButton.tonalIcon(

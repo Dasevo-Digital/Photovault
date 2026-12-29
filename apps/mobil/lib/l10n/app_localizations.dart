@@ -1291,6 +1291,18 @@ abstract class AppTexte {
   /// **'{n, plural, =1{1 Aufnahme ließ sich nicht sichern} other{{n} Aufnahmen ließen sich nicht sichern}}'**
   String sicherungProbleme(int n);
 
+  /// No description provided for @sicherungZeitlupenOhneFassung.
+  ///
+  /// In de, this message translates to:
+  /// **'{n, plural, =1{1 Zeitlupe läuft im Archiv ohne Verlangsamung} other{{n} Zeitlupen laufen im Archiv ohne Verlangsamung}}'**
+  String sicherungZeitlupenOhneFassung(int n);
+
+  /// No description provided for @sicherungZeitlupenHinweis.
+  ///
+  /// In de, this message translates to:
+  /// **'Das Telefon konnte die verlangsamte Fassung nicht erstellen. Die App versucht es nach einer Woche wieder.'**
+  String get sicherungZeitlupenHinweis;
+
   /// No description provided for @sicherungErneut.
   ///
   /// In de, this message translates to:

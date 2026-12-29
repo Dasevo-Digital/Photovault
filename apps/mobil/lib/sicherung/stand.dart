@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
 
@@ -135,6 +136,15 @@ class Sicherungsstand {
         kennzeichen TEXT,
         versuche INTEGER NOT NULL DEFAULT 0
       )''');
+    // Seit #752: wann die Fassung zuletzt scheiterte. Ein Stand von davor
+    // hat 0 – seine gescheiterten Zeitlupen kommen gleich wieder dran.
+    if (!db
+        .select('PRAGMA table_info(videofassung)')
+        .any((z) => z['name'] == 'zeit')) {
+      db.execute(
+        'ALTER TABLE videofassung ADD COLUMN zeit INTEGER NOT NULL DEFAULT 0',
+      );
+    }
     return Sicherungsstand._(db);
   }
 
@@ -146,7 +156,11 @@ class Sicherungsstand {
   static const fehlerPause = Duration(hours: 12);
 
   static int _ms(DateTime t) => t.millisecondsSinceEpoch;
-  static int get _jetzt => _ms(DateTime.now());
+  static int get _jetzt => _ms(uhr());
+
+  /// Die Uhr für Pausen und Fristen; in Tests vorzustellen.
+  @visibleForTesting
+  static DateTime Function() uhr = DateTime.now;
 
   void schliesse() => _db.close();
 
@@ -306,9 +320,18 @@ class Sicherungsstand {
   // --- Fassungen von Videos (#750) -----------------------------------------
 
   /// So oft versucht der Lauf, die Fassung einer schon gesicherten
-  /// Zeitlupe nachzuholen. Danach erst wieder, wenn sie sich am Telefon
-  /// ändert: Jeder Versuch rendert das Video neu und liest das Original.
+  /// Zeitlupe nachzuholen. Danach erst wieder nach [videofassungPause],
+  /// wenn sie sich am Telefon ändert oder wenn man es auf der
+  /// Sicherungsseite verlangt: Jeder Versuch rendert das Video neu und
+  /// liest das Original.
   static const videofassungVersuche = 3;
+
+  /// Bis #752 versuchte der Lauf es nach [videofassungVersuche] nie wieder.
+  /// Ein vorübergehender Grund – ein volles Telefon, ein Original, das
+  /// noch in iCloud lag, ein Abbruch durch iOS – liess die Zeitlupe dann
+  /// für immer in Echtzeit im Archiv. Nach dieser Pause kommt sie wieder
+  /// dran, je Pause einmal.
+  static const videofassungPause = Duration(days: 7);
 
   /// Das Kennzeichen der Fassung von [lokal], die zuletzt zum Server ging
   /// (siehe `Bereitstellung.videofassung`); `null`, wenn noch keine ging.
@@ -318,15 +341,32 @@ class Sicherungsstand {
           ]).firstOrNull?['kennzeichen']
           as String?;
 
-  /// Die Einträge, deren Fassung schon ging oder [videofassungVersuche]-mal
-  /// scheiterte – der Lauf holt bei ihnen nichts mehr nach.
+  /// Die Einträge, deren Fassung schon ging oder die nach
+  /// [videofassungVersuche] Fehlschlägen gerade pausieren – der Lauf holt
+  /// bei ihnen nichts nach.
   Set<String> videofassungErledigt() => {
     for (final z in _db.select(
-      'SELECT lokal FROM videofassung WHERE kennzeichen IS NOT NULL OR versuche >= ?',
-      [videofassungVersuche],
+      'SELECT lokal FROM videofassung WHERE kennzeichen IS NOT NULL '
+      'OR (versuche >= ? AND zeit > ?)',
+      [videofassungVersuche, _jetzt - videofassungPause.inMilliseconds],
     ))
       z['lokal'] as String,
   };
+
+  /// Wie viele schon gesicherte Zeitlupen nach [videofassungVersuche]
+  /// Fehlschlägen noch ohne ihre Fassung sind – im Archiv laufen sie in
+  /// Echtzeit.
+  int get zeitlupenOhneFassung =>
+      _db.select(
+            'SELECT COUNT(*) AS n FROM videofassung '
+            'WHERE kennzeichen IS NULL AND versuche >= ?',
+            [videofassungVersuche],
+          ).first['n']
+          as int;
+
+  /// Die gescheiterten Fassungen gleich wieder versuchen.
+  void vergissVideofassungFehler() =>
+      _db.execute('DELETE FROM videofassung WHERE kennzeichen IS NULL');
 
   void merkeVideofassung(String lokal, String kennzeichen) => _db.execute(
     'INSERT OR REPLACE INTO videofassung (lokal, kennzeichen, versuche) '
@@ -335,9 +375,10 @@ class Sicherungsstand {
   );
 
   void videofassungGescheitert(String lokal) => _db.execute(
-    'INSERT INTO videofassung (lokal, versuche) VALUES (?, 1) '
-    'ON CONFLICT (lokal) DO UPDATE SET versuche = versuche + 1',
-    [lokal],
+    'INSERT INTO videofassung (lokal, versuche, zeit) VALUES (?, 1, ?) '
+    'ON CONFLICT (lokal) DO UPDATE SET versuche = versuche + 1, '
+    'zeit = excluded.zeit',
+    [lokal, _jetzt],
   );
 
   /// Die Einträge, die zuletzt scheiterten, mit Grund.
@@ -448,10 +489,14 @@ class Sicherungsstand {
       z['lokal'] as String: z['grund'] as String,
   };
 
-  /// Alles noch einmal versuchen – auch, was der Server abgelehnt hat.
-  void vergissFehler() => _db
-    ..execute('DELETE FROM fehler')
-    ..execute("DELETE FROM erledigt WHERE ausgang = 'abgelehnt'");
+  /// Alles noch einmal versuchen – auch, was der Server abgelehnt hat, und
+  /// die Fassungen von Zeitlupen.
+  void vergissFehler() {
+    _db
+      ..execute('DELETE FROM fehler')
+      ..execute("DELETE FROM erledigt WHERE ausgang = 'abgelehnt'");
+    vergissVideofassungFehler();
+  }
 
   /// Nur, was aus vorübergehendem Grund scheiterte (kein Netz, Server
   /// nicht bereit, Datei kam nicht), sofort wieder versuchen – auch, was
