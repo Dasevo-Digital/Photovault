@@ -732,6 +732,102 @@ abstract class AppTexte {
   /// **'Zuletzt hinzugefügte Fotos'**
   String get erkundenLetzteFotos;
 
+  /// No description provided for @erkundenZuletztAngesehen.
+  ///
+  /// In de, this message translates to:
+  /// **'Zuletzt angesehen'**
+  String get erkundenZuletztAngesehen;
+
+  /// No description provided for @erkundenZuletztBearbeitet.
+  ///
+  /// In de, this message translates to:
+  /// **'Zuletzt bearbeitet'**
+  String get erkundenZuletztBearbeitet;
+
+  /// No description provided for @erkundenZuletztGeteilt.
+  ///
+  /// In de, this message translates to:
+  /// **'Zuletzt geteilt'**
+  String get erkundenZuletztGeteilt;
+
+  /// No description provided for @zuletztTitel.
+  ///
+  /// In de, this message translates to:
+  /// **'Zuletzt'**
+  String get zuletztTitel;
+
+  /// No description provided for @zuletztAngesehen.
+  ///
+  /// In de, this message translates to:
+  /// **'Angesehen'**
+  String get zuletztAngesehen;
+
+  /// No description provided for @zuletztBearbeitet.
+  ///
+  /// In de, this message translates to:
+  /// **'Bearbeitet'**
+  String get zuletztBearbeitet;
+
+  /// No description provided for @zuletztGeteilt.
+  ///
+  /// In de, this message translates to:
+  /// **'Geteilt'**
+  String get zuletztGeteilt;
+
+  /// No description provided for @zuletztLeerAngesehen.
+  ///
+  /// In de, this message translates to:
+  /// **'Noch nichts angesehen. Ein Foto zählt, sobald es zwei Sekunden im Vollbild stand.'**
+  String get zuletztLeerAngesehen;
+
+  /// No description provided for @zuletztLeerBearbeitet.
+  ///
+  /// In de, this message translates to:
+  /// **'Noch nichts bearbeitet.'**
+  String get zuletztLeerBearbeitet;
+
+  /// No description provided for @zuletztLeerGeteilt.
+  ///
+  /// In de, this message translates to:
+  /// **'Noch nichts geteilt oder exportiert.'**
+  String get zuletztLeerGeteilt;
+
+  /// No description provided for @zuletztAus.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Verlauf ist ausgeschaltet.'**
+  String get zuletztAus;
+
+  /// No description provided for @zuletztVerlaufFuehren.
+  ///
+  /// In de, this message translates to:
+  /// **'Verlauf führen'**
+  String get zuletztVerlaufFuehren;
+
+  /// No description provided for @zuletztVerlaufHinweis.
+  ///
+  /// In de, this message translates to:
+  /// **'Was du ansiehst, teilst und exportierst, merkt sich nur dieser Rechner. Gesperrte Fotos stehen nie darin. „Zuletzt bearbeitet“ kommt aus der Bibliothek und bleibt auch ausgeschaltet.'**
+  String get zuletztVerlaufHinweis;
+
+  /// No description provided for @zuletztVerlaufLeeren.
+  ///
+  /// In de, this message translates to:
+  /// **'Verlauf leeren'**
+  String get zuletztVerlaufLeeren;
+
+  /// No description provided for @zuletztVerlaufLeerenFrage.
+  ///
+  /// In de, this message translates to:
+  /// **'Verlauf leeren?'**
+  String get zuletztVerlaufLeerenFrage;
+
+  /// No description provided for @zuletztVerlaufLeerenText.
+  ///
+  /// In de, this message translates to:
+  /// **'„Zuletzt angesehen“ und „Zuletzt geteilt“ werden auf diesem Rechner geleert. Die Fotos, Links und Albumteilungen bleiben.'**
+  String get zuletztVerlaufLeerenText;
+
   /// No description provided for @erkundenErinnerungen.
   ///
   /// In de, this message translates to:
@@ -8526,6 +8622,18 @@ abstract class AppTexte {
   /// In de, this message translates to:
   /// **'Welche Programme das Vollbild unter „Bearbeiten in“ anbietet – darktable, Photoshop, GIMP, Affinity, ON1 oder ein eigenes'**
   String get einstBeschrBearbeitenIn;
+
+  /// No description provided for @einstAbschnittZuletzt.
+  ///
+  /// In de, this message translates to:
+  /// **'Zuletzt angesehen und geteilt'**
+  String get einstAbschnittZuletzt;
+
+  /// No description provided for @einstBeschrZuletzt.
+  ///
+  /// In de, this message translates to:
+  /// **'Ob dieser Rechner sich merkt, was du ansiehst und teilst – und den Verlauf leeren'**
+  String get einstBeschrZuletzt;
 
   /// No description provided for @einstBearbeitenInText.
   ///

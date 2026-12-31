@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:kern/db/database.dart';
 
@@ -5,6 +7,7 @@ import '../l10n/app_localizations.dart';
 import '../services/export_service.dart';
 import '../services/exportlauf.dart';
 import '../services/meldungsdienst.dart';
+import '../services/zuletzt_verlauf.dart';
 import '../state/library_state.dart';
 
 /// Exportiert [assets] nach [ziel] mit Fortschritt und Abbrechen (#659) –
@@ -49,6 +52,14 @@ Future<void> exportiereMitFortschritt(
     }
     erledigt.dispose();
   }
+  // Was ankam, steht unter „Zuletzt geteilt“ (#764).
+  final ids = bilanz.exportierteIds.toSet();
+  unawaited(
+    Zuletztverlauf.merkeGeteilt([
+      for (final a in assets)
+        if (ids.contains(a.id)) a,
+    ]),
+  );
   if (!context.mounted) return;
   final t = AppTexte.of(context);
   if (bilanz.abgebrochen) {

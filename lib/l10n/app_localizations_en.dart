@@ -396,6 +396,57 @@ class AppTexteEn extends AppTexte {
   String get erkundenLetzteFotos => 'Recently added photos';
 
   @override
+  String get erkundenZuletztAngesehen => 'Recently viewed';
+
+  @override
+  String get erkundenZuletztBearbeitet => 'Recently edited';
+
+  @override
+  String get erkundenZuletztGeteilt => 'Recently shared';
+
+  @override
+  String get zuletztTitel => 'Recent';
+
+  @override
+  String get zuletztAngesehen => 'Viewed';
+
+  @override
+  String get zuletztBearbeitet => 'Edited';
+
+  @override
+  String get zuletztGeteilt => 'Shared';
+
+  @override
+  String get zuletztLeerAngesehen =>
+      'Nothing viewed yet. A photo counts once it has been in full screen for two seconds.';
+
+  @override
+  String get zuletztLeerBearbeitet => 'Nothing edited yet.';
+
+  @override
+  String get zuletztLeerGeteilt => 'Nothing shared or exported yet.';
+
+  @override
+  String get zuletztAus => 'History is turned off.';
+
+  @override
+  String get zuletztVerlaufFuehren => 'Keep history';
+
+  @override
+  String get zuletztVerlaufHinweis =>
+      'Only this computer remembers what you view, share and export. Locked photos never appear here. “Recently edited” comes from the library and stays even when history is off.';
+
+  @override
+  String get zuletztVerlaufLeeren => 'Clear history';
+
+  @override
+  String get zuletztVerlaufLeerenFrage => 'Clear history?';
+
+  @override
+  String get zuletztVerlaufLeerenText =>
+      '“Recently viewed” and “Recently shared” are cleared on this computer. The photos, links and album shares stay.';
+
+  @override
   String get erkundenErinnerungen => 'Memories';
 
   @override
@@ -5305,6 +5356,13 @@ class AppTexteEn extends AppTexte {
   @override
   String get einstBeschrBearbeitenIn =>
       'Which apps full screen offers under “Edit in” – darktable, Photoshop, GIMP, Affinity, ON1 or one of your own';
+
+  @override
+  String get einstAbschnittZuletzt => 'Recently viewed and shared';
+
+  @override
+  String get einstBeschrZuletzt =>
+      'Whether this computer remembers what you view and share – and clearing that history';
 
   @override
   String get einstBearbeitenInText =>

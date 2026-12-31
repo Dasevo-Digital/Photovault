@@ -399,6 +399,57 @@ class AppTexteDe extends AppTexte {
   String get erkundenLetzteFotos => 'Zuletzt hinzugefügte Fotos';
 
   @override
+  String get erkundenZuletztAngesehen => 'Zuletzt angesehen';
+
+  @override
+  String get erkundenZuletztBearbeitet => 'Zuletzt bearbeitet';
+
+  @override
+  String get erkundenZuletztGeteilt => 'Zuletzt geteilt';
+
+  @override
+  String get zuletztTitel => 'Zuletzt';
+
+  @override
+  String get zuletztAngesehen => 'Angesehen';
+
+  @override
+  String get zuletztBearbeitet => 'Bearbeitet';
+
+  @override
+  String get zuletztGeteilt => 'Geteilt';
+
+  @override
+  String get zuletztLeerAngesehen =>
+      'Noch nichts angesehen. Ein Foto zählt, sobald es zwei Sekunden im Vollbild stand.';
+
+  @override
+  String get zuletztLeerBearbeitet => 'Noch nichts bearbeitet.';
+
+  @override
+  String get zuletztLeerGeteilt => 'Noch nichts geteilt oder exportiert.';
+
+  @override
+  String get zuletztAus => 'Der Verlauf ist ausgeschaltet.';
+
+  @override
+  String get zuletztVerlaufFuehren => 'Verlauf führen';
+
+  @override
+  String get zuletztVerlaufHinweis =>
+      'Was du ansiehst, teilst und exportierst, merkt sich nur dieser Rechner. Gesperrte Fotos stehen nie darin. „Zuletzt bearbeitet“ kommt aus der Bibliothek und bleibt auch ausgeschaltet.';
+
+  @override
+  String get zuletztVerlaufLeeren => 'Verlauf leeren';
+
+  @override
+  String get zuletztVerlaufLeerenFrage => 'Verlauf leeren?';
+
+  @override
+  String get zuletztVerlaufLeerenText =>
+      '„Zuletzt angesehen“ und „Zuletzt geteilt“ werden auf diesem Rechner geleert. Die Fotos, Links und Albumteilungen bleiben.';
+
+  @override
   String get erkundenErinnerungen => 'Erinnerungen';
 
   @override
@@ -5337,6 +5388,13 @@ class AppTexteDe extends AppTexte {
   @override
   String get einstBeschrBearbeitenIn =>
       'Welche Programme das Vollbild unter „Bearbeiten in“ anbietet – darktable, Photoshop, GIMP, Affinity, ON1 oder ein eigenes';
+
+  @override
+  String get einstAbschnittZuletzt => 'Zuletzt angesehen und geteilt';
+
+  @override
+  String get einstBeschrZuletzt =>
+      'Ob dieser Rechner sich merkt, was du ansiehst und teilst – und den Verlauf leeren';
 
   @override
   String get einstBearbeitenInText =>

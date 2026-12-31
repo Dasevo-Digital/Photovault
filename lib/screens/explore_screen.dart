@@ -40,6 +40,9 @@ import 'package:kern/services/neuester_stand.dart';
 import '../widgets/aktivitaetsart_anzeige.dart';
 import '../widgets/bibliotheksbild.dart';
 import 'package:kern/services/rueckblickseite.dart';
+import 'package:kern/services/zuletzt.dart';
+import '../services/zuletzt_verlauf.dart';
+import 'zuletzt_screen.dart';
 
 /// Wie viele Kacheln ein Streifen höchstens zeigt.
 ///
@@ -207,6 +210,35 @@ class ExploreScreen extends StatelessWidget {
               asset: gezeigt[index],
             ),
           ),
+          // Zuletzt angesehen, bearbeitet und geteilt (#764). Leer stehen
+          // sie nicht: Wer den Verlauf abschaltet, sieht sie nicht mehr;
+          // eingeschaltet wird er in den Einstellungen wieder.
+          for (final art in Zuletztart.values)
+            _Streifenabschnitt<AssetData>(
+              key: ValueKey(art),
+              titel: zuletztStreifentitel(AppTexte.of(context), art),
+              onAlleAnzeigen: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => ZuletztScreen(library: library, art: art),
+                ),
+              ),
+              hoehe: 140,
+              textanteil: 0,
+              kachelbreite: 140,
+              abstand: 8,
+              hoechstens: _hoechstensFotos,
+              strom: (_) => Zuletztverlauf.strom(
+                library.db,
+                art,
+                abgleich: library.abgleich,
+                grenze: _hoechstensFotos,
+              ),
+              kachel: (context, gezeigt, index) => _Fotokachel(
+                library: library,
+                alle: gezeigt,
+                asset: gezeigt[index],
+              ),
+            ),
           _Papierkorbzeile(library: library),
         ],
       ),

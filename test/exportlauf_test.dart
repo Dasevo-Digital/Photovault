@@ -102,6 +102,9 @@ void main() {
 
       expect(bilanz.exportiert, 20);
       expect(bilanz.abgebrochen, isFalse);
+      // Für „Zuletzt geteilt“ (#764): alle, in der Reihenfolge des Laufs,
+      // auch wenn sie nebeneinander in anderer fertig wurden.
+      expect(bilanz.exportierteIds, [for (final a in assets) a.id]);
       allesGanz(inhalte, 20);
       expect(namen('.JPG'), [
         'IMG_0001 (1).JPG',
@@ -139,6 +142,7 @@ void main() {
     );
     expect(bilanz.abgebrochen, isTrue);
     expect(bilanz.exportiert, 5);
+    expect(bilanz.exportierteIds, [for (final a in assets.take(5)) a.id]);
     allesGanz(inhalte, 5);
   });
 

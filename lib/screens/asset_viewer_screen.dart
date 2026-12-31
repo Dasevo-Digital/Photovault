@@ -64,6 +64,8 @@ import '../services/fremdprogramme.dart';
 import '../services/xmp_writer.dart';
 import '../services/meldungsdienst.dart';
 import '../services/zweitfenster.dart';
+import '../services/zuletzt_verlauf.dart';
+import 'package:kern/services/zuletzt.dart' show zuletztAngesehenAb;
 import '../widgets/bibliotheksbild.dart';
 import '../widgets/heikel_hinweis.dart';
 
@@ -298,6 +300,24 @@ class _AssetViewerScreenState extends State<AssetViewerScreen>
   /// wartet, lädt danach nichts mehr.
   var _vorladeLauf = 0;
 
+  /// „Zuletzt angesehen“ (#764): Ein Foto zählt erst, wenn es
+  /// [zuletztAngesehenAb] lang zu sehen war – wer mit der Pfeiltaste
+  /// durchläuft, hat die Fotos dazwischen nicht angesehen.
+  Timer? _verlaufUhr;
+
+  void _planeVerlauf() {
+    _verlaufUhr?.cancel();
+    if (_assets.isEmpty) return;
+    final a = _currentAsset;
+    // Gesperrtes und der Papierkorb kommen nicht in den Verlauf.
+    if (a.isLocked || a.isTrashed) return;
+    _verlaufUhr = Timer(zuletztAngesehenAb, () {
+      if (mounted && _assets.isNotEmpty && _currentAsset.id == a.id) {
+        unawaited(Zuletztverlauf.merkeAngesehen(a));
+      }
+    });
+  }
+
   /// Lädt das Nachbarfoto in Blätterrichtung vor und verwirft ein
   /// vorgeladenes, das nicht mehr der Nachbar ist.
   ///
@@ -360,6 +380,7 @@ class _AssetViewerScreenState extends State<AssetViewerScreen>
     Zweitfenster.instanz.addListener(_zweitfensterGeaendert);
     _zweitfensterNachfuehren();
     _planeVorladen();
+    _planeVerlauf();
   }
 
   // ---- Zweites Fenster (#511) ----
@@ -399,6 +420,7 @@ class _AssetViewerScreenState extends State<AssetViewerScreen>
     _programme.removeListener(_programmeGeaendert);
     _slideshowTimer?.cancel();
     _vorladeUhr?.cancel();
+    _verlaufUhr?.cancel();
     _vorlader.loslassen();
     // Der PageController haengt als ChangeNotifier an der PageView; ohne
     // dies blieb er bei jedem geoeffneten Vollbild zurueck.
@@ -639,6 +661,7 @@ class _AssetViewerScreenState extends State<AssetViewerScreen>
       // Auf den Platz des gelöschten rückt der Nachbar – meist schon
       // vorgeladen –, und dahinter steht ein neuer.
       _planeVorladen();
+      _planeVerlauf();
     } finally {
       _loescht = false;
     }
@@ -663,6 +686,7 @@ class _AssetViewerScreenState extends State<AssetViewerScreen>
     });
     _controller.jumpToPage(ziel);
     _planeVorladen();
+    _planeVerlauf();
   }
 
   /// Nur im Sichtungs-Modus über das Tastenkürzel erreichbar (siehe
@@ -1621,6 +1645,7 @@ class _AssetViewerScreenState extends State<AssetViewerScreen>
           exported.add(await exporter.exportAsset(partner, destination));
         }
       }
+      unawaited(Zuletztverlauf.merkeGeteilt([asset]));
       if (mounted) {
         melde.erfolg(
           AppTexte.of(context).viewerExportiert(exported.join(', ')),
@@ -1699,7 +1724,10 @@ class _AssetViewerScreenState extends State<AssetViewerScreen>
       );
       // „Trotzdem teilen“ erst, wenn der Dialog die Datei weitergegeben hat
       // (#727). Unter Linux und Windows sagt er es nicht: dann auch.
-      if (r.status != ShareResultStatus.dismissed) await heikel?.geteilt();
+      if (r.status != ShareResultStatus.dismissed) {
+        await heikel?.geteilt();
+        unawaited(Zuletztverlauf.merkeGeteilt([asset]));
+      }
     } on OrtNichtEntfernbar {
       if (mounted) melde.warnung(AppTexte.of(context).privatzoneAusgelassen(1));
     } catch (e) {
@@ -1995,6 +2023,7 @@ class _AssetViewerScreenState extends State<AssetViewerScreen>
                                 }
                                 setState(() => _currentIndex = i);
                                 _planeVorladen();
+                                _planeVerlauf();
                                 _zweitfensterNachfuehren();
                                 unawaited(_pruefeGesichtsschaerfe());
                                 unawaited(_ermittleArbeitsstaende(_assets[i]));

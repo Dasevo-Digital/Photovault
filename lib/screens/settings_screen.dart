@@ -23,6 +23,7 @@ import 'einstellungen/ueber.dart';
 import 'einstellungen/ueberwachter_ordner.dart';
 import 'einstellungen/urheberangaben.dart';
 import 'einstellungen/vokabular.dart';
+import 'einstellungen/zuletzt.dart';
 import '../widgets/einfuegbares_menue.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -150,6 +151,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
       titel: t.einstAbschnittBearbeitenIn,
       beschreibung: t.einstBeschrBearbeitenIn,
       inhalt: () => [const BearbeitenInGruppe()],
+    ),
+    // Was dieser Rechner unter „Zuletzt“ mitschreibt (#764). Auch hier,
+    // weil die Streifen in Entdecken ohne Verlauf verschwinden.
+    _Gruppe(
+      icon: Icons.manage_history_outlined,
+      titel: t.einstAbschnittZuletzt,
+      beschreibung: t.einstBeschrZuletzt,
+      inhalt: () => [const ZuletztVerlaufSchalter()],
     ),
     _Gruppe(
       icon: Icons.lock_outline,

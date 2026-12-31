@@ -17,6 +17,7 @@ class Exportbilanz {
     required this.privat,
     required this.gescheitert,
     required this.abgebrochen,
+    this.exportierteIds = const [],
   });
 
   /// Was ganz im Zielordner liegt.
@@ -31,6 +32,10 @@ class Exportbilanz {
   /// Ob der Nutzer abgebrochen hat. Was dann noch in Arbeit war, liegt
   /// nicht im Zielordner, auch nicht halb.
   final bool abgebrochen;
+
+  /// Welche Aufnahmen ganz im Zielordner liegen, in der Reihenfolge des
+  /// Laufs – für „Zuletzt geteilt“ (#764).
+  final List<String> exportierteIds;
 }
 
 /// Viele Aufnahmen in einen Ordner exportieren – einige nebeneinander und
@@ -102,6 +107,7 @@ class Exportlauf {
     var naechste = 0, erledigt = 0;
     var exportiert = 0, ausgelassen = 0, ohneZeichen = 0, privat = 0;
     var gescheitert = 0;
+    final fertig = <int>{};
     // Wie viele schwere Aufnahmen gleichzeitig laufen dürfen, und wer auf
     // einen Platz wartet.
     var schwerFrei = math.max(1, nebeneinander ~/ 2);
@@ -131,6 +137,7 @@ class Exportlauf {
           abgebrochen: () => _abgebrochen,
         );
         exportiert++;
+        fertig.add(nummer - 1);
       } on ExportAbgebrochen {
         // Verworfen, nicht gescheitert.
       } on DatenschutzNichtMoeglich {
@@ -176,6 +183,7 @@ class Exportlauf {
       privat: privat,
       gescheitert: gescheitert,
       abgebrochen: _abgebrochen,
+      exportierteIds: [for (final i in fertig.toList()..sort()) assets[i].id],
     );
   }
 }
