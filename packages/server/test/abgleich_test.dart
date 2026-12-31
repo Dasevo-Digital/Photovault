@@ -165,6 +165,108 @@ void main() {
     expect(geholt[3].existsSync(), isTrue);
   });
 
+  test('tauscht der Server die Datei einer Aufnahme unter demselben Namen, '
+      'holt das Gerät sie neu (#771)', () async {
+    final b = (await bibliotheken.fuer(erika.id)).bibliothek;
+    final s = b.db;
+    final altBytes = utf8.encode('clip'), neuBytes = utf8.encode('zeitlupe');
+    String summe(List<int> d) => sha256.convert(d).toString();
+    b.pfade.absolute('originals/z.mov')
+      ..parent.createSync(recursive: true)
+      ..writeAsBytesSync(altBytes);
+    await s
+        .into(s.assets)
+        .insert(
+          AssetsCompanion.insert(
+            id: 'z',
+            originalFileName: 'IMG_0771.MOV',
+            relativePath: 'originals/z.mov',
+            checksum: summe(altBytes),
+            type: 'VIDEO',
+            fileCreatedAt: DateTime(2025),
+            importedAt: DateTime(2026),
+            fileSizeBytes: Value(altBytes.length),
+            previewRelativePath: const Value('previews/z.jpg'),
+          ),
+        );
+    await aufnahme(s, 'bleibt');
+    final ablage = await StoragePaths.oeffne(
+      Directory('${ordner.path}/Rechner/library'),
+    );
+    final (db, a) = await geraet('Rechner', ablage: ablage);
+    Dateibeschaffung(ablage, a.verbindung).binde();
+    await a.empfange();
+    // Angesehen: Original und Vorschau liegen in der Kopie.
+    expect(
+      await (await ablage.bereit('originals/z.mov')).readAsBytes(),
+      altBytes,
+    );
+    final vorschau = ablage.absolute('previews/z.jpg')
+      ..parent.createSync(recursive: true)
+      ..writeAsStringSync('x');
+    final anderes = ablage.absolute('originals/bleibt.jpg')
+      ..parent.createSync(recursive: true)
+      ..writeAsStringSync('x');
+
+    // Am Server legt sich die Zeitlupe über den Clip – wie bis 3.91 unter
+    // demselben Namen.
+    b.pfade.absolute('originals/z.mov').writeAsBytesSync(neuBytes);
+    await s.customStatement(
+      'UPDATE assets SET checksum = ?, file_size_bytes = ?, '
+      'preview_relative_path = NULL WHERE id = ?',
+      [summe(neuBytes), neuBytes.length, 'z'],
+    );
+    await a.empfange();
+
+    expect(vorschau.existsSync(), isFalse);
+    expect(anderes.existsSync(), isTrue, reason: 'nicht getauscht');
+    final z = await holeAufnahme(db, 'z');
+    final jetzt = await (await ablage.bereit(z.relativePath)).readAsBytes();
+    // Was die Sicherung der Kopie prüft (pv_backup_quelle_beschaedigt).
+    expect(jetzt, neuBytes);
+    expect(summe(jetzt), z.checksum);
+  });
+
+  test('einmal je Kopie gehen geholte Originale, die nicht mehr zu ihrer '
+      'Aufnahme passen (#771)', () async {
+    final s = await serverDb();
+    for (final id in ['alt', 'gut', 'gesperrt']) {
+      await aufnahme(s, id);
+      await s.customStatement(
+        'UPDATE assets SET file_size_bytes = 4, is_locked = ? WHERE id = ?',
+        [id == 'gesperrt' ? 1 : 0, id],
+      );
+    }
+    final ablage = await StoragePaths.oeffne(
+      Directory('${ordner.path}/Telefon/library'),
+    );
+    final (db, a) = await geraet('Telefon', ablage: ablage);
+    File datei(String id, String inhalt) => ablage.absolute('originals/$id.jpg')
+      ..parent.createSync(recursive: true)
+      ..writeAsStringSync(inhalt);
+    // Vor 3.92 geholt und am Server inzwischen getauscht.
+    final alt = datei('alt', 'zu lang');
+    final gut = datei('gut', 'vier');
+    final gesperrt = datei('gesperrt', 'x');
+    final fremd = ablage.absolute('originals/fremd.jpg')
+      ..writeAsStringSync('x');
+
+    // Die Kopie war schon eingerichtet: Erst ein Update bringt die Prüfung.
+    await db.customStatement(
+      'UPDATE pv_abgleich SET originale_geprueft = 0 WHERE id = 0',
+    );
+    await a.richteEin();
+    expect(alt.existsSync(), isFalse);
+    expect(gut.existsSync(), isTrue);
+    expect(gesperrt.existsSync(), isTrue);
+    expect(fremd.existsSync(), isTrue, reason: 'gehört keiner Aufnahme');
+
+    // Nur einmal.
+    datei('alt', 'wieder zu lang');
+    await a.richteEin();
+    expect(alt.existsSync(), isTrue);
+  });
+
   test('Abzug, danach die Änderungen des Servers', () async {
     final s = await serverDb();
     await aufnahme(s, 'a1');

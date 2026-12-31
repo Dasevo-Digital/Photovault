@@ -107,11 +107,7 @@ Future<Bearbeitungsergebnis> speichereBearbeitung({
           : await pruefsummeDerDatei(video.path));
   final groesse = video == null ? jpeg!.length : await video.length();
   final altRelativ = asset.relativePath;
-  final neuRelativ = paths.originalRelativePath(
-    asset.fileCreatedAt,
-    asset.id,
-    endung,
-  );
+  final neuRelativ = _neuerPfad(paths, asset, endung);
   final altDatei = paths.absolute(altRelativ);
   final neuDatei = paths.absolute(neuRelativ);
   final arbeit = Directory(
@@ -215,6 +211,36 @@ Future<Bearbeitungsergebnis> speichereBearbeitung({
   _unterbrich('eingeordnet');
   await arbeit.delete(recursive: true);
   return (original: original, vorschau: vorschau);
+}
+
+/// Wo die neue Datei von [asset] liegt: wie beim Import
+/// `originals/<jahr>/<monat>/<id><endung>`, aber nie unter dem Pfad der
+/// alten (#771) – dann `<id>-2`, `<id>-3` … wie bei den Miniaturen.
+/// Verbundene Kopien (die Rechner-App am Server, Offline-Alben am Telefon)
+/// holen eine Datei nur, wenn sie unter ihrem Namen fehlt. Bis 3.91 lag
+/// die Zeitlupe unter dem Namen ihres Clips (beide `.mov`), ein bearbeitetes
+/// JPEG unter dem des alten, und eine Kopie, die die alte Datei schon
+/// hatte, zeigte, teilte und sicherte sie weiter.
+String _neuerPfad(StoragePaths paths, AssetData asset, String endung) {
+  final alt = asset.relativePath;
+  bool frei(String pfad) => pfad != alt && !paths.absolute(pfad).existsSync();
+  final ueblich = paths.originalRelativePath(
+    asset.fileCreatedAt,
+    asset.id,
+    endung,
+  );
+  final m = RegExp(
+    '^${RegExp.escape(asset.id)}-(\\d+)\$',
+  ).firstMatch(p.posix.basenameWithoutExtension(alt));
+  if (m == null && frei(ueblich)) return ueblich;
+  for (var n = m == null ? 2 : int.parse(m.group(1)!) + 1; ; n++) {
+    final pfad = paths.originalRelativePath(
+      asset.fileCreatedAt,
+      '${asset.id}-$n',
+      endung,
+    );
+    if (frei(pfad)) return pfad;
+  }
 }
 
 /// Der Arbeitsordner von [speichereBearbeitung] unter der Wurzel der
@@ -568,6 +594,18 @@ Future<ThumbnailResult> _ordneEin({
               )
             : SerieBilden(stapel, ids, titel),
       );
+    }
+  }
+  // Der Beipackzettel gehört zur Aufnahme, nicht zur Datei (#771): Mit
+  // dem neuen Namen fände ihn sonst niemand mehr.
+  final zettelAlt = paths.xmpSidecarPath(journal.alt.pfad);
+  final zettelNeu = paths.xmpSidecarPath(journal.neu.pfad);
+  if (zettelAlt != zettelNeu) {
+    final alt = paths.absolute(zettelAlt), neu = paths.absolute(zettelNeu);
+    try {
+      if (await alt.exists() && !await neu.exists()) await alt.rename(neu.path);
+    } on FileSystemException catch (e) {
+      protokoll('Beipackzettel nicht mitgenommen: $e');
     }
   }
   final a = journal.abgeleitet;

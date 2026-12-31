@@ -5,6 +5,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:drift/drift.dart';
+import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart' as roh;
 
 import '../db/database.dart';
@@ -324,15 +325,39 @@ class Abgleich {
     await db.customStatement(
       'INSERT OR IGNORE INTO pv_abgleich (id, stand) VALUES (0, 0)',
     );
-    if (!{
+    final abgleichsspalten = {
       for (final r
           in await db.customSelect('PRAGMA table_info(pv_abgleich)').get())
         r.read<String>('name'),
-    }.contains('spuren_nachgereicht')) {
+    };
+    if (!abgleichsspalten.contains('spuren_nachgereicht')) {
       await db.customStatement(
         'ALTER TABLE pv_abgleich ADD COLUMN '
         'spuren_nachgereicht INTEGER NOT NULL DEFAULT 0',
       );
+    }
+    if (!abgleichsspalten.contains('originale_geprueft')) {
+      await db.customStatement(
+        'ALTER TABLE pv_abgleich ADD COLUMN '
+        'originale_geprueft INTEGER NOT NULL DEFAULT 0',
+      );
+    }
+    // Ein Fehler darf die Kopie nicht aufhalten; dann eben beim nächsten
+    // Start.
+    try {
+      final geprueft = await db
+          .customSelect(
+            'SELECT originale_geprueft FROM pv_abgleich WHERE id = 0',
+          )
+          .getSingle();
+      if (geprueft.read<int>('originale_geprueft') == 0) {
+        await _verwirfVeralteteOriginale();
+        await db.customStatement(
+          'UPDATE pv_abgleich SET originale_geprueft = 1 WHERE id = 0',
+        );
+      }
+    } on Object catch (e) {
+      meldung.protokoll('Geholte Originale nicht geprüft: $e');
     }
     await db.customStatement(
       'CREATE TABLE IF NOT EXISTS pv_ausgang ('
@@ -758,7 +783,7 @@ class Abgleich {
       ];
       final bis = a['bis']! as int;
       if (zeilen.isNotEmpty || bis != stand) {
-        var weg = const <String>{};
+        var weg = const <String>{}, getauscht = const <String>{};
         // Eine Seite ist älter, wenn ein anderer Lauf den Stand schon
         // weiter gerückt hat; dann bleibt sie liegen. Eingereiht hinter
         // ein laufendes [gleicheAn] (siehe dort).
@@ -766,6 +791,7 @@ class Abgleich {
           () => db.transaction(() async {
             if (bis <= await _stand()) return <String>{};
             weg = await _dateienGeloeschter(zeilen);
+            getauscht = await _dateienGetauschter(zeilen);
             final t = await protokoll.frei(() => protokoll.wendeAn(zeilen));
             await db.customStatement(
               'UPDATE pv_abgleich SET stand = ? WHERE id = 0',
@@ -778,6 +804,7 @@ class Abgleich {
             return t;
           }),
         );
+        await _verwirf(getauscht);
         _meldeAenderung(tabellen);
         await _raeumeAuf(weg);
       }
@@ -962,7 +989,7 @@ class Abgleich {
           Zeilenstand.ausJson(z.cast<String, Object?>()),
       ]);
     }
-    var weg = const <String>{};
+    var weg = const <String>{}, getauscht = const <String>{};
     final tabellen = await db.transaction(() async {
       // Was ein Befehl während der Anfrage vorweggenommen hat, bleibt
       // ebenso – darum hier noch einmal gelesen, in der Transaktion.
@@ -975,6 +1002,7 @@ class Abgleich {
             z,
       ];
       weg = await _dateienGeloeschter(anwenden);
+      getauscht = await _dateienGetauschter(anwenden);
       final t = await protokoll.frei(() => protokoll.wendeAn(anwenden));
       await db.customStatement(
         'DELETE FROM pv_aenderungen WHERE ausgang IN ($liste)',
@@ -982,6 +1010,7 @@ class Abgleich {
       await db.customStatement('DELETE FROM pv_ausgang WHERE nr IN ($liste)');
       return t;
     });
+    await _verwirf(getauscht);
     _meldeAenderung(tabellen);
     await _raeumeAuf(weg);
     await _melde();
@@ -998,6 +1027,99 @@ class Abgleich {
           if (z.schluessel.firstOrNull case final String id) id,
     ];
     return ids.isEmpty ? const {} : dateienVonAufnahmen(db, a, ids);
+  }
+
+  /// Die geholten Dateien der Aufnahmen, deren Datei [zeilen] tauschen
+  /// (#771): Original, Vorschau, Entwicklung und Zuschnitt der alten –
+  /// gelesen, bevor die neuen Werte gelten. Am Server legt sich etwa eine
+  /// Zeitlupe über ihren Clip oder eine Bearbeitung vom Telefon über ihr
+  /// Foto, und bis 3.91 oft unter demselben Namen. Eine Datei holt die
+  /// Kopie nur, wenn sie unter ihrem Namen fehlt; bisher räumte der
+  /// Abgleich nur die Dateien gelöschter Aufnahmen weg, und die alte blieb
+  /// – im Betrachter, beim Teilen, in der Sicherung.
+  Future<Set<String>> _dateienGetauschter(List<Zeilenstand> zeilen) async {
+    final a = ablage;
+    if (a == null) return const {};
+    final neu = <String, Object?>{
+      for (final z in zeilen)
+        if (z.tabelle == 'assets' && z.werte != null)
+          if (z.werte!.containsKey('checksum'))
+            if (z.schluessel.firstOrNull case final String id)
+              id: z.werte!['checksum'],
+    };
+    if (neu.isEmpty) return const {};
+    return {
+      for (final x in await db.assetsByIds(neu.keys.toList()))
+        if (x.checksum != neu[x.id]) ...[
+          x.relativePath,
+          ?x.previewRelativePath,
+          ?x.developedRelativePath,
+          ?x.trimmedRelativePath,
+        ],
+    };
+  }
+
+  /// Löscht [dateien] aus der Ablage, ob eine Aufnahme sie noch nennt oder
+  /// nicht (siehe [_dateienGetauschter]): Unter demselben Namen liefert der
+  /// Server jetzt die neue Datei, und die Kopie holt sie beim nächsten
+  /// Bedarf.
+  Future<void> _verwirf(Set<String> dateien) async {
+    final a = ablage;
+    if (a == null) return;
+    for (final d in dateien) {
+      if (a.istReferenziert(d)) continue;
+      try {
+        await a.deletePermanently(d);
+      } on Object catch (e) {
+        meldung.protokoll('Getauschte Datei nicht verworfen: $e');
+      }
+    }
+  }
+
+  /// Einmal je Kopie (#771): geholte Originale, deren Grösse nicht zu ihrer
+  /// Aufnahme passt – getauscht, bevor [_dateienGetauschter] es bemerkte.
+  /// Vor dem Holen, solange nichts in die Ablage schreibt.
+  Future<void> _verwirfVeralteteOriginale() async {
+    final a = ablage;
+    if (a == null) return;
+    final ordner = a.originalsDir;
+    final gefunden = <String, int>{};
+    if (await ordner.exists()) {
+      await for (final e in ordner.list(recursive: true, followLinks: false)) {
+        if (e is! File) continue;
+        final relativ = p
+            .relative(e.path, from: a.root.path)
+            .replaceAll(r'\', '/');
+        gefunden[relativ] = (await e.stat()).size;
+      }
+    }
+    final pfade = gefunden.keys.toList();
+    var verworfen = 0;
+    for (var i = 0; i < pfade.length; i += 500) {
+      final stueck = pfade.sublist(i, min(i + 500, pfade.length));
+      for (final z
+          in await db
+              .customSelect(
+                'SELECT relative_path, file_size_bytes FROM assets '
+                'WHERE is_locked = 0 AND file_size_bytes > 0 '
+                'AND relative_path IN (SELECT value FROM json_each(?))',
+                variables: [Variable(jsonEncode(stueck))],
+              )
+              .get()) {
+        final relativ = z.read<String>('relative_path');
+        if (gefunden[relativ] == z.read<int>('file_size_bytes')) continue;
+        if (a.istReferenziert(relativ)) continue;
+        try {
+          await a.deletePermanently(relativ);
+          verworfen++;
+        } on Object catch (e) {
+          meldung.protokoll('Veraltetes Original nicht verworfen: $e');
+        }
+      }
+    }
+    if (verworfen > 0) {
+      meldung.protokoll('$verworfen veraltete Originale verworfen');
+    }
   }
 
   /// Nach dem Abschluss: Erst jetzt ist sicher, dass die Zeilen fort sind.

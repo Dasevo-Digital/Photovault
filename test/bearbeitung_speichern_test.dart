@@ -212,6 +212,8 @@ void main() {
     expect(nachher.type, 'VIDEO');
     expect(nachher.checksum, sha256.convert(neu).toString());
     expect(p.extension(nachher.relativePath), '.mov');
+    // Nicht unter dem Namen des Clips (#771).
+    expect(p.basename(nachher.relativePath), '${a.id}-2.mov');
     expect(await pfade.absolute(nachher.relativePath).readAsBytes(), neu);
     expect(nachher.fileSizeBytes, neu.length);
     expect(nachher.trimmedRelativePath, isNull);
@@ -253,6 +255,41 @@ void main() {
     );
     expect(await db.assetById(foto.id), foto);
     expect(await db.select(db.assets).get(), hasLength(1));
+  });
+
+  test('jede Bearbeitung unter neuem Namen, der Beipackzettel kommt mit '
+      '(#771)', () async {
+    final a = await aufnahme('IMG_0300.JPG', bild(300, 200, 80));
+    expect(p.basename(a.relativePath), '${a.id}.jpg');
+    final zettel = pfade.absolute(pfade.xmpSidecarPath(a.relativePath))
+      ..writeAsStringSync('<x:xmpmeta/>');
+
+    await speichereBearbeitung(
+      db: db,
+      paths: pfade,
+      asset: a,
+      jpeg: bild(200, 300, 90),
+    );
+    final erste = (await db.assetById(a.id))!;
+    expect(p.basename(erste.relativePath), '${a.id}-2.jpg');
+    expect(zettel.existsSync(), isFalse);
+    expect(
+      pfade
+          .absolute(pfade.xmpSidecarPath(erste.relativePath))
+          .readAsStringSync(),
+      '<x:xmpmeta/>',
+    );
+
+    await speichereBearbeitung(
+      db: db,
+      paths: pfade,
+      asset: erste,
+      jpeg: bild(200, 300, 100),
+    );
+    final zweite = (await db.assetById(a.id))!;
+    expect(p.basename(zweite.relativePath), '${a.id}-3.jpg');
+    expect(await pfade.absolute(erste.relativePath).exists(), isFalse);
+    expect(await db.select(db.assets).get(), hasLength(3));
   });
 
   group('Abbruch mitten im Tausch (#766)', () {

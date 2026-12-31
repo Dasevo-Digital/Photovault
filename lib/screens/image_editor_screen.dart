@@ -699,9 +699,10 @@ class _ImageEditorScreenState extends State<ImageEditorScreen> {
         );
       }
 
-      // Die Datei ist neu, ihr Pfad ist derselbe – und Flutter merkt
-      // sich dekodierte Bilder nach dem Pfad. Ohne dieses Vergessen zeigt
-      // die Vollbildansicht danach weiter das ungedrehte Bild.
+      // Die Datei ist neu, und Flutter merkt sich dekodierte Bilder nach
+      // dem Pfad. Seit #771 hat sie einen neuen Namen; Ansichten, die noch
+      // den alten halten, zeigten ohne dieses Vergessen trotzdem das
+      // ungedrehte Bild.
       vergissAlleBilder();
 
       if (mounted) Navigator.of(context).pop(true);
