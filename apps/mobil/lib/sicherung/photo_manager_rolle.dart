@@ -351,6 +351,18 @@ class PhotoManagerRolle implements Kamerarolle {
         debugPrint('Kein Kennzeichen: $f');
       }
     }
+    if (b.nurFassung && a.type == AssetType.video && Platform.isIOS) {
+      // Nur die Fassung (#780): Den Clip hat der Server schon, und seine
+      // Prüfsumme kennt der Lauf.
+      final titel = await a.titleAsync;
+      return [
+        ?await _fassungsdatei(
+          a,
+          b,
+          stamm: titel.isEmpty ? 'Video' : p.basenameWithoutExtension(titel),
+        ),
+      ];
+    }
     final original = await _lade(a, b);
     if (original == null) return null;
     // Der Name auf dem Telefon (IMG_1234.HEIC), mit der Endung der Datei,
@@ -387,51 +399,13 @@ class PhotoManagerRolle implements Kamerarolle {
       }
     }
     if (a.type == AssetType.video && Platform.isIOS) {
-      final fortschritt = StreamController<double>();
-      _hoereAufFortschritt();
-      _fortschritte[a.id] = fortschritt.add;
-      final File? fassung;
-      try {
-        fassung = await videofassungLaden(
-          b,
-          original: original,
-          zeitlupe: istZeitlupe(a.subtype),
-          bearbeitet: () => a.darwin.hasAdjustments,
-          kanal: (bekannt) => _zusatzkanal.invokeMapMethod<String, String>(
-            'videofassung',
-            {'kennung': a.id, 'bekannt': ?bekannt},
-          ),
-          abbrechen: () => _zusatzkanal.invokeMethod<void>(
-            'videofassungAbbrechen',
-            {'kennung': a.id},
-          ),
-          fortschritt: fortschritt.stream,
-        );
-      } finally {
-        if (_fortschritte[a.id] == fortschritt.add) _fortschritte.remove(a.id);
-        unawaited(fortschritt.close());
-      }
-      if (fassung != null) {
-        // Die gerenderte Datei bleibt drüben liegen, bis sie sicher ist
-        // (#768); dann braucht es sie nicht mehr.
-        b.nachErledigt(
-          () => _zusatzkanal.invokeMethod<void>('videofassungErledigt', {
-            'kennung': a.id,
-          }),
-        );
-      }
-      if (fassung != null && fassung.path != original.path) {
-        final endung = p.extension(fassung.path);
-        dateien.add(
-          Rollendatei(
-            teil: 'bearbeitet',
-            // Ein eigener Stamm wie bei Fotos: Ohne Original auf dem Server
-            // wird sie gewöhnlich aufgenommen.
-            name: '${stamm}_bearbeitet${endung.isEmpty ? '.mov' : endung}',
-            datei: fassung,
-          ),
-        );
-      }
+      final fassung = await _fassungsdatei(
+        a,
+        b,
+        original: original,
+        stamm: stamm,
+      );
+      if (fassung != null) dateien.add(fassung);
     }
     if (a.type == AssetType.image &&
         Platform.isIOS &&
@@ -455,6 +429,58 @@ class PhotoManagerRolle implements Kamerarolle {
       }
     }
     return dateien;
+  }
+
+  /// Die Fassung des Videos [a] als Teil `bearbeitet` (#750), siehe
+  /// [videofassungLaden]; `null`, wenn keine geht. [original] fehlt, wenn
+  /// nur die Fassung gebraucht wird ([Bereitstellung.nurFassung], #780).
+  static Future<Rollendatei?> _fassungsdatei(
+    AssetEntity a,
+    Bereitstellung b, {
+    File? original,
+    required String stamm,
+  }) async {
+    final fortschritt = StreamController<double>();
+    _hoereAufFortschritt();
+    _fortschritte[a.id] = fortschritt.add;
+    final File? fassung;
+    try {
+      fassung = await videofassungLaden(
+        b,
+        original: original,
+        zeitlupe: istZeitlupe(a.subtype),
+        bearbeitet: () => a.darwin.hasAdjustments,
+        kanal: (bekannt) => _zusatzkanal.invokeMapMethod<String, String>(
+          'videofassung',
+          {'kennung': a.id, 'bekannt': ?bekannt},
+        ),
+        abbrechen: () => _zusatzkanal.invokeMethod<void>(
+          'videofassungAbbrechen',
+          {'kennung': a.id},
+        ),
+        fortschritt: fortschritt.stream,
+      );
+    } finally {
+      if (_fortschritte[a.id] == fortschritt.add) _fortschritte.remove(a.id);
+      unawaited(fortschritt.close());
+    }
+    if (fassung == null) return null;
+    // Die gerenderte Datei bleibt drüben liegen, bis sie sicher ist
+    // (#768); dann braucht es sie nicht mehr.
+    b.nachErledigt(
+      () => _zusatzkanal.invokeMethod<void>('videofassungErledigt', {
+        'kennung': a.id,
+      }),
+    );
+    if (fassung.path == original?.path) return null;
+    final endung = p.extension(fassung.path);
+    return Rollendatei(
+      teil: 'bearbeitet',
+      // Ein eigener Stamm wie bei Fotos: Ohne Original auf dem Server wird
+      // sie gewöhnlich aufgenommen.
+      name: '${stamm}_bearbeitet${endung.isEmpty ? '.mov' : endung}',
+      datei: fassung,
+    );
   }
 
   /// Die Bearbeitung eines Fotos aus der Fotos-App (#704): zuerst über
@@ -505,7 +531,8 @@ class PhotoManagerRolle implements Kamerarolle {
   /// Zeitlupe ein zweites Mal gleichzeitig.
   ///
   /// Vor dem Rendern fragt [Bereitstellung.vorDerFassung] mit dem
-  /// [original] nach, was der Server schon hat (#769).
+  /// [original] nach, was der Server schon hat (#769) – mit
+  /// [Bereitstellung.nurFassung] ohne (#780).
   @visibleForTesting
   static Future<File?> videofassungLaden(
     Bereitstellung b, {
@@ -533,8 +560,8 @@ class PhotoManagerRolle implements Kamerarolle {
       }
     }
 
-    if ((b.vorDerFassung, original) case (final vor?, final o?)) {
-      if (!await vor(o) || b.abgebrochen) return null;
+    if (b.vorDerFassung case final vor? when original != null || b.nurFassung) {
+      if (!await vor(original) || b.abgebrochen) return null;
     }
     final abbruch = Completer<Map<String, String>?>();
     b.beiAbbruch(() async {

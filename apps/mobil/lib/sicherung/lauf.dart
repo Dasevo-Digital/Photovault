@@ -182,7 +182,12 @@ class Sicherungslauf {
             !nurLokal &&
             !mitFassung.contains(x.id) &&
             await _nimmtVideofassungen();
-        if (nachholen && damals == ms) _nurFassung.add(x.id);
+        if (nachholen && damals == ms) {
+          _nurFassung.add(x.id);
+          if (stand.gesichert(x.id)?.pruefsumme case final clip?) {
+            _clip[x.id] = clip;
+          }
+        }
         if (damals == ms && !nachholen) {
           sicher++;
         } else if (damals != null &&
@@ -496,16 +501,20 @@ class Sicherungslauf {
   /// sie als weitere Variante darüber. Fehlt der Clip einer nachgeholten
   /// Zeitlupe am Server, braucht sie keine Fassung (#765). Ohne Antwort
   /// oder bei einem älteren Server wie bisher; die Prüfsumme des Clips
-  /// steht dann in [vorab] für danach.
+  /// steht dann in [vorab] für danach. Ohne [clip] (#780) gilt die aus dem
+  /// Stand ([_clip]).
   Future<bool> _vorDerFassung(
     Rolleneintrag x,
     Bereitstellung b,
-    File clip,
+    File? clip,
     Map<String, String> vorab,
   ) async {
     try {
       if ((await _funktionen())?['videofassung'] == null) return true;
-      final summe = vorab[clip.path] = await _pruefsumme(clip.path);
+      final summe = clip == null
+          ? _clip[x.id]
+          : vorab[clip.path] = await _pruefsumme(clip.path);
+      if (summe == null) return true;
       b.geht();
       final antwort = await verbindung.schicke('api/v1/pruefsummen', {
         'pruefsummen': [summe],
@@ -536,6 +545,14 @@ class Sicherungslauf {
   /// Server ihren Clip hat ([_sichere]).
   final _nurFassung = <String>{};
 
+  /// Die Prüfsumme des Clips solcher Zeitlupen, wie sie im Stand steht
+  /// (#780): Ohne Fassung gesichert, ist die Datei, die die Aufnahme am
+  /// Server wurde, der Clip. Mit ihr fragt der Lauf den Server (#765, #769),
+  /// und die Rolle lädt den Clip nicht ([Bereitstellung.nurFassung]). Bis
+  /// dahin kam er dafür noch einmal, mit „iPhone-Speicher optimieren“ aus
+  /// iCloud. Fehlt sie (ein Stand von vor 0.20), wie bisher.
+  final _clip = <String, String>{};
+
   /// Die Dateien eines Eintrags samt Prüfsummen; `null` (und ein
   /// vermerkter Fehlschlag), wenn sie sich nicht bereitstellen lassen.
   /// Wirft [Abgebrochen], wenn [halt] es unterwegs verlangt.
@@ -559,6 +576,7 @@ class Sicherungslauf {
         // müssen, ging nicht einmal ihr Clip. Er geht jetzt allein; die
         // Fassung holt der nächste lange Lauf nach.
         videofassungen: x.video && !nurLokal && await _nimmtVideofassungen(),
+        nurFassung: _clip.containsKey(x.id),
         beiFortschritt: vorbereitet,
         vorDerFassung: (clip) => _vorDerFassung(x, b, clip, vorab),
       );
@@ -568,7 +586,8 @@ class Sicherungslauf {
           b.kennzeichen != null) {
         _fassungen[x.id] = b;
       }
-      if (d == null || d.isEmpty) {
+      // Nur die Fassung (#780): Braucht es keine, bleibt nichts.
+      if (d == null || (d.isEmpty && !b.nurFassung)) {
         _scheitert(x, 'Datei nicht verfügbar', aus);
         return null;
       }
@@ -657,6 +676,8 @@ class Sicherungslauf {
           'pruefsummen': {
             for (final l in bereit.values)
               for (final (_, s) in l) s,
+            // Der Clip, der nicht bereitstand (#780).
+            for (final x in bereit.keys) ?_clip[x.id],
           }.toList(),
         });
         schonDa = (antwort['vorhanden']! as Map).cast<String, String>();
@@ -671,6 +692,10 @@ class Sicherungslauf {
     for (final MapEntry(key: x, value: liste) in bereit.entries) {
       final fassung = _fassungen.remove(x.id);
       final amServer = _amServer.remove(x.id);
+      // Die Prüfsumme des Clips aus dem Stand, wenn er nicht bereitstand
+      // (#780).
+      final gemerkt = _clip.remove(x.id);
+      final clip = liste.any((d) => d.$1.teil == 'video') ? null : gemerkt;
       _halteSperre();
       // Fehlt der Clip einer nachgeholten Zeitlupe am Server, wurde das
       // Video dort gelöscht und der Papierkorb geleert (#765). Bis 1.6.1
@@ -679,6 +704,7 @@ class Sicherungslauf {
       // gilt als erledigt; ändert sie sich am Telefon, kommt sie wie jede
       // andere wieder dran.
       if (_nurFassung.remove(x.id) &&
+          !schonDa.containsKey(clip) &&
           !liste.any(
             (d) => d.$1.teil == 'video' && schonDa.containsKey(d.$2),
           )) {
@@ -695,6 +721,9 @@ class Sicherungslauf {
       // Die Prüfsumme der Datei, die [aufnahme] wurde – für den Betrachter
       // (siehe `Geraetefotos`).
       String? sichtbar;
+      // Der Clip, der nicht bereitstand (#780), ist, was der Server schon
+      // hat – wie sonst der Teil `video` in der Schleife unten.
+      if (schonDa[clip] case final da?) (aufnahme, sichtbar) = (da, clip);
       String? abgelehnt;
       // Die Teile, deren Upload in diesem Lauf zu Ende kam (#768).
       final fertig = <String>{};
@@ -709,7 +738,8 @@ class Sicherungslauf {
           [
             for (final (f, s) in liste)
               if (f.teil == 'video') s,
-          ].firstOrNull;
+          ].firstOrNull ??
+          clip;
       for (final (f, summe) in liste) {
         // Die Bearbeitung ist, was man sieht – sie nennt die Aufnahme.
         final bearbeitet = f.teil == 'bearbeitet';

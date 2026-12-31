@@ -38,6 +38,10 @@ class _Rolle implements Kamerarolle {
   /// Die Zeitlupen, deren aufgehobene Fassung der Lauf freigab (#768).
   final freigegeben = <String>[];
 
+  /// Die Zeitlupen, deren Clip die Rolle laden musste – unter iOS mit
+  /// „iPhone-Speicher optimieren“ ein Download aus iCloud (#780).
+  final clipGeladen = <String>[];
+
   void foto(String id, File datei, {DateTime? geaendert}) =>
       eintraege_.insert(0, _eintrag(id, [('bild', datei)], geaendert));
 
@@ -107,16 +111,22 @@ class _Rolle implements Kamerarolle {
         bearbeitetAmTelefon: amTelefon == null ? null : () async => amTelefon,
         dateien: (b) async {
           beimBereitstellen?.call(id);
+          // Nur die Fassung (#780): wie PhotoManagerRolle ohne den Clip.
+          if (!b.nurFassung) clipGeladen.add(id);
           final dateien = [
-            Rollendatei(
-              teil: 'video',
-              name: p.basename(clip.path),
-              datei: clip,
-            ),
+            if (!b.nurFassung)
+              Rollendatei(
+                teil: 'video',
+                name: p.basename(clip.path),
+                datei: clip,
+              ),
           ];
           if (!b.videofassungen) {
             // Ein Server bis 3.90: Die Rolle holt sie gar nicht.
-          } else if (!(await b.vorDerFassung?.call(clip) ?? true)) {
+          } else if (!(await b.vorDerFassung?.call(
+                b.nurFassung ? null : clip,
+              ) ??
+              true)) {
             // Der Server braucht keine (#765).
           } else if (scheitert) {
             b.videofassungGescheitert = true;
@@ -1458,11 +1468,119 @@ void main() {
       expect(r.hochgeladen, 0);
       expect(await eigene('IMG_0765'), isEmpty, reason: 'nichts ging hoch');
       expect(r.offen, 0);
+      // Gefragt mit der Prüfsumme aus dem Stand (#780).
+      expect(rolle.clipGeladen, ['g']);
       // Erledigt: Der nächste Lauf fragt nicht noch einmal.
       final angefragt = <String>[];
       rolle.beimBereitstellen = angefragt.add;
       await lauf().laufe();
       expect(angefragt, isEmpty);
+    });
+
+    group('Nachholen mit der Prüfsumme des Clips aus dem Stand (#780)', () {
+      Sicherungslauf alterServer() {
+        final alt = Serververbindung(
+          server.adresse,
+          telefon.token,
+          client: _OhneVideobearbeitung(),
+        );
+        addTearDown(alt.schliesse);
+        return Sicherungslauf(
+          rolle: rolle,
+          verbindung: alt,
+          stand: stand,
+          wer: 'app',
+        );
+      }
+
+      test('es wird nur gerendert, der Clip kommt nicht noch einmal', () async {
+        final clip = film('IMG_0780.MOV', 780);
+        var gerendert = 0;
+        rolle.zeitlupe(
+          'q',
+          clip,
+          fassung: () => film('IMG_0780_bearbeitet.mov', 7800 + gerendert++),
+        );
+        // Bis 3.90 nur der Clip.
+        await alterServer().laufe();
+        final id = (await zeile('IMG_0780.MOV'))['id'] as String;
+        expect(rolle.clipGeladen, ['q']);
+        expect(stand.videofassung('q'), isNull);
+
+        final r = await lauf().laufe();
+        expect(rolle.clipGeladen, ['q'], reason: 'kein zweiter Download');
+        expect(r.hochgeladen, 1);
+        expect(r.fehlgeschlagen, 0);
+        expect(gerendert, 1);
+        final z = await zeile('IMG_0780.MOV');
+        expect(z['id'], id);
+        expect((z['serie'] as Map)['groesse'], 2);
+        expect(await original(id), isNot(clip.readAsBytesSync()));
+        expect(stand.videofassung('q'), 'zeitlupe:ohne');
+        expect(stand.gesichert('q')?.aufnahme, id);
+        expect((await lauf().laufe()).offen, 0);
+        expect(gerendert, 1);
+      });
+
+      test('die Vorab-Frage (#769) greift: Liegt die Fassung schon am '
+          'Server, wird nichts gerendert und nichts geladen', () async {
+        final clip = film('IMG_0781.MOV', 781);
+        var gerendert = 0;
+        rolle.zeitlupe(
+          'p',
+          clip,
+          fassung: () => film('IMG_0781_bearbeitet.mov', 7810 + gerendert++),
+        );
+        await alterServer().laufe();
+        final erster = stand;
+
+        // Ein zweites Telefon mit derselben Zeitlupe legt die Fassung über
+        // den Clip.
+        stand = Sicherungsstand.oeffne(Directory('${ordner.path}-zweites'))
+          ..einstellungen = const Sicherungseinstellungen(an: true);
+        expect((await lauf().laufe()).hochgeladen, 1);
+        expect(gerendert, 1);
+        stand.schliesse();
+        stand = erster;
+        final z = await zeile('IMG_0781.MOV');
+        final id = z['id'] as String;
+        expect((z['serie'] as Map)['groesse'], 2);
+        final oben = await original(id);
+        rolle.clipGeladen.clear();
+
+        final r = await lauf().laufe();
+        expect(r.hochgeladen, 0);
+        expect(r.offen, 0);
+        expect(rolle.clipGeladen, isEmpty);
+        expect(gerendert, 1, reason: 'nicht noch einmal gerendert');
+        expect(((await zeile('IMG_0781.MOV'))['serie'] as Map)['groesse'], 2);
+        expect(await original(id), oben);
+        expect(stand.gesichert('p')?.aufnahme, id, reason: 'nicht der Clip');
+        expect(stand.videofassung('p'), 'zeitlupe:ohne');
+      });
+
+      test('ohne gespeicherte Prüfsumme wie bisher', () async {
+        final clip = film('IMG_0782.MOV', 782);
+        rolle.zeitlupe('o', clip, fassung: () => film('f782.mov', 7820));
+        await alterServer().laufe();
+        final id = (await zeile('IMG_0782.MOV'))['id'] as String;
+        // Ein Stand von vor 0.20 kennt die Prüfsumme nicht.
+        final damals = stand.bekannt().erledigt['o']!;
+        stand.erledige(
+          'o',
+          DateTime.fromMillisecondsSinceEpoch(damals),
+          ausgang: 'hochgeladen',
+          aufnahme: id,
+        );
+        expect(stand.gesichert('o')?.pruefsumme, isNull);
+
+        expect((await lauf().laufe()).hochgeladen, 1);
+        expect(rolle.clipGeladen, ['o', 'o'], reason: 'der Clip kam wieder');
+        final z = await zeile('IMG_0782.MOV');
+        expect(z['id'], id);
+        expect((z['serie'] as Map)['groesse'], 2);
+        expect(stand.videofassung('o'), 'zeitlupe:ohne');
+      });
     });
 
     test('ein Server bis 3.90 bekommt keine Fassung – nach seinem Update '

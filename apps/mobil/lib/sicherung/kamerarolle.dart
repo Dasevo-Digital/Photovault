@@ -171,9 +171,17 @@ class Bereitstellung {
   Bereitstellung({
     this.bekannteVideofassung,
     this.videofassungen = true,
+    this.nurFassung = false,
     this.beiFortschritt,
     this.vorDerFassung,
   });
+
+  /// Nur die Fassung eines Videos, ohne sein Original (#780): Der Clip
+  /// einer schon gesicherten Zeitlupe liegt am Server, und der Lauf kennt
+  /// seine Prüfsumme aus dem Stand. Bis dahin lud die Rolle ihn trotzdem
+  /// zuerst – mit „iPhone-Speicher optimieren“ aus iCloud –, nur damit der
+  /// Lauf ihn hashen konnte. [vorDerFassung] bekommt dann keine Datei.
+  final bool nurFassung;
 
   /// Wie weit das Bereitstellen ist, 0 bis 1 – soweit die Rolle es weiss,
   /// etwa beim Rendern der Fassung einer Zeitlupe (#770).
@@ -192,7 +200,9 @@ class Bereitstellung {
   /// Läuft mit dem Original eines Videos, bevor die Rolle seine Fassung
   /// rendert (#769): Der Lauf fragt den Server, welche schon über dem Clip
   /// liegt, und setzt [bekannteVideofassung]. `false`: keine Fassung holen.
-  final Future<bool> Function(File original)? vorDerFassung;
+  /// Mit [nurFassung] ohne Datei (`null`): Die Prüfsumme des Clips steht im
+  /// Stand.
+  final Future<bool> Function(File? original)? vorDerFassung;
 
   /// Das Kennzeichen der Fassung, die die Fotos-App von diesem Video
   /// abspielt – einer Zeitlupe oder einer Bearbeitung (#750); von der Rolle

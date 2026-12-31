@@ -46,21 +46,23 @@ void main() {
   }
 
   group('#769 vorher gefragt', () {
-    Future<(Object?, Bereitstellung, List<String?>, List<String>)> frage(
-      Future<bool> Function(Bereitstellung b) antwort,
-    ) async {
-      final vorher = <String>[];
+    Future<(Object?, Bereitstellung, List<String?>, List<String?>)> frage(
+      Future<bool> Function(Bereitstellung b) antwort, {
+      bool nurFassung = false,
+    }) async {
+      final vorher = <String?>[];
       late final Bereitstellung b;
       b = Bereitstellung(
+        nurFassung: nurFassung,
         vorDerFassung: (o) {
-          vorher.add(o.path);
+          vorher.add(o?.path);
           return antwort(b);
         },
       );
       final gefragt = <String?>[];
       final f = await PhotoManagerRolle.videofassungLaden(
         b,
-        original: File('/tmp/clip.mov'),
+        original: nurFassung ? null : File('/tmp/clip.mov'),
         zeitlupe: true,
         bearbeitet: () async => false,
         kanal: (k) async {
@@ -89,6 +91,40 @@ void main() {
       expect(pfad, isNull);
       expect(b.videofassung, isNull);
       expect(b.videofassungGescheitert, isFalse);
+    });
+
+    test('#780 nur die Fassung: gefragt ohne Datei, die Prüfsumme kennt der '
+        'Lauf', () async {
+      final (pfad, b, gefragt, vorher) = await frage((b) async {
+        b.bekannteVideofassung = 'zeitlupe:ab';
+        return true;
+      }, nurFassung: true);
+      expect(vorher, [null]);
+      expect(gefragt, ['zeitlupe:ab']);
+      expect(pfad, isNull);
+      expect(b.videofassung, 'zeitlupe:ab');
+    });
+
+    test('ohne Original und ohne „nur Fassung“ wird nicht gefragt', () async {
+      final vorher = <String?>[];
+      final b = Bereitstellung(
+        vorDerFassung: (o) async {
+          vorher.add(o?.path);
+          return false;
+        },
+      );
+      final f = await PhotoManagerRolle.videofassungLaden(
+        b,
+        zeitlupe: true,
+        bearbeitet: () async => false,
+        kanal: (_) async => {
+          'kennzeichen': 'zeitlupe:ab',
+          'pfad': '/tmp/f.mov',
+        },
+      );
+      expect(vorher, isEmpty);
+      expect(f?.path, '/tmp/f.mov');
+      expect(b.videofassung, 'zeitlupe:ab');
     });
   });
 
