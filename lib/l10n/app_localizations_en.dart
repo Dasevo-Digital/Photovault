@@ -12495,6 +12495,37 @@ class AppTexteEn extends AppTexte {
   String get videoNeuZusatz => 'edited';
 
   @override
+  String get videoZeitlupe => 'Slow motion';
+
+  @override
+  String get videoZeitlupeEntfernen => 'Remove slow motion';
+
+  @override
+  String get videoZeitlupeFaktor => 'How slow';
+
+  @override
+  String videoZeitlupeAbschnitt(String von, String bis) {
+    return 'Slow motion $von – $bis';
+  }
+
+  @override
+  String videoZeitlupeRuckelt(int bilder) {
+    return 'This video has only $bilder frames per second: slowed down this much, frames repeat and it stutters.';
+  }
+
+  @override
+  String get videoZeitlupeOhneTon =>
+      'With slow motion the sound is dropped here: this computer\'s ffmpeg cannot slow it down in sections.';
+
+  @override
+  String get videoZeitlupeNichtHier =>
+      'Slow motion cannot be rendered on this computer and is dropped when saving.';
+
+  @override
+  String get videoZeitlupeAusClip =>
+      'You are editing the original high-frame-rate clip. Without an edit of your own, the phone\'s slow motion applies.';
+
+  @override
   String get navFotokammer => 'Staging';
 
   @override

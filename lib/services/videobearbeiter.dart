@@ -101,6 +101,7 @@ Future<bool> bearbeiteVideoMitFfmpeg(
       beruhigung: beruhigung,
       vidstabErkennen: erkennen,
       tonMitTempo: filter.contains('atempo'),
+      tonMitZeitlupe: Videomoeglichkeiten.ausFiltern(filter).zeitlupeMitTon,
     );
     // Neu kodieren darf dauern, aber nicht ewig (#596): Ein hängendes
     // ffmpeg hielt die Bearbeitung sonst für immer offen.

@@ -140,6 +140,34 @@ class VideoPlaybackController {
     ]);
   }
 
+  /// Die Bildrate der Bildspur, wie der Container sie angibt (mpv
+  /// `demux-fps`) – für den Vorschlag einer Zeitlupe (#759). Wartet
+  /// höchstens [grenze] darauf; `null`, wenn sie nicht kommt.
+  Future<double?> bilderJeSekunde({
+    Duration grenze = const Duration(seconds: 2),
+  }) async {
+    double? aus(Tracks t) {
+      for (final v in t.video) {
+        final fps = v.fps;
+        if (fps != null && fps > 0) return fps;
+      }
+      return null;
+    }
+
+    if (_disposed) return null;
+    final jetzt = aus(_player.state.tracks);
+    if (jetzt != null) return jetzt;
+    try {
+      return aus(
+        await _player.stream.tracks
+            .firstWhere((t) => aus(t) != null)
+            .timeout(grenze),
+      );
+    } on Object {
+      return null;
+    }
+  }
+
   Future<void> play() => _disposed ? Future.value() : _player.play();
   Future<void> pause() => _disposed ? Future.value() : _player.pause();
   Future<void> seek(Duration to) =>

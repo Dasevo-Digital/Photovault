@@ -12564,6 +12564,37 @@ class AppTexteDe extends AppTexte {
   String get videoNeuZusatz => 'bearbeitet';
 
   @override
+  String get videoZeitlupe => 'Zeitlupe';
+
+  @override
+  String get videoZeitlupeEntfernen => 'Zeitlupe entfernen';
+
+  @override
+  String get videoZeitlupeFaktor => 'Wie langsam';
+
+  @override
+  String videoZeitlupeAbschnitt(String von, String bis) {
+    return 'Zeitlupe $von – $bis';
+  }
+
+  @override
+  String videoZeitlupeRuckelt(int bilder) {
+    return 'Das Video hat nur $bilder Bilder je Sekunde: So verlangsamt wiederholen sich Bilder, und es ruckelt.';
+  }
+
+  @override
+  String get videoZeitlupeOhneTon =>
+      'Mit Zeitlupe entfällt hier der Ton: Das ffmpeg dieses Rechners kann ihn nicht abschnittsweise verlangsamen.';
+
+  @override
+  String get videoZeitlupeNichtHier =>
+      'Die Zeitlupe lässt sich auf diesem Rechner nicht rechnen und entfällt beim Speichern.';
+
+  @override
+  String get videoZeitlupeAusClip =>
+      'Bearbeitet wird der Originalclip mit hoher Bildrate. Ohne eigene Bearbeitung gilt die Zeitlupe vom Telefon.';
+
+  @override
   String get navFotokammer => 'Fotokammer';
 
   @override

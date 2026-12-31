@@ -18784,6 +18784,54 @@ abstract class AppTexte {
   /// **'bearbeitet'**
   String get videoNeuZusatz;
 
+  /// No description provided for @videoZeitlupe.
+  ///
+  /// In de, this message translates to:
+  /// **'Zeitlupe'**
+  String get videoZeitlupe;
+
+  /// No description provided for @videoZeitlupeEntfernen.
+  ///
+  /// In de, this message translates to:
+  /// **'Zeitlupe entfernen'**
+  String get videoZeitlupeEntfernen;
+
+  /// No description provided for @videoZeitlupeFaktor.
+  ///
+  /// In de, this message translates to:
+  /// **'Wie langsam'**
+  String get videoZeitlupeFaktor;
+
+  /// No description provided for @videoZeitlupeAbschnitt.
+  ///
+  /// In de, this message translates to:
+  /// **'Zeitlupe {von} – {bis}'**
+  String videoZeitlupeAbschnitt(String von, String bis);
+
+  /// No description provided for @videoZeitlupeRuckelt.
+  ///
+  /// In de, this message translates to:
+  /// **'Das Video hat nur {bilder} Bilder je Sekunde: So verlangsamt wiederholen sich Bilder, und es ruckelt.'**
+  String videoZeitlupeRuckelt(int bilder);
+
+  /// No description provided for @videoZeitlupeOhneTon.
+  ///
+  /// In de, this message translates to:
+  /// **'Mit Zeitlupe entfällt hier der Ton: Das ffmpeg dieses Rechners kann ihn nicht abschnittsweise verlangsamen.'**
+  String get videoZeitlupeOhneTon;
+
+  /// No description provided for @videoZeitlupeNichtHier.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Zeitlupe lässt sich auf diesem Rechner nicht rechnen und entfällt beim Speichern.'**
+  String get videoZeitlupeNichtHier;
+
+  /// No description provided for @videoZeitlupeAusClip.
+  ///
+  /// In de, this message translates to:
+  /// **'Bearbeitet wird der Originalclip mit hoher Bildrate. Ohne eigene Bearbeitung gilt die Zeitlupe vom Telefon.'**
+  String get videoZeitlupeAusClip;
+
   /// No description provided for @navFotokammer.
   ///
   /// In de, this message translates to:

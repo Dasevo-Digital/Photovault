@@ -5687,23 +5687,28 @@ enum Videobildergebnis { gesichert, schonDa, fehlgeschlagen }
 ///
 /// Mit geändertem Tempo (#542) ist die geschnittene Fassung kürzer oder
 /// länger als der Bereich im Original: Eine Sekunde im doppelt so
-/// schnellen Video sind zwei im Original.
+/// schnellen Video sind zwei im Original. Im Abschnitt einer Zeitlupe
+/// (#759) ist sie nur ein Bruchteil.
 ({double anteil, DateTime wann}) videobildStelle(
   AssetData video,
   VideoTrimData? schnitt,
   Duration position,
 ) {
-  final tempo = Videobearbeitung.aus(schnitt?.bearbeitungJson).tempo;
+  final b = Videobearbeitung.aus(schnitt?.bearbeitungJson);
   final dauer = schnitt != null
-      ? (schnitt.endSeconds - schnitt.startSeconds) / tempo
+      ? b.dauer(schnitt.startSeconds, schnitt.endSeconds)
       : video.durationSeconds;
   final sekunden = position.inMilliseconds / 1000;
   final anteil = dauer == null || dauer <= 0
       ? 0.0
       : (sekunden / dauer).clamp(0.0, 1.0);
-  final ab = (schnitt?.startSeconds ?? 0) + sekunden * tempo;
+  final ab = schnitt == null
+      ? position
+      : b.stelleImOriginal(position, start: schnitt.startSeconds);
   return (
     anteil: anteil,
-    wann: video.fileCreatedAt.add(Duration(milliseconds: (ab * 1000).round())),
+    wann: video.fileCreatedAt.add(
+      Duration(milliseconds: ab.inMicroseconds ~/ 1000),
+    ),
   );
 }

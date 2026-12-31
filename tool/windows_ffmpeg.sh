@@ -83,13 +83,14 @@ mpeg2vob,ogg,ogv,asf,flv,dv,null,pcm_s16le"
 # Was die Aufrufe brauchen und was ffmpeg selbst einsetzt: Formatwandlung,
 # Drehen nach den Metadaten eines Telefonvideos, Abtastraten. Für die
 # Videobearbeitung (#542) dazu atempo (der Ton im geänderten Tempo) und
-# deshake (Beruhigen; vidstab stünde unter GPL). Die App fragt ffmpeg
+# deshake (Beruhigen; vidstab stünde unter GPL), für die Zeitlupe (#759)
+# concat (der Ton, abschnittsweise verlangsamt). Die App fragt ffmpeg
 # selbst, welche Filter es kennt, ein älterer Bau ohne sie blendet nur die
-# Schalter aus.
+# Schalter aus bzw. lässt den Ton weg.
 FILTER="buffer,buffersink,abuffer,abuffersink,format,aformat,scale,\
 aresample,null,anull,copy,acopy,transpose,hflip,vflip,rotate,afade,setsar,\
 setpts,asetpts,trim,atrim,fps,settb,asettb,crop,pad,split,asplit,atempo,\
-deshake"
+deshake,concat"
 # Kameraflug und Diashow schicken ihre Bilder über `-i -`; das liest
 # ffmpeg 9 über das Protokoll fd, nicht mehr über pipe.
 PROTOKOLLE="file,pipe,fd"

@@ -282,7 +282,8 @@ class ImageConverterChannel: NSObject {
                     }
                 }
             case "bearbeiteVideo":
-                // Schneiden samt Drehen, Ausschnitt, Tempo, stumm (#542).
+                // Schneiden samt Drehen, Ausschnitt, Tempo, stumm (#542)
+                // und Zeitlupe (#759).
                 guard
                     let args = call.arguments as? [String: Any],
                     let path = args["path"] as? String,
@@ -302,10 +303,16 @@ class ImageConverterChannel: NSObject {
                         x: a[0].doubleValue, y: a[1].doubleValue,
                         width: a[2].doubleValue, height: a[3].doubleValue)
                 }
+                var zeitlupe: Videobearbeiter.Zeitlupe?
+                if let z = args["zeitlupe"] as? [NSNumber], z.count == 3 {
+                    zeitlupe = Videobearbeiter.Zeitlupe(
+                        von: z[0].doubleValue, bis: z[1].doubleValue,
+                        faktor: z[2].doubleValue)
+                }
                 Videobearbeiter.bearbeite(
                     quelle: URL(fileURLWithPath: path), ziel: URL(fileURLWithPath: outputPath),
                     start: startSeconds, ende: endSeconds, drehung: drehung, stumm: stumm,
-                    ausschnitt: ausschnitt, tempo: tempo
+                    ausschnitt: ausschnitt, tempo: tempo, zeitlupe: zeitlupe
                 ) { grund in
                     DispatchQueue.main.async {
                         result(grund == nil)
@@ -1979,10 +1986,23 @@ enum Tonunterleger {
 /// wie es ohne Drehung abgespielt wird; die Drehung in Vierteln im
 /// Uhrzeigersinn. Beruhigen kann AVFoundation nicht; der Schalter fehlt
 /// unter macOS deshalb.
+///
+/// Eine Zeitlupe (#759) staucht nur ihren Abschnitt, vor dem Tempo fuer
+/// das Ganze - wie `Videobearbeitung.zeitlupe` im Kern. Das Ergebnis hat
+/// dann 30 Bilder je Sekunde: Aus einem Clip mit 240 bleiben im achtmal
+/// langsameren Abschnitt alle, davor und danach jedes achte.
 enum Videobearbeiter {
+    /// Von `von` bis `bis` Sekunden im Original mit `faktor` (unter 1).
+    struct Zeitlupe {
+        let von: Double
+        let bis: Double
+        let faktor: Double
+    }
+
     static func bearbeite(
         quelle: URL, ziel: URL, start: Double, ende: Double,
         drehung: Int, stumm: Bool, ausschnitt: CGRect?, tempo: Double,
+        zeitlupe: Zeitlupe? = nil,
         fertig: @escaping (String?) -> Void
     ) {
         let film = AVURLAsset(url: quelle)
@@ -2025,6 +2045,21 @@ enum Videobearbeiter {
             fertig(error.localizedDescription)
             return
         }
+        // Der Abschnitt in der Zeit der Mischung, die bei `von` beginnt.
+        var verlangsamt = false
+        if let z = zeitlupe, z.faktor > 0, z.faktor < 1 {
+            let ab = max(z.von, von) - von
+            let bisZ = min(z.bis, bis) - von
+            if bisZ - ab >= 0.01 {
+                mischung.scaleTimeRange(
+                    CMTimeRange(
+                        start: CMTime(seconds: ab, preferredTimescale: 600),
+                        end: CMTime(seconds: bisZ, preferredTimescale: 600)),
+                    toDuration: CMTime(
+                        seconds: (bisZ - ab) / z.faktor, preferredTimescale: 600))
+                verlangsamt = true
+            }
+        }
         if abs(tempo - 1) > 0.0001 {
             let laenge = mischung.duration
             mischung.scaleTimeRange(
@@ -2042,7 +2077,9 @@ enum Videobearbeiter {
         anweisung.layerInstructions = [schicht]
         let komposition = AVMutableVideoComposition()
         komposition.renderSize = groesse
-        let takt = bildspur.nominalFrameRate > 0 ? Double(bildspur.nominalFrameRate) : 30
+        let takt = verlangsamt
+            ? 30
+            : bildspur.nominalFrameRate > 0 ? Double(bildspur.nominalFrameRate) : 30
         komposition.frameDuration = CMTime(
             value: 1, timescale: CMTimeScale(max(1, min(120, takt.rounded()))))
         komposition.instructions = [anweisung]

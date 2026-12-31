@@ -8232,6 +8232,31 @@
   "videoAlsNeuesSichern": "Als neues Video sichern",
   "videoNeuGesichert": "Das bearbeitete Video liegt als neue Aufnahme im Stapel des Originals.",
   "videoNeuZusatz": "bearbeitet",
+  "videoZeitlupe": "Zeitlupe",
+  "videoZeitlupeEntfernen": "Zeitlupe entfernen",
+  "videoZeitlupeFaktor": "Wie langsam",
+  "videoZeitlupeAbschnitt": "Zeitlupe {von} – {bis}",
+  "@videoZeitlupeAbschnitt": {
+    "placeholders": {
+      "von": {
+        "type": "String"
+      },
+      "bis": {
+        "type": "String"
+      }
+    }
+  },
+  "videoZeitlupeRuckelt": "Das Video hat nur {bilder} Bilder je Sekunde: So verlangsamt wiederholen sich Bilder, und es ruckelt.",
+  "@videoZeitlupeRuckelt": {
+    "placeholders": {
+      "bilder": {
+        "type": "int"
+      }
+    }
+  },
+  "videoZeitlupeOhneTon": "Mit Zeitlupe entfällt hier der Ton: Das ffmpeg dieses Rechners kann ihn nicht abschnittsweise verlangsamen.",
+  "videoZeitlupeNichtHier": "Die Zeitlupe lässt sich auf diesem Rechner nicht rechnen und entfällt beim Speichern.",
+  "videoZeitlupeAusClip": "Bearbeitet wird der Originalclip mit hoher Bildrate. Ohne eigene Bearbeitung gilt die Zeitlupe vom Telefon.",
   "navFotokammer": "Fotokammer",
   "importKammerSchalter": "Erst in die Fotokammer",
   "importKammerHinweis": "Die Fotos liegen dann schon auf dem Server, erscheinen aber nirgends, bis du sie unter „Fotokammer“ freigibst. Regeln und Alben greifen beim Freigeben. Die nächtliche Sicherung nimmt sie schon vorher mit.",

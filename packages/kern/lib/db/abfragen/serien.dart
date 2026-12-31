@@ -296,6 +296,64 @@ extension SerienAbfragen on AppDatabase {
   Future<List<AssetData>> assetsInStack(String stackId) =>
       (select(assets)..where((t) => t.stackId.equals(stackId))).get();
 
+  /// Der Clip mit hoher Bildrate hinter einer Zeitlupe [video] (#759),
+  /// `null`, wenn es keinen gibt.
+  ///
+  /// Seit #750 trägt eine Zeitlupe vom iPhone die Fassung, wie Fotos sie
+  /// abspielt – mit 30 Bildern je Sekunde, verlangsamt nur im Abschnitt,
+  /// den iOS gewählt hat. Der Clip mit 120 oder 240 Bildern liegt als
+  /// Variante im selben Stapel (`speichereBearbeitung`): unter demselben
+  /// Namen und kürzer, denn die Fassung ist um die Verlangsamung länger.
+  /// Daran wird er erkannt; ein Video, das „Als neues Video sichern“
+  /// danebengelegt hat, heisst anders. Gesperrte und gelöschte bleiben
+  /// aussen vor. Von mehreren der kürzeste: Neuere Fassungen derselben
+  /// Zeitlupe legen die älteren ebenfalls unter diesem Namen dazu.
+  Future<AssetData?> zeitlupenclip(AssetData video) async {
+    final stapel = video.stackId;
+    if (video.type != 'VIDEO' || stapel == null) return null;
+    final name = video.originalFileName.toLowerCase();
+    final dauer = video.durationSeconds;
+    AssetData? clip;
+    for (final a in await assetsInStack(stapel)) {
+      if (a.id == video.id ||
+          a.type != 'VIDEO' ||
+          a.isTrashed ||
+          a.isLocked ||
+          a.originalFileName.toLowerCase() != name) {
+        continue;
+      }
+      final d = a.durationSeconds;
+      if (dauer != null && (d == null || d >= dauer)) continue;
+      final bisher = clip?.durationSeconds;
+      if (clip == null || (d != null && (bisher == null || d < bisher))) {
+        clip = a;
+      }
+    }
+    return clip;
+  }
+
+  /// Woraus der Video-Editor [video] rechnet (#759).
+  ///
+  /// [gemerkt] ist die Quelle einer gespeicherten Bearbeitung
+  /// (`Videobearbeitung.quelle`): Ihre Zeiten zählen in deren Sekunden,
+  /// also bleibt es bei ihr, solange es sie gibt. Ein Schnitt ohne Quelle
+  /// ([geschnitten]) zählt in den Sekunden von [video] selbst. Sonst der
+  /// [zeitlupenclip], wenn es einen gibt, und zuletzt [video].
+  Future<AssetData> videobearbeitungsquelle(
+    AssetData video, {
+    String? gemerkt,
+    bool geschnitten = false,
+  }) async {
+    if (gemerkt != null) {
+      final q = gemerkt == video.id ? video : await assetById(gemerkt);
+      return q != null && q.type == 'VIDEO' && !q.isTrashed && !q.isLocked
+          ? q
+          : video;
+    }
+    if (geschnitten) return video;
+    return await zeitlupenclip(video) ?? video;
+  }
+
   /// Macht ein anderes Mitglied zum sichtbaren Titelbild eines Stapels.
   /// Der Vorgang ist atomar: Es gibt zu keinem Zeitpunkt zwei Titelbilder
   /// oder einen Stapel ohne sichtbares Mitglied.

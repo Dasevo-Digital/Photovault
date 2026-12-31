@@ -55,6 +55,16 @@ void main() {
     });
   });
 
+  group('Die Griffe der Zeitlupe (#759)', () {
+    test('zeigen ihre Stelle, halten an und lassen den Bereich', () async {
+      await s.umschalten(sek(2));
+      await s.stelleZeigen(4.5);
+      expect(s.spielt, isFalse);
+      expect(s.bereich, const RangeValues(2, 8));
+      expect(protokoll, ['spiele', 'halte', 'springe 4.5']);
+    });
+  });
+
   group('Die Vorschau', () {
     test('beginnt am Anfang des Bereichs, wenn sie davor steht', () async {
       await s.umschalten(sek(0));

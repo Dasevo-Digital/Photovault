@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -76,6 +77,213 @@ void main() {
         quer: true,
       );
       expect(h.istGanz, isTrue);
+    });
+  });
+
+  group('Zeitlupe (#759)', () {
+    test('Abschnitt und Quelle gehen ins JSON und kommen zurück', () {
+      const b = Videobearbeitung(
+        tempo: 2,
+        zeitlupe: Zeitlupe(1.25, 2.5, faktor: 0.125),
+        quelle: 'clip',
+      );
+      final json = b.json!;
+      expect(jsonDecode(json), {
+        'tempo': 2.0,
+        'zeitlupe': [1.25, 2.5, 0.125],
+        'quelle': 'clip',
+      });
+      expect(Videobearbeitung.aus(json), b);
+      expect(b.istNeutral, isFalse);
+    });
+
+    test('Nur aus dem Clip geschnitten: kein Rechnen, aber ein JSON', () {
+      // Sonst wüsste niemand, dass Start und Ende in den Sekunden des
+      // Clips zählen.
+      const b = Videobearbeitung(quelle: 'clip');
+      expect(b.istNeutral, isTrue);
+      expect(jsonDecode(b.json!), {'quelle': 'clip'});
+      expect(Videobearbeitung.aus(b.json).quelle, 'clip');
+    });
+
+    test('Ein leerer Abschnitt verlangsamt nichts', () {
+      const leer = Videobearbeitung(zeitlupe: Zeitlupe(2, 2));
+      expect(leer.hatZeitlupe, isFalse);
+      expect(leer.istNeutral, isTrue);
+      expect(leer.json, isNull);
+      expect(Zeitlupe.aus([1, 2, 1]), isNull, reason: 'Faktor 1');
+      expect(Zeitlupe.aus([1, 2]), isNull);
+      expect(Zeitlupe.aus(['1', 2, 0.5]), isNull);
+      expect(Zeitlupe.aus([-1, 2, 0.5]), const Zeitlupe(0, 2, faktor: 0.5));
+      expect(
+        Videobearbeitung.aus('{"zeitlupe":"kaputt","tempo":2}').tempo,
+        2,
+        reason: 'Der Rest bleibt lesbar',
+      );
+    });
+
+    test('Ein Leser, der die Zeitlupe nicht kennt, liest den Rest', () {
+      // So liest eine ältere Fassung das JSON: Unbekanntes überspringt sie.
+      final json = const Videobearbeitung(
+        drehung: 1,
+        zeitlupe: Zeitlupe(1, 2),
+        quelle: 'clip',
+      ).json!;
+      final w = jsonDecode(json) as Map<String, Object?>;
+      expect(w['drehung'], 1);
+      expect(w.keys, containsAll(['zeitlupe', 'quelle']));
+    });
+
+    test('Der Faktor folgt der Bildrate, darunter ruckelt es', () {
+      expect(Zeitlupe.faktorFuer(240), 0.125);
+      expect(Zeitlupe.faktorFuer(239.76), 0.125);
+      expect(Zeitlupe.faktorFuer(120), 0.25);
+      expect(Zeitlupe.faktorFuer(60), 0.5);
+      expect(Zeitlupe.faktorFuer(960), 0.0625);
+      expect(Zeitlupe.faktorFuer(30), 0.5);
+      expect(Zeitlupe.faktorFuer(null), 0.25);
+
+      expect(const Zeitlupe(0, 1, faktor: 0.125).ruckelt(240), isFalse);
+      expect(const Zeitlupe(0, 1, faktor: 0.125).ruckelt(120), isTrue);
+      expect(const Zeitlupe(0, 1, faktor: 0.5).ruckelt(30), isTrue);
+      expect(const Zeitlupe(0, 1, faktor: 0.5).ruckelt(null), isFalse);
+    });
+
+    test('Vorschlag: aus der Länge der Fassung vom Telefon, sonst die '
+        'mittlere Hälfte', () {
+      // Clip 4 s mit 240 Bildern, Fassung 11 s: 1 s war verlangsamt
+      // (1 × (8 − 1) = 7 s länger), mittig gelegt.
+      final z = Zeitlupe.vorschlag(
+        start: 0,
+        ende: 4,
+        bilderJeSekunde: 240,
+        fassung: 11,
+      );
+      expect(z.faktor, 0.125);
+      expect(z.von, closeTo(1.5, 1e-9));
+      expect(z.bis, closeTo(2.5, 1e-9));
+
+      final mitte = Zeitlupe.vorschlag(start: 2, ende: 6, bilderJeSekunde: 120);
+      expect((mitte.von, mitte.bis, mitte.faktor), (3.0, 5.0, 0.25));
+      // Eine Fassung, die nicht passt (länger als der Clip es hergibt).
+      final unpassend = Zeitlupe.vorschlag(
+        start: 0,
+        ende: 4,
+        bilderJeSekunde: 240,
+        fassung: 400,
+      );
+      expect((unpassend.von, unpassend.bis), (1.0, 3.0));
+    });
+
+    test('Dauer, Stelle im Original und Tempo der Vorschau', () {
+      const b = Videobearbeitung(zeitlupe: Zeitlupe(1, 2, faktor: 0.125));
+      expect(b.dauer(0, 4), closeTo(11, 1e-9));
+      // Geschnitten in den Abschnitt hinein: nur sein Rest zählt.
+      expect(b.dauer(1.5, 4), closeTo(0.5 * 8 + 2, 1e-9));
+      expect(b.dauer(2.5, 4), closeTo(1.5, 1e-9));
+      expect(b.kopie(tempo: 2).dauer(0, 4), closeTo(5.5, 1e-9));
+
+      Duration s(double w) => Duration(microseconds: (w * 1e6).round());
+      expect(b.stelleImOriginal(s(0.5), start: 0), s(0.5));
+      expect(b.stelleImOriginal(s(5), start: 0), s(1.5));
+      expect(b.stelleImOriginal(s(10), start: 0), s(3));
+      // Ab 1,5 s geschnitten: 4 s Zeitlupe, dann Echtzeit.
+      expect(b.stelleImOriginal(s(2), start: 1.5), s(1.75));
+      expect(b.stelleImOriginal(s(5), start: 1.5), s(3));
+
+      expect(b.tempoBei(0.5), 1);
+      expect(b.tempoBei(1.5), 0.125);
+      expect(b.tempoBei(2), 1);
+      expect(b.kopie(tempo: 2).tempoBei(1.5), 0.25);
+    });
+
+    test('Bild: eine Zeitachse in drei Stücken, dann 30 Bilder je Sekunde', () {
+      const b = Videobearbeitung(zeitlupe: Zeitlupe(1, 2, faktor: 0.125));
+      final f = videofilter(b, start: 0.5, ende: 4);
+      expect(f, [
+        "setpts='if(lt(T,0.500),T,if(lt(T,1.500),0.500+(T-0.500)*8.0,"
+            "T+(1.500-0.500)*(8.0-1)))/TB'",
+        'fps=30',
+        'format=yuv420p',
+      ]);
+      expect(
+        videofilter(b.kopie(tempo: 2, drehung: 1)),
+        containsAllInOrder([
+          'transpose=clock',
+          allOf(startsWith("setpts='if("), endsWith("/TB/2.0'")),
+          'fps=30',
+        ]),
+      );
+      // Liegt der Abschnitt ausserhalb des Schnitts, bleibt es beim Tempo.
+      expect(videofilter(b.kopie(tempo: 2), start: 3, ende: 4), [
+        'setpts=PTS/2.0',
+        'format=yuv420p',
+      ]);
+    });
+
+    test('Ton: geteilt, gestreckt, wieder aneinander; leere Stücke '
+        'entfallen', () {
+      const b = Videobearbeitung(zeitlupe: Zeitlupe(1, 2, faktor: 0.125));
+      expect(
+        tonfilterkette(b, start: 0, ende: 4),
+        'asplit=3[s0][s1][s2];'
+        '[s0]atrim=end=1.000,asetpts=PTS-STARTPTS[t0];'
+        '[s1]atrim=start=1.000:end=2.100,asetpts=PTS-STARTPTS,'
+        'atempo=0.5,atempo=0.5,atempo=0.5,atrim=end=8.000[t1];'
+        '[s2]atrim=start=2.000,asetpts=PTS-STARTPTS[t2];'
+        '[t0][t1][t2]concat=n=3:v=0:a=1',
+      );
+      // Ab dem Anfang des Abschnitts geschnitten und doppelt so schnell.
+      expect(
+        tonfilterkette(b.kopie(tempo: 2), start: 1, ende: 4),
+        'asplit=2[s0][s1];'
+        '[s0]atrim=start=0.000:end=1.100,asetpts=PTS-STARTPTS,'
+        'atempo=0.5,atempo=0.5,atempo=0.5,atrim=end=8.000[t0];'
+        '[s1]atrim=start=1.000,asetpts=PTS-STARTPTS[t1];'
+        '[t0][t1]concat=n=2:v=0:a=1,atempo=2.0',
+      );
+      // Nur Zeitlupe: kein Teilen.
+      expect(
+        tonfilterkette(
+          const Videobearbeitung(zeitlupe: Zeitlupe(0, 9, faktor: 0.5)),
+          start: 1,
+          ende: 2,
+        ),
+        'atrim=start=0.000:end=1.100,asetpts=PTS-STARTPTS,atempo=0.5,'
+        'atrim=end=2.000',
+      );
+      expect(tonfilterkette(b.kopie(stumm: true)), isNull);
+      expect(tonfilterkette(Videobearbeitung.neutral), isNull);
+      expect(tonfilterkette(const Videobearbeitung(tempo: 2)), 'atempo=2.0');
+    });
+
+    test('Ohne die Filter für den Ton entfällt er, die Zeitlupe bleibt', () {
+      List<String> lauf({required bool tonMitZeitlupe}) => ffmpegBearbeitung(
+        quelle: 'ein.mov',
+        ziel: 'aus.mp4',
+        start: 0,
+        ende: 4,
+        b: const Videobearbeitung(zeitlupe: Zeitlupe(1, 2)),
+        videokodierer: const ['-c:v', 'libx264'],
+        tonMitZeitlupe: tonMitZeitlupe,
+      );
+      final mit = lauf(tonMitZeitlupe: true);
+      expect(mit, containsAllInOrder(['-map', '0:a:0?', '-af']));
+      final ohne = lauf(tonMitZeitlupe: false);
+      expect(ohne, contains('-an'));
+      expect(ohne[ohne.indexOf('-vf') + 1], contains('fps=30'));
+
+      final m = Videomoeglichkeiten.ausFiltern(const {'setpts', 'fps'});
+      expect(m.zeitlupe, isTrue);
+      expect(m.zeitlupeMitTon, isFalse);
+      expect(m.kann(const Videobearbeitung(zeitlupe: Zeitlupe(1, 2))), isTrue);
+      expect(
+        Videomoeglichkeiten.ausFiltern(const {
+          'setpts',
+        }).kann(const Videobearbeitung(zeitlupe: Zeitlupe(1, 2))),
+        isFalse,
+      );
+      expect(Videomoeglichkeiten.avFoundation.zeitlupeMitTon, isTrue);
     });
   });
 
@@ -209,6 +417,7 @@ Filters:
         final m = Videomoeglichkeiten.ausFiltern(filter);
         expect(m.drehen && m.ausschnitt && m.tempo, isTrue);
         expect(m.tempoMitTon, isTrue, reason: 'atempo steht in der Liste');
+        expect(m.zeitlupe && m.zeitlupeMitTon, isTrue, reason: 'concat (#759)');
         // vidstab steht unter GPL und fehlt dem LGPL-Bau; deshake ist dabei.
         expect(beruhigungAus(filter), Beruhigung.deshake);
         expect(
@@ -326,6 +535,104 @@ Filters:
           'stream=codec_type',
         ),
         isEmpty,
+      );
+    });
+
+    test('Zeitlupe (#759): 240 Bilder je Sekunde, ein Abschnitt achtmal '
+        'langsamer, 30 Bilder je Sekunde, Ton mitgezogen', () async {
+      final w = await werkzeuge();
+      if (w == null) return;
+      final (ffmpeg, ffprobe) = w;
+      final quelle = p.join(temp.path, 'clip.mp4');
+      final erzeugt = await Process.run(ffmpeg, [
+        '-v', 'error', '-f', 'lavfi', //
+        '-i', 'testsrc=size=320x180:rate=240:duration=4',
+        '-f', 'lavfi', '-i', 'sine=frequency=440:duration=4',
+        '-pix_fmt', 'yuv420p', '-shortest', quelle,
+      ]);
+      expect(erzeugt.exitCode, 0, reason: '${erzeugt.stderr}');
+      final filter = await ffmpegFilter(ffmpeg);
+      if (!Videomoeglichkeiten.ausFiltern(filter).zeitlupeMitTon) {
+        markTestSkipped('Diesem ffmpeg fehlen Filter für den Ton');
+        return;
+      }
+
+      Future<void> pruefe(
+        double start,
+        double ende,
+        Videobearbeitung b, {
+        required double dauer,
+        bool ton = true,
+      }) async {
+        final ziel = p.join(temp.path, 'z${start}_$ende.mp4');
+        expect(
+          await bearbeiteVideoMitFfmpeg(
+            File(quelle),
+            start: start,
+            ende: ende,
+            b: b,
+            zielPfad: ziel,
+          ),
+          isTrue,
+        );
+        expect(b.dauer(start, ende), closeTo(dauer, 1e-6));
+        final bild = (await probe(
+          ffprobe,
+          ziel,
+          '-select_streams v:0 -show_entries stream=r_frame_rate,duration',
+        )).split(',');
+        expect(bild[0], '30/1');
+        expect(double.parse(bild[1]), closeTo(dauer, 0.15));
+        final klang = await probe(
+          ffprobe,
+          ziel,
+          '-select_streams a:0 -show_entries stream=duration',
+        );
+        if (ton) {
+          expect(
+            double.parse(klang),
+            closeTo(dauer, 0.15),
+            reason: 'Der Ton läuft mit dem Bild',
+          );
+        } else {
+          expect(klang, isEmpty);
+        }
+      }
+
+      // 1..2 s achtmal langsamer: 1 + 8 + 2 Sekunden.
+      await pruefe(
+        0,
+        4,
+        const Videobearbeitung(zeitlupe: Zeitlupe(1, 2, faktor: 0.125)),
+        dauer: 11,
+      );
+      // Geschnitten auf 0,5..3,5 s und dazu doppelt so schnell.
+      await pruefe(
+        0.5,
+        3.5,
+        const Videobearbeitung(
+          tempo: 2,
+          zeitlupe: Zeitlupe(1, 2, faktor: 0.125),
+        ),
+        dauer: (0.5 + 8 + 1.5) / 2,
+      );
+      // Der Abschnitt ragt über den Schnitt hinaus: nur ein Stück Ton.
+      await pruefe(
+        1,
+        2,
+        const Videobearbeitung(zeitlupe: Zeitlupe(0, 3, faktor: 0.25)),
+        dauer: 4,
+      );
+      // Stumm bleibt stumm.
+      await pruefe(
+        0,
+        4,
+        const Videobearbeitung(
+          stumm: true,
+          zeitlupe: Zeitlupe(3, 4, faktor: 0.5),
+        ),
+        dauer: 5,
+        ton: false,
       );
     });
   });

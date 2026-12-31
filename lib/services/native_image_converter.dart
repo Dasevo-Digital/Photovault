@@ -747,6 +747,8 @@ abstract final class Videobearbeiten {
               'tempo': bearbeitung.tempo,
               if (a != null && !a.istGanz)
                 'ausschnitt': [a.links, a.oben, a.breite, a.hoehe],
+              if (bearbeitung.hatZeitlupe)
+                'zeitlupe': bearbeitung.zeitlupe!.alsListe,
             },
           ) ??
           false;

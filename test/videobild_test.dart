@@ -74,6 +74,28 @@ void main() {
     expect(s.wann.toUtc(), DateTime.utc(2025, 7, 14, 10, 1, 20));
   });
 
+  test('in der Zeitlupe zählt die Position im Original nur ein Achtel '
+      '(#759)', () async {
+    final video = await anlegen('v', 'VIDEO');
+    final schnitt = VideoTrimData(
+      assetId: 'v',
+      startSeconds: 0,
+      endSeconds: 4,
+      updatedAt: DateTime(2026),
+      bearbeitungJson: const Videobearbeitung(
+        zeitlupe: Zeitlupe(1, 2, faktor: 0.125),
+        quelle: 'clip',
+      ).json,
+    );
+    // 1 s Echtzeit, 8 s Zeitlupe, 2 s Echtzeit: 11 s. Sekunde 5 ist die
+    // halbe Zeitlupe (Original 1,5 s), Sekunde 10 eine nach ihr (3 s).
+    final mitte = videobildStelle(video, schnitt, const Duration(seconds: 5));
+    expect(mitte.anteil, closeTo(5 / 11, 1e-9));
+    expect(mitte.wann.toUtc(), DateTime.utc(2025, 7, 14, 10, 0, 1, 500));
+    final danach = videobildStelle(video, schnitt, const Duration(seconds: 10));
+    expect(danach.wann.toUtc(), DateTime.utc(2025, 7, 14, 10, 0, 3));
+  });
+
   test('ohne bekannte Länge vom Anfang, über das Ende nicht hinaus', () async {
     final video = (await anlegen(
       'v',

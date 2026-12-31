@@ -29,6 +29,13 @@ import 'schnittsteuerung.dart';
 /// Rechnen; nur das Beruhigen sieht man erst im Ergebnis. „Als neues Video
 /// sichern“ legt das Ergebnis stattdessen als eigene Aufnahme ab
 /// ([VideoTrimScreen.alsNeuesVideo]).
+///
+/// **Zeitlupe (#759).** Ein zweites Griffpaar wählt einen Abschnitt, der
+/// verlangsamt läuft, dazu den Faktor; vorgeschlagen nach der Bildrate.
+/// Bei einer Zeitlupe vom iPhone rechnet der Editor aus dem Clip mit hoher
+/// Bildrate dahinter (`SerienAbfragen.videobearbeitungsquelle`), nicht aus
+/// der gerenderten Fassung mit 30 Bildern je Sekunde, und schlägt einen
+/// Abschnitt vor – sonst nähme ein blosser Schnitt die Zeitlupe weg.
 class VideoTrimScreen extends StatefulWidget {
   final AssetData asset;
   final AppDatabase db;
@@ -64,6 +71,19 @@ class _VideoTrimScreenState extends State<VideoTrimScreen> {
   Videobearbeitung _b = Videobearbeitung.neutral;
   Videomoeglichkeiten _moeglich = Videomoeglichkeiten.keine;
 
+  /// Woraus gerechnet wird (#759): der Clip hinter einer Zeitlupe oder das
+  /// Video selbst.
+  AssetData? _quelle;
+
+  /// Die Bildrate der [_quelle], `null` = unbekannt.
+  double? _bilderJeSekunde;
+
+  /// Das Tempo, das die Vorschau gerade spielt – im verlangsamten
+  /// Abschnitt ein anderes.
+  double _abspieltempo = 1;
+
+  bool get _ausClip => _quelle != null && _quelle!.id != widget.asset.id;
+
   /// Ob gerade der Ausschnitt gewählt wird – dann steht das Video
   /// ungedreht und ganz da, mit dem Rahmen darüber.
   bool _ausschnittWaehlen = false;
@@ -78,25 +98,45 @@ class _VideoTrimScreenState extends State<VideoTrimScreen> {
     _init();
   }
 
+  /// Öffnet die Datei von [a] in [c]. Verbunden liegt sie beim Server
+  /// (#109); ohne Netz `false`.
+  Future<bool> _oeffne(VideoPlaybackController c, AssetData a) async {
+    try {
+      return await c.open(await widget.paths.bereit(a.relativePath));
+    } on Object {
+      return false;
+    }
+  }
+
   Future<void> _init() async {
     final controller = VideoPlaybackController();
     _controller = controller;
-    unawaited(
-      Videobearbeiten.moeglichkeiten().then((m) {
-        if (!mounted) return;
-        setState(() => _moeglich = m);
-        unawaited(_vorschauAnpassen());
-      }),
-    );
-    // Verbunden liegt das Original beim Server (#109). Ohne Netz bleibt
-    // es bei der Meldung unten.
-    var ok = false;
-    try {
-      ok = await controller.open(
-        await widget.paths.bereit(widget.asset.relativePath),
-      );
-    } on Object {
-      ok = false;
+    final moeglich = await Videobearbeiten.moeglichkeiten();
+    if (!mounted) return;
+    setState(() => _moeglich = moeglich);
+
+    final existing = await widget.db.videoTrimForAsset(widget.asset.id);
+    var b = Videobearbeitung.aus(existing?.bearbeitungJson);
+    // Den Clip hinter einer Zeitlupe nur, wo sich eine rechnen lässt:
+    // Sonst nähme ein Schnitt aus ihm die Zeitlupe weg.
+    var quelle = moeglich.zeitlupe || b.quelle != null
+        ? await widget.db.videobearbeitungsquelle(
+            widget.asset,
+            gemerkt: b.quelle,
+            geschnitten: existing != null,
+          )
+        : widget.asset;
+    final frisch = quelle.id != widget.asset.id && b.quelle == null;
+    var ok = await _oeffne(controller, quelle);
+    var fps = ok ? await controller.bilderJeSekunde() : null;
+    // Ein Clip mit gewöhnlicher Bildrate ist keine Zeitlupe, sondern etwa
+    // ein in Fotos bearbeitetes Video: Dann gilt die Fassung. Ebenso, wenn
+    // der Clip sich nicht öffnen lässt – die Fassung vielleicht schon.
+    if (quelle.id != widget.asset.id &&
+        (!ok || (frisch && fps != null && fps < 50))) {
+      quelle = widget.asset;
+      ok = await _oeffne(controller, quelle);
+      fps = ok ? await controller.bilderJeSekunde() : null;
     }
     if (!mounted) return;
     if (!ok) {
@@ -106,13 +146,31 @@ class _VideoTrimScreenState extends State<VideoTrimScreen> {
       return;
     }
 
-    final existing = await widget.db.videoTrimForAsset(widget.asset.id);
     final durationSeconds = controller.duration.inMilliseconds / 1000;
-    if (!mounted) return;
-    final bereich = RangeValues(
-      existing?.startSeconds ?? 0,
-      existing?.endSeconds ?? durationSeconds,
+    b = quelle.id == widget.asset.id
+        ? b.kopie(ohneQuelle: true)
+        : b.kopie(quelle: quelle.id);
+    if (frisch && quelle.id != widget.asset.id) {
+      // Ohne Abschnitt liefe die Zeitlupe nach dem Speichern in Echtzeit.
+      b = b.kopie(
+        zeitlupe: Zeitlupe.vorschlag(
+          start: 0,
+          ende: durationSeconds,
+          bilderJeSekunde: fps,
+          fassung: widget.asset.durationSeconds,
+        ),
+      );
+    }
+    // Im Bereich der Datei, auch wenn der Schnitt aus einer anderen kam
+    // (ihre Quelle gibt es nicht mehr): Der Regler nimmt nichts darüber.
+    double imVideo(double w) => w.clamp(0.0, durationSeconds);
+    var bereich = RangeValues(
+      imVideo(existing?.startSeconds ?? 0),
+      imVideo(existing?.endSeconds ?? durationSeconds),
     );
+    if (bereich.end <= bereich.start) {
+      bereich = RangeValues(0, durationSeconds);
+    }
     final steuerung = Schnittsteuerung(
       bereich: bereich,
       springe: controller.seek,
@@ -122,6 +180,7 @@ class _VideoTrimScreenState extends State<VideoTrimScreen> {
     _abos.addAll([
       controller.positionStream.listen((s) {
         unawaited(steuerung.stelleGemeldet(s));
+        unawaited(_tempoAnpassen(s));
       }),
       controller.changes.listen((_) {
         if (!controller.isPlaying) steuerung.angehalten();
@@ -132,7 +191,9 @@ class _VideoTrimScreenState extends State<VideoTrimScreen> {
       _hasExistingTrim = existing != null;
       _range = bereich;
       _steuerung = steuerung;
-      _b = Videobearbeitung.aus(existing?.bearbeitungJson);
+      _b = b;
+      _quelle = quelle;
+      _bilderJeSekunde = fps;
     });
     await _vorschauAnpassen();
     // Ein vorhandener Schnitt zeigt gleich sein erstes Bild.
@@ -157,7 +218,20 @@ class _VideoTrimScreenState extends State<VideoTrimScreen> {
     final c = _controller;
     if (c == null || !c.isReady) return;
     await c.setVolume(_b.stumm || _tonEntfaellt ? 0 : 100);
-    await c.setRate(_b.tempo);
+    await _tempoAnpassen(c.position, immer: true);
+  }
+
+  /// Das Tempo der Vorschau an der Stelle [stelle]: im Abschnitt der
+  /// Zeitlupe langsamer. Nur bei einem Wechsel – die Stelle kommt viele
+  /// Male je Sekunde.
+  Future<void> _tempoAnpassen(Duration stelle, {bool immer = false}) async {
+    final c = _controller;
+    if (c == null || !c.isReady) return;
+    final b = _moeglich.zeitlupe ? _b : _b.kopie(ohneZeitlupe: true);
+    final tempo = b.tempoBei(stelle.inMicroseconds / 1e6);
+    if (!immer && tempo == _abspieltempo) return;
+    _abspieltempo = tempo;
+    await c.setRate(tempo);
   }
 
   void _setze(Videobearbeitung neu) {
@@ -166,15 +240,64 @@ class _VideoTrimScreenState extends State<VideoTrimScreen> {
   }
 
   /// Ob der Ton wegen des Tempos entfällt (ffmpeg ohne `atempo`).
-  bool get _tonEntfaellt =>
+  bool get _tonEntfaelltWegenTempo =>
       !_b.stumm && _b.tempo != 1 && !_moeglich.tempoMitTon;
+
+  /// Ob der Ton wegen der Zeitlupe entfällt (ffmpeg ohne `concat`) – nur,
+  /// wenn ihr Abschnitt im geschnittenen Bereich liegt.
+  bool get _tonEntfaelltWegenZeitlupe {
+    final z = _b.zeitlupe, range = _range;
+    return !_b.stumm &&
+        _b.hatZeitlupe &&
+        _moeglich.zeitlupe &&
+        !_moeglich.zeitlupeMitTon &&
+        range != null &&
+        z!.innerhalb(range.start, range.end) != null;
+  }
+
+  bool get _tonEntfaellt =>
+      _tonEntfaelltWegenTempo || _tonEntfaelltWegenZeitlupe;
 
   /// Was gespeichert wird: ohne das, was hier nicht geht – etwa Beruhigen,
   /// eingestellt unter Linux, gespeichert unter macOS.
   Videobearbeitung get _wirksam => _b.kopie(
     ruhig: _b.ruhig && _moeglich.beruhigen,
     stumm: _b.stumm || _tonEntfaellt,
+    ohneZeitlupe: !_moeglich.zeitlupe,
   );
+
+  /// Schaltet die Zeitlupe an – mit einem Vorschlag im geschnittenen
+  /// Bereich – oder ab.
+  void _zeitlupeUmschalten() {
+    final range = _range;
+    if (range == null) return;
+    if (_b.zeitlupe != null) {
+      _setze(_b.kopie(ohneZeitlupe: true));
+      return;
+    }
+    _setze(
+      _b.kopie(
+        zeitlupe: Zeitlupe.vorschlag(
+          start: range.start,
+          ende: range.end,
+          bilderJeSekunde: _bilderJeSekunde,
+        ),
+      ),
+    );
+  }
+
+  void _zeitlupeBewegt(RangeValues neu) {
+    final z = _b.zeitlupe;
+    if (z == null) return;
+    _setze(
+      _b.kopie(
+        zeitlupe: z.kopie(von: neu.start, bis: neu.end),
+      ),
+    );
+    unawaited(
+      _steuerung?.stelleZeigen(neu.start != z.von ? neu.start : neu.end),
+    );
+  }
 
   void _griffBewegt(RangeValues neu) {
     setState(() => _range = neu);
@@ -224,7 +347,9 @@ class _VideoTrimScreenState extends State<VideoTrimScreen> {
 
     final File quelle;
     try {
-      quelle = await widget.paths.bereit(widget.asset.relativePath);
+      quelle = await widget.paths.bereit(
+        (_quelle ?? widget.asset).relativePath,
+      );
     } on Exception {
       // Weder hier noch beim Server erreichbar: Sonst blieb der Knopf tot.
       if (mounted) {
@@ -261,9 +386,10 @@ class _VideoTrimScreenState extends State<VideoTrimScreen> {
       return;
     }
     // Nur geschnitten bleibt es beim bisherigen Befehl, den auch ältere
-    // Fassungen kennen.
+    // Fassungen kennen – nicht aus dem Clip einer Zeitlupe: Dass Start und
+    // Ende in dessen Sekunden zählen, steht im JSON (#759).
     await widget.db.fuehreAus(
-      bearbeitung.istNeutral
+      bearbeitung.json == null
           ? SchnittSpeichern(
               widget.asset.id,
               range.start,
@@ -307,7 +433,9 @@ class _VideoTrimScreenState extends State<VideoTrimScreen> {
     final arbeit = await Directory.systemTemp.createTemp('pv_neues_video_');
     var gesichert = false;
     try {
-      final quelle = await widget.paths.bereit(widget.asset.relativePath);
+      final quelle = await widget.paths.bereit(
+        (_quelle ?? widget.asset).relativePath,
+      );
       final ziel = File(p.join(arbeit.path, 'video.mp4'));
       final ok = await Videobearbeiten.rechne(
         quelle,
@@ -482,7 +610,10 @@ class _VideoTrimScreenState extends State<VideoTrimScreen> {
                                       // doppeltem Tempo ist es halb so lang.
                                       t.videoSchnittLaenge(
                                         _formatSeconds(
-                                          _b.dauer(range.start, range.end),
+                                          _wirksam.dauer(
+                                            range.start,
+                                            range.end,
+                                          ),
                                         ),
                                       ),
                                       style: const TextStyle(
@@ -503,6 +634,8 @@ class _VideoTrimScreenState extends State<VideoTrimScreen> {
                               max: _durationSeconds > 0 ? _durationSeconds : 1,
                               onChanged: _saving ? null : _griffBewegt,
                             ),
+                            if (_b.zeitlupe != null && _moeglich.zeitlupe)
+                              _zeitlupenregler(t, _b.zeitlupe!),
                             _werkzeuge(t),
                           ],
                         ),
@@ -552,6 +685,77 @@ class _VideoTrimScreenState extends State<VideoTrimScreen> {
       ),
     );
   }
+
+  /// Sekunden mit Zehnteln: Eine Zeitlupe dauert oft nur ein paar.
+  String _genau(double sekunden) {
+    final zehntel = (sekunden * 10).round();
+    final minuten = zehntel ~/ 600;
+    final rest = (zehntel % 600) / 10;
+    final komma = Localizations.localeOf(context).languageCode == 'de'
+        ? ','
+        : '.';
+    return '$minuten:${rest.toStringAsFixed(1).padLeft(4, '0')}'.replaceFirst(
+      '.',
+      komma,
+    );
+  }
+
+  /// Der Abschnitt der Zeitlupe (#759): zwei Griffe auf derselben Skala
+  /// wie der Schnitt darüber, daneben der Faktor.
+  Widget _zeitlupenregler(AppTexte t, Zeitlupe z) {
+    final max = _durationSeconds > 0 ? _durationSeconds : 1.0;
+    double imVideo(double w) => w.clamp(0.0, max);
+    const farbe = Colors.amberAccent;
+    return Column(
+      children: [
+        Row(
+          children: [
+            const Icon(Icons.slow_motion_video, color: farbe, size: 18),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: Text(
+                t.videoZeitlupeAbschnitt(_genau(z.von), _genau(z.bis)),
+                style: const TextStyle(color: Colors.white70),
+              ),
+            ),
+            PopupMenuButton<double>(
+              tooltip: t.videoZeitlupeFaktor,
+              enabled: !_saving,
+              initialValue: z.faktor,
+              onSelected: (f) => _setze(_b.kopie(zeitlupe: z.kopie(faktor: f))),
+              itemBuilder: (context) => [
+                for (final f in Zeitlupe.faktoren)
+                  PopupMenuItem(value: f, child: Text(_bruch(f))),
+              ],
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.sm),
+                child: Text(
+                  _bruch(z.faktor),
+                  style: const TextStyle(color: farbe),
+                ),
+              ),
+            ),
+          ],
+        ),
+        SliderTheme(
+          data: SliderTheme.of(context).copyWith(
+            activeTrackColor: farbe,
+            thumbColor: farbe,
+            inactiveTrackColor: Colors.white24,
+          ),
+          child: RangeSlider(
+            values: RangeValues(imVideo(z.von), imVideo(z.bis)),
+            min: 0,
+            max: max,
+            onChanged: _saving ? null : _zeitlupeBewegt,
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// „1/8“ zu einem Achtel.
+  static String _bruch(double faktor) => '1/${(1 / faktor).round()}';
 
   Widget _werkzeuge(AppTexte t) {
     final m = _moeglich;
@@ -633,6 +837,15 @@ class _VideoTrimScreenState extends State<VideoTrimScreen> {
                   ),
                 ),
               ),
+            if (m.zeitlupe)
+              IconButton(
+                color: _b.zeitlupe != null ? Colors.amberAccent : Colors.white,
+                tooltip: _b.zeitlupe != null
+                    ? t.videoZeitlupeEntfernen
+                    : t.videoZeitlupe,
+                icon: const Icon(Icons.slow_motion_video),
+                onPressed: aus ? null : _zeitlupeUmschalten,
+              ),
             if (m.beruhigen)
               Tooltip(
                 message: t.videoBeruhigenHinweis,
@@ -671,11 +884,23 @@ class _VideoTrimScreenState extends State<VideoTrimScreen> {
                 ),
             ],
           ),
-        if (_tonEntfaellt)
+        for (final hinweis in [
+          if (_tonEntfaelltWegenTempo)
+            t.videoTempoOhneTon
+          else if (_tonEntfaelltWegenZeitlupe)
+            t.videoZeitlupeOhneTon,
+          if (_b.zeitlupe case final z? when m.schneiden) ...[
+            if (!m.zeitlupe)
+              t.videoZeitlupeNichtHier
+            else if (z.ruckelt(_bilderJeSekunde))
+              t.videoZeitlupeRuckelt(_bilderJeSekunde!.round()),
+          ],
+          if (_ausClip) t.videoZeitlupeAusClip,
+        ])
           Padding(
             padding: const EdgeInsets.only(top: AppSpacing.sm),
             child: Text(
-              t.videoTempoOhneTon,
+              hinweis,
               textAlign: TextAlign.center,
               style: const TextStyle(color: Colors.white70, fontSize: 12),
             ),

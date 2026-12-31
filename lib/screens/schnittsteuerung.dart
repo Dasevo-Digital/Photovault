@@ -47,6 +47,16 @@ class Schnittsteuerung {
     await _springe(_zeit(neu.start != alt.start ? neu.start : neu.end));
   }
 
+  /// Ein anderer Griff zeigt auf [sekunden], etwa einer der Zeitlupe
+  /// (#759): wie [griffBewegt], nur ohne den Bereich zu ändern.
+  Future<void> stelleZeigen(double sekunden) async {
+    if (_spielt) {
+      _spielt = false;
+      await halte();
+    }
+    await _springe(_zeit(sekunden));
+  }
+
   Future<void> _springe(Duration stelle) async {
     if (_springt) {
       _wartet = stelle;
