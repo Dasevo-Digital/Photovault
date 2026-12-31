@@ -150,10 +150,24 @@ class Neuigkeitenapi {
     return z.read<int>('m');
   }
 
+  /// Die jüngste Änderung an den Aufnahmen der Bibliothek: die höchste
+  /// Nummer im Protokoll unter den Zeilen von `assets`. Jede Aufnahme, die
+  /// beim Server ankommt oder geht, schreibt dort eine neue, höhere hin –
+  /// wie bei [_marke] für ein Album.
+  static Future<int> _bibliotheksmarke(AppDatabase db) async =>
+      (await db
+              .customSelect(
+                'SELECT coalesce(max(seq), 0) AS m FROM pv_aenderungen '
+                "WHERE tabelle = 'assets'",
+              )
+              .getSingle())
+          .read<int>('m');
+
   /// Hält fest, was gerade in [album] liegt (siehe [Neuigkeiten.beobachte]),
   /// und gibt die Zeit dieses Blicks. Hat sich an seinen Fotos seit dem
   /// letzten Blick nichts geändert ([_marke]), liest es sie nicht und
-  /// schreibt nichts.
+  /// schreibt nichts. [Neuigkeiten.bibliothek] meint die ganze Bibliothek
+  /// von [besitzer] (#747).
   ///
   /// Ohne [schreiben] schreibt es auch sonst nicht und gibt den letzten
   /// Blick, der gilt (siehe [_blick]).
@@ -163,20 +177,26 @@ class Neuigkeitenapi {
     String album, {
     bool schreiben = true,
   }) async {
-    final marke = await _marke(db, album);
+    final ganz = album == Neuigkeiten.bibliothek;
+    final marke = ganz ? await _bibliotheksmarke(db) : await _marke(db, album);
     if (_neu.unveraendert(besitzer, album, marke) case final blick?) {
       return blick;
     }
     if (!schreiben) return _neu.letzterBlick(besitzer, album);
-    final zeilen = await db
-        .customSelect(
-          'SELECT aa.asset_id AS id, a.imported_at AS importiert '
-          'FROM album_assets aa JOIN assets a ON a.id = aa.asset_id '
-          'WHERE aa.album_id = ?',
-          variables: [Variable<String>(album)],
-          readsFrom: {db.albumAssets, db.assets},
-        )
-        .get();
+    final zeilen =
+        await (ganz
+                ? db.customSelect(
+                    'SELECT id, imported_at AS importiert FROM assets',
+                    readsFrom: {db.assets},
+                  )
+                : db.customSelect(
+                    'SELECT aa.asset_id AS id, a.imported_at AS importiert '
+                    'FROM album_assets aa JOIN assets a ON a.id = aa.asset_id '
+                    'WHERE aa.album_id = ?',
+                    variables: [Variable<String>(album)],
+                    readsFrom: {db.albumAssets, db.assets},
+                  ))
+            .get();
     return _neu.beobachte(besitzer, album, {
       for (final z in zeilen)
         z.read<String>('id'): _ms(z.read<DateTime>('importiert')),
@@ -209,17 +229,24 @@ class Neuigkeitenapi {
     }
   }
 
-  /// Sieht in die geteilten Alben, auf die noch nie jemand sah (siehe
+  /// Sieht in die geteilten Alben und die einem Partner gezeigten
+  /// Bibliotheken, auf die noch nie jemand sah (siehe
   /// [Neuigkeiten.ungesehen]) – beim Start des Servers. Ihr erster Blick
   /// nimmt alles darin als alt; fiele er erst, wenn jemand die Neuigkeiten
   /// öffnet, gälte auch, was seit dem Start hineinkam, als alt, sobald es
   /// vorher importiert war. Gibt zurück, wie viele es waren.
+  ///
+  /// Den Eingang einer Bibliothek, die niemand mehr sieht, vergisst es.
   Future<int> beobachteUngesehene() async {
+    _neu.vergissBibliothekenOhnePartner();
     var n = 0;
     for (final (besitzer, album) in _neu.ungesehen()) {
       if (konten.konto(besitzer) == null) continue;
       final db = (await bibliotheken.fuer(besitzer)).bibliothek.db;
-      if (await db.albumMitKennung(album) == null) continue;
+      if (album != Neuigkeiten.bibliothek &&
+          await db.albumMitKennung(album) == null) {
+        continue;
+      }
       await _beobachte(db, besitzer, album);
       n++;
     }
@@ -383,16 +410,59 @@ class Neuigkeitenapi {
     }
   }
 
+  /// Von [eingang] (Kennung → seit) die Aufnahmen, die die Freigabe mit
+  /// [bed] in der Zeitleiste zeigt – die zuletzt angekommenen zuerst,
+  /// höchstens [hoechstensFotos].
+  Future<List<String>> _freigegeben(
+    AppDatabase db,
+    ({String sql, List<Variable<Object>> werte}) bed,
+    Map<String, int> eingang,
+  ) async {
+    final reihe = eingang.keys.toList()
+      ..sort((a, b) {
+        final c = eingang[b]!.compareTo(eingang[a]!);
+        return c != 0 ? c : b.compareTo(a);
+      });
+    final treffer = <String>[];
+    for (
+      var i = 0;
+      i < reihe.length && treffer.length < hoechstensFotos;
+      i += 500
+    ) {
+      final teil = reihe.sublist(i, min(i + 500, reihe.length));
+      final drin = {
+        for (final z
+            in await db
+                .customSelect(
+                  'SELECT id FROM assets WHERE id IN '
+                  '(${List.filled(teil.length, '?').join(', ')}) '
+                  'AND $zeitleisteSichtbar${bed.sql}',
+                  variables: [
+                    for (final id in teil) Variable<String>(id),
+                    ...bed.werte,
+                  ],
+                  readsFrom: {db.assets, db.faces},
+                )
+                .get())
+          z.read<String>('id'),
+      };
+      treffer.addAll(teil.where(drin.contains));
+    }
+    return treffer.take(hoechstensFotos).toList();
+  }
+
   /// Bibliotheken, die [ich] sehen darf (#293).
   Future<void> _partner(
     String ich,
     Map<String, int> staende,
     List<_Quelle> quellen,
+    _Abruf abruf,
   ) async {
     for (final f in _teilungen.freigabenMit(ich)) {
       final besitzer = konten.konto(f.besitzer);
       if (besitzer == null) continue;
       final db = (await bibliotheken.fuer(f.besitzer)).bibliothek.db;
+      abruf.bis(await _blick(abruf, db, f.besitzer, Neuigkeiten.bibliothek));
       final ort = 'partner:${f.besitzer}';
       final b = Neuigkeiten.stand(staende, ort);
       final q = _Quelle(
@@ -426,29 +496,22 @@ class Neuigkeitenapi {
           ),
         );
       } else {
-        // Was seit dem letzten Blick in die Bibliothek kam – nach der Zeit
-        // des Imports, nicht der Aufnahme.
-        final zeilen = await db
-            .customSelect(
-              'SELECT id, imported_at FROM assets '
-              'WHERE $zeitleisteSichtbar${bed.sql} AND imported_at > ? '
-              'ORDER BY imported_at DESC, id DESC LIMIT ?',
-              variables: [
-                ...bed.werte,
-                Variable<DateTime>(DateTime.fromMillisecondsSinceEpoch(b)),
-                const Variable<int>(hoechstensFotos),
-              ],
-              readsFrom: {db.assets, db.faces},
-            )
-            .get();
-        final ids = [for (final z in zeilen) z.read<String>('id')];
+        // Was seit dem letzten Blick in die Bibliothek kam – nach der
+        // Ankunft beim Server (siehe [_beobachte]), nicht nach der Zeit des
+        // Imports: Ein Gerät, das lange nicht abglich, bringt Fotos mit
+        // alter Importzeit (#747).
+        final eingang = _neu.eingang(
+          f.besitzer,
+          Neuigkeiten.bibliothek,
+          nach: b,
+        );
+        final ids = await _freigegeben(db, bed, eingang);
         final von = _teilungen.beitragende(f.besitzer, ids);
-        for (final z in zeilen) {
-          final id = z.read<String>('id');
+        for (final id in ids) {
           if (von[id]?.konto == ich) continue;
           q.ereignisse.add(
             _Ereignis(
-              _ms(z.read<DateTime>('imported_at')),
+              eingang[id]!,
               _Art.foto,
               von: besitzer.name,
               bilder: [id],
@@ -599,7 +662,7 @@ class Neuigkeitenapi {
     final staende = _neu.staende(ich);
     final quellen = <_Quelle>[];
     await _geteilte(ich, staende, jetzt, quellen, abruf);
-    await _partner(ich, staende, quellen);
+    await _partner(ich, staende, quellen, abruf);
     await _eigene(ich, staende, quellen);
 
     final karten = <(int, Map<String, Object?>, _Quelle, List<String>)>[];
@@ -735,6 +798,16 @@ class Neuigkeitenapi {
           final blick = await _beobachte(db, t.besitzer, album.id);
           bis = bis == null ? blick : min(bis, blick);
         }
+        for (final f in _teilungen.freigabenMit(ich)) {
+          if (konten.konto(f.besitzer) == null) continue;
+          final db = (await bibliotheken.fuer(f.besitzer)).bibliothek.db;
+          final blick = await _beobachte(
+            db,
+            f.besitzer,
+            Neuigkeiten.bibliothek,
+          );
+          bis = bis == null ? blick : min(bis, blick);
+        }
         _neu.allesGesehen(ich, bis: bis);
       }
       for (final n in _teilungen.neueBeitraege(ich)) {
@@ -755,7 +828,12 @@ class Neuigkeitenapi {
         }
         gueltig.add(ort);
       } else if (ort.startsWith('partner:')) {
-        if (_teilungen.partnerfreigabe(ort.substring(8), ich) != null) {
+        final besitzer = ort.substring(8);
+        if (_teilungen.partnerfreigabe(besitzer, ich) != null) {
+          if (stand == null && konten.konto(besitzer) != null) {
+            final db = (await bibliotheken.fuer(besitzer)).bibliothek.db;
+            bis[ort] = await _beobachte(db, besitzer, Neuigkeiten.bibliothek);
+          }
           gueltig.add(ort);
         }
       } else if (ort.startsWith('album:')) {

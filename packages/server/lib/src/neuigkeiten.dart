@@ -10,6 +10,9 @@ import 'konten/serverdatenbank.dart';
 /// diesem teilt), `partner:<Konto>` (eine ganze Bibliothek), `album:<Album>`
 /// (ein eigenes Album, in dem andere etwas tun) oder `*`: der Stand für
 /// alles, was keinen eigenen hat.
+///
+/// `albumeingang` kennt neben den geteilten Alben auch jede Bibliothek, die
+/// ihr Besitzer einem Partner zeigt – unter dem Album [bibliothek] (#747).
 class Neuigkeiten {
   Neuigkeiten(this._sdb, {DateTime Function()? uhr})
     : _uhr = uhr ?? DateTime.now {
@@ -38,6 +41,15 @@ class Neuigkeiten {
 
   /// Der Ort für alles ohne eigenen Stand.
   static const alles = '*';
+
+  /// Das „Album“ in `albumeingang`, das die ganze Bibliothek seines
+  /// Besitzers meint – für die Partner, die sie sehen (#747).
+  ///
+  /// Nach der Importzeit allein fehlte, was spät beim Server ankommt: Ein
+  /// Gerät, das lange nicht abglich, bringt Fotos mit alter Importzeit mit,
+  /// und die lagen vor dem Gesehen-Stand des Partners. Ein Album mit
+  /// leerer Kennung legt keine App an.
+  static const bibliothek = '';
 
   /// Die Zeile in `albumeingang`, die sagt, wann das Album zuletzt
   /// angesehen wurde.
@@ -259,20 +271,31 @@ class Neuigkeiten {
     return blick;
   }
 
-  /// Die geteilten Alben, auf die noch nie jemand sah: Besitzer und Album.
+  /// Die geteilten Alben und die einem Partner gezeigten Bibliotheken
+  /// ([bibliothek]), auf die noch nie jemand sah: Besitzer und Album.
   /// Ihr erster Blick nimmt alles darin als alt (siehe [beobachte]) – er
   /// soll fallen, bevor jemand etwas hineinlegt (siehe
   /// `Neuigkeitenapi.beobachteUngesehene`).
   List<(String, String)> ungesehen() => [
     for (final z in _sdb.db.select(
-      'SELECT DISTINCT t.besitzer, t.album FROM albumteilungen t '
+      'SELECT besitzer, album FROM ('
+      'SELECT DISTINCT besitzer, album FROM albumteilungen '
+      'UNION SELECT DISTINCT besitzer, ? FROM partnerfreigaben) t '
       'WHERE NOT EXISTS (SELECT 1 FROM albumeingang e WHERE '
       'e.besitzer = t.besitzer AND e.album = t.album AND e.aufnahme = ?) '
       'ORDER BY t.besitzer, t.album',
-      [_zuletzt],
+      [bibliothek, _zuletzt],
     ))
       (z['besitzer']! as String, z['album']! as String),
   ];
+
+  /// Vergisst den Eingang der Bibliotheken, die keinem Partner mehr gezeigt
+  /// werden ([bibliothek]).
+  void vergissBibliothekenOhnePartner() => _sdb.db.execute(
+    'DELETE FROM albumeingang WHERE album = ? AND besitzer NOT IN '
+    '(SELECT besitzer FROM partnerfreigaben)',
+    [bibliothek],
+  );
 
   /// Was seit [nach] in [album] von [besitzer] kam: Kennung → seit.
   Map<String, int> eingang(

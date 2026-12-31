@@ -747,6 +747,90 @@ void main() {
     expect(bilderIn(k), [alt]);
   });
 
+  /// Gibt der Aufnahme [id] von Erika eine Importzeit vor zwei Tagen – wie
+  /// ein Foto von einem Gerät, das lange nicht abglich (#747).
+  Future<void> alterImport(String id) async {
+    final db = (await bibliotheken.fuer(erika.id)).bibliothek.db;
+    final vorher = DateTime.now().subtract(const Duration(days: 2));
+    await db.customStatement('UPDATE assets SET imported_at = ? WHERE id = ?', [
+      vorher.millisecondsSinceEpoch ~/ 1000,
+      id,
+    ]);
+  }
+
+  test('die Bibliothek: was spät mit alter Importzeit beim Server ankommt, '
+      'ist neu – ein geändertes altes Foto nicht', () async {
+    final strand = await ladeHoch(erikaToken, 'strand.jpg', 10);
+    await json(
+      'PUT',
+      '/api/v1/partner/${moritz.id}',
+      token: erikaToken,
+      daten: const {},
+    );
+    final stand = (await neues(moritzToken))['stand']! as String;
+    await gesehen(moritzToken, ['*'], stand: stand);
+    expect(await karten(moritzToken), isEmpty);
+
+    final spaet = await ladeHoch(erikaToken, 'spaet.jpg', 40);
+    await alterImport(spaet);
+    final db = (await bibliotheken.fuer(erika.id)).bibliothek.db;
+    await db.customStatement(
+      "UPDATE assets SET description = 'Am Meer' WHERE id = ?",
+      [strand],
+    );
+    final d = await neues(moritzToken);
+    final k = (d['karten']! as List).cast<Map>();
+    expect(bilderIn(k), [spaet]);
+    expect(k.single['fotos'], 1);
+    expect(d['orte'], {'partner:${erika.id}': 1});
+    // Die Karte trägt die Zeit der Ankunft, nicht die des Imports.
+    expect(
+      DateTime.parse(k.single['zuletzt']! as String).millisecondsSinceEpoch,
+      greaterThan(int.parse(stand)),
+    );
+
+    await gesehen(moritzToken, ['partner:${erika.id}']);
+    expect(await karten(moritzToken), isEmpty);
+  });
+
+  test('beim Start sieht der Server auch in Bibliotheken, die ein Partner '
+      'sieht; sieht sie niemand mehr, vergisst er ihren Eingang', () async {
+    await ladeHoch(erikaToken, 'alt.jpg', 70);
+    await json(
+      'PUT',
+      '/api/v1/partner/${moritz.id}',
+      token: erikaToken,
+      daten: const {},
+    );
+    // Wie nach dem Update: Moritz hat bis jetzt alles gesehen, und in
+    // Erikas Bibliothek hat der Server noch nie geschaut.
+    konten.neuigkeiten.allesGesehen(moritz.id);
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    final start = Neuigkeitenapi(konten: konten, bibliotheken: bibliotheken);
+    expect(konten.neuigkeiten.ungesehen(), [
+      (erika.id, Neuigkeiten.bibliothek),
+    ]);
+    expect(await start.beobachteUngesehene(), 1);
+    expect(await start.beobachteUngesehene(), 0);
+    expect(await karten(moritzToken), isEmpty);
+
+    final spaet = await ladeHoch(erikaToken, 'spaet.jpg', 40);
+    await alterImport(spaet);
+    expect(bilderIn(await karten(moritzToken)), [spaet]);
+
+    int zeilen() =>
+        sdb.db.select(
+              'SELECT count(*) AS n FROM albumeingang '
+              'WHERE besitzer = ? AND album = ?',
+              [erika.id, Neuigkeiten.bibliothek],
+            ).single['n']!
+            as int;
+    expect(zeilen(), greaterThan(0));
+    await frag('DELETE', '/api/v1/partner/${moritz.id}', token: erikaToken);
+    await start.beobachteUngesehene();
+    expect(zeilen(), 0);
+  });
+
   test('die Karten je Tag in der Ortszeit der App', () async {
     final id = await urlaubMitMax();
     await gesehen(maxToken, ['geteilt:$id']);
