@@ -9,6 +9,7 @@ import 'package:kern/abgleich/tus.dart';
 import 'package:kern/abgleich/verbindung.dart';
 
 import 'kamerarolle.dart';
+import 'sicherungsmeldung.dart';
 import 'stand.dart';
 import 'tempo.dart';
 
@@ -286,6 +287,8 @@ class Sicherungslauf {
       abbruch: abbruch,
     );
     stand.letzterLauf = bericht;
+    // Für die Übersicht des Verwalters (#760); stört den Lauf nie.
+    await meldeSicherungsstand(verbindung, bericht);
     return bericht;
   }
 

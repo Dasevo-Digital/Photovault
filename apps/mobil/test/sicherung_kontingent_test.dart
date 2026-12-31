@@ -133,7 +133,8 @@ void main() {
 
     expect(bericht.abbruch, Laufabbruch.kontingentVoll);
     expect(rolle.geholt, isEmpty);
-    expect(anfragen, ['GET /api/v1/speicher']);
+    // Danach nur noch die Meldung an den Verwalter (#760).
+    expect(anfragen, ['GET /api/v1/speicher', 'POST /api/v1/geraete/stand']);
     // Der Grund übersteht das Speichern des Berichts.
     expect(
       Laufbericht.ausJson(

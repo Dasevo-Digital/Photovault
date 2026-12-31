@@ -164,7 +164,11 @@ void main() {
     expect(bericht.abbruch, Laufabbruch.serverVoll);
     expect(rolle.geholt, isEmpty);
     expect(stand.fehler, isEmpty);
-    expect(server.anfragen, ['GET /api/v1/speicher']);
+    // Danach nur noch die Meldung an den Verwalter (#760).
+    expect(server.anfragen, [
+      'GET /api/v1/speicher',
+      'POST /api/v1/geraete/stand',
+    ]);
   });
 
   test('503 mit Retry-After: Der Lauf wartet so lange, versucht es noch '
