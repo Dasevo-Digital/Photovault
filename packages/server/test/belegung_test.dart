@@ -367,6 +367,57 @@ void main() {
       );
     });
 
+    test('der Sofort-Weg braucht mit Grenze eine Länge, und es zählt, was '
+        'ankam – eine Dublette nicht (#774)', () async {
+      await bibliotheken.fuer(eins.id);
+      final leer = (await belegung(einsToken))['belegt']! as int;
+      final gesetzt = await frag(
+        'POST',
+        '/api/v1/konten/${eins.id}/kontingent',
+        token: verwalterToken,
+        inhalt: {'bytes': leer + 10000000},
+      );
+      expect(gesetzt.statusCode, 200);
+      final foto = jpeg(160, 7);
+      Future<Response> sofort(
+        String token,
+        String name, {
+        bool laenge = true,
+      }) => frag(
+        'PUT',
+        '/api/v1/sofort?name=$name',
+        token: token,
+        kopf: {
+          'content-type': 'application/octet-stream',
+          if (laenge) 'content-length': '${foto.length}',
+        },
+        // In Stücken, wie `curl -T -`: ohne Länge.
+        inhalt: Stream.value(foto),
+      );
+
+      final ohne = await sofort(einsToken, 'ohne.jpg', laenge: false);
+      expect(ohne.statusCode, 411);
+      expect((await belegung(einsToken))['belegt'], leer);
+      // Ein Konto ohne Grenze braucht keine.
+      expect(
+        (await sofort(zweiToken, 'frei.jpg', laenge: false)).statusCode,
+        201,
+      );
+
+      final erst = await sofort(einsToken, 'foto.jpg');
+      expect(erst.statusCode, 201);
+      expect((await jsonAus(erst))['ausgang'], 'imported');
+      expect((await belegung(einsToken))['belegt'], leer + foto.length);
+      final nochmal = await sofort(einsToken, 'foto.jpg');
+      expect(nochmal.statusCode, 201);
+      expect((await jsonAus(nochmal))['ausgang'], 'duplicateSkipped');
+      expect(
+        (await belegung(einsToken))['belegt'],
+        leer + foto.length,
+        reason: 'die Dublette belegt nichts',
+      );
+    });
+
     test('ein Beitrag zum geteilten Album zählt beim Besitzer', () async {
       await ladeHoch(einsToken, jpeg(64, 3), 'erstes.jpg');
       final befehl = {'content-type': 'application/json'};

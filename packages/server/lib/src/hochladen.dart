@@ -295,7 +295,8 @@ class Hochladen {
   /// Foto beim nächsten Lauf nach.
   ///
   /// → 201 `{ausgang, aufnahme}`, auch für eine Dublette: Das Foto ist
-  /// dann ja auf dem Server. 422, wenn der Import scheitert.
+  /// dann ja auf dem Server. 422, wenn der Import scheitert. Im Kontext
+  /// `pv.belegt` die Bytes, die dazukamen (siehe `wennKontingent`).
   Future<Response> inEinemStueck(Request anfrage) async {
     final q = anfrage.url.queryParameters;
     final name = p.basename(q['name'] ?? '');
@@ -375,7 +376,13 @@ class Hochladen {
       return _antwort(201, {
         'ausgang': ergebnis['ausgang'],
         'aufnahme': ergebnis['aufnahme'],
-      });
+      }).change(
+        // Was die Grenze des Kontos zählt (#774): die geschriebenen Bytes,
+        // bei einer Dublette nichts – sie belegt keinen weiteren Platz.
+        context: {
+          'pv.belegt': ergebnis['ausgang'] == 'imported' ? geschrieben : 0,
+        },
+      );
     } finally {
       await _loesche(id);
       _inArbeit.remove(id);

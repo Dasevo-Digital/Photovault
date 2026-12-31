@@ -237,15 +237,26 @@ Handler baueApi({
   /// Über der Grenze des Kontos keine neuen Uploads (#698). Die Länge
   /// steht im Kopf [laenge]. Sie ist reserviert, solange die Anfrage läuft,
   /// und zählt nach der Annahme (201) als belegt – so sehen gleichzeitige
-  /// Uploads einander (#754).
+  /// Uploads einander (#754). Nennt die Antwort im Kontext `pv.belegt`, was
+  /// tatsächlich dazukam, zählt das (#774).
+  ///
+  /// Ohne Länge gibt es mit einer Grenze 411 (#774): Bis 3.91 reservierte
+  /// so eine Anfrage nichts, und `PUT /api/v1/sofort` mit einem Körper in
+  /// Stücken (etwa `curl -T -`) kam an der Grenze vorbei, solange die
+  /// letzte Messung darunter lag.
   Handler wennKontingent(Handler h, String laenge) => (r) async {
     final konto = kontoVon(r).id;
-    final bytes = int.tryParse(r.headers[laenge] ?? '') ?? 0;
-    final platz = await belegungen.reserviere(konto, bytes);
+    final angegeben = int.tryParse(r.headers[laenge] ?? '');
+    if (angegeben == null && belegungen.grenzeVon(konto) != null) {
+      return _json({'fehler': 'Länge fehlt'}, status: 411);
+    }
+    final platz = await belegungen.reserviere(konto, angegeben ?? 0);
     if (platz == null) return _json(kontingentVoll(), status: 507);
     try {
       final antwort = await h(r);
-      if (antwort.statusCode == 201) platz.angenommen();
+      if (antwort.statusCode == 201) {
+        platz.angenommen(antwort.context['pv.belegt'] as int?);
+      }
       return antwort;
     } finally {
       platz.freigeben();
