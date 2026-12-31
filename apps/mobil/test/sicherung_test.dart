@@ -1407,6 +1407,37 @@ void main() {
       },
     );
 
+    test('eine am Server gelöschte Zeitlupe kommt beim Nachholen nicht '
+        'zurück (#765)', () async {
+      final alt = Serververbindung(
+        server.adresse,
+        telefon.token,
+        client: _OhneVideobearbeitung(),
+      );
+      addTearDown(alt.schliesse);
+      final clip = film('IMG_0765.MOV', 765);
+      rolle.zeitlupe('g', clip, fassung: () => film('f.mov', 7650));
+      await Sicherungslauf(
+        rolle: rolle,
+        verbindung: alt,
+        stand: stand,
+        wer: 'app',
+      ).laufe();
+      final id = (await zeile('IMG_0765.MOV'))['id'] as String;
+      await telefon.schicke('api/v1/befehle', InDenPapierkorb([id]).alsJson());
+      await leereServerpapierkorb(telefon, ids: [id]);
+
+      final r = await lauf().laufe();
+      expect(r.hochgeladen, 0);
+      expect(await eigene('IMG_0765'), isEmpty, reason: 'nichts ging hoch');
+      expect(r.offen, 0);
+      // Erledigt: Der nächste Lauf fragt nicht noch einmal.
+      final angefragt = <String>[];
+      rolle.beimBereitstellen = angefragt.add;
+      await lauf().laufe();
+      expect(angefragt, isEmpty);
+    });
+
     test('ein Server bis 3.90 bekommt keine Fassung – nach seinem Update '
         'kommt sie nach (#750)', () async {
       final alt = Serververbindung(

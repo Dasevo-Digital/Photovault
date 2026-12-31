@@ -870,6 +870,71 @@ void main() {
     expect((await db.assetById(id))!.checksum, nachher.checksum);
   });
 
+  test('eine Bearbeitung zu einer gesperrten oder gelöschten Aufnahme kommt '
+      'nicht als eigene Aufnahme an (#765)', () async {
+    final token = konten.meldeAn(erika.id, 'Telefon', 'x').token;
+    final v = Serververbindung(Uri.parse('http://127.0.0.1:$port/'), token);
+    addTearDown(v.schliesse);
+    File film(String name, List<int> rest) =>
+        File('${ordner.path}/$name')
+          ..writeAsBytesSync([0, 0, 0, 20, ...'ftypqt  '.codeUnits, ...rest]);
+    File bild(String name, int rot) {
+      final b = img.Image(width: 32, height: 24);
+      img.fill(b, color: img.ColorRgb8(rot, 90, 200 - rot));
+      return File('${ordner.path}/$name')..writeAsBytesSync(img.encodeJpg(b));
+    }
+
+    final tus = TusHochladen(v);
+    final db = (await bibliotheken.fuer(erika.id)).bibliothek.db;
+    final clip = (await tus.lade(film('clip.mov', [1]), 'api/v1/hochladen', {
+      'filename': 'IMG_0765.MOV',
+      'quelle': 'kamerarolle',
+    }))['pv-aufnahme']!;
+    final foto = (await tus.lade(bild('foto.jpg', 20), 'api/v1/hochladen', {
+      'filename': 'IMG_0766.JPG',
+      'quelle': 'kamerarolle',
+    }))['pv-aufnahme']!;
+    final summen = {
+      for (final id in [clip, foto]) id: (await db.assetById(id))!.checksum,
+    };
+
+    var n = 0;
+    Future<Map<String, String>> fassung(String zu) => tus.lade(
+      zu == clip ? film('f$n.mov', [2, n++]) : bild('f$n.jpg', 100 + n++),
+      'api/v1/hochladen',
+      {
+        'filename': zu == clip ? 'IMG_0765_bearbeitet.mov' : 'IMG_0766.JPG',
+        'quelle': 'kamerarolle',
+        'bearbeitungVon': summen[zu]!,
+      },
+    );
+
+    for (final zu in [clip, foto]) {
+      // Gesperrt: ohne Kennung, und die Aufnahme bleibt, wie sie ist.
+      await db.customStatement('UPDATE assets SET is_locked = 1 WHERE id = ?', [
+        zu,
+      ]);
+      final gesperrt = await fassung(zu);
+      expect(gesperrt['pv-ausgang'], 'duplicateSkipped');
+      expect(gesperrt['pv-aufnahme'], isNull);
+      await db.customStatement('UPDATE assets SET is_locked = 0 WHERE id = ?', [
+        zu,
+      ]);
+
+      // Im Papierkorb ebenso.
+      await db.fuehreAus(InDenPapierkorb([zu]));
+      final geloescht = await fassung(zu);
+      expect(geloescht['pv-ausgang'], 'duplicateSkipped');
+      expect(geloescht['pv-aufnahme'], isNull);
+      expect((await db.assetById(zu))!.checksum, summen[zu]);
+    }
+    expect(
+      [for (final a in await db.select(db.assets).get()) a.id],
+      unorderedEquals([clip, foto]),
+      reason: 'keine neue, offene Aufnahme',
+    );
+  });
+
   test('eine Bearbeitung vom Telefon zu einem aufgeräumten Sicherungsdoppel '
       'legt sich über die Aufnahme, die blieb (#517)', () async {
     final token = konten.meldeAn(erika.id, 'Telefon', 'x').token;

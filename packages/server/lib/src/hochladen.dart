@@ -746,7 +746,8 @@ class Hochladen {
   /// in Photo Vault in Echtzeit. `null`, wenn es kein passendes Original
   /// gibt, wenn ein Foto über ein Video gehörte oder umgekehrt, oder wenn
   /// die Datei weder JPEG noch MP4/QuickTime ist – dann wird sie gewöhnlich
-  /// aufgenommen.
+  /// aufgenommen. Ist das Original gesperrt oder im Papierkorb, kommt sie
+  /// gar nicht an: `duplicateSkipped` ohne Kennung (#765).
   Future<Map<String, Object?>?> _bearbeitung(
     Bibliothek b,
     File datei,
@@ -776,7 +777,10 @@ class Hochladen {
         : await pruefsummeDerDatei(datei.path);
     final schon = await b.kennungFuer(summe);
     if (schon != null) {
-      return {'ausgang': 'duplicateSkipped', 'aufnahme': schon};
+      return {
+        'ausgang': 'duplicateSkipped',
+        'aufnahme': await b.verborgen(schon) ? null : schon,
+      };
     }
     final kennung =
         await b.kennungFuer(vonSumme) ??
@@ -801,12 +805,23 @@ class Hochladen {
         if (m.isStackCover) ziel = m;
       }
     }
-    if (ziel == null ||
-        ziel.type != (video ? 'VIDEO' : 'IMAGE') ||
-        ziel.isLocked ||
-        ziel.isTrashed) {
-      return null;
+    if (ziel == null) return null;
+    // Gesperrt oder im Papierkorb (#765): nicht darüber und auch nicht als
+    // eigene Aufnahme. Bis 3.91 nahm der Rückfall in [importiereDatei] die
+    // Fassung dann wie jede andere Datei auf – unter anderem Namen, also
+    // ohne die Erkennung derselben Aufnahme (#516) –, und ein gesperrtes
+    // oder gelöschtes Video stand als neues, offenes in der Zeitleiste.
+    // Seit 1.6.1 holt das Telefon die Fassung jeder schon gesicherten
+    // Zeitlupe nach. Ohne Kennung wie bei Beiträgen zu verborgenen
+    // Aufnahmen (#426).
+    if (ziel.isLocked || ziel.isTrashed) {
+      protokoll(
+        'Bearbeitung vom Telefon zu einer gesperrten oder gelöschten '
+        'Aufnahme verworfen',
+      );
+      return {'ausgang': 'duplicateSkipped', 'aufnahme': null};
     }
+    if (ziel.type != (video ? 'VIDEO' : 'IMAGE')) return null;
     await speichereBearbeitung(
       db: b.db,
       paths: b.pfade,

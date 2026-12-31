@@ -182,6 +182,7 @@ class Sicherungslauf {
             !nurLokal &&
             !mitFassung.contains(x.id) &&
             await _nimmtVideofassungen();
+        if (nachholen && damals == ms) _nurFassung.add(x.id);
         if (damals == ms && !nachholen) {
           sicher++;
         } else if (damals != null &&
@@ -483,6 +484,11 @@ class Sicherungslauf {
   /// (#750), je Eintrag – gemerkt wird es erst, wenn er sicher ist.
   final _fassungen = <String, Bereitstellung>{};
 
+  /// Schon gesicherte Zeitlupen, die nur noch wegen ihrer Fassung
+  /// drankommen (#765). Für sie geht nur die Fassung, und nur, wenn der
+  /// Server ihren Clip hat ([_sichere]).
+  final _nurFassung = <String>{};
+
   /// Die Dateien eines Eintrags samt Prüfsummen; `null` (und ein
   /// vermerkter Fehlschlag), wenn sie sich nicht bereitstellen lassen.
   /// Wirft [Abgebrochen], wenn [halt] es unterwegs verlangt.
@@ -612,6 +618,23 @@ class Sicherungslauf {
     for (final MapEntry(key: x, value: liste) in bereit.entries) {
       final fassung = _fassungen.remove(x.id);
       _halteSperre();
+      // Fehlt der Clip einer nachgeholten Zeitlupe am Server, wurde das
+      // Video dort gelöscht und der Papierkorb geleert (#765). Bis 1.6.1
+      // ging der Clip dann wieder hoch, die Fassung darüber, und das
+      // gelöschte Video war zurück. Jetzt geht nichts, und die Zeitlupe
+      // gilt als erledigt; ändert sie sich am Telefon, kommt sie wie jede
+      // andere wieder dran.
+      if (_nurFassung.remove(x.id) &&
+          !liste.any(
+            (d) => d.$1.teil == 'video' && schonDa.containsKey(d.$2),
+          )) {
+        stand.merkeVideofassung(
+          x.id,
+          fassung?.videofassung ?? _ohneClipAmServer,
+        );
+        aus[x.id] = _Erfolg.vorhanden;
+        continue;
+      }
       var hoch = false;
       var endgueltig = false;
       String? aufnahme;
@@ -800,6 +823,11 @@ class Sicherungslauf {
 }
 
 enum _Erfolg { hochgeladen, vorhanden, fehlgeschlagen, abgelehnt }
+
+/// Das Kennzeichen, das eine nachgeholte Zeitlupe ohne Clip am Server
+/// bekommt (#765): Es passt zu keiner Fassung, das Nachholen ist aber
+/// erledigt.
+const _ohneClipAmServer = 'ohne-clip';
 
 /// Der Server ist voll (507, oder er sagt es vorher selbst) – oder mit
 /// [kontingent] nur das Konto (#698).
