@@ -389,9 +389,26 @@ class Sicherungslauf {
   }
 
   /// Ob sich an einem schon gesicherten Eintrag nur Angaben geändert haben
-  /// (#595): Er trägt keine Bearbeitung. Weiss die Rolle es nicht oder geht
-  /// die Frage schief, wird er wie bisher neu angesehen.
-  static Future<bool> _nurAngabenGeaendert(Rolleneintrag x) async {
+  /// (#595): Er trägt keine Bearbeitung – oder noch dieselbe, mit der er
+  /// gesichert ist (#772, [Rolleneintrag.kennzeichen]). Weiss die Rolle es
+  /// nicht oder geht die Frage schief, wird er wie bisher neu angesehen.
+  Future<bool> _nurAngabenGeaendert(Rolleneintrag x) async {
+    final bekannt = stand.kennzeichen(x.id);
+    final frage = x.kennzeichen;
+    // Nur ein Kennzeichen, wie es die Rolle liefert, und keins, das nichts
+    // unterscheidet: Ein bearbeitetes Video ohne Angaben dazu hiesse nach
+    // jeder Bearbeitung gleich.
+    if (frage != null &&
+        bekannt != null &&
+        (bekannt.startsWith('zeitlupe:') ||
+            bekannt.startsWith('bearbeitet:')) &&
+        bekannt != 'bearbeitet:ohne') {
+      try {
+        if (await frage() == bekannt) return true;
+      } on Object {
+        // Wie ohne Kennzeichen.
+      }
+    }
     final bearbeitet = x.bearbeitetAmTelefon;
     if (bearbeitet == null) return false;
     try {
@@ -484,7 +501,9 @@ class Sicherungslauf {
         beiFortschritt: vorbereitet,
       );
       final d = await _warte(x, halt, b);
-      if (b.videofassung != null || b.videofassungGescheitert) {
+      if (b.videofassung != null ||
+          b.videofassungGescheitert ||
+          b.kennzeichen != null) {
         _fassungen[x.id] = b;
       }
       if (d == null || d.isEmpty) {
@@ -733,6 +752,7 @@ class Sicherungslauf {
         serie: x.stapelserie,
         serientitel: x.serientitel,
         pruefsumme: sichtbar,
+        kennzeichen: fassung?.kennzeichen,
       );
       if (kennzeichen != null) {
         stand.merkeVideofassung(x.id, kennzeichen);

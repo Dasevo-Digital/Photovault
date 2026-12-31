@@ -10,6 +10,7 @@ import 'package:photo_vault_mobil/sicherung/photo_manager_rolle.dart';
 
 void main() {
   abbruch768();
+  kennzeichen772();
 
   test('#750 erkennt die Zeitlupe am Untertyp', () {
     expect(PhotoManagerRolle.istZeitlupe(1 << 17), isTrue);
@@ -183,5 +184,17 @@ void abbruch768() {
     expect(b.videofassungGescheitert, isTrue);
     await Future<void>.delayed(Duration.zero);
     expect(abgebrochen, 1);
+  });
+}
+
+/// #772: das Kennzeichen allein, ohne Original.
+void kennzeichen772() {
+  test('#772 Kennzeichen aus dem Kanal', () async {
+    Future<String?> lies(Map<String, String>? w) =>
+        PhotoManagerRolle.kennzeichenLaden('a', kanal: (_) async => w);
+    expect(await lies({'kennzeichen': 'bearbeitet:ab'}), 'bearbeitet:ab');
+    expect(await lies({}), isNull, reason: 'keine Bearbeitung');
+    await expectLater(lies({'fehler': 'iCloud'}), throwsStateError);
+    await expectLater(lies(null), throwsStateError);
   });
 }

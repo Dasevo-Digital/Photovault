@@ -377,16 +377,6 @@ enum Zusatzfotos {
       antworte(w)
     }
 
-    let angabenordner = ordner.appendingPathComponent(UUID().uuidString, isDirectory: true)
-    do {
-      try FileManager.default.createDirectory(
-        at: angabenordner, withIntermediateDirectories: true)
-    } catch {
-      fertig(["fehler": "Kein Zwischenspeicher"])
-      return
-    }
-    let optionen = PHAssetResourceRequestOptions()
-    optionen.isNetworkAccessAllowed = true
     let stamm = ((alle.first { $0.type == .video }?.originalFilename ?? "Video") as NSString)
       .deletingPathExtension
 
@@ -462,21 +452,84 @@ enum Zusatzfotos {
       exportiere(film, nach: entsteht, export: export, fertig: fertigGerendert)
     }
 
-    // Das Kennzeichen: die Prüfsumme der Angaben zur Bearbeitung. Eine
-    // Zeitlupe, an der niemand etwas änderte, hat womöglich keine.
-    guard let angaben = alle.first(where: { $0.type == .adjustmentData }) else {
-      weiter("ohne")
-      return
-    }
-    let datei = angabenordner.appendingPathComponent("angaben-\(UUID().uuidString)")
-    PHAssetResourceManager.default().writeData(for: angaben, toFile: datei, options: optionen) {
-      fehler in
-      defer { try? FileManager.default.removeItem(at: datei) }
-      guard fehler == nil, let inhalt = try? Data(contentsOf: datei) else {
-        fertig(["fehler": fehler?.localizedDescription ?? "Angaben zur Bearbeitung fehlen"])
+    angabenpruefsumme(alle) { pruefsumme, fehler in
+      guard let pruefsumme else {
+        fertig(["fehler": fehler ?? "Angaben zur Bearbeitung fehlen"])
         return
       }
-      weiter(SHA256.hash(data: inhalt).map { String(format: "%02x", $0) }.joined())
+      weiter(pruefsumme)
+    }
+  }
+
+  /// Die Prüfsumme der Angaben zur Bearbeitung (`.adjustmentData`) unter
+  /// [alle], aus der das Kennzeichen einer Fassung wird (#750) – `"ohne"`,
+  /// wenn es keine gibt: Eine Zeitlupe, an der niemand etwas änderte, hat
+  /// womöglich keine. Lädt nur diese Angaben, wenige Kilobyte, unter
+  /// Umständen aus iCloud. Ohne Prüfsumme der Grund, warum nicht.
+  private static func angabenpruefsumme(
+    _ alle: [PHAssetResource], fertig: @escaping (String?, String?) -> Void
+  ) {
+    guard let angaben = alle.first(where: { $0.type == .adjustmentData }) else {
+      fertig("ohne", nil)
+      return
+    }
+    let angabenordner = ordner.appendingPathComponent(UUID().uuidString, isDirectory: true)
+    do {
+      try FileManager.default.createDirectory(
+        at: angabenordner, withIntermediateDirectories: true)
+    } catch {
+      fertig(nil, "Kein Zwischenspeicher")
+      return
+    }
+    let optionen = PHAssetResourceRequestOptions()
+    optionen.isNetworkAccessAllowed = true
+    let datei = angabenordner.appendingPathComponent("angaben")
+    PHAssetResourceManager.default().writeData(for: angaben, toFile: datei, options: optionen) {
+      fehler in
+      defer { try? FileManager.default.removeItem(at: angabenordner) }
+      guard fehler == nil, let inhalt = try? Data(contentsOf: datei) else {
+        fertig(nil, fehler?.localizedDescription ?? "Angaben zur Bearbeitung fehlen")
+        return
+      }
+      fertig(SHA256.hash(data: inhalt).map { String(format: "%02x", $0) }.joined(), nil)
+    }
+  }
+
+  /// Das Kennzeichen der Bearbeitung von [kennung], ohne ein Foto oder
+  /// Video zu laden (#772): bei einem Video dasselbe wie in
+  /// [videofassung], bei einem bearbeiteten Foto `bearbeitet:` und die
+  /// Prüfsumme seiner Angaben. Ändert sich nur der Änderungsstand (ein
+  /// Favorit, ein Album, die Analyse der Fotos-App), bleibt es gleich, und
+  /// die Sicherung lädt das Original nicht wieder aus iCloud.
+  ///
+  /// `[:]`, wenn der Eintrag keine Bearbeitung trägt – bei einem Foto auch,
+  /// wenn es keine Angaben dazu gibt; `["fehler": …]`, wenn sie sich nicht
+  /// lesen lassen.
+  static func kennzeichen(kennung: String, fertig: @escaping ([String: String]) -> Void) {
+    guard
+      let eintrag = PHAsset.fetchAssets(withLocalIdentifiers: [kennung], options: ohneFilter)
+        .firstObject
+    else {
+      fertig(["fehler": "Nicht mehr in der Mediathek"])
+      return
+    }
+    let alle = PHAssetResource.assetResources(for: eintrag)
+    let zeitlupe =
+      eintrag.mediaType == .video && eintrag.mediaSubtypes.contains(.videoHighFrameRate)
+    guard zeitlupe || eintrag.hasAdjustments else {
+      fertig([:])
+      return
+    }
+    if eintrag.mediaType != .video && !alle.contains(where: { $0.type == .adjustmentData }) {
+      fertig([:])
+      return
+    }
+    angabenpruefsumme(alle) { pruefsumme, fehler in
+      guard let pruefsumme else {
+        fertig(["fehler": fehler ?? "Angaben zur Bearbeitung fehlen"])
+        return
+      }
+      fertig(["kennzeichen": (zeitlupe ? "zeitlupe:" : "bearbeitet:") + pruefsumme])
     }
   }
 

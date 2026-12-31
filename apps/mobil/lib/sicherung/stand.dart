@@ -124,6 +124,13 @@ class Sicherungsstand {
     if (!spalten.contains('pruefsumme')) {
       db.execute('ALTER TABLE erledigt ADD COLUMN pruefsumme TEXT');
     }
+    // Seit #772: das Kennzeichen der Bearbeitung eines Fotos, siehe
+    // [kennzeichen]. Ein Stand von davor hat keins; seine bearbeiteten
+    // Fotos werden beim nächsten neuen Änderungsstand wie bisher neu
+    // angesehen und bekommen es dann.
+    if (!spalten.contains('kennzeichen')) {
+      db.execute('ALTER TABLE erledigt ADD COLUMN kennzeichen TEXT');
+    }
     // Der Betrachter fragt je Foto, das er zeigt (siehe [gesichertAls]).
     db.execute(
       'CREATE INDEX IF NOT EXISTS erledigt_aufnahme ON erledigt (aufnahme)',
@@ -239,13 +246,14 @@ class Sicherungsstand {
     String? serie,
     bool serientitel = false,
     String? pruefsumme,
+    String? kennzeichen,
   }) {
     _db
       ..execute(
         'INSERT OR REPLACE INTO erledigt '
         '(lokal, geaendert, ausgang, aufnahme, zeit, grund, serie, serientitel, '
-        'pruefsumme) '
-        'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        'pruefsumme, kennzeichen) '
+        'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         [
           lokal,
           _ms(geaendert),
@@ -256,6 +264,7 @@ class Sicherungsstand {
           serie,
           if (serientitel) 1 else 0,
           pruefsumme,
+          kennzeichen,
         ],
       )
       ..execute('DELETE FROM laufend WHERE lokal = ?', [lokal])
@@ -269,6 +278,19 @@ class Sicherungsstand {
     "UPDATE erledigt SET geaendert = ? WHERE lokal = ? AND ausgang != 'abgelehnt'",
     [_ms(geaendert), lokal],
   );
+
+  /// Das Kennzeichen der Bearbeitung, mit der [lokal] gesichert ist
+  /// (#772): bei einem Video das seiner Fassung ([videofassung]), bei einem
+  /// Foto das beim Sichern gemerkte; `null`, wenn keins bekannt ist.
+  String? kennzeichen(String lokal) {
+    final z = _db.select(
+      'SELECT kennzeichen FROM erledigt WHERE lokal = ? '
+      "AND ausgang IN ('hochgeladen', 'vorhanden')",
+      [lokal],
+    );
+    return videofassung(lokal) ??
+        (z.isEmpty ? null : z.first['kennzeichen'] as String?);
+  }
 
   int get anzahlErledigt =>
       _db.select('SELECT count(*) AS n FROM erledigt').first['n'] as int;

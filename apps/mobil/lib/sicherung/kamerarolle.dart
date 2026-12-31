@@ -38,6 +38,7 @@ class Rolleneintrag {
     this.quelle,
     this.bearbeitetesVideo,
     this.bearbeitetAmTelefon,
+    this.kennzeichen,
     this.zeitlupe = false,
     this.serie,
     this.serientitel = false,
@@ -85,6 +86,19 @@ class Rolleneintrag {
   /// neuen Stand nach, statt das Original wieder bereitzustellen (unter
   /// Umständen aus iCloud), zu hashen und beim Server nachzufragen.
   final Future<bool> Function()? bearbeitetAmTelefon;
+
+  /// Das Kennzeichen der Bearbeitung, wie es jetzt ist, ohne eine Datei zu
+  /// laden (#772): bei einem Video wie [Bereitstellung.videofassung]
+  /// (`zeitlupe:…`, `bearbeitet:…`), bei einem bearbeiteten Foto
+  /// `bearbeitet:…`; `null`, wenn der Eintrag keine Bearbeitung trägt.
+  /// Wirft, wenn es sich nicht feststellen lässt. Fehlt es (`null` als
+  /// Funktion), weiss die Rolle es nicht.
+  ///
+  /// Ist es gleich dem gesicherten, hat sich nur der Änderungsstand
+  /// geändert (Favorit, Album, Analyse der Fotos-App): Bis dahin lud der
+  /// Lauf das Original eines bearbeiteten Eintrags dafür wieder, unter iOS
+  /// aus iCloud, und rechnete seine Prüfsumme.
+  final Future<String?> Function()? kennzeichen;
 
   /// Der Eintrag der Plattform dahinter (`AssetEntity`) – für Miniaturen
   /// in der Zeitleiste; `null` in einer Rolle aus Dateien.
@@ -184,6 +198,12 @@ class Bereitstellung {
 
   /// Ob sich die Fassung nicht holen liess; das Original geht trotzdem.
   bool videofassungGescheitert = false;
+
+  /// Das Kennzeichen der Bearbeitung eines Fotos (#772, siehe
+  /// [Rolleneintrag.kennzeichen]); von der Rolle eingetragen, bevor sie die
+  /// Dateien lädt – kommt die Bearbeitung erst danach, gälte sonst ein
+  /// Kennzeichen, dessen Datei nie zum Server ging.
+  String? kennzeichen;
 
   final _abbrecher = <Future<void> Function()>[];
   final _nachErledigt = <Future<void> Function()>[];

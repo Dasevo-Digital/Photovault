@@ -280,6 +280,13 @@ enum Zusatzfotokanal {
                   "videofassungFortschritt", arguments: ["kennung": kennung, "anteil": anteil])
               }
             }, fertig: melde)
+        case "kennzeichen":
+          // Nur das Kennzeichen der Bearbeitung, ohne Original (#772).
+          guard let kennung = w["kennung"] as? String else {
+            melde(nil)
+            return
+          }
+          Zusatzfotos.kennzeichen(kennung: kennung, fertig: melde)
         case "videofassungAbbrechen":
           // Der Lauf hört auf oder wartet nicht länger (#768).
           if let kennung = w["kennung"] as? String {

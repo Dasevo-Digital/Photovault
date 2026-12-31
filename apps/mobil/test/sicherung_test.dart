@@ -43,19 +43,25 @@ class _Rolle implements Kamerarolle {
 
   /// Ein in der Fotos-App bearbeitetes Foto: Original und Bearbeitung,
   /// wie [PhotoManagerRolle] sie liefert (#271).
+  ///
+  /// Mit [kennzeichen] wie unter iOS seit #772: Die Rolle nennt das
+  /// Kennzeichen der Bearbeitung, auch ohne die Dateien zu laden.
   void bearbeitetesFoto(
     String id,
     File original,
     File bearbeitung, {
     DateTime? geaendert,
+    String? kennzeichen,
   }) {
     eintraege_.removeWhere((x) => x.id == id);
     eintraege_.insert(
       0,
-      _eintrag(id, [
-        ('bild', original),
-        ('bearbeitet', bearbeitung),
-      ], geaendert),
+      _eintrag(
+        id,
+        [('bild', original), ('bearbeitet', bearbeitung)],
+        geaendert,
+        kennzeichen: kennzeichen,
+      ),
     );
   }
 
@@ -86,6 +92,7 @@ class _Rolle implements Kamerarolle {
     String kennzeichen = 'zeitlupe:ohne',
     bool scheitert = false,
     DateTime? geaendert,
+    bool? amTelefon,
   }) {
     eintraege_.removeWhere((x) => x.id == id);
     eintraege_.insert(
@@ -96,6 +103,8 @@ class _Rolle implements Kamerarolle {
         aufgenommen: DateTime(2025, 6, 1, 12),
         video: true,
         zeitlupe: true,
+        kennzeichen: () async => kennzeichen,
+        bearbeitetAmTelefon: amTelefon == null ? null : () async => amTelefon,
         dateien: (b) async {
           beimBereitstellen?.call(id);
           final dateien = [
@@ -180,6 +189,7 @@ class _Rolle implements Kamerarolle {
       video: alt.video,
       dateien: alt.dateien,
       bearbeitetAmTelefon: amTelefon == null ? null : () async => amTelefon,
+      kennzeichen: alt.kennzeichen,
       zeitlupe: alt.zeitlupe,
     );
   }
@@ -187,14 +197,17 @@ class _Rolle implements Kamerarolle {
   Rolleneintrag _eintrag(
     String id,
     List<(String, File)> teile,
-    DateTime? geaendert,
-  ) => Rolleneintrag(
+    DateTime? geaendert, {
+    String? kennzeichen,
+  }) => Rolleneintrag(
     id: id,
     geaendert: geaendert ?? DateTime(2025, 6, 1),
     aufgenommen: DateTime(2025, 6, 1, 12),
     video: false,
-    dateien: (_) async {
+    kennzeichen: kennzeichen == null ? null : () async => kennzeichen,
+    dateien: (b) async {
       beimBereitstellen?.call(id);
+      b.kennzeichen = kennzeichen;
       return [
         for (final (teil, datei) in teile)
           Rollendatei(teil: teil, name: p.basename(datei.path), datei: datei),
@@ -1078,6 +1091,74 @@ void main() {
       },
     );
 
+    test('ein neuer Änderungsstand mit derselben Bearbeitung lädt nichts '
+        '(#772)', () async {
+      final roh = server.jpeg('IMG_0772.JPG', 23);
+      final erste = server.jpeg('IMG_0772_bearbeitet.jpg', 27);
+      rolle.bearbeitetesFoto('k', roh, erste, kennzeichen: 'bearbeitet:aa');
+      expect((await lauf().laufe()).hochgeladen, 1);
+      expect(stand.kennzeichen('k'), 'bearbeitet:aa');
+
+      // Favorit, Album, Analyse der Fotos-App: neuer Änderungsstand, die
+      // Bearbeitung ist dieselbe. Bis dahin kam das Original (unter iOS
+      // aus iCloud) und wurde gehasht, nur um festzustellen, dass nichts
+      // Neues da ist.
+      final angefragt = <String>[];
+      rolle
+        ..bearbeite('k', amTelefon: true)
+        ..beimBereitstellen = angefragt.add;
+      final r = await lauf().laufe();
+      expect(angefragt, isEmpty);
+      expect(r.offen, 0);
+      expect(r.hochgeladen + r.vorhanden, 0);
+      expect(stand.kennzeichen('k'), 'bearbeitet:aa');
+      await lauf().laufe();
+      expect(angefragt, isEmpty, reason: 'der neue Stand ist vermerkt');
+
+      // Wirklich neu bearbeitet: anderes Kennzeichen, die neue Bearbeitung
+      // geht.
+      final zweite = server.jpeg('IMG_0772_bearbeitet.jpg', 37);
+      rolle.bearbeitetesFoto(
+        'k',
+        roh,
+        zweite,
+        geaendert: DateTime(2025, 8),
+        kennzeichen: 'bearbeitet:bb',
+      );
+      expect((await lauf().laufe()).hochgeladen, 1);
+      expect(angefragt, ['k']);
+      final id = (await zeile('IMG_0772.JPG'))['id'] as String;
+      expect(await original(id), zweite.readAsBytesSync());
+      expect(stand.kennzeichen('k'), 'bearbeitet:bb');
+    });
+
+    test('ohne gemerktes Kennzeichen wie bisher: neu angesehen, danach '
+        'gemerkt (#772)', () async {
+      final roh = server.jpeg('IMG_0773.JPG', 43);
+      final bearbeitung = server.jpeg('IMG_0773_bearbeitet.jpg', 47);
+      // Gesichert, bevor die Rolle Kennzeichen kannte.
+      rolle.bearbeitetesFoto('m', roh, bearbeitung);
+      await lauf().laufe();
+      expect(stand.kennzeichen('m'), isNull);
+
+      rolle.bearbeitetesFoto(
+        'm',
+        roh,
+        bearbeitung,
+        geaendert: DateTime(2025, 7),
+        kennzeichen: 'bearbeitet:cc',
+      );
+      final angefragt = <String>[];
+      rolle.beimBereitstellen = angefragt.add;
+      expect((await lauf().laufe()).hochgeladen, 0);
+      expect(angefragt, ['m']);
+      expect(stand.kennzeichen('m'), 'bearbeitet:cc');
+
+      rolle.bearbeite('m', amTelefon: true);
+      await lauf().laufe();
+      expect(angefragt, ['m'], reason: 'beim nächsten Mal nicht mehr');
+    });
+
     test('Original und Bearbeitung im selben Lauf', () async {
       final roh = server.jpeg('IMG_0702.JPG', 60);
       final bearbeitung = server.jpeg('IMG_0702_bearbeitet.jpg', 210);
@@ -1227,11 +1308,17 @@ void main() {
       expect(stand.gesichert('z')?.aufnahme, id);
       expect((await lauf().laufe()).hochgeladen, 0, reason: 'nichts doppelt');
 
-      // Favorit oder Analyse der Fotos-App bei einem bearbeiteten Video: Es
-      // wird neu angesehen, doch die Fassung ist dieselbe – sie wird nicht
-      // noch einmal gerendert und liegt nicht ein zweites Mal da.
-      rolle.bearbeite('z', amTelefon: true);
+      // Favorit oder Analyse der Fotos-App bei einem bearbeiteten Video: Die
+      // Fassung ist dieselbe – sie wird nicht noch einmal gerendert und
+      // liegt nicht ein zweites Mal da. Seit #772 lädt der Lauf dafür auch
+      // den Clip nicht mehr.
+      final angefragt = <String>[];
+      rolle
+        ..bearbeite('z', amTelefon: true)
+        ..beimBereitstellen = angefragt.add;
       final neu = await lauf().laufe();
+      expect(angefragt, isEmpty, reason: 'gleiches Kennzeichen (#772)');
+      rolle.beimBereitstellen = null;
       expect(neu.hochgeladen, 0);
       expect(gerendert, 1);
       expect(((await zeile('IMG_0750.MOV'))['serie'] as Map)['groesse'], 2);

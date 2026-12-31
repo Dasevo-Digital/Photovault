@@ -255,6 +255,7 @@ class PhotoManagerRolle implements Kamerarolle {
       bearbeitetAmTelefon: Platform.isIOS
           ? () => a.darwin.hasAdjustments
           : null,
+      kennzeichen: Platform.isIOS ? () => kennzeichenLaden(a.id) : null,
       zeitlupe: zeitlupe,
       serie: z?.serie,
       serientitel: z?.titel ?? false,
@@ -318,10 +319,38 @@ class PhotoManagerRolle implements Kamerarolle {
     }
   }
 
+  /// Das Kennzeichen der Bearbeitung von [kennung], ohne Original (#772,
+  /// siehe [Rolleneintrag.kennzeichen]).
+  @visibleForTesting
+  static Future<String?> kennzeichenLaden(
+    String kennung, {
+    Future<Map<String, String>?> Function(String kennung)? kanal,
+  }) async {
+    final w = await (kanal ?? _kennzeichenkanal)(kennung);
+    if (w == null) throw StateError('Kein Kennzeichen');
+    final fehler = w['fehler'];
+    if (fehler != null) throw StateError(fehler);
+    return w['kennzeichen'];
+  }
+
+  static Future<Map<String, String>?> _kennzeichenkanal(String kennung) =>
+      _zusatzkanal.invokeMapMethod<String, String>('kennzeichen', {
+        'kennung': kennung,
+      });
+
   static Future<List<Rollendatei>?> _dateien(
     AssetEntity a,
     Bereitstellung b,
   ) async {
+    if (a.type == AssetType.image && Platform.isIOS) {
+      // Vor den Dateien, siehe [Bereitstellung.kennzeichen]. Ohne Kennzeichen
+      // sieht der nächste Lauf das Foto wie bisher neu an.
+      try {
+        b.kennzeichen = await kennzeichenLaden(a.id);
+      } on Object catch (f) {
+        debugPrint('Kein Kennzeichen: $f');
+      }
+    }
     final original = await _lade(a, b);
     if (original == null) return null;
     // Der Name auf dem Telefon (IMG_1234.HEIC), mit der Endung der Datei,
