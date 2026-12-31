@@ -30,6 +30,7 @@ import 'package:kern/services/suchlauf.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import 'abgabe/holen.dart' show raeumeAbgabenAuf;
 import 'bilder.dart' show Kachelvorrat;
 import 'gemeinsam.dart';
 import 'kachelnetz.dart';
@@ -811,9 +812,10 @@ class Sitzung extends ChangeNotifier {
   /// bleiben auch bei diesem manuellen Schritt offline verfügbar.
   Future<int> leereZwischenspeicher() async {
     // Die Kacheln vom Server (#595) gehören dazu, ebenso erstellte Flug-
-    // und Diashow-Videos (#640): Sonst liessen sich deren Hunderte MB in
-    // der App nicht freigeben.
-    var frei = await raeumeErstellteVideosAuf();
+    // und Diashow-Videos (#640) und was die Auswahl an andere Apps gab
+    // (#761): Sonst liessen sich deren Hunderte MB in der App nicht
+    // freigeben.
+    var frei = await raeumeErstellteVideosAuf() + await raeumeAbgabenAuf();
     final kacheln = Kachelvorrat.fuer(paths).ordner;
     try {
       await for (final e in kacheln.list(followLinks: false)) {
@@ -1177,9 +1179,10 @@ class Sitzung extends ChangeNotifier {
     await Ritualkanal.plane(const []).catchError((Object _) {});
     // Kopien zum Teilen und aus der Fotomediathek gehören zum alten Konto
     // (#437), die erstellten Videos mit seinen Fotos und Routen auch
-    // (#640).
+    // (#640), ebenso, was die Auswahl an andere Apps gab (#761).
     await raeumeJpegKopienAuf();
     await raeumeErstellteVideosAuf();
+    await raeumeAbgabenAuf();
     try {
       await PhotoManagerRolle().aufraeumen();
     } on Object {

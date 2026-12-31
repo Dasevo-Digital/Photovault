@@ -3981,6 +3981,80 @@ class AppTexteEn extends AppTexte {
   String get teilenWandelt => 'Fetching the photos as JPEG …';
 
   @override
+  String get abgabeTitel => 'For another app';
+
+  @override
+  String abgabeFuer(String app) {
+    return 'For $app';
+  }
+
+  @override
+  String get abgabeOhneOrt => 'Without location';
+
+  @override
+  String get abgabeOhneOrtHinweis =>
+      'Photos as JPEG with your edits, videos as MP4. Photos keep their date and camera, never the location.';
+
+  @override
+  String get abgabeOriginalHinweis =>
+      'As recorded, with location. Photos from a private zone without location, videos from there not at all.';
+
+  @override
+  String get abgabeNurOhneOrt =>
+      'This app only takes certain formats: photos come as JPEG, videos as MP4, both without location.';
+
+  @override
+  String abgabeUebergeben(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'Hand over $n',
+      one: 'Hand over 1',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String abgabeLaedt(int nr, int von) {
+    return 'Loading $nr of $von …';
+  }
+
+  @override
+  String get abgabeWandelt => 'The server is converting the video …';
+
+  @override
+  String abgabeTeils(int geladen, int von) {
+    return '$geladen of $von are ready, the others did not come from the server. Hand over just these?';
+  }
+
+  @override
+  String abgabeHeikelText(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other:
+          '$n photos may be sensitive – for example without clothes or children in swimwear. Whoever receives the files can pass them on.',
+      one:
+          '1 photo may be sensitive – for example without clothes or a child in swimwear. Whoever receives the file can pass it on.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get abgabeNichtAngemeldet =>
+      'Photo Vault is not connected to a server on this device. Open the app and sign in, then the photos from your archive are available here.';
+
+  @override
+  String get abgabeOhneNetz =>
+      'The server cannot be reached. The photos from your archive come from there: connect to the internet or your home network and try again.';
+
+  @override
+  String get abgabeErneut => 'Try again';
+
+  @override
+  String get abgabeNichtsPassend => 'This app takes neither photos nor videos.';
+
+  @override
   String get albumOfflineSpeichern => 'Keep offline on this device';
 
   @override

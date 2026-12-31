@@ -7,6 +7,7 @@ import 'package:zierbild/zierschrift.dart';
 import 'package:kern/protokoll.dart';
 import 'package:workmanager/workmanager.dart';
 
+import 'abgabe/abgabe.dart';
 import 'app_sperre.dart';
 import 'l10n/app_localizations.dart';
 import 'seiten/anmelden.dart';
@@ -42,6 +43,11 @@ Future<void> main() async {
   runApp(PhotoVaultMobil(sitzung: sitzung));
   unawaited(sitzung.starte());
 }
+
+/// Der Einstieg der Auswahl für andere Apps unter Android (#761,
+/// `Abgabe.kt`): eine eigene Engine ohne Sitzung, siehe [starteAbgabe].
+@pragma('vm:entry-point')
+Future<void> abgabe() => starteAbgabe(hell: _hell, dunkel: _dunkel);
 
 /// Gibt bei Speicherdruck frei, was sich neu laden lässt (#539).
 class _Speicherdruck with WidgetsBindingObserver {

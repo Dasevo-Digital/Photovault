@@ -5941,6 +5941,96 @@ abstract class AppTexte {
   /// **'Die Fotos werden als JPEG geholt …'**
   String get teilenWandelt;
 
+  /// No description provided for @abgabeTitel.
+  ///
+  /// In de, this message translates to:
+  /// **'Für eine andere App'**
+  String get abgabeTitel;
+
+  /// No description provided for @abgabeFuer.
+  ///
+  /// In de, this message translates to:
+  /// **'Für {app}'**
+  String abgabeFuer(String app);
+
+  /// No description provided for @abgabeOhneOrt.
+  ///
+  /// In de, this message translates to:
+  /// **'Ohne Ort'**
+  String get abgabeOhneOrt;
+
+  /// No description provided for @abgabeOhneOrtHinweis.
+  ///
+  /// In de, this message translates to:
+  /// **'Fotos als JPEG mit der Bearbeitung, Videos als MP4. Datum und Kamera kommen bei Fotos mit, der Ort nie.'**
+  String get abgabeOhneOrtHinweis;
+
+  /// No description provided for @abgabeOriginalHinweis.
+  ///
+  /// In de, this message translates to:
+  /// **'Wie aufgenommen, mit Ort. Aus einer Privatzone Fotos ohne Ort, Videos von dort gar nicht.'**
+  String get abgabeOriginalHinweis;
+
+  /// No description provided for @abgabeNurOhneOrt.
+  ///
+  /// In de, this message translates to:
+  /// **'Die App nimmt nur einzelne Formate: Fotos kommen als JPEG, Videos als MP4, beide ohne Ort.'**
+  String get abgabeNurOhneOrt;
+
+  /// No description provided for @abgabeUebergeben.
+  ///
+  /// In de, this message translates to:
+  /// **'{n, plural, =1{1 übergeben} other{{n} übergeben}}'**
+  String abgabeUebergeben(int n);
+
+  /// No description provided for @abgabeLaedt.
+  ///
+  /// In de, this message translates to:
+  /// **'Lade {nr} von {von} …'**
+  String abgabeLaedt(int nr, int von);
+
+  /// No description provided for @abgabeWandelt.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Server wandelt das Video um …'**
+  String get abgabeWandelt;
+
+  /// No description provided for @abgabeTeils.
+  ///
+  /// In de, this message translates to:
+  /// **'{geladen} von {von} sind da, die übrigen kamen nicht vom Server. Nur diese übergeben?'**
+  String abgabeTeils(int geladen, int von);
+
+  /// No description provided for @abgabeHeikelText.
+  ///
+  /// In de, this message translates to:
+  /// **'{n, plural, =1{1 Foto könnte heikel sein – etwa ohne Kleidung oder ein Kind in Badekleidung. Wer die Datei bekommt, kann sie weitergeben.} other{{n} Fotos könnten heikel sein – etwa ohne Kleidung oder Kinder in Badekleidung. Wer die Dateien bekommt, kann sie weitergeben.}}'**
+  String abgabeHeikelText(int n);
+
+  /// No description provided for @abgabeNichtAngemeldet.
+  ///
+  /// In de, this message translates to:
+  /// **'Photo Vault ist auf diesem Gerät mit keinem Server verbunden. Öffne die App und melde dich an, dann stehen die Fotos aus dem Archiv hier zur Wahl.'**
+  String get abgabeNichtAngemeldet;
+
+  /// No description provided for @abgabeOhneNetz.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Server ist nicht zu erreichen. Die Fotos aus dem Archiv kommen von dort: mit dem Internet oder dem Heimnetz verbinden und erneut versuchen.'**
+  String get abgabeOhneNetz;
+
+  /// No description provided for @abgabeErneut.
+  ///
+  /// In de, this message translates to:
+  /// **'Erneut versuchen'**
+  String get abgabeErneut;
+
+  /// No description provided for @abgabeNichtsPassend.
+  ///
+  /// In de, this message translates to:
+  /// **'Diese App nimmt weder Fotos noch Videos.'**
+  String get abgabeNichtsPassend;
+
   /// No description provided for @albumOfflineSpeichern.
   ///
   /// In de, this message translates to:

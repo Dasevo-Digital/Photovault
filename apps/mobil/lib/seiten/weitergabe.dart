@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:flutter/foundation.dart';
 import 'package:kern/abgleich/verbindung.dart';
 import 'package:kern/db/database.dart';
 import 'package:kern/db/rasterzeile.dart';
@@ -120,7 +119,10 @@ class Weitergabe {
       'api/v1/aufnahmen/${Uri.encodeComponent(a.id)}/ohneort',
       ziel,
     );
-    final name = nameOhneOrt(a.originalFileName, jpeg: await _istJpeg(ziel));
+    final name = nameOhneOrt(
+      a.originalFileName,
+      jpeg: await beginntWieJpeg(ziel),
+    );
     // Unter dem Namen, unter dem sie ankommt – nur nie ausserhalb des
     // Ordners.
     final dateiname = p.basename(name);
@@ -137,18 +139,20 @@ class Weitergabe {
       ohneOrt: true,
     );
   }
+}
 
-  static Future<bool> _istJpeg(File f) async {
-    final kopf = await f
-        .openRead(0, 2)
-        .fold(<int>[], (alle, teil) => alle..addAll(teil));
-    return kopf.length == 2 && kopf[0] == 0xFF && kopf[1] == 0xD8;
-  }
+/// Ob [f] mit dem Kopf eines JPEG beginnt – so erkennt das Teilen, ob
+/// `ohneort` statt eines HEIC oder RAW ein JPEG schickte. Auch die Auswahl
+/// für andere Apps (#761, lib/abgabe/holen.dart).
+Future<bool> beginntWieJpeg(File f) async {
+  final kopf = await f
+      .openRead(0, 2)
+      .fold(<int>[], (alle, teil) => alle..addAll(teil));
+  return kopf.length == 2 && kopf[0] == 0xFF && kopf[1] == 0xD8;
 }
 
 /// Der Name der Fassung ohne Ort: der des Originals – kam statt eines HEIC
 /// oder RAW ein JPEG ([jpeg]), mit `.jpg`.
-@visibleForTesting
 String nameOhneOrt(String original, {required bool jpeg}) {
   const jpegEndungen = {'.jpg', '.jpeg', '.jpe'};
   if (!jpeg || jpegEndungen.contains(p.extension(original).toLowerCase())) {

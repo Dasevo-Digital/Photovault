@@ -68,6 +68,50 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <!-- Fotos aus dem Archiv für andere Apps (#761, Abgabe.kt): Fragt ein
+             Messenger, eine Mail-App oder ein Formular nach einem Foto oder
+             Video, steht Photo Vault neben der Galerie zur Wahl. PICK auch
+             mit einer Adresse der Mediathek (vnd.android.cursor.dir/…),
+             wie ältere Apps fragen. -->
+        <activity
+            android:name=".Abgabe"
+            android:exported="true"
+            android:taskAffinity=""
+            android:theme="@style/LaunchTheme"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
+            android:hardwareAccelerated="true"
+            android:windowSoftInputMode="adjustResize">
+            <meta-data
+              android:name="io.flutter.embedding.android.NormalTheme"
+              android:resource="@style/NormalTheme"
+              />
+            <intent-filter>
+                <action android:name="android.intent.action.GET_CONTENT"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.OPENABLE"/>
+                <data android:mimeType="image/*"/>
+                <data android:mimeType="video/*"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.PICK"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="image/*"/>
+                <data android:mimeType="video/*"/>
+                <data android:mimeType="vnd.android.cursor.dir/image"/>
+                <data android:mimeType="vnd.android.cursor.dir/video"/>
+            </intent-filter>
+        </activity>
+        <!-- Die Dateien der Auswahl (#761): nur cache/abgabe/, nur auf Zeit
+             und nur für die App, die gefragt hat. -->
+        <provider
+            android:name=".Abgabedatei"
+            android:authorities="${applicationId}.abgabe"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/abgabe_pfade"/>
+        </provider>
         <!-- Das Widget „Fotos aus …“ (#701, Fotowidget.kt). -->
         <receiver
             android:name=".Fotowidget"

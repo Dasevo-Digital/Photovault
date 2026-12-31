@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Wohin die Auswahl für andere Apps (#761, Abgabe.kt) ihre Dateien legt:
+     lib/abgabe/holen.dart, ein Ordner je Auswahl. Sie räumt sie nach einem
+     Tag weg, beim Abmelden und mit „Zwischenspeicher leeren“ sofort. -->
+<paths>
+    <cache-path name="abgabe" path="abgabe/" />
+</paths>

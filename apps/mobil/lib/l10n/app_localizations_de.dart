@@ -3991,6 +3991,80 @@ class AppTexteDe extends AppTexte {
   String get teilenWandelt => 'Die Fotos werden als JPEG geholt …';
 
   @override
+  String get abgabeTitel => 'Für eine andere App';
+
+  @override
+  String abgabeFuer(String app) {
+    return 'Für $app';
+  }
+
+  @override
+  String get abgabeOhneOrt => 'Ohne Ort';
+
+  @override
+  String get abgabeOhneOrtHinweis =>
+      'Fotos als JPEG mit der Bearbeitung, Videos als MP4. Datum und Kamera kommen bei Fotos mit, der Ort nie.';
+
+  @override
+  String get abgabeOriginalHinweis =>
+      'Wie aufgenommen, mit Ort. Aus einer Privatzone Fotos ohne Ort, Videos von dort gar nicht.';
+
+  @override
+  String get abgabeNurOhneOrt =>
+      'Die App nimmt nur einzelne Formate: Fotos kommen als JPEG, Videos als MP4, beide ohne Ort.';
+
+  @override
+  String abgabeUebergeben(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n übergeben',
+      one: '1 übergeben',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String abgabeLaedt(int nr, int von) {
+    return 'Lade $nr von $von …';
+  }
+
+  @override
+  String get abgabeWandelt => 'Der Server wandelt das Video um …';
+
+  @override
+  String abgabeTeils(int geladen, int von) {
+    return '$geladen von $von sind da, die übrigen kamen nicht vom Server. Nur diese übergeben?';
+  }
+
+  @override
+  String abgabeHeikelText(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other:
+          '$n Fotos könnten heikel sein – etwa ohne Kleidung oder Kinder in Badekleidung. Wer die Dateien bekommt, kann sie weitergeben.',
+      one:
+          '1 Foto könnte heikel sein – etwa ohne Kleidung oder ein Kind in Badekleidung. Wer die Datei bekommt, kann sie weitergeben.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get abgabeNichtAngemeldet =>
+      'Photo Vault ist auf diesem Gerät mit keinem Server verbunden. Öffne die App und melde dich an, dann stehen die Fotos aus dem Archiv hier zur Wahl.';
+
+  @override
+  String get abgabeOhneNetz =>
+      'Der Server ist nicht zu erreichen. Die Fotos aus dem Archiv kommen von dort: mit dem Internet oder dem Heimnetz verbinden und erneut versuchen.';
+
+  @override
+  String get abgabeErneut => 'Erneut versuchen';
+
+  @override
+  String get abgabeNichtsPassend => 'Diese App nimmt weder Fotos noch Videos.';
+
+  @override
   String get albumOfflineSpeichern => 'Auf diesem Gerät offline behalten';
 
   @override

@@ -49,15 +49,18 @@ Future<void> trotzdemTeilen(
   TrotzdemTeilen(ids, jetzt ?? DateTime.now()).alsJson(),
 );
 
-/// Zeigt [aufnahmen] als Liste und fragt; `null`, wenn abgebrochen.
+/// Zeigt [aufnahmen] als Liste und fragt; `null`, wenn abgebrochen. Mit
+/// [text] statt des Satzes über Links – etwa für die Auswahl aus anderen
+/// Apps (#761), wo die Datei hinausgeht.
 Future<Heikelwahl?> frageHeikel(
   BuildContext context,
   Serververbindung verbindung,
-  List<Map<String, Object?>> aufnahmen,
-) => showDialog<Heikelwahl>(
+  List<Map<String, Object?>> aufnahmen, {
+  String? text,
+}) => showDialog<Heikelwahl>(
   context: context,
   builder: (context) =>
-      Heikeldialog(verbindung: verbindung, aufnahmen: aufnahmen),
+      Heikeldialog(verbindung: verbindung, aufnahmen: aufnahmen, text: text),
 );
 
 class Heikeldialog extends StatelessWidget {
@@ -65,10 +68,14 @@ class Heikeldialog extends StatelessWidget {
     super.key,
     required this.verbindung,
     required this.aufnahmen,
+    this.text,
   });
 
   final Serververbindung verbindung;
   final List<Map<String, Object?>> aufnahmen;
+
+  /// Was über der Liste steht; ohne den Satz über Links.
+  final String? text;
 
   @override
   Widget build(BuildContext context) {
@@ -82,7 +89,7 @@ class Heikeldialog extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(t.heikelText(aufnahmen.length)),
+            Text(text ?? t.heikelText(aufnahmen.length)),
             const SizedBox(height: 12),
             Flexible(
               child: GridView.extent(
