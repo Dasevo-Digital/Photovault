@@ -391,10 +391,14 @@ void main() {
 
     test('verschieben nimmt die Verbindung zum Server mit', () async {
       File(p.join(ort.path, 'verbindung.json')).writeAsStringSync('{}');
+      // Und den Familienkalender ohne Server (#763).
+      File(p.join(ort.path, 'kalender.json')).writeAsStringSync('{}');
       final neu = Directory(p.join(wurzel.path, 'neu'))..createSync();
       await LibraryLocation.verschiebe(ort, neu);
       expect(File(p.join(neu.path, 'verbindung.json')).existsSync(), isTrue);
       expect(File(p.join(ort.path, 'verbindung.json')).existsSync(), isFalse);
+      expect(File(p.join(neu.path, 'kalender.json')).existsSync(), isTrue);
+      expect(File(p.join(ort.path, 'kalender.json')).existsSync(), isFalse);
       expect(
         File(
           p.join(neu.path, 'library', 'originals', 'a.jpg'),

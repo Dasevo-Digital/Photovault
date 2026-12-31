@@ -853,25 +853,34 @@ class _TimelineScreenState extends State<TimelineScreen>
                                 onTap: (asset) =>
                                     rasterKlick(Rasterzeile.aus(asset)),
                               )
-                            : MonthGroupedAssetGrid(
-                                assets: assets,
-                                paths: widget.library.paths,
-                                highlightAssetId: _hervorheben,
-                                aktiveKachelId: aktiveKachel,
-                                nachObenSignal: widget.nachObenSignal,
-                                selectedIds: _selected,
-                                onLongPress: (asset) => _toggle(asset.id),
-                                onHeaderTap: (g) => _toggleGroup(g),
-                                onTagesKopfTap: (g) =>
-                                    _toggleGroup(g, tag: true),
-                                onTap: rasterKlick,
-                                kachelbreite: _kachelbreite,
-                                form: _form,
-                                gliedern: _gliedert,
-                                mitTagen: _wirksamMitTagen,
-                                absteigend: sortierungAbsteigend(_sortierung),
-                                onScrollNearEnd: () =>
-                                    _maybeGrowWindow(assets.length),
+                            // Die Namen der Tage aus dem Familienkalender
+                            // (#763) kommen nach dem ersten Bild.
+                            : ValueListenableBuilder(
+                                valueListenable: widget.library.tagestitel,
+                                builder: (context, titel, _) =>
+                                    MonthGroupedAssetGrid(
+                                      assets: assets,
+                                      paths: widget.library.paths,
+                                      highlightAssetId: _hervorheben,
+                                      aktiveKachelId: aktiveKachel,
+                                      nachObenSignal: widget.nachObenSignal,
+                                      selectedIds: _selected,
+                                      onLongPress: (asset) => _toggle(asset.id),
+                                      onHeaderTap: (g) => _toggleGroup(g),
+                                      onTagesKopfTap: (g) =>
+                                          _toggleGroup(g, tag: true),
+                                      onTap: rasterKlick,
+                                      kachelbreite: _kachelbreite,
+                                      form: _form,
+                                      gliedern: _gliedert,
+                                      mitTagen: _wirksamMitTagen,
+                                      absteigend: sortierungAbsteigend(
+                                        _sortierung,
+                                      ),
+                                      tagestitel: titel.fuer,
+                                      onScrollNearEnd: () =>
+                                          _maybeGrowWindow(assets.length),
+                                    ),
                               );
                       },
                     ),

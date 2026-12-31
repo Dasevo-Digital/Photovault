@@ -5792,6 +5792,131 @@ class AppTexteDe extends AppTexte {
   String get einstBeschrKarte => 'Kachelquelle der dunklen Karte';
 
   @override
+  String get einstAbschnittKalender => 'Familienkalender';
+
+  @override
+  String get einstBeschrKalender =>
+      'Termine geben Tagen, Reisen und Alben ihre Namen';
+
+  @override
+  String get einstKalenderText =>
+      'Termine aus einem Kalender (ICS) benennen die Tage in der Zeitleiste, Reisevorschläge und Erinnerungen, schlagen Alben vor, und die Suche findet Fotos über den Termintitel. Es zählen nur Termine, an denen Fotos entstanden sind. Die Termine sieht nur dieses Konto.';
+
+  @override
+  String get einstKalenderKeiner => 'Noch kein Kalender eingerichtet.';
+
+  @override
+  String einstKalenderTermineMitFotos(int anzahl) {
+    String _temp0 = intl.Intl.pluralLogic(
+      anzahl,
+      locale: localeName,
+      other: '$anzahl Termine mit Fotos',
+      one: 'Ein Termin mit Fotos',
+      zero: 'Noch kein Termin mit Fotos',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get einstKalenderDatei => 'ICS-Datei einlesen …';
+
+  @override
+  String get einstKalenderNurDatei =>
+      'Ohne Server lässt sich eine ICS-Datei einlesen, die der Kalender exportiert hat. Abo-Adressen, die sich selbst aktualisieren, gibt es mit einem Photo-Vault-Server.';
+
+  @override
+  String get einstKalenderAboFeld => 'Abo-Adresse';
+
+  @override
+  String get einstKalenderAboFeldHinweis => 'https://… oder webcal://…';
+
+  @override
+  String get einstKalenderAboText =>
+      'Die Adresse liegt verschlüsselt auf dem Server, wird nicht wieder angezeigt und alle sechs Stunden abgerufen. Wer sie kennt, kann den ganzen Kalender lesen – geben Sie sie nicht weiter.';
+
+  @override
+  String get einstKalenderAbonnieren => 'Abonnieren';
+
+  @override
+  String einstKalenderEintraege(int anzahl) {
+    String _temp0 = intl.Intl.pluralLogic(
+      anzahl,
+      locale: localeName,
+      other: '$anzahl Einträge',
+      one: '1 Eintrag',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String einstKalenderAbgerufen(String wann) {
+    return 'abgerufen $wann';
+  }
+
+  @override
+  String get einstKalenderAbrufen => 'Jetzt abrufen';
+
+  @override
+  String get einstKalenderEntfernen => 'Kalender entfernen';
+
+  @override
+  String einstKalenderEntfernenFrage(String name) {
+    return '„$name“ entfernen? Die Titel seiner Termine verschwinden überall.';
+  }
+
+  @override
+  String einstKalenderHinzugefuegt(String name) {
+    return 'Kalender „$name“ eingerichtet';
+  }
+
+  @override
+  String get einstKalenderAusschlussFeld => 'Ausschlusswörter';
+
+  @override
+  String get einstKalenderAusschlussHinweis =>
+      'Termine mit einem dieser Wörter im Titel bleiben unbeachtet, durch Komma getrennt – z. B. Zahnarzt, Müllabfuhr';
+
+  @override
+  String get einstKalenderAusschlussGespeichert =>
+      'Ausschlusswörter gespeichert';
+
+  @override
+  String get einstKalenderAnPartner => 'Termine auch Partnern zeigen';
+
+  @override
+  String get einstKalenderAnPartnerText =>
+      'Wer Ihre Bibliothek als Partner sieht, bekommt die Titel der Termine mit Fotos dazu – nicht die Kalender selbst.';
+
+  @override
+  String get kalenderFehlerKeinKalender => 'Das ist keine Kalenderdatei (ICS).';
+
+  @override
+  String get kalenderFehlerZuGross =>
+      'Der Kalender ist zu groß (höchstens 4 MB).';
+
+  @override
+  String get kalenderFehlerZuViele => 'Mehr als 20 Kalender gehen nicht.';
+
+  @override
+  String get kalenderFehlerNurHttps =>
+      'Nur Adressen mit https:// oder webcal:// gehen.';
+
+  @override
+  String get kalenderFehlerAdresse => 'Das ist keine Adresse.';
+
+  @override
+  String get kalenderFehlerAbruf => 'Der Kalender ließ sich nicht abrufen.';
+
+  @override
+  String get kalenderFehlerVerweigert =>
+      'Der Kalenderdienst kennt die Adresse nicht oder verweigert den Zugriff.';
+
+  @override
+  String kalenderFehlerAllgemein(String kennung) {
+    return 'Das ging nicht ($kennung).';
+  }
+
+  @override
   String get einstKartenNetzHinweis =>
       'Die Karte holt ihre Kacheln beim Anzeigen von OpenStreetMap, OpenTopoMap, Esri und – beim Gelände – von AWS Open Data. Deren Server erfahren dabei, welchen Ausschnitt du ansiehst, und damit ungefähr, wo deine Fotos entstanden sind. Ohne Karte verlässt nichts davon den Rechner: Land, Region und Stadt zu einem GPS-Ort schlägt die App im heruntergeladenen Ortsverzeichnis nach.';
 
@@ -9668,6 +9793,32 @@ class AppTexteDe extends AppTexte {
 
   @override
   String get vorschlaegeLaeuft => 'Der Durchgang läuft …';
+
+  @override
+  String get vorschlaegeTermineTitel => 'Termine als Album';
+
+  @override
+  String get vorschlaegeTermineText =>
+      'Aus dem Familienkalender: Termine mit mehreren Fotos, zu denen es noch kein Album gibt.';
+
+  @override
+  String vorschlaegeTerminFotos(String zeitraum, int anzahl) {
+    String _temp0 = intl.Intl.pluralLogic(
+      anzahl,
+      locale: localeName,
+      other: '$anzahl Fotos',
+      one: '1 Foto',
+    );
+    return '$zeitraum · $_temp0';
+  }
+
+  @override
+  String get vorschlaegeTerminAnlegen => 'Als Album anlegen';
+
+  @override
+  String vorschlaegeTerminAngelegt(String name) {
+    return 'Album „$name“ angelegt';
+  }
 
   @override
   String get datenschutzExportTitel => 'Datenschutzexport';

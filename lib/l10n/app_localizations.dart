@@ -9301,6 +9301,186 @@ abstract class AppTexte {
   /// **'Kachelquelle der dunklen Karte'**
   String get einstBeschrKarte;
 
+  /// No description provided for @einstAbschnittKalender.
+  ///
+  /// In de, this message translates to:
+  /// **'Familienkalender'**
+  String get einstAbschnittKalender;
+
+  /// No description provided for @einstBeschrKalender.
+  ///
+  /// In de, this message translates to:
+  /// **'Termine geben Tagen, Reisen und Alben ihre Namen'**
+  String get einstBeschrKalender;
+
+  /// No description provided for @einstKalenderText.
+  ///
+  /// In de, this message translates to:
+  /// **'Termine aus einem Kalender (ICS) benennen die Tage in der Zeitleiste, Reisevorschläge und Erinnerungen, schlagen Alben vor, und die Suche findet Fotos über den Termintitel. Es zählen nur Termine, an denen Fotos entstanden sind. Die Termine sieht nur dieses Konto.'**
+  String get einstKalenderText;
+
+  /// No description provided for @einstKalenderKeiner.
+  ///
+  /// In de, this message translates to:
+  /// **'Noch kein Kalender eingerichtet.'**
+  String get einstKalenderKeiner;
+
+  /// No description provided for @einstKalenderTermineMitFotos.
+  ///
+  /// In de, this message translates to:
+  /// **'{anzahl, plural, =0{Noch kein Termin mit Fotos} =1{Ein Termin mit Fotos} other{{anzahl} Termine mit Fotos}}'**
+  String einstKalenderTermineMitFotos(int anzahl);
+
+  /// No description provided for @einstKalenderDatei.
+  ///
+  /// In de, this message translates to:
+  /// **'ICS-Datei einlesen …'**
+  String get einstKalenderDatei;
+
+  /// No description provided for @einstKalenderNurDatei.
+  ///
+  /// In de, this message translates to:
+  /// **'Ohne Server lässt sich eine ICS-Datei einlesen, die der Kalender exportiert hat. Abo-Adressen, die sich selbst aktualisieren, gibt es mit einem Photo-Vault-Server.'**
+  String get einstKalenderNurDatei;
+
+  /// No description provided for @einstKalenderAboFeld.
+  ///
+  /// In de, this message translates to:
+  /// **'Abo-Adresse'**
+  String get einstKalenderAboFeld;
+
+  /// No description provided for @einstKalenderAboFeldHinweis.
+  ///
+  /// In de, this message translates to:
+  /// **'https://… oder webcal://…'**
+  String get einstKalenderAboFeldHinweis;
+
+  /// No description provided for @einstKalenderAboText.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Adresse liegt verschlüsselt auf dem Server, wird nicht wieder angezeigt und alle sechs Stunden abgerufen. Wer sie kennt, kann den ganzen Kalender lesen – geben Sie sie nicht weiter.'**
+  String get einstKalenderAboText;
+
+  /// No description provided for @einstKalenderAbonnieren.
+  ///
+  /// In de, this message translates to:
+  /// **'Abonnieren'**
+  String get einstKalenderAbonnieren;
+
+  /// No description provided for @einstKalenderEintraege.
+  ///
+  /// In de, this message translates to:
+  /// **'{anzahl, plural, =1{1 Eintrag} other{{anzahl} Einträge}}'**
+  String einstKalenderEintraege(int anzahl);
+
+  /// No description provided for @einstKalenderAbgerufen.
+  ///
+  /// In de, this message translates to:
+  /// **'abgerufen {wann}'**
+  String einstKalenderAbgerufen(String wann);
+
+  /// No description provided for @einstKalenderAbrufen.
+  ///
+  /// In de, this message translates to:
+  /// **'Jetzt abrufen'**
+  String get einstKalenderAbrufen;
+
+  /// No description provided for @einstKalenderEntfernen.
+  ///
+  /// In de, this message translates to:
+  /// **'Kalender entfernen'**
+  String get einstKalenderEntfernen;
+
+  /// No description provided for @einstKalenderEntfernenFrage.
+  ///
+  /// In de, this message translates to:
+  /// **'„{name}“ entfernen? Die Titel seiner Termine verschwinden überall.'**
+  String einstKalenderEntfernenFrage(String name);
+
+  /// No description provided for @einstKalenderHinzugefuegt.
+  ///
+  /// In de, this message translates to:
+  /// **'Kalender „{name}“ eingerichtet'**
+  String einstKalenderHinzugefuegt(String name);
+
+  /// No description provided for @einstKalenderAusschlussFeld.
+  ///
+  /// In de, this message translates to:
+  /// **'Ausschlusswörter'**
+  String get einstKalenderAusschlussFeld;
+
+  /// No description provided for @einstKalenderAusschlussHinweis.
+  ///
+  /// In de, this message translates to:
+  /// **'Termine mit einem dieser Wörter im Titel bleiben unbeachtet, durch Komma getrennt – z. B. Zahnarzt, Müllabfuhr'**
+  String get einstKalenderAusschlussHinweis;
+
+  /// No description provided for @einstKalenderAusschlussGespeichert.
+  ///
+  /// In de, this message translates to:
+  /// **'Ausschlusswörter gespeichert'**
+  String get einstKalenderAusschlussGespeichert;
+
+  /// No description provided for @einstKalenderAnPartner.
+  ///
+  /// In de, this message translates to:
+  /// **'Termine auch Partnern zeigen'**
+  String get einstKalenderAnPartner;
+
+  /// No description provided for @einstKalenderAnPartnerText.
+  ///
+  /// In de, this message translates to:
+  /// **'Wer Ihre Bibliothek als Partner sieht, bekommt die Titel der Termine mit Fotos dazu – nicht die Kalender selbst.'**
+  String get einstKalenderAnPartnerText;
+
+  /// No description provided for @kalenderFehlerKeinKalender.
+  ///
+  /// In de, this message translates to:
+  /// **'Das ist keine Kalenderdatei (ICS).'**
+  String get kalenderFehlerKeinKalender;
+
+  /// No description provided for @kalenderFehlerZuGross.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Kalender ist zu groß (höchstens 4 MB).'**
+  String get kalenderFehlerZuGross;
+
+  /// No description provided for @kalenderFehlerZuViele.
+  ///
+  /// In de, this message translates to:
+  /// **'Mehr als 20 Kalender gehen nicht.'**
+  String get kalenderFehlerZuViele;
+
+  /// No description provided for @kalenderFehlerNurHttps.
+  ///
+  /// In de, this message translates to:
+  /// **'Nur Adressen mit https:// oder webcal:// gehen.'**
+  String get kalenderFehlerNurHttps;
+
+  /// No description provided for @kalenderFehlerAdresse.
+  ///
+  /// In de, this message translates to:
+  /// **'Das ist keine Adresse.'**
+  String get kalenderFehlerAdresse;
+
+  /// No description provided for @kalenderFehlerAbruf.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Kalender ließ sich nicht abrufen.'**
+  String get kalenderFehlerAbruf;
+
+  /// No description provided for @kalenderFehlerVerweigert.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Kalenderdienst kennt die Adresse nicht oder verweigert den Zugriff.'**
+  String get kalenderFehlerVerweigert;
+
+  /// No description provided for @kalenderFehlerAllgemein.
+  ///
+  /// In de, this message translates to:
+  /// **'Das ging nicht ({kennung}).'**
+  String kalenderFehlerAllgemein(String kennung);
+
   /// No description provided for @einstKartenNetzHinweis.
   ///
   /// In de, this message translates to:
@@ -14838,6 +15018,36 @@ abstract class AppTexte {
   /// In de, this message translates to:
   /// **'Der Durchgang läuft …'**
   String get vorschlaegeLaeuft;
+
+  /// No description provided for @vorschlaegeTermineTitel.
+  ///
+  /// In de, this message translates to:
+  /// **'Termine als Album'**
+  String get vorschlaegeTermineTitel;
+
+  /// No description provided for @vorschlaegeTermineText.
+  ///
+  /// In de, this message translates to:
+  /// **'Aus dem Familienkalender: Termine mit mehreren Fotos, zu denen es noch kein Album gibt.'**
+  String get vorschlaegeTermineText;
+
+  /// No description provided for @vorschlaegeTerminFotos.
+  ///
+  /// In de, this message translates to:
+  /// **'{zeitraum} · {anzahl, plural, =1{1 Foto} other{{anzahl} Fotos}}'**
+  String vorschlaegeTerminFotos(String zeitraum, int anzahl);
+
+  /// No description provided for @vorschlaegeTerminAnlegen.
+  ///
+  /// In de, this message translates to:
+  /// **'Als Album anlegen'**
+  String get vorschlaegeTerminAnlegen;
+
+  /// No description provided for @vorschlaegeTerminAngelegt.
+  ///
+  /// In de, this message translates to:
+  /// **'Album „{name}“ angelegt'**
+  String vorschlaegeTerminAngelegt(String name);
 
   /// No description provided for @datenschutzExportTitel.
   ///

@@ -5755,6 +5755,130 @@ class AppTexteEn extends AppTexte {
   String get einstBeschrKarte => 'Tile source for the dark map';
 
   @override
+  String get einstAbschnittKalender => 'Family calendar';
+
+  @override
+  String get einstBeschrKalender =>
+      'Events give days, trips and albums their names';
+
+  @override
+  String get einstKalenderText =>
+      'Events from a calendar (ICS) name the days in the timeline, trip suggestions and memories, suggest albums, and search finds photos by the event title. Only events with photos taken during them count. Only this account sees the events.';
+
+  @override
+  String get einstKalenderKeiner => 'No calendar set up yet.';
+
+  @override
+  String einstKalenderTermineMitFotos(int anzahl) {
+    String _temp0 = intl.Intl.pluralLogic(
+      anzahl,
+      locale: localeName,
+      other: '$anzahl events with photos',
+      one: 'One event with photos',
+      zero: 'No event with photos yet',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get einstKalenderDatei => 'Import ICS file …';
+
+  @override
+  String get einstKalenderNurDatei =>
+      'Without a server you can import an ICS file exported from your calendar. Subscription addresses that update themselves need a Photo Vault server.';
+
+  @override
+  String get einstKalenderAboFeld => 'Subscription address';
+
+  @override
+  String get einstKalenderAboFeldHinweis => 'https://… or webcal://…';
+
+  @override
+  String get einstKalenderAboText =>
+      'The address is stored encrypted on the server, is never shown again and is fetched every six hours. Anyone who knows it can read the whole calendar – do not pass it on.';
+
+  @override
+  String get einstKalenderAbonnieren => 'Subscribe';
+
+  @override
+  String einstKalenderEintraege(int anzahl) {
+    String _temp0 = intl.Intl.pluralLogic(
+      anzahl,
+      locale: localeName,
+      other: '$anzahl entries',
+      one: '1 entry',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String einstKalenderAbgerufen(String wann) {
+    return 'fetched $wann';
+  }
+
+  @override
+  String get einstKalenderAbrufen => 'Fetch now';
+
+  @override
+  String get einstKalenderEntfernen => 'Remove calendar';
+
+  @override
+  String einstKalenderEntfernenFrage(String name) {
+    return 'Remove “$name”? The titles of its events disappear everywhere.';
+  }
+
+  @override
+  String einstKalenderHinzugefuegt(String name) {
+    return 'Calendar “$name” added';
+  }
+
+  @override
+  String get einstKalenderAusschlussFeld => 'Excluded words';
+
+  @override
+  String get einstKalenderAusschlussHinweis =>
+      'Events with one of these words in their title are ignored, separated by commas – e.g. dentist, bin collection';
+
+  @override
+  String get einstKalenderAusschlussGespeichert => 'Excluded words saved';
+
+  @override
+  String get einstKalenderAnPartner => 'Show events to partners too';
+
+  @override
+  String get einstKalenderAnPartnerText =>
+      'Anyone who sees your library as a partner also gets the titles of events with photos – not the calendars themselves.';
+
+  @override
+  String get kalenderFehlerKeinKalender => 'This is not a calendar file (ICS).';
+
+  @override
+  String get kalenderFehlerZuGross =>
+      'The calendar is too large (4 MB at most).';
+
+  @override
+  String get kalenderFehlerZuViele => 'No more than 20 calendars.';
+
+  @override
+  String get kalenderFehlerNurHttps =>
+      'Only addresses starting with https:// or webcal:// work.';
+
+  @override
+  String get kalenderFehlerAdresse => 'That is not an address.';
+
+  @override
+  String get kalenderFehlerAbruf => 'The calendar could not be fetched.';
+
+  @override
+  String get kalenderFehlerVerweigert =>
+      'The calendar service does not know the address or refuses access.';
+
+  @override
+  String kalenderFehlerAllgemein(String kennung) {
+    return 'That did not work ($kennung).';
+  }
+
+  @override
   String get einstKartenNetzHinweis =>
       'The map fetches its tiles as you look at it – from OpenStreetMap, OpenTopoMap, Esri and, for terrain, AWS Open Data. Those servers learn which section you are viewing, and with it roughly where your photographs were taken. Without the map nothing of this leaves the machine: country, region and town for a GPS position are looked up in the downloaded place directory.';
 
@@ -9615,6 +9739,32 @@ class AppTexteEn extends AppTexte {
 
   @override
   String get vorschlaegeLaeuft => 'The pass is running …';
+
+  @override
+  String get vorschlaegeTermineTitel => 'Events as albums';
+
+  @override
+  String get vorschlaegeTermineText =>
+      'From the family calendar: events with several photos that have no album yet.';
+
+  @override
+  String vorschlaegeTerminFotos(String zeitraum, int anzahl) {
+    String _temp0 = intl.Intl.pluralLogic(
+      anzahl,
+      locale: localeName,
+      other: '$anzahl photos',
+      one: '1 photo',
+    );
+    return '$zeitraum · $_temp0';
+  }
+
+  @override
+  String get vorschlaegeTerminAnlegen => 'Create album';
+
+  @override
+  String vorschlaegeTerminAngelegt(String name) {
+    return 'Album “$name” created';
+  }
 
   @override
   String get datenschutzExportTitel => 'Privacy export';

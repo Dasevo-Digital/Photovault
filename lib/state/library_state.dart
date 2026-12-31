@@ -65,6 +65,8 @@ import 'package:kern/services/modell_halter.dart';
 import '../services/platform/folder_access.dart';
 import 'package:kern/services/asset_display_path.dart';
 import 'package:kern/services/datierung.dart';
+import 'package:kern/services/kalenderquellen.dart';
+import 'package:kern/services/kalendertermine.dart';
 import '../services/native_image_converter.dart';
 import '../services/hochskalieren_ablegen.dart';
 import '../services/restore_queue_service.dart';
@@ -97,6 +99,7 @@ import 'package:kern/abgleich/abgleich.dart';
 import 'package:kern/abgleich/kachelumleitung.dart' show serverLiefertKacheln;
 import 'package:kern/abgleich/dateibeschaffung.dart';
 import 'package:kern/abgleich/heimnetz.dart';
+import 'package:kern/abgleich/kalender.dart';
 import 'package:kern/abgleich/rechenhilfe.dart';
 import 'package:kern/abgleich/sicherung.dart';
 import 'package:kern/abgleich/speicher.dart';
@@ -988,6 +991,7 @@ class LibraryState extends ChangeNotifier {
     _modellFreigabeTimer?.cancel();
     _speicherUhr?.cancel();
     _heimnetzUhr?.cancel();
+    _kalenderUhr?.cancel();
     Future<void> mitFrist(String was, Future<void> Function() schritt) async {
       try {
         await schritt().timeout(const Duration(seconds: 3));
@@ -1055,6 +1059,8 @@ class LibraryState extends ChangeNotifier {
     _referenzAbgleich?.beende();
     _referenzAbgleich = null;
     _modellFreigabeTimer?.cancel();
+    _kalenderUhr?.cancel();
+    _kalenderUhr = null;
     _vorratsDb?.einbettungsvorratLeeren();
     _autoBackupTimer = null;
     _trashPurgeTimer = null;
@@ -1231,6 +1237,13 @@ class LibraryState extends ChangeNotifier {
       (_) => runAutoBackupIfDue(),
     );
 
+    // Die Namen der Termine (#763) – im selben Takt wie die Sicherung.
+    unawaited(ladeTermine());
+    _kalenderUhr = Timer.periodic(
+      const Duration(minutes: 30),
+      (_) => unawaited(ladeTermine()),
+    );
+
     // Automatischer Papierkorb-Ablauf – aus demselben Grund (kein
     // Hintergrunddienst) ebenfalls einmal direkt beim Start geprüft und
     // danach regelmäßig. Ein gröberes Intervall als beim Backup reicht hier,
@@ -1312,6 +1325,50 @@ class LibraryState extends ChangeNotifier {
   /// Abbruch einen Hinweis (siehe serversperre.dart).
   void _nurOhneServer() {
     if (verbunden) throw StateError('pv_nur_ueber_server');
+  }
+
+  // --- Familienkalender (#763) ---------------------------------------------
+
+  /// Wo die Kalender liegen: verbunden beim Konto auf dem Server, sonst in
+  /// `kalender.json` neben der Datenbank (siehe kalenderquellen.dart, warum
+  /// nicht in der Bibliothek).
+  Kalenderverwaltung get kalender {
+    final a = abgleich;
+    if (a != null) return Serverkalender(a.verbindung);
+    return LokalerKalender(Kalenderablage.neben(paths.root.parent), db);
+  }
+
+  /// Die Termine mit Fotos – eigene und, verbunden, die von Partnern, die
+  /// sie mitgeben. Leer, solange kein Kalender eingerichtet ist.
+  List<Termin> get termine => _termine;
+  List<Termin> _termine = const [];
+
+  /// Die Namen der Tage für die Zeitleiste; ändert sich mit [termine].
+  final tagestitel = ValueNotifier<Tagestitel>(Tagestitel.leer);
+
+  Timer? _kalenderUhr;
+  Future<void>? _termineLaden;
+
+  /// Liest die Termine neu – beim Öffnen, alle halbe Stunde (neue Fotos
+  /// können einen Termin erst zu einem mit Fotos machen) und nach jeder
+  /// Änderung an den Kalendern. Ein Fehler lässt die bisherigen stehen.
+  Future<void> ladeTermine() =>
+      _termineLaden ??= _ladeTermine().whenComplete(() => _termineLaden = null);
+
+  Future<void> _ladeTermine() async {
+    if (_datenbankGeschlossen || _beendet) return;
+    final List<Termin> neu;
+    try {
+      neu = await kalender.termine();
+    } on Object catch (e) {
+      debugPrint('Termine nicht geladen: ${e.runtimeType}');
+      return;
+    }
+    if (_beendet || listEquals(neu, _termine)) return;
+    _termine = List.unmodifiable(neu);
+    db.kalendertermine = _termine;
+    tagestitel.value = Tagestitel(_termine);
+    notifyListeners();
   }
 
   /// Gesetzt, wenn diese Bibliothek die Kopie einer Bibliothek auf einem
@@ -5675,6 +5732,8 @@ class LibraryState extends ChangeNotifier {
     _vorratsDb?.einbettungsvorratLeeren();
     _speicherUhr?.cancel();
     _heimnetzUhr?.cancel();
+    _kalenderUhr?.cancel();
+    tagestitel.dispose();
     unawaited(_heimnetzAbo?.cancel());
     heimnetz?.schliesse();
     unawaited(_abgleichsAbo?.cancel());

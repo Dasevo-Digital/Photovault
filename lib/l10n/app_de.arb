@@ -3638,6 +3638,78 @@
   "einstBeschrVokabular": "Die Begriffe, nach denen Fotos beschlagwortet werden",
   "einstAbschnittKarte": "Karte",
   "einstBeschrKarte": "Kachelquelle der dunklen Karte",
+  "einstAbschnittKalender": "Familienkalender",
+  "einstBeschrKalender": "Termine geben Tagen, Reisen und Alben ihre Namen",
+  "einstKalenderText": "Termine aus einem Kalender (ICS) benennen die Tage in der Zeitleiste, Reisevorschläge und Erinnerungen, schlagen Alben vor, und die Suche findet Fotos über den Termintitel. Es zählen nur Termine, an denen Fotos entstanden sind. Die Termine sieht nur dieses Konto.",
+  "einstKalenderKeiner": "Noch kein Kalender eingerichtet.",
+  "einstKalenderTermineMitFotos": "{anzahl, plural, =0{Noch kein Termin mit Fotos} =1{Ein Termin mit Fotos} other{{anzahl} Termine mit Fotos}}",
+  "@einstKalenderTermineMitFotos": {
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      }
+    }
+  },
+  "einstKalenderDatei": "ICS-Datei einlesen …",
+  "einstKalenderNurDatei": "Ohne Server lässt sich eine ICS-Datei einlesen, die der Kalender exportiert hat. Abo-Adressen, die sich selbst aktualisieren, gibt es mit einem Photo-Vault-Server.",
+  "einstKalenderAboFeld": "Abo-Adresse",
+  "einstKalenderAboFeldHinweis": "https://… oder webcal://…",
+  "einstKalenderAboText": "Die Adresse liegt verschlüsselt auf dem Server, wird nicht wieder angezeigt und alle sechs Stunden abgerufen. Wer sie kennt, kann den ganzen Kalender lesen – geben Sie sie nicht weiter.",
+  "einstKalenderAbonnieren": "Abonnieren",
+  "einstKalenderEintraege": "{anzahl, plural, =1{1 Eintrag} other{{anzahl} Einträge}}",
+  "@einstKalenderEintraege": {
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      }
+    }
+  },
+  "einstKalenderAbgerufen": "abgerufen {wann}",
+  "@einstKalenderAbgerufen": {
+    "placeholders": {
+      "wann": {
+        "type": "String"
+      }
+    }
+  },
+  "einstKalenderAbrufen": "Jetzt abrufen",
+  "einstKalenderEntfernen": "Kalender entfernen",
+  "einstKalenderEntfernenFrage": "„{name}“ entfernen? Die Titel seiner Termine verschwinden überall.",
+  "@einstKalenderEntfernenFrage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "einstKalenderHinzugefuegt": "Kalender „{name}“ eingerichtet",
+  "@einstKalenderHinzugefuegt": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "einstKalenderAusschlussFeld": "Ausschlusswörter",
+  "einstKalenderAusschlussHinweis": "Termine mit einem dieser Wörter im Titel bleiben unbeachtet, durch Komma getrennt – z. B. Zahnarzt, Müllabfuhr",
+  "einstKalenderAusschlussGespeichert": "Ausschlusswörter gespeichert",
+  "einstKalenderAnPartner": "Termine auch Partnern zeigen",
+  "einstKalenderAnPartnerText": "Wer Ihre Bibliothek als Partner sieht, bekommt die Titel der Termine mit Fotos dazu – nicht die Kalender selbst.",
+  "kalenderFehlerKeinKalender": "Das ist keine Kalenderdatei (ICS).",
+  "kalenderFehlerZuGross": "Der Kalender ist zu groß (höchstens 4 MB).",
+  "kalenderFehlerZuViele": "Mehr als 20 Kalender gehen nicht.",
+  "kalenderFehlerNurHttps": "Nur Adressen mit https:// oder webcal:// gehen.",
+  "kalenderFehlerAdresse": "Das ist keine Adresse.",
+  "kalenderFehlerAbruf": "Der Kalender ließ sich nicht abrufen.",
+  "kalenderFehlerVerweigert": "Der Kalenderdienst kennt die Adresse nicht oder verweigert den Zugriff.",
+  "kalenderFehlerAllgemein": "Das ging nicht ({kennung}).",
+  "@kalenderFehlerAllgemein": {
+    "placeholders": {
+      "kennung": {
+        "type": "String"
+      }
+    }
+  },
   "einstKartenNetzHinweis": "Die Karte holt ihre Kacheln beim Anzeigen von OpenStreetMap, OpenTopoMap, Esri und – beim Gelände – von AWS Open Data. Deren Server erfahren dabei, welchen Ausschnitt du ansiehst, und damit ungefähr, wo deine Fotos entstanden sind. Ohne Karte verlässt nichts davon den Rechner: Land, Region und Stadt zu einem GPS-Ort schlägt die App im heruntergeladenen Ortsverzeichnis nach.",
   "einstCartoText": "Die dunkle Karte zeichnet von Haus aus umgefärbte OpenStreetMap-Kacheln – ohne Anmeldung und ohne Schlüssel. Wer den feineren CARTO-Schnitt möchte, trägt hier einen Schlüssel ein.",
   "einstCartoAktiv": "CARTO Dark Matter, bis Zoomstufe 20.",
@@ -6287,6 +6359,28 @@
     }
   },
   "vorschlaegeLaeuft": "Der Durchgang läuft …",
+  "vorschlaegeTermineTitel": "Termine als Album",
+  "vorschlaegeTermineText": "Aus dem Familienkalender: Termine mit mehreren Fotos, zu denen es noch kein Album gibt.",
+  "vorschlaegeTerminFotos": "{zeitraum} · {anzahl, plural, =1{1 Foto} other{{anzahl} Fotos}}",
+  "@vorschlaegeTerminFotos": {
+    "placeholders": {
+      "zeitraum": {
+        "type": "String"
+      },
+      "anzahl": {
+        "type": "int"
+      }
+    }
+  },
+  "vorschlaegeTerminAnlegen": "Als Album anlegen",
+  "vorschlaegeTerminAngelegt": "Album „{name}“ angelegt",
+  "@vorschlaegeTerminAngelegt": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "@gesundheitModelleStand": {
     "placeholders": {
       "bereit": {

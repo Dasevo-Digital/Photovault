@@ -111,6 +111,12 @@ class _ReisenScreenState extends State<ReisenScreen> {
       unverortet: ohneOrt,
       bekannteIds: zugeordnet,
       verworfen: verworfen,
+      // Ein Termin, der die Reise abdeckt, gibt ihr den Namen (#763) – nur
+      // eigene: Die Reisen entstehen aus den eigenen Fotos.
+      termine: [
+        for (final termin in widget.library.termine)
+          if (termin.konto == null) termin,
+      ],
     );
     if (!mounted) return;
     setState(() {

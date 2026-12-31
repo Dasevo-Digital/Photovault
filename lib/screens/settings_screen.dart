@@ -11,6 +11,7 @@ import 'einstellungen/erscheinungsbild.dart';
 import 'einstellungen/gefahrenzone.dart';
 import 'einstellungen/gesperrter_ordner.dart';
 import 'einstellungen/hintergrund.dart';
+import 'einstellungen/kalender.dart';
 import 'einstellungen/karte.dart';
 import 'einstellungen/modelle.dart';
 import 'einstellungen/papierkorb.dart';
@@ -139,6 +140,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
       titel: t.einstAbschnittStandortdaten,
       beschreibung: t.einstBeschrStandortdaten,
       inhalt: () => [StandortdatenGruppe(_stand)],
+    ),
+    _Gruppe(
+      icon: Icons.event_outlined,
+      titel: t.einstAbschnittKalender,
+      beschreibung: t.einstBeschrKalender,
+      inhalt: () => [KalenderGruppe(_stand.library)],
     ),
     _Gruppe(
       icon: Icons.map_outlined,

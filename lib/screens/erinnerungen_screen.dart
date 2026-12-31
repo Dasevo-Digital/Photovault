@@ -198,17 +198,20 @@ class _ErinnerungenScreenState extends State<ErinnerungenScreen>
                 for (final e in s.letzte)
                   Builder(
                     builder: (context) {
-                      final kopf = t.erinnerungenTagVorJahren(
-                        _datum(
-                          context,
-                          DateTime(
-                            e.tag.year - e.jahreHer,
-                            e.tag.month,
-                            e.tag.day,
-                          ),
-                        ),
-                        e.jahreHer,
+                      final tag = DateTime(
+                        e.tag.year - e.jahreHer,
+                        e.tag.month,
+                        e.tag.day,
                       );
+                      // Der Termin an jenem Tag gibt der Erinnerung ihren
+                      // Namen (#763) – auch der gemerkten.
+                      final kopf = [
+                        ?widget.library.tagestitel.value.fuer(tag),
+                        t.erinnerungenTagVorJahren(
+                          _datum(context, tag),
+                          e.jahreHer,
+                        ),
+                      ].join(' · ');
                       final id = erinnerungsKennung(e.tag, e.jahreHer);
                       return _Gruppe(
                         ueberschrift: kopf,

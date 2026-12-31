@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:kern/services/kalenderquellen.dart' show Kalenderablage;
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -1206,6 +1207,13 @@ class LibraryLocation {
     // eigenständige Bibliothek und glich nicht mehr ab.
     final verbindungFrom = File(p.join(from.path, 'verbindung.json'));
     await nimmAuf(verbindungFrom, File(p.join(to.path, 'verbindung.json')));
+    // Der Familienkalender einer Bibliothek ohne Server (#763) liegt
+    // daneben und nicht in der Datenbank – er zieht mit.
+    final kalenderFrom = File(p.join(from.path, Kalenderablage.dateiname));
+    await nimmAuf(
+      kalenderFrom,
+      File(p.join(to.path, Kalenderablage.dateiname)),
+    );
     if (await libFrom.exists()) {
       await for (final entity in libFrom.list(recursive: true)) {
         if (entity is! File) continue;
@@ -1302,6 +1310,7 @@ class LibraryLocation {
 
     // Erst nach erfolgreichem Kopieren die Originale löschen.
     if (await verbindungFrom.exists()) await verbindungFrom.delete();
+    if (await kalenderFrom.exists()) await kalenderFrom.delete();
     if (await dbFrom.exists()) {
       await dbFrom.delete();
       for (final suffix in ['-wal', '-shm']) {

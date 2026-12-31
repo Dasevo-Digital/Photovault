@@ -5,6 +5,7 @@ import '../l10n/app_localizations.dart';
 import '../state/library_state.dart';
 import '../theme/app_spacing.dart';
 import '../widgets/profilbild.dart';
+import '../widgets/terminalben.dart';
 import 'person_suggestions_screen.dart';
 
 /// Was die Wiedererkennung gefunden hat – nach Person gebündelt.
@@ -154,6 +155,9 @@ class _VorschlaegeScreenState extends State<VorschlaegeScreen> {
               );
             },
           ),
+          // Aus dem Familienkalender (#763): Termine mit Fotos, zu denen
+          // es noch kein Album gibt.
+          Terminalben(library: widget.library),
         ],
       ),
     );

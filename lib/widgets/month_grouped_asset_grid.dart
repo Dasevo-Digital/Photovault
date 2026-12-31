@@ -223,6 +223,10 @@ class MonthGroupedAssetGrid extends StatefulWidget {
   /// In welche Richtung die Gruppen laufen – siehe [monatsgruppen].
   final bool absteigend;
 
+  /// Der Name eines Tages aus dem Familienkalender (#763), hinter dem
+  /// Datum im Tageskopf – `null`, wenn der Tag keinen hat.
+  final String? Function(DateTime tag)? tagestitel;
+
   const MonthGroupedAssetGrid({
     super.key,
     required this.assets,
@@ -242,6 +246,7 @@ class MonthGroupedAssetGrid extends StatefulWidget {
     this.form = zeitleisteFormVorgabe,
     this.gliedern = true,
     this.absteigend = true,
+    this.tagestitel,
   });
 
   @override
@@ -495,21 +500,31 @@ class _MonthGroupedAssetGridState extends State<MonthGroupedAssetGrid> {
     List<Rasterzeile> tag,
     double breite,
   ) {
+    // Nur ein Tag, der wirklich einer ist, hat einen Termin: Ein Foto
+    // „um 1985“ steht am 1. Januar und wäre sonst jedes Mal Neujahr.
+    final genau =
+        tag.first.monatsschluessel % 100 != 0 && tag.first.datierung == null;
+    final termin = genau
+        ? widget.tagestitel?.call(tag.first.fileCreatedAt)
+        : null;
     return _TagesHeader(
-      label: tag.first.monatsschluessel % 100 == 0
-          ? '${AppTexte.of(context).datierungOhneMonat} · ${tag.first.fileCreatedAt.year}'
-          : tag.first.datierung != null
-          ? datierungstext(
-              tag.first.datierung!,
-              Localizations.localeOf(context).toString(),
-            )
-          : tagesbeschriftung(
-              tag.first.fileCreatedAt,
-              AppTexte.of(context),
-              Localizations.localeOf(context).toString(),
-              heute: DateTime.now(),
-              knapp: breite < _knappeTagesbreite,
-            ),
+      label: !genau
+          ? (tag.first.monatsschluessel % 100 == 0
+                ? '${AppTexte.of(context).datierungOhneMonat} · ${tag.first.fileCreatedAt.year}'
+                : datierungstext(
+                    tag.first.datierung!,
+                    Localizations.localeOf(context).toString(),
+                  ))
+          : [
+              tagesbeschriftung(
+                tag.first.fileCreatedAt,
+                AppTexte.of(context),
+                Localizations.localeOf(context).toString(),
+                heute: DateTime.now(),
+                knapp: breite < _knappeTagesbreite,
+              ),
+              ?termin,
+            ].join(' · '),
       groupAssets: tag,
       selectedIds: widget.selectedIds,
       onTap: widget.onTagesKopfTap ?? widget.onHeaderTap,
