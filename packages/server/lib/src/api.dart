@@ -100,6 +100,7 @@ import 'web.dart';
 import 'rueckblick_api.dart';
 import 'zeilen_json.dart';
 import 'zeitangaben.dart';
+import 'zuletzt_api.dart';
 
 /// Welche Fassung der Schnittstelle der Server spricht. Steigt, sobald sich
 /// etwas so ändert, dass ein älterer Client es falsch verstünde.
@@ -173,6 +174,12 @@ Handler baueApi({
     belegungen: belegungen,
     ohneOrtAusliefern: api.dateiAus,
     heikel: heikelpruefung ?? heikelpruefungDerBibliothek,
+  );
+  // „Zuletzt bearbeitet“ und „Zuletzt geteilt“ (#764).
+  final zuletzt = Zuletztapi(
+    bibliotheken: bibliotheken,
+    freigaben: konten.freigaben,
+    teilungen: konten.albumteilungen,
   );
   // Heikle Fotos vor dem Teilen (#727).
   final heikel = Heikelapi(
@@ -587,6 +594,9 @@ Handler baueApi({
     ..delete('/api/v1/freigaben/<id>', freigabe.loeschen)
     ..post('/api/v1/freigaben/<id>/weglassen', freigabe.weglassen)
     ..post('/api/v1/heikel', heikel.pruefe)
+    // Was zuletzt bearbeitet und geteilt wurde (#764).
+    ..get('/api/v1/zuletzt/bearbeitet', zuletzt.bearbeitet)
+    ..get('/api/v1/zuletzt/geteilt', zuletzt.geteilt)
     ..get('/teilen/<link>', freigabe.seite)
     ..get('/api/v1/teilen/<link>', freigabe.inhalt)
     ..post('/api/v1/teilen/<link>/passwort', freigabe.passwort)
