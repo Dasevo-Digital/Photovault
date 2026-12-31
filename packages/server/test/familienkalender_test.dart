@@ -502,14 +502,28 @@ END:VCALENDAR
     });
   });
 
-  // Von 20 und von 21 aus: Schritt 21 (#760) kommt von einem anderen Zweig
-  // und darf den Kalender nicht überspringen lassen.
+  // Von 20 und von 21 aus: Schritt 21 (#760) entstand zur gleichen Zeit
+  // und darf den Kalender nicht überspringen lassen. Der alte Stand ist eine
+  // echte Datei dieses Standes: die heutige, zurückgebaut.
   for (final von in [20, 21]) {
     test('server.sqlite bekommt die Tabellen beim Schritt von $von auf 22', () {
       final datei = File('${ordner.path}/server_$von.sqlite');
+      Serverdatenbank.oeffne(datei).db.close();
       final alt = sqlite3.open(datei.path)
-        ..execute('CREATE TABLE konten (id TEXT PRIMARY KEY)')
-        ..execute('PRAGMA user_version = $von');
+        ..execute('DROP TABLE kalendereinstellungen')
+        ..execute('DROP TABLE kalenderquellen');
+      if (von < 21) {
+        for (final feld in [
+          'sicherung_gemeldet',
+          'sicherung_erfolg',
+          'sicherung_offen',
+          'sicherung_fehler',
+          'sicherung_gewarnt',
+        ]) {
+          alt.execute('ALTER TABLE geraete DROP COLUMN $feld');
+        }
+      }
+      alt.execute('PRAGMA user_version = $von');
       alt.close();
       final neu = Serverdatenbank.oeffne(datei);
       addTearDown(neu.schliesse);
