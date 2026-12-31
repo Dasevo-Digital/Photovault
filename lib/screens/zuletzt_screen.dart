@@ -68,17 +68,34 @@ class _ZuletztScreenState extends State<ZuletztScreen> {
   late var _art = widget.art;
   late var _strom = _neuerStrom();
 
+  /// Die Ablage des Rechners, um bei ausgeschaltetem Verlauf das zu sagen
+  /// statt „noch nichts angesehen“.
+  Zuletztablage? _ablage;
+
+  @override
+  void initState() {
+    super.initState();
+    Zuletztverlauf.ablage().then<void>((a) {
+      if (mounted) setState(() => _ablage = a);
+    }, onError: (Object _) {});
+  }
+
   Stream<List<AssetData>> _neuerStrom() => Zuletztverlauf.strom(
     widget.library.db,
     _art,
     abgleich: widget.library.abgleich,
   );
 
-  String _leer(AppTexte t) => switch (_art) {
-    Zuletztart.angesehen => t.zuletztLeerAngesehen,
-    Zuletztart.bearbeitet => t.zuletztLeerBearbeitet,
-    Zuletztart.geteilt => t.zuletztLeerGeteilt,
-  };
+  String _leer(AppTexte t) {
+    if (_art != Zuletztart.bearbeitet && _ablage?.an == false) {
+      return t.zuletztAus;
+    }
+    return switch (_art) {
+      Zuletztart.angesehen => t.zuletztLeerAngesehen,
+      Zuletztart.bearbeitet => t.zuletztLeerBearbeitet,
+      Zuletztart.geteilt => t.zuletztLeerGeteilt,
+    };
+  }
 
   @override
   Widget build(BuildContext context) {
