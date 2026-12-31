@@ -154,7 +154,15 @@ class Rollendatei {
 /// sich ein laufender Abruf abbrechen lässt ([beiAbbruch]); der Lauf bricht
 /// ab, wenn er aufhören soll oder es zu lange nicht vorangeht.
 class Bereitstellung {
-  Bereitstellung({this.bekannteVideofassung, this.videofassungen = true});
+  Bereitstellung({
+    this.bekannteVideofassung,
+    this.videofassungen = true,
+    this.beiFortschritt,
+  });
+
+  /// Wie weit das Bereitstellen ist, 0 bis 1 – soweit die Rolle es weiss,
+  /// etwa beim Rendern der Fassung einer Zeitlupe (#770).
+  final void Function(double anteil)? beiFortschritt;
 
   /// Ob der Server die Fassung eines Videos über sein Original legt (#750,
   /// `funktionen.videobearbeitung` in `/api/v1/zustand`). Ein älterer

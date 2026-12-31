@@ -53,10 +53,76 @@ enum Zusatzfotos {
   /// Abbruch der Sicherung ihn beendet ([videofassungAbbrechen]). Bis dahin
   /// lief er weiter, auch wenn niemand mehr auf ihn wartete.
   private final class Export {
+    init(fortschritt: @escaping (Double) -> Void) { self.fortschritt = fortschritt }
+
     private let sperre = NSLock()
     private var anfrage: PHImageRequestID?
     private var sitzung: AVAssetExportSession?
     private var abgebrochen = false
+    private var takt: DispatchSourceTimer?
+
+    /// Wie weit es ist (#770): erst der Download aus iCloud, dann das
+    /// Rendern. Unter iOS 26 läuft „Jetzt sichern“ bei gesperrtem
+    /// Bildschirm als BGContinuedProcessingTask; rückt deren Fortschritt
+    /// nicht weiter, hält iOS sie für hängengeblieben. Und Dart erkennt so
+    /// einen Export, der wirklich hängt.
+    private let fortschritt: (Double) -> Void
+    private var geladen = false
+    private var gemeldet = 0.0
+    private var zuletzt = Date.distantPast
+
+    /// Der Download für das Rendern ([p] von 0 bis 1): die erste Hälfte.
+    func laedt(_ p: Double) {
+      sperre.lock()
+      geladen = true
+      sperre.unlock()
+      melde(0.5 * p)
+    }
+
+    /// Das Rendern: der Rest – oder alles, wenn nichts zu laden war.
+    func rendert(_ p: Double) {
+      sperre.lock()
+      let g = geladen
+      sperre.unlock()
+      melde(g ? 0.5 + 0.5 * p : p)
+    }
+
+    /// Das Kopieren einer fertigen Bearbeitung: alles.
+    func kopiert(_ p: Double) { melde(p) }
+
+    /// Nur, was weiterrückt, und höchstens einmal je Sekunde.
+    private func melde(_ anteil: Double) {
+      let a = min(max(anteil, 0), 1)
+      sperre.lock()
+      guard a > gemeldet, a >= 1 || Date().timeIntervalSince(zuletzt) >= 1 else {
+        sperre.unlock()
+        return
+      }
+      gemeldet = a
+      zuletzt = Date()
+      sperre.unlock()
+      fortschritt(a)
+    }
+
+    /// Fragt alle zwei Sekunden, wie weit [s] ist; AVAssetExportSession
+    /// meldet es nicht von selbst.
+    func beobachte(_ s: AVAssetExportSession) {
+      let t = DispatchSource.makeTimerSource(queue: .global(qos: .utility))
+      t.schedule(deadline: .now() + 2, repeating: 2)
+      t.setEventHandler { [weak self] in self?.rendert(Double(s.progress)) }
+      sperre.lock()
+      takt = t
+      sperre.unlock()
+      t.resume()
+    }
+
+    func ende() {
+      sperre.lock()
+      let t = takt
+      takt = nil
+      sperre.unlock()
+      t?.cancel()
+    }
 
     var istAbgebrochen: Bool {
       sperre.lock()
@@ -279,7 +345,8 @@ enum Zusatzfotos {
   /// `["fehler": …]`, wenn sie sich nicht holen lässt oder das Rendern
   /// abgebrochen wurde ([videofassungAbbrechen]).
   static func videofassung(
-    kennung: String, bekannt: String?, fertig antworte: @escaping ([String: String]?) -> Void
+    kennung: String, bekannt: String?, fortschritt: @escaping (Double) -> Void = { _ in },
+    fertig antworte: @escaping ([String: String]?) -> Void
   ) {
     guard
       let film = PHAsset.fetchAssets(withLocalIdentifiers: [kennung], options: ohneFilter)
@@ -296,13 +363,14 @@ enum Zusatzfotos {
       return
     }
     // Läuft für dieses Video noch einer, wartet auf ihn niemand mehr.
-    let export = Export()
+    let export = Export(fortschritt: fortschritt)
     exportsperre.lock()
     let alt = exporte[kennung]
     exporte[kennung] = export
     exportsperre.unlock()
     alt?.brichAb()
     func fertig(_ w: [String: String]?) {
+      export.ende()
       exportsperre.lock()
       if exporte[kennung] === export { exporte[kennung] = nil }
       exportsperre.unlock()
@@ -379,8 +447,11 @@ enum Zusatzfotos {
         fertig(["kennzeichen": kennzeichen, "pfad": datei.path])
       }
       if let gerendert {
+        let kopieren = PHAssetResourceRequestOptions()
+        kopieren.isNetworkAccessAllowed = true
+        kopieren.progressHandler = { export.kopiert($0) }
         PHAssetResourceManager.default().writeData(
-          for: gerendert, toFile: entsteht, options: optionen
+          for: gerendert, toFile: entsteht, options: kopieren
         ) { fehler in
           // Lässt sich nicht abbrechen; was ganz kam, bleibt für den
           // nächsten Lauf liegen.
@@ -419,6 +490,7 @@ enum Zusatzfotos {
     optionen.version = .current
     optionen.deliveryMode = .highQualityFormat
     optionen.isNetworkAccessAllowed = true
+    optionen.progressHandler = { p, _, _, _ in export.laedt(p) }
     func versuche(_ vorgaben: [String]) {
       guard !export.istAbgebrochen else {
         fertig("Export abgebrochen")
@@ -443,7 +515,9 @@ enum Zusatzfotos {
         sitzung.outputFileType = .mov
         sitzung.shouldOptimizeForNetworkUse = true
         sitzung.metadata = angaben(film)
+        export.beobachte(sitzung)
         sitzung.exportAsynchronously {
+          export.ende()
           if sitzung.status == .completed {
             fertig(nil)
           } else {

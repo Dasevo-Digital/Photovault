@@ -117,11 +117,13 @@ class Weiterlaufen {
 
   /// Der Fortschritt in Tausendsteln je Eintrag: So rückt die Anzeige
   /// auch während eines grossen Videos weiter, und iOS hält die Aufgabe
-  /// nicht für hängengeblieben.
+  /// nicht für hängengeblieben – auch während eine Zeitlupe gerendert wird
+  /// ([Fortschritt.vorbereitet], #770).
   @visibleForTesting
   static (int, int) einheiten(Fortschritt f) {
     final gesamt = f.gesamt * 1000;
-    final erledigt = f.sicher * 1000 + ((f.anteil ?? 0) * 1000).round();
+    final anteil = f.anteil ?? f.vorbereitet ?? 0;
+    final erledigt = f.sicher * 1000 + (anteil * 1000).round();
     return (erledigt.clamp(0, gesamt), gesamt);
   }
 

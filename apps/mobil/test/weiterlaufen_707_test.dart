@@ -113,6 +113,20 @@ void main() {
     );
   });
 
+  test('#770 auch während eine Zeitlupe gerendert wird', () {
+    const rendert = Fortschritt(
+      gesamt: 4,
+      sicher: 1,
+      hochgeladen: 1,
+      vorhanden: 0,
+      fehlgeschlagen: 0,
+      vorbereitet: 0.4,
+    );
+    expect(Weiterlaufen.einheiten(rendert), (1400, 4000));
+    // Lädt sie hoch, zählt die Datei.
+    expect(Weiterlaufen.einheiten(_halb), (3250, 10000));
+  });
+
   test('#707 beginnen, melden, enden; abgelaufen ruft beiAblauf', () async {
     var abgelaufen = 0;
     final w = Weiterlaufen(kanal: _kanal)..beiAblauf = () => abgelaufen++;

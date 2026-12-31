@@ -263,6 +263,25 @@ class PhotoManagerRolle implements Kamerarolle {
     );
   }
 
+  /// Wie weit das Rendern einer Fassung drüben ist (#770), je Kennung.
+  static final _fortschritte = <String, void Function(double)>{};
+  static var _hoert = false;
+
+  /// Hört einmal je Isolate auf `videofassungFortschritt` vom Kanal.
+  static void _hoereAufFortschritt() {
+    if (_hoert) return;
+    _hoert = true;
+    _zusatzkanal.setMethodCallHandler((aufruf) async {
+      if (aufruf.method != 'videofassungFortschritt') return;
+      final w = aufruf.arguments;
+      if (w is! Map) return;
+      final kennung = w['kennung'], anteil = w['anteil'];
+      if (kennung is String && anteil is num) {
+        _fortschritte[kennung]?.call(anteil.toDouble());
+      }
+    });
+  }
+
   /// Meldet unter iOS, wie ein Download aus iCloud vorangeht – einer für
   /// alle Abrufe (je Abruf einer liesse einen Kanal liegen); ein Lauf
   /// stellt ohnehin einen Eintrag nach dem anderen bereit.
@@ -339,19 +358,29 @@ class PhotoManagerRolle implements Kamerarolle {
       }
     }
     if (a.type == AssetType.video && Platform.isIOS) {
-      final fassung = await videofassungLaden(
-        b,
-        zeitlupe: istZeitlupe(a.subtype),
-        bearbeitet: () => a.darwin.hasAdjustments,
-        kanal: (bekannt) => _zusatzkanal.invokeMapMethod<String, String>(
-          'videofassung',
-          {'kennung': a.id, 'bekannt': ?bekannt},
-        ),
-        abbrechen: () => _zusatzkanal.invokeMethod<void>(
-          'videofassungAbbrechen',
-          {'kennung': a.id},
-        ),
-      );
+      final fortschritt = StreamController<double>();
+      _hoereAufFortschritt();
+      _fortschritte[a.id] = fortschritt.add;
+      final File? fassung;
+      try {
+        fassung = await videofassungLaden(
+          b,
+          zeitlupe: istZeitlupe(a.subtype),
+          bearbeitet: () => a.darwin.hasAdjustments,
+          kanal: (bekannt) => _zusatzkanal.invokeMapMethod<String, String>(
+            'videofassung',
+            {'kennung': a.id, 'bekannt': ?bekannt},
+          ),
+          abbrechen: () => _zusatzkanal.invokeMethod<void>(
+            'videofassungAbbrechen',
+            {'kennung': a.id},
+          ),
+          fortschritt: fortschritt.stream,
+        );
+      } finally {
+        if (_fortschritte[a.id] == fortschritt.add) _fortschritte.remove(a.id);
+        unawaited(fortschritt.close());
+      }
       if (fassung != null) {
         // Die gerenderte Datei bleibt drüben liegen, bis sie sicher ist
         // (#768); dann braucht es sie nicht mehr.
@@ -431,8 +460,14 @@ class PhotoManagerRolle implements Kamerarolle {
   /// trotzdem.
   ///
   /// Nicht über photo_manager: Es exportiert eine Zeitlupe ohne die
-  /// Anpassung ihres Tons und ohne Aufnahmedaten. Rendern meldet keinen
-  /// Fortschritt, geht aber voran; statt der Frist des Laufs gilt [frist].
+  /// Anpassung ihres Tons und ohne Aufnahmedaten.
+  ///
+  /// Wie weit Download und Rendern sind, kommt über [fortschritt] (#770).
+  /// Nur was weiterrückt, zählt als Vorangehen ([Bereitstellung.geht]) und
+  /// geht an [Bereitstellung.beiFortschritt]. Bis dahin meldete ein Takt
+  /// alle 15 Sekunden Vorangehen, auch wenn das Rendern hing – die Frist
+  /// des Laufs griff nie, und erst nach der [frist] von 30 Minuten war
+  /// Schluss.
   ///
   /// Bricht der Lauf ab oder ist die [frist] um, beendet [abbrechen] auch
   /// das Rendern drüben (#768, `Zusatzfotos.videofassungAbbrechen`). Bis
@@ -445,8 +480,8 @@ class PhotoManagerRolle implements Kamerarolle {
     required Future<bool> Function() bearbeitet,
     required Future<Map<String, String>?> Function(String? bekannt) kanal,
     Future<void> Function()? abbrechen,
+    Stream<double>? fortschritt,
     Duration frist = const Duration(minutes: 30),
-    Duration puls = const Duration(seconds: 15),
   }) async {
     if (b.abgebrochen || !b.videofassungen) return null;
     try {
@@ -469,7 +504,13 @@ class PhotoManagerRolle implements Kamerarolle {
       if (!abbruch.isCompleted) abbruch.complete(null);
       await brichDrubenAb();
     });
-    final takt = Timer.periodic(puls, (_) => b.geht());
+    var bisher = 0.0;
+    final abo = fortschritt?.listen((anteil) {
+      if (anteil <= bisher) return;
+      bisher = anteil;
+      b.geht();
+      b.beiFortschritt?.call(anteil);
+    });
     try {
       final w = await Future.any([
         kanal(b.bekannteVideofassung),
@@ -504,7 +545,7 @@ class PhotoManagerRolle implements Kamerarolle {
       // Ohne den Kanal (in einer fremden Engine).
       b.videofassungGescheitert = true;
     } finally {
-      takt.cancel();
+      await abo?.cancel();
     }
     return null;
   }

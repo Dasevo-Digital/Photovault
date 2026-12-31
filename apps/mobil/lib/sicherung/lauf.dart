@@ -144,7 +144,7 @@ class Sicherungslauf {
     Laufabbruch? abbruch;
     var offen = <Rolleneintrag>[];
     final tempo = Uploadtempo(uhr: uhr);
-    void melde({String? datei, int? bytes, int? von}) {
+    void melde({String? datei, int? bytes, int? von, double? vorbereitet}) {
       if (meldung == null) return;
       if (datei != null && bytes != null) tempo.melde(datei, bytes);
       meldung(
@@ -158,6 +158,7 @@ class Sicherungslauf {
           bytes: bytes,
           von: von,
           tempo: datei == null ? null : tempo.bytesJeSekunde,
+          vorbereitet: vorbereitet,
         ),
       );
     }
@@ -227,7 +228,12 @@ class Sicherungslauf {
                     !await _ohneFassungSicher(x))) {
               continue;
             }
-            final d = await _bereitstellen(x, ergebnis, halt);
+            final d = await _bereitstellen(
+              x,
+              ergebnis,
+              halt,
+              vorbereitet: (anteil) => melde(vorbereitet: anteil),
+            );
             _geht();
             if (d == null) continue;
             bereit[x] = d;
@@ -457,11 +463,16 @@ class Sicherungslauf {
   /// Die Dateien eines Eintrags samt Prüfsummen; `null` (und ein
   /// vermerkter Fehlschlag), wenn sie sich nicht bereitstellen lassen.
   /// Wirft [Abgebrochen], wenn [halt] es unterwegs verlangt.
+  ///
+  /// [vorbereitet] erfährt, wie weit es ist, soweit die Rolle es meldet
+  /// (#770) – für die Anzeige des Systems unter iOS 26, die sonst während
+  /// des Renderns einer Zeitlupe stillstand.
   Future<List<(Rollendatei, String)>?> _bereitstellen(
     Rolleneintrag x,
     Map<String, _Erfolg> aus,
-    bool Function() halt,
-  ) async {
+    bool Function() halt, {
+    void Function(double anteil)? vorbereitet,
+  }) async {
     try {
       final b = Bereitstellung(
         bekannteVideofassung: stand.videofassung(x.id),
@@ -470,6 +481,7 @@ class Sicherungslauf {
         // müssen, ging nicht einmal ihr Clip. Er geht jetzt allein; die
         // Fassung holt der nächste lange Lauf nach.
         videofassungen: x.video && !nurLokal && await _nimmtVideofassungen(),
+        beiFortschritt: vorbereitet,
       );
       final d = await _warte(x, halt, b);
       if (b.videofassung != null || b.videofassungGescheitert) {
@@ -806,6 +818,7 @@ class Fortschritt {
     this.bytes,
     this.von,
     this.tempo,
+    this.vorbereitet,
   });
 
   /// Einträge in den gewählten Alben.
@@ -831,6 +844,11 @@ class Fortschritt {
   /// Mittelwert, siehe [Uploadtempo]); `null`, solange es nichts zu messen
   /// gibt (#710).
   final double? tempo;
+
+  /// Wie weit das Bereitstellen des Eintrags ist, der gerade drankommt, 0
+  /// bis 1 – etwa das Rendern einer Zeitlupe (#770); `null`, wenn die Rolle
+  /// es nicht meldet.
+  final double? vorbereitet;
 
   /// Wie weit die [datei] ist, 0 bis 1; `null` ohne Datei.
   double? get anteil {

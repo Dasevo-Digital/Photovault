@@ -271,7 +271,15 @@ enum Zusatzfotokanal {
             return
           }
           Zusatzfotos.videofassung(
-            kennung: kennung, bekannt: w["bekannt"] as? String, fertig: melde)
+            kennung: kennung, bekannt: w["bekannt"] as? String,
+            fortschritt: { anteil in
+              // Wie weit Download und Rendern sind (#770), an dieselbe
+              // Engine, die gefragt hat.
+              DispatchQueue.main.async {
+                kanal.invokeMethod(
+                  "videofassungFortschritt", arguments: ["kennung": kennung, "anteil": anteil])
+              }
+            }, fertig: melde)
         case "videofassungAbbrechen":
           // Der Lauf hört auf oder wartet nicht länger (#768).
           if let kennung = w["kennung"] as? String {

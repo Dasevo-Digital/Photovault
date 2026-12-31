@@ -18,7 +18,9 @@ import 'package:photo_vault_mobil/sicherung/dienst.dart';
 import 'package:kern/abgleich/verbindung.dart';
 import 'package:photo_vault_mobil/sicherung/kamerarolle.dart';
 import 'package:photo_vault_mobil/sicherung/lauf.dart';
+import 'package:photo_vault_mobil/sicherung/photo_manager_rolle.dart';
 import 'package:photo_vault_mobil/sicherung/stand.dart';
+import 'package:photo_vault_mobil/sicherung/weiterlaufen.dart';
 
 Widget _app(Widget home) => MaterialApp(
   locale: const Locale('de'),
@@ -359,6 +361,135 @@ void main() {
       await lauf(rolle, nurLokal: true).laufe();
       expect(geholt, ['hier']);
       expect(stand.fehler, isEmpty);
+    });
+  });
+
+  group('#770 Rendern einer Zeitlupe: Fortschritt statt Takt', () {
+    late Directory ordner;
+    late Sicherungsstand stand;
+    late File clip;
+    late Serververbindung verbindung;
+
+    setUp(() {
+      // Ein Server, der Fassungen nimmt; alles Weitere scheitert wie ohne
+      // Netz, nach dem Bereitstellen.
+      verbindung = Serververbindung(
+        Uri.parse('http://localhost:1/'),
+        'pv1_test',
+        client: MockClient((r) async {
+          if (r.url.path.endsWith('/api/v1/speicher')) {
+            return http.Response('', 404);
+          }
+          if (r.url.path.endsWith('/api/v1/zustand')) {
+            return http.Response(
+              '{"funktionen":{"videobearbeitung":1}}',
+              200,
+              headers: {'content-type': 'application/json'},
+            );
+          }
+          throw http.ClientException('weg');
+        }),
+      );
+      ordner = Directory.systemTemp.createTempSync('pv_fortschritt_770_');
+      stand = Sicherungsstand.oeffne(ordner)
+        ..einstellungen = const Sicherungseinstellungen(an: true);
+      clip = File('${ordner.path}/IMG_0770.MOV')..writeAsBytesSync([1, 2, 3]);
+    });
+
+    tearDown(() {
+      verbindung.schliesse();
+      stand.schliesse();
+      ordner.deleteSync(recursive: true);
+    });
+
+    /// Eine Zeitlupe, deren Fassung drüben nie fertig wird; [fortschritt]
+    /// meldet, wie weit das Rendern angeblich ist.
+    Rolleneintrag zeitlupe(
+      Stream<double> Function() fortschritt,
+      void Function() abgebrochen, {
+      Future<Map<String, String>?>? antwort,
+    }) => Rolleneintrag(
+      id: 'z',
+      geaendert: DateTime(2026, 6, 1),
+      aufgenommen: DateTime(2026, 6, 1, 12),
+      video: true,
+      zeitlupe: true,
+      dateien: (b) async {
+        await PhotoManagerRolle.videofassungLaden(
+          b,
+          zeitlupe: true,
+          bearbeitet: () async => false,
+          kanal: (_) => antwort ?? Completer<Map<String, String>?>().future,
+          abbrechen: () async => abgebrochen(),
+          fortschritt: fortschritt(),
+        );
+        return [Rollendatei(teil: 'video', name: 'IMG_0770.MOV', datei: clip)];
+      },
+    );
+
+    Sicherungslauf lauf(Kamerarolle rolle) => Sicherungslauf(
+      rolle: rolle,
+      verbindung: verbindung,
+      stand: stand,
+      wer: 'app',
+      bereitstellFrist: const Duration(milliseconds: 300),
+      pruefTakt: const Duration(milliseconds: 20),
+    );
+
+    test('ein Export, der hängt, rückt nicht weiter: Nach der Frist bricht '
+        'der Lauf ihn ab, statt 30 Minuten zu warten', () async {
+      var abgebrochen = 0;
+      // Drüben meldet es weiter, aber immer dasselbe.
+      Stream<double> steht() =>
+          Stream.periodic(const Duration(milliseconds: 50), (_) => 0.3);
+      await lauf(
+        _Bereitrolle([zeitlupe(steht, () => abgebrochen++)]),
+      ).laufe().timeout(const Duration(seconds: 5));
+      expect(abgebrochen, 1);
+      expect(stand.fehler, {'z': 'Datei kam nicht rechtzeitig'});
+    });
+
+    test('rückt es weiter, wartet der Lauf über die Frist hinaus und meldet '
+        'den Anteil', () async {
+      var abgebrochen = 0;
+      final antwort = Completer<Map<String, String>?>();
+      Stream<double> rueckt() => Stream.periodic(
+        const Duration(milliseconds: 50),
+        (i) => (i + 1) / 20,
+      ).take(20);
+      // Nach einer Sekunde, länger als die Frist, ist sie fertig – hier
+      // ohne Datei, damit der Lauf ohne Server weiterkommt.
+      Timer(const Duration(seconds: 1), () => antwort.complete({}));
+      final vorbereitet = <double>[];
+      await lauf(
+            _Bereitrolle([
+              zeitlupe(rueckt, () => abgebrochen++, antwort: antwort.future),
+            ]),
+          )
+          .laufe(
+            meldung: (f) {
+              if (f.vorbereitet != null) vorbereitet.add(f.vorbereitet!);
+            },
+          )
+          .timeout(const Duration(seconds: 5));
+      expect(abgebrochen, 0);
+      expect(stand.fehler['z'], isNot('Datei kam nicht rechtzeitig'));
+      expect(vorbereitet, isNotEmpty);
+      expect(vorbereitet, orderedEquals([...vorbereitet]..sort()));
+      // Die Anzeige des Systems (iOS 26) rückt damit weiter.
+      expect(
+        Weiterlaufen.einheiten(
+          Fortschritt(
+            gesamt: 1,
+            sicher: 0,
+            hochgeladen: 0,
+            vorhanden: 0,
+            fehlgeschlagen: 0,
+            vorbereitet: vorbereitet.last,
+          ),
+        ).$1,
+        (vorbereitet.last * 1000).round(),
+      );
     });
   });
 }
