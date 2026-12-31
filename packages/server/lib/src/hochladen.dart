@@ -129,7 +129,9 @@ class Hochladen {
   final void Function()? nachImport;
 
   /// Mit der Kennung jeder neu aufgenommenen Datei, nach [nachImport] –
-  /// etwa für die leichte Fassung eines schweren Videos (#394).
+  /// etwa für die leichte Fassung eines schweren Videos (#394). Auch nach
+  /// einer Bearbeitung über ihrem Original (#767): Die Aufnahme behält ihre
+  /// Kennung, trägt aber eine neue Datei.
   final void Function(String aufnahme)? neueAufnahme;
 
   static const _fassung = '1.0.0';
@@ -625,6 +627,13 @@ class Hochladen {
       );
       if (r != null) {
         nachImport?.call();
+        // Die neue Datei bekommt ihre eigene leichte Fassung (#767), wie
+        // jede neu aufgenommene (#394). Bis 3.91 galt bei einer Zeitlupe
+        // sonst die des Clips weiter, oder es gab bis zum ersten Abruf
+        // keine.
+        if (r['ausgang'] == 'imported' && r['aufnahme'] is String) {
+          neueAufnahme?.call(r['aufnahme']! as String);
+        }
         return r;
       }
       // Kein Original dazu: wie jede andere Datei aufnehmen.

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:kern/db/database.dart';
+import 'package:photo_vault_server/photo_vault_server.dart';
 import 'package:photo_vault_server/src/videofassung.dart';
 import 'package:test/test.dart';
 
@@ -104,6 +105,78 @@ void main() {
     },
     skip: Platform.isWindows ? 'ohne sh' : false,
   );
+
+  group('getauscht, während die Fassung entsteht (#767)', () {
+    /// Wie speichereBearbeitung: eine neue Datei unter demselben Pfad, mit
+    /// der Zeit des Tauschs.
+    Future<void> tausche() async {
+      final neu = File('${ordner.path}/neu.mov')
+        ..writeAsBytesSync([4, 5, 6, 7]);
+      await neu.setLastModified(DateTime.now());
+      await neu.rename(original.path);
+    }
+
+    test('das Ergebnis aus der alten Datei gilt nicht', () async {
+      final f = fassungen();
+      final fertig = f.erzeuge(speicher, 'z', original);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      await tausche();
+      expect(await fertig, isNull);
+      expect(Videofassungen.ziel(speicher, 'z').existsSync(), isFalse);
+      expect(f.gescheitert, isEmpty, reason: 'kein Fehlschlag');
+      // Die nächste Frage wandelt die neue Datei.
+      expect(await f.bereit(speicher, 'z', original), isNull);
+      await f.erzeuge(speicher, 'z', original);
+      expect(await f.bereit(speicher, 'z', original), isNotNull);
+    }, skip: Platform.isWindows ? 'ohne sh' : false);
+
+    test('vorgemerkt, während die alte entsteht: danach die neue', () async {
+      final f = fassungen();
+      f.vormerken(speicher, 'z', original);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      await tausche();
+      // Wie der Server nach dem Tausch (neueAufnahme).
+      f.vormerken(speicher, 'z', original);
+      await f.vorratAbgearbeitet;
+      final s = Videofassungen.stand;
+      expect(protokoll.readAsLinesSync(), ['z.s$s', 'z.s$s']);
+      expect(await f.vorhanden(speicher, 'z', original), isNotNull);
+    }, skip: Platform.isWindows ? 'ohne sh' : false);
+  });
+
+  test('nach einer Zeitlupe über ihrem Clip meldet der Upload die '
+      'Aufnahme neu (#767)', () async {
+    final b = await Bibliothek.oeffne(Directory('${ordner.path}/bibliothek'));
+    addTearDown(b.schliesse);
+    final neu = <String>[];
+    final h = Hochladen(
+      Directory('${ordner.path}/eingang'),
+      b,
+      neueAufnahme: neu.add,
+    );
+    Future<Map<String, Object?>> lade(
+      String name,
+      List<int> rest, [
+      Map<String, Object?> angaben = const {},
+    ]) async {
+      final datei = File('${ordner.path}/upload/${neu.length}/$name')
+        ..createSync(recursive: true)
+        ..writeAsBytesSync([0, 0, 0, 20, ...'ftypqt  '.codeUnits, ...rest]);
+      return h.importiereDatei(datei, {'name': name, ...angaben});
+    }
+
+    final clip = await lade('IMG_0767.MOV', [1]);
+    expect(neu, [clip['aufnahme']]);
+    final summe = (await b.db.assetById(clip['aufnahme']! as String))!.checksum;
+    final zeitlupe = await lade(
+      'IMG_0767_bearbeitet.mov',
+      [2, 3],
+      {'bearbeitungVon': summe},
+    );
+    expect(zeitlupe['ausgang'], 'imported');
+    expect(zeitlupe['aufnahme'], clip['aufnahme']);
+    expect(neu, [clip['aufnahme'], clip['aufnahme']]);
+  });
 
   group('was einen Vorrat lohnt', () {
     late AppDatabase db;

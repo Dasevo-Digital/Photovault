@@ -230,11 +230,14 @@ class Videofassungen {
   /// Wie viele Fassungen vorgemerkt sind oder gerade entstehen (#535).
   int get offen => _vorrat.length + _laufend.length;
 
+  ///
+  /// Auch, wenn die Fassung von [id] gerade entsteht (#767): Wird ihr
+  /// Original während der Umwandlung getauscht – die Zeitlupe kommt
+  /// Sekunden nach ihrem Clip –, verwirft [_wandle] das Ergebnis, und die
+  /// Fassung der neuen Datei entsteht danach aus dem Vorrat.
   void vormerken(Directory zwischenspeicher, String id, File original) {
     final datei = ziel(zwischenspeicher, id);
-    if (gescheitert.contains(datei.path) ||
-        _laufend.containsKey(datei.path) ||
-        _vorrat.length >= vorratGrenze) {
+    if (gescheitert.contains(datei.path) || _vorrat.length >= vorratGrenze) {
       return;
     }
     _vorrat[datei.path] = (zwischenspeicher, id, original);
@@ -377,10 +380,21 @@ class Videofassungen {
       await datei.exists() &&
       !(await datei.lastModified()).isBefore(await original.lastModified());
 
+  /// Zeit und Grösse von [f]; `null`, wenn es die Datei nicht gibt.
+  static Future<(DateTime, int)?> _stand(File f) async {
+    final s = await f.stat();
+    return s.type == FileSystemEntityType.notFound
+        ? null
+        : (s.modified, s.size);
+  }
+
   Future<File?> _wandle(File datei, File original, {bool klein = false}) async {
     if (await _aktuell(datei, original)) return datei;
     await datei.parent.create(recursive: true);
     final teil = File('${datei.path}.teil');
+    // Wie die Quelle vorher aussah (#767): Der Zwischenspeicher ist nach
+    // der Kennung der Aufnahme benannt, und [_aktuell] vergleicht nur Zeiten.
+    final quelle = await _stand(original);
     final (:hdr, :sekunden) = await _pruefe(original);
     // Erst auf die lange Seite begrenzen, dann – bei HDR – über lineares
     // Licht auf BT.709 abbilden; ohne das wäre ein HLG-Video vom iPhone
@@ -418,6 +432,16 @@ class Videofassungen {
     // `null`: nach der Frist beendet (#643).
     if (r == null || r.exitCode != 0) {
       gescheitert.add(datei.path);
+      if (await teil.exists()) await teil.delete();
+      return null;
+    }
+    // Inzwischen getauscht (#767): Eine Zeitlupe kommt Sekunden nach ihrem
+    // Clip, und speichereBearbeitung legt sie über ihn, während ffmpeg noch
+    // den Clip liest. Das Ergebnis war jünger als die neue Datei und galt
+    // danach als aktuell – im Browser ohne HEVC und im Datensparmodus lief
+    // die Zeitlupe in Echtzeit. Kein Fehlschlag: Die nächste Frage wandelt
+    // die neue Datei.
+    if (await _stand(original) != quelle) {
       if (await teil.exists()) await teil.delete();
       return null;
     }
