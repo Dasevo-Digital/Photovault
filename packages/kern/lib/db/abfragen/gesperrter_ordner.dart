@@ -131,6 +131,11 @@ extension GesperrteAbfragen on AppDatabase {
     await (delete(
       aufraeumBehalten,
     )..where((t) => t.assetId.equals(assetId))).go();
+    // Ein verworfener Vorschlag für den gesperrten Ordner verrät ebenso,
+    // dass die Aufnahme einmal als Dokument erkannt wurde (#745).
+    await (delete(
+      verworfeneDokumente,
+    )..where((t) => t.assetId.equals(assetId))).go();
   });
 
   /// Die Datierung einer Aufnahme (Bereich, Genauigkeit, Quelle und

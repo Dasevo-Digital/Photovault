@@ -186,6 +186,39 @@ void main() {
     );
 
     test(
+      'ein verworfenes Dokument verliert beim Sperren auch am Gerät seine Zeile',
+      () async {
+        await aufnahme(server, 'a1');
+        await aufnahme(server, 'a2');
+        await server.verwirfDokumentvorschlaege(['a1', 'a2']);
+        final stand = await gleicheAb(0);
+        expect(
+          await geraet.select(geraet.verworfeneDokumente).get(),
+          hasLength(2),
+        );
+
+        await server.hidePrivateMetadata('a1');
+        expect(
+          [
+            for (final z
+                in await server.select(server.verworfeneDokumente).get())
+              z.assetId,
+          ],
+          ['a2'],
+        );
+        await gleicheAb(stand);
+        expect(
+          [
+            for (final z
+                in await geraet.select(geraet.verworfeneDokumente).get())
+              z.assetId,
+          ],
+          ['a2'],
+        );
+      },
+    );
+
+    test(
       'Änderungen kommen an – samt Bytes, Löschungen und Befehlen',
       () async {
         await aufnahme(server, 'a1');
