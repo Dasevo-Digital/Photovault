@@ -64,6 +64,39 @@ void main() {
     }
   });
 
+  test('Bildschirmaufnahmen von iPhone, Android und Mac sind empfangen', () {
+    // #744: Videos zählen nur über den Namen als empfangen.
+    for (final name in [
+      'RPReplay_Final1715508900.MP4',
+      'ScreenRecording_05-12-2024 10-15-00_1.MP4',
+      'Screen_Recording_20240512-101500_Chrome.mp4',
+      'Screen_recording_20240512-101500.mp4',
+      'Screenrecorder-2024-05-12-10-15-00-123.mp4',
+      'screen-20240512-101500.mp4',
+      'Screen Recording 2024-05-12 at 10.15.00.mov',
+      'Bildschirmaufnahme 2024-05-12 um 10.15.00.mov',
+    ]) {
+      expect(von(null, name, video: true), Aufnahmeherkunft.empfangen);
+      expect(von('Apple', name, video: true), Aufnahmeherkunft.empfangen);
+    }
+  });
+
+  test('ähnliche Videonamen bleiben Kameravideos', () {
+    for (final name in [
+      'screen-test.mp4',
+      'screen-2024.mp4',
+      'Screens_0001.MOV',
+      'MVI_screenrecording.MOV',
+      'replay_0001.mp4',
+    ]) {
+      expect(
+        von(null, name, video: true),
+        Aufnahmeherkunft.kamera,
+        reason: name,
+      );
+    }
+  });
+
   test('die SQL-Fassung nennt dieselben Muster', () {
     final sql = empfangenSql('assets.');
     for (final m in botennamen) {
@@ -142,6 +175,55 @@ void main() {
         final treffer = await db.searchAssets(SearchFilters(herkunft: h));
         expect({for (final a in treffer) a.id}, nachDart(h), reason: h.name);
       }
+    });
+
+    test('Bildschirmaufnahmen: Dart, SQL und Aufräumliste gleich', () async {
+      final namen = {
+        'ios': 'RPReplay_Final1715508900.MP4',
+        'ios18': 'ScreenRecording_05-12-2024 10-15-00_1.MP4',
+        'samsung': 'Screen_Recording_20240512-101500_Chrome.mp4',
+        'aosp': 'screen-20240512-101500.mp4',
+        'mac': 'Bildschirmaufnahme 2024-05-12 um 10.15.00.mov',
+        'film': 'IMG_0001.MOV',
+        'fremd': 'screen-saver.mp4',
+      };
+      for (final MapEntry(key: id, value: name) in namen.entries) {
+        await db
+            .into(db.assets)
+            .insert(
+              AssetsCompanion.insert(
+                id: id,
+                originalFileName: name,
+                relativePath: 'originals/$id/$name',
+                checksum: 'b-$id',
+                type: 'VIDEO',
+                fileCreatedAt: DateTime(2026, 6, 1),
+                importedAt: DateTime(2026, 6, 1),
+                cameraMake: Value(id == 'film' ? 'Apple' : null),
+              ),
+            );
+      }
+      final nachDart = {
+        for (final MapEntry(key: id, value: name) in namen.entries)
+          if (herkunftVon(hersteller: null, dateiname: name, istVideo: true) ==
+              Aufnahmeherkunft.empfangen)
+            id,
+      };
+      expect(nachDart, {'ios', 'ios18', 'samsung', 'aosp', 'mac'});
+      final sql = {
+        for (final z
+            in await db
+                .customSelect('SELECT id FROM assets WHERE ${empfangenSql()}')
+                .get())
+          z.read<String>('id'),
+      };
+      expect(sql, nachDart);
+      final suche = await db.searchAssets(
+        const SearchFilters(herkunft: Aufnahmeherkunft.empfangen),
+      );
+      expect({for (final a in suche) a.id}, nachDart);
+      final liste = await db.aufraeumliste(Aufraeumliste.empfangen);
+      expect({for (final a in liste) a.id}, nachDart);
     });
 
     test(

@@ -240,6 +240,31 @@ void main() {
     expect(plan.nachPfad[bote.path]!.archivieren, isTrue);
   });
 
+  test('Bildschirmaufnahmen kommen ins Archiv, Kameravideos nicht', () async {
+    // #744: Videos zählen nur über den Namen als empfangen; die Namen von
+    // Bildschirmaufnahmen fehlten.
+    await regel();
+    File video(String name) => File(p.join(temp.path, 'quelle', name))
+      ..createSync(recursive: true)
+      ..writeAsBytesSync(List.generate(4096, (i) => (i * 11) % 251));
+    final iphone = video('RPReplay_Final1715508900.MP4');
+    final ios18 = video('ScreenRecording_05-12-2024 10-15-00_1.MP4');
+    final android = video('Screen_Recording_20240512-101500_Chrome.mp4');
+    final eigen = video('IMG_0003.MOV');
+    final plan = await ImportPlanDienst(
+      db,
+      importe,
+    ).erstelle([iphone.path, ios18.path, android.path, eigen.path]);
+    expect(plan.nachPfad[iphone.path]!.archivieren, isTrue);
+    expect(plan.nachPfad[ios18.path]!.archivieren, isTrue);
+    expect(plan.nachPfad[android.path]!.archivieren, isTrue);
+    expect(plan.nachPfad[eigen.path]!.archivieren, isFalse);
+
+    await aufnahme('aufnahme', 'RPReplay_Final1715508900.MP4', typ: 'VIDEO');
+    await aufnahme('film', 'IMG_0003.MOV', typ: 'VIDEO', hersteller: 'Apple');
+    expect(await regelTreffer(db, await regel()), ['aufnahme']);
+  });
+
   test('die Zeitleiste ohne Empfangenes – Raster und Liste', () async {
     await vier();
     expect(await db.zeitleisteOhneEmpfangeneWert(), isFalse);

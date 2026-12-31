@@ -378,8 +378,12 @@ class SearchFilters {
 /// der Datei.
 enum Aufnahmeherkunft { alle, kamera, empfangen }
 
-/// Namen, die Boten und Bildschirmfotos vergeben – als `LIKE`-Muster auf
-/// den kleingeschriebenen Dateinamen.
+/// Namen, die Boten, Bildschirmfotos und Bildschirmaufnahmen vergeben – als
+/// `LIKE`-Muster auf den kleingeschriebenen Dateinamen.
+///
+/// Bildschirmaufnahmen sind Videos und zählen seit #722 nur über den Namen
+/// als empfangen (#744). Ohne ihre Muster galten sie als Kameravideo: Die
+/// Regel „Ins Archiv legen“ und die Aufräumliste „Empfangenes“ übersahen sie.
 const botennamen = [
   'img-%-wa%', // WhatsApp: IMG-20240512-WA0003.jpg
   'vid-%-wa%',
@@ -390,6 +394,16 @@ const botennamen = [
   'screen shot%',
   'bildschirmfoto%',
   'scr-%', // Samsung: Screenshot als SCR-…
+  // Bildschirmaufnahmen (#744):
+  'rpreplay_%', // iPhone bis iOS 17: RPReplay_Final1715508900.MP4
+  'screenrecording%', // iPhone ab iOS 18: ScreenRecording_05-12-2024 10-15-00_1.MP4
+  // Samsung und Pixel: Screen_Recording_20240512-101500_Chrome.mp4; der
+  // Unterstrich steht für ein Zeichen, trifft also auch den Mac
+  // („Screen Recording 2024-05-12 at 10.15.00.mov“).
+  'screen_recording%',
+  'screenrecorder%', // Xiaomi: Screenrecorder-2024-05-12-10-15-00-123.mp4
+  'screen-________-______%', // Android ab 11: screen-20240512-101500.mp4
+  'bildschirmaufnahme%', // Mac auf Deutsch: Bildschirmaufnahme 2024-05-12 um …
 ];
 
 /// Die Muster aus [botennamen], die Bildschirmfotos meinen – für die
