@@ -38,6 +38,7 @@ export 'src/heimnetz.dart'
     show Heimnetzweg, Heimnetzzertifikat, nurAusDemHeimnetz;
 export 'src/hochladen.dart' show Hochladen;
 export 'src/immich.dart' show Immichuebernahme, Immichverbindung;
+export 'src/kalender.dart' show Kalenderablauf, Kalenderdienst;
 export 'src/kartenkacheln.dart' show Kartenkacheln;
 export 'src/laufende_anfragen.dart' show LaufendeAnfragen;
 export 'src/laufsperre.dart' show Laufsperre;

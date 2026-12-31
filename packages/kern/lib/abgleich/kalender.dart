@@ -3,7 +3,7 @@ import '../services/kalendertermine.dart';
 import 'verbindung.dart';
 
 /// Die Kalender einer Bibliothek auf dem Server (#763) – über
-/// `/api/v1/kalender`. Rechner und Telefon bekommen dieselben Termine;
+/// `/api/v1/familienkalender`. Rechner und Telefon bekommen dieselben Termine;
 /// die Abo-Adresse geht einmal zum Server und kommt nie zurück.
 class Serverkalender implements Kalenderverwaltung {
   Serverkalender(this.verbindung);
@@ -37,14 +37,14 @@ class Serverkalender implements Kalenderverwaltung {
 
   @override
   Future<Kalenderstand> stand() async => Kalenderstand.ausJson(
-    await _mit(() => verbindung.hole('/api/v1/kalender')),
+    await _mit(() => verbindung.hole('/api/v1/familienkalender')),
   );
 
   @override
   Future<Kalenderquelle> dateiHinzufuegen(String name, String inhalt) async =>
       _quelle(
         await _mit(
-          () => verbindung.schicke('/api/v1/kalender/datei', {
+          () => verbindung.schicke('/api/v1/familienkalender/datei', {
             'name': name,
             'inhalt': inhalt,
           }),
@@ -55,7 +55,7 @@ class Serverkalender implements Kalenderverwaltung {
   Future<Kalenderquelle> aboHinzufuegen(String adresse, {String? name}) async =>
       _quelle(
         await _mit(
-          () => verbindung.schicke('/api/v1/kalender/abo', {
+          () => verbindung.schicke('/api/v1/familienkalender/abo', {
             'adresse': adresse,
             'name': ?name,
           }),
@@ -65,7 +65,7 @@ class Serverkalender implements Kalenderverwaltung {
   @override
   Future<void> schalte(String id, {required bool aktiv}) => _mit(
     () => verbindung.schicke(
-      '/api/v1/kalender/quellen/${Uri.encodeComponent(id)}',
+      '/api/v1/familienkalender/quellen/${Uri.encodeComponent(id)}',
       {'aktiv': aktiv},
     ),
   );
@@ -74,7 +74,7 @@ class Serverkalender implements Kalenderverwaltung {
   Future<void> entferne(String id) => _mit(() async {
     final r = await verbindung.anfrage(
       'DELETE',
-      '/api/v1/kalender/quellen/${Uri.encodeComponent(id)}',
+      '/api/v1/familienkalender/quellen/${Uri.encodeComponent(id)}',
       zeitlimit: const Duration(seconds: 30),
     );
     if (r.statusCode >= 300) {
@@ -86,7 +86,7 @@ class Serverkalender implements Kalenderverwaltung {
   Future<Kalenderquelle> rufeAb(String id) async => _quelle(
     await _mit(
       () => verbindung.schicke(
-        '/api/v1/kalender/quellen/${Uri.encodeComponent(id)}/abrufen',
+        '/api/v1/familienkalender/quellen/${Uri.encodeComponent(id)}/abrufen',
         const <String, Object?>{},
         zeitlimit: const Duration(seconds: 90),
       ),
@@ -95,22 +95,23 @@ class Serverkalender implements Kalenderverwaltung {
 
   @override
   Future<void> setzeAusschluss(List<String> woerter) => _mit(
-    () => verbindung.schicke('/api/v1/kalender/einstellungen', {
+    () => verbindung.schicke('/api/v1/familienkalender/einstellungen', {
       'ausschluss': woerter,
     }),
   );
 
   @override
   Future<void> setzeAnPartner(bool an) => _mit(
-    () =>
-        verbindung.schicke('/api/v1/kalender/einstellungen', {'anPartner': an}),
+    () => verbindung.schicke('/api/v1/familienkalender/einstellungen', {
+      'anPartner': an,
+    }),
   );
 
   @override
   Future<List<Termin>> termine() => holeTermine(verbindung);
 }
 
-/// Die Termine aus der Antwort von `/api/v1/kalender/termine`. Ein Server
+/// Die Termine aus der Antwort von `/api/v1/familienkalender/termine`. Ein Server
 /// ohne Kalender (vor #763) antwortet 404 – das ist keine, aber auch kein
 /// Fehler, der eine Oberfläche aufhalten soll.
 List<Termin> termineAusAntwort(Map<String, Object?> j) {
@@ -125,7 +126,9 @@ List<Termin> termineAusAntwort(Map<String, Object?> j) {
 /// keine. Andere Fehler gehen weiter.
 Future<List<Termin>> holeTermine(Serververbindung verbindung) async {
   try {
-    return termineAusAntwort(await verbindung.hole('/api/v1/kalender/termine'));
+    return termineAusAntwort(
+      await verbindung.hole('/api/v1/familienkalender/termine'),
+    );
   } on Serverfehler catch (e) {
     if (e.status == 404) return const [];
     rethrow;

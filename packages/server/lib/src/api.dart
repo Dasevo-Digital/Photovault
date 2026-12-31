@@ -69,6 +69,7 @@ import 'fassung.dart';
 import 'fernsehadressen.dart';
 import 'freigabe_api.dart';
 import 'konten/kontodienst.dart';
+import 'kalender_api.dart';
 import 'nachlass.dart';
 import 'ohne_ort.dart';
 import 'ohne_ort_fassung.dart';
@@ -211,8 +212,14 @@ Handler baueApi({
   );
   final abgleich = Abgleichsapi(bibliotheken, speicher: speicher);
   final umzug = Umzugsdienst(bibliotheken);
-  final suche = Suchapi(bibliotheken);
-  final rueckblick = Rueckblickapi(bibliotheken);
+  // Der Familienkalender (#763): Seine Termine braucht auch die Suche
+  // (Termintitel) und der Rückblick (Titel der Erinnerungen).
+  final kalender = Kalenderapi(konten: konten, bibliotheken: bibliotheken);
+  final suche = Suchapi(bibliotheken, termine: kalender.eigeneTermine);
+  final rueckblick = Rueckblickapi(
+    bibliotheken,
+    termine: kalender.eigeneTermine,
+  );
   final rechnen = Rechenapi(bibliotheken);
   final kammer = Fotokammerapi(bibliotheken, vollbilder);
   final darktableApi = Darktableapi(bibliotheken, dt);
@@ -488,6 +495,16 @@ Handler baueApi({
     ..get('/api/v1/jahresrueckblick/tag/<tag>', rueckblick.jahresrueckblickTag)
     // Die Karte „Dein Jahr“ zum Jahresende (#684).
     ..get('/api/v1/jahresende', rueckblick.jahresende)
+    // Der Familienkalender (#763) – nicht unter /kalender, das ist die
+    // Kalenderansicht der Fotos (#185).
+    ..get('/api/v1/familienkalender', kalender.stand)
+    ..post('/api/v1/familienkalender/datei', kalender.datei)
+    ..post('/api/v1/familienkalender/abo', kalender.abo)
+    ..post('/api/v1/familienkalender/einstellungen', kalender.einstellungen)
+    ..get('/api/v1/familienkalender/termine', kalender.termine)
+    ..post('/api/v1/familienkalender/quellen/<id>', kalender.aendern)
+    ..delete('/api/v1/familienkalender/quellen/<id>', kalender.entfernen)
+    ..post('/api/v1/familienkalender/quellen/<id>/abrufen', kalender.abrufen)
     ..get('/api/v1/kalender', rueckblick.jahre)
     ..get('/api/v1/kalender/<jahr>', rueckblick.monate)
     ..get('/api/v1/kalender/<jahr>/<monat>', rueckblick.monat)

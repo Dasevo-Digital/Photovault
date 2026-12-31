@@ -185,7 +185,7 @@ class Kalenderstand {
 const kalenderHoechstensQuellen = 20;
 
 /// So gross darf eine ICS-Datei oder die Antwort einer Abo-Adresse sein.
-const kalenderHoechstensBytes = 8 * 1024 * 1024;
+const kalenderHoechstensBytes = 4 * 1024 * 1024;
 
 /// Ein Fehler beim Einrichten oder Abrufen eines Kalenders. [kennung] ist
 /// eine Kennung wie `pv_kalender_kein_kalender`; die Oberfläche macht

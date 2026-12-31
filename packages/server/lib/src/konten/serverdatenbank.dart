@@ -44,7 +44,7 @@ class Serverdatenbank {
     db.execute('ROLLBACK');
   }
 
-  static const schema = 21;
+  static const schema = 22;
 
   void _bereite() {
     db.execute('PRAGMA journal_mode = WAL');
@@ -649,6 +649,48 @@ class Serverdatenbank {
           }
         }
         db.execute('PRAGMA user_version = 21');
+        db.execute('COMMIT');
+      } on Object {
+        db.execute('ROLLBACK');
+        rethrow;
+      }
+    }
+    if (stand < 22) {
+      // Termine aus dem Familienkalender (#763), je Konto: eine Zeile je
+      // Kalender, seine Einträge als JSON (`Kalendereintrag.alsJson`). Die
+      // Abo-Adresse steht nur verschlüsselt da, wie die Adresse eines
+      // Freigabe-Links – wer sie hat, liest den ganzen Kalender. Nicht in
+      // der Bibliothek: Termine gehören dem Konto, nicht der Sammlung, und
+      // eine eigene Tabelle dort hätte das Bibliotheksformat erhöht. Nur,
+      // was fehlt – wie Schritt 12.
+      db.execute('BEGIN');
+      try {
+        db.execute('''
+          CREATE TABLE IF NOT EXISTS kalenderquellen (
+            id TEXT PRIMARY KEY,
+            konto TEXT NOT NULL REFERENCES konten(id) ON DELETE CASCADE,
+            name TEXT NOT NULL,
+            art TEXT NOT NULL,
+            adresse TEXT,
+            aktiv INTEGER NOT NULL DEFAULT 1,
+            eintraege TEXT NOT NULL DEFAULT '[]',
+            abgerufen INTEGER,
+            fehler TEXT,
+            angelegt INTEGER NOT NULL
+          )
+        ''');
+        db.execute(
+          'CREATE INDEX IF NOT EXISTS kalenderquellen_konto '
+          'ON kalenderquellen(konto)',
+        );
+        db.execute('''
+          CREATE TABLE IF NOT EXISTS kalendereinstellungen (
+            konto TEXT PRIMARY KEY REFERENCES konten(id) ON DELETE CASCADE,
+            ausschluss TEXT NOT NULL DEFAULT '[]',
+            an_partner INTEGER NOT NULL DEFAULT 0
+          )
+        ''');
+        db.execute('PRAGMA user_version = 22');
         db.execute('COMMIT');
       } on Object {
         db.execute('ROLLBACK');

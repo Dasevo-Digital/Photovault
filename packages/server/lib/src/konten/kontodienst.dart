@@ -12,6 +12,7 @@ import '../neuigkeiten.dart';
 import '../nachlass.dart';
 import '../freigaben.dart';
 import '../gastbeitraege.dart';
+import '../kalender.dart';
 import 'package:kern/abgleich/anmeldung.dart' show kontonameGueltig;
 import 'package:sqlite3/sqlite3.dart';
 import 'package:uuid/uuid.dart';
@@ -335,6 +336,10 @@ class Kontodienst {
 
   /// API-Schlüssel mit eingeschränkten Rechten (#542).
   late final apischluessel = Apischluesseldienst(_sdb, uhr: _uhr);
+
+  /// Die Kalender der Konten (#763) – Abo-Adressen mit demselben
+  /// Schlüssel verschlüsselt wie die Adressen der Freigabe-Links.
+  late final kalender = Kalenderdienst(_sdb, _tresor, uhr: _uhr);
 
   final _vorgaenge = <String, _Vorgang>{};
   static const _vorgangDauer = Duration(minutes: 5);

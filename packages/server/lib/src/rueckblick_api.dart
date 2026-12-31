@@ -6,6 +6,7 @@ import 'package:kern/services/laendernamen.dart';
 import 'package:kern/services/feiertage.dart';
 import 'package:kern/services/jahresende.dart';
 import 'package:kern/services/jahresrueckblick.dart';
+import 'package:kern/services/kalendertermine.dart';
 import 'package:kern/services/rueckblickseite.dart';
 import 'package:shelf/shelf.dart';
 
@@ -22,9 +23,13 @@ Response _json(Object? daten, {int status = 200}) => Response(
 /// „Rückblick“ und „Kalender“ für den Browser – dieselben Rechnungen wie am
 /// Rechner und auf dem Telefon (rueckblickseite.dart im Kern, Issue #185).
 class Rueckblickapi {
-  Rueckblickapi(this.bibliotheken);
+  Rueckblickapi(this.bibliotheken, {this.termine});
 
   final Bibliotheken bibliotheken;
+
+  /// Die Termine eines Kontos aus dem Familienkalender (#763) – sie geben
+  /// den Erinnerungen ihren Titel.
+  final Future<List<Termin>> Function(String konto)? termine;
 
   Future<AppDatabase> _db(Request anfrage) async =>
       (await bibliotheken.fuer(kontoVon(anfrage).id)).bibliothek.db;
@@ -62,6 +67,9 @@ class Rueckblickapi {
     final heute = _heute(anfrage);
     final tage = await familientageMitFotos(db, heute: heute);
     final e = await erinnerungsstand(db, heute: heute);
+    final titel = Tagestitel(
+      await termine?.call(kontoVon(anfrage).id) ?? const [],
+    );
     return _json({
       'jahr': jahresrueckblickJahr(heute),
       'familientage': [
@@ -87,6 +95,10 @@ class Rueckblickapi {
             'kennung': erinnerungsKennung(l.tag, l.jahreHer),
             'tag': _tag(l.tag),
             'jahreHer': l.jahreHer,
+            // Der Termin an jenem Tag (#763), wenn der Kalender einen kennt.
+            'termin': ?titel.fuer(
+              DateTime(l.tag.year - l.jahreHer, l.tag.month, l.tag.day),
+            ),
             'aufnahmen': _zeilen(l.dinge),
           },
       ],

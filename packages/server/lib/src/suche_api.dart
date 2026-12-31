@@ -5,6 +5,7 @@ import 'package:kern/db/database.dart';
 import 'package:kern/db/rasterzeile.dart';
 import 'package:kern/services/datierung.dart';
 import 'package:kern/services/intelligente_alben.dart';
+import 'package:kern/services/kalendertermine.dart';
 import 'package:kern/services/laendernamen.dart';
 import 'package:kern/services/suchlauf.dart';
 import 'package:shelf/shelf.dart';
@@ -34,9 +35,14 @@ Suchart _suchart(Map<String, String> q) =>
 /// Derselbe Weg wie in der Desktop-App (search_screen.dart), nur dass die
 /// Modelle hier liegen.
 class Suchapi {
-  Suchapi(this.bibliotheken);
+  Suchapi(this.bibliotheken, {this.termine});
 
   final Bibliotheken bibliotheken;
+
+  /// Die Termine eines Kontos aus dem Familienkalender (#763): Wer sie
+  /// holt, legt sie in die Bibliothek, und die Textsuche findet ihre
+  /// Titel.
+  final Future<List<Termin>> Function(String konto)? termine;
 
   /// `{text}` → `{vektor, text}`; 404, wenn kein Textmodell da ist.
   Future<Response> text(Request anfrage) async {
@@ -121,8 +127,10 @@ class Suchapi {
     if ((text.isEmpty && filter.leer) || text.length > 500) {
       return _json({'fehler': 'text fehlt'}, status: 400);
     }
-    final b = (await bibliotheken.fuer(kontoVon(anfrage).id)).bibliothek;
+    final konto = kontoVon(anfrage).id;
+    final b = (await bibliotheken.fuer(konto)).bibliothek;
     final art = _suchart(q);
+    if (text.isNotEmpty && art == Suchart.text) await termine?.call(konto);
     List<double>? vektor;
     if (text.isNotEmpty && art == Suchart.inhalt) {
       final halter = b.modelle.clipTextHalter;

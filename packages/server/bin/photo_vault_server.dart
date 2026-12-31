@@ -125,6 +125,8 @@ Future<void> main(List<String> argumente) async {
     bibliotheken: bibliotheken,
   )..starte();
   final nachlass = Nachlassablauf(konten)..starte();
+  // Die Abo-Adressen der Familienkalender (#763), alle sechs Stunden.
+  final kalender = Kalenderablauf(konten.kalender)..starte();
   // Benachrichtigungen (#535): was die Gesundheit sieht, Sperren von
   // Konten und Anfragen auf einen Nachlass.
   final meldeziel = e.melden;
@@ -345,6 +347,7 @@ Future<void> main(List<String> argumente) async {
   papierkorb.beende();
   albumregeln.beende();
   nachlass.beende();
+  kalender.beende();
   await bibliotheken.schliesseAlle();
   oidc?.schliesse();
   karte?.schliesse();
