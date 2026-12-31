@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:kern/db/database.dart';
 import 'package:kern/db/rasterzeile.dart';
+import 'package:kern/services/groessentext.dart';
+import 'package:kern/services/storage_paths.dart';
 import 'package:uuid/uuid.dart';
 
+import '../bilder.dart';
 import '../l10n/app_localizations.dart';
 import '../sitzung.dart';
 
@@ -25,8 +28,15 @@ Future<bool> variantenBilden(
     bote.showSnackBar(SnackBar(content: Text(t.variantenSchonGestapelt)));
     return false;
   }
-  final haupt = await hauptversionWaehlen(context, [
-    for (final z in zeilen) (id: z.id, name: z.originalFileName),
+  final aufnahmen = {
+    for (final a in await sitzung.db.assetsByIds([
+      for (final z in zeilen) z.id,
+    ]))
+      a.id: a,
+  };
+  if (!context.mounted) return false;
+  final haupt = await hauptversionWaehlen(context, sitzung.paths, [
+    for (final z in zeilen) ?aufnahmen[z.id],
   ], jetzt: zeilen.first.id);
   if (haupt == null) return false;
   final variantenId = const Uuid().v4();
@@ -48,11 +58,28 @@ Future<bool> variantenBilden(
   return true;
 }
 
+/// Was eine Fassung neben ihrem Namen auszeichnet (#775): bei einem Video
+/// die Länge, sonst die Pixel, dazu die Grösse der Datei – etwa
+/// „0:42 · 180.0 MB“. Zeitlupe und Original-Clip heissen oft gleich.
+String fassungsangaben(AssetData a) {
+  final dauer = a.durationSeconds;
+  final (breite, hoehe) = (a.widthPx, a.heightPx);
+  return [
+    if (a.type == 'VIDEO') ...[
+      if (dauer != null && dauer > 0) videodauer(dauer),
+    ] else if (breite != null && hoehe != null)
+      '$breite × $hoehe',
+    if (a.fileSizeBytes > 0) groessentext(a.fileSizeBytes),
+  ].join(' · ');
+}
+
 /// Fragt nach der Hauptversion unter [fassungen]; [jetzt] ist vorgewählt.
+/// Jede Fassung zeigt ihr Vorschaubild und [fassungsangaben] (#775).
 /// `null` heisst abgebrochen.
 Future<String?> hauptversionWaehlen(
   BuildContext context,
-  List<({String id, String name})> fassungen, {
+  StoragePaths paths,
+  List<AssetData> fassungen, {
   required String jetzt,
 }) {
   var gewaehlt = jetzt;
@@ -77,12 +104,26 @@ Future<String?> hauptversionWaehlen(
                     children: [
                       for (final f in fassungen)
                         ListTile(
-                          leading: Icon(
+                          leading: SizedBox.square(
+                            dimension: 48,
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(6),
+                              child: Miniatur(
+                                paths: paths,
+                                relativ: f.thumbnailRelativePath,
+                              ),
+                            ),
+                          ),
+                          title: Text(f.originalFileName),
+                          subtitle: switch (fassungsangaben(f)) {
+                            '' => null,
+                            final angaben => Text(angaben),
+                          },
+                          trailing: Icon(
                             f.id == gewaehlt
                                 ? Icons.radio_button_checked
                                 : Icons.radio_button_unchecked,
                           ),
-                          title: Text(f.name),
                           selected: f.id == gewaehlt,
                           onTap: () => setze(() => gewaehlt = f.id),
                         ),
@@ -119,9 +160,12 @@ Future<bool> hauptversionWechseln(
   final jetzt = mitglieder
       .firstWhere((a) => a.isStackCover, orElse: () => mitglieder.first)
       .id;
-  final neu = await hauptversionWaehlen(context, [
-    for (final a in mitglieder) (id: a.id, name: a.originalFileName),
-  ], jetzt: jetzt);
+  final neu = await hauptversionWaehlen(
+    context,
+    sitzung.paths,
+    mitglieder,
+    jetzt: jetzt,
+  );
   if (neu == null || neu == jetzt) return false;
   await sitzung.db.fuehreAus(VariantenHauptbildSetzen(stackId, neu));
   return true;

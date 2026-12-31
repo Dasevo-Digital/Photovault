@@ -8,6 +8,7 @@ import '../services/serienvergleich.dart';
 import '../state/library_state.dart';
 import '../theme/app_spacing.dart';
 import '../widgets/asset_thumbnail_tile.dart';
+import 'asset_viewer_screen.dart';
 import '../widgets/profilbild.dart';
 import '../widgets/star_rating.dart';
 
@@ -81,6 +82,30 @@ class _SerienvergleichScreenState extends State<SerienvergleichScreen> {
     await _laden();
   }
 
+  /// Öffnet die Aufnahme der Spalte [index] im Betrachter – dort lässt sich
+  /// eine Fassung abspielen, etwa die Zeitlupe neben dem Original-Clip
+  /// (#775). Bis dahin tat ein Klick auf die Kachel nichts. Danach lädt er
+  /// die Spalten neu: Sterne und Favorit können sich dort geändert haben.
+  Future<void> _oeffne(int index) async {
+    final spalten = _spalten;
+    if (spalten == null) return;
+    final library = widget.library;
+    await Navigator.of(context, rootNavigator: true).push(
+      MaterialPageRoute<void>(
+        builder: (_) => AssetViewerScreen(
+          assets: [for (final s in spalten) s.asset],
+          initialIndex: index,
+          paths: library.paths,
+          db: library.db,
+          library: library,
+          onToggleFavorite: (a) =>
+              library.db.fuehreAus(FavoritSetzen([a.id], !a.isFavorite)),
+        ),
+      ),
+    );
+    if (mounted) await _laden();
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = AppTexte.of(context);
@@ -120,9 +145,10 @@ class _SerienvergleichScreenState extends State<SerienvergleichScreen> {
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        for (final spalte in spalten)
+                        for (final (i, spalte) in spalten.indexed)
                           _Spalte(
                             spalte: spalte,
+                            beiOeffnen: () => _oeffne(i),
                             library: widget.library,
                             bestesGesicht:
                                 !widget.varianten &&
@@ -164,10 +190,12 @@ class _Spalte extends StatelessWidget {
   final bool varianten;
   final bool istHauptversion;
   final VoidCallback beiHauptversion;
+  final VoidCallback beiOeffnen;
   final void Function(int sterne) beiBewertung;
 
   const _Spalte({
     required this.spalte,
+    required this.beiOeffnen,
     required this.library,
     required this.bestesGesicht,
     required this.varianten,
@@ -202,7 +230,7 @@ class _Spalte extends StatelessWidget {
             child: AssetThumbnailTile(
               asset: Rasterzeile.aus(spalte.asset),
               paths: library.paths,
-              onTap: () {},
+              onTap: beiOeffnen,
             ),
           ),
           const SizedBox(height: AppSpacing.sm),

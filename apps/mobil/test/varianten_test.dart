@@ -1,8 +1,14 @@
+import 'dart:io';
+
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kern/db/database.dart';
 import 'package:kern/db/rasterzeile.dart';
+import 'package:kern/services/storage_paths.dart';
+import 'package:path/path.dart' as p;
+import 'package:photo_vault_mobil/bilder.dart';
 import 'package:photo_vault_mobil/l10n/app_localizations.dart';
 import 'package:photo_vault_mobil/seiten/varianten.dart';
 import 'package:photo_vault_mobil/sitzung.dart';
@@ -12,10 +18,16 @@ import 'package:photo_vault_mobil/sitzung.dart';
 void main() {
   late AppDatabase db;
   late Sitzung sitzung;
+  late Directory ordner;
 
   setUp(() async {
     db = AppDatabase(NativeDatabase.memory());
-    sitzung = Sitzung()..db = db;
+    ordner = Directory.systemTemp.createTempSync('pv_varianten_');
+    sitzung = Sitzung()
+      ..db = db
+      ..paths = await StoragePaths.forTesting(
+        Directory(p.join(ordner.path, 'bibliothek')),
+      );
     for (final (id, name) in [
       ('roh', 'IMG_0001.DNG'),
       ('jpg', 'IMG_0001.JPG'),
@@ -34,7 +46,10 @@ void main() {
       );
     }
   });
-  tearDown(() => db.close());
+  tearDown(() async {
+    await db.close();
+    ordner.deleteSync(recursive: true);
+  });
 
   Future<(BuildContext, AppTexte)> zeige(WidgetTester tester) async {
     late BuildContext innen;
@@ -128,5 +143,64 @@ void main() {
     for (final a in await db.assetsByIds(['roh', 'jpg', 'bearb'])) {
       expect(a.stackId, isNull);
     }
+  });
+
+  testWidgets('gleich benannte Fassungen zeigen Vorschaubild, Länge und '
+      'Grösse (#775)', (tester) async {
+    // Zeitlupe und Original-Clip heissen nach dem Sichern gleich.
+    for (final (id, dauer, bytes) in [
+      ('zeitlupe', 42.0, 180 * 1024 * 1024),
+      ('clip', 11.0, 48 * 1024 * 1024),
+    ]) {
+      await db.insertAsset(
+        AssetsCompanion.insert(
+          id: id,
+          originalFileName: 'IMG_1234.MOV',
+          relativePath: 'originals/$id.mov',
+          checksum: id,
+          type: 'VIDEO',
+          fileCreatedAt: DateTime(2026, 5, 1, 12),
+          importedAt: DateTime(2026, 5, 2),
+          durationSeconds: Value(dauer),
+          fileSizeBytes: Value(bytes),
+          thumbnailRelativePath: Value('thumbnails/$id.jpg'),
+        ),
+      );
+    }
+    await db.createStack('variante:v2', ['zeitlupe', 'clip'], 'zeitlupe');
+    final (innen, t) = await zeige(tester);
+    final gewechselt = hauptversionWechseln(
+      innen,
+      sitzung,
+      'variante:v2',
+      await db.assetsByIds(['zeitlupe', 'clip']),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('IMG_1234.MOV'), findsNWidgets(2));
+    expect(find.text('0:42 · 180.0 MB'), findsOneWidget);
+    expect(find.text('0:11 · 48.0 MB'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(Miniatur),
+      ),
+      findsNWidgets(2),
+    );
+    await tester.tap(find.text('0:11 · 48.0 MB'));
+    await tester.pump();
+    await tester.tap(find.text(t.speichern));
+    await tester.pumpAndSettle();
+    expect(await gewechselt, isTrue);
+    expect((await db.assetById('clip'))!.isStackCover, isTrue);
+  });
+
+  test('Fotos zeigen statt der Länge ihre Pixel', () async {
+    final a = (await db.assetById('roh'))!.copyWith(
+      widthPx: const Value(6000),
+      heightPx: const Value(4000),
+      fileSizeBytes: 25 * 1024 * 1024,
+    );
+    expect(fassungsangaben(a), '6000 × 4000 · 25.0 MB');
+    expect(fassungsangaben((await db.assetById('jpg'))!), '');
   });
 }

@@ -292,6 +292,14 @@ void main() {
                   as List)
               .cast<Map>();
       expect((await mitglieder()).map((a) => a['id']), [bearb, roh]);
+      // Woran die Wahl der Hauptversion gleich benannte Fassungen
+      // unterscheidet (#775): Vorschaubild, Pixel und Grösse.
+      for (final a in await mitglieder()) {
+        expect(a['miniatur'], isTrue);
+        expect(a['breite'], isA<int>());
+        expect(a['hoehe'], isA<int>());
+        expect(a['bytes'], greaterThan(0));
+      }
 
       await befehl(erikaToken, 'variantenHauptbildSetzen', {
         'stackId': 'variante:v-1',
@@ -314,6 +322,33 @@ void main() {
       expect(danach.statusCode, 404);
     },
   );
+
+  test('„Hauptversion wählen“ im Browser zeigt je Fassung Vorschaubild, '
+      'Länge oder Pixel und Grösse (#775)', () {
+    final app = File('web/app.js').readAsStringSync();
+    String funktion(String kopf) {
+      final beginn = app.indexOf(kopf);
+      expect(beginn, isNonNegative, reason: kopf);
+      return app.substring(beginn, app.indexOf('\n}\n', beginn));
+    }
+
+    final fassung = funktion('function fassung(');
+    expect(fassung, contains('videodauer(a.dauer)'));
+    expect(fassung, contains(r'`${a.breite} × ${a.hoehe}`'));
+    expect(fassung, contains('groesse(a.bytes)'));
+    expect(fassung, contains('miniaturUrl(a.id, a.stand)'));
+    // Beim Wechseln und beim Bilden der Varianten.
+    expect(funktion('async function zeigeSerie('), contains('...fassung(a),'));
+    expect(funktion('function variantenBilden('), contains('...fassung(a),'));
+    final waehle = funktion('function waehle(');
+    expect(waehle, contains('img.src = e.bild;'));
+    expect(
+      waehle,
+      contains(
+        "if (e.angaben) b.append(el('span', 'leise klein', e.angaben));",
+      ),
+    );
+  });
 
   test(
     'Schlagwort umbenennen; ein vergebener Name kommt als 409 (#273)',

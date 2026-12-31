@@ -1989,7 +1989,9 @@ class _Api {
   }
 
   /// Die Aufnahmen einer Serie (eines Stapels), Titelbild zuerst – im
-  /// Raster steht nur das Titelbild, der Rest öffnet sich hierüber.
+  /// Raster steht nur das Titelbild, der Rest öffnet sich hierüber. Mit der
+  /// Grösse jeder Datei (`bytes`): Die Wahl der Hauptversion unterscheidet
+  /// gleich benannte Fassungen daran (#775).
   Future<Response> serie(Request anfrage, String id) async {
     final db = (await _bereich(anfrage)).bibliothek.db;
     // Varianten heissen `variante:…`; der Browser schickt den Doppelpunkt
@@ -1997,7 +1999,13 @@ class _Api {
     final sichtbar = await serieZumAnsehen(db, Uri.decodeComponent(id));
     if (sichtbar.isEmpty) return _json({'fehler': 'unbekannt'}, status: 404);
     return _json({
-      'aufnahmen': [for (final a in sichtbar) zeileAlsJson(Rasterzeile.aus(a))],
+      'aufnahmen': [
+        for (final a in sichtbar)
+          {
+            ...zeileAlsJson(Rasterzeile.aus(a)),
+            if (a.fileSizeBytes > 0) 'bytes': a.fileSizeBytes,
+          },
+      ],
     });
   }
 

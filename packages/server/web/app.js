@@ -3997,6 +3997,7 @@ async function zeigeSerie(id) {
   haupt.type = 'button';
   haupt.addEventListener('click', () => waehle(t('Hauptversion wählen'), d.aufnahmen.map((a) => ({
     text: a.name,
+    ...fassung(a),
     hinweis: a.serie && a.serie.titel ? t('Hauptversion') : '',
     an: !(a.serie && a.serie.titel),
     aktion: async () => { await befehl('variantenHauptbildSetzen', { stackId: id, assetId: a.id }); zeitleiste.leeren(); await zeigeSerie(id); },
@@ -4019,12 +4020,24 @@ async function zeigeSerie(id) {
 
 const istVarianten = (stackId) => typeof stackId === 'string' && stackId.startsWith('variante:');
 
+// Woran man eine Fassung in der Auswahl erkennt (#775): ihr Vorschaubild und
+// bei einem Video die Länge, sonst die Pixel, dazu die Grösse der Datei.
+// Zeitlupe und Original-Clip heissen oft gleich.
+function fassung(a) {
+  const angaben = [
+    a.art === 'video' ? (a.dauer ? videodauer(a.dauer) : '') : (a.breite && a.hoehe ? `${a.breite} × ${a.hoehe}` : ''),
+    a.bytes ? groesse(a.bytes) : '',
+  ].filter(Boolean).join(' · ');
+  return { bild: a.miniatur ? miniaturUrl(a.id, a.stand) : '', angaben };
+}
+
 function variantenBilden(aufnahmen) {
   if (aufnahmen.length < 2) return;
   // Ein Foto gehört höchstens zu einem Stapel – Serie oder Varianten.
   if (aufnahmen.some((a) => a.serie)) { meldung(t('Mindestens eine Aufnahme gehört bereits zu einem Stapel. Löse diesen zuerst auf.')); return; }
   waehle(t('Hauptversion wählen'), aufnahmen.map((a) => ({
     text: a.name,
+    ...fassung(a),
     hinweis: t('Bleibt in Übersichten sichtbar; alle Fassungen bleiben erhalten.'),
     aktion: async () => {
       const variantenId = neueKennung();
@@ -4464,15 +4477,30 @@ async function zeigeOhneNamen() {
 
 // Eine kleine Auswahl wie die Menüs am Rechner: je Eintrag ein Knopf mit
 // einer Zeile darunter, die sagt, was er tut.
+// Ein Eintrag kann ein Vorschaubild tragen (`bild`, leer für eine Fläche)
+// und eine Zeile mit Angaben über dem Hinweis (`angaben`).
 function waehle(titel, eintraege) {
   $('wahl-titel').textContent = titel;
   const liste = $('wahl-liste');
   liste.replaceChildren();
   for (const e of eintraege) {
-    const b = el('button', `wahl${e.gefahr ? ' gefahr' : ''}`);
+    const mitBild = 'bild' in e;
+    const b = el('button', `wahl${e.gefahr ? ' gefahr' : ''}${mitBild ? ' mit-bild' : ''}`);
     b.type = 'button';
     b.disabled = e.an === false;
-    b.append(el('span', null, e.text));
+    if (mitBild) {
+      const rahmen = el('span', 'wahl-bild');
+      if (e.bild) {
+        const img = el('img');
+        img.alt = '';
+        img.loading = 'lazy';
+        img.src = e.bild;
+        rahmen.append(img);
+      }
+      b.append(rahmen);
+    }
+    b.append(el('span', 'wahl-text', e.text));
+    if (e.angaben) b.append(el('span', 'leise klein', e.angaben));
     if (e.hinweis) b.append(el('span', 'leise klein', e.hinweis));
     b.addEventListener('click', () => {
       $('wahl-dialog').close();
