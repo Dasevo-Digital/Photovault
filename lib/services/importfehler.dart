@@ -34,6 +34,8 @@ String _kennungstext(AppTexte t, String text) {
     'pv_import_regeln_geaendert' ||
     'pv_import_auswahl' => t.importPlanGeaendert,
     'pv_import_server_zu_alt' => t.importPlanServerAlt,
+    'pv_videoband_unlesbar' => t.videobandUnlesbar,
+    'pv_videoband_papierkorb' => t.videobandPapierkorb,
     _ => text,
   };
 }

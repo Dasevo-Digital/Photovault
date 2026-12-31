@@ -7,7 +7,7 @@
 # Warum selbst bauen statt den fertigen LGPL-Bau von BtbN zu nehmen: Der
 # bringt jeden Codec, jedes Format und jeden Filter mit – 124 MB DLLs,
 # fast die Hälfte des ganzen Windows-Pakets (Issue #3). Photo Vault ruft
-# ffmpeg für genau sechs Dinge auf:
+# ffmpeg für genau sieben Dinge auf:
 #
 #   - Vorschaubild eines Videos  (lesen, scale, JPEG schreiben)
 #   - Videolänge                 (ffprobe)
@@ -15,6 +15,7 @@
 #   - Video bearbeiten           (drehen, Ausschnitt, Tempo, H.264, AAC)
 #   - Kameraflug, Diashow        (Rohbilder über die Pipe, H.264, MP4)
 #   - Musik unterlegen           (Audio lesen, AAC, afade)
+#   - Szenen in Videobändern     (kleine Rohbilder über die Pipe)
 #
 # Gelesen wird dabei weiter alles, was Telefone und Kameras schreiben;
 # weggelassen sind Encoder, Netzwerk, Geräte und die Filterbibliothek bis
@@ -72,14 +73,16 @@ DEMUXER="mov,matroska,avi,mpegts,mpegps,mpegvideo,m4v,h264,hevc,mp3,aac,\
 wav,w64,flac,ogg,aiff,caf,amr,asf,flv,dv,rawvideo,mjpeg"
 # Was geschrieben wird: JPEG-Vorschaubilder, H.264 und MPEG-4 für
 # Kameraflug und Diashow, AAC für die Musik, rohes PCM (16 kHz, mono)
-# für die Spracherkennung.
-ENCODER="mjpeg,h264_mf,mpeg4,aac,pcm_s16le"
+# für die Spracherkennung, rohe Bilder (rawvideo, 32 × 24 Punkte) für
+# die Szenensuche in Videobändern (#762).
+ENCODER="mjpeg,h264_mf,mpeg4,aac,pcm_s16le,rawvideo"
 # Der Zuschnitt schreibt in den Container, aus dem er liest. Die Namen
 # sind die von configure, nicht die Endungen: .3gp heisst tgp, .mpg
-# mpeg1system, .wmv asf – und das rohe PCM, das `-f s16le` schreibt,
-# pcm_s16le.
+# mpeg1system, .wmv asf – das rohe PCM, das `-f s16le` schreibt,
+# pcm_s16le, und die rohen Bilder von `-f rawvideo` rawvideo. Fehlt
+# rawvideo (ein älterer Bau), sucht die Szenensuche über Vorschaubilder.
 MUXER="image2,mp4,mov,ipod,tgp,tg2,matroska,webm,avi,mpegts,mpeg1system,\
-mpeg2vob,ogg,ogv,asf,flv,dv,null,pcm_s16le"
+mpeg2vob,ogg,ogv,asf,flv,dv,null,pcm_s16le,rawvideo"
 # Was die Aufrufe brauchen und was ffmpeg selbst einsetzt: Formatwandlung,
 # Drehen nach den Metadaten eines Telefonvideos, Abtastraten. Für die
 # Videobearbeitung (#542) dazu atempo (der Ton im geänderten Tempo) und

@@ -11957,6 +11957,186 @@ class AppTexteEn extends AppTexte {
   }
 
   @override
+  String get videobandTitel => 'Split video tapes';
+
+  @override
+  String get videobandWerkzeugText =>
+      'Split digitised tapes (MiniDV, VHS, Hi8) into their recordings and date each scene – DV losslessly and with the recording time from the tape.';
+
+  @override
+  String get videobandText =>
+      'Choose a digitised tape. MiniDV and Digital8 carry the recording time in every frame: where it jumps, a new recording begins, and each one gets its date. For VHS, Hi8 and Video8, black frames and hard cuts are searched for; the date comes from the camera\'s on-screen display or from you. The tape file itself stays unchanged.';
+
+  @override
+  String get videobandWaehlen => 'Choose tape';
+
+  @override
+  String get videobandNochKeins => 'No tape chosen yet.';
+
+  @override
+  String get videobandLesen => 'Examining the tape …';
+
+  @override
+  String get videobandEinblendungLaeuft => 'Reading on-screen dates …';
+
+  @override
+  String videobandSzenen(int anzahl, String dauer) {
+    String _temp0 = intl.Intl.pluralLogic(
+      anzahl,
+      locale: localeName,
+      other: '$anzahl scenes',
+      one: '1 scene',
+    );
+    return '$_temp0 · $dauer';
+  }
+
+  @override
+  String get videobandQuelleBandzeit =>
+      'Boundaries from the recording time on the tape (DV).';
+
+  @override
+  String get videobandQuelleBild =>
+      'Boundaries from black frames and cuts in the picture – please check.';
+
+  @override
+  String get videobandVerlustfrei =>
+      'The scenes are cut losslessly, without re-encoding.';
+
+  @override
+  String get videobandNeuKodiert =>
+      'The scenes are re-encoded (H.264): this format can only be cut losslessly at keyframes.';
+
+  @override
+  String get videobandBildSuchen => 'Search the picture instead';
+
+  @override
+  String get videobandEmpfindlichkeit => 'Sensitivity';
+
+  @override
+  String get videobandEmpfindlichkeitGering => 'Low';
+
+  @override
+  String get videobandEmpfindlichkeitMittel => 'Medium';
+
+  @override
+  String get videobandEmpfindlichkeitHoch => 'High';
+
+  @override
+  String get videobandNeuSuchen => 'Search again';
+
+  @override
+  String get videobandNeuSuchenText =>
+      'Scenes you split or merged by hand are lost.';
+
+  @override
+  String videobandSzene(int nummer) {
+    return 'Scene $nummer';
+  }
+
+  @override
+  String get videobandOhneDatum => 'No date';
+
+  @override
+  String get videobandAusBand => 'Recording time from the tape';
+
+  @override
+  String get videobandAusEinblendung => 'Read from the on-screen display';
+
+  @override
+  String get videobandVorgabeGilt => 'Date of the tape';
+
+  @override
+  String get videobandDatumSetzen => 'Set date';
+
+  @override
+  String get videobandDatumEntfernen => 'Remove date';
+
+  @override
+  String get videobandTeilen => 'Split …';
+
+  @override
+  String get videobandTeilenTitel => 'Split scene';
+
+  @override
+  String get videobandTeilenText => 'Choose the first frame of the new scene.';
+
+  @override
+  String get videobandTeilenKnopf => 'Split';
+
+  @override
+  String get videobandZusammenlegen => 'Merge with the next scene';
+
+  @override
+  String get videobandUebernehmen => 'Create as an item';
+
+  @override
+  String get videobandEinblendung => 'Read the date from the on-screen display';
+
+  @override
+  String get videobandEinblendungText =>
+      'For scenes without a recording time, reads the date the camcorder wrote into the picture.';
+
+  @override
+  String get videobandVorgabe => 'Date for scenes without their own';
+
+  @override
+  String get videobandVorgabeKeine =>
+      'None set – they get the date of the tape, marked as estimated.';
+
+  @override
+  String get videobandAblage => 'The tape afterwards';
+
+  @override
+  String get videobandAblageArchiv =>
+      'Into the archive, with the scenes in an album';
+
+  @override
+  String get videobandAblageArchivText =>
+      'The scenes appear individually on their day in the timeline and in memories.';
+
+  @override
+  String get videobandAblageStapel => 'Stack with the scenes';
+
+  @override
+  String get videobandAblageStapelText =>
+      'The tape is the cover; the scenes lie in the stack and do not appear individually in the timeline.';
+
+  @override
+  String videobandAnlegen(int anzahl) {
+    String _temp0 = intl.Intl.pluralLogic(
+      anzahl,
+      locale: localeName,
+      other: 'Create $anzahl scenes',
+      one: 'Create 1 scene',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get videobandOffenLassen =>
+      'Please keep this page open until all scenes have been created.';
+
+  @override
+  String get videobandKeineSzene => 'Select at least one scene.';
+
+  @override
+  String videobandFertig(int neu, int duplikate, int fehler) {
+    return 'Tape stored: $neu new scenes, $duplikate already present, $fehler errors.';
+  }
+
+  @override
+  String videobandFehler(String fehler) {
+    return 'The tape could not be split: $fehler';
+  }
+
+  @override
+  String get videobandUnlesbar => 'The video could not be read.';
+
+  @override
+  String get videobandPapierkorb =>
+      'The tape is in the trash. Restore it first.';
+
+  @override
   String get serverRechenzeit => 'When to compute';
 
   @override

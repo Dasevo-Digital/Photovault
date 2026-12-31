@@ -30,6 +30,10 @@ const videoMedientypen = <String, String>{
   '.mpeg': 'video/mpeg',
   '.mod': 'video/mpeg',
   '.tod': 'video/mpeg',
+  // Rohes DV, wie es MiniDV- und Digital8-Bänder über FireWire liefern –
+  // und wie der Arbeitsbereich für Videobänder ihre Szenen verlustfrei
+  // schneidet (#762). AVFoundation und ffmpeg lesen es beide.
+  '.dv': 'video/x-dv',
   // Alte Mobiltelefone.
   '.3gp': 'video/3gpp',
   '.3g2': 'video/3gpp2',

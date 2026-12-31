@@ -12021,6 +12021,187 @@ class AppTexteDe extends AppTexte {
   }
 
   @override
+  String get videobandTitel => 'Videobänder zerlegen';
+
+  @override
+  String get videobandWerkzeugText =>
+      'Digitalisierte Bänder (MiniDV, VHS, Hi8) in ihre Aufnahmen zerlegen und jede Szene datieren – DV verlustfrei und mit der Aufnahmezeit aus dem Band.';
+
+  @override
+  String get videobandText =>
+      'Wähle ein digitalisiertes Band. MiniDV und Digital8 tragen die Aufnahmezeit in jedem Bild: Wo sie springt, beginnt eine neue Aufnahme, und jede bekommt ihr Datum. Bei VHS, Hi8 und Video8 wird nach Schwarzbildern und harten Schnitten gesucht; das Datum kommt aus der Einblendung der Kamera oder von dir. Die Datei des Bandes bleibt unverändert.';
+
+  @override
+  String get videobandWaehlen => 'Band auswählen';
+
+  @override
+  String get videobandNochKeins => 'Noch kein Band ausgewählt.';
+
+  @override
+  String get videobandLesen => 'Band wird untersucht …';
+
+  @override
+  String get videobandEinblendungLaeuft =>
+      'Datumseinblendungen werden gelesen …';
+
+  @override
+  String videobandSzenen(int anzahl, String dauer) {
+    String _temp0 = intl.Intl.pluralLogic(
+      anzahl,
+      locale: localeName,
+      other: '$anzahl Szenen',
+      one: '1 Szene',
+    );
+    return '$_temp0 · $dauer';
+  }
+
+  @override
+  String get videobandQuelleBandzeit =>
+      'Grenzen aus der Aufnahmezeit im Band (DV).';
+
+  @override
+  String get videobandQuelleBild =>
+      'Grenzen aus Schwarzbildern und Schnitten im Bild – bitte prüfen.';
+
+  @override
+  String get videobandVerlustfrei =>
+      'Die Szenen werden verlustfrei geschnitten, ohne neu zu kodieren.';
+
+  @override
+  String get videobandNeuKodiert =>
+      'Die Szenen werden neu kodiert (H.264): Dieses Format lässt sich nur an Schlüsselbildern verlustfrei schneiden.';
+
+  @override
+  String get videobandBildSuchen => 'Stattdessen im Bild suchen';
+
+  @override
+  String get videobandEmpfindlichkeit => 'Empfindlichkeit';
+
+  @override
+  String get videobandEmpfindlichkeitGering => 'Gering';
+
+  @override
+  String get videobandEmpfindlichkeitMittel => 'Mittel';
+
+  @override
+  String get videobandEmpfindlichkeitHoch => 'Hoch';
+
+  @override
+  String get videobandNeuSuchen => 'Neu suchen';
+
+  @override
+  String get videobandNeuSuchenText =>
+      'Von Hand geteilte und zusammengelegte Szenen gehen dabei verloren.';
+
+  @override
+  String videobandSzene(int nummer) {
+    return 'Szene $nummer';
+  }
+
+  @override
+  String get videobandOhneDatum => 'Ohne Datum';
+
+  @override
+  String get videobandAusBand => 'Aufnahmezeit aus dem Band';
+
+  @override
+  String get videobandAusEinblendung => 'Aus der Einblendung gelesen';
+
+  @override
+  String get videobandVorgabeGilt => 'Datum des Bandes';
+
+  @override
+  String get videobandDatumSetzen => 'Datum setzen';
+
+  @override
+  String get videobandDatumEntfernen => 'Datum entfernen';
+
+  @override
+  String get videobandTeilen => 'Teilen …';
+
+  @override
+  String get videobandTeilenTitel => 'Szene teilen';
+
+  @override
+  String get videobandTeilenText => 'Wähle das erste Bild der neuen Szene.';
+
+  @override
+  String get videobandTeilenKnopf => 'Teilen';
+
+  @override
+  String get videobandZusammenlegen => 'Mit der nächsten Szene zusammenlegen';
+
+  @override
+  String get videobandUebernehmen => 'Als Aufnahme anlegen';
+
+  @override
+  String get videobandEinblendung => 'Datum aus der Einblendung lesen';
+
+  @override
+  String get videobandEinblendungText =>
+      'Liest bei Szenen ohne Aufnahmezeit das Datum, das der Camcorder ins Bild geschrieben hat.';
+
+  @override
+  String get videobandVorgabe => 'Datum für Szenen ohne eigenes';
+
+  @override
+  String get videobandVorgabeKeine =>
+      'Keins gesetzt – sie bekommen das Datum des Bandes, als geschätzt.';
+
+  @override
+  String get videobandAblage => 'Das Band danach';
+
+  @override
+  String get videobandAblageArchiv =>
+      'Ins Archiv, mit den Szenen in einem Album';
+
+  @override
+  String get videobandAblageArchivText =>
+      'Die Szenen stehen einzeln an ihrem Tag in Zeitleiste und Rückblicken.';
+
+  @override
+  String get videobandAblageStapel => 'Mit den Szenen stapeln';
+
+  @override
+  String get videobandAblageStapelText =>
+      'Das Band ist das Titelbild; die Szenen liegen im Stapel und erscheinen nicht einzeln in der Zeitleiste.';
+
+  @override
+  String videobandAnlegen(int anzahl) {
+    String _temp0 = intl.Intl.pluralLogic(
+      anzahl,
+      locale: localeName,
+      other: '$anzahl Szenen anlegen',
+      one: '1 Szene anlegen',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get videobandOffenLassen =>
+      'Bitte diese Seite offen lassen, bis alle Szenen angelegt sind.';
+
+  @override
+  String get videobandKeineSzene => 'Wähle mindestens eine Szene aus.';
+
+  @override
+  String videobandFertig(int neu, int duplikate, int fehler) {
+    return 'Band abgelegt: $neu Szenen neu, $duplikate schon vorhanden, $fehler Fehler.';
+  }
+
+  @override
+  String videobandFehler(String fehler) {
+    return 'Das Band ließ sich nicht zerlegen: $fehler';
+  }
+
+  @override
+  String get videobandUnlesbar => 'Das Video ließ sich nicht lesen.';
+
+  @override
+  String get videobandPapierkorb =>
+      'Das Band liegt im Papierkorb. Hole es zuerst zurück.';
+
+  @override
   String get serverRechenzeit => 'Wann rechnen';
 
   @override

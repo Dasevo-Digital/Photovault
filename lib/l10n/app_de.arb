@@ -7812,6 +7812,98 @@
       }
     }
   },
+  "videobandTitel": "Videobänder zerlegen",
+  "videobandWerkzeugText": "Digitalisierte Bänder (MiniDV, VHS, Hi8) in ihre Aufnahmen zerlegen und jede Szene datieren – DV verlustfrei und mit der Aufnahmezeit aus dem Band.",
+  "videobandText": "Wähle ein digitalisiertes Band. MiniDV und Digital8 tragen die Aufnahmezeit in jedem Bild: Wo sie springt, beginnt eine neue Aufnahme, und jede bekommt ihr Datum. Bei VHS, Hi8 und Video8 wird nach Schwarzbildern und harten Schnitten gesucht; das Datum kommt aus der Einblendung der Kamera oder von dir. Die Datei des Bandes bleibt unverändert.",
+  "videobandWaehlen": "Band auswählen",
+  "videobandNochKeins": "Noch kein Band ausgewählt.",
+  "videobandLesen": "Band wird untersucht …",
+  "videobandEinblendungLaeuft": "Datumseinblendungen werden gelesen …",
+  "videobandSzenen": "{anzahl, plural, =1{1 Szene} other{{anzahl} Szenen}} · {dauer}",
+  "@videobandSzenen": {
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      },
+      "dauer": {
+        "type": "String"
+      }
+    }
+  },
+  "videobandQuelleBandzeit": "Grenzen aus der Aufnahmezeit im Band (DV).",
+  "videobandQuelleBild": "Grenzen aus Schwarzbildern und Schnitten im Bild – bitte prüfen.",
+  "videobandVerlustfrei": "Die Szenen werden verlustfrei geschnitten, ohne neu zu kodieren.",
+  "videobandNeuKodiert": "Die Szenen werden neu kodiert (H.264): Dieses Format lässt sich nur an Schlüsselbildern verlustfrei schneiden.",
+  "videobandBildSuchen": "Stattdessen im Bild suchen",
+  "videobandEmpfindlichkeit": "Empfindlichkeit",
+  "videobandEmpfindlichkeitGering": "Gering",
+  "videobandEmpfindlichkeitMittel": "Mittel",
+  "videobandEmpfindlichkeitHoch": "Hoch",
+  "videobandNeuSuchen": "Neu suchen",
+  "videobandNeuSuchenText": "Von Hand geteilte und zusammengelegte Szenen gehen dabei verloren.",
+  "videobandSzene": "Szene {nummer}",
+  "@videobandSzene": {
+    "placeholders": {
+      "nummer": {
+        "type": "int"
+      }
+    }
+  },
+  "videobandOhneDatum": "Ohne Datum",
+  "videobandAusBand": "Aufnahmezeit aus dem Band",
+  "videobandAusEinblendung": "Aus der Einblendung gelesen",
+  "videobandVorgabeGilt": "Datum des Bandes",
+  "videobandDatumSetzen": "Datum setzen",
+  "videobandDatumEntfernen": "Datum entfernen",
+  "videobandTeilen": "Teilen …",
+  "videobandTeilenTitel": "Szene teilen",
+  "videobandTeilenText": "Wähle das erste Bild der neuen Szene.",
+  "videobandTeilenKnopf": "Teilen",
+  "videobandZusammenlegen": "Mit der nächsten Szene zusammenlegen",
+  "videobandUebernehmen": "Als Aufnahme anlegen",
+  "videobandEinblendung": "Datum aus der Einblendung lesen",
+  "videobandEinblendungText": "Liest bei Szenen ohne Aufnahmezeit das Datum, das der Camcorder ins Bild geschrieben hat.",
+  "videobandVorgabe": "Datum für Szenen ohne eigenes",
+  "videobandVorgabeKeine": "Keins gesetzt – sie bekommen das Datum des Bandes, als geschätzt.",
+  "videobandAblage": "Das Band danach",
+  "videobandAblageArchiv": "Ins Archiv, mit den Szenen in einem Album",
+  "videobandAblageArchivText": "Die Szenen stehen einzeln an ihrem Tag in Zeitleiste und Rückblicken.",
+  "videobandAblageStapel": "Mit den Szenen stapeln",
+  "videobandAblageStapelText": "Das Band ist das Titelbild; die Szenen liegen im Stapel und erscheinen nicht einzeln in der Zeitleiste.",
+  "videobandAnlegen": "{anzahl, plural, =1{1 Szene anlegen} other{{anzahl} Szenen anlegen}}",
+  "@videobandAnlegen": {
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      }
+    }
+  },
+  "videobandOffenLassen": "Bitte diese Seite offen lassen, bis alle Szenen angelegt sind.",
+  "videobandKeineSzene": "Wähle mindestens eine Szene aus.",
+  "videobandFertig": "Band abgelegt: {neu} Szenen neu, {duplikate} schon vorhanden, {fehler} Fehler.",
+  "@videobandFertig": {
+    "placeholders": {
+      "neu": {
+        "type": "int"
+      },
+      "duplikate": {
+        "type": "int"
+      },
+      "fehler": {
+        "type": "int"
+      }
+    }
+  },
+  "videobandFehler": "Das Band ließ sich nicht zerlegen: {fehler}",
+  "@videobandFehler": {
+    "placeholders": {
+      "fehler": {
+        "type": "String"
+      }
+    }
+  },
+  "videobandUnlesbar": "Das Video ließ sich nicht lesen.",
+  "videobandPapierkorb": "Das Band liegt im Papierkorb. Hole es zuerst zurück.",
   "serverRechenzeit": "Wann rechnen",
   "serverRechenzeitImmer": "Immer",
   "serverRechenzeitAmNetz": "Am Netzteil",

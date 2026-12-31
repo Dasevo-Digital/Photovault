@@ -18097,6 +18097,294 @@ abstract class AppTexte {
   /// **'Der Scan-Arbeitsbereich konnte den Vorgang nicht abschließen: {fehler}'**
   String scanFehler(String fehler);
 
+  /// No description provided for @videobandTitel.
+  ///
+  /// In de, this message translates to:
+  /// **'Videobänder zerlegen'**
+  String get videobandTitel;
+
+  /// No description provided for @videobandWerkzeugText.
+  ///
+  /// In de, this message translates to:
+  /// **'Digitalisierte Bänder (MiniDV, VHS, Hi8) in ihre Aufnahmen zerlegen und jede Szene datieren – DV verlustfrei und mit der Aufnahmezeit aus dem Band.'**
+  String get videobandWerkzeugText;
+
+  /// No description provided for @videobandText.
+  ///
+  /// In de, this message translates to:
+  /// **'Wähle ein digitalisiertes Band. MiniDV und Digital8 tragen die Aufnahmezeit in jedem Bild: Wo sie springt, beginnt eine neue Aufnahme, und jede bekommt ihr Datum. Bei VHS, Hi8 und Video8 wird nach Schwarzbildern und harten Schnitten gesucht; das Datum kommt aus der Einblendung der Kamera oder von dir. Die Datei des Bandes bleibt unverändert.'**
+  String get videobandText;
+
+  /// No description provided for @videobandWaehlen.
+  ///
+  /// In de, this message translates to:
+  /// **'Band auswählen'**
+  String get videobandWaehlen;
+
+  /// No description provided for @videobandNochKeins.
+  ///
+  /// In de, this message translates to:
+  /// **'Noch kein Band ausgewählt.'**
+  String get videobandNochKeins;
+
+  /// No description provided for @videobandLesen.
+  ///
+  /// In de, this message translates to:
+  /// **'Band wird untersucht …'**
+  String get videobandLesen;
+
+  /// No description provided for @videobandEinblendungLaeuft.
+  ///
+  /// In de, this message translates to:
+  /// **'Datumseinblendungen werden gelesen …'**
+  String get videobandEinblendungLaeuft;
+
+  /// No description provided for @videobandSzenen.
+  ///
+  /// In de, this message translates to:
+  /// **'{anzahl, plural, =1{1 Szene} other{{anzahl} Szenen}} · {dauer}'**
+  String videobandSzenen(int anzahl, String dauer);
+
+  /// No description provided for @videobandQuelleBandzeit.
+  ///
+  /// In de, this message translates to:
+  /// **'Grenzen aus der Aufnahmezeit im Band (DV).'**
+  String get videobandQuelleBandzeit;
+
+  /// No description provided for @videobandQuelleBild.
+  ///
+  /// In de, this message translates to:
+  /// **'Grenzen aus Schwarzbildern und Schnitten im Bild – bitte prüfen.'**
+  String get videobandQuelleBild;
+
+  /// No description provided for @videobandVerlustfrei.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Szenen werden verlustfrei geschnitten, ohne neu zu kodieren.'**
+  String get videobandVerlustfrei;
+
+  /// No description provided for @videobandNeuKodiert.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Szenen werden neu kodiert (H.264): Dieses Format lässt sich nur an Schlüsselbildern verlustfrei schneiden.'**
+  String get videobandNeuKodiert;
+
+  /// No description provided for @videobandBildSuchen.
+  ///
+  /// In de, this message translates to:
+  /// **'Stattdessen im Bild suchen'**
+  String get videobandBildSuchen;
+
+  /// No description provided for @videobandEmpfindlichkeit.
+  ///
+  /// In de, this message translates to:
+  /// **'Empfindlichkeit'**
+  String get videobandEmpfindlichkeit;
+
+  /// No description provided for @videobandEmpfindlichkeitGering.
+  ///
+  /// In de, this message translates to:
+  /// **'Gering'**
+  String get videobandEmpfindlichkeitGering;
+
+  /// No description provided for @videobandEmpfindlichkeitMittel.
+  ///
+  /// In de, this message translates to:
+  /// **'Mittel'**
+  String get videobandEmpfindlichkeitMittel;
+
+  /// No description provided for @videobandEmpfindlichkeitHoch.
+  ///
+  /// In de, this message translates to:
+  /// **'Hoch'**
+  String get videobandEmpfindlichkeitHoch;
+
+  /// No description provided for @videobandNeuSuchen.
+  ///
+  /// In de, this message translates to:
+  /// **'Neu suchen'**
+  String get videobandNeuSuchen;
+
+  /// No description provided for @videobandNeuSuchenText.
+  ///
+  /// In de, this message translates to:
+  /// **'Von Hand geteilte und zusammengelegte Szenen gehen dabei verloren.'**
+  String get videobandNeuSuchenText;
+
+  /// No description provided for @videobandSzene.
+  ///
+  /// In de, this message translates to:
+  /// **'Szene {nummer}'**
+  String videobandSzene(int nummer);
+
+  /// No description provided for @videobandOhneDatum.
+  ///
+  /// In de, this message translates to:
+  /// **'Ohne Datum'**
+  String get videobandOhneDatum;
+
+  /// No description provided for @videobandAusBand.
+  ///
+  /// In de, this message translates to:
+  /// **'Aufnahmezeit aus dem Band'**
+  String get videobandAusBand;
+
+  /// No description provided for @videobandAusEinblendung.
+  ///
+  /// In de, this message translates to:
+  /// **'Aus der Einblendung gelesen'**
+  String get videobandAusEinblendung;
+
+  /// No description provided for @videobandVorgabeGilt.
+  ///
+  /// In de, this message translates to:
+  /// **'Datum des Bandes'**
+  String get videobandVorgabeGilt;
+
+  /// No description provided for @videobandDatumSetzen.
+  ///
+  /// In de, this message translates to:
+  /// **'Datum setzen'**
+  String get videobandDatumSetzen;
+
+  /// No description provided for @videobandDatumEntfernen.
+  ///
+  /// In de, this message translates to:
+  /// **'Datum entfernen'**
+  String get videobandDatumEntfernen;
+
+  /// No description provided for @videobandTeilen.
+  ///
+  /// In de, this message translates to:
+  /// **'Teilen …'**
+  String get videobandTeilen;
+
+  /// No description provided for @videobandTeilenTitel.
+  ///
+  /// In de, this message translates to:
+  /// **'Szene teilen'**
+  String get videobandTeilenTitel;
+
+  /// No description provided for @videobandTeilenText.
+  ///
+  /// In de, this message translates to:
+  /// **'Wähle das erste Bild der neuen Szene.'**
+  String get videobandTeilenText;
+
+  /// No description provided for @videobandTeilenKnopf.
+  ///
+  /// In de, this message translates to:
+  /// **'Teilen'**
+  String get videobandTeilenKnopf;
+
+  /// No description provided for @videobandZusammenlegen.
+  ///
+  /// In de, this message translates to:
+  /// **'Mit der nächsten Szene zusammenlegen'**
+  String get videobandZusammenlegen;
+
+  /// No description provided for @videobandUebernehmen.
+  ///
+  /// In de, this message translates to:
+  /// **'Als Aufnahme anlegen'**
+  String get videobandUebernehmen;
+
+  /// No description provided for @videobandEinblendung.
+  ///
+  /// In de, this message translates to:
+  /// **'Datum aus der Einblendung lesen'**
+  String get videobandEinblendung;
+
+  /// No description provided for @videobandEinblendungText.
+  ///
+  /// In de, this message translates to:
+  /// **'Liest bei Szenen ohne Aufnahmezeit das Datum, das der Camcorder ins Bild geschrieben hat.'**
+  String get videobandEinblendungText;
+
+  /// No description provided for @videobandVorgabe.
+  ///
+  /// In de, this message translates to:
+  /// **'Datum für Szenen ohne eigenes'**
+  String get videobandVorgabe;
+
+  /// No description provided for @videobandVorgabeKeine.
+  ///
+  /// In de, this message translates to:
+  /// **'Keins gesetzt – sie bekommen das Datum des Bandes, als geschätzt.'**
+  String get videobandVorgabeKeine;
+
+  /// No description provided for @videobandAblage.
+  ///
+  /// In de, this message translates to:
+  /// **'Das Band danach'**
+  String get videobandAblage;
+
+  /// No description provided for @videobandAblageArchiv.
+  ///
+  /// In de, this message translates to:
+  /// **'Ins Archiv, mit den Szenen in einem Album'**
+  String get videobandAblageArchiv;
+
+  /// No description provided for @videobandAblageArchivText.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Szenen stehen einzeln an ihrem Tag in Zeitleiste und Rückblicken.'**
+  String get videobandAblageArchivText;
+
+  /// No description provided for @videobandAblageStapel.
+  ///
+  /// In de, this message translates to:
+  /// **'Mit den Szenen stapeln'**
+  String get videobandAblageStapel;
+
+  /// No description provided for @videobandAblageStapelText.
+  ///
+  /// In de, this message translates to:
+  /// **'Das Band ist das Titelbild; die Szenen liegen im Stapel und erscheinen nicht einzeln in der Zeitleiste.'**
+  String get videobandAblageStapelText;
+
+  /// No description provided for @videobandAnlegen.
+  ///
+  /// In de, this message translates to:
+  /// **'{anzahl, plural, =1{1 Szene anlegen} other{{anzahl} Szenen anlegen}}'**
+  String videobandAnlegen(int anzahl);
+
+  /// No description provided for @videobandOffenLassen.
+  ///
+  /// In de, this message translates to:
+  /// **'Bitte diese Seite offen lassen, bis alle Szenen angelegt sind.'**
+  String get videobandOffenLassen;
+
+  /// No description provided for @videobandKeineSzene.
+  ///
+  /// In de, this message translates to:
+  /// **'Wähle mindestens eine Szene aus.'**
+  String get videobandKeineSzene;
+
+  /// No description provided for @videobandFertig.
+  ///
+  /// In de, this message translates to:
+  /// **'Band abgelegt: {neu} Szenen neu, {duplikate} schon vorhanden, {fehler} Fehler.'**
+  String videobandFertig(int neu, int duplikate, int fehler);
+
+  /// No description provided for @videobandFehler.
+  ///
+  /// In de, this message translates to:
+  /// **'Das Band ließ sich nicht zerlegen: {fehler}'**
+  String videobandFehler(String fehler);
+
+  /// No description provided for @videobandUnlesbar.
+  ///
+  /// In de, this message translates to:
+  /// **'Das Video ließ sich nicht lesen.'**
+  String get videobandUnlesbar;
+
+  /// No description provided for @videobandPapierkorb.
+  ///
+  /// In de, this message translates to:
+  /// **'Das Band liegt im Papierkorb. Hole es zuerst zurück.'**
+  String get videobandPapierkorb;
+
   /// No description provided for @serverRechenzeit.
   ///
   /// In de, this message translates to:

@@ -4,11 +4,28 @@ import 'package:kern/db/database.dart';
 import '../l10n/app_localizations.dart';
 
 Future<AufnahmeDatierung?> frageDatierung(BuildContext context, AssetData a) =>
-    showDialog<AufnahmeDatierung>(context: context, builder: (_) => _Dialog(a));
+    frageDatierungFuer(
+      context,
+      bisher: a.kalenderdatierung,
+      vorgabe: a.fileCreatedAt,
+    );
+
+/// Derselbe Dialog für etwas, das noch keine Aufnahme ist – eine Szene im
+/// Arbeitsbereich für Videobänder (#762): [bisher] ist die schon gesetzte
+/// Datierung, [vorgabe] der Tag, mit dem die Felder beginnen.
+Future<AufnahmeDatierung?> frageDatierungFuer(
+  BuildContext context, {
+  AufnahmeDatierung? bisher,
+  required DateTime vorgabe,
+}) => showDialog<AufnahmeDatierung>(
+  context: context,
+  builder: (_) => _Dialog(bisher, vorgabe),
+);
 
 class _Dialog extends StatefulWidget {
-  const _Dialog(this.asset);
-  final AssetData asset;
+  const _Dialog(this.bisher, this.vorgabe);
+  final AufnahmeDatierung? bisher;
+  final DateTime vorgabe;
   @override
   State<_Dialog> createState() => _DialogState();
 }
@@ -21,18 +38,14 @@ class _DialogState extends State<_Dialog> {
   @override
   void initState() {
     super.initState();
-    final d = widget.asset.kalenderdatierung;
+    final d = widget.bisher;
     genauigkeit = d?.genauigkeit ?? Datierungsgenauigkeit.jahr;
     quelle = d?.quelle ?? Datierungsquelle.manuell;
-    von = TextEditingController(
-      text: _eingabe(d?.von ?? widget.asset.fileCreatedAt),
-    );
+    von = TextEditingController(text: _eingabe(d?.von ?? widget.vorgabe));
     bis = TextEditingController(
-      text:
-          (d?.bis.subtract(const Duration(days: 1)) ??
-                  widget.asset.fileCreatedAt)
-              .toIso8601String()
-              .substring(0, 10),
+      text: (d?.bis.subtract(const Duration(days: 1)) ?? widget.vorgabe)
+          .toIso8601String()
+          .substring(0, 10),
     );
     hinweis = TextEditingController(text: d?.hinweis);
   }
@@ -142,10 +155,7 @@ class _DialogState extends State<_Dialog> {
                   if (g == null) return;
                   setState(() {
                     genauigkeit = g;
-                    von.text = _eingabe(
-                      widget.asset.kalenderdatierung?.von ??
-                          widget.asset.fileCreatedAt,
-                    );
+                    von.text = _eingabe(widget.bisher?.von ?? widget.vorgabe);
                   });
                 },
               ),
