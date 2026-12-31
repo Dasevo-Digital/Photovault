@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:kern/services/kalendertermine.dart' show Tagestitel;
 import 'package:intl/intl.dart' hide TextDirection;
 import 'package:kern/db/database.dart' show AlbumData;
 import 'package:kern/db/listenangaben.dart';
@@ -70,7 +72,12 @@ class AufnahmenRaster extends StatefulWidget {
     this.liste,
     this.nachOben,
     this.album,
+    this.tagestitel,
   });
+
+  /// Die Namen der Tage aus dem Familienkalender (#763), hinter dem Datum
+  /// im Tageskopf – in der Zeitleiste, nicht in einem Album.
+  final ValueListenable<Tagestitel>? tagestitel;
 
   /// Das Album, das dieses Raster zeigt (#538) – das Auswahlblatt nimmt
   /// dann auch daraus und setzt das Titelbild.
@@ -1048,10 +1055,18 @@ class _AufnahmenRasterState extends State<AufnahmenRaster> {
 
   /// Der Kopf eines Tages: das Datum und der Kreis, der den ganzen Tag
   /// wählt. Antippen lässt sich die ganze Zeile, nicht nur der Kreis.
-  Widget _tageskopf(String datum, int von, int bis) => ListenableBuilder(
-    listenable: _auswahlStand,
-    builder: (context, _) => _tageskopfInhalt(datum, von, bis),
-  );
+  Widget _tageskopf(String datum, int von, int bis, {DateTime? tag}) =>
+      ListenableBuilder(
+        listenable: Listenable.merge([_auswahlStand, ?widget.tagestitel]),
+        builder: (context, _) => _tageskopfInhalt(
+          [
+            datum,
+            if (tag != null) ?widget.tagestitel?.value.fuer(tag),
+          ].join(' · '),
+          von,
+          bis,
+        ),
+      );
 
   Widget _tageskopfInhalt(String datum, int von, int bis) {
     final t = AppTexte.of(context);
@@ -1520,6 +1535,8 @@ class _AufnahmenRasterState extends State<AufnahmenRaster> {
                     : tagFormat.format(tag),
                 von,
                 bis,
+                // Nur ein Tag, der wirklich einer ist, hat einen Termin.
+                tag: zeilen[von].datierung == null ? tag : null,
               ),
               _Art.reihe =>
                 e.reihe == null

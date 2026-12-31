@@ -13,7 +13,9 @@ import 'package:http/http.dart' as http;
 import 'package:kern/abgleich/abgleich.dart';
 import 'package:kern/abgleich/dateibeschaffung.dart';
 import 'package:kern/abgleich/heimnetz.dart';
+import 'package:kern/abgleich/kalender.dart' show holeTermine;
 import 'package:kern/services/herkunft.dart' show uebernommeneQuellen;
+import 'package:kern/services/kalendertermine.dart' show Tagestitel, Termin;
 import 'package:kern/abgleich/kachelumleitung.dart';
 import 'package:kern/abgleich/sicherung.dart';
 import 'package:kern/abgleich/speicher.dart';
@@ -213,6 +215,28 @@ class Sitzung extends ChangeNotifier {
         _allePartnerfotos,
         await uebernommeneQuellen(a.db),
       );
+    } on Object {
+      // Kein Netz oder ein älterer Server.
+    }
+  }
+
+  /// Die Namen der Tage aus dem Familienkalender (#763) – Termine mit
+  /// Fotos vom Server, eigene und die von Partnern, die sie mitgeben.
+  /// Eingerichtet werden die Kalender am Rechner oder im Browser.
+  final tagestitel = ValueNotifier<Tagestitel>(Tagestitel.leer);
+  List<Termin> _termine = const [];
+
+  /// Holt die Termine neu; ohne Netz oder bei einem älteren Server bleibt,
+  /// was da ist. Die Suche in der Kopie findet sie danach über den Titel.
+  Future<void> ladeTermine() async {
+    final a = abgleich;
+    if (a == null) return;
+    try {
+      final neu = await holeTermine(a.verbindung);
+      if (!identical(abgleich, a) || listEquals(neu, _termine)) return;
+      _termine = List.unmodifiable(neu);
+      db.kalendertermine = _termine;
+      tagestitel.value = Tagestitel(_termine);
     } on Object {
       // Kein Netz oder ein älterer Server.
     }
@@ -442,6 +466,7 @@ class Sitzung extends ChangeNotifier {
     unawaited(pruefeServersicherung());
     unawaited(holeServerfassung());
     unawaited(ladePartnerfotos());
+    unawaited(ladeTermine());
     _uhrZuletzt = DateTime.now();
     if (!_imHintergrund) _starteUhr();
     unawaited(pflegeOfflineUndZwischenspeicher());
@@ -490,6 +515,7 @@ class Sitzung extends ChangeNotifier {
     unawaited(pflegeOfflineUndZwischenspeicher());
     unawaited(fuelleMiniaturen());
     unawaited(ladePartnerfotos());
+    unawaited(ladeTermine());
     unawaited(heimnetz?.pruefe());
   }
 
@@ -1311,6 +1337,9 @@ class Sitzung extends ChangeNotifier {
     partnerfotos.value = const [];
     _allePartnerfotos = const [];
     _partnerstand = null;
+    // Die Termine gehören zum Konto dieser Sitzung.
+    _termine = const [];
+    tagestitel.value = Tagestitel.leer;
     _speicherUhr?.cancel();
     _speicherUhr = null;
     _ersteMiniaturen?.cancel();

@@ -240,6 +240,7 @@ class _ZeitleisteState extends State<Zeitleiste> {
                 : AufnahmenRaster(
                     sitzung: sitzung,
                     zeilen: zeilen,
+                    tagestitel: sitzung.tagestitel,
                     lokal: gemischt.lokal,
                     partner: mitPartnern.partner,
                     nachTagen: nachDatum,

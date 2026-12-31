@@ -241,7 +241,12 @@ class _RueckblickState extends State<Rueckblick>
                   l.tag.month,
                   l.tag.day,
                 );
-                final titel = t.rbTagVorJahren(datum.format(wann), l.jahreHer);
+                // Der Termin an jenem Tag gibt der Erinnerung ihren Namen
+                // (#763) – auch der gemerkten.
+                final titel = [
+                  ?widget.sitzung.tagestitel.value.fuer(wann),
+                  t.rbTagVorJahren(datum.format(wann), l.jahreHer),
+                ].join(' · ');
                 final kennung = erinnerungsKennung(l.tag, l.jahreHer);
                 return _Eintrag(
                   sitzung: widget.sitzung,
