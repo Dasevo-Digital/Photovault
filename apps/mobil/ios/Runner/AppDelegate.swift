@@ -272,6 +272,18 @@ enum Zusatzfotokanal {
           }
           Zusatzfotos.videofassung(
             kennung: kennung, bekannt: w["bekannt"] as? String, fertig: melde)
+        case "videofassungAbbrechen":
+          // Der Lauf hört auf oder wartet nicht länger (#768).
+          if let kennung = w["kennung"] as? String {
+            Zusatzfotos.videofassungAbbrechen(kennung: kennung)
+          }
+          melde(nil)
+        case "videofassungErledigt":
+          // Die Fassung ist sicher; die aufgehobene Datei kann weg (#768).
+          if let kennung = w["kennung"] as? String {
+            Zusatzfotos.videofassungErledigt(kennung: kennung)
+          }
+          melde(nil)
         case "aufraeumen":
           Zusatzfotos.aufraeumen()
           melde(nil)

@@ -9,6 +9,8 @@ import 'package:photo_vault_mobil/sicherung/kamerarolle.dart';
 import 'package:photo_vault_mobil/sicherung/photo_manager_rolle.dart';
 
 void main() {
+  abbruch768();
+
   test('#750 erkennt die Zeitlupe am Untertyp', () {
     expect(PhotoManagerRolle.istZeitlupe(1 << 17), isTrue);
     // Mit anderen Untertypen zusammen, etwa einem Bildschirmvideo.
@@ -141,5 +143,45 @@ void main() {
     b.brichAb();
     expect(await f, isNull);
     expect(b.videofassungGescheitert, isFalse);
+  });
+}
+
+/// #768: Ein Abbruch beendete nur das Warten in Dart; das Rendern drüben
+/// lief weiter, und ein „Jetzt sichern“ danach renderte dieselbe Zeitlupe
+/// ein zweites Mal gleichzeitig.
+void abbruch768() {
+  test('#768 bricht der Lauf ab, bricht auch das Rendern ab', () async {
+    final b = Bereitstellung();
+    var abgebrochen = 0;
+    final f = PhotoManagerRolle.videofassungLaden(
+      b,
+      zeitlupe: true,
+      bearbeitet: () async => false,
+      kanal: (_) => Completer<Map<String, String>?>().future,
+      abbrechen: () async => abgebrochen++,
+    );
+    await Future<void>.delayed(Duration.zero);
+    expect(abgebrochen, 0);
+    b.brichAb();
+    expect(await f, isNull);
+    await Future<void>.delayed(Duration.zero);
+    expect(abgebrochen, 1);
+  });
+
+  test('#768 nach der Frist ebenso', () async {
+    final b = Bereitstellung();
+    var abgebrochen = 0;
+    final f = await PhotoManagerRolle.videofassungLaden(
+      b,
+      zeitlupe: true,
+      bearbeitet: () async => false,
+      kanal: (_) => Completer<Map<String, String>?>().future,
+      abbrechen: () async => abgebrochen++,
+      frist: const Duration(milliseconds: 20),
+    );
+    expect(f, isNull);
+    expect(b.videofassungGescheitert, isTrue);
+    await Future<void>.delayed(Duration.zero);
+    expect(abgebrochen, 1);
   });
 }

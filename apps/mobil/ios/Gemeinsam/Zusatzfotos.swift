@@ -26,6 +26,90 @@ enum Zusatzfotos {
       .appendingPathComponent("zusatzfotos", isDirectory: true)
   }
 
+  /// Die Fassungen von Videos (#768), je Video und Kennzeichen, bis die
+  /// Sicherung sie hochgeladen hat ([videofassungErledigt]) – auch über
+  /// [aufraeumen] und das Ende eines Laufs hinaus. Rendern gibt jedes Mal
+  /// andere Bytes; ein Upload, der abbrach, ging über tus nur weiter, wenn
+  /// es dieselbe Datei ist. Im Caches-Ordner: Braucht iOS den Platz, wird
+  /// eben neu gerendert.
+  private static var fassungen: URL {
+    FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+      .appendingPathComponent("videofassungen", isDirectory: true)
+  }
+
+  /// So lange bleibt eine Fassung höchstens liegen, die nie fertig hochging
+  /// (das Video ist weg, die Sicherung aus).
+  private static let fassungsfrist: TimeInterval = 7 * 24 * 3600
+
+  private static func streuwert(_ text: String) -> String {
+    SHA256.hash(data: Data(text.utf8)).prefix(16).map { String(format: "%02x", $0) }.joined()
+  }
+
+  private static func fassungsordner(_ kennung: String) -> URL {
+    fassungen.appendingPathComponent(streuwert(kennung), isDirectory: true)
+  }
+
+  /// Ein Export, der gerade läuft – je Video einer (#768), damit ein
+  /// Abbruch der Sicherung ihn beendet ([videofassungAbbrechen]). Bis dahin
+  /// lief er weiter, auch wenn niemand mehr auf ihn wartete.
+  private final class Export {
+    private let sperre = NSLock()
+    private var anfrage: PHImageRequestID?
+    private var sitzung: AVAssetExportSession?
+    private var abgebrochen = false
+
+    var istAbgebrochen: Bool {
+      sperre.lock()
+      defer { sperre.unlock() }
+      return abgebrochen
+    }
+
+    func merke(_ a: PHImageRequestID) {
+      sperre.lock()
+      anfrage = a
+      let ab = abgebrochen
+      sperre.unlock()
+      if ab { PHImageManager.default().cancelImageRequest(a) }
+    }
+
+    /// `false`, wenn schon abgebrochen ist.
+    func merke(_ s: AVAssetExportSession) -> Bool {
+      sperre.lock()
+      sitzung = s
+      let ab = abgebrochen
+      sperre.unlock()
+      return !ab
+    }
+
+    func brichAb() {
+      sperre.lock()
+      abgebrochen = true
+      let a = anfrage
+      let s = sitzung
+      sperre.unlock()
+      if let a { PHImageManager.default().cancelImageRequest(a) }
+      s?.cancelExport()
+    }
+  }
+
+  private static let exportsperre = NSLock()
+  private static var exporte: [String: Export] = [:]
+
+  /// Beendet das Rendern der Fassung von [kennung], wenn es noch läuft
+  /// (#768). Die Antwort darauf meldet dann einen Fehler.
+  static func videofassungAbbrechen(kennung: String) {
+    exportsperre.lock()
+    let export = exporte.removeValue(forKey: kennung)
+    exportsperre.unlock()
+    export?.brichAb()
+  }
+
+  /// Die Fassung von [kennung] ist sicher (#768): Die aufgehobene Datei
+  /// braucht es nicht mehr.
+  static func videofassungErledigt(kennung: String) {
+    try? FileManager.default.removeItem(at: fassungsordner(kennung))
+  }
+
   /// Alle Bilder jeder Serie, auch ihr Titelbild. [alben] leer heisst alle
   /// Fotos; sonst zählt von einer Serie, die in einem Album liegt, die ganze
   /// Serie.
@@ -189,29 +273,46 @@ enum Zusatzfotos {
   /// Antwortet mit dem Kennzeichen der Fassung (aus den Angaben zur
   /// Bearbeitung, `.adjustmentData`) und, ist es nicht [bekannt], dem Pfad
   /// der Datei. Das Kennzeichen bleibt, bis jemand das Video in Fotos neu
-  /// bearbeitet; das Rendern dagegen gibt jedes Mal andere Bytes. `nil`,
-  /// wenn das Video keine eigene Fassung hat; `["fehler": …]`, wenn sie
-  /// sich nicht holen lässt.
+  /// bearbeitet; das Rendern dagegen gibt jedes Mal andere Bytes – darum
+  /// bleibt die Datei unter ihrem Kennzeichen liegen, bis sie sicher ist
+  /// (#768, [fassungen]). `nil`, wenn das Video keine eigene Fassung hat;
+  /// `["fehler": …]`, wenn sie sich nicht holen lässt oder das Rendern
+  /// abgebrochen wurde ([videofassungAbbrechen]).
   static func videofassung(
-    kennung: String, bekannt: String?, fertig: @escaping ([String: String]?) -> Void
+    kennung: String, bekannt: String?, fertig antworte: @escaping ([String: String]?) -> Void
   ) {
     guard
       let film = PHAsset.fetchAssets(withLocalIdentifiers: [kennung], options: ohneFilter)
         .firstObject,
       film.mediaType == .video
     else {
-      fertig(nil)
+      antworte(nil)
       return
     }
     let zeitlupe = film.mediaSubtypes.contains(.videoHighFrameRate)
     let alle = PHAssetResource.assetResources(for: film)
     guard zeitlupe || film.hasAdjustments else {
-      fertig(nil)
+      antworte(nil)
       return
     }
-    let ziel = ordner.appendingPathComponent(UUID().uuidString, isDirectory: true)
+    // Läuft für dieses Video noch einer, wartet auf ihn niemand mehr.
+    let export = Export()
+    exportsperre.lock()
+    let alt = exporte[kennung]
+    exporte[kennung] = export
+    exportsperre.unlock()
+    alt?.brichAb()
+    func fertig(_ w: [String: String]?) {
+      exportsperre.lock()
+      if exporte[kennung] === export { exporte[kennung] = nil }
+      exportsperre.unlock()
+      antworte(w)
+    }
+
+    let angabenordner = ordner.appendingPathComponent(UUID().uuidString, isDirectory: true)
     do {
-      try FileManager.default.createDirectory(at: ziel, withIntermediateDirectories: true)
+      try FileManager.default.createDirectory(
+        at: angabenordner, withIntermediateDirectories: true)
     } catch {
       fertig(["fehler": "Kein Zwischenspeicher"])
       return
@@ -227,31 +328,67 @@ enum Zusatzfotos {
         fertig(["kennzeichen": kennzeichen])
         return
       }
+      guard !export.istAbgebrochen else {
+        fertig(["fehler": "Export abgebrochen"])
+        return
+      }
       // Ein bearbeitetes Video legt Fotos fertig gerendert ab; das geht
       // ohne neues Kodieren. Eine Zeitlupe rendert es nur beim Abspielen.
-      if !zeitlupe, let gerendert = alle.first(where: { $0.type == .fullSizeVideo }) {
-        let datei = ziel.appendingPathComponent(gerendert.originalFilename)
+      let gerendert = zeitlupe ? nil : alle.first(where: { $0.type == .fullSizeVideo })
+      let fm = FileManager.default
+      let videoordner = fassungsordner(kennung)
+      let ziel = videoordner.appendingPathComponent(streuwert(kennzeichen), isDirectory: true)
+      let datei = ziel.appendingPathComponent(
+        gerendert?.originalFilename ?? "\(stamm)_bearbeitet.mov")
+      // Schon gerendert (#768): dieselben Bytes, der Upload geht weiter.
+      // Gebraucht – die Frist in [aufraeumen] beginnt neu.
+      if fm.fileExists(atPath: datei.path) {
+        try? fm.setAttributes([.modificationDate: Date()], ofItemAtPath: videoordner.path)
+        fertig(["kennzeichen": kennzeichen, "pfad": datei.path])
+        return
+      }
+      // Was unter einem anderen Kennzeichen liegt, ist überholt.
+      for alt in (try? fm.contentsOfDirectory(at: videoordner, includingPropertiesForKeys: nil))
+        ?? [] where alt.lastPathComponent != ziel.lastPathComponent
+      {
+        try? fm.removeItem(at: alt)
+      }
+      do {
+        try fm.createDirectory(at: ziel, withIntermediateDirectories: true)
+        try fm.setAttributes([.modificationDate: Date()], ofItemAtPath: videoordner.path)
+      } catch {
+        fertig(["fehler": "Kein Zwischenspeicher"])
+        return
+      }
+      // Erst ganz fertig unter dem endgültigen Namen: Eine halbe Datei
+      // nähme der nächste Lauf sonst für die Fassung.
+      let entsteht = ziel.appendingPathComponent("entsteht-\(UUID().uuidString).mov")
+      func fertigGerendert(_ fehler: String?) {
+        if let fehler {
+          try? fm.removeItem(at: entsteht)
+          fertig(["fehler": fehler])
+          return
+        }
+        do {
+          try fm.moveItem(at: entsteht, to: datei)
+        } catch {
+          try? fm.removeItem(at: entsteht)
+          fertig(["fehler": error.localizedDescription])
+          return
+        }
+        fertig(["kennzeichen": kennzeichen, "pfad": datei.path])
+      }
+      if let gerendert {
         PHAssetResourceManager.default().writeData(
-          for: gerendert, toFile: datei, options: optionen
+          for: gerendert, toFile: entsteht, options: optionen
         ) { fehler in
-          if let fehler {
-            fertig(["fehler": fehler.localizedDescription])
-          } else {
-            fertig(["kennzeichen": kennzeichen, "pfad": datei.path])
-          }
+          // Lässt sich nicht abbrechen; was ganz kam, bleibt für den
+          // nächsten Lauf liegen.
+          fertigGerendert(fehler?.localizedDescription)
         }
         return
       }
-      exportiere(film, nach: ziel.appendingPathComponent("\(stamm)_bearbeitet.mov")) { fehler in
-        if let fehler {
-          fertig(["fehler": fehler])
-        } else {
-          fertig([
-            "kennzeichen": kennzeichen,
-            "pfad": ziel.appendingPathComponent("\(stamm)_bearbeitet.mov").path,
-          ])
-        }
-      }
+      exportiere(film, nach: entsteht, export: export, fertig: fertigGerendert)
     }
 
     // Das Kennzeichen: die Prüfsumme der Angaben zur Bearbeitung. Eine
@@ -260,7 +397,7 @@ enum Zusatzfotos {
       weiter("ohne")
       return
     }
-    let datei = ziel.appendingPathComponent("angaben-\(UUID().uuidString)")
+    let datei = angabenordner.appendingPathComponent("angaben-\(UUID().uuidString)")
     PHAssetResourceManager.default().writeData(for: angaben, toFile: datei, options: optionen) {
       fehler in
       defer { try? FileManager.default.removeItem(at: datei) }
@@ -273,24 +410,33 @@ enum Zusatzfotos {
   }
 
   /// Rendert [film] so, wie Fotos ihn abspielt (`.current`), samt Ton,
-  /// als QuickTime in HEVC (sonst H.264), mit Aufnahmezeit und Ort.
+  /// als QuickTime in HEVC (sonst H.264), mit Aufnahmezeit und Ort. Merkt
+  /// Anfrage und Sitzung in [export], damit ein Abbruch sie beendet (#768).
   private static func exportiere(
-    _ film: PHAsset, nach datei: URL, fertig: @escaping (String?) -> Void
+    _ film: PHAsset, nach datei: URL, export: Export, fertig: @escaping (String?) -> Void
   ) {
     let optionen = PHVideoRequestOptions()
     optionen.version = .current
     optionen.deliveryMode = .highQualityFormat
     optionen.isNetworkAccessAllowed = true
     func versuche(_ vorgaben: [String]) {
+      guard !export.istAbgebrochen else {
+        fertig("Export abgebrochen")
+        return
+      }
       guard let vorgabe = vorgaben.first else {
         fertig("Keine Exportsitzung")
         return
       }
-      PHImageManager.default().requestExportSession(
+      let anfrage = PHImageManager.default().requestExportSession(
         forVideo: film, options: optionen, exportPreset: vorgabe
       ) { sitzung, _ in
         guard let sitzung, sitzung.supportedFileTypes.contains(.mov) else {
           versuche(Array(vorgaben.dropFirst()))
+          return
+        }
+        guard export.merke(sitzung) else {
+          fertig("Export abgebrochen")
           return
         }
         sitzung.outputURL = datei
@@ -306,6 +452,7 @@ enum Zusatzfotos {
           }
         }
       }
+      export.merke(anfrage)
     }
     versuche([AVAssetExportPresetHEVCHighestQuality, AVAssetExportPresetHighestQuality])
   }
@@ -368,6 +515,16 @@ enum Zusatzfotos {
 
   static func aufraeumen() {
     try? FileManager.default.removeItem(at: ordner)
+    // Fassungen, die nie fertig hochgingen (#768): nach einer Woche weg.
+    let fm = FileManager.default
+    let grenze = Date().addingTimeInterval(-fassungsfrist)
+    for video in (try? fm.contentsOfDirectory(
+      at: fassungen, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
+    {
+      let geaendert = try? video.resourceValues(forKeys: [.contentModificationDateKey])
+        .contentModificationDate
+      if let geaendert, geaendert < grenze { try? fm.removeItem(at: video) }
+    }
   }
 
   private static func wert(_ foto: PHAsset) -> [String: Any] {

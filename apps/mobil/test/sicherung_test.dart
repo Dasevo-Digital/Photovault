@@ -35,6 +35,9 @@ class _Rolle implements Kamerarolle {
   /// Läuft, wenn der Lauf die Dateien eines Eintrags anfordert.
   void Function(String id)? beimBereitstellen;
 
+  /// Die Zeitlupen, deren aufgehobene Fassung der Lauf freigab (#768).
+  final freigegeben = <String>[];
+
   void foto(String id, File datei, {DateTime? geaendert}) =>
       eintraege_.insert(0, _eintrag(id, [('bild', datei)], geaendert));
 
@@ -109,6 +112,7 @@ class _Rolle implements Kamerarolle {
           } else if (fassung != null) {
             b.videofassung = kennzeichen;
             if (b.bekannteVideofassung != kennzeichen) {
+              b.nachErledigt(() async => freigegeben.add(id));
               dateien.add(
                 Rollendatei(
                   teil: 'bearbeitet',
@@ -1404,6 +1408,113 @@ void main() {
         'zeitlupe:ohne',
         reason: 'was schon ging, bleibt – sonst ginge es noch einmal',
       );
+    });
+
+    test('eine kurze Auffrischung holt keine Fassung: Der Clip geht, die '
+        'Fassung kommt im nächsten langen Lauf (#768)', () async {
+      final clip = film('IMG_0768.MOV', 768);
+      var gerendert = 0;
+      rolle.zeitlupe(
+        'k',
+        clip,
+        fassung: () => film('IMG_0768_bearbeitet.mov', 7680 + gerendert++),
+      );
+      Sicherungslauf kurz() => Sicherungslauf(
+        rolle: rolle,
+        verbindung: telefon,
+        stand: stand,
+        wer: 'hintergrund',
+        nurLokal: true,
+      );
+      final r = await kurz().laufe();
+      expect(r.hochgeladen, 1);
+      expect(gerendert, 0);
+      expect(
+        await original((await zeile('IMG_0768.MOV'))['id'] as String),
+        clip.readAsBytesSync(),
+      );
+      expect(stand.videofassung('k'), isNull);
+
+      // Die nächste kurze holt sie auch nicht nach …
+      final angefragt = <String>[];
+      rolle.beimBereitstellen = angefragt.add;
+      await kurz().laufe();
+      expect(angefragt, isEmpty);
+      // … die nächste lange schon.
+      expect((await lauf().laufe()).hochgeladen, 1);
+      expect(gerendert, 1);
+      expect(stand.videofassung('k'), 'zeitlupe:ohne');
+      expect(rolle.freigegeben, ['k'], reason: 'die Datei kann weg');
+
+      // In Fotos anders verlangsamt: Ohne ihre Fassung als erledigt zu
+      // gelten, ginge die neue nie hoch – die kurze lässt sie liegen.
+      rolle.zeitlupe(
+        'k',
+        clip,
+        fassung: () => film('IMG_0768_bearbeitet.mov', 7680 + gerendert++),
+        kennzeichen: 'zeitlupe:cd34',
+        geaendert: DateTime(2025, 9),
+      );
+      angefragt.clear();
+      final nochmal = await kurz().laufe();
+      expect(angefragt, isEmpty);
+      expect(nochmal.offen, 1);
+      expect((await lauf().laufe()).hochgeladen, 1);
+      expect(stand.videofassung('k'), 'zeitlupe:cd34');
+    });
+
+    test('bricht der Upload einer neu gerenderten Fassung ab, verwirft der '
+        'nächste Lauf den alten Ort am Server (#768)', () async {
+      final clip = film('IMG_0769.MOV', 769);
+      var gerendert = 0;
+      // Gross genug für mehrere Stücke; jedes Rendern gibt andere Bytes.
+      File fassung() {
+        final r = Random(7690 + gerendert++);
+        return File(
+            p.join(
+              server.ordner.path,
+              'rolle',
+              'f$gerendert',
+              'IMG_0769_bearbeitet.mov',
+            ),
+          )
+          ..createSync(recursive: true)
+          ..writeAsBytesSync([
+            0, 0, 0, 20, ...'ftypqt  '.codeUnits, //
+            ...List.generate(300 * 1024, (_) => r.nextInt(256)),
+          ]);
+      }
+
+      rolle.zeitlupe('o', clip, fassung: fassung);
+      var fassungBytes = 0;
+      final erster = await lauf(stueck: 100 * 1024).laufe(
+        abbrechen: () => fassungBytes >= 100 * 1024,
+        meldung: (f) {
+          if (f.datei?.contains('_bearbeitet') ?? false) {
+            fassungBytes = f.bytes ?? fassungBytes;
+          }
+        },
+      );
+      expect(erster.vollstaendig, isFalse);
+      final alt = stand.orte('o')['bearbeitet'];
+      expect(alt, isNotNull, reason: 'angefangen');
+      Future<int> kopf(String ort) async => (await telefon.anfrage(
+        'HEAD',
+        ort,
+        kopf: {'tus-resumable': '1.0.0'},
+      )).statusCode;
+      expect(await kopf(alt!.ort), 200);
+
+      final zweiter = await lauf(stueck: 100 * 1024).laufe();
+      expect(zweiter.hochgeladen, 1);
+      expect(gerendert, 2);
+      expect(
+        await kopf(alt.ort),
+        404,
+        reason: 'verworfen, nicht liegen lassen',
+      );
+      expect(stand.orte('o'), isEmpty);
+      expect(stand.videofassung('o'), 'zeitlupe:ohne');
     });
 
     test('ein Stand von vor #752 bekommt die Spalte, und seine gescheiterten '

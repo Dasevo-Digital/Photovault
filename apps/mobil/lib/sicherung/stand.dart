@@ -285,6 +285,18 @@ class Sicherungsstand {
     return z.isEmpty ? null : z.first['ort'] as String;
   }
 
+  /// Die angefangenen Uploads von [lokal], je Teil (#768).
+  Map<String, ({String pruefsumme, String ort})> orte(String lokal) => {
+    for (final z in _db.select(
+      'SELECT teil, pruefsumme, ort FROM laufend WHERE lokal = ?',
+      [lokal],
+    ))
+      z['teil'] as String: (
+        pruefsumme: z['pruefsumme'] as String,
+        ort: z['ort'] as String,
+      ),
+  };
+
   void merkeOrt(String lokal, String teil, String pruefsumme, String ort) =>
       _db.execute('INSERT OR REPLACE INTO laufend VALUES (?, ?, ?, ?)', [
         lokal,

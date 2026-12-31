@@ -347,7 +347,20 @@ class PhotoManagerRolle implements Kamerarolle {
           'videofassung',
           {'kennung': a.id, 'bekannt': ?bekannt},
         ),
+        abbrechen: () => _zusatzkanal.invokeMethod<void>(
+          'videofassungAbbrechen',
+          {'kennung': a.id},
+        ),
       );
+      if (fassung != null) {
+        // Die gerenderte Datei bleibt drüben liegen, bis sie sicher ist
+        // (#768); dann braucht es sie nicht mehr.
+        b.nachErledigt(
+          () => _zusatzkanal.invokeMethod<void>('videofassungErledigt', {
+            'kennung': a.id,
+          }),
+        );
+      }
       if (fassung != null && fassung.path != original.path) {
         final endung = p.extension(fassung.path);
         dateien.add(
@@ -420,12 +433,18 @@ class PhotoManagerRolle implements Kamerarolle {
   /// Nicht über photo_manager: Es exportiert eine Zeitlupe ohne die
   /// Anpassung ihres Tons und ohne Aufnahmedaten. Rendern meldet keinen
   /// Fortschritt, geht aber voran; statt der Frist des Laufs gilt [frist].
+  ///
+  /// Bricht der Lauf ab oder ist die [frist] um, beendet [abbrechen] auch
+  /// das Rendern drüben (#768, `Zusatzfotos.videofassungAbbrechen`). Bis
+  /// dahin lief es weiter, und ein „Jetzt sichern“ danach renderte dieselbe
+  /// Zeitlupe ein zweites Mal gleichzeitig.
   @visibleForTesting
   static Future<File?> videofassungLaden(
     Bereitstellung b, {
     required bool zeitlupe,
     required Future<bool> Function() bearbeitet,
     required Future<Map<String, String>?> Function(String? bekannt) kanal,
+    Future<void> Function()? abbrechen,
     Duration frist = const Duration(minutes: 30),
     Duration puls = const Duration(seconds: 15),
   }) async {
@@ -435,9 +454,20 @@ class PhotoManagerRolle implements Kamerarolle {
     } on PlatformException {
       return null;
     }
+    Future<void> brichDrubenAb() async {
+      try {
+        await abbrechen?.call();
+      } on PlatformException catch (f) {
+        debugPrint('Videofassung nicht abgebrochen: $f');
+      } on MissingPluginException {
+        // Ohne den Kanal.
+      }
+    }
+
     final abbruch = Completer<Map<String, String>?>();
     b.beiAbbruch(() async {
       if (!abbruch.isCompleted) abbruch.complete(null);
+      await brichDrubenAb();
     });
     final takt = Timer.periodic(puls, (_) => b.geht());
     try {
@@ -466,6 +496,7 @@ class PhotoManagerRolle implements Kamerarolle {
       return File(pfad);
     } on TimeoutException {
       b.videofassungGescheitert = true;
+      unawaited(brichDrubenAb());
     } on PlatformException catch (f) {
       debugPrint('Videofassung nicht zu holen: $f');
       b.videofassungGescheitert = true;

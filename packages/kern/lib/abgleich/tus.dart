@@ -280,6 +280,25 @@ class TusHochladen {
       (fehler is Serverfehler &&
           const {408, 425, 429, 500, 502, 503, 504}.contains(fehler.status));
 
+  /// Verwirft den angefangenen Upload an [ort] (tus `DELETE`): Einer, der
+  /// nie zu Ende kommt, läge sonst bis zu seiner Frist am Server und zählte
+  /// dort mit seiner angekündigten Länge zur Grenze des Kontos. `true`,
+  /// wenn er weg ist (auch, wenn der Server ihn nicht mehr kannte). Wirft
+  /// nicht: Was liegen bleibt, räumt der Server nach der Frist selbst ab.
+  Future<bool> verwirf(String ort) async {
+    try {
+      final r = await verbindung.anfrage(
+        'DELETE',
+        ort,
+        kopf: _tus,
+        zeitlimit: const Duration(seconds: 30),
+      );
+      return const {204, 404, 410}.contains(r.statusCode);
+    } on Object {
+      return false;
+    }
+  }
+
   /// Das Ergebnis eines vollständig angekommenen Uploads aus seinem Stand
   /// (`GET`), in der Form der Kopfzeilen der letzten Antwort. Wartet kurz,
   /// falls der Server noch importiert.

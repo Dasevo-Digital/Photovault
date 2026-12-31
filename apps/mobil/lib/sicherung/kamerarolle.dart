@@ -178,6 +178,7 @@ class Bereitstellung {
   bool videofassungGescheitert = false;
 
   final _abbrecher = <Future<void> Function()>[];
+  final _nachErledigt = <Future<void> Function()>[];
   var _abgebrochen = false;
   var _zuletzt = DateTime.now();
 
@@ -207,5 +208,25 @@ class Bereitstellung {
       unawaited(a().catchError((_) {}));
     }
     _abbrecher.clear();
+  }
+
+  /// So gibt die Rolle frei, was sie für diesen Eintrag über den Lauf
+  /// hinaus aufhebt (#768): die gerenderte Fassung einer Zeitlupe. Sie
+  /// bleibt liegen, bis der Eintrag sicher ist – sonst begänne ihr Upload
+  /// nach jeder Unterbrechung von vorn, mit neu gerenderten Bytes.
+  void nachErledigt(Future<void> Function() freigeben) =>
+      _nachErledigt.add(freigeben);
+
+  /// Der Eintrag ist sicher (oder endgültig abgelehnt).
+  Future<void> erledigt() async {
+    final liste = [..._nachErledigt];
+    _nachErledigt.clear();
+    for (final f in liste) {
+      try {
+        await f();
+      } on Object {
+        // Was liegen bleibt, räumt die Rolle später nach Alter ab.
+      }
+    }
   }
 }

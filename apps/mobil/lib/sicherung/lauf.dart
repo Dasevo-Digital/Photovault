@@ -173,10 +173,12 @@ class Sicherungslauf {
         // Eine Zeitlupe, gesichert ohne die Fassung, die Fotos abspielt
         // (#750): Bis 3.90 ging nur ihr Clip zum Server, und sie lief dort
         // in Echtzeit. Sie kommt noch einmal dran; den Clip hat der Server
-        // schon, er geht nicht wieder hoch.
+        // schon, er geht nicht wieder hoch. Nicht in einer kurzen
+        // Auffrischung (#768): Das Rendern passt nicht in ihre Sekunden.
         final nachholen =
             damals != null &&
             x.zeitlupe &&
+            !nurLokal &&
             !mitFassung.contains(x.id) &&
             await _nimmtVideofassungen();
         if (damals == ms && !nachholen) {
@@ -220,7 +222,9 @@ class Sicherungslauf {
             if (halt()) throw const Abgebrochen();
             _halteSperre();
             final x = offen[i++];
-            if (nurLokal && !await (x.lokal?.call() ?? Future.value(true))) {
+            if (nurLokal &&
+                (!await (x.lokal?.call() ?? Future.value(true)) ||
+                    !await _ohneFassungSicher(x))) {
               continue;
             }
             final d = await _bereitstellen(x, ergebnis, halt);
@@ -391,6 +395,44 @@ class Sicherungslauf {
     }
   }
 
+  /// Ob [x] in einer kurzen Auffrischung ([nurLokal]) ohne seine Fassung
+  /// gehen darf (#768): ein Foto, ein unbearbeitetes Video – und der Clip
+  /// einer Zeitlupe, die noch nie ging; ihre Fassung holt der nächste lange
+  /// Lauf nach. Ein bearbeitetes Video oder eine schon gesicherte Zeitlupe
+  /// stünde danach ohne ihre Fassung als erledigt im Stand; sie bleiben dem
+  /// nächsten langen Lauf.
+  Future<bool> _ohneFassungSicher(Rolleneintrag x) async {
+    if (!x.video) return true;
+    if (x.zeitlupe) {
+      return stand.gesichert(x.id) == null && stand.videofassung(x.id) == null;
+    }
+    final bearbeitet = x.bearbeitetesVideo;
+    if (bearbeitet == null) return true;
+    try {
+      return !await bearbeitet();
+    } on Object {
+      return false;
+    }
+  }
+
+  /// Ein angefangener Upload dieses Teils mit anderer Prüfsumme kommt nie
+  /// mehr zu Ende (#768) – etwa der einer Fassung, die neu gerendert werden
+  /// musste. Bis dahin lag er bis zu zwei Tage am Server und zählte dort
+  /// zur Grenze des Kontos; jetzt wird er verworfen.
+  Future<void> _verwirfAnderen(String lokal, String teil, String summe) async {
+    final alt = stand.orte(lokal)[teil];
+    if (alt != null && alt.pruefsumme != summe) await _tus.verwirf(alt.ort);
+  }
+
+  /// Was von [lokal] noch angefangen ist und in diesem Lauf nicht zu Ende
+  /// kam ([fertig]: die Teile, die hochgingen), braucht es nicht mehr,
+  /// sobald der Eintrag erledigt ist (#768).
+  Future<void> _verwirfUebrige(String lokal, Set<String> fertig) async {
+    for (final MapEntry(key: teil, value: l) in stand.orte(lokal).entries) {
+      if (!fertig.contains(teil)) await _tus.verwirf(l.ort);
+    }
+  }
+
   /// Ob der Server die Fassung eines Videos über sein Original legt (#750)
   /// – einmal je Lauf gefragt, erst wenn es darauf ankommt. Ein Server bis
   /// 3.90 kann es nicht: Er nähme eine Zeitlupe als eigenes Video neben
@@ -423,7 +465,11 @@ class Sicherungslauf {
     try {
       final b = Bereitstellung(
         bekannteVideofassung: stand.videofassung(x.id),
-        videofassungen: x.video && await _nimmtVideofassungen(),
+        // Eine kurze Auffrischung (#768) kam an einer neuen Zeitlupe nie
+        // vorbei, und weil alle Teile vor dem Hochladen bereitstehen
+        // müssen, ging nicht einmal ihr Clip. Er geht jetzt allein; die
+        // Fassung holt der nächste lange Lauf nach.
+        videofassungen: x.video && !nurLokal && await _nimmtVideofassungen(),
       );
       final d = await _warte(x, halt, b);
       if (b.videofassung != null || b.videofassungGescheitert) {
@@ -536,6 +582,8 @@ class Sicherungslauf {
       // (siehe `Geraetefotos`).
       String? sichtbar;
       String? abgelehnt;
+      // Die Teile, deren Upload in diesem Lauf zu Ende kam (#768).
+      final fertig = <String>{};
       // Die Prüfsumme des Originals: Eine bearbeitete Fassung (#271) nennt
       // sie, damit der Server sie über das Original legt – beim Live Photo
       // das Bild, bei einem Video wie einer Zeitlupe das Video (#750).
@@ -560,6 +608,7 @@ class Sicherungslauf {
         }
         final Map<String, String> kopf;
         try {
+          await _verwirfAnderen(x.id, f.teil, summe);
           kopf = await _beharrlich(
             () => _tus.lade(
               f.datei,
@@ -616,6 +665,7 @@ class Sicherungslauf {
           abgelehnt = s.message;
           break;
         }
+        fertig.add(f.teil);
         switch (kopf['pv-ausgang']) {
           case 'imported':
             hoch = true;
@@ -636,12 +686,14 @@ class Sicherungslauf {
       }
       if (abgelehnt != null) {
         if (endgueltig) {
+          await _verwirfUebrige(x.id, fertig);
           stand.erledige(
             x.id,
             x.geaendert,
             ausgang: 'abgelehnt',
             grund: abgelehnt,
           );
+          await fassung?.erledigt();
           aus[x.id] = _Erfolg.abgelehnt;
         } else {
           _scheitert(x, abgelehnt, aus);
@@ -660,6 +712,7 @@ class Sicherungslauf {
           (aufnahme, sichtbar) = (vorher!.aufnahme, vorher.pruefsumme);
         }
       }
+      await _verwirfUebrige(x.id, fertig);
       stand.erledige(
         x.id,
         x.geaendert,
@@ -674,6 +727,7 @@ class Sicherungslauf {
       } else if (fassung?.videofassungGescheitert ?? false) {
         stand.videofassungGescheitert(x.id);
       }
+      await fassung?.erledigt();
       aus[x.id] = hoch ? _Erfolg.hochgeladen : _Erfolg.vorhanden;
     }
   }
