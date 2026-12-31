@@ -10,6 +10,7 @@ import 'package:kern/auswertung/rechenhilfe.dart' show Vergabe;
 import 'package:kern/auswertung/modelle.dart';
 import 'package:kern/auswertung/nachbearbeitung.dart';
 import 'package:kern/db/database.dart';
+import 'package:kern/services/bearbeitung_speichern.dart';
 import 'package:kern/services/bildwerkzeuge.dart';
 import 'package:kern/services/import_service.dart';
 import 'package:kern/services/model_processing_state.dart';
@@ -183,6 +184,18 @@ class Bibliothek {
       protokoll,
       vergabe,
     );
+    // Was beim letzten Mal mitten im Tausch einer Bearbeitung endete
+    // (#766): vorwärts oder zurück, bevor eine Anfrage die Aufnahme sieht.
+    try {
+      final n = await schliesseBearbeitungenAb(
+        db: db,
+        paths: pfade,
+        importe: bibliothek.importe,
+      );
+      if (n > 0) stderr.writeln('$n unterbrochene Bearbeitungen abgeschlossen');
+    } on Object catch (e) {
+      stderr.writeln('Unterbrochene Bearbeitungen: $e');
+    }
     // Messenger-Kopien (#513) aus demselben Grund, aber nebenher: Sie
     // brauchen Bildeinbettungen und Miniaturen, und der Server soll gleich
     // antworten. Geprüft wird nur, was seit dem letzten Lauf dazukam (#536).

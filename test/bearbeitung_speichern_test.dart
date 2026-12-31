@@ -9,6 +9,7 @@ import 'package:image/image.dart' as img;
 import 'package:kern/abgleich/protokoll.dart';
 import 'package:kern/db/database.dart';
 import 'package:kern/services/import_service.dart';
+import 'package:kern/services/pruefsumme.dart' show beiGanzemLesen;
 import 'package:kern/services/storage_paths.dart';
 import 'package:path/path.dart' as p;
 import 'package:kern/services/bearbeitung_speichern.dart';
@@ -55,7 +56,7 @@ void main() {
     if (!await d.exists()) return const [];
     return [
       for (final e in await d.list(recursive: true).toList())
-        if (e is File) e.path,
+        if (e is File && p.basename(e.path) != pvNeuGeraeumt) e.path,
     ];
   }
 
@@ -252,6 +253,159 @@ void main() {
     );
     expect(await db.assetById(foto.id), foto);
     expect(await db.select(db.assets).get(), hasLength(1));
+  });
+
+  group('Abbruch mitten im Tausch (#766)', () {
+    tearDown(() => bearbeitungUnterbrechenNach = null);
+
+    Uint8List film(List<int> rest) =>
+        Uint8List.fromList([0, 0, 0, 20, ...'ftypqt  '.codeUnits, ...rest]);
+
+    File fassung(String name, List<int> rest) =>
+        File(p.join(temp.path, 'eingang', name))
+          ..createSync(recursive: true)
+          ..writeAsBytesSync(film(rest));
+
+    test('nach dem Eintrag: beim Öffnen vorwärts, der Clip wird eine '
+        'Variante', () async {
+      final clip = film([1]);
+      final a = await aufnahme('IMG_0200.MOV', clip);
+      final zeitlupe = fassung('IMG_0200_bearbeitet.mov', [2, 3]);
+      bearbeitungUnterbrechenNach = 'eingetragen';
+      await expectLater(
+        speichereBearbeitung(db: db, paths: pfade, asset: a, video: zeitlupe),
+        throwsA(isA<BearbeitungUnterbrochen>()),
+      );
+      bearbeitungUnterbrechenNach = null;
+      // Wie nach einem harten Ende: Das Original liegt nur noch im
+      // Arbeitsordner.
+      expect(await db.select(db.assets).get(), hasLength(1));
+      expect(await restImArbeitsordner(), isNotEmpty);
+
+      expect(await schliesseBearbeitungenAb(db: db, paths: pfade), 1);
+
+      final nachher = (await db.assetById(a.id))!;
+      final neu = zeitlupe.readAsBytesSync();
+      expect(nachher.checksum, sha256.convert(neu).toString());
+      expect(await pfade.absolute(nachher.relativePath).readAsBytes(), neu);
+      final alle = await db.select(db.assets).get();
+      expect(alle, hasLength(2));
+      final dahinter = alle.singleWhere((x) => x.id != a.id);
+      expect(dahinter.checksum, a.checksum);
+      expect(await pfade.absolute(dahinter.relativePath).readAsBytes(), clip);
+      expect(dahinter.originalFileName, 'IMG_0200.MOV');
+      expect(dahinter.faceScanExcluded, isTrue);
+      expect(istVariantenstapel(nachher.stackId), isTrue);
+      expect(dahinter.stackId, nachher.stackId);
+      expect(nachher.isStackCover, isTrue);
+      expect(await restImArbeitsordner(), isEmpty);
+      expect(
+        await Directory(
+          p.join(pfade.root.path, '.bearbeitung'),
+        ).list().where((e) => e is Directory).toList(),
+        isEmpty,
+      );
+      // Ein zweites Öffnen findet nichts mehr.
+      expect(await schliesseBearbeitungenAb(db: db, paths: pfade), 0);
+    });
+
+    test('nach dem Import, vor dem Einordnen: vorwärts, ohne zweite '
+        'Aufnahme', () async {
+      final a = await aufnahme('IMG_0201.JPG', bild(300, 200, 20));
+      bearbeitungUnterbrechenNach = 'importiert';
+      await expectLater(
+        speichereBearbeitung(
+          db: db,
+          paths: pfade,
+          asset: a,
+          jpeg: bild(200, 300, 30),
+        ),
+        throwsA(isA<BearbeitungUnterbrochen>()),
+      );
+      bearbeitungUnterbrechenNach = null;
+      expect(await db.select(db.assets).get(), hasLength(2));
+
+      expect(await schliesseBearbeitungenAb(db: db, paths: pfade), 1);
+      final alle = await db.select(db.assets).get();
+      expect(alle, hasLength(2));
+      final nachher = alle.singleWhere((x) => x.id == a.id);
+      final dahinter = alle.singleWhere((x) => x.id != a.id);
+      expect(istVariantenstapel(nachher.stackId), isTrue);
+      expect(dahinter.stackId, nachher.stackId);
+      expect(dahinter.checksum, a.checksum);
+      expect(await restImArbeitsordner(), isEmpty);
+    });
+
+    for (final schritt in ['journal', 'geparkt', 'getauscht']) {
+      test('vor dem Eintrag ($schritt): beim Öffnen zurück, alles wie '
+          'vorher', () async {
+        final altBytes = bild(300, 200, 40);
+        final a = await aufnahme('IMG_0202.JPG', altBytes);
+        bearbeitungUnterbrechenNach = schritt;
+        await expectLater(
+          speichereBearbeitung(
+            db: db,
+            paths: pfade,
+            asset: a,
+            jpeg: bild(200, 300, 50),
+          ),
+          throwsA(isA<BearbeitungUnterbrochen>()),
+        );
+        bearbeitungUnterbrechenNach = null;
+
+        expect(await schliesseBearbeitungenAb(db: db, paths: pfade), 1);
+        expect(await db.assetById(a.id), a);
+        expect(await db.select(db.assets).get(), hasLength(1));
+        expect(await pfade.absolute(a.relativePath).readAsBytes(), altBytes);
+        expect(await restImArbeitsordner(), isEmpty);
+      });
+    }
+
+    test('ein Rest ohne Journal (bis 3.91): das Original kommt als eigene '
+        'Aufnahme zurück, .pv-neu-Reste gehen', () async {
+      final a = await aufnahme('IMG_0203.JPG', bild(300, 200, 60));
+      final verloren = bild(300, 200, 70);
+      File(p.join(pfade.root.path, '.bearbeitung', 'alt', 'IMG_0204.JPG'))
+        ..createSync(recursive: true)
+        ..writeAsBytesSync(verloren);
+      // Dasselbe wie eine Aufnahme der Bibliothek: nichts doppelt.
+      File(p.join(pfade.root.path, '.bearbeitung', 'alt2', 'IMG_0203.JPG'))
+        ..createSync(recursive: true)
+        ..writeAsBytesSync(pfade.absolute(a.relativePath).readAsBytesSync());
+      final rest = File('${pfade.absolute(a.relativePath).path}.pv-neu')
+        ..writeAsBytesSync([1, 2, 3]);
+
+      expect(await schliesseBearbeitungenAb(db: db, paths: pfade), 2);
+      final alle = await db.select(db.assets).get();
+      expect(alle, hasLength(2));
+      final gerettet = alle.singleWhere((x) => x.id != a.id);
+      expect(gerettet.checksum, sha256.convert(verloren).toString());
+      expect(gerettet.originalFileName, 'IMG_0204.JPG');
+      expect(rest.existsSync(), isFalse);
+      expect(await restImArbeitsordner(), isEmpty);
+    });
+
+    test('mit bekannter Prüfsumme wird die Fassung nicht noch einmal '
+        'gelesen, und verschoben ist sie fort', () async {
+      final a = await aufnahme('IMG_0205.MOV', film([5]));
+      final zeitlupe = fassung('IMG_0205_bearbeitet.mov', [6, 7]);
+      final bytes = zeitlupe.readAsBytesSync();
+      final gelesen = <String>[];
+      beiGanzemLesen = gelesen.add;
+      addTearDown(() => beiGanzemLesen = null);
+      await speichereBearbeitung(
+        db: db,
+        paths: pfade,
+        asset: a,
+        video: zeitlupe,
+        pruefsumme: sha256.convert(bytes).toString(),
+        verschieben: true,
+      );
+      expect(gelesen, isNot(contains(zeitlupe.path)));
+      expect(zeitlupe.existsSync(), isFalse);
+      final nachher = (await db.assetById(a.id))!;
+      expect(await pfade.absolute(nachher.relativePath).readAsBytes(), bytes);
+    });
   });
 
   test(

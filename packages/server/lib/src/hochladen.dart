@@ -829,6 +829,12 @@ class Hochladen {
       jpeg: bytes,
       video: video ? datei : null,
       importe: b.importe,
+      // Schon gerechnet (#766): Ein Video noch einmal ganz zu lesen kostete
+      // Sekunden. Die Datei gehört dem Upload, der danach ohnehin geht; sie
+      // wird verschoben statt kopiert, wo der Eingang auf derselben Platte
+      // liegt.
+      pruefsumme: summe,
+      verschieben: true,
     );
     protokoll('Bearbeitung vom Telefon über ${ziel.originalFileName} gelegt');
     return {'ausgang': 'imported', 'aufnahme': ziel.id};

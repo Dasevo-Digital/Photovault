@@ -1136,6 +1136,21 @@ class LibraryState extends ChangeNotifier {
       ModelProcessingState.currentFingerprints(),
     );
     importService = ImportService(db, paths);
+    // Was beim letzten Mal mitten im Tausch einer Bearbeitung endete
+    // (#766): vorwärts oder zurück, bevor etwas die Aufnahme zeigt. Eine
+    // verbundene Kopie tauscht nicht selbst (#250).
+    if (!verbunden) {
+      try {
+        final n = await schliesseBearbeitungenAb(
+          db: db,
+          paths: paths,
+          importe: importService,
+        );
+        if (n > 0) debugPrint('$n unterbrochene Bearbeitungen abgeschlossen');
+      } on Object catch (e) {
+        debugPrint('Unterbrochene Bearbeitungen: $e');
+      }
+    }
     backupService = BackupService(db, paths);
     restoreQueue = RestoreQueueService(db, paths, waitForIdle: true)
       ..hochskaliertAblegen = _legeHochskaliertAb;

@@ -18,6 +18,7 @@ import 'package:kern/abgleich/dateibeschaffung.dart';
 import 'package:kern/abgleich/tus.dart';
 import 'package:kern/abgleich/verbindung.dart';
 import 'package:kern/db/database.dart';
+import 'package:kern/services/pruefsumme.dart' show beiGanzemLesen;
 import 'package:kern/services/storage_paths.dart';
 import 'package:photo_vault_server/photo_vault_server.dart';
 import 'package:shelf/shelf.dart';
@@ -829,11 +830,20 @@ void main() {
     expect(vorher.type, 'VIDEO');
 
     final zeitlupe = film('zeitlupe.mov', [2, 2, 2, 2]);
+    // Die Prüfsumme der Fassung einmal, nicht zweimal (#766).
+    final gelesen = <String>[];
+    beiGanzemLesen = gelesen.add;
+    addTearDown(() => beiGanzemLesen = null);
     final neu = await tus.lade(zeitlupe, 'api/v1/hochladen', {
       'filename': 'IMG_0100_bearbeitet.mov',
       'quelle': 'kamerarolle',
       'bearbeitungVon': vorher.checksum,
     });
+    beiGanzemLesen = null;
+    expect(
+      gelesen.where((p) => p.endsWith('IMG_0100_bearbeitet.mov')),
+      hasLength(1),
+    );
     expect(neu['pv-ausgang'], 'imported');
     expect(neu['pv-aufnahme'], id);
     final nachher = (await db.assetById(id))!;
