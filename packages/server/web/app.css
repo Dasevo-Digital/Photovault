@@ -710,6 +710,14 @@ main#inhalt #jahresende h2 { margin: 0 36px 2px 0; font-size: 1.35em; }
 .albumbild { position: relative; }
 .albumbild .kennzeichen { position: absolute; left: 8px; bottom: 8px; background: rgba(0,0,0,.6); color: #fff; font-size: 0.78em; font-weight: 600; padding: 2px 8px; border-radius: 10px; }
 #raster-kopf { padding: 0 12px 8px; }
+/* Zuletzt angesehen, bearbeitet und geteilt (#764). */
+.zuletzt-kopf { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.zuletzt-reiter { display: inline-flex; gap: 6px; }
+.zuletzt-reiter .rb-knopf { text-decoration: none; }
+.zuletzt-reiter .rb-knopf[aria-current="page"] { border-color: var(--akzent); color: var(--akzent); }
+.zuletzt-schalter { display: inline-flex; align-items: center; gap: 4px; }
+.zuletzt-kopf .rb-knopf:disabled { opacity: .45; cursor: default; }
+.zuletzt-kopf p { flex-basis: 100%; margin: 0; font-size: .9em; }
 .reisekopf .fakten { margin: 0 0 4px; color: var(--leise); }
 .reisekopf .nebenzeile { margin: 2px 0; color: var(--leise); font-size: 0.9em; }
 .reisekopf .nebenzeile a { color: var(--akzent); text-decoration: none; }

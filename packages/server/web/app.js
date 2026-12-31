@@ -153,6 +153,8 @@ const BIBLIOTHEK = [
       // Wie am Rechner (#185): dieselben Farben wie dort.
       { bereich: 'rueckblick', weg: '#/rueckblick', text: 'Rückblick', symbol: 'rueckblick', farbe: '#d6409f' },
       { bereich: 'kalender', weg: '#/kalender', text: 'Kalender', symbol: 'kalender', farbe: '#6e56cf' },
+      // Zuletzt angesehen, bearbeitet und geteilt (#764).
+      { bereich: 'zuletzt', weg: '#/zuletzt', text: 'Zuletzt', symbol: 'zuletzt', farbe: '#ab4aba' },
     ],
   },
   {
@@ -1246,6 +1248,158 @@ async function zeigeArchiv() {
   zeigeListe({ aufnahmen: [], nachTagen: true, archiv: true, mehr: () => archiv.mehr() }, t('Archiv'));
   await ladeMehr();
   if (liste.archiv && liste.aufnahmen.length === 0 && !liste.mehr) $('ende').textContent = t('Im Archiv liegt nichts.');
+}
+
+// --- Zuletzt angesehen, bearbeitet und geteilt (#764) --------------------------
+//
+// Dieselben drei Listen wie am Rechner und auf dem Telefon. Angesehenes
+// merkt sich jeder Browser selbst, im localStorage und je Konto: was zwei
+// Sekunden im Betrachter stand, die letzten 200 – wer durchblättert, hat
+// die Fotos dazwischen nicht angesehen. Bearbeitet und geteilt rechnet der
+// Server (/api/v1/zuletzt/…); zum Geteilten kommt, was dieser Browser selbst
+// weitergegeben hat. Gesperrte Fotos und den Papierkorb lässt der Server
+// immer weg, auch wenn ein Foto erst später gesperrt wurde.
+//
+// Ausschalten leert und merkt nichts mehr. „Verlauf leeren“ merkt sich den
+// Zeitpunkt: Links und Teilungen bestehen weiter, sollen aber nicht gleich
+// wieder in der Liste stehen (wie Zuletztablage in kern/services/zuletzt.dart).
+
+const ZULETZT_MERKER = 'pv-zuletzt';
+const ZULETZT_GRENZE = 200;
+const ZULETZT_AB_MS = 2000;
+const ZULETZT_ARTEN = [
+  { art: 'angesehen', text: 'Angesehen', leer: 'Noch nichts angesehen.' },
+  { art: 'bearbeitet', text: 'Bearbeitet', leer: 'Noch nichts bearbeitet.' },
+  { art: 'geteilt', text: 'Geteilt', leer: 'Noch nichts geteilt.' },
+];
+let zuletztUhr = null;
+
+// Je Konto: Zwei Konten in einem Browser sehen nicht den Verlauf des anderen.
+const zuletztSchluessel = () => `${ZULETZT_MERKER}|${sitzung ? sitzung.name : ''}`;
+
+function zuletztStand() {
+  const stand = { an: true, geleert: null, angesehen: [], geteilt: [] };
+  try {
+    const d = JSON.parse(localStorage.getItem(zuletztSchluessel()) || 'null');
+    if (!d || typeof d !== 'object') return stand;
+    const eintraege = (l) => (Array.isArray(l) ? l : [])
+      .filter((e) => e && typeof e.id === 'string' && !Number.isNaN(Date.parse(e.wann)))
+      .slice(0, ZULETZT_GRENZE);
+    return {
+      an: d.an !== false,
+      geleert: typeof d.geleert === 'string' ? d.geleert : null,
+      angesehen: eintraege(d.angesehen),
+      geteilt: eintraege(d.geteilt),
+    };
+  } catch (_) { return stand; }
+}
+
+function zuletztSpeichern(stand) {
+  try { localStorage.setItem(zuletztSchluessel(), JSON.stringify(stand)); } catch (_) { /* privat oder voll */ }
+}
+
+// Vorn auf die Liste, jede Aufnahme einmal, höchstens 200.
+function zuletztVorn(eintraege, ids, wann) {
+  const neu = new Set(ids);
+  return [...[...neu].map((id) => ({ id, wann })), ...eintraege.filter((e) => !neu.has(e.id))].slice(0, ZULETZT_GRENZE);
+}
+
+// Mehrere Listen zu einer: jede Aufnahme mit ihrem jüngsten Zeitpunkt, die
+// neueste zuerst.
+function zuletztMische(...quellen) {
+  const juengster = new Map();
+  for (const q of quellen) {
+    for (const e of q) {
+      const da = juengster.get(e.id);
+      if (!da || Date.parse(e.wann) > Date.parse(da.wann)) juengster.set(e.id, { id: e.id, wann: e.wann });
+    }
+  }
+  return [...juengster.values()].sort((a, b) => Date.parse(b.wann) - Date.parse(a.wann)).slice(0, ZULETZT_GRENZE);
+}
+
+function zuletztMerke(art, ids) {
+  const stand = zuletztStand();
+  if (!stand.an || !ids.length) return;
+  stand[art] = zuletztVorn(stand[art], ids, new Date().toISOString());
+  zuletztSpeichern(stand);
+}
+
+// Aus dem Betrachter: erst, wenn dasselbe Foto zwei Sekunden offen ist.
+// Nicht im Papierkorb und nicht aus fremden Bibliotheken.
+function zuletztPlane(a, fremd, korb) {
+  clearTimeout(zuletztUhr);
+  zuletztUhr = null;
+  if (!a || fremd || korb) return;
+  zuletztUhr = setTimeout(() => {
+    zuletztUhr = null;
+    const jetzt = offen >= 0 && liste ? liste.aufnahmen[offen] : null;
+    if (jetzt && jetzt.id === a.id) zuletztMerke('angesehen', [a.id]);
+  }, ZULETZT_AB_MS);
+}
+
+function zuletztSchalten(an) {
+  const stand = zuletztStand();
+  if (stand.an === an) return;
+  zuletztSpeichern(an ? { ...stand, an } : { an, geleert: new Date().toISOString(), angesehen: [], geteilt: [] });
+}
+
+function zuletztLeeren() {
+  const stand = zuletztStand();
+  zuletztSpeichern({ ...stand, geleert: new Date().toISOString(), angesehen: [], geteilt: [] });
+}
+
+// In der Reihenfolge der Einträge; der Server lässt Gesperrtes, den
+// Papierkorb und nicht mehr Vorhandenes weg.
+function zuletztAufnahmen(eintraege) {
+  if (!eintraege.length) return Promise.resolve([]);
+  return api('/api/v1/aufnahmen/liste', { methode: 'POST', json: { ids: eintraege.map((e) => e.id) } }).then((d) => d.aufnahmen);
+}
+
+function zuletztKopf(wahl, stand) {
+  const kopf = el('div', 'zuletzt-kopf');
+  const reiter = el('div', 'zuletzt-reiter');
+  reiter.setAttribute('role', 'group');
+  reiter.setAttribute('aria-label', t('Zuletzt'));
+  for (const z of ZULETZT_ARTEN) {
+    const a = el('a', 'rb-knopf', t(z.text));
+    a.href = z.art === 'angesehen' ? '#/zuletzt' : `#/zuletzt/${z.art}`;
+    if (z === wahl) a.setAttribute('aria-current', 'page');
+    reiter.append(a);
+  }
+  const schalter = el('label', 'zuletzt-schalter');
+  const an = el('input');
+  an.type = 'checkbox';
+  an.checked = stand.an;
+  an.addEventListener('change', () => { zuletztSchalten(an.checked); zeigeWeg(); });
+  schalter.append(an, document.createTextNode(` ${t('Verlauf führen')}`));
+  const leeren = el('button', 'rb-knopf', t('Verlauf leeren'));
+  leeren.type = 'button';
+  leeren.disabled = !stand.an;
+  leeren.addEventListener('click', () => { zuletztLeeren(); zeigeWeg(); });
+  kopf.append(reiter, schalter, leeren, el('p', 'leise', t('Was du ansiehst und teilst, merkt sich nur dieser Browser. Gesperrte Fotos stehen nie darin.')));
+  return kopf;
+}
+
+async function zeigeZuletzt(art) {
+  const wahl = ZULETZT_ARTEN.find((z) => z.art === art) || ZULETZT_ARTEN[0];
+  markiereNav('zuletzt');
+  zeigeBereich(['raster']);
+  const stand = zuletztStand();
+  let aufnahmen = [];
+  if (wahl.art === 'bearbeitet') {
+    // „Bearbeitet“ steht in der Bibliothek, nicht im Verlauf des Browsers:
+    // Es bleibt auch ausgeschaltet zu sehen, wie am Rechner und am Telefon.
+    aufnahmen = (await api('/api/v1/zuletzt/bearbeitet')).aufnahmen;
+  } else if (stand.an && wahl.art === 'angesehen') {
+    aufnahmen = await zuletztAufnahmen(stand.angesehen);
+  } else if (stand.an) {
+    const seit = stand.geleert ? Date.parse(stand.geleert) : null;
+    const vomServer = (await api('/api/v1/zuletzt/geteilt')).aufnahmen
+      .filter((a) => seit === null || Date.parse(a.wann) > seit);
+    aufnahmen = await zuletztAufnahmen(zuletztMische(stand.geteilt, vomServer));
+  }
+  zeigeListe({ aufnahmen, zuletzt: wahl.art, kopf: zuletztKopf(wahl, stand) }, t('Zuletzt'));
+  if (!aufnahmen.length) $('ende').textContent = !stand.an && wahl.art !== 'bearbeitet' ? t('Der Verlauf ist ausgeschaltet.') : t(wahl.leer);
 }
 
 // „Vor x Jahren“ über der Zeitleiste – ein Kärtchen je Jahrgang.
@@ -6497,7 +6651,7 @@ async function teile(aufnahmen) {
     const dateien = geteiltBereit.dateien;
     geteiltBereit = null;
     meldung('');
-    try { await navigator.share({ files: dateien }); return true; } catch (x) { if (x.name !== 'AbortError') meldung(x.message); return false; }
+    try { await navigator.share({ files: dateien }); zuletztMerke('geteilt', schluessel.split(',')); return true; } catch (x) { if (x.name !== 'AbortError') meldung(x.message); return false; }
   }
   meldung(t('Lade …'), true);
   const dateien = [];
@@ -6513,6 +6667,7 @@ async function teile(aufnahmen) {
   try {
     await navigator.share({ files: dateien });
     meldung('');
+    zuletztMerke('geteilt', aufnahmen.filter((a) => !fremdeAufnahme(a)).map((a) => a.id));
     return true;
   } catch (x) {
     if (x.name === 'NotAllowedError') { geteiltBereit = { schluessel, dateien }; meldung(t('Bereit – zum Teilen noch einmal tippen.'), true); return false; }
@@ -7079,6 +7234,7 @@ function oeffne(i) {
   $('gesichtsmenue-knopf').hidden = a.art === 'video' || !gesichterAn || fremd;
   zeigeRahmen();
   const korb = !!liste.papierkorb;
+  zuletztPlane(a, fremd, korb);
   $('favorit').hidden = korb || fremd;
   // In einem geteilten Album nur bei eigenen Beiträgen (#290).
   $('weg').hidden = korb || (fremd && !a.eigene);
@@ -7899,6 +8055,8 @@ function schliesse() {
   vollZuruecksetzen();
   clearTimeout(liveUhr);
   liveUhr = null;
+  clearTimeout(zuletztUhr);
+  zuletztUhr = null;
   liveAus();
   videoLauf++;
   $('video').pause();
@@ -9206,6 +9364,7 @@ async function zeigeWeg(art) {
       case 'hochgeladen': await zeigeHochgeladen(); break;
       case 'favoriten': await zeigeFavoriten(); break;
       case 'archiv': await zeigeArchiv(); break;
+      case 'zuletzt': await zeigeZuletzt(teile[1]); break;
       case 'orte': await (teile[1] ? zeigeOrt(teile[1], teile[2]) : zeigeOrte()); break;
       case 'bibliothek': await zeigeBibliothek(); break;
       default: await zeigeFotos();
