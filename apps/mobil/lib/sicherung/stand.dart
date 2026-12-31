@@ -131,6 +131,12 @@ class Sicherungsstand {
     if (!spalten.contains('kennzeichen')) {
       db.execute('ALTER TABLE erledigt ADD COLUMN kennzeichen TEXT');
     }
+    // Seit #779: die Prüfsumme des Originals, siehe [original]. Ein Stand
+    // von davor hat keine; eine in Fotos zurückgesetzte Bearbeitung lädt
+    // dann das Original einmal, um sie zu rechnen.
+    if (!spalten.contains('original')) {
+      db.execute('ALTER TABLE erledigt ADD COLUMN original TEXT');
+    }
     // Der Betrachter fragt je Foto, das er zeigt (siehe [gesichertAls]).
     db.execute(
       'CREATE INDEX IF NOT EXISTS erledigt_aufnahme ON erledigt (aufnahme)',
@@ -247,13 +253,14 @@ class Sicherungsstand {
     bool serientitel = false,
     String? pruefsumme,
     String? kennzeichen,
+    String? original,
   }) {
     _db
       ..execute(
         'INSERT OR REPLACE INTO erledigt '
         '(lokal, geaendert, ausgang, aufnahme, zeit, grund, serie, serientitel, '
-        'pruefsumme, kennzeichen) '
-        'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        'pruefsumme, kennzeichen, original) '
+        'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         [
           lokal,
           _ms(geaendert),
@@ -265,11 +272,42 @@ class Sicherungsstand {
           if (serientitel) 1 else 0,
           pruefsumme,
           kennzeichen,
+          original,
         ],
       )
       ..execute('DELETE FROM laufend WHERE lokal = ?', [lokal])
       ..execute('DELETE FROM fehler WHERE lokal = ?', [lokal]);
   }
+
+  /// Die Prüfsumme des Originals, mit dem [lokal] gesichert ist (#779):
+  /// beim Live Photo die des Bildes, sonst die der Datei bzw. des Clips –
+  /// auch, wenn am Server eine Bearbeitung darüber liegt. `null` bei
+  /// Einträgen von davor.
+  String? original(String lokal) =>
+      _db.select(
+            'SELECT original FROM erledigt WHERE lokal = ? '
+            "AND ausgang IN ('hochgeladen', 'vorhanden')",
+            [lokal],
+          ).firstOrNull?['original']
+          as String?;
+
+  /// Nach einer in Fotos zurückgesetzten Bearbeitung (#779): der neue
+  /// Änderungsstand und kein Kennzeichen mehr, auch nicht das der Fassung
+  /// eines Videos ([videofassung]). Hat der Server das Original wieder zur
+  /// Hauptversion gemacht, dazu dessen [aufnahme] und [pruefsumme].
+  void bearbeitungZurueckgesetzt(
+    String lokal,
+    DateTime geaendert, {
+    String? aufnahme,
+    String? pruefsumme,
+  }) => _db
+    ..execute(
+      'UPDATE erledigt SET geaendert = ?, kennzeichen = NULL, '
+      'aufnahme = coalesce(?, aufnahme), pruefsumme = coalesce(?, pruefsumme) '
+      "WHERE lokal = ? AND ausgang != 'abgelehnt'",
+      [_ms(geaendert), aufnahme, pruefsumme, lokal],
+    )
+    ..execute('DELETE FROM videofassung WHERE lokal = ?', [lokal]);
 
   /// Trägt für einen gesicherten Eintrag nur den neuen Änderungsstand ein
   /// (#595, siehe `Rolleneintrag.bearbeitetAmTelefon`). Abgelehntes bleibt,

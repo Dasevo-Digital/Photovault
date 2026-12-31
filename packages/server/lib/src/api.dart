@@ -437,6 +437,7 @@ Handler baueApi({
     ..get('/api/v1/fernsehen/<token>/<art>', fernsehen.abrufen)
     ..get('/api/v1/serien/<id>', api.serie)
     ..post('/api/v1/pruefsummen', api.pruefsummen)
+    ..post('/api/v1/hauptversion', api.hauptversion)
     ..post('/api/v1/beilage', api.beilage)
     ..get('/api/v1/importplan', api.planstand)
     ..post('/api/v1/importplan', api.importplan)
@@ -1188,6 +1189,11 @@ class _Api {
           // Fassung über einem Clip schon liegt – ein neu eingerichtetes
           // Telefon rendert sie dann gar nicht erst.
           'videofassung': 1,
+          // In Fotos zurückgesetzt (#779): `POST /api/v1/hauptversion` macht
+          // im Variantenstapel das Original wieder zur Hauptversion. Ein
+          // älterer Server kennt den Weg nicht; die Handy-App trägt dann
+          // nur das Datum nach.
+          'hauptversion': 1,
         },
         'fassung': serverFassung,
         if (serverCommit.isNotEmpty) 'commit': serverCommit,
@@ -3067,6 +3073,67 @@ class _Api {
   }
 
   static final _pruefsummeMuster = RegExp(r'^[0-9a-f]{64}$');
+
+  /// Macht in einem Variantenstapel die Datei mit der Prüfsumme `auf`
+  /// wieder zur Hauptversion, wenn gerade die mit `von` oben liegt (#779):
+  /// `{von: SHA-256, auf: SHA-256}` → `{aufnahme: kennung | null}`.
+  ///
+  /// Für die Sicherung der Kamerarolle: Wer eine Bearbeitung in der
+  /// Fotos-App zurücksetzt, sieht am Telefon wieder das Original. Bis dahin
+  /// trug das Telefon nur den neuen Änderungsstand nach, und am Server
+  /// blieb die Bearbeitung Hauptversion: Der Sicherungslauf hat keine
+  /// Sitzung der abgeglichenen Bibliothek und kennt weder den Stapel noch
+  /// die Kennung des Originals, nur Prüfsummen. Gewechselt wird mit
+  /// demselben Befehl wie in den Apps (`VariantenHauptbildSetzen`): Alben,
+  /// Favorit und Sterne ziehen mit, und die Geräte erfahren es im Abgleich.
+  ///
+  /// `aufnahme` ist die Kennung, die das Original jetzt trägt – auch, wenn
+  /// es schon oben lag. `null`, wenn nichts geschah: keine solche Datei im
+  /// eigenen Konto, kein Variantenstapel, oben liegt inzwischen eine andere
+  /// Fassung (etwa am Rechner gewählt oder bearbeitet), oder eine der
+  /// beiden ist gesperrt oder im Papierkorb – dann ohne Kennung, wie bei
+  /// einer Bearbeitung zu einer verborgenen Aufnahme (#765).
+  Future<Response> hauptversion(Request anfrage) async {
+    final (:json, :k) = await _jsonKoerper(anfrage);
+    if (!json) return _keinJson();
+    final von = k is Map ? k['von'] : null;
+    final auf = k is Map ? k['auf'] : null;
+    if (von is! String ||
+        auf is! String ||
+        !_pruefsummeMuster.hasMatch(von) ||
+        !_pruefsummeMuster.hasMatch(auf)) {
+      return _json({
+        'fehler': 'von und auf brauchen je eine Prüfsumme',
+      }, status: 400);
+    }
+    final db = (await _bereich(anfrage)).bibliothek.db;
+    final aufnahme = await db.transaction(() async {
+      final dateien = await (db.select(
+        db.assets,
+      )..where((t) => t.checksum.equals(auf))).get();
+      for (final ziel in dateien) {
+        final stapel = ziel.stackId;
+        if (stapel == null ||
+            !istVariantenstapel(stapel) ||
+            ziel.isLocked ||
+            ziel.isTrashed) {
+          continue;
+        }
+        final oben = [
+          for (final a in await db.assetsInStack(stapel))
+            if (a.isStackCover) a,
+        ].firstOrNull;
+        if (oben == null || oben.isLocked || oben.isTrashed) continue;
+        if (oben.id == ziel.id) return ziel.id;
+        if (oben.checksum != von) continue;
+        await db.fuehreAus(VariantenHauptbildSetzen(stapel, ziel.id));
+        protokoll('Hauptversion vom Telefon wieder auf das Original gesetzt');
+        return ziel.id;
+      }
+      return null;
+    });
+    return _json({'aufnahme': aufnahme});
+  }
 
   /// Liest eine XMP-Beilage, die der Browser beim Hochladen neben einem Foto
   /// gefunden hat (#524): `{xmp: "<x:xmpmeta …>"}` →

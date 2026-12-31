@@ -88,7 +88,8 @@ class _Rolle implements Kamerarolle {
   /// der Clip und, ist ihr [kennzeichen] neu, die Fassung, die Fotos
   /// abspielt – bei jedem Rendern mit anderen Bytes ([fassung]). Ohne
   /// [fassung] wie bis 3.90: nur der Clip. [scheitert]: Die Fassung lässt
-  /// sich nicht holen.
+  /// sich nicht holen. [gewoehnlich]: ein in Fotos bearbeitetes Video, keine
+  /// Zeitlupe (#779).
   void zeitlupe(
     String id,
     File clip, {
@@ -97,6 +98,7 @@ class _Rolle implements Kamerarolle {
     bool scheitert = false,
     DateTime? geaendert,
     bool? amTelefon,
+    bool gewoehnlich = false,
   }) {
     eintraege_.removeWhere((x) => x.id == id);
     eintraege_.insert(
@@ -106,7 +108,7 @@ class _Rolle implements Kamerarolle {
         geaendert: geaendert ?? DateTime(2025, 6, 1),
         aufgenommen: DateTime(2025, 6, 1, 12),
         video: true,
-        zeitlupe: true,
+        zeitlupe: !gewoehnlich,
         kennzeichen: () async => kennzeichen,
         bearbeitetAmTelefon: amTelefon == null ? null : () async => amTelefon,
         dateien: (b) async {
@@ -145,6 +147,39 @@ class _Rolle implements Kamerarolle {
             }
           }
           return dateien;
+        },
+      ),
+    );
+  }
+
+  /// In Fotos zurückgesetzt (#779): keine Bearbeitung mehr, ein neuer
+  /// Änderungsstand, nur noch das Original – ein Foto oder ein gewöhnliches
+  /// Video.
+  void zurueckgesetzt(
+    String id,
+    File original, {
+    bool video = false,
+    DateTime? geaendert,
+  }) {
+    eintraege_.removeWhere((x) => x.id == id);
+    eintraege_.insert(
+      0,
+      Rolleneintrag(
+        id: id,
+        geaendert: geaendert ?? DateTime(2025, 9),
+        aufgenommen: DateTime(2025, 6, 1, 12),
+        video: video,
+        kennzeichen: () async => null,
+        bearbeitetAmTelefon: () async => false,
+        dateien: (b) async {
+          beimBereitstellen?.call(id);
+          return [
+            Rollendatei(
+              teil: video ? 'video' : 'bild',
+              name: p.basename(original.path),
+              datei: original,
+            ),
+          ];
         },
       ),
     );
@@ -250,8 +285,12 @@ class _Rolle implements Kamerarolle {
 }
 
 /// Ein Server bis 3.90: kennt keine Bearbeitung eines Videos (#750) und
-/// sagt das in `/api/v1/zustand`.
+/// sagt das in `/api/v1/zustand` – oder, mit [funktion], ein Server ohne
+/// eine andere Fähigkeit.
 class _OhneVideobearbeitung extends http.BaseClient {
+  _OhneVideobearbeitung([this.funktion = 'videobearbeitung']);
+
+  final String funktion;
   final _innen = http.Client();
 
   @override
@@ -259,7 +298,7 @@ class _OhneVideobearbeitung extends http.BaseClient {
     final antwort = await _innen.send(anfrage);
     if (!anfrage.url.path.endsWith('api/v1/zustand')) return antwort;
     final z = jsonDecode(await antwort.stream.bytesToString()) as Map;
-    (z['funktionen'] as Map).remove('videobearbeitung');
+    (z['funktionen'] as Map).remove(funktion);
     final bytes = utf8.encode(jsonEncode(z));
     return http.StreamedResponse(
       Stream.value(bytes),
@@ -1581,6 +1620,210 @@ void main() {
         expect((z['serie'] as Map)['groesse'], 2);
         expect(stand.videofassung('o'), 'zeitlupe:ohne');
       });
+    });
+
+    group('in Fotos zurückgesetzte Bearbeitung (#779)', () {
+      test(
+        'das Original wird wieder Hauptversion, ohne dass es kommt',
+        () async {
+          final roh = server.jpeg('IMG_7791.JPG', 105);
+          final bearbeitung = server.jpeg('IMG_7791_bearbeitet.jpg', 111);
+          rolle.bearbeitetesFoto(
+            'a',
+            roh,
+            bearbeitung,
+            kennzeichen: 'bearbeitet:a1',
+          );
+          expect((await lauf().laufe()).hochgeladen, 1);
+          final id = (await zeile('IMG_7791.JPG'))['id'] as String;
+          expect(await original(id), bearbeitung.readAsBytesSync());
+
+          final angefragt = <String>[];
+          rolle
+            ..zurueckgesetzt('a', roh)
+            ..beimBereitstellen = angefragt.add;
+          final r = await lauf().laufe();
+          expect(angefragt, isEmpty, reason: 'das Original kam nicht');
+          expect(r.offen, 0);
+          expect(r.hochgeladen + r.vorhanden + r.fehlgeschlagen, 0);
+          final oben = (await eigene('IMG_7791')).single;
+          expect(oben['id'], isNot(id));
+          expect(await original(oben['id'] as String), roh.readAsBytesSync());
+          expect(
+            (oben['serie'] as Map)['groesse'],
+            2,
+            reason: 'die Bearbeitung bleibt als Variante',
+          );
+          expect(stand.gesichert('a')?.aufnahme, oben['id']);
+          expect(stand.kennzeichen('a'), isNull);
+
+          // Danach ist es wieder nur ein Favorit.
+          rolle.bearbeite('a', amTelefon: false);
+          expect((await lauf().laufe()).offen, 0);
+          expect(angefragt, isEmpty);
+          expect((await eigene('IMG_7791')).single['id'], oben['id']);
+        },
+      );
+
+      test('ein Server ohne die Fähigkeit: wie bisher nur das Datum', () async {
+        final alt = Serververbindung(
+          server.adresse,
+          telefon.token,
+          client: _OhneVideobearbeitung('hauptversion'),
+        );
+        addTearDown(alt.schliesse);
+        final roh = server.jpeg('IMG_7792.JPG', 107);
+        final bearbeitung = server.jpeg('IMG_7792_bearbeitet.jpg', 113);
+        rolle.bearbeitetesFoto(
+          'b',
+          roh,
+          bearbeitung,
+          kennzeichen: 'bearbeitet:b1',
+        );
+        await lauf().laufe();
+        final id = (await zeile('IMG_7792.JPG'))['id'] as String;
+
+        final angefragt = <String>[];
+        rolle
+          ..zurueckgesetzt('b', roh)
+          ..beimBereitstellen = angefragt.add;
+        final r = await Sicherungslauf(
+          rolle: rolle,
+          verbindung: alt,
+          stand: stand,
+          wer: 'app',
+        ).laufe();
+        expect(angefragt, isEmpty);
+        expect(r.offen, 0);
+        expect((await eigene('IMG_7792')).single['id'], id);
+        expect(await original(id), bearbeitung.readAsBytesSync());
+        expect(
+          stand.bekannt().erledigt['b'],
+          DateTime(2025, 9).millisecondsSinceEpoch,
+        );
+        expect(stand.gesichert('b')?.aufnahme, id);
+        expect(stand.kennzeichen('b'), 'bearbeitet:b1');
+      });
+
+      test(
+        'ohne gemerktes Original wird es einmal geladen und gehasht',
+        () async {
+          final roh = server.jpeg('IMG_7793.JPG', 117);
+          final bearbeitung = server.jpeg('IMG_7793_bearbeitet.jpg', 119);
+          rolle.bearbeitetesFoto(
+            'c',
+            roh,
+            bearbeitung,
+            kennzeichen: 'bearbeitet:c1',
+          );
+          await lauf().laufe();
+          // Gesichert vor #779: Der Stand kennt das Original nicht.
+          final g = stand.gesichert('c')!;
+          stand.erledige(
+            'c',
+            DateTime.fromMillisecondsSinceEpoch(stand.bekannt().erledigt['c']!),
+            ausgang: 'hochgeladen',
+            aufnahme: g.aufnahme,
+            pruefsumme: g.pruefsumme,
+            kennzeichen: 'bearbeitet:c1',
+          );
+          expect(stand.original('c'), isNull);
+
+          final angefragt = <String>[];
+          rolle
+            ..zurueckgesetzt('c', roh)
+            ..beimBereitstellen = angefragt.add;
+          final r = await lauf().laufe();
+          expect(angefragt, ['c']);
+          expect(r.hochgeladen, 0, reason: 'das Original lag schon da');
+          expect(r.offen, 0);
+          final oben = (await eigene('IMG_7793')).single;
+          expect(oben['id'], isNot(g.aufnahme));
+          expect(await original(oben['id'] as String), roh.readAsBytesSync());
+          expect((oben['serie'] as Map)['groesse'], 2);
+          expect(stand.gesichert('c')?.aufnahme, oben['id']);
+          expect(stand.kennzeichen('c'), isNull);
+          expect(stand.original('c'), isNotNull);
+
+          rolle.bearbeite('c', amTelefon: false);
+          await lauf().laufe();
+          expect(angefragt, ['c'], reason: 'nur einmal');
+        },
+      );
+
+      test('fehlt das Original am Server, geht es nicht hoch', () async {
+        final roh = server.jpeg('IMG_7795.JPG', 125);
+        final bearbeitung = server.jpeg('IMG_7795_bearbeitet.jpg', 135);
+        rolle.bearbeitetesFoto(
+          'e',
+          roh,
+          bearbeitung,
+          kennzeichen: 'bearbeitet:e1',
+        );
+        await lauf().laufe();
+        final id = (await zeile('IMG_7795.JPG'))['id'] as String;
+        final g = stand.gesichert('e')!;
+        stand.erledige(
+          'e',
+          DateTime.fromMillisecondsSinceEpoch(stand.bekannt().erledigt['e']!),
+          ausgang: 'hochgeladen',
+          aufnahme: g.aufnahme,
+          pruefsumme: g.pruefsumme,
+          kennzeichen: 'bearbeitet:e1',
+        );
+
+        // Ein Original, das der Server nicht kennt – wie dort gelöscht.
+        final anders = server.jpeg('IMG_7795_anders.JPG', 147);
+        final angefragt = <String>[];
+        rolle
+          ..zurueckgesetzt('e', anders)
+          ..beimBereitstellen = angefragt.add;
+        final r = await lauf().laufe();
+        expect(angefragt, ['e']);
+        expect(r.hochgeladen, 0);
+        expect(r.offen, 0);
+        expect([for (final a in await eigene('IMG_7795')) a['id']], [id]);
+        expect(await original(id), bearbeitung.readAsBytesSync());
+        expect(stand.gesichert('e')?.aufnahme, id);
+        expect(stand.gesichert('e')?.pruefsumme, g.pruefsumme);
+        expect(stand.kennzeichen('e'), isNull);
+        expect(stand.original('e'), isNotNull);
+
+        rolle.bearbeite('e', amTelefon: false);
+        await lauf().laufe();
+        expect(angefragt, ['e'], reason: 'nur einmal');
+      });
+
+      test(
+        'ein gewöhnliches Video: auch das Kennzeichen seiner Fassung geht',
+        () async {
+          final clip = film('IMG_7794.MOV', 794);
+          rolle.zeitlupe(
+            'd',
+            clip,
+            fassung: () => film('IMG_7794_bearbeitet.mov', 7940),
+            kennzeichen: 'bearbeitet:d1',
+            amTelefon: true,
+            gewoehnlich: true,
+          );
+          expect((await lauf().laufe()).hochgeladen, 1);
+          expect(stand.videofassung('d'), 'bearbeitet:d1');
+          final id = (await zeile('IMG_7794.MOV'))['id'] as String;
+          expect(await original(id), isNot(clip.readAsBytesSync()));
+
+          final angefragt = <String>[];
+          rolle
+            ..zurueckgesetzt('d', clip, video: true)
+            ..beimBereitstellen = angefragt.add;
+          expect((await lauf().laufe()).offen, 0);
+          expect(angefragt, isEmpty);
+          final oben = (await eigene('IMG_7794')).single;
+          expect(await original(oben['id'] as String), clip.readAsBytesSync());
+          expect((oben['serie'] as Map)['groesse'], 2);
+          expect(stand.videofassung('d'), isNull);
+          expect(stand.kennzeichen('d'), isNull);
+        },
+      );
     });
 
     test('ein Server bis 3.90 bekommt keine Fassung – nach seinem Update '

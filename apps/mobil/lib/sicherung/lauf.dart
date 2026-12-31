@@ -193,8 +193,11 @@ class Sicherungslauf {
         } else if (damals != null &&
             !nachholen &&
             await _nurAngabenGeaendert(x)) {
-          stand.nurStandNachtragen(x.id, x.geaendert);
-          sicher++;
+          if (await _nachtragen(x)) {
+            sicher++;
+          } else {
+            offen.add(x);
+          }
         } else if (bekannt.abgelehnt[x.id] == ms) {
           fehlgeschlagen++;
           abgelehnt++;
@@ -401,6 +404,7 @@ class Sicherungslauf {
   Future<bool> _nurAngabenGeaendert(Rolleneintrag x) async {
     final bekannt = stand.kennzeichen(x.id);
     final frage = x.kennzeichen;
+    var zurueck = false;
     // Nur ein Kennzeichen, wie es die Rolle liefert, und keins, das nichts
     // unterscheidet: Ein bearbeitetes Video ohne Angaben dazu hiesse nach
     // jeder Bearbeitung gleich.
@@ -417,6 +421,10 @@ class Sicherungslauf {
         // andere Fassung. Bis dahin trug der Lauf nur das Datum nach, und
         // der Server zeigte weiter die alte Zeitlupenstelle.
         if (x.zeitlupe && jetzt != null) return false;
+        // Ein Foto oder gewöhnliches Video ohne Bearbeitung (#779): Neues
+        // gibt es nicht, am Server liegt aber noch sie oben.
+        zurueck =
+            jetzt == null && !x.zeitlupe && bekannt.startsWith('bearbeitet:');
       } on Object {
         // Wie ohne Kennzeichen.
       }
@@ -424,9 +432,78 @@ class Sicherungslauf {
     final bearbeitet = x.bearbeitetAmTelefon;
     if (bearbeitet == null) return false;
     try {
-      return !await bearbeitet();
+      if (await bearbeitet()) return false;
+      if (zurueck) _zurueckgesetzt.add(x.id);
+      return true;
     } on Object {
       return false;
+    }
+  }
+
+  /// Gesicherte Fotos und gewöhnliche Videos, deren Bearbeitung in Fotos
+  /// zurückgesetzt wurde (#779, siehe [_nurAngabenGeaendert]).
+  final _zurueckgesetzt = <String>{};
+
+  /// Solche, deren Original erst bereitstehen muss, mit der Prüfsumme der
+  /// bisherigen Hauptversion am Server (siehe [_nachtragen], [_sichere]).
+  final _zurueckOhneOriginal = <String, String>{};
+
+  /// Trägt den neuen Änderungsstand von [x] nach, an dem sich nur Angaben
+  /// geändert haben (#595). `false`, wenn er erst bereitstehen muss.
+  ///
+  /// War seine Bearbeitung in Fotos zurückgesetzt (#779), macht der Server
+  /// das Original wieder zur Hauptversion (`POST /api/v1/hauptversion`,
+  /// Fähigkeit `hauptversion`). Bis dahin trug der Lauf nur das Datum
+  /// nach, und am Server blieb die Bearbeitung oben, während Fotos das
+  /// Original zeigte. Die Prüfsumme des Originals merkt sich der Stand erst
+  /// seitdem ([Sicherungsstand.original]); fehlt sie, kommt der Eintrag
+  /// einmal dran wie ein neuer, und das Original wird geladen und gehasht.
+  /// Ohne Antwort des Servers geschieht nichts, der nächste Lauf fragt
+  /// wieder; ein Server ohne die Fähigkeit bekommt wie bisher nur das Datum.
+  Future<bool> _nachtragen(Rolleneintrag x) async {
+    final von = _zurueckgesetzt.remove(x.id)
+        ? stand.gesichert(x.id)?.pruefsumme
+        : null;
+    if (von != null) {
+      final funktionen = await _funktionen();
+      if (funktionen == null) return true;
+      if (funktionen['hauptversion'] != null) {
+        final auf = stand.original(x.id);
+        if (auf == null) {
+          _zurueckOhneOriginal[x.id] = von;
+          return false;
+        }
+        final neu = await _hauptversion(von, auf);
+        stand.bearbeitungZurueckgesetzt(
+          x.id,
+          x.geaendert,
+          aufnahme: neu,
+          pruefsumme: neu == null ? null : auf,
+        );
+        return true;
+      }
+    }
+    stand.nurStandNachtragen(x.id, x.geaendert);
+    return true;
+  }
+
+  /// Bittet den Server, im Variantenstapel wieder das Original [auf] zur
+  /// Hauptversion zu machen, wo gerade die Datei [von] oben liegt (#779).
+  /// Die Kennung, die es dort trägt; `null`, wenn er nichts tat (kein
+  /// solcher Stapel, oben inzwischen eine andere Fassung, gesperrt oder im
+  /// Papierkorb). Kann er gerade nicht, endet der Lauf ([KeineVerbindung],
+  /// [_ServerWeg]); der nächste versucht es wieder.
+  Future<String?> _hauptversion(String von, String auf) async {
+    try {
+      final antwort = await verbindung.schicke('api/v1/hauptversion', {
+        'von': von,
+        'auf': auf,
+      });
+      return antwort['aufnahme'] as String?;
+    } on Serverfehler catch (f) {
+      if (f.abgemeldet) rethrow;
+      if (_serverWeg(f)) throw const _ServerWeg();
+      return null;
     }
   }
 
@@ -696,6 +773,8 @@ class Sicherungslauf {
       // (#780).
       final gemerkt = _clip.remove(x.id);
       final clip = liste.any((d) => d.$1.teil == 'video') ? null : gemerkt;
+      // In Fotos zurückgesetzt, ohne gemerktes Original (#779).
+      final bisher = _zurueckOhneOriginal.remove(x.id);
       _halteSperre();
       // Fehlt der Clip einer nachgeholten Zeitlupe am Server, wurde das
       // Video dort gelöscht und der Papierkorb geleert (#765). Bis 1.6.1
@@ -740,6 +819,30 @@ class Sicherungslauf {
               if (f.teil == 'video') s,
           ].firstOrNull ??
           clip;
+      // In Fotos zurückgesetzt (#779), aber der Server hat das Original
+      // nicht (etwa dort gelöscht): Wie bis dahin geht nichts hoch, nur das
+      // Datum und die Prüfsumme des Originals kommen in den Stand.
+      if (bisher != null &&
+          original != null &&
+          !schonDa.containsKey(original) &&
+          !liste.any((d) => d.$1.teil == 'bearbeitet')) {
+        final vorher = stand.gesichert(x.id);
+        await _verwirfUebrige(x.id, const {});
+        stand
+          ..erledige(
+            x.id,
+            x.geaendert,
+            ausgang: 'vorhanden',
+            aufnahme: vorher?.aufnahme,
+            serie: x.stapelserie,
+            serientitel: x.serientitel,
+            pruefsumme: vorher?.pruefsumme,
+            original: original,
+          )
+          ..bearbeitungZurueckgesetzt(x.id, x.geaendert);
+        aus[x.id] = _Erfolg.vorhanden;
+        continue;
+      }
       for (final (f, summe) in liste) {
         // Die Bearbeitung ist, was man sieht – sie nennt die Aufnahme.
         final bearbeitet = f.teil == 'bearbeitet';
@@ -860,6 +963,21 @@ class Sicherungslauf {
           (aufnahme, sichtbar) = (vorher!.aufnahme, vorher.pruefsumme);
         }
       }
+      // In Fotos zurückgesetzt (#779), und erst jetzt ist die Prüfsumme des
+      // Originals bekannt. Tut der Server nichts, bleibt der Stand bei der
+      // Aufnahme, die man dort sieht.
+      var zurueck = false;
+      if (bisher != null &&
+          original != null &&
+          !liste.any((d) => d.$1.teil == 'bearbeitet')) {
+        zurueck = true;
+        final neu = await _hauptversion(bisher, original);
+        if (neu != null) {
+          (aufnahme, sichtbar) = (neu, original);
+        } else if (stand.gesichert(x.id) case final vorher?) {
+          (aufnahme, sichtbar) = (vorher.aufnahme, vorher.pruefsumme);
+        }
+      }
       await _verwirfUebrige(x.id, fertig);
       stand.erledige(
         x.id,
@@ -870,7 +988,9 @@ class Sicherungslauf {
         serientitel: x.serientitel,
         pruefsumme: sichtbar,
         kennzeichen: fassung?.kennzeichen,
+        original: original,
       );
+      if (zurueck) stand.bearbeitungZurueckgesetzt(x.id, x.geaendert);
       if (kennzeichen != null) {
         stand.merkeVideofassung(x.id, kennzeichen);
       } else if (fassung?.videofassungGescheitert ?? false) {
