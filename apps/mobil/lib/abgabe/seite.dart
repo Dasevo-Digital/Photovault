@@ -7,6 +7,7 @@ import 'package:kern/services/eigene_orte.dart';
 import 'package:teilen_ui/geteilte_alben.dart' show FernBild;
 
 import '../bilder.dart' show videodauer;
+import '../einfuegbares_menue.dart';
 import '../fehlertext.dart';
 import '../l10n/app_localizations.dart';
 import '../seiten/heikel.dart';
@@ -844,6 +845,7 @@ class _SuchseiteState extends State<_Suchseite> {
           padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
           child: TextField(
             controller: _feld,
+            contextMenuBuilder: einfuegbaresMenue,
             textInputAction: TextInputAction.search,
             onSubmitted: (_) => _suche(),
             decoration: InputDecoration(
