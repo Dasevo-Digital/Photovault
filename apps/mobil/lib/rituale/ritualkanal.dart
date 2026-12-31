@@ -107,17 +107,22 @@ abstract final class Ritualkanal {
   /// Unter iOS liegt [vorlage], das letzte Foto des Rituals, halb
   /// durchsichtig über dem Sucher; die [texte] beschriften die Knöpfe für
   /// VoiceOver. Unter Android öffnet sich die Kamera des Systems, ohne
-  /// Vorlage. Wirft [Kamerafehler].
+  /// Vorlage; ging dort der Bildschirm aus, solange sie offen war, ruft es
+  /// [bildschirmAus] (für die App-Sperre, #746). Wirft [Kamerafehler].
   static Future<String?> nimmAuf({
     String? vorlage,
     required Map<String, String> texte,
+    void Function()? bildschirmAus,
   }) async {
     if (!_telefon) return null;
     try {
-      return await _kanal.invokeMethod<String>('aufnehmen', {
-        'vorlage': ?vorlage,
-        'texte': texte,
-      });
+      return aufnahme(
+        await _kanal.invokeMethod<Object?>('aufnehmen', {
+          'vorlage': ?vorlage,
+          'texte': texte,
+        }),
+        bildschirmAus: bildschirmAus,
+      );
     } on PlatformException catch (f) {
       debugPrint('Ritualkamera: $f');
       throw switch (f.code) {
@@ -130,5 +135,16 @@ abstract final class Ritualkanal {
     } on FlutterError {
       return null;
     }
+  }
+
+  /// Die Antwort von `aufnehmen`: unter iOS der Pfad, unter Android eine
+  /// Karte mit `pfad` und `bildschirmAus` (#746).
+  @visibleForTesting
+  static String? aufnahme(Object? antwort, {void Function()? bildschirmAus}) {
+    if (antwort is Map) {
+      if (antwort['bildschirmAus'] == true) bildschirmAus?.call();
+      return antwort['pfad'] as String?;
+    }
+    return antwort as String?;
   }
 }

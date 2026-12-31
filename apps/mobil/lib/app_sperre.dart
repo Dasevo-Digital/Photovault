@@ -88,6 +88,16 @@ class AppSperre extends ChangeNotifier {
   /// Ob die vermerkte Abwesenheit begann, während die eigene Abfrage lief.
   bool _wegWaehrendFrage = false;
 
+  /// Die Kamera des Systems, solange sie offen ist (siehe [mitKamera]) …
+  _Kamera? _kamera;
+
+  /// … und die, während der die vermerkte Abwesenheit begann.
+  _Kamera? _wegKamera;
+
+  /// So lange darf ein Foto mit der Kamera des Systems dauern, ohne als
+  /// Abwesenheit zu zählen (#746).
+  static const kamerafrist = Duration(minutes: 2);
+
   /// Wann die App den Vordergrund verliess – nach der Uhrzeit und nach der
   /// [_laufzeit] des Geräts.
   DateTime? _weg;
@@ -213,6 +223,32 @@ class AppSperre extends ChangeNotifier {
     return ok;
   }
 
+  /// Ein Foto mit der Kamera des Systems ([aufnahme]), unter Android (#746).
+  ///
+  /// Sie ist dort eine fremde Activity: Ihr Öffnen hält die App an, und mit
+  /// der Frist „Sofort“ sperrte sie nach jedem Ritualfoto. Eine
+  /// Abwesenheit, die mit der Kamera begann, zählt darum nicht, wenn ihr
+  /// Ergebnis innerhalb der [kamerafrist] (nach der Laufzeit des Geräts)
+  /// zurückkam, bevor die App wieder vorne war, und der Bildschirm
+  /// dazwischen nicht ausging ([kameraBildschirmAus]). Sonst sperrt sie wie
+  /// immer – auch, wenn jemand aus der Kamera heraus in die App
+  /// zurückkehrt, ohne dass sie fertig ist. Unter iOS liegt die eigene
+  /// Kamera über der App (#725); dort ändert sich nichts.
+  Future<T> mitKamera<T>(Future<T> Function() aufnahme) async {
+    if (!_android) return aufnahme();
+    final k = _Kamera(_sichereLaufzeit());
+    _kamera = k;
+    try {
+      return await aufnahme();
+    } finally {
+      if (identical(_kamera, k)) _kamera = null;
+      k.beende(_sichereLaufzeit());
+    }
+  }
+
+  /// Der Bildschirm ging aus, solange die Kamera offen war (#746).
+  void kameraBildschirmAus() => _kamera?.bildschirmAus = true;
+
   /// Schaltet die Sperre um oder ändert die Frist und merkt es sich.
   Future<void> setze({bool? an, Duration? frist}) async {
     this.an = an ?? this.an;
@@ -270,7 +306,10 @@ class AppSperre extends ChangeNotifier {
         break;
       case AppLifecycleState.hidden || AppLifecycleState.paused:
         _rueckkehr++;
-        if (_weg == null) _wegWaehrendFrage = _fragtGerade;
+        if (_weg == null) {
+          _wegWaehrendFrage = _fragtGerade;
+          _wegKamera = _kamera;
+        }
         _weg ??= _jetzt();
         _wegLaufzeit ??= _sichereLaufzeit();
         if (!verdeckt) {
@@ -303,6 +342,24 @@ class AppSperre extends ChangeNotifier {
       _decke(auf: false);
       return;
     }
+    final kamera = _wegKamera;
+    if (kamera != null) {
+      // Weg, weil die Kamera des Systems vorne war (#746): Ob das zählt,
+      // entscheidet ihr Ergebnis; bis dahin bleibt die Abdeckung.
+      final nr = _rueckkehr;
+      unawaited(() async {
+        final gewollt = await kamera.gewollt(kamerafrist);
+        if (nr != _rueckkehr) return;
+        if (gewollt) {
+          _vergiss();
+          _decke(auf: false);
+        } else {
+          _wegKamera = null;
+          _zurueck();
+        }
+      }());
+      return;
+    }
     final vergangen = _jetzt().difference(weg);
     if (vergangen.isNegative || vergangen >= frist) {
       _vergiss();
@@ -331,6 +388,7 @@ class AppSperre extends ChangeNotifier {
     _weg = null;
     _wegLaufzeit = null;
     _wegWaehrendFrage = false;
+    _wegKamera = null;
   }
 
   void _sperre() {
@@ -382,6 +440,46 @@ class AppSperre extends ChangeNotifier {
   static Future<void> _systemSperre() async {
     if (!Platform.isIOS) return;
     await _kanal.invokeMethod<void>('sperrt');
+  }
+}
+
+/// Ein Foto mit der Kamera des Systems (siehe [AppSperre.mitKamera]).
+class _Kamera {
+  _Kamera(this._start);
+
+  /// Die Laufzeit des Geräts beim Öffnen und, sobald das Ergebnis da ist,
+  /// danach.
+  final Future<int?> _start;
+  Future<int?>? _ende;
+  final _fertig = Completer<void>();
+
+  /// Ging der Bildschirm aus, war jemand weg – wie lange auch immer.
+  bool bildschirmAus = false;
+
+  void beende(Future<int?> ende) {
+    if (_fertig.isCompleted) return;
+    _ende = ende;
+    _fertig.complete();
+  }
+
+  /// Ob die Abwesenheit nur dieses Foto war: Das Ergebnis kam innerhalb
+  /// [frist] zurück, und der Bildschirm blieb an.
+  ///
+  /// Android liefert das Ergebnis vor der Rückkehr der App; ist es kurz
+  /// danach noch nicht da, kam jemand aus der Kamera heraus zurück (eine
+  /// Kamera in eigener Task), während sie noch offen ist.
+  Future<bool> gewollt(Duration frist) async {
+    try {
+      await _fertig.future.timeout(const Duration(seconds: 1));
+    } on TimeoutException {
+      return false;
+    }
+    final start = await _start, ende = await _ende;
+    return !bildschirmAus &&
+        start != null &&
+        ende != null &&
+        ende >= start &&
+        Duration(milliseconds: ende - start) <= frist;
   }
 }
 

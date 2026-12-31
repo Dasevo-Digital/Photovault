@@ -8,6 +8,7 @@ import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
@@ -309,6 +310,12 @@ object Rituale {
      * im Zwischenspeicher der App, die Dart danach in die Mediathek legt.
      * Ohne Recht CAMERA im Manifest braucht ACTION_IMAGE_CAPTURE keine
      * Erlaubnis.
+     *
+     * Antwortet mit `pfad` (`null` nach Abbruch) und `bildschirmAus`: ob
+     * der Bildschirm ausging, solange die Kamera offen war (#746). Die
+     * Kamera ist eine fremde Activity; die App-Sperre sieht nur, dass die
+     * App weg war, und zählt das Foto nur dann nicht als Abwesenheit, wenn
+     * dazwischen niemand das Telefon gesperrt hat.
      */
     private fun nimmAuf(activity: ComponentActivity, antwort: MethodChannel.Result) {
         val ordner = File(activity.cacheDir, "ritualkamera").apply { mkdirs() }
@@ -319,6 +326,27 @@ object Rituale {
             antwort.error("schreiben", f.message, null)
             return
         }
+        val c = activity.applicationContext
+        var bildschirmAus = false
+        val aus = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                bildschirmAus = true
+            }
+        }
+        // Eine Meldung des Systems: Sie kommt auch ohne Export an.
+        ContextCompat.registerReceiver(
+            c,
+            aus,
+            IntentFilter(Intent.ACTION_SCREEN_OFF),
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+        fun hoereNichtMehr() {
+            try {
+                c.unregisterReceiver(aus)
+            } catch (_: IllegalArgumentException) {
+                // Schon abgemeldet.
+            }
+        }
         anfragen += 1
         lateinit var kamera: ActivityResultLauncher<Uri>
         kamera = activity.activityResultRegistry.register(
@@ -326,17 +354,20 @@ object Rituale {
             ActivityResultContracts.TakePicture(),
         ) { ok ->
             kamera.unregister()
-            if (ok && datei.length() > 0) {
-                antwort.success(datei.path)
+            hoereNichtMehr()
+            val pfad = if (ok && datei.length() > 0) {
+                datei.path
             } else {
                 datei.delete()
-                antwort.success(null)
+                null
             }
+            antwort.success(mapOf("pfad" to pfad, "bildschirmAus" to bildschirmAus))
         }
         try {
             kamera.launch(uri)
         } catch (_: ActivityNotFoundException) {
             kamera.unregister()
+            hoereNichtMehr()
             antwort.error("keineKamera", null, null)
         }
     }

@@ -35,16 +35,20 @@ Future<void> nimmRitualfotoAuf(
   final vorlage = Platform.isIOS ? await _vorlage(sitzung, albumId) : null;
   if (sitzung.inGastansicht || (sitzung.appSperre?.gesperrt ?? false)) return;
   final String? pfad;
+  final sperre = sitzung.appSperre;
+  Future<String?> aufnahme() => Ritualkanal.nimmAuf(
+    vorlage: vorlage,
+    texte: {
+      'ausloesen': t.ritualKameraAusloesen,
+      'abbrechen': t.abbrechen,
+      'wechseln': t.ritualKameraWechseln,
+      'vorlage': t.ritualKameraVorlage,
+    },
+    bildschirmAus: sperre?.kameraBildschirmAus,
+  );
   try {
-    pfad = await Ritualkanal.nimmAuf(
-      vorlage: vorlage,
-      texte: {
-        'ausloesen': t.ritualKameraAusloesen,
-        'abbrechen': t.abbrechen,
-        'wechseln': t.ritualKameraWechseln,
-        'vorlage': t.ritualKameraVorlage,
-      },
-    );
+    // Das Foto zählt für die App-Sperre nicht als Abwesenheit (#746).
+    pfad = await (sperre == null ? aufnahme() : sperre.mitKamera(aufnahme));
   } on Kamerafehler catch (f) {
     bote.showSnackBar(
       SnackBar(
