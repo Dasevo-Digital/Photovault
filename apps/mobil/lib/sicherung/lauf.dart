@@ -257,6 +257,13 @@ class Sicherungslauf {
         }
       }
       vollstaendig = sicher + fehlgeschlagen >= gesamt;
+      // Nur nach einem ganzen Lauf (#776): Was dann nicht mehr in der Rolle
+      // steht, gibt es am Telefon nicht mehr (oder es wird nicht gesichert).
+      if (vollstaendig) {
+        stand.vergissVideofassungFehlerAusser({
+          for (final x in eintraege) x.id,
+        });
+      }
     } on Abgebrochen {
       // Die Zeit ist um; der Upload geht beim nächsten Mal weiter.
     } on _SperreVerloren {

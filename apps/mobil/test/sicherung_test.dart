@@ -1370,6 +1370,42 @@ void main() {
       expect(stand.zeitlupenOhneFassung, 0);
     });
 
+    test('eine gescheiterte Zeitlupe, die es am Telefon nicht mehr gibt, '
+        'zählt nach dem nächsten ganzen Lauf nicht mehr (#776)', () async {
+      final clip = film('IMG_0776.MOV', 776);
+      rolle
+        ..zeitlupe('u', clip, scheitert: true)
+        ..zeitlupe(
+          't',
+          film('IMG_0777.MOV', 777),
+          fassung: () {
+            return film('IMG_0777_bearbeitet.mov', 7770);
+          },
+        );
+      for (var i = 0; i < Sicherungsstand.videofassungVersuche; i++) {
+        await lauf().laufe();
+      }
+      expect(stand.zeitlupenOhneFassung, 1);
+      expect(stand.videofassung('t'), 'zeitlupe:ohne');
+
+      // In Fotos gelöscht – beide. Dazu ein neues Foto.
+      rolle
+        ..eintraege_.removeWhere((x) => x.id == 'u' || x.id == 't')
+        ..foto('s', server.jpeg('IMG_0778.JPG', 778));
+      // Ein Lauf, der vorher endet, räumt nichts ab.
+      final abgebrochen = await lauf().laufe(abbrechen: () => true);
+      expect(abgebrochen.vollstaendig, isFalse);
+      expect(stand.zeitlupenOhneFassung, 1);
+      final r = await lauf().laufe();
+      expect(r.vollstaendig, isTrue);
+      expect(stand.zeitlupenOhneFassung, 0);
+      expect(
+        stand.videofassung('t'),
+        'zeitlupe:ohne',
+        reason: 'was schon ging, bleibt – sonst ginge es noch einmal',
+      );
+    });
+
     test('ein Stand von vor #752 bekommt die Spalte, und seine gescheiterten '
         'Fassungen kommen gleich wieder dran', () {
       final ordner = Directory.systemTemp.createTempSync('pv_stand_752_');

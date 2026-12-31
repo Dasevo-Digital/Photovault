@@ -368,6 +368,29 @@ class Sicherungsstand {
   void vergissVideofassungFehler() =>
       _db.execute('DELETE FROM videofassung WHERE kennzeichen IS NULL');
 
+  /// Vergisst die gescheiterten Fassungen der Einträge, die nicht mehr in
+  /// der Rolle stehen ([rolle]: die Kennungen aller ihrer Einträge) – in
+  /// Fotos gelöscht, aus den gewählten Alben genommen, Videos nicht mehr
+  /// gesichert (#776). Bis dahin zählte [zeitlupenOhneFassung] sie für
+  /// immer mit, und der Lauf kam nie wieder an ihnen vorbei.
+  ///
+  /// Was schon ging, bleibt: Kommt der Eintrag wieder in die Rolle, ginge
+  /// sonst seine Fassung ein zweites Mal zum Server, mit anderen Bytes.
+  void vergissVideofassungFehlerAusser(Set<String> rolle) {
+    final weg = [
+      for (final z in _db.select(
+        'SELECT lokal FROM videofassung WHERE kennzeichen IS NULL',
+      ))
+        if (!rolle.contains(z['lokal'])) z['lokal'] as String,
+    ];
+    for (final l in weg) {
+      _db.execute(
+        'DELETE FROM videofassung WHERE lokal = ? AND kennzeichen IS NULL',
+        [l],
+      );
+    }
+  }
+
   void merkeVideofassung(String lokal, String kennzeichen) => _db.execute(
     'INSERT OR REPLACE INTO videofassung (lokal, kennzeichen, versuche) '
     'VALUES (?, ?, 0)',
