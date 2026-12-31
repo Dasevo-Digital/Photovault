@@ -518,8 +518,10 @@ class Albumteilungen {
   Map<String, List<String>> gefaelltIn(String besitzer, String album) {
     final je = <String, List<String>>{};
     for (final z in _sdb.db.select(
+      // Bei gleicher Millisekunde entscheidet, wer zuerst eingetragen wurde;
+      // sonst war die Reihenfolge zweier gleichzeitiger „Gefällt mir“ Zufall.
       'SELECT aufnahme, von FROM albumgefaellt WHERE besitzer = ? '
-      'AND album = ? ORDER BY angelegt',
+      'AND album = ? ORDER BY angelegt, rowid',
       [besitzer, album],
     )) {
       (je[z['aufnahme']! as String] ??= []).add(z['von']! as String);
