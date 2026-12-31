@@ -467,18 +467,65 @@ class Sicherungslauf {
   /// – einmal je Lauf gefragt, erst wenn es darauf ankommt. Ein Server bis
   /// 3.90 kann es nicht: Er nähme eine Zeitlupe als eigenes Video neben
   /// ihren Clip. Ohne Antwort gilt nein; der nächste Lauf fragt wieder.
-  Future<bool> _nimmtVideofassungen() => _videofassungen ??= () async {
+  Future<bool> _nimmtVideofassungen() async =>
+      (await _funktionen())?['videobearbeitung'] != null;
+
+  /// `funktionen` aus `/api/v1/zustand`, einmal je Lauf; `null` ohne
+  /// Antwort.
+  Future<Map?> _funktionen() => _zustand ??= () async {
     try {
       final z = await verbindung.hole('api/v1/zustand');
-      return (z['funktionen'] as Map?)?['videobearbeitung'] != null;
+      return z['funktionen'] as Map?;
     } on KeineVerbindung {
-      return false;
+      return null;
     } on Serverfehler catch (f) {
       if (f.abgemeldet) rethrow;
-      return false;
+      return null;
     }
   }();
-  Future<bool>? _videofassungen;
+  Future<Map?>? _zustand;
+
+  /// Was der Server vor dem Rendern über die Fassung eines Videos sagte
+  /// (#769): die Aufnahme, die sie trägt, und ihre Prüfsumme.
+  final _amServer = <String, ({String? aufnahme, String? pruefsumme})>{};
+
+  /// Vor dem Rendern der Fassung von [x] (#769): Liegt dieselbe schon über
+  /// dem Clip am Server – etwa von vor dem Neueinrichten –, rendert die
+  /// Rolle sie nicht. Bis 1.6.1 kannte das nur der Stand des Telefons, und
+  /// ein neu eingerichtetes renderte jede Zeitlupe noch einmal und legte
+  /// sie als weitere Variante darüber. Fehlt der Clip einer nachgeholten
+  /// Zeitlupe am Server, braucht sie keine Fassung (#765). Ohne Antwort
+  /// oder bei einem älteren Server wie bisher; die Prüfsumme des Clips
+  /// steht dann in [vorab] für danach.
+  Future<bool> _vorDerFassung(
+    Rolleneintrag x,
+    Bereitstellung b,
+    File clip,
+    Map<String, String> vorab,
+  ) async {
+    try {
+      if ((await _funktionen())?['videofassung'] == null) return true;
+      final summe = vorab[clip.path] = await _pruefsumme(clip.path);
+      b.geht();
+      final antwort = await verbindung.schicke('api/v1/pruefsummen', {
+        'pruefsummen': [summe],
+        'videofassungen': [summe],
+      });
+      final da = (antwort['vorhanden'] as Map?)?.containsKey(summe) ?? false;
+      if (_nurFassung.contains(x.id) && !da) return false;
+      if ((antwort['videofassungen'] as Map?)?[summe] case {
+        'kennzeichen': final String kennzeichen,
+        'aufnahme': final String? aufnahme,
+        'pruefsumme': final String? pruefsumme,
+      }) {
+        b.bekannteVideofassung = kennzeichen;
+        _amServer[x.id] = (aufnahme: aufnahme, pruefsumme: pruefsumme);
+      }
+    } on Object {
+      // Wie bisher: rendern; der Server erkennt sie am Kennzeichen.
+    }
+    return true;
+  }
 
   /// Was die Rolle beim Bereitstellen über die Fassung eines Videos sagte
   /// (#750), je Eintrag – gemerkt wird es erst, wenn er sicher ist.
@@ -503,7 +550,9 @@ class Sicherungslauf {
     void Function(double anteil)? vorbereitet,
   }) async {
     try {
-      final b = Bereitstellung(
+      final vorab = <String, String>{};
+      late final Bereitstellung b;
+      b = Bereitstellung(
         bekannteVideofassung: stand.videofassung(x.id),
         // Eine kurze Auffrischung (#768) kam an einer neuen Zeitlupe nie
         // vorbei, und weil alle Teile vor dem Hochladen bereitstehen
@@ -511,6 +560,7 @@ class Sicherungslauf {
         // Fassung holt der nächste lange Lauf nach.
         videofassungen: x.video && !nurLokal && await _nimmtVideofassungen(),
         beiFortschritt: vorbereitet,
+        vorDerFassung: (clip) => _vorDerFassung(x, b, clip, vorab),
       );
       final d = await _warte(x, halt, b);
       if (b.videofassung != null ||
@@ -522,7 +572,10 @@ class Sicherungslauf {
         _scheitert(x, 'Datei nicht verfügbar', aus);
         return null;
       }
-      return [for (final f in d) (f, await _pruefsumme(f.datei.path))];
+      return [
+        for (final f in d)
+          (f, vorab[f.datei.path] ?? await _pruefsumme(f.datei.path)),
+      ];
     } on Abgebrochen {
       rethrow;
     } on _ZuLange {
@@ -617,6 +670,7 @@ class Sicherungslauf {
     // Der Rest geht hoch.
     for (final MapEntry(key: x, value: liste) in bereit.entries) {
       final fassung = _fassungen.remove(x.id);
+      final amServer = _amServer.remove(x.id);
       _halteSperre();
       // Fehlt der Clip einer nachgeholten Zeitlupe am Server, wurde das
       // Video dort gelöscht und der Papierkorb geleert (#765). Bis 1.6.1
@@ -687,6 +741,9 @@ class Sicherungslauf {
                 // Prüfsumme deshalb nicht kennt.
                 if (bearbeitet && aufnahme != null)
                   'bearbeitungVonAufnahme': aufnahme,
+                // Woran der Server dieselbe Fassung wiedererkennt (#769).
+                if (bearbeitet && fassung?.videofassung != null)
+                  'videofassung': fassung!.videofassung!,
               },
               fortsetzen: stand.ort(x.id, f.teil, summe),
               angelegt: (ort) => stand.merkeOrt(x.id, f.teil, summe, ort),
@@ -766,8 +823,9 @@ class Sicherungslauf {
           !liste.any((d) => d.$1.teil == 'bearbeitet')) {
         // Die Fassung ging schon und blieb dieselbe (#750); sie ist, was
         // man sieht, und nicht der Clip, an dem der Server den Eintrag
-        // eben wiedererkannte.
-        final vorher = stand.gesichert(x.id);
+        // eben wiedererkannte. Was der Server dazu sagte (#769), gilt vor
+        // dem Stand: Ein neu eingerichtetes Telefon hat keinen.
+        final vorher = amServer ?? stand.gesichert(x.id);
         if (vorher?.aufnahme != null) {
           (aufnahme, sichtbar) = (vorher!.aufnahme, vorher.pruefsumme);
         }

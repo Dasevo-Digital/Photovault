@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:drift/drift.dart' show Variable;
 import 'package:drift/native.dart';
 import 'package:kern/abgleich/protokoll.dart';
 import 'package:kern/auswertung/auswertungen.dart';
@@ -148,6 +149,15 @@ class Bibliothek {
         'ALTER TABLE pv_erledigt ADD COLUMN antwort TEXT',
       );
     }
+    // Welche Fassung eines Videos vom Telefon schon über ihrem Clip liegt
+    // (#769): Clip und Kennzeichen der Fotos-App, dazu die Prüfsumme der
+    // Fassung. Neben dem Schema wie pv_erledigt; geht nicht an die Geräte.
+    await db.customStatement(
+      'CREATE TABLE IF NOT EXISTS pv_videofassung ('
+      'clip TEXT NOT NULL, kennzeichen TEXT NOT NULL, '
+      'fassung TEXT NOT NULL, am INTEGER NOT NULL, '
+      'PRIMARY KEY (clip, kennzeichen))',
+    );
     // Was älter ist als [erledigtAufheben], wiederholt kein Gerät mehr
     // (#594). Bis 3.84 blieb jede Zeile samt Antwort für immer – die Tabelle
     // wuchs mit jeder Bearbeitung und reiste in jedem Abzug und jeder
@@ -285,6 +295,59 @@ class Bibliothek {
   Future<bool> verborgen(String id) async {
     final a = await db.assetById(id);
     return a != null && (a.isLocked || a.isTrashed);
+  }
+
+  /// Die Prüfsumme der Fassung [kennzeichen] des Clips [clip], die schon
+  /// vom Telefon kam (#769); `null`, wenn keine.
+  Future<String?> videofassung(String clip, String kennzeichen) async =>
+      (await db
+              .customSelect(
+                'SELECT fassung FROM pv_videofassung '
+                'WHERE clip = ? AND kennzeichen = ?',
+                variables: [Variable(clip), Variable(kennzeichen)],
+              )
+              .getSingleOrNull())
+          ?.read<String>('fassung');
+
+  /// Merkt sich, dass die Fassung [fassung] (Prüfsumme) mit [kennzeichen]
+  /// über dem Clip [clip] liegt (#769).
+  Future<void> merkeVideofassung(
+    String clip,
+    String kennzeichen,
+    String fassung,
+  ) => db.customStatement(
+    'INSERT OR REPLACE INTO pv_videofassung (clip, kennzeichen, fassung, am) '
+    'VALUES (?, ?, ?, ?)',
+    [clip, kennzeichen, fassung, DateTime.now().millisecondsSinceEpoch],
+  );
+
+  /// Zu jedem Clip in [clips] die zuletzt gemerkte Fassung, die noch in der
+  /// Bibliothek liegt (#769): Kennzeichen, Prüfsumme und die Aufnahme, die
+  /// sie trägt.
+  Future<
+    Map<String, ({String kennzeichen, String pruefsumme, String aufnahme})>
+  >
+  videofassungen(List<String> clips) async {
+    final aus =
+        <String, ({String kennzeichen, String pruefsumme, String aufnahme})>{};
+    if (clips.isEmpty) return aus;
+    final zeilen = await db
+        .customSelect(
+          'SELECT v.clip, v.kennzeichen, v.fassung, a.id FROM pv_videofassung v '
+          'JOIN assets a ON a.checksum = v.fassung '
+          'WHERE v.clip IN (${List.filled(clips.length, '?').join(', ')}) '
+          'ORDER BY v.am',
+          variables: [for (final c in clips) Variable(c)],
+        )
+        .get();
+    for (final z in zeilen) {
+      aus[z.read<String>('clip')] = (
+        kennzeichen: z.read<String>('kennzeichen'),
+        pruefsumme: z.read<String>('fassung'),
+        aufnahme: z.read<String>('id'),
+      );
+    }
+    return aus;
   }
 
   Future<void> schliesse() async {

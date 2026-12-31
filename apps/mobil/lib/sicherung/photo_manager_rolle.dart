@@ -394,6 +394,7 @@ class PhotoManagerRolle implements Kamerarolle {
       try {
         fassung = await videofassungLaden(
           b,
+          original: original,
           zeitlupe: istZeitlupe(a.subtype),
           bearbeitet: () => a.darwin.hasAdjustments,
           kanal: (bekannt) => _zusatzkanal.invokeMapMethod<String, String>(
@@ -502,9 +503,13 @@ class PhotoManagerRolle implements Kamerarolle {
   /// das Rendern drüben (#768, `Zusatzfotos.videofassungAbbrechen`). Bis
   /// dahin lief es weiter, und ein „Jetzt sichern“ danach renderte dieselbe
   /// Zeitlupe ein zweites Mal gleichzeitig.
+  ///
+  /// Vor dem Rendern fragt [Bereitstellung.vorDerFassung] mit dem
+  /// [original] nach, was der Server schon hat (#769).
   @visibleForTesting
   static Future<File?> videofassungLaden(
     Bereitstellung b, {
+    File? original,
     required bool zeitlupe,
     required Future<bool> Function() bearbeitet,
     required Future<Map<String, String>?> Function(String? bekannt) kanal,
@@ -528,6 +533,9 @@ class PhotoManagerRolle implements Kamerarolle {
       }
     }
 
+    if ((b.vorDerFassung, original) case (final vor?, final o?)) {
+      if (!await vor(o) || b.abgebrochen) return null;
+    }
     final abbruch = Completer<Map<String, String>?>();
     b.beiAbbruch(() async {
       if (!abbruch.isCompleted) abbruch.complete(null);

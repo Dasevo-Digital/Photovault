@@ -277,6 +277,7 @@ class Abgleich {
       db.execute('DELETE FROM pv_aenderungen');
       db.execute('UPDATE pv_schalter SET mitschreiben = 0');
       db.execute('DROP TABLE IF EXISTS pv_erledigt');
+      db.execute('DROP TABLE IF EXISTS pv_videofassung');
       final da = {
         for (final z in db.select(
           "SELECT name FROM sqlite_master WHERE type = 'table'",

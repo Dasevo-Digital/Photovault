@@ -172,6 +172,7 @@ class Bereitstellung {
     this.bekannteVideofassung,
     this.videofassungen = true,
     this.beiFortschritt,
+    this.vorDerFassung,
   });
 
   /// Wie weit das Bereitstellen ist, 0 bis 1 – soweit die Rolle es weiss,
@@ -185,8 +186,13 @@ class Bereitstellung {
 
   /// Das Kennzeichen der Videofassung, die schon zum Server ging (#750,
   /// siehe [videofassung]); ist es noch dasselbe, holt die Rolle sie nicht
-  /// noch einmal.
-  final String? bekannteVideofassung;
+  /// noch einmal. [vorDerFassung] kann es setzen.
+  String? bekannteVideofassung;
+
+  /// Läuft mit dem Original eines Videos, bevor die Rolle seine Fassung
+  /// rendert (#769): Der Lauf fragt den Server, welche schon über dem Clip
+  /// liegt, und setzt [bekannteVideofassung]. `false`: keine Fassung holen.
+  final Future<bool> Function(File original)? vorDerFassung;
 
   /// Das Kennzeichen der Fassung, die die Fotos-App von diesem Video
   /// abspielt – einer Zeitlupe oder einer Bearbeitung (#750); von der Rolle

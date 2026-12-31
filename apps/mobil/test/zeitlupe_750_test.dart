@@ -2,6 +2,7 @@
 // Fotos-App abspielt – und dieselbe nur einmal, obwohl sie bei jedem
 // Rendern andere Bytes hat.
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -43,6 +44,53 @@ void main() {
     );
     return (f?.path, b, gefragt);
   }
+
+  group('#769 vorher gefragt', () {
+    Future<(Object?, Bereitstellung, List<String?>, List<String>)> frage(
+      Future<bool> Function(Bereitstellung b) antwort,
+    ) async {
+      final vorher = <String>[];
+      late final Bereitstellung b;
+      b = Bereitstellung(
+        vorDerFassung: (o) {
+          vorher.add(o.path);
+          return antwort(b);
+        },
+      );
+      final gefragt = <String?>[];
+      final f = await PhotoManagerRolle.videofassungLaden(
+        b,
+        original: File('/tmp/clip.mov'),
+        zeitlupe: true,
+        bearbeitet: () async => false,
+        kanal: (k) async {
+          gefragt.add(k);
+          return {'kennzeichen': 'zeitlupe:ab'};
+        },
+      );
+      return (f?.path, b, gefragt, vorher);
+    }
+
+    test('der Server kennt die Fassung: die Rolle fragt mit ihr', () async {
+      final (pfad, b, gefragt, vorher) = await frage((b) async {
+        b.bekannteVideofassung = 'zeitlupe:ab';
+        return true;
+      });
+      expect(vorher, ['/tmp/clip.mov']);
+      expect(gefragt, ['zeitlupe:ab']);
+      expect(pfad, isNull);
+      expect(b.videofassung, 'zeitlupe:ab');
+      expect(b.videofassungGescheitert, isFalse);
+    });
+
+    test('keine nötig: nichts gerendert, kein Fehlschlag', () async {
+      final (pfad, b, gefragt, _) = await frage((_) async => false);
+      expect(gefragt, isEmpty);
+      expect(pfad, isNull);
+      expect(b.videofassung, isNull);
+      expect(b.videofassungGescheitert, isFalse);
+    });
+  });
 
   test('#750 neue Fassung: Datei und Kennzeichen', () async {
     final (pfad, b, gefragt) = await lade(

@@ -49,6 +49,14 @@ import 'package:kern/services/import_plan.dart';
 /// Aufnahme aufgenommen, sondern über das Original gelegt – siehe
 /// [_bearbeitung].
 ///
+/// `videofassung` (#769) nennt zu einer solchen Fassung eines Videos das
+/// Kennzeichen, unter dem die Fotos-App sie abspielt (`zeitlupe:…`,
+/// `bearbeitet:…`). Es ändert sich nur mit der Bearbeitung; die Bytes der
+/// Fassung dagegen bei jedem Rendern. Der Server merkt sich Clip und
+/// Kennzeichen (`pv_videofassung`) und nimmt dieselbe Fassung kein zweites
+/// Mal auf – auch nicht von einem neu eingerichteten Telefon, das sie
+/// noch einmal gerendert hat.
+///
 /// `quelle=kamerarolle` kennzeichnet ein Original aus der Kamerarolle eines
 /// Telefons (#516): Liegt dieselbe Aufnahme mit anderen Bytes schon da –
 /// iOS liefert dasselbe Foto nach Monaten mit anders geschriebenen
@@ -222,6 +230,10 @@ class Hochladen {
         return Response(400, body: schluessel, headers: _tus);
       }
     }
+    if (meta['videofassung'] case final k?
+        when !RegExp(r'^[\x21-\x7e]{1,200}$').hasMatch(k)) {
+      return Response(400, body: 'videofassung', headers: _tus);
+    }
     if (abschluss != null &&
         (zielpfad == null ||
             zielpfad.isEmpty ||
@@ -254,6 +266,7 @@ class Hochladen {
       'sha256': ?meta['sha256'],
       'bearbeitungVon': ?meta['bearbeitungVon'],
       'bearbeitungVonAufnahme': ?meta['bearbeitungVonAufnahme'],
+      'videofassung': ?meta['videofassung'],
       'abgeleitetVon': ?meta['abgeleitetVon'],
       'quelle': ?(meta['quelle'] == 'kamerarolle' ? 'kamerarolle' : null),
       'art': ?meta['art'],
@@ -624,6 +637,7 @@ class Hochladen {
         datei,
         von,
         vonAufnahme: a['bearbeitungVonAufnahme'] as String?,
+        kennzeichen: a['videofassung'] as String?,
       );
       if (r != null) {
         nachImport?.call();
@@ -757,11 +771,21 @@ class Hochladen {
   /// die Datei weder JPEG noch MP4/QuickTime ist – dann wird sie gewöhnlich
   /// aufgenommen. Ist das Original gesperrt oder im Papierkorb, kommt sie
   /// gar nicht an: `duplicateSkipped` ohne Kennung (#765).
+  ///
+  /// Mit [kennzeichen] (#769): Ging dieselbe Fassung dieses Clips schon und
+  /// liegt noch da, ist sie eine Dublette – `duplicateSkipped` mit der
+  /// Hauptversion, auch wenn ihre Bytes andere sind. Bis 3.91 legte jedes
+  /// neue Rendern (ein neu eingerichtetes Telefon, ein verlorener Stand)
+  /// eine weitere Variante über die Zeitlupe. Bearbeitungen derselben
+  /// Aufnahme laufen nacheinander: Zwei gleichzeitige sahen beide noch das
+  /// alte Original, und die zweite legte sich über eine Datei, die es
+  /// nicht mehr gab.
   Future<Map<String, Object?>?> _bearbeitung(
     Bibliothek b,
     File datei,
     String vonSumme, {
     String? vonAufnahme,
+    String? kennzeichen,
   }) async {
     // Das Telefon liefert die Bearbeitung eines Fotos als JPEG,
     // speichereBearbeitung legt sie als .jpg ab. Kopf und Grösse zuerst
@@ -780,17 +804,24 @@ class Hochladen {
         videoEndungen.contains(p.extension(datei.path).toLowerCase());
     if (!jpeg && !video) return null;
     if (jpeg && await datei.length() > hoechstensBearbeitung) return null;
+    final paar = video ? kennzeichen : null;
+    // Vor dem Lesen: Eine schon bekannte Fassung braucht keine Prüfsumme.
+    if (paar != null) {
+      if (await _bekannteFassung(b, vonSumme, paar) case final r?) return r;
+    }
     final bytes = jpeg ? await datei.readAsBytes() : null;
     final summe = bytes != null
         ? sha256.convert(bytes).toString()
         : await pruefsummeDerDatei(datei.path);
-    final schon = await b.kennungFuer(summe);
-    if (schon != null) {
+    Future<Map<String, Object?>> dublette(String schon) async {
+      if (paar != null) await b.merkeVideofassung(vonSumme, paar, summe);
       return {
         'ausgang': 'duplicateSkipped',
         'aufnahme': await b.verborgen(schon) ? null : schon,
       };
     }
+
+    if (await b.kennungFuer(summe) case final schon?) return dublette(schon);
     final kennung =
         await b.kennungFuer(vonSumme) ??
         (vonAufnahme != null && await b.db.assetById(vonAufnahme) != null
@@ -831,22 +862,77 @@ class Hochladen {
       return {'ausgang': 'duplicateSkipped', 'aufnahme': null};
     }
     if (ziel.type != (video ? 'VIDEO' : 'IMAGE')) return null;
-    await speichereBearbeitung(
-      db: b.db,
-      paths: b.pfade,
-      asset: ziel,
-      jpeg: bytes,
-      video: video ? datei : null,
-      importe: b.importe,
-      // Schon gerechnet (#766): Ein Video noch einmal ganz zu lesen kostete
-      // Sekunden. Die Datei gehört dem Upload, der danach ohnehin geht; sie
-      // wird verschoben statt kopiert, wo der Eingang auf derselben Platte
-      // liegt.
-      pruefsumme: summe,
-      verschieben: true,
+    final id = ziel.id;
+    return _nacheinander(id, () async {
+      // Was eine Bearbeitung davor schon getan hat (#769): dieselbe Fassung
+      // abgelegt, oder die Aufnahme trägt inzwischen eine andere Datei.
+      if (paar != null) {
+        if (await _bekannteFassung(b, vonSumme, paar) case final r?) return r;
+      }
+      if (await b.kennungFuer(summe) case final schon?) return dublette(schon);
+      final jetzt = await b.db.assetById(id);
+      if (jetzt == null || jetzt.isLocked || jetzt.isTrashed) {
+        return {'ausgang': 'duplicateSkipped', 'aufnahme': null};
+      }
+      await speichereBearbeitung(
+        db: b.db,
+        paths: b.pfade,
+        asset: jetzt,
+        jpeg: bytes,
+        video: video ? datei : null,
+        importe: b.importe,
+        // Schon gerechnet (#766): Ein Video noch einmal ganz zu lesen
+        // kostete Sekunden. Die Datei gehört dem Upload, der danach ohnehin
+        // geht; sie wird verschoben statt kopiert, wo der Eingang auf
+        // derselben Platte liegt.
+        pruefsumme: summe,
+        verschieben: true,
+      );
+      if (paar != null) await b.merkeVideofassung(vonSumme, paar, summe);
+      protokoll(
+        'Bearbeitung vom Telefon über ${jetzt.originalFileName} gelegt',
+      );
+      return {'ausgang': 'imported', 'aufnahme': id};
+    });
+  }
+
+  /// Die laufende Bearbeitung je Aufnahme (siehe [_bearbeitung]).
+  final _bearbeitungen = <String, Future<void>>{};
+
+  /// [arbeit], sobald keine andere Bearbeitung der Aufnahme [id] mehr läuft.
+  Future<T> _nacheinander<T>(String id, Future<T> Function() arbeit) async {
+    final vorher = _bearbeitungen[id];
+    final fertig = Completer<void>();
+    _bearbeitungen[id] = fertig.future;
+    try {
+      if (vorher != null) await vorher;
+      return await arbeit();
+    } finally {
+      fertig.complete();
+      if (identical(_bearbeitungen[id], fertig.future)) {
+        _bearbeitungen.remove(id);
+      }
+    }
+  }
+
+  /// `duplicateSkipped` mit der Hauptversion, wenn die Fassung [kennzeichen]
+  /// des Clips [clip] schon ging und noch in der Bibliothek liegt (#769).
+  Future<Map<String, Object?>?> _bekannteFassung(
+    Bibliothek b,
+    String clip,
+    String kennzeichen,
+  ) async {
+    final fassung = await b.videofassung(clip, kennzeichen);
+    if (fassung == null) return null;
+    final schon = await b.kennungFuer(fassung);
+    if (schon == null) return null;
+    protokoll(
+      'Dieselbe Videofassung kam noch einmal; nicht noch einmal abgelegt',
     );
-    protokoll('Bearbeitung vom Telefon über ${ziel.originalFileName} gelegt');
-    return {'ausgang': 'imported', 'aufnahme': ziel.id};
+    return {
+      'ausgang': 'duplicateSkipped',
+      'aufnahme': await b.verborgen(schon) ? null : schon,
+    };
   }
 
   Future<Response> verwerfen(Request anfrage, String id) async {

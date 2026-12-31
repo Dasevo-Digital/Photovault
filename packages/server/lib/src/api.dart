@@ -1154,6 +1154,12 @@ class _Api {
           // eigenes Video neben den Clip; die Handy-App schickt sie dann
           // nicht.
           'videobearbeitung': 1,
+          // Dieselbe Fassung eines Videos nur einmal (#769): Der Upload
+          // nennt ihr Kennzeichen (`videofassung` in den Upload-Metadaten),
+          // und `POST /api/v1/pruefsummen` sagt mit `videofassungen`, welche
+          // Fassung über einem Clip schon liegt – ein neu eingerichtetes
+          // Telefon rendert sie dann gar nicht erst.
+          'videofassung': 1,
         },
         'fassung': serverFassung,
         if (serverCommit.isNotEmpty) 'commit': serverCommit,
@@ -2979,6 +2985,11 @@ class _Api {
   /// hochladen, damit der Server es als Dublette verwirft. Zählt auch,
   /// was im Papierkorb liegt; der Import nähme es ebenfalls nicht noch
   /// einmal.
+  ///
+  /// Mit `videofassungen: [prüfsumme eines Clips, …]` (#769, Fähigkeit
+  /// `videofassung`) dazu `videofassungen: {clip: {kennzeichen,
+  /// pruefsumme, aufnahme}}`: die Fassung, die vom Telefon schon über dem
+  /// Clip liegt. Ein älterer Server übergeht den Schlüssel.
   Future<Response> pruefsummen(Request anfrage) async {
     final (:json, :k) = await _jsonKoerper(anfrage);
     if (!json) return _keinJson();
@@ -2986,11 +2997,16 @@ class _Api {
     if (liste is! List || liste.length > 1000) {
       return _json({'fehler': 'pruefsummen fehlt oder zu viele'}, status: 400);
     }
+    final clips = (k as Map)['videofassungen'];
+    if (clips != null && (clips is! List || clips.length > 1000)) {
+      return _json({'fehler': 'videofassungen zu viele'}, status: 400);
+    }
     final summen = {
       for (final s in liste)
         if (s is String && _pruefsummeMuster.hasMatch(s)) s,
     }.toList();
-    final db = (await _bereich(anfrage)).bibliothek.db;
+    final bibliothek = (await _bereich(anfrage)).bibliothek;
+    final db = bibliothek.db;
     final vorhanden = <String, String>{};
     if (summen.isNotEmpty) {
       final zeilen =
@@ -3002,7 +3018,24 @@ class _Api {
         vorhanden[z.read(db.assets.checksum)!] = z.read(db.assets.id)!;
       }
     }
-    return _json({'vorhanden': vorhanden});
+    if (clips is! List) return _json({'vorhanden': vorhanden});
+    final fassungen = await bibliothek.videofassungen(
+      {
+        for (final c in clips)
+          if (c is String && _pruefsummeMuster.hasMatch(c)) c,
+      }.toList(),
+    );
+    return _json({
+      'vorhanden': vorhanden,
+      'videofassungen': {
+        for (final MapEntry(:key, :value) in fassungen.entries)
+          key: {
+            'kennzeichen': value.kennzeichen,
+            'pruefsumme': value.pruefsumme,
+            'aufnahme': value.aufnahme,
+          },
+      },
+    });
   }
 
   static final _pruefsummeMuster = RegExp(r'^[0-9a-f]{64}$');

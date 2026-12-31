@@ -880,6 +880,100 @@ void main() {
     expect((await db.assetById(id))!.checksum, nachher.checksum);
   });
 
+  test('dieselbe Fassung eines Videos, neu gerendert, kommt nur einmal an, '
+      'und das Telefon kann vorher fragen (#769)', () async {
+    final token = konten.meldeAn(erika.id, 'Telefon', 'x').token;
+    final v = Serververbindung(Uri.parse('http://127.0.0.1:$port/'), token);
+    addTearDown(v.schliesse);
+    File film(String name, List<int> rest) =>
+        File('${ordner.path}/$name')
+          ..writeAsBytesSync([0, 0, 0, 20, ...'ftypqt  '.codeUnits, ...rest]);
+    final zustand = await v.hole('api/v1/zustand');
+    expect((zustand['funktionen'] as Map)['videofassung'], 1);
+
+    final tus = TusHochladen(v);
+    final clipDatei = film('clip769.mov', [7, 6, 9]);
+    final clipSumme = sha256.convert(clipDatei.readAsBytesSync()).toString();
+    final id = (await tus.lade(clipDatei, 'api/v1/hochladen', {
+      'filename': 'IMG_0769.MOV',
+      'quelle': 'kamerarolle',
+    }))['pv-aufnahme']!;
+    final db = (await bibliotheken.fuer(erika.id)).bibliothek.db;
+    final vorher = (await db.select(db.assets).get()).length;
+
+    // Noch keine Fassung: Die Frage nennt keine.
+    var frage = await v.schicke('api/v1/pruefsummen', {
+      'pruefsummen': [clipSumme],
+      'videofassungen': [clipSumme],
+    });
+    expect(frage['vorhanden'], {clipSumme: id});
+    expect(frage['videofassungen'], isEmpty);
+
+    Future<Map<String, String>> fassung(List<int> rest, String k) =>
+        tus.lade(film('f769-${rest.join()}.mov', rest), 'api/v1/hochladen', {
+          'filename': 'IMG_0769_bearbeitet.mov',
+          'quelle': 'kamerarolle',
+          'bearbeitungVon': clipSumme,
+          'videofassung': k,
+        });
+    final erste = film('erste769.mov', [1, 2, 3]);
+    final ersteSumme = sha256.convert(erste.readAsBytesSync()).toString();
+    final oben = await tus.lade(erste, 'api/v1/hochladen', {
+      'filename': 'IMG_0769_bearbeitet.mov',
+      'quelle': 'kamerarolle',
+      'bearbeitungVon': clipSumme,
+      'videofassung': 'zeitlupe:ab',
+    });
+    expect(oben['pv-ausgang'], 'imported');
+    expect(oben['pv-aufnahme'], id);
+
+    // Ein neu eingerichtetes Telefon rendert dieselbe Zeitlupe noch einmal:
+    // andere Bytes, dasselbe Kennzeichen. Bis 3.91 eine dritte Variante.
+    final wieder = await fassung([4, 5, 6], 'zeitlupe:ab');
+    expect(wieder['pv-ausgang'], 'duplicateSkipped');
+    expect(wieder['pv-aufnahme'], id);
+    expect(await db.select(db.assets).get(), hasLength(vorher + 1));
+    expect((await db.assetById(id))!.checksum, ersteSumme);
+
+    // Vorher gefragt, braucht es gar nicht erst zu rendern.
+    frage = await v.schicke('api/v1/pruefsummen', {
+      'pruefsummen': [clipSumme],
+      'videofassungen': [clipSumme, 'kaputt'],
+    });
+    expect(frage['videofassungen'], {
+      clipSumme: {
+        'kennzeichen': 'zeitlupe:ab',
+        'pruefsumme': ersteSumme,
+        'aufnahme': id,
+      },
+    });
+    // Ohne den Schlüssel wie bisher.
+    frage = await v.schicke('api/v1/pruefsummen', {
+      'pruefsummen': [clipSumme],
+    });
+    expect(frage.containsKey('videofassungen'), isFalse);
+
+    // In Fotos anders verlangsamt: ein neues Kennzeichen, eine neue Fassung.
+    final anders = await fassung([7, 8, 9], 'zeitlupe:cd');
+    expect(anders['pv-ausgang'], 'imported');
+    expect(anders['pv-aufnahme'], id);
+    expect(await db.select(db.assets).get(), hasLength(vorher + 2));
+    frage = await v.schicke('api/v1/pruefsummen', {
+      'pruefsummen': [clipSumme],
+      'videofassungen': [clipSumme],
+    });
+    expect(
+      ((frage['videofassungen'] as Map)[clipSumme] as Map)['kennzeichen'],
+      'zeitlupe:cd',
+    );
+
+    // Ein Kennzeichen, das nicht taugt, nimmt der Server nicht an.
+    await expectLater(
+      fassung([1], 'zeit lupe'),
+      throwsA(isA<Serverfehler>().having((f) => f.status, 'status', 400)),
+    );
+  });
+
   test('eine Bearbeitung zu einer gesperrten oder gelöschten Aufnahme kommt '
       'nicht als eigene Aufnahme an (#765)', () async {
     final token = konten.meldeAn(erika.id, 'Telefon', 'x').token;

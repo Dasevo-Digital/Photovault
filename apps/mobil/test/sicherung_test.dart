@@ -116,6 +116,8 @@ class _Rolle implements Kamerarolle {
           ];
           if (!b.videofassungen) {
             // Ein Server bis 3.90: Die Rolle holt sie gar nicht.
+          } else if (!(await b.vorDerFassung?.call(clip) ?? true)) {
+            // Der Server braucht keine (#765).
           } else if (scheitert) {
             b.videofassungGescheitert = true;
           } else if (fassung != null) {
@@ -1406,6 +1408,31 @@ void main() {
         expect(danach.offen, 0);
       },
     );
+
+    test('ein neu eingerichtetes Telefon rendert eine Zeitlupe, die der '
+        'Server schon hat, nicht noch einmal (#769)', () async {
+      final clip = film('IMG_0769.MOV', 769);
+      var gerendert = 0;
+      File fassung() => film('IMG_0769_bearbeitet.mov', 7690 + gerendert++);
+      rolle.zeitlupe('n', clip, fassung: fassung, kennzeichen: 'zeitlupe:n7');
+      expect((await lauf().laufe()).hochgeladen, 1);
+      final z = await zeile('IMG_0769.MOV');
+      final id = z['id'] as String;
+      expect((z['serie'] as Map)['groesse'], 2);
+      final oben = await original(id);
+
+      stand.schliesse();
+      stand = Sicherungsstand.oeffne(Directory('${ordner.path}-neu'))
+        ..einstellungen = const Sicherungseinstellungen(an: true);
+      final r = await lauf().laufe();
+      expect(r.hochgeladen, 0);
+      expect(gerendert, 1, reason: 'nicht noch einmal gerendert');
+      expect(((await zeile('IMG_0769.MOV'))['serie'] as Map)['groesse'], 2);
+      expect(await original(id), oben);
+      expect(stand.gesichert('n')?.aufnahme, id, reason: 'nicht der Clip');
+      expect(stand.videofassung('n'), 'zeitlupe:n7');
+      expect((await lauf().laufe()).offen, 0);
+    });
 
     test('eine am Server gelöschte Zeitlupe kommt beim Nachholen nicht '
         'zurück (#765)', () async {
