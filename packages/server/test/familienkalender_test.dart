@@ -502,24 +502,28 @@ END:VCALENDAR
     });
   });
 
-  test('server.sqlite bekommt die Tabellen beim Schritt auf 21', () async {
-    final datei = File('${ordner.path}/server.sqlite');
-    final alt = sqlite3.open(datei.path)
-      ..execute('CREATE TABLE konten (id TEXT PRIMARY KEY)')
-      ..execute('PRAGMA user_version = 20');
-    alt.close();
-    final neu = Serverdatenbank.oeffne(datei);
-    addTearDown(neu.schliesse);
-    expect(neu.db.select('PRAGMA user_version').single.columnAt(0), 21);
-    expect(
-      {
-        for (final z in neu.db.select(
-          "SELECT name FROM sqlite_master WHERE type = 'table' "
-          "AND name LIKE 'kalender%'",
-        ))
-          z['name'],
-      },
-      {'kalenderquellen', 'kalendereinstellungen'},
-    );
-  });
+  // Von 20 und von 21 aus: Schritt 21 (#760) kommt von einem anderen Zweig
+  // und darf den Kalender nicht überspringen lassen.
+  for (final von in [20, 21]) {
+    test('server.sqlite bekommt die Tabellen beim Schritt von $von auf 22', () {
+      final datei = File('${ordner.path}/server_$von.sqlite');
+      final alt = sqlite3.open(datei.path)
+        ..execute('CREATE TABLE konten (id TEXT PRIMARY KEY)')
+        ..execute('PRAGMA user_version = $von');
+      alt.close();
+      final neu = Serverdatenbank.oeffne(datei);
+      addTearDown(neu.schliesse);
+      expect(neu.db.select('PRAGMA user_version').single.columnAt(0), 22);
+      expect(
+        {
+          for (final z in neu.db.select(
+            "SELECT name FROM sqlite_master WHERE type = 'table' "
+            "AND name LIKE 'kalender%'",
+          ))
+            z['name'],
+        },
+        {'kalenderquellen', 'kalendereinstellungen'},
+      );
+    });
+  }
 }

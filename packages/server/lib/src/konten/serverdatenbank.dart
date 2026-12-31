@@ -655,6 +655,9 @@ class Serverdatenbank {
         rethrow;
       }
     }
+    // Schritt 22 hängt nicht von Schritt 21 ab: Beide entstanden zur
+    // gleichen Zeit, und ein Stand von 20 wie einer von 21 kommt zu den
+    // Kalendertabellen.
     if (stand < 22) {
       // Termine aus dem Familienkalender (#763), je Konto: eine Zeile je
       // Kalender, seine Einträge als JSON (`Kalendereintrag.alsJson`). Die
