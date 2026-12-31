@@ -549,6 +549,68 @@ void main() {
       },
     );
 
+    /// Sichert den Reglerstand als Vorgabe [name] (#748).
+    Future<void> sichereVorgabe(WidgetTester tester, String name) async {
+      await tester.tap(find.byTooltip('Als Vorgabe sichern'));
+      await takte(tester, 10);
+      await tester.enterText(find.byType(TextField).last, name);
+      await tester.tap(find.widgetWithText(FilledButton, 'Speichern'));
+      for (var i = 0; i < 20; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump(const Duration(milliseconds: 25));
+      }
+    }
+
+    testWidgets('eine Vorgabe legt ihre Tabelle vorher ab – eine alte unter '
+        'ihrem eindeutigen Namen (#748)', (tester) async {
+      const alt = 'luts/Film.cube';
+      const inhalt =
+          'LUT_3D_SIZE 2\n'
+          '0 0 0\n1 0 0\n0 1 0\n1 1 0\n0 0 1\n1 0 1\n0 1 1\n1 1 1\n';
+      await tester.runAsync(() async {
+        final datei = paths.absolute(alt);
+        await datei.parent.create(recursive: true);
+        await datei.writeAsString(inhalt);
+        await db.saveDevelopResult(
+          'a1',
+          settings: DevelopSettingsCompanion.insert(
+            assetId: 'a1',
+            exposure: const Value(0.5),
+            lutPath: const Value(alt),
+            updatedAt: DateTime(2026, 3, 8),
+          ),
+          developedRelativePath: 'developed/a1.jpg',
+        );
+        foto = (await db.assetById('a1'))!;
+      });
+      await zeige(tester);
+
+      await sichereVorgabe(tester, 'Filmlook');
+      expect(abgelegt, hasLength(1));
+      expect(abgelegt.single, startsWith('luts/Film-'));
+      final vorgabe = (await tester.runAsync(db.alleDevelopPresets))!.single;
+      expect(vorgabe.name, 'Filmlook');
+      expect(vorgabe.lutPath, abgelegt.single);
+      expect(meldungen(), contains('Vorgabe „Filmlook“ gesichert'));
+      await abbauen(tester);
+    });
+
+    testWidgets('fehlt sie, sichert „Als Vorgabe sichern“ nichts (#748)', (
+      tester,
+    ) async {
+      await zeige(tester);
+      await sichereVorgabe(tester, 'Ohne Tabelle');
+      expect(
+        meldungen(),
+        contains(contains('Ohne sie verlöre das Bild seinen Look')),
+      );
+      expect(await tester.runAsync(db.alleDevelopPresets), isEmpty);
+      expect(abgelegt, isEmpty);
+      await abbauen(tester);
+    });
+
     testWidgets('fehlt sie, sagt „Als Variante speichern“ das', (tester) async {
       // Bisher kam nur die allgemeine Meldung, die Variante lasse sich
       // nicht übernehmen.

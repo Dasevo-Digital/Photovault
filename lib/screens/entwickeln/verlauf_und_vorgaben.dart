@@ -245,6 +245,11 @@ mixin _Verlauf on _EntwickelnBasis {
       return;
     }
 
+    // Wie beim Speichern (#739): Die Farbtabelle geht vorher zum Server,
+    // unter ihrem eindeutigen Namen. Sonst wirkte der Look der Vorgabe auf
+    // keinem anderen Gerät (#748). Fehlt sie hier, wird nichts gesichert.
+    if (!await _farbtabelleAblegen() || !mounted) return;
+
     final a = _currentAdjustments();
     await widget.db.fuehreAus(
       EntwicklungsvorgabeSpeichern(
