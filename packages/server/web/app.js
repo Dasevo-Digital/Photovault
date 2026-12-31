@@ -832,10 +832,166 @@ function tageskopf(a, tag) {
   k.type = 'button';
   k.dataset.tag = tag;
   k.title = t('Ganzen Tag auswählen');
-  k.append(el('span', 'tag', aufnahmedatumText(a,tagKopf)), el('span', 'kreis'));
+  const text = el('span', 'tag', aufnahmedatumText(a,tagKopf));
+  text.dataset.datum = text.textContent;
+  k.append(text, el('span', 'kreis'));
   k.addEventListener('click', () => schalteTag(tag));
+  setzeTermin(k);
   return k;
 }
+
+// --- Familienkalender (#763) --------------------------------------------------
+//
+// Die Termine mit Fotos kommen vom Server (eigene und die von Partnern,
+// die sie mitgeben); hier werden sie nur auf Tage verteilt. Eingerichtet
+// wird unter „Konto“. Die Abo-Adresse schickt die Seite einmal und sieht
+// sie nie wieder.
+
+const familientermine = { tage: new Map() };
+
+// Wie Tagestitel im Kern: höchstens zwei Namen je Tag, der kürzeste Termin
+// zuerst, höchstens 62 Tage je Termin.
+function verteileTermine(termine) {
+  const tage = new Map();
+  const ortszeit = (text, ganztaegig) => {
+    if (!ganztaegig) return new Date(text);
+    const [j, m, d] = text.split('-').map(Number);
+    return new Date(j, m - 1, d);
+  };
+  const liste = termine.map((x) => ({ titel: x.titel, von: ortszeit(x.von, x.ganztaegig), bis: ortszeit(x.bis, x.ganztaegig) }))
+    .filter((x) => !isNaN(x.von) && !isNaN(x.bis) && x.bis > x.von)
+    .sort((a, b) => (a.bis - a.von) - (b.bis - b.von));
+  for (const x of liste) {
+    const tag = new Date(x.von.getFullYear(), x.von.getMonth(), x.von.getDate());
+    for (let i = 0; i < 62 && tag < x.bis; i++) {
+      const schluessel = `${tag.getFullYear()}-${tag.getMonth() + 1}-${tag.getDate()}`;
+      const namen = tage.get(schluessel) || [];
+      if (namen.length < 2 && !namen.includes(x.titel)) namen.push(x.titel);
+      tage.set(schluessel, namen);
+      tag.setDate(tag.getDate() + 1);
+    }
+  }
+  return tage;
+}
+
+// Der Termin hinter dem Datum im Tageskopf – nur bei genau datierten Tagen
+// (der Schlüssel von tagVon ist dann JJJJ-M-T, sonst die Datierung).
+function setzeTermin(kopf) {
+  const text = kopf.querySelector('.tag');
+  if (!text) return;
+  const namen = familientermine.tage.get(kopf.dataset.tag) || [];
+  text.textContent = [text.dataset.datum, ...namen].join(' · ');
+}
+
+async function ladeFamilientermine() {
+  let d;
+  try { d = await api('/api/v1/familienkalender/termine'); } catch (_) { return; }
+  familientermine.tage = verteileTermine((d && d.termine) || []);
+  if (liste && liste.koepfe) for (const kopf of liste.koepfe.values()) setzeTermin(kopf);
+}
+
+function kalenderFehler(x) {
+  const texte = {
+    pv_kalender_kein_kalender: t('Das ist keine Kalenderdatei (ICS).'),
+    pv_kalender_zu_gross: t('Der Kalender ist zu groß (höchstens 4 MB).'),
+    pv_kalender_zu_viele: t('Mehr als 20 Kalender gehen nicht.'),
+    pv_kalender_nur_https: t('Nur Adressen mit https:// oder webcal:// gehen.'),
+    pv_kalender_adresse: t('Das ist keine Adresse.'),
+    pv_kalender_nicht_erreichbar: t('Der Kalender ließ sich nicht abrufen.'),
+    pv_kalender_antwort: t('Der Kalender ließ sich nicht abrufen.'),
+    pv_kalender_verweigert: t('Der Kalenderdienst kennt die Adresse nicht oder verweigert den Zugriff.'),
+    pv_kalender_nicht_gefunden: t('Der Kalenderdienst kennt die Adresse nicht oder verweigert den Zugriff.'),
+  };
+  const code = typeof x === 'string' ? x : x && x.code;
+  return texte[code] || (typeof x === 'string' ? x : x.message);
+}
+
+function kalenderMeldung(text, istFehler = false) {
+  const p = $('kalender-meldung');
+  p.textContent = text || '';
+  p.classList.toggle('fehler', istFehler);
+  p.hidden = !text;
+}
+
+async function kalenderTue(schritt) {
+  try {
+    await schritt();
+    kalenderMeldung('');
+  } catch (x) {
+    kalenderMeldung(kalenderFehler(x), true);
+  }
+  await zeigeKalender().catch(() => {});
+  await ladeFamilientermine();
+}
+
+async function zeigeKalender() {
+  const d = await api('/api/v1/familienkalender');
+  const ul = $('kalender');
+  ul.replaceChildren();
+  for (const q of d.quellen) {
+    const zeile = el('li', 'teilungszeile');
+    const an = el('input');
+    an.type = 'checkbox';
+    an.checked = q.aktiv;
+    an.setAttribute('aria-label', t('Eingeschaltet'));
+    an.addEventListener('change', () => kalenderTue(() => api(`/api/v1/familienkalender/quellen/${encodeURIComponent(q.id)}`, { methode: 'POST', json: { aktiv: an.checked } })));
+    const teile = [q.anzahl === 1 ? t('1 Eintrag') : t('{n} Einträge', { n: q.anzahl })];
+    if (q.art === 'abo' && q.abgerufen) teile.push(t('abgerufen {wann}', { wann: datumZeit.format(new Date(q.abgerufen)) }));
+    if (q.fehler) teile.push(kalenderFehler(q.fehler));
+    const knoepfe = [];
+    if (q.art === 'abo') {
+      const neu = el('button', 'knopf', t('Jetzt abrufen'));
+      neu.type = 'button';
+      neu.addEventListener('click', () => kalenderTue(() => api(`/api/v1/familienkalender/quellen/${encodeURIComponent(q.id)}/abrufen`, { methode: 'POST', json: {} })));
+      knoepfe.push(neu);
+    }
+    const weg = el('button', 'knopf', t('Entfernen'));
+    weg.type = 'button';
+    weg.addEventListener('click', () => {
+      if (!confirm(t('„{name}“ entfernen? Die Titel seiner Termine verschwinden überall.', { name: q.name }))) return;
+      kalenderTue(() => api(`/api/v1/familienkalender/quellen/${encodeURIComponent(q.id)}`, { methode: 'DELETE' }));
+    });
+    knoepfe.push(weg);
+    zeile.append(an, el('span', 'name', q.name), ...knoepfe, el('span', 'leise klein einschraenkung', teile.join(' · ')));
+    ul.append(zeile);
+  }
+  if (!d.quellen.length) ul.append(el('li', 'leise', t('Noch kein Kalender eingerichtet.')));
+  $('form-kalender-ausschluss').woerter.value = (d.ausschluss || []).join(', ');
+  $('kalender-partner').checked = !!d.anPartner;
+}
+
+$('form-kalender-abo').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const f = e.target;
+  const adresse = f.adresse.value.trim();
+  if (!adresse) return;
+  kalenderTue(async () => {
+    await api('/api/v1/familienkalender/abo', { methode: 'POST', json: { adresse } });
+    f.adresse.value = '';
+  });
+});
+
+$('kalender-datei-knopf').addEventListener('click', () => $('kalender-datei').click());
+$('kalender-datei').addEventListener('change', (e) => {
+  const datei = e.target.files && e.target.files[0];
+  e.target.value = '';
+  if (!datei) return;
+  kalenderTue(async () => {
+    if (datei.size > 4 * 1024 * 1024) throw Object.assign(new Error(''), { code: 'pv_kalender_zu_gross' });
+    const name = datei.name.replace(/\.[^.]*$/, '');
+    await api('/api/v1/familienkalender/datei', { methode: 'POST', json: { name, inhalt: await datei.text() } });
+  });
+});
+
+$('form-kalender-ausschluss').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const woerter = e.target.woerter.value.split(/[,;\n]/).map((w) => w.trim()).filter(Boolean);
+  kalenderTue(() => api('/api/v1/familienkalender/einstellungen', { methode: 'POST', json: { ausschluss: woerter } }));
+});
+
+$('kalender-partner').addEventListener('change', (e) => {
+  kalenderTue(() => api('/api/v1/familienkalender/einstellungen', { methode: 'POST', json: { anPartner: e.target.checked } }));
+});
 
 function haengeAn(aufnahmen) {
   // Erst sammeln, dann auf einmal einhängen: 200 einzelne Einfügungen in
@@ -5194,6 +5350,7 @@ async function zeigeKonto() {
   zeigePartner().catch((x) => $('partner').replaceChildren(el('li', 'fehler', x.message)));
   zeigeGruppen().catch((x) => $('gruppen').replaceChildren(el('li', 'fehler', x.message)));
   zeigeNachlass().catch((x) => $('nachlass-meine').replaceChildren(el('li', 'fehler', x.message)));
+  zeigeKalender().catch((x) => $('kalender').replaceChildren(el('li', 'fehler', x.message)));
   zeigeBeitraege().catch(() => {});
   zeigeOidc(k).catch(() => {});
   zeigePasskeys().catch((x) => { $('passkey-meldung').textContent = x.message; });
@@ -9527,6 +9684,9 @@ async function starte() {
   $('konto-knopf').title = `${t('Konto')}: ${sitzung.name}`;
   await oidcZurueck();
   lausche();
+  // Die Namen der Tage aus dem Familienkalender (#763) – nebenher; sie
+  // setzen sich in die Tagesköpfe, sobald sie da sind.
+  ladeFamilientermine();
   await zeigeWeg();
 }
 

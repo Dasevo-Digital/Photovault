@@ -149,7 +149,8 @@ async function zeigeRueckblick() {
   const letzte = el('div', 'rb-liste');
   for (const l of d.letzte) {
     const [j, m, tg] = l.tag.split('-').map(Number);
-    const titel = `${datumLang.format(new Date(j - l.jahreHer, m - 1, tg))} · ${vorJahren(l.jahreHer)}`;
+    // Der Termin aus dem Familienkalender gibt ihr den Namen (#763).
+    const titel = `${l.termin ? `${l.termin} · ` : ''}${datumLang.format(new Date(j - l.jahreHer, m - 1, tg))} · ${vorJahren(l.jahreHer)}`;
     const eintrag = el('div', 'rb-eintrag');
     const kopf = el('div', 'rb-kopf');
     kopf.append(el('span', null, titel));

@@ -420,6 +420,25 @@
     </div>
     <h3 id="nachlass-fuer-titel" hidden>Du bist Nachlasskontakt für</h3>
     <ul id="nachlass-fuer" class="teilungsliste"></ul>
+    <!-- Familienkalender (#763): Die Abo-Adresse geht einmal hinein und
+         kommt nie zurück. -->
+    <h3>Familienkalender</h3>
+    <p class="leise klein">Termine aus einem Kalender (ICS) benennen die Tage in der Zeitleiste und die Erinnerungen, und die Suche findet Fotos über den Termintitel. Es zählen nur Termine, an denen Fotos entstanden sind. Die Termine sieht nur dein Konto.</p>
+    <ul id="kalender" class="teilungsliste"></ul>
+    <p id="kalender-meldung" class="leise" hidden></p>
+    <form id="form-kalender-abo" class="teilungszeile">
+      <input name="adresse" type="url" placeholder="https://… oder webcal://…" aria-label="Abo-Adresse" autocomplete="off" required>
+      <button type="submit">Abonnieren</button>
+    </form>
+    <p class="leise klein">Die Adresse liegt verschlüsselt auf dem Server, wird nicht wieder angezeigt und alle sechs Stunden abgerufen. Wer sie kennt, kann den ganzen Kalender lesen – gib sie nicht weiter.</p>
+    <p><button type="button" id="kalender-datei-knopf" class="knopf">ICS-Datei einlesen …</button>
+       <input id="kalender-datei" type="file" accept=".ics,.ical,text/calendar" hidden></p>
+    <form id="form-kalender-ausschluss" class="teilungszeile">
+      <input name="woerter" aria-label="Ausschlusswörter" placeholder="Ausschlusswörter, z. B. Zahnarzt, Müllabfuhr" autocomplete="off">
+      <button type="submit">Speichern</button>
+    </form>
+    <p><label><input id="kalender-partner" type="checkbox"> Termine auch Partnern zeigen</label></p>
+    <p class="leise klein">Wer deine Bibliothek als Partner sieht, bekommt die Titel der Termine mit Fotos dazu – nicht die Kalender selbst.</p>
     <h3>Geteilte Links</h3>
     <ul id="freigaben"></ul>
     <section id="beitraege-bereich" hidden>

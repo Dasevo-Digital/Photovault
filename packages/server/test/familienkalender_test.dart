@@ -443,6 +443,65 @@ END:VCALENDAR
     expect(await titel(paulToken), isEmpty);
   });
 
+  group('Weboberfläche', () {
+    final app = File('web/app.js').readAsStringSync();
+    final texte = File('web/texte.js').readAsStringSync();
+    final html = File('web/index.html').readAsStringSync();
+    String abschnitt(String von, String bis) =>
+        app.substring(app.indexOf(von), app.indexOf(bis, app.indexOf(von)));
+
+    test('Tagesköpfe tragen die Termine, das Konto richtet sie ein', () {
+      expect(
+        abschnitt('function tageskopf(', '\n}\n'),
+        contains('setzeTermin(k)'),
+      );
+      expect(
+        abschnitt('async function starte()', '\n}\n'),
+        contains('ladeFamilientermine();'),
+      );
+      expect(
+        abschnitt('async function zeigeKonto()', '\n}\n'),
+        contains('zeigeKalender()'),
+      );
+      expect(app, contains("api('/api/v1/familienkalender/termine')"));
+      // Die Seite liest keine Adresse zurück – der Server schickt keine.
+      expect(
+        abschnitt('async function zeigeKalender()', '\n}\n'),
+        isNot(contains('adresse')),
+      );
+      expect(
+        File('web/rueckblick.js').readAsStringSync(),
+        contains('l.termin ?'),
+      );
+    });
+
+    test('alle Texte gibt es auch auf Englisch', () {
+      final teil = abschnitt(
+        '// --- Familienkalender (#763)',
+        "\$('kalender-partner').addEventListener",
+      );
+      final deutsch = {
+        for (final m in RegExp(r"\bt\('([^']+)'").allMatches(teil)) m[1]!,
+        for (final m
+            in RegExp(r'(?:placeholder|aria-label)="([^"]+)"').allMatches(
+              html.substring(
+                html.indexOf('<h3>Familienkalender</h3>'),
+                html.indexOf('<h3>Geteilte Links</h3>'),
+              ),
+            ))
+          m[1]!,
+        'Familienkalender',
+        'Abonnieren',
+        'ICS-Datei einlesen …',
+        'Termine auch Partnern zeigen',
+      };
+      expect(deutsch.length, greaterThan(20));
+      for (final d in deutsch) {
+        expect(texte, contains("  '$d': '"), reason: d);
+      }
+    });
+  });
+
   test('server.sqlite bekommt die Tabellen beim Schritt auf 21', () async {
     final datei = File('${ordner.path}/server.sqlite');
     final alt = sqlite3.open(datei.path)
