@@ -19,6 +19,8 @@ import '../befehle/befehl.dart';
 export '../befehle/befehl.dart';
 import '../services/erinnerungsfilter.dart';
 import '../services/jahresrueckblick.dart' show Jahresaufnahme, Ortsangabe;
+import '../services/kalender_bibliothek.dart' show aufnahmenImTermin;
+import '../services/kalendertermine.dart' show Termin;
 import '../services/entwicklungsvariante.dart';
 import '../services/weissabgleich.dart' show temperaturAusFruehererBedeutung;
 import 'package:crypto/crypto.dart' show sha256;
@@ -335,6 +337,13 @@ Iterable<List<T>> inStuecken<T>(Iterable<T> alle, {int groesse = 10000}) sync* {
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
+
+  /// Die Termine aus dem Familienkalender (#763), die die Suche kennt
+  /// ([VokabularAbfragen.textfundstellen]). Sie stehen nicht in der
+  /// Datenbank, sondern neben ihr oder auf dem Server (siehe
+  /// kalenderquellen.dart); wer sie lädt – der Rechner, das Telefon, der
+  /// Server je Konto –, legt sie hier ab.
+  List<Termin> kalendertermine = const [];
 
   /// Wer erfährt, dass ein Befehl ausgeführt wurde – und was er lieferte.
   ///

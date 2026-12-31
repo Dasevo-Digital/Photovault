@@ -17,6 +17,7 @@
 /// nicht, warum er entstanden ist.
 library;
 
+import 'kalendertermine.dart';
 import 'reverse_geocoder.dart';
 
 /// Was für eine Art Reise das war.
@@ -94,7 +95,8 @@ class Reisevorschlag {
   final DateTime von;
   final DateTime bis;
 
-  /// Der vorgeschlagene Name, aus den besuchten Orten gebildet.
+  /// Der vorgeschlagene Name: der eines Termins aus dem Kalender, der die
+  /// Reise trägt (#763), sonst aus den besuchten Orten gebildet.
   final String name;
 
   /// Die besuchten Orte, häufigste zuerst.
@@ -233,9 +235,14 @@ String reisename(List<String> orte, List<String> laender, String ohneOrt) {
 ///
 /// Nur **innerhalb** des erkannten Fensters und nicht darüber hinaus:
 /// Davor und danach wäre es geraten.
+///
+/// [termine] aus dem Familienkalender (#763) geben einer Reise ihren
+/// Namen, wenn einer sie trägt ([terminFuerZeitraum]): „Urlaub an der
+/// See“ statt „Rostock – Warnemünde“.
 List<Reisevorschlag> erkenneReisen(
   List<Reiseaufnahme> aufnahmen, {
   required String ohneOrt,
+  Iterable<Termin> termine = const [],
   List<({String id, DateTime zeit})> unverortet = const [],
   Set<String> bekannteIds = const {},
   Set<String> verworfen = const {},
@@ -299,7 +306,9 @@ List<Reisevorschlag> erkenneReisen(
       aufnahmeIds: [for (final a in alle) a.id],
       von: von,
       bis: bis,
-      name: reisename(orte, laender, ohneOrt),
+      name:
+          terminFuerZeitraum(termine, von, bis) ??
+          reisename(orte, laender, ohneOrt),
       orte: orte,
       laender: laender,
     );

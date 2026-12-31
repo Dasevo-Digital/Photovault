@@ -336,7 +336,8 @@ extension VokabularAbfragen on AppDatabase {
   /// Beschreibung, erkannter Text, Bildbeschreibung, Transkript), in einem
   /// **Schlagwort**, im **Ort** (Stadt, Region, Land – das Land auch auf
   /// Deutsch, dazu die eigenen Orte wie „Zuhause“, #542) oder im Namen
-  /// einer **Person** auf dem Bild (Issue #113) oder eines **Tieres** (#542).
+  /// einer **Person** auf dem Bild (Issue #113) oder eines **Tieres** (#542),
+  /// dazu im Titel eines Termins aus dem Kalender ([kalendertermine], #763).
   /// „Anna Rom“ findet so die Fotos von Anna in Rom, ohne dass jemand
   /// wissen muss, was davon Person und was Ort ist.
   ///
@@ -436,6 +437,14 @@ extension VokabularAbfragen on AppDatabase {
       }
       for (final w in wanderpunkte) {
         if (passt(w.name)) ids.addAll(await aufnahmenAmWanderpunkt(w));
+      }
+      // Termine aus dem Familienkalender (#763): „Sommerfest“ findet, was
+      // in seinem Zeitfenster entstand. Die eines Partners nicht – ihre
+      // Fotos liegen nicht in dieser Bibliothek.
+      for (final t in kalendertermine) {
+        if (t.konto == null && passt(t.titel)) {
+          ids.addAll(await aufnahmenImTermin(this, t));
+        }
       }
 
       treffer = treffer == null ? ids : treffer.intersection(ids);
