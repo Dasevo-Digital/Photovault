@@ -2829,6 +2829,48 @@ class AppTexteEn extends AppTexte {
   String get bibKalender => 'Calendar';
 
   @override
+  String get bibZuletzt => 'Recent';
+
+  @override
+  String get zuletztAngesehen => 'Viewed';
+
+  @override
+  String get zuletztBearbeitet => 'Edited';
+
+  @override
+  String get zuletztGeteilt => 'Shared';
+
+  @override
+  String get zuletztLeerAngesehen =>
+      'Nothing viewed yet. A photo counts once it has been in the viewer for two seconds.';
+
+  @override
+  String get zuletztLeerBearbeitet => 'Nothing edited yet.';
+
+  @override
+  String get zuletztLeerGeteilt => 'Nothing shared yet.';
+
+  @override
+  String get zuletztAus => 'History is turned off.';
+
+  @override
+  String get zuletztVerlaufFuehren => 'Keep history';
+
+  @override
+  String get zuletztVerlaufHinweis =>
+      'Only this phone remembers what you view and share. Locked photos and the guest view are never included.';
+
+  @override
+  String get zuletztVerlaufLeeren => 'Clear history';
+
+  @override
+  String get zuletztVerlaufLeerenFrage => 'Clear history?';
+
+  @override
+  String get zuletztVerlaufLeerenText =>
+      '“Viewed” and “Shared” are cleared on this phone. The photos, links and album shares stay.';
+
+  @override
   String get bibRituale => 'Rituals';
 
   @override

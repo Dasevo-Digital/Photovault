@@ -27,6 +27,8 @@ import 'package:kern/services/rasterstufen.dart';
 import 'package:kern/services/sortierung.dart';
 import 'package:kern/services/storage_paths.dart';
 import 'package:kern/services/suchlauf.dart';
+import 'package:kern/services/neuester_stand.dart';
+import 'package:kern/services/zuletzt.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
@@ -270,6 +272,8 @@ class Sitzung extends ChangeNotifier {
     required String token,
   }) async {
     final ordner = await _ordner();
+    // Der Verlauf gehörte zur alten Kopie (#764).
+    _zuletzt = null;
     if (await ordner.exists()) {
       await _bewahreSicherung(ordner);
       await ordner.delete(recursive: true);
@@ -958,6 +962,88 @@ class Sitzung extends ChangeNotifier {
 
   bool get inGastansicht => gastansichten.value > 0;
 
+  // ---- Zuletzt angesehen und geteilt (#764) ----
+
+  /// Was dieses Telefon angesehen und geteilt hat – in `zuletzt.json`
+  /// neben der Kopie der Bibliothek, die nicht ins Geräte-Backup geht und
+  /// nicht abgeglichen wird. Abmelden und eine neue Anmeldung löschen den
+  /// Ordner und damit auch den Verlauf.
+  Future<Zuletztablage> zuletzt() {
+    final da = _zuletzt;
+    if (da != null) return da;
+    final neu = _zuletzt = () async {
+      final a = Zuletztablage(
+        File(p.join((await _ordner()).path, 'zuletzt.json')),
+      );
+      await a.lade();
+      return a;
+    }();
+    // Ein Fehler (kein Ordner) wird nicht festgehalten.
+    unawaited(
+      neu.then<void>(
+        (_) {},
+        onError: (Object _) {
+          if (identical(_zuletzt, neu)) _zuletzt = null;
+        },
+      ),
+    );
+    return neu;
+  }
+
+  Future<Zuletztablage>? _zuletzt;
+
+  /// Was der Server als geteilt meldet, je Verbindung.
+  Serverteilungen? _teilungen;
+  Serververbindung? _teilungenVon;
+
+  /// [id] stand lange genug im Betrachter ([zuletztAngesehenAb]). Nicht in
+  /// der Gastansicht (#696): Was ein Gast ansieht, gehört nicht in den
+  /// Verlauf des Besitzers.
+  Future<void> merkeAngesehen(String id) async {
+    if (inGastansicht) return;
+    try {
+      await (await zuletzt()).merkeAngesehen(id);
+    } on Object catch (f) {
+      debugPrint('Zuletzt angesehen: $f');
+    }
+  }
+
+  /// [ids] gingen über das Teilen-Blatt hinaus.
+  Future<void> merkeGeteilt(Iterable<String> ids) async {
+    if (inGastansicht) return;
+    try {
+      await (await zuletzt()).merkeGeteilt(ids);
+    } on Object catch (f) {
+      debugPrint('Zuletzt geteilt: $f');
+    }
+  }
+
+  /// Die Liste [art], neu, wenn sich die Bibliothek oder der Verlauf
+  /// ändert; „geteilt“ mit den eigenen Links und Albumteilungen vom Server.
+  Stream<List<AssetData>> zuletztStrom(Zuletztart art) async* {
+    final a = await zuletzt();
+    yield* neuesterStand(
+      aenderungen: db.zuletztAenderungen(a),
+      fenster: const Duration(seconds: 2),
+      laden: (_) => ladeZuletzt(
+        db,
+        art,
+        ablage: a,
+        vomServer: art == Zuletztart.geteilt ? _vomServer() : null,
+      ),
+    );
+  }
+
+  Future<List<Verlaufseintrag>> Function()? _vomServer() {
+    final v = abgleich?.verbindung;
+    if (v == null) return null;
+    if (!identical(v, _teilungenVon)) {
+      _teilungenVon = v;
+      _teilungen = Serverteilungen(() => v.hole('api/v1/zuletzt/geteilt'));
+    }
+    return _teilungen!.eintraege;
+  }
+
   /// Welche Fassung der Server ist (`/api/v1/zustand`), für die Kontoseite.
   String? serverfassung;
 
@@ -1189,6 +1275,7 @@ class Sitzung extends ChangeNotifier {
       // Ohne Telefon (Tests) oder ohne Plugin: nichts zu räumen.
     }
     final ordner = await _ordner();
+    _zuletzt = null;
     if (await ordner.exists()) {
       await _bewahreSicherung(ordner);
       await ordner.delete(recursive: true);

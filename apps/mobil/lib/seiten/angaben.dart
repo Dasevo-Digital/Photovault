@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:kern/db/database.dart';
@@ -131,6 +133,8 @@ class _AngabenlisteState extends State<Angabenliste> {
       final w = await Weitergabe(widget.sitzung).datei(f);
       bote.hideCurrentSnackBar();
       await teileDateien([XFile(w.datei.path)], [w.name]);
+      // Unter der Aufnahme, wie sie im Raster steht (#764).
+      unawaited(widget.sitzung.merkeGeteilt([widget.angaben.aufnahme.id]));
     } on OrtNichtEntfernbar {
       bote
         ..hideCurrentSnackBar()

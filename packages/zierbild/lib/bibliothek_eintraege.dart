@@ -27,6 +27,9 @@ abstract final class Bibliotheksfarben {
   static const rueckblick = Color(0xFFD6409F);
   static const kalender = Color(0xFF6E56CF);
 
+  // Zuletzt angesehen, bearbeitet und geteilt (#764).
+  static const zuletzt = Color(0xFFAB4ABA);
+
   // Was es nur am Rechner als eigenen Bereich gibt.
   static const werkzeuge = Color(0xFF978365);
 
@@ -61,6 +64,7 @@ abstract final class Bibliothekssymbole {
 
   static const rueckblick = Icons.history_rounded;
   static const kalender = Icons.calendar_month_outlined;
+  static const zuletzt = Icons.schedule_rounded;
   static const werkzeuge = Icons.build_outlined;
   static const strecke = Icons.route_outlined;
   static const rituale = Icons.event_repeat_outlined;

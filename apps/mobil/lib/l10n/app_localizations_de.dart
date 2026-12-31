@@ -2836,6 +2836,48 @@ class AppTexteDe extends AppTexte {
   String get bibKalender => 'Kalender';
 
   @override
+  String get bibZuletzt => 'Zuletzt';
+
+  @override
+  String get zuletztAngesehen => 'Angesehen';
+
+  @override
+  String get zuletztBearbeitet => 'Bearbeitet';
+
+  @override
+  String get zuletztGeteilt => 'Geteilt';
+
+  @override
+  String get zuletztLeerAngesehen =>
+      'Noch nichts angesehen. Ein Foto zählt, sobald es zwei Sekunden im Betrachter stand.';
+
+  @override
+  String get zuletztLeerBearbeitet => 'Noch nichts bearbeitet.';
+
+  @override
+  String get zuletztLeerGeteilt => 'Noch nichts geteilt.';
+
+  @override
+  String get zuletztAus => 'Der Verlauf ist ausgeschaltet.';
+
+  @override
+  String get zuletztVerlaufFuehren => 'Verlauf führen';
+
+  @override
+  String get zuletztVerlaufHinweis =>
+      'Was du ansiehst und teilst, merkt sich nur dieses Telefon. Gesperrte Fotos und die Gastansicht kommen nicht hinein.';
+
+  @override
+  String get zuletztVerlaufLeeren => 'Verlauf leeren';
+
+  @override
+  String get zuletztVerlaufLeerenFrage => 'Verlauf leeren?';
+
+  @override
+  String get zuletztVerlaufLeerenText =>
+      '„Angesehen“ und „Geteilt“ werden auf diesem Telefon geleert. Die Fotos, Links und Albumteilungen bleiben.';
+
+  @override
   String get bibRituale => 'Rituale';
 
   @override

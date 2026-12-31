@@ -4357,6 +4357,84 @@ abstract class AppTexte {
   /// **'Kalender'**
   String get bibKalender;
 
+  /// No description provided for @bibZuletzt.
+  ///
+  /// In de, this message translates to:
+  /// **'Zuletzt'**
+  String get bibZuletzt;
+
+  /// No description provided for @zuletztAngesehen.
+  ///
+  /// In de, this message translates to:
+  /// **'Angesehen'**
+  String get zuletztAngesehen;
+
+  /// No description provided for @zuletztBearbeitet.
+  ///
+  /// In de, this message translates to:
+  /// **'Bearbeitet'**
+  String get zuletztBearbeitet;
+
+  /// No description provided for @zuletztGeteilt.
+  ///
+  /// In de, this message translates to:
+  /// **'Geteilt'**
+  String get zuletztGeteilt;
+
+  /// No description provided for @zuletztLeerAngesehen.
+  ///
+  /// In de, this message translates to:
+  /// **'Noch nichts angesehen. Ein Foto zählt, sobald es zwei Sekunden im Betrachter stand.'**
+  String get zuletztLeerAngesehen;
+
+  /// No description provided for @zuletztLeerBearbeitet.
+  ///
+  /// In de, this message translates to:
+  /// **'Noch nichts bearbeitet.'**
+  String get zuletztLeerBearbeitet;
+
+  /// No description provided for @zuletztLeerGeteilt.
+  ///
+  /// In de, this message translates to:
+  /// **'Noch nichts geteilt.'**
+  String get zuletztLeerGeteilt;
+
+  /// No description provided for @zuletztAus.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Verlauf ist ausgeschaltet.'**
+  String get zuletztAus;
+
+  /// No description provided for @zuletztVerlaufFuehren.
+  ///
+  /// In de, this message translates to:
+  /// **'Verlauf führen'**
+  String get zuletztVerlaufFuehren;
+
+  /// No description provided for @zuletztVerlaufHinweis.
+  ///
+  /// In de, this message translates to:
+  /// **'Was du ansiehst und teilst, merkt sich nur dieses Telefon. Gesperrte Fotos und die Gastansicht kommen nicht hinein.'**
+  String get zuletztVerlaufHinweis;
+
+  /// No description provided for @zuletztVerlaufLeeren.
+  ///
+  /// In de, this message translates to:
+  /// **'Verlauf leeren'**
+  String get zuletztVerlaufLeeren;
+
+  /// No description provided for @zuletztVerlaufLeerenFrage.
+  ///
+  /// In de, this message translates to:
+  /// **'Verlauf leeren?'**
+  String get zuletztVerlaufLeerenFrage;
+
+  /// No description provided for @zuletztVerlaufLeerenText.
+  ///
+  /// In de, this message translates to:
+  /// **'„Angesehen“ und „Geteilt“ werden auf diesem Telefon geleert. Die Fotos, Links und Albumteilungen bleiben.'**
+  String get zuletztVerlaufLeerenText;
+
   /// No description provided for @bibRituale.
   ///
   /// In de, this message translates to:

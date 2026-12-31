@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:kern/db/database.dart';
 import 'package:kern/db/rasterzeile.dart';
 import 'package:kern/services/gesichtsuebersicht.dart';
+import 'package:kern/services/zuletzt.dart' show zuletztAngesehenAb;
 import 'package:photo_view/photo_view.dart';
 import 'package:photo_view/photo_view_gallery.dart';
 import 'package:share_plus/share_plus.dart';
@@ -90,6 +91,10 @@ class _BetrachterState extends State<Betrachter> {
   };
   Timer? _nachbarnUhr;
 
+  /// „Zuletzt angesehen“ (#764): erst nach [zuletztAngesehenAb] auf
+  /// demselben Foto – wer durchwischt, hat die dazwischen nicht angesehen.
+  Timer? _verlaufUhr;
+
   // Das senkrechte Wischen: wie weit der Finger gezogen hat, ob er gerade
   // zieht (dann folgt das Bild ohne Verzögerung) und ob das Bild
   // vergrössert ist (dann wischt niemand).
@@ -131,6 +136,20 @@ class _BetrachterState extends State<Betrachter> {
     super.initState();
     _zaehle();
     _planeNachbarn();
+    _planeVerlauf();
+  }
+
+  /// Nicht in der Gastansicht (#696), nicht im Papierkorb und nie für
+  /// ein gesperrtes Foto.
+  void _planeVerlauf() {
+    _verlaufUhr?.cancel();
+    final s = widget.sitzung;
+    if (widget.gast || widget.imPapierkorb || s.inGastansicht) return;
+    final z = widget.zeilen[_index];
+    if (z.isLocked) return;
+    _verlaufUhr = Timer(zuletztAngesehenAb, () {
+      if (mounted && _aktuell == z.id) unawaited(s.merkeAngesehen(z.id));
+    });
   }
 
   Future<AssetData?> _lade(String id) async {
@@ -191,6 +210,7 @@ class _BetrachterState extends State<Betrachter> {
   @override
   void dispose() {
     _nachbarnUhr?.cancel();
+    _verlaufUhr?.cancel();
     _seiten.dispose();
     super.dispose();
   }
@@ -237,6 +257,7 @@ class _BetrachterState extends State<Betrachter> {
             (id: a.id, name: a.originalFileName, video: false),
           ], art.kante);
           bote.hideCurrentSnackBar();
+          unawaited(widget.sitzung.merkeGeteilt([a.id]));
         } catch (_) {
           bote
             ..hideCurrentSnackBar()
@@ -250,6 +271,7 @@ class _BetrachterState extends State<Betrachter> {
       final w = await weitergabe.datei(a);
       bote.hideCurrentSnackBar();
       await teileDateien([XFile(w.datei.path)], [w.name]);
+      unawaited(widget.sitzung.merkeGeteilt([a.id]));
     } on OrtNichtEntfernbar {
       bote
         ..hideCurrentSnackBar()
@@ -740,6 +762,7 @@ class _BetrachterState extends State<Betrachter> {
               });
               _zaehle();
               _planeNachbarn();
+              _planeVerlauf();
             },
             loadingBuilder: (_, _) => const Center(
               child: CircularProgressIndicator(color: Colors.white54),

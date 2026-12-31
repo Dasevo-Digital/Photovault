@@ -23,6 +23,7 @@ import 'rueckblick.dart';
 import 'stammbaum.dart';
 import 'statistik.dart';
 import 'strecke.dart';
+import 'zuletzt.dart';
 
 typedef _Eintrag = ({
   IconData icon,
@@ -120,6 +121,14 @@ class Bibliothek extends StatelessWidget {
         farbe: Bibliotheksfarben.kalender,
         onTap: () =>
             _oeffne(context, t.bibKalender, Kalender(sitzung: sitzung)),
+      ),
+      // Zuletzt angesehen, bearbeitet und geteilt (#764) – wie im Browser.
+      (
+        icon: Bibliothekssymbole.zuletzt,
+        text: t.bibZuletzt,
+        farbe: Bibliotheksfarben.zuletzt,
+        onTap: () =>
+            _oeffne(context, t.bibZuletzt, ZuletztSeite(sitzung: sitzung)),
       ),
       // Regelmässig dasselbe Motiv, mit Erinnerung (#725).
       (

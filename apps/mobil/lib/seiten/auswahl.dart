@@ -254,6 +254,7 @@ class _AuswahlleisteState extends State<Auswahlleiste> {
             (id: z.id, name: z.originalFileName, video: z.type == 'VIDEO'),
         ], art.kante);
         bote.hideCurrentSnackBar();
+        unawaited(sitzung.merkeGeteilt([for (final z in zeilen) z.id]));
         aufheben();
       } catch (_) {
         bote
@@ -290,6 +291,9 @@ class _AuswahlleisteState extends State<Auswahlleiste> {
       await teileDateien(
         [for (final (_, f, _) in l.geladen) XFile(f.path)],
         [for (final (_, _, name) in l.geladen) name],
+      );
+      unawaited(
+        sitzung.merkeGeteilt([for (final (z, _, _) in l.geladen) z.id]),
       );
       aufheben();
     } on Object catch (f) {
