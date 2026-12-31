@@ -34,6 +34,9 @@ class GeraetestandAnzeige extends StatelessWidget {
         ),
         if (daten['clientPlattform'] case final String plattform)
           Text(plattform),
+        // Wie es um die Sicherung eines Telefons steht (#760).
+        if (daten['sicherung'] case final Map sicherung)
+          ..._sicherung(context, t, sicherung),
         Text(
           schema is int
               ? t.geraetSchema(schema, zielSchema)
@@ -62,6 +65,41 @@ class GeraetestandAnzeige extends StatelessWidget {
       ],
     );
   }
+}
+
+/// „Zuletzt gesichert vor N Tagen · M offen“, der Grund, wenn der letzte
+/// Lauf nicht durchkam, und – hat der Server es als überfällig erkannt –
+/// ein Hinweis in Rot (#760). [s] ist `sicherung` aus `GET
+/// /api/v1/geraete`.
+List<Widget> _sicherung(BuildContext context, SyncTexte t, Map s) {
+  final fehler = Theme.of(context).colorScheme.error;
+  final gesichert = DateTime.tryParse('${s['gesichert']}');
+  final ueberfaellig = s['ueberfaellig'] == true;
+  final tage = gesichert == null
+      ? null
+      : DateTime.now().difference(gesichert).inDays.clamp(0, 100000);
+  final grund = s['fehler'];
+  return [
+    Text(
+      [
+        tage == null ? t.geraetNieGesichert : t.geraetGesichert(tage),
+        if (s['offen'] case final int offen) t.geraetSicherungOffen(offen),
+      ].join(' · '),
+      style: ueberfaellig ? TextStyle(color: fehler) : null,
+    ),
+    if (grund is String)
+      Text(
+        t.geraetSicherungFehler(switch (grund) {
+          'serverVoll' => t.geraetSicherungServerVoll,
+          'kontingentVoll' => t.geraetSicherungKontingentVoll,
+          'serverWeg' => t.geraetSicherungServerWeg,
+          'keineAufnahmen' => t.geraetSicherungKeineAufnahmen,
+          _ => grund,
+        }),
+      ),
+    if (ueberfaellig)
+      Text(t.geraetSicherungUeberfaellig, style: TextStyle(color: fehler)),
+  ];
 }
 
 class GeraeteAktualisierungsplan extends StatelessWidget {

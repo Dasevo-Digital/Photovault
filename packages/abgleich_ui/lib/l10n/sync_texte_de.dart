@@ -219,6 +219,54 @@ class SyncTexteDe extends SyncTexte {
       'Aktueller Stand unbekannt. Das Gerät erneut verbinden.';
 
   @override
+  String geraetGesichert(int tage) {
+    String _temp0 = intl.Intl.pluralLogic(
+      tage,
+      locale: localeName,
+      other: 'Zuletzt gesichert vor $tage Tagen',
+      one: 'Zuletzt gesichert gestern',
+      zero: 'Zuletzt gesichert heute',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get geraetNieGesichert => 'Noch nie erfolgreich gesichert';
+
+  @override
+  String geraetSicherungOffen(int anzahl) {
+    String _temp0 = intl.Intl.pluralLogic(
+      anzahl,
+      locale: localeName,
+      other: '$anzahl offen',
+      zero: 'alles auf dem Server',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String geraetSicherungFehler(String grund) {
+    return 'Letzter Lauf: $grund';
+  }
+
+  @override
+  String get geraetSicherungServerVoll => 'Speicher des Servers voll';
+
+  @override
+  String get geraetSicherungKontingentVoll =>
+      'Speichergrenze des Kontos erreicht';
+
+  @override
+  String get geraetSicherungServerWeg => 'Server nicht erreichbar';
+
+  @override
+  String get geraetSicherungKeineAufnahmen => 'keine Aufnahmen gefunden';
+
+  @override
+  String get geraetSicherungUeberfaellig =>
+      'Sichert nicht mehr. Auf dem Telefon die App öffnen und den Zugriff auf die Fotos prüfen.';
+
+  @override
   String get geraetePlanTitel => 'Aktualisierung vorbereiten';
 
   @override

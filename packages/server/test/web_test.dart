@@ -223,6 +223,44 @@ void main() {
     }
   });
 
+  // #760: Geräte- und Kontenliste sagen, wie es um die Sicherung der
+  // Telefone steht – in beiden Sprachen, Kennwörter in Worten.
+  test('die Sicherung der Telefone steht in Geräte- und Kontenliste', () {
+    final app = File('web/app.js').readAsStringSync();
+    final texte = File('web/texte.js').readAsStringSync();
+    expect(app, contains('telefonSicherungText(x.sicherung)'));
+    expect(app, contains('for (const s of k.sicherung || [])'));
+    final beginn = app.indexOf('function telefonSicherungText(s)');
+    expect(beginn, isNot(-1));
+    final rumpf = app.substring(beginn, app.indexOf('\n}\n', beginn));
+    final gruende = RegExp(
+      r'const telefonSicherungsgruende = \{([^}]*)\}',
+    ).firstMatch(app)?[1];
+    expect(gruende, isNotNull);
+    final eintraege = {
+      for (final m in RegExp(r"(\w+): '([^']+)'").allMatches(gruende!))
+        m[1]!: m[2]!,
+    };
+    // Die Kennwörter, die die Handy-App schickt.
+    expect(
+      eintraege.keys,
+      unorderedEquals([
+        'serverVoll',
+        'kontingentVoll',
+        'serverWeg',
+        'keineAufnahmen',
+      ]),
+    );
+    final woerter = [
+      for (final m in RegExp(r"t\('([^']+)'").allMatches(rumpf)) m[1]!,
+      ...eintraege.values,
+    ];
+    expect(woerter, hasLength(greaterThan(8)));
+    for (final text in woerter) {
+      expect(texte, contains("'$text':"), reason: 'Englisch für „$text“');
+    }
+  });
+
   final proxy = _ip([10, 0, 0, 5]);
   final proxyNetz = '${_ip([10, 0, 0, 0])}/8';
   const fremd = '203.0.113.9';

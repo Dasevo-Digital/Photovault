@@ -116,6 +116,36 @@
     }
   },
   "geraetStandUnbekannt": "Current status unknown. Reconnect this device.",
+  "geraetGesichert": "{tage, plural, =0{Last backed up today} =1{Last backed up yesterday} other{Last backed up {tage} days ago}}",
+  "@geraetGesichert": {
+    "placeholders": {
+      "tage": {
+        "type": "int"
+      }
+    }
+  },
+  "geraetNieGesichert": "Never backed up successfully",
+  "geraetSicherungOffen": "{anzahl, plural, =0{everything is on the server} other{{anzahl} pending}}",
+  "@geraetSicherungOffen": {
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      }
+    }
+  },
+  "geraetSicherungFehler": "Last run: {grund}",
+  "@geraetSicherungFehler": {
+    "placeholders": {
+      "grund": {
+        "type": "String"
+      }
+    }
+  },
+  "geraetSicherungServerVoll": "server storage full",
+  "geraetSicherungKontingentVoll": "account storage limit reached",
+  "geraetSicherungServerWeg": "server not reachable",
+  "geraetSicherungKeineAufnahmen": "no photos found",
+  "geraetSicherungUeberfaellig": "No longer backing up. Open the app on the phone and check its access to photos.",
   "geraetePlanTitel": "Prepare an update",
   "geraetePlanText": "Sync pending changes with the existing version first. Have compatible app packages ready for every device, then update the server and apps to the same catalog version.",
   "geraetePlanBetroffen": "Different or unknown catalog version: {namen}",

@@ -5051,6 +5051,8 @@ async function zeigeKonto() {
     const li = el('li');
     const dieses = x.id === sitzung.geraet;
     li.append(el('span', null, `${x.name}${dieses ? ` ${t('(dieser Browser)')}` : ''} · ${t('zuletzt {datum}', { datum: datumZeit.format(new Date(x.zuletzt)) })}${x.adresse ? ' · ' + x.adresse : ''}`));
+    // Wie es um die Sicherung eines Telefons steht (#760).
+    if (x.sicherung) li.append(el('span', x.sicherung.ueberfaellig ? 'fehler' : null, ` · ${telefonSicherungText(x.sicherung)}`));
     const b = el('button', null, dieses ? t('Abmelden') : t('Gerät abmelden'));
     b.type = 'button';
     b.addEventListener('click', async () => {
@@ -5496,6 +5498,24 @@ function sicherungsfehlerText(fehler) {
 }
 // Gelungen, mit Hinweis (SIC-057). Ein unbekannter Code bleibt weg.
 const sicherungsHinweise = { pv_probe_stichprobe_zu_gross: 'Stichprobe übersprungen – kein Original passt in das Prüfbudget von 128 MB.' };
+// Warum der letzte Lauf der Sicherung eines Telefons nicht durchkam (#760) –
+// die Kennwörter der Handy-App.
+const telefonSicherungsgruende = { serverVoll: 'Speicher des Servers voll', kontingentVoll: 'Speichergrenze des Kontos erreicht', serverWeg: 'Server nicht erreichbar', keineAufnahmen: 'keine Aufnahmen gefunden' };
+// „zuletzt gesichert vor N Tagen, M offen“ (#760) aus `sicherung` der
+// Geräte- und der Kontenliste; überfällig nach PV_GERAETE_WARNUNG.
+function telefonSicherungText(s) {
+  const teile = [];
+  if (s.gesichert) {
+    const tage = Math.max(0, Math.floor((Date.now() - new Date(s.gesichert).getTime()) / 86400000));
+    teile.push(tage === 0 ? t('zuletzt gesichert heute') : tage === 1 ? t('zuletzt gesichert gestern') : t('zuletzt gesichert vor {n} Tagen', { n: tage }));
+  } else {
+    teile.push(t('noch nie erfolgreich gesichert'));
+  }
+  if (typeof s.offen === 'number') teile.push(s.offen === 0 ? t('alles auf dem Server') : t('{n} offen', { n: s.offen }));
+  if (s.fehler) teile.push(t('letzter Lauf: {grund}', { grund: telefonSicherungsgruende[s.fehler] ? t(telefonSicherungsgruende[s.fehler]) : s.fehler }));
+  if (s.ueberfaellig) teile.push(t('sichert nicht mehr'));
+  return teile.join(', ');
+}
 // Was ein Konto belegt (#698): die Summe, mit Grenze ihr Anteil, dazu die
 // Arten – „Papierkorb“ zeigt, was Leeren freigäbe.
 function belegungText(b) {
@@ -5550,6 +5570,9 @@ async function zeigeVerwaltung() {
     // Was die Bibliothek belegt, und eine Grenze (#698) – auch für das
     // eigene Konto.
     if (k.belegung) li.append(el('span', k.belegung.stufe === 'ausreichend' ? null : 'fehler', ` · ${belegungText(k.belegung)}`));
+    // Die Telefone des Kontos und ihre Sicherung (#760): So sieht der
+    // Verwalter für die ganze Familie, welches nicht mehr sichert.
+    for (const s of k.sicherung || []) li.append(el('span', s.ueberfaellig ? 'fehler' : null, ` · ${s.name}: ${telefonSicherungText(s)}`));
     { const b = el('button', null, k.kontingent ? t('Grenze ändern …') : t('Grenze setzen …')); b.type = 'button'; b.addEventListener('click', () => setzeGrenze(k)); kn.append(b); }
     if (!k.du) { const b = el('button', null, t('Entfernen')); b.type = 'button'; b.addEventListener('click', async () => { if (!confirm(t('„{name}“ entfernen? Die Bibliothek bleibt auf dem Server liegen.', { name: k.name }))) return; try { await api(`/api/v1/konten/${encodeURIComponent(k.id)}`, { methode: 'DELETE' }); } catch (x) { alert(x.message); } zeigeVerwaltung().catch((x) => meldung(x.message)); }); kn.append(b); }
     // Ein Umzug vom Rechner, der auf dem Server liegt (#702): Abgebrochen

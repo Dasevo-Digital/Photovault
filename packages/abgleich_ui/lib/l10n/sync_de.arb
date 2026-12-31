@@ -116,6 +116,36 @@
     }
   },
   "geraetStandUnbekannt": "Aktueller Stand unbekannt. Das Gerät erneut verbinden.",
+  "geraetGesichert": "{tage, plural, =0{Zuletzt gesichert heute} =1{Zuletzt gesichert gestern} other{Zuletzt gesichert vor {tage} Tagen}}",
+  "@geraetGesichert": {
+    "placeholders": {
+      "tage": {
+        "type": "int"
+      }
+    }
+  },
+  "geraetNieGesichert": "Noch nie erfolgreich gesichert",
+  "geraetSicherungOffen": "{anzahl, plural, =0{alles auf dem Server} other{{anzahl} offen}}",
+  "@geraetSicherungOffen": {
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      }
+    }
+  },
+  "geraetSicherungFehler": "Letzter Lauf: {grund}",
+  "@geraetSicherungFehler": {
+    "placeholders": {
+      "grund": {
+        "type": "String"
+      }
+    }
+  },
+  "geraetSicherungServerVoll": "Speicher des Servers voll",
+  "geraetSicherungKontingentVoll": "Speichergrenze des Kontos erreicht",
+  "geraetSicherungServerWeg": "Server nicht erreichbar",
+  "geraetSicherungKeineAufnahmen": "keine Aufnahmen gefunden",
+  "geraetSicherungUeberfaellig": "Sichert nicht mehr. Auf dem Telefon die App öffnen und den Zugriff auf die Fotos prüfen.",
   "geraetePlanTitel": "Aktualisierung vorbereiten",
   "geraetePlanText": "Offene Änderungen zuerst mit dem bisherigen Stand abgleichen. Passende App-Pakete für alle Geräte bereithalten und Server sowie Apps auf denselben Katalogstand bringen.",
   "geraetePlanBetroffen": "Abweichender oder unbekannter Katalogstand: {namen}",

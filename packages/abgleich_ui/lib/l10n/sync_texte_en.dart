@@ -218,6 +218,53 @@ class SyncTexteEn extends SyncTexte {
       'Current status unknown. Reconnect this device.';
 
   @override
+  String geraetGesichert(int tage) {
+    String _temp0 = intl.Intl.pluralLogic(
+      tage,
+      locale: localeName,
+      other: 'Last backed up $tage days ago',
+      one: 'Last backed up yesterday',
+      zero: 'Last backed up today',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get geraetNieGesichert => 'Never backed up successfully';
+
+  @override
+  String geraetSicherungOffen(int anzahl) {
+    String _temp0 = intl.Intl.pluralLogic(
+      anzahl,
+      locale: localeName,
+      other: '$anzahl pending',
+      zero: 'everything is on the server',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String geraetSicherungFehler(String grund) {
+    return 'Last run: $grund';
+  }
+
+  @override
+  String get geraetSicherungServerVoll => 'server storage full';
+
+  @override
+  String get geraetSicherungKontingentVoll => 'account storage limit reached';
+
+  @override
+  String get geraetSicherungServerWeg => 'server not reachable';
+
+  @override
+  String get geraetSicherungKeineAufnahmen => 'no photos found';
+
+  @override
+  String get geraetSicherungUeberfaellig =>
+      'No longer backing up. Open the app on the phone and check its access to photos.';
+
+  @override
   String get geraetePlanTitel => 'Prepare an update';
 
   @override

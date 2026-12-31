@@ -463,6 +463,60 @@ abstract class SyncTexte {
   /// **'Aktueller Stand unbekannt. Das Gerät erneut verbinden.'**
   String get geraetStandUnbekannt;
 
+  /// No description provided for @geraetGesichert.
+  ///
+  /// In de, this message translates to:
+  /// **'{tage, plural, =0{Zuletzt gesichert heute} =1{Zuletzt gesichert gestern} other{Zuletzt gesichert vor {tage} Tagen}}'**
+  String geraetGesichert(int tage);
+
+  /// No description provided for @geraetNieGesichert.
+  ///
+  /// In de, this message translates to:
+  /// **'Noch nie erfolgreich gesichert'**
+  String get geraetNieGesichert;
+
+  /// No description provided for @geraetSicherungOffen.
+  ///
+  /// In de, this message translates to:
+  /// **'{anzahl, plural, =0{alles auf dem Server} other{{anzahl} offen}}'**
+  String geraetSicherungOffen(int anzahl);
+
+  /// No description provided for @geraetSicherungFehler.
+  ///
+  /// In de, this message translates to:
+  /// **'Letzter Lauf: {grund}'**
+  String geraetSicherungFehler(String grund);
+
+  /// No description provided for @geraetSicherungServerVoll.
+  ///
+  /// In de, this message translates to:
+  /// **'Speicher des Servers voll'**
+  String get geraetSicherungServerVoll;
+
+  /// No description provided for @geraetSicherungKontingentVoll.
+  ///
+  /// In de, this message translates to:
+  /// **'Speichergrenze des Kontos erreicht'**
+  String get geraetSicherungKontingentVoll;
+
+  /// No description provided for @geraetSicherungServerWeg.
+  ///
+  /// In de, this message translates to:
+  /// **'Server nicht erreichbar'**
+  String get geraetSicherungServerWeg;
+
+  /// No description provided for @geraetSicherungKeineAufnahmen.
+  ///
+  /// In de, this message translates to:
+  /// **'keine Aufnahmen gefunden'**
+  String get geraetSicherungKeineAufnahmen;
+
+  /// No description provided for @geraetSicherungUeberfaellig.
+  ///
+  /// In de, this message translates to:
+  /// **'Sichert nicht mehr. Auf dem Telefon die App öffnen und den Zugriff auf die Fotos prüfen.'**
+  String get geraetSicherungUeberfaellig;
+
   /// No description provided for @geraetePlanTitel.
   ///
   /// In de, this message translates to:
