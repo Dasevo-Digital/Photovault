@@ -311,6 +311,39 @@ void main() {
       );
     });
 
+    // #760: die Telefone der ganzen Familie auf einen Blick.
+    test('die Kontenliste nennt je Konto die Telefone, die sichern', () async {
+      await frag(
+        'POST',
+        'konten',
+        token: verwalter,
+        inhalt: {'name': 'max', 'passwort': 'noch ein passwort'},
+      );
+      final telefon = await anmelden('max', 'noch ein passwort');
+      expect(
+        (await frag(
+          'POST',
+          'geraete/stand',
+          token: telefon,
+          inhalt: {
+            'sicherung': {'offen': 4, 'fehler': 'serverWeg'},
+          },
+        )).$1,
+        200,
+      );
+      final (_, liste) = await frag('GET', 'konten', token: verwalter);
+      final eintraege = {
+        for (final k in (liste['konten']! as List).cast<Map>()) k['name']: k,
+      };
+      expect(eintraege['erika']!['sicherung'], isEmpty);
+      final s = (eintraege['max']!['sicherung']! as List).single as Map;
+      expect(s['name'], 'Telefon');
+      expect(s['offen'], 4);
+      expect(s['fehler'], 'serverWeg');
+      expect(s['gesichert'], isNull, reason: 'noch kein Lauf ohne Fehler');
+      expect(s['ueberfaellig'], isFalse, reason: 'gerade erst angemeldet');
+    });
+
     test('Passwort neu setzen meldet die Geräte ab', () async {
       final (_, neu) = await frag(
         'POST',

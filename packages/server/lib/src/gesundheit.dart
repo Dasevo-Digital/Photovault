@@ -33,8 +33,8 @@ enum Gesundheitsstufe {
 /// Benachrichtigungen ([Gesundheitsmeldungen]).
 ///
 /// Bereiche: Speicher, Serverdatenbank (beschreibbar?), Sicherung, Sicherung
-/// ausser Haus, Bibliotheken (lassen sich alle öffnen?) und Warteschlangen
-/// (nur zur Auskunft). Jeder trägt eine [Gesundheitsstufe]; die des Ganzen
+/// ausser Haus, Bibliotheken (lassen sich alle öffnen?), Telefone, die nicht
+/// mehr sichern, und Warteschlangen (nur zur Auskunft). Jeder trägt eine [Gesundheitsstufe]; die des Ganzen
 /// ist die schlimmste.
 class Gesundheit {
   Gesundheit({
@@ -60,7 +60,7 @@ class Gesundheit {
   static var _probe = 0;
 
   /// Was nur ein Verwalter sieht: Gründe und Namen der Konten.
-  static const _vertraulich = {'fehler', 'reste', 'knapp'};
+  static const _vertraulich = {'fehler', 'reste', 'knapp', 'ueberfaellig'};
 
   static Gesundheitsstufe _schlimmste(Iterable<Gesundheitsstufe> s) =>
       s.fold(Gesundheitsstufe.ok, (a, b) => b.index > a.index ? b : a);
@@ -77,6 +77,7 @@ class Gesundheit {
       'bibliotheken': _bibliotheken(),
       'umzuege': await _umzuege(),
       'kontingente': await _kontingente(),
+      'geraete': _geraete(),
       'warteschlangen': await _warteschlangen(),
     };
     return {
@@ -257,6 +258,44 @@ class Gesundheit {
       'mitGrenze': mitGrenze,
       'anzahl': knapp.length,
       if (knapp.isNotEmpty) 'knapp': knapp,
+    };
+  }
+
+  /// Telefone, die nicht mehr sichern (#760) – die App gelöscht, der
+  /// Zugriff auf die Fotos entzogen, iOS startet sie im Hintergrund nicht
+  /// mehr. Bis 3.91 merkte das niemand, bis das Telefon kaputtging. Eine
+  /// Warnung, sobald eines seit [Kontodienst.sicherungSchwelle] keinen
+  /// Lauf ohne Fehler meldete; ein neuer Lauf nimmt sie zurück. Nur
+  /// Telefone, die ihre Sicherung je gemeldet haben: Rechner und Browser
+  /// sichern nicht.
+  Map<String, Object?> _geraete() {
+    final schwelle = konten.sicherungSchwelle;
+    final jetzt = _uhr();
+    final alle = konten.sicherndeGeraete();
+    final ueberfaellig = [
+      for (final g in alle)
+        if (g.sicherungUeberfaellig(jetzt, schwelle)) g,
+    ];
+    return {
+      'stufe': ueberfaellig.isEmpty
+          ? Gesundheitsstufe.ok
+          : Gesundheitsstufe.warnung,
+      // Ohne Schwelle (PV_GERAETE_WARNUNG=aus) null.
+      'schwelleTage': schwelle?.inDays,
+      'sichernd': alle.length,
+      'anzahl': ueberfaellig.length,
+      if (ueberfaellig.isNotEmpty)
+        'ueberfaellig': [
+          for (final g in ueberfaellig)
+            {
+              'id': g.id,
+              'konto': konten.konto(g.konto)?.name ?? g.konto,
+              'name': g.name,
+              'angelegt': g.angelegt.toUtc().toIso8601String(),
+              ...g.sicherungAlsJson(null),
+              'gewarnt': ?g.sicherungGewarnt?.toUtc().toIso8601String(),
+            },
+        ],
     };
   }
 

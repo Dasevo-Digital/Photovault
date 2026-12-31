@@ -50,6 +50,16 @@ class Kontenapi {
     // Überall oder in einem Netz (#530).
     'gesperrt': konten.gesperrt(k),
     'geraete': konten.geraete(k.id).length,
+    // Die Telefone, die ihre Sicherung melden (#760): Der Verwalter sieht
+    // so für die ganze Familie, welches zuletzt wann gesichert hat.
+    'sicherung': [
+      for (final g in konten.geraete(k.id))
+        if (g.sicherungGemeldet != null)
+          {
+            'name': g.name,
+            ...g.sicherungAlsJson(konten.sicherungUeberfaellig(g)),
+          },
+    ],
     'angelegt': k.angelegt.toUtc().toIso8601String(),
     'du': k.id == kontoVon(anfrage).id,
     // Bytes; fehlt ohne Grenze (#698).

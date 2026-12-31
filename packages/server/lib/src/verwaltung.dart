@@ -92,6 +92,7 @@ Future<int> verwalte(List<String> argumente, Einstellungen e) async {
     sdb,
     Tresorschluessel.ladeOderLegeAn(e.tresorschluessel),
     totpPflicht: e.totpPflicht,
+    sicherungSchwelle: e.geraeteWarnung,
   );
   try {
     final befehl = argumente[1];
@@ -137,7 +138,8 @@ Future<int> verwalte(List<String> argumente, Einstellungen e) async {
         for (final g in konten.geraete(konto.id)) {
           stdout.writeln(
             '${g.id}  ${g.name}  zuletzt ${_zeit(g.zuletzt)}'
-            '${g.adresse == null ? '' : '  von ${g.adresse}'}',
+            '${g.adresse == null ? '' : '  von ${g.adresse}'}'
+            '${sicherungszeile(g, DateTime.now(), konten.sicherungSchwelle)}',
           );
         }
       case 'abmelden':
@@ -423,6 +425,26 @@ String _gruppiert(String s) => [
 ].join(' ');
 
 String _zeit(DateTime t) => t.toLocal().toString().substring(0, 16);
+
+/// Wie es um die Sicherung eines Telefons steht (#760), für
+/// `konto geraete` – leer bei Geräten, die keine melden.
+String sicherungszeile(Geraet g, DateTime jetzt, Duration? schwelle) {
+  if (g.sicherungGemeldet == null) return '';
+  final gesichert = g.sicherungErfolg;
+  final tage = gesichert == null ? null : jetzt.difference(gesichert).inDays;
+  return [
+    '  gesichert ',
+    switch (tage) {
+      null => 'noch nie',
+      0 => 'heute',
+      1 => 'gestern',
+      final n => 'vor $n Tagen',
+    },
+    if (g.sicherungOffen case final offen?) ', $offen offen',
+    if (g.sicherungFehler case final f?) ', letzter Lauf: $f',
+    if (g.sicherungUeberfaellig(jetzt, schwelle)) '  ÜBERFÄLLIG',
+  ].join();
+}
 
 /// [daten] als QR-Code aus Halbblöcken – zwei Zeilen des Codes je
 /// Textzeile, schwarz auf weiss, unabhängig von den Farben des Terminals.

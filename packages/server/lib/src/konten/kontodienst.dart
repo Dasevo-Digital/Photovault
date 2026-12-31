@@ -81,6 +81,11 @@ class Geraet {
     this.clientOffen,
     this.clientGemeldet,
     this.clientAbgleich,
+    this.sicherungGemeldet,
+    this.sicherungErfolg,
+    this.sicherungOffen,
+    this.sicherungFehler,
+    this.sicherungGewarnt,
   });
 
   final String id;
@@ -93,7 +98,35 @@ class Geraet {
   final int? clientSchema, clientOffen;
   final DateTime? clientGemeldet, clientAbgleich;
 
-  Map<String, Object?> alsJson() => {
+  /// Wann das Telefon zuletzt einen Lauf seiner Sicherung meldete (#760);
+  /// `null`: Es sichert nicht (ein Rechner, ein Browser) oder ist eine
+  /// ältere Handy-App.
+  final DateTime? sicherungGemeldet;
+
+  /// Wann zuletzt einen Lauf ohne Fehler – „zuletzt gesichert“.
+  final DateTime? sicherungErfolg;
+
+  /// Wie viele Aufnahmen nach dem letzten Lauf noch nicht sicher waren.
+  final int? sicherungOffen;
+
+  /// Warum der letzte Lauf nicht durchkam (ein Kennwort wie
+  /// `serverVoll`); `null`, wenn er es tat.
+  final String? sicherungFehler;
+
+  /// Wann der Verwalter über den jetzigen Ausfall benachrichtigt wurde;
+  /// ein Lauf ohne Fehler setzt es zurück.
+  final DateTime? sicherungGewarnt;
+
+  /// Ob das Telefon seit mehr als [schwelle] nicht gesichert hat (#760).
+  /// Hat es noch nie einen Lauf ohne Fehler gemeldet, zählt die Zeit ab
+  /// der Anmeldung. Ohne [schwelle] nie.
+  bool sicherungUeberfaellig(DateTime jetzt, Duration? schwelle) =>
+      schwelle != null &&
+      sicherungGemeldet != null &&
+      jetzt.difference(sicherungErfolg ?? angelegt) > schwelle;
+
+  /// [ueberfaellig] kommt vom [Kontodienst], der die Schwelle kennt.
+  Map<String, Object?> alsJson({bool? ueberfaellig}) => {
     'id': id,
     'name': name,
     'angelegt': angelegt.toUtc().toIso8601String(),
@@ -105,6 +138,16 @@ class Geraet {
     'clientOffen': clientOffen,
     'clientGemeldet': clientGemeldet?.toUtc().toIso8601String(),
     'clientAbgleich': clientAbgleich?.toUtc().toIso8601String(),
+    // Nur bei Telefonen, die ihre Sicherung melden (#760).
+    if (sicherungGemeldet != null) 'sicherung': sicherungAlsJson(ueberfaellig),
+  };
+
+  Map<String, Object?> sicherungAlsJson(bool? ueberfaellig) => {
+    'gemeldet': sicherungGemeldet?.toUtc().toIso8601String(),
+    'gesichert': sicherungErfolg?.toUtc().toIso8601String(),
+    'offen': sicherungOffen,
+    'fehler': sicherungFehler,
+    'ueberfaellig': ?ueberfaellig,
   };
 
   static Geraet _aus(Row z) => Geraet(
@@ -124,7 +167,15 @@ class Geraet {
     clientAbgleich: z['client_abgleich'] == null
         ? null
         : DateTime.fromMillisecondsSinceEpoch(z['client_abgleich'] as int),
+    sicherungGemeldet: _zeit(z['sicherung_gemeldet']),
+    sicherungErfolg: _zeit(z['sicherung_erfolg']),
+    sicherungOffen: z['sicherung_offen'] as int?,
+    sicherungFehler: z['sicherung_fehler'] as String?,
+    sicherungGewarnt: _zeit(z['sicherung_gewarnt']),
   );
+
+  static DateTime? _zeit(Object? ms) =>
+      ms is int ? DateTime.fromMillisecondsSinceEpoch(ms) : null;
 }
 
 /// Was eine Anmeldung ergab.
@@ -223,6 +274,7 @@ class Kontodienst {
     this.passwort = const Passwort(),
     this.totpPflicht = true,
     this.geraetAblauf = const Duration(days: 180),
+    this.sicherungSchwelle = const Duration(days: 7),
     DateTime Function()? uhr,
     Bremse? bremse,
   }) : _uhr = uhr ?? DateTime.now,
@@ -233,6 +285,11 @@ class Kontodienst {
   final Passwort passwort;
   final bool totpPflicht;
   final Duration geraetAblauf;
+
+  /// So lange darf ein Telefon, das seine Sicherung meldet, ohne Lauf
+  /// ohne Fehler bleiben, bevor es als überfällig gilt (#760,
+  /// `PV_GERAETE_WARNUNG`); `null`: nie.
+  final Duration? sicherungSchwelle;
   final Bremse bremse;
   final DateTime Function() _uhr;
 
@@ -1008,6 +1065,68 @@ class Kontodienst {
     );
     return _db.updatedRows == 1;
   }
+
+  /// Ein Lauf der Sicherung eines Telefons ist zu Ende (#760): wie viele
+  /// Aufnahmen [offen] blieben und, wenn er nicht durchkam, warum
+  /// ([fehler], ein Kennwort wie `serverVoll`). Die Zeit nimmt der Server
+  /// selbst: Die Meldung geht gleich nach dem Lauf, und die Uhr eines
+  /// Telefons kann falsch gehen – verglichen wird mit der des Servers.
+  /// Ein Lauf ohne Fehler zählt als „zuletzt gesichert“ und beendet einen
+  /// Ausfall: Die nächste Überfälligkeit wird wieder gemeldet.
+  bool meldeSicherung(
+    String kontoId,
+    String geraetId, {
+    required int offen,
+    String? fehler,
+  }) {
+    pruefeSicherung(offen: offen, fehler: fehler);
+    final jetzt = _uhr().millisecondsSinceEpoch;
+    final ok = fehler == null ? 1 : 0;
+    _db.execute(
+      '''
+      UPDATE geraete SET sicherung_gemeldet = ?, sicherung_offen = ?,
+        sicherung_fehler = ?,
+        sicherung_erfolg = CASE WHEN ? THEN ? ELSE sicherung_erfolg END,
+        sicherung_gewarnt = CASE WHEN ? THEN NULL ELSE sicherung_gewarnt END
+      WHERE konto = ? AND id = ?
+    ''',
+      [jetzt, offen, fehler, ok, jetzt, ok, kontoId, geraetId],
+    );
+    return _db.updatedRows == 1;
+  }
+
+  /// Wirft [FormatException], wenn die Angaben zum Lauf nicht passen.
+  static void pruefeSicherung({required int offen, String? fehler}) {
+    if (offen < 0 ||
+        offen > 10000000 ||
+        (fehler != null && !RegExp(r'^[a-zA-Z]{1,40}$').hasMatch(fehler))) {
+      throw const FormatException('pv_sicherungsstand');
+    }
+  }
+
+  /// Ob [g] laut [sicherungSchwelle] überfällig ist (#760).
+  bool sicherungUeberfaellig(Geraet g) =>
+      g.sicherungUeberfaellig(_uhr(), sicherungSchwelle);
+
+  /// Alle Geräte aller Konten, die ihre Sicherung melden (#760) – für die
+  /// Gesundheit und die Übersicht des Verwalters.
+  List<Geraet> sicherndeGeraete() => [
+    for (final z in _db.select(
+      'SELECT * FROM geraete WHERE sicherung_gemeldet IS NOT NULL '
+      'ORDER BY konto, name',
+    ))
+      Geraet._aus(z),
+  ];
+
+  /// Der Verwalter weiss vom jetzigen Ausfall von [geraetId] (#760): Bis
+  /// zum nächsten Lauf ohne Fehler kommt keine weitere Meldung. In der
+  /// Datenbank, nicht im Speicher – sonst käme sie nach jedem Neustart des
+  /// Servers noch einmal.
+  void merkeSicherungGewarnt(String geraetId) => _db.execute(
+    'UPDATE geraete SET sicherung_gewarnt = ? WHERE id = ? '
+    'AND sicherung_gewarnt IS NULL',
+    [_uhr().millisecondsSinceEpoch, geraetId],
+  );
 
   List<Geraet> geraete(String kontoId) => [
     for (final z in _db.select(

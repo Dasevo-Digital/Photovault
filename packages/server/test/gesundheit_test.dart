@@ -436,6 +436,133 @@ void main() {
       expect(m['text'], allOf(contains('„erika“'), contains('Grenze')));
     });
 
+    test(
+      'ein Telefon, das nicht mehr sichert: genau eine Meldung je Gerät '
+      'und Ausfall, nach einem neuen Lauf ist die Warnung weg (#760)',
+      () async {
+        var jetzt = DateTime(2026, 12, 1, 12);
+        final k = Kontodienst(
+          sdb,
+          Tresorschluessel(List.filled(32, 9)),
+          passwort: const Passwort(speicher: 64, durchgaenge: 1),
+          totpPflicht: false,
+          uhr: () => jetzt,
+        );
+        final telefon = k.meldeAn(erika.id, 'iPhone', heim).geraet;
+        // Ein Rechner meldet keine Sicherung und gilt nie als überfällig.
+        k.meldeAn(erika.id, 'Rechner', heim);
+        Gesundheit gesundheit() =>
+            Gesundheit(konten: k, bibliotheken: bibliotheken, uhr: () => jetzt);
+        Gesundheitsmeldungen meldungen() => Gesundheitsmeldungen(
+          gesundheit(),
+          Melder(Meldeziel(adresse('/haken')), uhr: () => jetzt),
+        );
+        List<Map> geraeteMeldungen() => [
+          for (final e in eingang)
+            if ('${(jsonDecode(e.text) as Map)['ereignis']}'.startsWith(
+              'geraete.',
+            ))
+              jsonDecode(e.text) as Map,
+        ];
+
+        k.meldeSicherung(erika.id, telefon.id, offen: 0);
+        var m = meldungen();
+        await m.pruefe();
+        jetzt = jetzt.add(const Duration(days: 6));
+        await m.pruefe();
+        expect(eingang, isEmpty, reason: 'sechs Tage sind noch kein Ausfall');
+
+        // Läufe mit Fehler sichern nichts: Die Zeit läuft weiter.
+        k.meldeSicherung(
+          erika.id,
+          telefon.id,
+          offen: 5,
+          fehler: 'kontingentVoll',
+        );
+        jetzt = jetzt.add(const Duration(days: 2));
+        var g = await gesundheit().pruefe();
+        final b = bereich(g, 'geraete');
+        expect(b['stufe'], 'warnung');
+        expect(b['anzahl'], 1);
+        expect(b['sichernd'], 1);
+        expect(b['schwelleTage'], 7);
+        expect(
+          (b['ueberfaellig']! as List).single,
+          containsPair('name', 'iPhone'),
+        );
+        // Ohne Anmeldung nur Zahlen, keine Namen.
+        final anonym = await gesundheit().pruefe(ausfuehrlich: false);
+        expect(bereich(anonym, 'geraete').containsKey('ueberfaellig'), isFalse);
+        expect(bereich(anonym, 'geraete')['anzahl'], 1);
+
+        await m.pruefe();
+        await m.pruefe();
+        jetzt = jetzt.add(const Duration(days: 3));
+        await m.pruefe();
+        expect(geraeteMeldungen(), hasLength(1));
+        final text = '${geraeteMeldungen().single['text']}';
+        expect(
+          text,
+          allOf(
+            contains('„iPhone“ von „erika“'),
+            contains('seit 8 Tagen'),
+            contains('5 Aufnahmen'),
+            contains('Speichergrenze des Kontos'),
+          ),
+        );
+        expect(geraeteMeldungen().single['ereignis'], 'geraete.${telefon.id}');
+        // Auch ein neu gestarteter Server meldet es nicht noch einmal.
+        m = meldungen();
+        await m.pruefe();
+        expect(geraeteMeldungen(), hasLength(1));
+
+        // Ein neuer Lauf ohne Fehler: Die Warnung ist weg, ohne Entwarnung.
+        k.meldeSicherung(erika.id, telefon.id, offen: 0);
+        g = await gesundheit().pruefe();
+        expect(bereich(g, 'geraete')['stufe'], 'ok');
+        expect(bereich(g, 'geraete').containsKey('ueberfaellig'), isFalse);
+        await m.pruefe();
+        expect(geraeteMeldungen(), hasLength(1));
+
+        // Der nächste Ausfall wird wieder gemeldet – einmal.
+        jetzt = jetzt.add(const Duration(days: 8));
+        await m.pruefe();
+        await m.pruefe();
+        expect(geraeteMeldungen(), hasLength(2));
+        expect(
+          '${geraeteMeldungen().last['text']}',
+          contains('Seitdem meldete es keinen Lauf'),
+        );
+        expect(eingang, hasLength(2), reason: 'keine anderen Meldungen');
+      },
+    );
+
+    test(
+      'ohne Schwelle (PV_GERAETE_WARNUNG=aus) nie überfällig (#760)',
+      () async {
+        var jetzt = DateTime(2026, 12, 1, 12);
+        final k = Kontodienst(
+          sdb,
+          Tresorschluessel(List.filled(32, 9)),
+          passwort: const Passwort(speicher: 64, durchgaenge: 1),
+          totpPflicht: false,
+          sicherungSchwelle: null,
+          uhr: () => jetzt,
+        );
+        final telefon = k.meldeAn(erika.id, 'Pixel', heim).geraet;
+        k.meldeSicherung(erika.id, telefon.id, offen: 2);
+        jetzt = jetzt.add(const Duration(days: 60));
+        final g = await Gesundheit(
+          konten: k,
+          bibliotheken: bibliotheken,
+          uhr: () => jetzt,
+        ).pruefe();
+        expect(bereich(g, 'geraete')['stufe'], 'ok');
+        expect(bereich(g, 'geraete')['schwelleTage'], isNull);
+        expect(k.sicherungUeberfaellig(k.geraete(erika.id).first), isFalse);
+      },
+    );
+
     test('eine Anfrage auf einen Nachlass ruft den Melder', () async {
       final angefragt = <String>[];
       konten.nachlass.beiAnfrage = (e, besitzer, kontakt) =>

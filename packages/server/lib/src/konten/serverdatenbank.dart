@@ -44,7 +44,7 @@ class Serverdatenbank {
     db.execute('ROLLBACK');
   }
 
-  static const schema = 20;
+  static const schema = 21;
 
   void _bereite() {
     db.execute('PRAGMA journal_mode = WAL');
@@ -616,6 +616,39 @@ class Serverdatenbank {
           [DateTime.now().millisecondsSinceEpoch],
         );
         db.execute('PRAGMA user_version = 20');
+        db.execute('COMMIT');
+      } on Object {
+        db.execute('ROLLBACK');
+        rethrow;
+      }
+    }
+    if (stand < 21) {
+      // Wie es um die Sicherung eines Telefons steht (#760): wann es
+      // zuletzt einen Lauf meldete, wann zuletzt einen ohne Fehler
+      // („zuletzt gesichert“), wie viele Aufnahmen offen blieben, der
+      // Fehler des letzten Laufs und wann der Verwalter über den jetzigen
+      // Ausfall benachrichtigt wurde – nur Zähler und Zeitpunkte. Bestehende
+      // Geräte beginnen ohne Meldung. Nur, was fehlt – wie Schritt 12.
+      final spalten = db
+          .select('PRAGMA table_info(geraete)')
+          .map((r) => r['name'])
+          .toSet();
+      db.execute('BEGIN');
+      try {
+        for (final feld in const {
+          'sicherung_gemeldet': 'INTEGER',
+          'sicherung_erfolg': 'INTEGER',
+          'sicherung_offen': 'INTEGER',
+          'sicherung_fehler': 'TEXT',
+          'sicherung_gewarnt': 'INTEGER',
+        }.entries) {
+          if (!spalten.contains(feld.key)) {
+            db.execute(
+              'ALTER TABLE geraete ADD COLUMN ${feld.key} ${feld.value}',
+            );
+          }
+        }
+        db.execute('PRAGMA user_version = 21');
         db.execute('COMMIT');
       } on Object {
         db.execute('ROLLBACK');

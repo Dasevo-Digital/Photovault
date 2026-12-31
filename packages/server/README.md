@@ -63,6 +63,7 @@ Alles über Umgebungsvariablen, gleich ob Docker, systemd oder von Hand:
 | `PV_MELDEN_URL`           | –                     | Benachrichtigungen, siehe „Gesundheit und Benachrichtigungen“ |
 | `PV_MELDEN_ART`           | aus der Adresse       | `ntfy`, `gotify` oder `webhook`         |
 | `PV_MELDEN_TOKEN`         | –                     | Zugang beim Empfänger (ntfy, Webhook: Bearer; Gotify: Schlüssel) |
+| `PV_GERAETE_WARNUNG`      | `7`                   | nach so vielen Tagen ohne Sicherung gilt ein Telefon als überfällig; `aus`: nie |
 
 In `PV_DATEN` liegen `server.sqlite` (Konten und Geräte),
 `server.schluessel` (verschlüsselt die TOTP-Geheimnisse; beide nur für
@@ -190,7 +191,7 @@ photo_vault_server konto liste
 photo_vault_server konto passwort NAME            # neu setzen, alle Geräte ab
 photo_vault_server konto totp-zuruecksetzen NAME  # Telefon verloren
 photo_vault_server konto entsperren NAME          # nach Fehlversuchen
-photo_vault_server konto geraete NAME
+photo_vault_server konto geraete NAME             # mit „gesichert vor N Tagen, M offen“
 photo_vault_server konto abmelden NAME (GERÄT | --alle)  # --alle: auch API-Schlüssel
 photo_vault_server konto oidc-loesen NAME
 photo_vault_server konto sicherungsdoppel NAME [--seit=JJJJ-MM-TT] [--ausfuehren]
@@ -473,6 +474,7 @@ schlimmste; bei `fehler` antwortet der Server mit 503, sonst mit 200:
 | `bibliotheken` | – | eine Bibliothek lässt sich nicht öffnen |
 | `umzuege` | ein Umzug vom Rechner liegt seit einem Tag unverändert (mit Konto, Grösse und letzter Änderung) | – |
 | `kontingente` | ein Konto belegt 90 % seiner Grenze oder mehr (mit Konto, Belegung und Grenze) | – |
+| `geraete` | ein Telefon hat seit `PV_GERAETE_WARNUNG` Tagen keinen Lauf seiner Sicherung ohne Fehler gemeldet (mit Konto, Gerät, zuletzt gesichert, offenen Aufnahmen und Fehler des letzten Laufs) | – |
 | `warteschlangen` | – | – (nur Auskunft: Auswertung, Videofassungen, Prüfung von Gastdateien) |
 
 Gründe und Kontonamen stehen nur in der Antwort für Verwalter. Das
@@ -486,7 +488,10 @@ Sicherung scheitert oder überfällig ist, eine Bibliothek sich nicht öffnen
 lässt, ein Konto nach Fehlversuchen gesperrt wird und wenn ein Kontakt
 Zugang zu einem Nachlass verlangt. Er sieht alle fünf Minuten nach; bleibt
 es schlecht, kommt die Meldung einmal am Tag wieder, wird es wieder gut,
-einmal eine Entwarnung. Höchstens 30 Meldungen je Stunde.
+einmal eine Entwarnung. Ein Telefon, das nicht mehr sichert (`geraete`),
+meldet er genau einmal je Ausfall, auch über einen Neustart hinweg; der
+nächste Lauf ohne Fehler beendet den Ausfall. Höchstens 30 Meldungen je
+Stunde.
 
 ```sh
 PV_MELDEN_URL=https://ntfy.example.org/photo-vault          # ntfy, Thema als Pfad
@@ -1021,7 +1026,7 @@ Wege der Anmeldung.
 | Anfrage | |
 |---|---|
 | `GET /zustand` | Lebenszeichen; ob TOTP Pflicht und OIDC eingerichtet ist |
-| `GET /gesundheit` | aus dem Heimnetz ohne Token, sonst Verwalter: `{stufe, zeit, bereiche: {speicher, datenbank, sicherung, aussensicherung, bibliotheken, umzuege, kontingente, warteschlangen}}`; 503 bei `fehler` (siehe „Gesundheit und Benachrichtigungen“) |
+| `GET /gesundheit` | aus dem Heimnetz ohne Token, sonst Verwalter: `{stufe, zeit, bereiche: {speicher, datenbank, sicherung, aussensicherung, bibliotheken, umzuege, kontingente, geraete, warteschlangen}}`; 503 bei `fehler` (siehe „Gesundheit und Benachrichtigungen“) |
 | `POST /anmelden` | `{name, passwort, geraet}` → `{token}` oder `{schritt: totp \| totp_einrichten, vorgang, …}` |
 | `POST /einrichten` | wie `/anmelden`, legt aber zuerst das erste Konto an – nur aus dem Heimnetz (von aussen immer 403, auch mit Konten) und nur ohne Konto (sonst 409); `zustand` meldet dann `einrichten: true` |
 | `POST /anmelden/totp` | `{vorgang, code}` – Code oder Wiederherstellungscode → `{token, geraet}` |
@@ -1034,9 +1039,10 @@ Wege der Anmeldung.
 | `POST /konto/passwort` | `{alt, neu, code, andereAbmelden?}` |
 | `POST /konto/wiederherstellungscodes` | `{passwort, code}` → zehn neue |
 | `POST /konto/oidc` | `{rueckweg, pruefwert}` → `{adresse}` zum Verknüpfen |
-| `GET /geraete`, `DELETE /geraete/<id>` | angemeldete Geräte, eines abmelden |
+| `GET /geraete`, `DELETE /geraete/<id>` | angemeldete Geräte, eines abmelden; Telefone, die ihre Sicherung melden, mit `sicherung: {gemeldet, gesichert, offen, fehler, ueberfaellig}` |
+| `POST /geraete/stand` | Stand des Abgleichs `{fassung, schema, plattform, offen, erfolgreich}` und/oder das Ende eines Laufs der Sicherung `{sicherung: {offen, fehler?}}` (nur Zähler und ein Kennwort wie `serverVoll`; die Zeit nimmt der Server) |
 | `GET /konto/schluessel`, `POST /konto/schluessel`, `DELETE /konto/schluessel/<id>` | API-Schlüssel (siehe [docs/api-schluessel.md](../../docs/api-schluessel.md)) |
-| `GET /konten`, `POST /konten` | Verwalter: alle Konten; `{name, passwort, verwalter?}` legt eines an |
+| `GET /konten`, `POST /konten` | Verwalter: alle Konten, je Konto die Telefone mit ihrer Sicherung (`sicherung`, wie in `/geraete`); `{name, passwort, verwalter?}` legt eines an |
 | `POST /konten/<id>/passwort\|totp-zuruecksetzen\|entsperren`, `DELETE /konten/<id>` | Verwalter: für ein anderes Konto – `{neu}` meldet dessen Geräte ab; Entfernen legt die Bibliothek beiseite |
 | `POST /konten/<id>/kontingent` | Verwalter: `{bytes}` setzt die Grenze eines Kontos (auch des eigenen), `null` oder 0 hebt sie auf; die Kontenliste nennt `kontingent` und `belegung` wie `GET /konto/belegung` |
 | `DELETE /konten/<id>/umzug` | Verwalter: verwirft den begonnenen Umzug eines Kontos (auch des eigenen) → `{verworfen, bytes}`; die Kontenliste nennt ihn als `umzug: {bytes, dateien, zuletzt}` |

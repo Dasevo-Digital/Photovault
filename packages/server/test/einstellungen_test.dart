@@ -46,6 +46,23 @@ void main() {
     expect(() => lies({'PV_OEFFENTLICH': 'http://[x'}), throwsArgumentError);
   });
 
+  // #760: ab wann ein Telefon, das nicht mehr sichert, gemeldet wird.
+  test('PV_GERAETE_WARNUNG: Tage, Vorgabe sieben, aus schaltet ab', () {
+    expect(lies({}).geraeteWarnung, const Duration(days: 7));
+    expect(
+      lies({'PV_GERAETE_WARNUNG': '14'}).geraeteWarnung,
+      const Duration(days: 14),
+    );
+    expect(lies({'PV_GERAETE_WARNUNG': 'aus'}).geraeteWarnung, isNull);
+    expect(lies({'PV_GERAETE_WARNUNG': '0'}).geraeteWarnung, isNull);
+    expect(
+      () => lies({'PV_GERAETE_WARNUNG': 'viel'}),
+      meldet('PV_GERAETE_WARNUNG: „viel“ ist keine ganze Zahl'),
+    );
+    expect(() => lies({'PV_GERAETE_WARNUNG': '-3'}), throwsArgumentError);
+    expect(() => lies({'PV_GERAETE_WARNUNG': '400'}), throwsArgumentError);
+  });
+
   // #460: Der Server sagt beim Start, wenn er in UTC rechnet – bis #455
   // gelöst ist, gehört dieselbe Zeitzone wie auf den Geräten dazu.
   test('Hinweis auf die Zeitzone nur in UTC', () {

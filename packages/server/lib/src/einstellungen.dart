@@ -36,6 +36,7 @@ import 'oidc.dart';
 /// | `PV_MELDEN_URL`      | –                     | Benachrichtigungen (ntfy, Gotify, Webhook; #535) |
 /// | `PV_MELDEN_ART`      | aus der Adresse       | `ntfy`, `gotify` oder `webhook`       |
 /// | `PV_MELDEN_TOKEN`    | –                     | Zugang beim Empfänger                 |
+/// | `PV_GERAETE_WARNUNG` | `7`                   | Tage ohne Sicherung, ab denen ein Telefon als überfällig gilt (#760); `aus`: nie |
 ///
 /// Ohne `PV_ONNXRUNTIME` rechnet kein Modell: Der Server nimmt Fotos an und
 /// zeigt sie, wertet aber nichts aus, was ein Modell braucht. Ohne die drei
@@ -66,6 +67,7 @@ class Einstellungen {
     this.oeffentlich,
     this.oidc,
     this.melden,
+    this.geraeteWarnung = const Duration(days: 7),
     this.heimadresse,
     this.heimnetzPort = 8791,
   }) : modelle = modelle ?? Directory(p.join(daten.path, 'modelle')),
@@ -138,6 +140,7 @@ class Einstellungen {
       oeffentlich: oeffentlich,
       oidc: _oidcAus(u, oeffentlich),
       melden: Meldeziel.aus(u),
+      geraeteWarnung: _geraeteWarnung(u['PV_GERAETE_WARNUNG']),
       heimadresse: heimadresse,
       heimnetzPort: heimnetzPort,
     );
@@ -266,6 +269,20 @@ class Einstellungen {
     return (stunde: h, minute: min);
   }
 
+  /// `PV_GERAETE_WARNUNG` in Tagen (#760); `aus` oder `0` schaltet die
+  /// Warnung ab.
+  static Duration? _geraeteWarnung(String? text) {
+    final t = (text ?? '').trim().toLowerCase();
+    if (const {'aus', 'off', 'nein', 'no', 'false'}.contains(t)) return null;
+    final tage = _zahl('PV_GERAETE_WARNUNG', t, 7);
+    if (tage < 0 || tage > 365) {
+      throw ArgumentError(
+        'PV_GERAETE_WARNUNG: „$text“ – 1 bis 365 Tage, 0 oder aus für keine',
+      );
+    }
+    return tage == 0 ? null : Duration(days: tage);
+  }
+
   static int _prozent(String? text, int vorgabe) {
     final w = _zahl('PV_SPEICHER_WARNUNG', text, vorgabe);
     if (w < 1 || w > 99) {
@@ -347,6 +364,11 @@ class Einstellungen {
 
   /// Wohin Benachrichtigungen gehen (`PV_MELDEN_URL`, #535); `null`: keine.
   final Meldeziel? melden;
+
+  /// So lange darf ein Telefon nicht sichern, bevor die Gesundheit es als
+  /// überfällig meldet (`PV_GERAETE_WARNUNG` in Tagen, Vorgabe 7, #760);
+  /// `null`: nie.
+  final Duration? geraeteWarnung;
 
   /// Wo die Geräte den Server im Heimnetz finden (`PV_HEIMADRESSE`, #699);
   /// `null`: kein Weg übers Heimnetz.

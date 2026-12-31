@@ -845,6 +845,88 @@ void main() {
       },
     );
 
+    // #760: Das Ende eines Laufs der Sicherung eines Telefons.
+    test('ein Telefon meldet seine Sicherung: nur Zähler und Kennwort, die '
+        'Zeit nimmt der Server, ein Fehler gilt nicht als gesichert', () async {
+      final token = await melde('statuskonto');
+      Future<Map<String, Object?>> geraet() async =>
+          (((await jsonAus(
+                            await frag('GET', '/api/v1/geraete', token: token),
+                          ))['geraete']
+                          as List)
+                      .single
+                  as Map)
+              .cast<String, Object?>();
+      Future<int> sende(Object? inhalt) async => (await frag(
+        'POST',
+        '/api/v1/geraete/stand',
+        token: token,
+        json: inhalt,
+      )).statusCode;
+
+      expect((await geraet()).containsKey('sicherung'), isFalse);
+      expect(
+        await sende({
+          'sicherung': {'offen': 3, 'fehler': null},
+        }),
+        200,
+      );
+      var s = ((await geraet())['sicherung']! as Map).cast<String, Object?>();
+      expect(s['offen'], 3);
+      expect(s['fehler'], isNull);
+      expect(s['gesichert'], isNotNull);
+      expect(s['gemeldet'], s['gesichert']);
+      expect(s['ueberfaellig'], isFalse);
+      final gesichert = s['gesichert'];
+
+      expect(
+        await sende({
+          'sicherung': {'offen': 7, 'fehler': 'kontingentVoll'},
+        }),
+        200,
+      );
+      s = ((await geraet())['sicherung']! as Map).cast<String, Object?>();
+      expect(s['offen'], 7);
+      expect(s['fehler'], 'kontingentVoll');
+      expect(s['gesichert'], gesichert, reason: 'ein Fehler sichert nichts');
+      // Der Stand des Abgleichs bleibt davon unberührt.
+      expect((await geraet())['clientSchema'], isNull);
+
+      for (final schlecht in <Object?>[
+        {'sicherung': 'ja'},
+        {
+          'sicherung': {'offen': -1},
+        },
+        {
+          'sicherung': {'offen': 1, 'fehler': 'Speicher voll!'},
+        },
+        {
+          'sicherung': {'offen': 1, 'datei': 'IMG_0001.HEIC'},
+        },
+        {
+          'sicherung': {'fehler': null},
+        },
+        <String, Object?>{},
+      ]) {
+        expect(await sende(schlecht), 400, reason: '$schlecht');
+      }
+      // Beides in einer Meldung geht auch.
+      expect(
+        await sende({
+          'fassung': '1.6.2',
+          'schema': 100,
+          'plattform': 'ios',
+          'offen': 0,
+          'erfolgreich': true,
+          'sicherung': {'offen': 0},
+        }),
+        200,
+      );
+      final beides = await geraet();
+      expect(beides['clientSchema'], 100);
+      expect((beides['sicherung']! as Map)['fehler'], isNull);
+    });
+
     test('anmelden, Konto und Geräte ansehen, abmelden', () async {
       final zustand = await jsonAus(await frag('GET', '/api/v1/zustand'));
       expect(zustand['anmeldung'], {

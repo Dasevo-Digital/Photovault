@@ -389,11 +389,18 @@ class Anmeldungsapi {
   Response geraete(Request anfrage) => _json({
     'schema': AppDatabase.aktuelleSchemaVersion,
     'geraete': [
-      for (final g in konten.geraete(kontoVon(anfrage).id)) g.alsJson(),
+      for (final g in konten.geraete(kontoVon(anfrage).id))
+        g.alsJson(ueberfaellig: konten.sicherungUeberfaellig(g)),
     ],
     'dieses': geraetVon(anfrage).id,
   });
 
+  /// Zwei Meldungen über denselben Weg: der Stand des Abgleichs
+  /// (`{fassung, schema, plattform, offen, erfolgreich}`, vom Abgleich der
+  /// Apps) und das Ende eines Laufs der Sicherung eines Telefons
+  /// (`{sicherung: {offen, fehler}}`, #760) – einzeln oder zusammen.
+  /// Ein Server bis 3.91 kennt `sicherung` nicht und antwortet 400; die
+  /// Handy-App lässt es dabei.
   Future<Response> geraetestand(Request anfrage) async {
     try {
       final bytes = <int>[];
@@ -411,19 +418,52 @@ class Anmeldungsapi {
           'plattform',
           'offen',
           'erfolgreich',
+          'sicherung',
         }.contains(k),
       )) {
         throw const FormatException('pv_geraetestand');
       }
-      final ok = konten.meldeGeraetestand(
-        kontoVon(anfrage).id,
-        geraetVon(anfrage).id,
-        fassung: j['fassung'] as String?,
-        schema: j['schema'] as int,
-        plattform: j['plattform'] as String,
-        offen: j['offen'] as int,
-        erfolgreich: j['erfolgreich'] as bool,
-      );
+      final konto = kontoVon(anfrage).id, geraet = geraetVon(anfrage).id;
+      final sicherung = j['sicherung'];
+      final abgleich = j.keys.any((k) => k != 'sicherung');
+      if (sicherung == null && !abgleich) {
+        throw const FormatException('pv_geraetestand');
+      }
+      // Erst alles prüfen, dann schreiben: Eine halb gültige Meldung soll
+      // nicht halb ankommen.
+      final ({int offen, String? fehler})? lauf;
+      if (sicherung == null) {
+        lauf = null;
+      } else {
+        final s = (sicherung as Map).cast<String, Object?>();
+        if (s.keys.any((k) => k != 'offen' && k != 'fehler')) {
+          throw const FormatException('pv_sicherungsstand');
+        }
+        lauf = (offen: s['offen'] as int, fehler: s['fehler'] as String?);
+        Kontodienst.pruefeSicherung(offen: lauf.offen, fehler: lauf.fehler);
+      }
+      var ok = true;
+      if (abgleich) {
+        ok = konten.meldeGeraetestand(
+          konto,
+          geraet,
+          fassung: j['fassung'] as String?,
+          schema: j['schema'] as int,
+          plattform: j['plattform'] as String,
+          offen: j['offen'] as int,
+          erfolgreich: j['erfolgreich'] as bool,
+        );
+      }
+      if (lauf != null) {
+        ok =
+            konten.meldeSicherung(
+              konto,
+              geraet,
+              offen: lauf.offen,
+              fehler: lauf.fehler,
+            ) &&
+            ok;
+      }
       return _json({'gespeichert': ok}, status: ok ? 200 : 404);
     } on FormatException {
       return _json({'fehler': 'Ungültiger Gerätestand'}, status: 400);

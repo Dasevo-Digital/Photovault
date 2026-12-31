@@ -49,7 +49,12 @@ Future<void> main(List<String> argumente) async {
   final laufsperre = await Laufsperre.nimm(e.daten);
   final sdb = Serverdatenbank.oeffne(e.serverdatenbank);
   final tresor = Tresorschluessel.ladeOderLegeAn(e.tresorschluessel);
-  final konten = Kontodienst(sdb, tresor, totpPflicht: e.totpPflicht);
+  final konten = Kontodienst(
+    sdb,
+    tresor,
+    totpPflicht: e.totpPflicht,
+    sicherungSchwelle: e.geraeteWarnung,
+  );
   if (e.alteZugangsdatei.existsSync()) {
     protokoll(
       '${e.alteZugangsdatei.path} gilt nicht mehr – angemeldet wird mit '

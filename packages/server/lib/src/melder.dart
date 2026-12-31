@@ -154,6 +154,9 @@ class Melder {
 /// Datenbank nicht beschreibbar, eine Sicherung gescheitert oder überfällig,
 /// eine Bibliothek nicht zu öffnen. Bleibt es schlecht, kommt die Meldung
 /// alle [erinnerung] wieder; wird es wieder gut, einmal eine Entwarnung.
+///
+/// Telefone, die nicht mehr sichern (#760), meldet sie anders: genau
+/// einmal je Gerät und Ausfall (siehe [_geraete]).
 class Gesundheitsmeldungen {
   Gesundheitsmeldungen(
     this.gesundheit,
@@ -231,6 +234,75 @@ class Gesundheitsmeldungen {
       );
       if (ok || vorher == stufe) _gemeldet[name] = stufe;
     }
+    await _geraete(
+      bereiche['geraete'] as Map<String, Object?>?,
+      DateTime.tryParse('${g['zeit']}') ?? DateTime.now(),
+    );
+  }
+
+  /// Je Telefon, das nicht mehr sichert (#760), eine Meldung – nicht wie
+  /// die Bereiche oben einmal am Tag wieder und ohne Entwarnung: Ein
+  /// Telefon, das liegen bleibt, soll den Verwalter nicht jeden Tag
+  /// erinnern, und eines, das danach ausfällt, nicht hinter dem ersten
+  /// warten. Wer gemeldet ist, steht in der Serverdatenbank
+  /// ([Kontodienst.merkeSicherungGewarnt]) und übersteht so einen
+  /// Neustart; ein Lauf ohne Fehler beendet den Ausfall, der nächste wird
+  /// wieder gemeldet. Ging die Meldung nicht hinaus, versucht es die
+  /// nächste Runde.
+  Future<void> _geraete(Map<String, Object?>? b, DateTime jetzt) async {
+    final liste = (b?['ueberfaellig'] as List?) ?? const [];
+    for (final g in liste.whereType<Map>()) {
+      if (g['gewarnt'] != null) continue;
+      final id = '${g['id']}';
+      final ok = await melder.melde(
+        'geraete.$id',
+        titel: 'Photo Vault: ein Telefon sichert nicht mehr',
+        text: geraetText(g, jetzt),
+        // Nur gegen zwei Runden zugleich; danach steht es in der Datenbank.
+        ruhe: const Duration(hours: 1),
+      );
+      if (ok) gesundheit.konten.merkeSicherungGewarnt(id);
+    }
+  }
+
+  /// Was ein Telefon zuletzt als Fehler meldete (#760) – die Kennwörter
+  /// der Handy-App (`Laufabbruch` und `keineAufnahmen`).
+  static const _sicherungsfehler = {
+    'serverVoll': 'Speicher des Servers voll',
+    'kontingentVoll': 'Speichergrenze des Kontos erreicht',
+    'serverWeg': 'Server nicht erreichbar',
+    'keineAufnahmen':
+        'keine Aufnahmen gefunden – darf die App auf die Fotos zugreifen?',
+  };
+
+  /// Der Text der Meldung über ein Telefon [g] (ein Eintrag aus
+  /// `geraete.ueberfaellig` der [Gesundheit]).
+  static String geraetText(Map<Object?, Object?> g, DateTime jetzt) {
+    final gesichert = DateTime.tryParse('${g['gesichert']}');
+    final seit = gesichert ?? DateTime.tryParse('${g['angelegt']}');
+    final tage = seit == null ? null : jetzt.difference(seit).inDays;
+    final fehler = g['fehler'];
+    final gemeldet = '${g['gemeldet'] ?? ''}';
+    return [
+      '„${g['name']}“ von „${g['konto']}“ hat ',
+      if (gesichert != null)
+        'seit $tage Tagen nicht gesichert (zuletzt '
+            '${'${g['gesichert']}'.substring(0, 10)})'
+      else
+        'seit der Anmeldung${tage == null ? '' : ' vor $tage Tagen'} nie '
+            'gesichert',
+      if (g['offen'] case final int offen when offen > 0)
+        ', $offen Aufnahmen sind nicht auf dem Server',
+      '. ',
+      if (fehler is String)
+        'Letzter Lauf'
+            '${gemeldet.length >= 10 ? ' am ${gemeldet.substring(0, 10)}' : ''}: '
+            '${_sicherungsfehler[fehler] ?? fehler}.'
+      else
+        'Seitdem meldete es keinen Lauf – ist die App gelöscht oder '
+            'abgemeldet, oder startet das Telefon sie nicht mehr im '
+            'Hintergrund?',
+    ].join();
   }
 
   static const _namen = {

@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:photo_vault_server/photo_vault_server.dart';
+import 'package:photo_vault_server/src/verwaltung.dart' show sicherungszeile;
 import 'package:test/test.dart';
 
 /// Die Kommandozeile `photo_vault_server konto …`: Rückgabewerte wie bei
@@ -54,6 +55,34 @@ void main() {
     );
     // Das Zurückspielen tauscht sie aus – angelegt wird sie dafür nicht.
     expect(e.serverdatenbank.existsSync(), isFalse);
+  });
+
+  // #760: `konto geraete` sagt, wie es um die Sicherung eines Telefons steht.
+  test('die Zeile zur Sicherung eines Telefons', () async {
+    var jetzt = DateTime(2026, 12, 1, 12);
+    final sdb = Serverdatenbank.imSpeicher();
+    addTearDown(sdb.schliesse);
+    final konten = Kontodienst(
+      sdb,
+      Tresorschluessel(List.filled(32, 9)),
+      passwort: const Passwort(speicher: 64, durchgaenge: 1),
+      totpPflicht: false,
+      uhr: () => jetzt,
+    );
+    final erika = await konten.legeAn('erika', 'ein langes passwort');
+    final telefon = konten.meldeAn(erika.id, 'Telefon', 'x').geraet;
+    Geraet g() => konten.geraete(erika.id).single;
+    String zeile() => sicherungszeile(g(), jetzt, konten.sicherungSchwelle);
+
+    expect(zeile(), isEmpty, reason: 'meldet keine Sicherung');
+    konten.meldeSicherung(erika.id, telefon.id, offen: 2);
+    expect(zeile(), '  gesichert heute, 2 offen');
+    jetzt = jetzt.add(const Duration(days: 9));
+    konten.meldeSicherung(erika.id, telefon.id, offen: 3, fehler: 'serverVoll');
+    expect(
+      zeile(),
+      '  gesichert vor 9 Tagen, 3 offen, letzter Lauf: serverVoll  ÜBERFÄLLIG',
+    );
   });
 
   test('abmelden --alle widerruft auch die API-Schlüssel (#542)', () async {
