@@ -404,7 +404,13 @@ class Sicherungslauf {
             bekannt.startsWith('bearbeitet:')) &&
         bekannt != 'bearbeitet:ohne') {
       try {
-        if (await frage() == bekannt) return true;
+        final jetzt = await frage();
+        if (jetzt == bekannt) return true;
+        // In Fotos zurückgesetzt (#773): Eine Zeitlupe trägt danach keine
+        // Bearbeitung mehr, spielt aber mit der Standardstelle – eine
+        // andere Fassung. Bis dahin trug der Lauf nur das Datum nach, und
+        // der Server zeigte weiter die alte Zeitlupenstelle.
+        if (x.zeitlupe && jetzt != null) return false;
       } on Object {
         // Wie ohne Kennzeichen.
       }

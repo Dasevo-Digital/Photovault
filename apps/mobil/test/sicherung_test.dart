@@ -1340,6 +1340,45 @@ void main() {
       expect(stand.videofassung('z'), 'zeitlupe:ab12');
     });
 
+    test('eine in Fotos zurückgesetzte Zeitlupe bekommt wieder die Fassung '
+        'mit der Standardstelle (#773)', () async {
+      final clip = film('IMG_7730.MOV', 773);
+      var gerendert = 0;
+      File fassung() => film('IMG_7730_bearbeitet.mov', 7730 + gerendert++);
+      rolle.zeitlupe(
+        'r',
+        clip,
+        fassung: fassung,
+        kennzeichen: 'zeitlupe:ef56',
+        amTelefon: true,
+      );
+      expect((await lauf().laufe()).hochgeladen, 1);
+      final id = (await zeile('IMG_7730.MOV'))['id'] as String;
+      final eigene = await original(id);
+
+      // „Zurücksetzen“ in Fotos: keine Bearbeitung mehr, neuer
+      // Änderungsstand – das sah bis dahin aus wie ein Favorit (#595).
+      rolle.zeitlupe(
+        'r',
+        clip,
+        fassung: fassung,
+        amTelefon: false,
+        geaendert: DateTime(2025, 9),
+      );
+      expect((await lauf().laufe()).hochgeladen, 1);
+      expect(gerendert, 2);
+      expect(stand.videofassung('r'), 'zeitlupe:ohne');
+      final z = await zeile('IMG_7730.MOV');
+      expect(z['id'], id);
+      expect(await original(id), isNot(eigene), reason: 'die neue oben');
+      expect((z['serie'] as Map)['groesse'], 3);
+
+      // Danach ist es wieder nur ein Favorit.
+      rolle.bearbeite('r', amTelefon: false);
+      expect((await lauf().laufe()).hochgeladen, 0);
+      expect(gerendert, 2);
+    });
+
     test(
       'Zeitlupen, die bis 3.90 nur als Clip gingen, kommen nach (#750)',
       () async {
