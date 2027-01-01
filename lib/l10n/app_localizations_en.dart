@@ -2021,6 +2021,17 @@ class AppTexteEn extends AppTexte {
   String get modellNafnetLizenz => 'MIT (NAFNet, Megvii Research)';
 
   @override
+  String get modellSchaerfenTitel => 'AI sharpen (NAFNet)';
+
+  @override
+  String get modellSchaerfenText =>
+      'Sharpens photos blurred by camera shake without changing the resolution; the result is added as a variant next to the original. Trained on motion blur, it helps only a little against missed focus. Runs on the device in the AI restoration queue, a few minutes depending on size.';
+
+  @override
+  String get modellSchaerfenLizenz =>
+      'MIT (NAFNet, Megvii Research), Apache 2.0 (BasicSR)';
+
+  @override
   String get entwEntrauschen => 'AI denoise …';
 
   @override
@@ -4742,6 +4753,25 @@ class AppTexteEn extends AppTexte {
   @override
   String get hochskalierenUngespeichert =>
       'Unsaved changes don\'t count – the last saved development is upscaled.';
+
+  @override
+  String get schaerfenMenue => 'AI sharpen';
+
+  @override
+  String get schaerfenModellFehlt =>
+      'AI sharpen needs the model “AI sharpen (NAFNet)”. You can download it under Settings → AI models.';
+
+  @override
+  String get schaerfenEingereiht =>
+      'Queued for AI sharpening. The result will appear as a variant next to the original.';
+
+  @override
+  String get schaerfenAuftrag => 'AI sharpen';
+
+  @override
+  String schaerfenAuftragName(String name) {
+    return '$name – AI sharpen';
+  }
 
   @override
   String personSchwelleWieAllgemein(String allgemein) {

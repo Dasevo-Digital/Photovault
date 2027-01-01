@@ -423,6 +423,32 @@ class ModelCatalog {
     ],
   );
 
+  /// NAFNet gegen Bewegungsunschärfe – für „KI-Schärfen“ (#616): ein
+  /// verwackeltes Foto als neue Variante neben dem Original. Der Export
+  /// stammt aus dem OpenCV Model Zoo (`models/deblurring_nafnet`, dort als
+  /// quantisiertes Modell beschrieben), gespiegelt im Verzeichnis `opencv`
+  /// auf Hugging Face und auf den Commit festgelegt; Prüfsumme und Grösse
+  /// sind die des Git-LFS-Objekts, auf GitHub und Hugging Face gleich.
+  ///
+  /// Eingabe laut Beispiel des Zoos ein Bild beliebiger Grösse als
+  /// [1,3,h,w] float32 RGB 0..1, Ausgabe gleich gross. Die Namen der Ein-
+  /// und Ausgabe nennt der Zoo nicht; `Schaerfdienst` nimmt die, die die
+  /// Sitzung meldet. Gerechnet wird wie beim Entrauschen kachelweise auf
+  /// der CPU, die Kanten auf ein Vielfaches von 16 aufgefüllt.
+  /// Lizenz MIT (megvii-research/NAFNet) und Apache 2.0 (BasicSR).
+  static const schaerfen = ModelCatalogEntry(
+    id: 'deblur_nafnet_opencv',
+    sourceUrl: 'https://huggingface.co/opencv/deblurring_nafnet',
+    files: [
+      ModelFile(
+        'deblur_nafnet_2025may.onnx',
+        'https://huggingface.co/opencv/deblurring_nafnet/resolve/f1f255116cdb628a311d2b5749871189a4639d84/deblurring_nafnet_2025may.onnx',
+        '07263f416febecce10193dd648e950b22e397cf521eedab1a114ef77b2bc9587',
+        91736251,
+      ),
+    ],
+  );
+
   /// Gemeinsames Wörterbuch beider Übersetzungsrichtungen.
   ///
   /// Die `tokenizer.json` von `Xenova/opus-mt-en-de` und
@@ -713,6 +739,7 @@ class ModelCatalog {
     tiere,
     neuralRestore,
     entrauschen,
+    schaerfen,
     inpainting,
     kolorieren,
     kratzer,

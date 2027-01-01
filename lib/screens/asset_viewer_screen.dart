@@ -78,6 +78,7 @@ enum _ContextMenuAction {
   entwicklungEinfuegen,
   originalHerstellen,
   hochskalieren,
+  schaerfen,
   freistellen,
   liveLangzeitbelichtung,
   liveAbpraller,
@@ -1349,6 +1350,12 @@ class _AssetViewerScreenState extends State<AssetViewerScreen>
           Icons.open_in_full,
           t.hochskalierenMenue,
         ),
+      // KI-Schärfen (#616): wie das Hochskalieren, in derselben
+      // Warteschlange.
+      if (widget.library != null &&
+          _currentAsset.type == 'IMAGE' &&
+          _bearbeitbar)
+        punkt(_ContextMenuAction.schaerfen, Icons.deblur, t.schaerfenMenue),
       // Motiv freistellen (#616): ebenfalls nur Fotos ausserhalb des
       // gesperrten Ordners, das Ergebnis wird eine offene Aufnahme.
       if (widget.library != null &&
@@ -1546,6 +1553,12 @@ class _AssetViewerScreenState extends State<AssetViewerScreen>
       case _ContextMenuAction.hochskalieren:
         await hochskalierenAnbieten(
           context,
+          warteschlange: widget.library?.restoreQueue,
+          asset: _currentAsset,
+        );
+      case _ContextMenuAction.schaerfen:
+        await schaerfenEinreihen(
+          AppTexte.of(context),
           warteschlange: widget.library?.restoreQueue,
           asset: _currentAsset,
         );

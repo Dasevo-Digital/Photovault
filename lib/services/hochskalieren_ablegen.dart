@@ -37,11 +37,11 @@ class Hochskalierablage {
     required this.originalId,
     required Uint8List this.jpeg,
     required this.faktor,
+    this.name,
     this.abgebrochen,
     this.hochladeort,
     this.hochladeortMerken,
-  }) : datei = null,
-       name = null;
+  }) : datei = null;
 
   /// **Eine abgeleitete Aufnahme aus einer fertigen Datei (#542):** ein
   /// Live-Effekt oder ein bearbeitetes Video, das als neue Aufnahme

@@ -247,6 +247,11 @@ class RestoreQueueService {
   /// wird ([legeRestauriertAb]). Es läuft nicht über die Warteschlange.
   ModellHalter<Entrauschdienst>? entrauschHalter;
 
+  /// Das Modell für das KI-Schärfen (#616). Es rechnet in dieser
+  /// Warteschlange wie das Hochskalieren und legt sein Ergebnis ebenso als
+  /// Variante ab ([hochskaliertAblegen]).
+  ModellHalter<Schaerfdienst>? schaerfHalter;
+
   /// Legt das Ergebnis eines Hochskalier-Auftrags (#500) als Variante neben
   /// sein Original und gibt die Kennung der neuen Aufnahme zurück – `null`,
   /// wenn genau diese Datei schon da war und nicht mehr eingeordnet werden
@@ -298,6 +303,12 @@ class RestoreQueueService {
   Future<String> enqueue(String assetId) =>
       _legeAn(assetId, faktor: null, id: const Uuid().v4());
 
+  /// Reiht das KI-Schärfen von [assetId] ein (#616): wie [hochskalieren],
+  /// nur ohne Vergrösserung und mit dem eigenen Modell ([schaerfHalter]).
+  /// Dasselbe Foto wird nicht zweimal zugleich geschärft.
+  Future<String> schaerfen(String assetId) =>
+      _legeAn(assetId, faktor: null, schaerfen: true, id: schaerfAuftragsId());
+
   /// Reiht das Hochskalieren von [assetId] um [faktor] ein (#500) – in
   /// dieselbe Warteschlange wie die Restaurierung, als Auftrag, dessen
   /// Kennung den Faktor trägt (siehe [hochskalierAuftragsId]).
@@ -324,11 +335,17 @@ class RestoreQueueService {
     String assetId, {
     required int? faktor,
     required String id,
+    bool schaerfen = false,
   }) async {
-    if (_beendet || restoreHalter?.installiert != true) {
+    final halter = schaerfen ? schaerfHalter : restoreHalter;
+    if (_beendet || halter?.installiert != true) {
       throw const RestaurierungNichtVerfuegbar();
     }
-    final existing = await _aktiverAuftrag(assetId, faktor);
+    final existing = await _aktiverAuftrag(
+      assetId,
+      faktor,
+      schaerfen: schaerfen,
+    );
     if (existing != null) return existing.id;
     if (_beendet) throw const RestaurierungNichtVerfuegbar();
 
@@ -354,7 +371,12 @@ class RestoreQueueService {
   /// diesen Faktor. Nicht mehr [AppDatabase.activeRestoreJobForAsset]: Die
   /// fragt nach irgendeinem Auftrag des Fotos, und ein wartendes
   /// Hochskalieren hätte eine Restaurierung desselben Fotos verschluckt.
-  Future<RestoreJobData?> _aktiverAuftrag(String assetId, int? faktor) async {
+  /// Mit [schaerfen] ein KI-Schärfen (#616).
+  Future<RestoreJobData?> _aktiverAuftrag(
+    String assetId,
+    int? faktor, {
+    bool schaerfen = false,
+  }) async {
     final aktiv =
         await (_db.select(_db.restoreJobs)..where(
               (t) =>
@@ -367,7 +389,8 @@ class RestoreQueueService {
     return aktiv
         .where(
           (j) =>
-              istHochskalierauftrag(j.id) == (faktor != null) &&
+              istSchaerfauftrag(j.id) == schaerfen &&
+              istHochskalierauftrag(j.id) == (faktor != null || schaerfen) &&
               hochskalierfaktor(j.id) == faktor,
         )
         .firstOrNull;
@@ -409,8 +432,12 @@ class RestoreQueueService {
     }
     final art = istHochskalierauftrag(job.id);
     final faktor = hochskalierfaktor(job.id);
-    if (!art || faktor != null) {
-      if (await _aktiverAuftrag(job.assetId, faktor) != null) return;
+    final schaerfen = istSchaerfauftrag(job.id);
+    if (!art || faktor != null || schaerfen) {
+      if (await _aktiverAuftrag(job.assetId, faktor, schaerfen: schaerfen) !=
+          null) {
+        return;
+      }
     }
     await _db.requeueRestoreJob(jobId);
     if (waitForIdle) {
@@ -568,7 +595,10 @@ class RestoreQueueService {
   Future<void> _process(RestoreJobData job) async {
     // Ein Hochskalier-Auftrag (#500) trägt seinen Faktor in der Kennung.
     final faktor = hochskalierfaktor(job.id);
-    if (istHochskalierauftrag(job.id) && faktor == null) {
+    // KI-Schärfen (#616): ein eigenes Modell, sonst wie ein Hochskalieren
+    // ohne Vergrösserung.
+    final schaerfen = istSchaerfauftrag(job.id);
+    if (istHochskalierauftrag(job.id) && faktor == null && !schaerfen) {
       await _status(
         job.id,
         'failed',
@@ -588,8 +618,10 @@ class RestoreQueueService {
     // (neuer Modell-Download), soll [zurueckgeben] weiterhin auf DIESEM
     // (dann "retirierten", aber noch gültigen) Halter aufgerufen werden –
     // sonst bliebe sein Nutzerzähler für immer > 0 und er würde nie entsorgt.
-    final halter = restoreHalter;
-    RestoreService? service;
+    final ModellHalter<Object>? halter = schaerfen
+        ? schaerfHalter
+        : restoreHalter;
+    Object? service;
     if (fertig == null) {
       try {
         service = await halter?.leihen();
@@ -642,7 +674,8 @@ class RestoreQueueService {
         );
         return;
       }
-      if (faktor != null && (asset.type != 'IMAGE' || asset.isTrashed)) {
+      if ((faktor != null || schaerfen) &&
+          (asset.type != 'IMAGE' || asset.isTrashed)) {
         await _verwirfErgebnis(job.id);
         await _status(
           job.id,
@@ -653,10 +686,18 @@ class RestoreQueueService {
         );
         return;
       }
-      final ergebnis = fertig ?? await _rechne(job, asset, faktor, service!);
+      final ergebnis =
+          fertig ?? await _rechne(job, asset, schaerfen ? 1 : faktor, service!);
       if (_beendet || ergebnis == null) return;
 
-      final ablage = faktor == null
+      final ablage = schaerfen
+          ? _speichereHochskaliert(
+              job,
+              1,
+              ergebnis,
+              name: schaerfName(asset.originalFileName),
+            )
+          : faktor == null
           ? _speichereErgebnis(job, ergebnis)
           : _speichereHochskaliert(job, faktor, ergebnis);
       _ablage = ablage;
@@ -699,12 +740,13 @@ class RestoreQueueService {
 
   /// Rechnet [job] und hebt das Ergebnis auf (siehe [Auftragsergebnisse]).
   /// `null`, wenn nichts abzulegen ist – der Grund steht dann schon am
-  /// Auftrag, oder die App wird beendet.
+  /// Auftrag, oder die App wird beendet. [faktor] `null` ist eine
+  /// Restaurierung, 1 mit einem [Schaerfdienst] ein KI-Schärfen (#616).
   Future<Uint8List?> _rechne(
     RestoreJobData job,
     AssetData asset,
     int? faktor,
-    RestoreService service,
+    Object service,
   ) async {
     final targetWidth = asset.widthPx;
     final targetHeight = asset.heightPx;
@@ -764,14 +806,25 @@ class RestoreQueueService {
 
     // Dekodieren, Kacheln, Zusammensetzen und das JPEG schreiben laufen
     // im Isolat des Laufs, nicht auf dem Faden der Oberfläche (#14).
-    final lauf = faktor == null
-        ? service.starteJpeg(jpegBytes, quality: 92, onProgress: fortschritt)
-        : service.starteHochskalieren(
-            jpegBytes,
-            faktor: faktor,
-            quality: 92,
-            onProgress: fortschritt,
-          );
+    final lauf = switch (service) {
+      Schaerfdienst s => s.starteJpeg(
+        jpegBytes,
+        quality: 92,
+        onProgress: fortschritt,
+      ),
+      RestoreService s when faktor == null => s.starteJpeg(
+        jpegBytes,
+        quality: 92,
+        onProgress: fortschritt,
+      ),
+      RestoreService s => s.starteHochskalieren(
+        jpegBytes,
+        faktor: faktor!,
+        quality: 92,
+        onProgress: fortschritt,
+      ),
+      _ => throw StateError('pv_modell_unbekannt'),
+    };
     _lauf = lauf;
     // Kam in der Zwischenzeit eine Eingabe, wartet er von Anfang an.
     if (!_idle) lauf.pausieren();
@@ -845,8 +898,9 @@ class RestoreQueueService {
   Future<void> _speichereHochskaliert(
     RestoreJobData job,
     int faktor,
-    Uint8List jpeg,
-  ) async {
+    Uint8List jpeg, {
+    String? name,
+  }) async {
     final ablegen =
         hochskaliertAblegen ??
         (Hochskalierablage ablage) => legeHochskaliertAb(
@@ -861,6 +915,7 @@ class RestoreQueueService {
         originalId: job.assetId,
         jpeg: jpeg,
         faktor: faktor,
+        name: name,
         abgebrochen: () => _beendet,
         hochladeort: await ergebnisse.hochladeort(job.id),
         hochladeortMerken: (ort) => ergebnisse.merkeHochladeort(job.id, ort),

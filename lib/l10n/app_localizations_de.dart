@@ -2038,6 +2038,17 @@ class AppTexteDe extends AppTexte {
   String get modellNafnetLizenz => 'MIT (NAFNet, Megvii Research)';
 
   @override
+  String get modellSchaerfenTitel => 'KI-Schärfen (NAFNet)';
+
+  @override
+  String get modellSchaerfenText =>
+      'Schärft verwackelte Fotos nach, ohne die Auflösung zu ändern; das Ergebnis kommt als Variante neben das Original. Trainiert auf Bewegungsunschärfe, gegen einen verfehlten Fokus hilft es nur wenig. Rechnet auf dem Gerät in der Warteschlange der KI-Restaurierung, je nach Größe einige Minuten.';
+
+  @override
+  String get modellSchaerfenLizenz =>
+      'MIT (NAFNet, Megvii Research), Apache 2.0 (BasicSR)';
+
+  @override
   String get entwEntrauschen => 'KI-Entrauschen …';
 
   @override
@@ -4771,6 +4782,25 @@ class AppTexteDe extends AppTexte {
   @override
   String get hochskalierenUngespeichert =>
       'Noch nicht gespeicherte Änderungen zählen nicht – gerechnet wird die zuletzt gespeicherte Entwicklung.';
+
+  @override
+  String get schaerfenMenue => 'KI-Schärfen';
+
+  @override
+  String get schaerfenModellFehlt =>
+      'KI-Schärfen braucht das Modell „KI-Schärfen (NAFNet)“. Es lässt sich unter Einstellungen → KI-Modelle laden.';
+
+  @override
+  String get schaerfenEingereiht =>
+      'Zum KI-Schärfen eingereiht. Das Ergebnis erscheint als Variante neben dem Original.';
+
+  @override
+  String get schaerfenAuftrag => 'KI-Schärfen';
+
+  @override
+  String schaerfenAuftragName(String name) {
+    return '$name – KI-Schärfen';
+  }
 
   @override
   String personSchwelleWieAllgemein(String allgemein) {

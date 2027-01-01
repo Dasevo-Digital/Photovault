@@ -193,7 +193,9 @@ mixin _Bedienfelder on _EntwickelnBasis {
                 children: [
                   Expanded(
                     child: Text(
-                      faktor == null
+                      istSchaerfauftrag(auftrag.id)
+                          ? t.schaerfenAuftrag
+                          : faktor == null
                           ? t.entwRestaurierungLaeuft
                           : t.hochskalierenAuftrag(faktor),
                       style: const TextStyle(color: Colors.white, fontSize: 13),

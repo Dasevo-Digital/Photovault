@@ -1152,6 +1152,9 @@
   "modellNafnetTitel": "KI-Entrauschen (NAFNet)",
   "modellNafnetText": "Entfernt Bildrauschen aus Fotos mit hoher ISO, ohne die Auflösung zu ändern – im Entwickeln, mit einstellbarer Stärke. Trainiert auf echtem Sensorrauschen (SIDD). Rechnet auf dem Gerät, je Foto etwa eine halbe bis eine Minute.",
   "modellNafnetLizenz": "MIT (NAFNet, Megvii Research)",
+  "modellSchaerfenTitel": "KI-Schärfen (NAFNet)",
+  "modellSchaerfenText": "Schärft verwackelte Fotos nach, ohne die Auflösung zu ändern; das Ergebnis kommt als Variante neben das Original. Trainiert auf Bewegungsunschärfe, gegen einen verfehlten Fokus hilft es nur wenig. Rechnet auf dem Gerät in der Warteschlange der KI-Restaurierung, je nach Größe einige Minuten.",
+  "modellSchaerfenLizenz": "MIT (NAFNet, Megvii Research), Apache 2.0 (BasicSR)",
   "entwEntrauschen": "KI-Entrauschen …",
   "entwEntrauschenModellFehlt": "KI-Entrauschen: erst das Modell unter Einstellungen → KI-Modelle laden",
   "entwEntrauschenTitel": "KI-Entrauschen",
@@ -2777,6 +2780,18 @@
   "hochskalierenVorlageRestaurierung": "Vergrößert wird das KI-Entrauschen, das das Foto gerade zeigt.",
   "hochskalierenRestaurierungUebergangen": "Die KI-Restaurierung dieses Fotos ist schon vergrößert und wird nicht verwendet; gerechnet wird die gespeicherte Entwicklung.",
   "hochskalierenUngespeichert": "Noch nicht gespeicherte Änderungen zählen nicht – gerechnet wird die zuletzt gespeicherte Entwicklung.",
+  "schaerfenMenue": "KI-Schärfen",
+  "schaerfenModellFehlt": "KI-Schärfen braucht das Modell „KI-Schärfen (NAFNet)“. Es lässt sich unter Einstellungen → KI-Modelle laden.",
+  "schaerfenEingereiht": "Zum KI-Schärfen eingereiht. Das Ergebnis erscheint als Variante neben dem Original.",
+  "schaerfenAuftrag": "KI-Schärfen",
+  "schaerfenAuftragName": "{name} – KI-Schärfen",
+  "@schaerfenAuftragName": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "personSchwelleWieAllgemein": "weiterhin {allgemein}",
   "@personSchwelleWieAllgemein": {
     "placeholders": {

@@ -36,7 +36,8 @@ import '../services/develop_render.dart';
 import '../services/entwicklung_ablegen.dart';
 import '../services/entwicklungsverlauf.dart';
 import '../services/histogram.dart';
-import '../services/hochskalieren.dart' show hochskalierfaktor;
+import '../services/hochskalieren.dart'
+    show hochskalierfaktor, istSchaerfauftrag;
 import 'package:kern/services/modell_halter.dart';
 import '../services/native_image_converter.dart';
 import '../services/pixelansicht.dart';

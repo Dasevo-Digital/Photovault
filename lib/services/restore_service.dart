@@ -229,6 +229,60 @@ class Entrauschdienst {
   }
 }
 
+/// **KI-Schärfen** mit NAFNet gegen Bewegungsunschärfe (siehe
+/// model_catalog.dart: `schaerfen`, #616) – derselbe Lauf wie beim
+/// Entrauschen: kachelweise im eigenen Isolat, ohne Vergrösserung, die
+/// Kacheln auf ein Vielfaches von 16 aufgefüllt, und wie dort nur auf der
+/// CPU. Anders als beim Entrauschen wird nicht gemischt: Das Ergebnis ist
+/// eine eigene Variante, das Original bleibt daneben.
+///
+/// Der Export aus dem OpenCV Model Zoo nennt die Namen seiner Ein- und
+/// Ausgabe nicht; [_rechneKachel] nimmt die, die die Sitzung meldet.
+class Schaerfdienst {
+  Schaerfdienst._(this._session);
+
+  final OrtSession _session;
+
+  static const datei = 'deblur_nafnet_2025may.onnx';
+  static const kachelGroesse = 512;
+  static const overlap = 32;
+
+  static bool isAvailable(String modelsDir) =>
+      ModelCatalog.dateiVollstaendig(modelsDir, datei);
+
+  static Future<Schaerfdienst> load(String modelsDir) async {
+    final session = await OnnxRuntime().createSession(
+      '$modelsDir/$datei',
+      options: modelloptionen(providers: [OrtProvider.CPU]),
+    );
+    return Schaerfdienst._(session);
+  }
+
+  /// Schärft das JPEG [quelle] in einem eigenen Isolat.
+  Restaurierungslauf starteJpeg(
+    Uint8List quelle, {
+    int quality = 92,
+    void Function(int done, int total)? onProgress,
+  }) => _starte(
+    _session,
+    quelle,
+    quality: quality,
+    onProgress: onProgress,
+    art: (
+      kachel: kachelGroesse,
+      overlap: overlap,
+      massstab: 1,
+      ziel: 1,
+      vielfaches: 16,
+      staerke: 1.0,
+    ),
+  );
+
+  Future<void> dispose() async {
+    await _session.close();
+  }
+}
+
 Restaurierungslauf _starte(
   OrtSession session,
   Uint8List quelle, {
@@ -318,9 +372,13 @@ Future<img.Image> _rechneKachel(
   final inputTensor = await OrtValue.fromList(chw, [1, 3, height, width]);
   final liveTensors = <OrtValue>{inputTensor};
   try {
-    final outputs = await session.run({'input': inputTensor});
+    final outputs = await session.run({
+      eingabename(session.inputNames): inputTensor,
+    });
     liveTensors.addAll(outputs.values);
-    final outputRaw = await outputs['output']!.asFlattenedList();
+    final ausgabe = outputs[ausgabename(session.outputNames)];
+    if (ausgabe == null) throw StateError('pv_modell_ausgabe');
+    final outputRaw = await ausgabe.asFlattenedList();
 
     final outWidth = width * massstab;
     final outHeight = height * massstab;
@@ -365,6 +423,18 @@ Future<img.Image> _rechneKachel(
     }
   }
 }
+
+/// Der Name der Eingabe: `input` wie bei den Exporten von Real-ESRGAN und
+/// dem Entrauschen, oder – hat das Modell genau eine anders benannte, wie
+/// der Export des KI-Schärfens (#616) – deren Name.
+@visibleForTesting
+String eingabename(List<String> namen) =>
+    namen.length == 1 ? namen.single : 'input';
+
+/// Wie [eingabename] für die Ausgabe.
+@visibleForTesting
+String ausgabename(List<String> namen) =>
+    namen.length == 1 ? namen.single : 'output';
 
 /// Eine laufende Restaurierung im Hintergrund – siehe
 /// [RestoreService.starteJpeg].

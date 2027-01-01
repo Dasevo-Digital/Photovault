@@ -242,3 +242,23 @@ class _HochskalierenDialogState extends State<HochskalierenDialog> {
     );
   }
 }
+
+/// Reiht das KI-Schärfen von [asset] ein (#616) und meldet es – ohne
+/// Dialog: Es gibt nichts zu wählen. Fehlt das Modell, sagt die Meldung,
+/// wo es zu laden ist.
+Future<void> schaerfenEinreihen(
+  AppTexte t, {
+  required RestoreQueueService? warteschlange,
+  required AssetData asset,
+}) async {
+  final queue = warteschlange;
+  if (queue == null || asset.isLocked || asset.type != 'IMAGE') return;
+  try {
+    await queue.schaerfen(asset.id);
+    melde.erfolg(t.schaerfenEingereiht);
+  } on RestaurierungNichtVerfuegbar {
+    melde.warnung(t.schaerfenModellFehlt);
+  } catch (e) {
+    melde.fehler(t.entwRestaurierungFehler('$e'));
+  }
+}

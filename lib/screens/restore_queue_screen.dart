@@ -143,14 +143,15 @@ class _RestoreQueueScreenState extends State<RestoreQueueScreen> {
                   final name = asset?.originalFileName ?? job.assetId;
                   // Hochskalieren (#500) teilt sich die Warteschlange.
                   final faktor = hochskalierfaktor(job.id);
+                  final t = AppTexte.of(context);
                   return ListTile(
                     leading: Icon(_statusIcon(job.status)),
                     title: Text(
-                      faktor == null
+                      istSchaerfauftrag(job.id)
+                          ? t.schaerfenAuftragName(name)
+                          : faktor == null
                           ? name
-                          : AppTexte.of(
-                              context,
-                            ).hochskalierenAuftragName(name, faktor),
+                          : t.hochskalierenAuftragName(name, faktor),
                     ),
                     subtitle: Text(_statusLabel(context, job)),
                     onTap: job.status == 'done'
@@ -208,10 +209,13 @@ Future<AssetData?> ergebnisDesAuftrags(
   RestoreJobData job,
 ) async {
   final original = await db.assetById(job.assetId);
-  final faktor = hochskalierfaktor(job.id);
+  final faktor = istSchaerfauftrag(job.id) ? 1 : hochskalierfaktor(job.id);
   final stapel = original?.stackId;
   if (original == null || faktor == null || stapel == null) return original;
-  final name = hochskalierName(original.originalFileName, faktor);
+  // KI-Schärfen (#616) legt sein Ergebnis wie ein Hochskalieren ab.
+  final name = istSchaerfauftrag(job.id)
+      ? schaerfName(original.originalFileName)
+      : hochskalierName(original.originalFileName, faktor);
   final treffer = [
     for (final m in await db.assetsInStack(stapel))
       if (m.id != original.id &&
@@ -270,9 +274,14 @@ String? restaurierungsbandText(
   final queuedCount = wartend.length;
   if (running == null && queuedCount == 0) return null;
   if (running == null) {
-    return wartend.every((j) => istHochskalierauftrag(j.id))
+    return wartend.every(
+          (j) => istHochskalierauftrag(j.id) && !istSchaerfauftrag(j.id),
+        )
         ? t.hochskalierenWartend(queuedCount)
         : t.restaurierungWartend(queuedCount);
+  }
+  if (istSchaerfauftrag(running.id)) {
+    return t.hochskalierenBand(t.schaerfenAuftrag, restaurLaufText(t, running));
   }
   final faktor = hochskalierfaktor(running.id);
   if (faktor != null) {

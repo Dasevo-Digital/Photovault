@@ -3341,6 +3341,24 @@ abstract class AppTexte {
   /// **'MIT (NAFNet, Megvii Research)'**
   String get modellNafnetLizenz;
 
+  /// No description provided for @modellSchaerfenTitel.
+  ///
+  /// In de, this message translates to:
+  /// **'KI-Schärfen (NAFNet)'**
+  String get modellSchaerfenTitel;
+
+  /// No description provided for @modellSchaerfenText.
+  ///
+  /// In de, this message translates to:
+  /// **'Schärft verwackelte Fotos nach, ohne die Auflösung zu ändern; das Ergebnis kommt als Variante neben das Original. Trainiert auf Bewegungsunschärfe, gegen einen verfehlten Fokus hilft es nur wenig. Rechnet auf dem Gerät in der Warteschlange der KI-Restaurierung, je nach Größe einige Minuten.'**
+  String get modellSchaerfenText;
+
+  /// No description provided for @modellSchaerfenLizenz.
+  ///
+  /// In de, this message translates to:
+  /// **'MIT (NAFNet, Megvii Research), Apache 2.0 (BasicSR)'**
+  String get modellSchaerfenLizenz;
+
   /// No description provided for @entwEntrauschen.
   ///
   /// In de, this message translates to:
@@ -7762,6 +7780,36 @@ abstract class AppTexte {
   /// In de, this message translates to:
   /// **'Noch nicht gespeicherte Änderungen zählen nicht – gerechnet wird die zuletzt gespeicherte Entwicklung.'**
   String get hochskalierenUngespeichert;
+
+  /// No description provided for @schaerfenMenue.
+  ///
+  /// In de, this message translates to:
+  /// **'KI-Schärfen'**
+  String get schaerfenMenue;
+
+  /// No description provided for @schaerfenModellFehlt.
+  ///
+  /// In de, this message translates to:
+  /// **'KI-Schärfen braucht das Modell „KI-Schärfen (NAFNet)“. Es lässt sich unter Einstellungen → KI-Modelle laden.'**
+  String get schaerfenModellFehlt;
+
+  /// No description provided for @schaerfenEingereiht.
+  ///
+  /// In de, this message translates to:
+  /// **'Zum KI-Schärfen eingereiht. Das Ergebnis erscheint als Variante neben dem Original.'**
+  String get schaerfenEingereiht;
+
+  /// No description provided for @schaerfenAuftrag.
+  ///
+  /// In de, this message translates to:
+  /// **'KI-Schärfen'**
+  String get schaerfenAuftrag;
+
+  /// No description provided for @schaerfenAuftragName.
+  ///
+  /// In de, this message translates to:
+  /// **'{name} – KI-Schärfen'**
+  String schaerfenAuftragName(String name);
 
   /// No description provided for @personSchwelleWieAllgemein.
   ///

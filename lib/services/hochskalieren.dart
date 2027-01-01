@@ -119,6 +119,31 @@ String hochskalierAuftragsId(int faktor) =>
 bool istHochskalierauftrag(String auftragsId) =>
     auftragsId.startsWith(_auftragsPraefix);
 
+/// KI-Schärfen (#616) läuft in derselben Warteschlange, als Auftrag mit
+/// dem Präfix des Hochskalierens: Eine ältere Fassung, die das Schärfen
+/// nicht kennt, findet darin keinen Faktor und lässt ihn als unbekannte
+/// Art scheitern, statt ihn als Restaurierung zu rechnen und die
+/// vorhandene zu ersetzen.
+const _schaerfPraefix = '${_auftragsPraefix}schaerfen-';
+
+/// Eine neue Kennung für ein KI-Schärfen.
+String schaerfAuftragsId() => '$_schaerfPraefix${const Uuid().v4()}';
+
+/// Ob [auftragsId] ein KI-Schärfen ist.
+bool istSchaerfauftrag(String auftragsId) =>
+    auftragsId.startsWith(_schaerfPraefix);
+
+/// Der Dateiname eines geschärften Fotos, etwa „IMG_1234 (deblur).jpg“ –
+/// wie [hochskalierName] immer `.jpg` und wie dort ohne Wort der
+/// Oberflächensprache: Der Name entsteht in der Warteschlange, die keine
+/// kennt, und bleibt, wenn die Sprache wechselt.
+String schaerfName(String originalName) {
+  final stamm = p
+      .basenameWithoutExtension(originalName.replaceAll(RegExp(r'[/\\]'), '_'))
+      .trim();
+  return '${stamm.isEmpty ? 'IMG' : stamm} (deblur).jpg';
+}
+
 /// Der Faktor eines Auftrags – `null` für eine gewöhnliche Restaurierung
 /// und für einen Faktor, den diese Fassung nicht kennt. Welches von
 /// beiden, sagt [istHochskalierauftrag]: Ein `hochskalieren-8x-…` einer

@@ -325,6 +325,7 @@ class LibraryState extends ChangeNotifier {
     if (_restoreQueueAngelegt) ...[
       ?restoreQueue.restoreHalter,
       ?restoreQueue.entrauschHalter,
+      ?restoreQueue.schaerfHalter,
     ],
   ];
 
@@ -1956,6 +1957,9 @@ class LibraryState extends ChangeNotifier {
     if (restoreQueue.entrauschHalter != null) {
       _retiredHalters.add(restoreQueue.entrauschHalter!);
     }
+    if (restoreQueue.schaerfHalter != null) {
+      _retiredHalters.add(restoreQueue.schaerfHalter!);
+    }
 
     segmentationHalter = ModellHalter<SegmentationService>(
       name: 'Segmentierung',
@@ -1973,6 +1977,12 @@ class LibraryState extends ChangeNotifier {
       name: 'KI-Entrauschen',
       installiert: Entrauschdienst.isAvailable(_modelsDir!),
       laden: () => Entrauschdienst.load(_modelsDir!),
+      entsorgen: (s) => s.dispose(),
+    );
+    restoreQueue.schaerfHalter = ModellHalter<Schaerfdienst>(
+      name: 'KI-Schaerfen',
+      installiert: Schaerfdienst.isAvailable(_modelsDir!),
+      laden: () => Schaerfdienst.load(_modelsDir!),
       entsorgen: (s) => s.dispose(),
     );
   }

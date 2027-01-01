@@ -1029,6 +1029,7 @@ Download-Button:
 | Whisper small | Spracherkennung in Videos, durchsuchbar | Apache-2.0 (OpenAI) | onnx-community/HuggingFace |
 | OCEC | Erkennung geschlossener Augen (Blinzler) | MIT | PINTO0309/GitHub |
 | Real-ESRGAN x4 | KI-Restaurierung (4× hochskalieren + entrauschen) | BSD-3-Clause | SceneWorks/HuggingFace |
+| NAFNet (Deblurring) | KI-Schärfen verwackelter Fotos, als Variante neben dem Original | MIT (NAFNet), Apache-2.0 (BasicSR) | OpenCV Zoo/HuggingFace |
 | OPUS-MT en→de | Bildbeschreibungen in die Oberflächensprache übersetzen | Apache-2.0 (Helsinki-NLP) | Xenova/HuggingFace |
 | OPUS-MT de→en | Deutsche Suchanfragen und Schlagwörter für die Bildsuche übersetzen | Apache-2.0 (Helsinki-NLP) | Xenova/HuggingFace |
 | LaMa | Objektentfernung – Störendes wegretuschieren, die Lücke wird gefüllt | Apache-2.0 (Samsung Research), ONNX-Export von Carve | Carve/HuggingFace |
