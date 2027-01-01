@@ -16525,6 +16525,66 @@ abstract class AppTexte {
   /// **'Negativ umkehren fehlgeschlagen: {grund}'**
   String bearbNegativFehler(String grund);
 
+  /// No description provided for @bearbRoteAugen.
+  ///
+  /// In de, this message translates to:
+  /// **'Rote Augen entfernen'**
+  String get bearbRoteAugen;
+
+  /// No description provided for @bearbRoteAugenHinweis.
+  ///
+  /// In de, this message translates to:
+  /// **'Auf ein rotes Auge tippen, um es zu korrigieren; auf einen Kreis tippen, um ihn zu entfernen.'**
+  String get bearbRoteAugenHinweis;
+
+  /// No description provided for @bearbRoteAugenOhneModell.
+  ///
+  /// In de, this message translates to:
+  /// **'Ohne Gesichtserkennung: auf die roten Augen tippen.'**
+  String get bearbRoteAugenOhneModell;
+
+  /// No description provided for @bearbRoteAugenKeinGesicht.
+  ///
+  /// In de, this message translates to:
+  /// **'Kein Gesicht erkannt: auf die roten Augen tippen.'**
+  String get bearbRoteAugenKeinGesicht;
+
+  /// No description provided for @bearbRoteAugenGefunden.
+  ///
+  /// In de, this message translates to:
+  /// **'{anzahl, plural, =0{In den erkannten Gesichtern keine roten Augen gefunden.} =1{1 rotes Auge korrigiert.} other{{anzahl} rote Augen korrigiert.}}'**
+  String bearbRoteAugenGefunden(int anzahl);
+
+  /// No description provided for @bearbRoteAugenNichtsRot.
+  ///
+  /// In de, this message translates to:
+  /// **'An dieser Stelle ist kein rotes Auge zu finden.'**
+  String get bearbRoteAugenNichtsRot;
+
+  /// No description provided for @bearbRoteAugenZurueck.
+  ///
+  /// In de, this message translates to:
+  /// **'Letzte Stelle zurücknehmen'**
+  String get bearbRoteAugenZurueck;
+
+  /// No description provided for @bearbRoteAugenGroesse.
+  ///
+  /// In de, this message translates to:
+  /// **'Kreisgröße'**
+  String get bearbRoteAugenGroesse;
+
+  /// No description provided for @bearbRoteAugenAnwenden.
+  ///
+  /// In de, this message translates to:
+  /// **'Korrigieren'**
+  String get bearbRoteAugenAnwenden;
+
+  /// No description provided for @bearbRoteAugenFehler.
+  ///
+  /// In de, this message translates to:
+  /// **'Rote Augen entfernen fehlgeschlagen: {grund}'**
+  String bearbRoteAugenFehler(String grund);
+
   /// No description provided for @auswRueckFavorit.
   ///
   /// In de, this message translates to:

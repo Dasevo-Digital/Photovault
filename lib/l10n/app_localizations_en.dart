@@ -10796,6 +10796,49 @@ class AppTexteEn extends AppTexte {
   }
 
   @override
+  String get bearbRoteAugen => 'Remove red eye';
+
+  @override
+  String get bearbRoteAugenHinweis =>
+      'Tap a red eye to correct it; tap a circle to remove it.';
+
+  @override
+  String get bearbRoteAugenOhneModell =>
+      'Without face detection: tap the red eyes.';
+
+  @override
+  String get bearbRoteAugenKeinGesicht => 'No face detected: tap the red eyes.';
+
+  @override
+  String bearbRoteAugenGefunden(int anzahl) {
+    String _temp0 = intl.Intl.pluralLogic(
+      anzahl,
+      locale: localeName,
+      other: '$anzahl red eyes corrected.',
+      one: '1 red eye corrected.',
+      zero: 'No red eyes found in the detected faces.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get bearbRoteAugenNichtsRot => 'There is no red eye at this spot.';
+
+  @override
+  String get bearbRoteAugenZurueck => 'Undo last spot';
+
+  @override
+  String get bearbRoteAugenGroesse => 'Circle size';
+
+  @override
+  String get bearbRoteAugenAnwenden => 'Correct';
+
+  @override
+  String bearbRoteAugenFehler(String grund) {
+    return 'Removing red eye failed: $grund';
+  }
+
+  @override
   String auswRueckFavorit(int anzahl) {
     String _temp0 = intl.Intl.pluralLogic(
       anzahl,

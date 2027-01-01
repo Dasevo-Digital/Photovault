@@ -7,25 +7,31 @@ import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
+
 import 'package:image/image.dart' as img;
 
 import '../services/geometry_edits.dart';
 import '../services/inpainting_service.dart';
 import '../services/kolorieren.dart';
+
 import 'package:kern/services/kratzermodell.dart';
 import 'package:kern/services/kratzersuche.dart';
 import 'package:path/path.dart' as p;
 
 import 'package:kern/db/database.dart';
 import 'package:kern/services/bearbeitung_speichern.dart';
+
 import '../services/bilddekodierung.dart';
 import '../services/serversperre.dart';
+
 import 'package:kern/services/bildwerkzeuge.dart';
 import 'package:kern/services/import_service.dart';
 import 'package:kern/services/storage_paths.dart';
+
 import '../theme/app_spacing.dart';
 import '../services/meldungsdienst.dart';
 import 'negativ_werkzeug.dart';
+import 'rote_augen_werkzeug.dart';
 
 /// Ergebnis einer Bildbearbeitungs-Operation in einem Hintergrund-Isolate
 /// (siehe [_ImageEditorScreenState]): die neu encodierten JPEG-Bytes plus
@@ -263,8 +269,7 @@ class _ImageEditorScreenState extends State<ImageEditorScreen> {
   int? _currentWidth;
   int? _currentHeight;
   bool _loading = true;
-  bool _processing =
-      false; // Dreh-/Spiegel-/Zuschneide-Operation läuft im Hintergrund-Isolate.
+  bool _processing = false; // Dreh-/Spiegel-/Zuschneide-Operation läuft im Hintergrund-Isolate.
   bool _saving = false;
   String? _error;
 
@@ -304,6 +309,10 @@ class _ImageEditorScreenState extends State<ImageEditorScreen> {
   /// Ob das Werkzeug „Negativ“ offen ist (#667). Es bringt Bild und Leiste
   /// selbst mit, siehe [NegativWerkzeug].
   bool _negativ = false;
+
+  /// Ob das Werkzeug „Rote Augen“ offen ist (#616); wie [_negativ] mit
+  /// eigenem Bild und eigener Leiste, siehe [RoteAugenWerkzeug].
+  bool _roteAugen = false;
   double? _displayScale; // Bild-Pixel * _displayScale = angezeigte Koordinaten.
 
   @override
@@ -1049,6 +1058,11 @@ class _ImageEditorScreenState extends State<ImageEditorScreen> {
           t.bearbNegativ,
           () => setState(() => _negativ = true),
         ),
+        _toolButton(
+          Icons.remove_red_eye_outlined,
+          t.bearbRoteAugen,
+          () => setState(() => _roteAugen = true),
+        ),
         _toolButton(Icons.rotate_left, t.bearbLinksDrehen, _rotateLeft),
         _toolButton(Icons.rotate_right, t.bearbRechtsDrehen, _rotateRight),
         _toolButton(Icons.flip, t.bearbHorizontalSpiegeln, _flipHorizontal),
@@ -1152,6 +1166,7 @@ class _ImageEditorScreenState extends State<ImageEditorScreen> {
                   _currentBytes == null ||
                       _processing ||
                       _negativ ||
+                      _roteAugen ||
                       !_geaendert
                   ? null
                   : _save,
@@ -1179,6 +1194,19 @@ class _ImageEditorScreenState extends State<ImageEditorScreen> {
                   _negativ = false;
                 }),
                 abbrechen: () => setState(() => _negativ = false),
+              )
+            : _roteAugen
+            ? RoteAugenWerkzeug(
+                bytes: _currentBytes!,
+                gesichterFinden: gesichtssuche(widget.modelsDir),
+                fertig: (r) => setState(() {
+                  _currentBytes = r.bytes;
+                  _currentWidth = r.width;
+                  _currentHeight = r.height;
+                  _geaendert = true;
+                  _roteAugen = false;
+                }),
+                abbrechen: () => setState(() => _roteAugen = false),
               )
             : Column(
                 children: [
