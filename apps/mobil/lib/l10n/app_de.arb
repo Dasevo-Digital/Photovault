@@ -1094,6 +1094,8 @@
   "einstSprache": "Sprache dieser App",
   "einstSpracheHinweis": "Gilt nur auf diesem Gerät.",
   "einstAutomatisch": "Automatisch",
+  "einstHdrAnzeigen": "HDR anzeigen",
+  "einstHdrAnzeigenHinweis": "Fotos mit Gain Map – die HDR-Aufnahmen neuerer Telefone – zeigt der Betrachter so hell wie die Fotos-App, solange sie nicht vergrößert sind und keine Gesichtsrahmen darüber liegen. Dafür lädt er das Original. Gilt nur auf diesem Gerät.",
   "einstVideosMobil": "Videos über Mobilfunk",
   "einstVideosMobilHinweis": "Unterwegs spielt „Sparsam“ eine kleine Fassung vom Server (etwa 720p), „Normal“ das Original und nur sehr große Videos verkleinert, „Original“ immer die Originaldatei. Im WLAN wie „Normal“. Gilt nur auf diesem Gerät.",
   "einstVideosSparsam": "Sparsam",

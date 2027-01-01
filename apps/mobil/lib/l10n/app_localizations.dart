@@ -2581,6 +2581,18 @@ abstract class AppTexte {
   /// **'Automatisch'**
   String get einstAutomatisch;
 
+  /// No description provided for @einstHdrAnzeigen.
+  ///
+  /// In de, this message translates to:
+  /// **'HDR anzeigen'**
+  String get einstHdrAnzeigen;
+
+  /// No description provided for @einstHdrAnzeigenHinweis.
+  ///
+  /// In de, this message translates to:
+  /// **'Fotos mit Gain Map – die HDR-Aufnahmen neuerer Telefone – zeigt der Betrachter so hell wie die Fotos-App, solange sie nicht vergrößert sind und keine Gesichtsrahmen darüber liegen. Dafür lädt er das Original. Gilt nur auf diesem Gerät.'**
+  String get einstHdrAnzeigenHinweis;
+
   /// No description provided for @einstVideosMobil.
   ///
   /// In de, this message translates to:

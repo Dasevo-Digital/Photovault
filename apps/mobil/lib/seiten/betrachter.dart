@@ -12,6 +12,7 @@ import 'package:video_player/video_player.dart';
 
 import '../bilder.dart';
 import '../fernseher.dart';
+import '../hdr.dart';
 import '../formate.dart';
 import '../l10n/app_localizations.dart';
 import '../lokal/geraetefoto.dart';
@@ -790,6 +791,7 @@ class _BetrachterState extends State<Betrachter> {
                   quelle: _quelle,
                   fertig: _quellen[z.id],
                   gezoomt: _gezoomt && i == _index,
+                  aktuell: i == _index,
                   ebene: _gesichter
                       ? Gesichtsebene(
                           sitzung: widget.sitzung,
@@ -826,6 +828,7 @@ class _BildSeite extends StatefulWidget {
     required this.quelle,
     this.fertig,
     this.gezoomt = false,
+    this.aktuell = false,
     this.ebene,
   });
 
@@ -840,6 +843,10 @@ class _BildSeite extends StatefulWidget {
   /// Ob das Foto gerade vergrössert ist – dann wird es bis [zoomKante] dekodiert,
   /// sonst auf höchstens [betrachterKante] Punkte.
   final bool gezoomt;
+
+  /// Ob es die Seite ist, die man gerade sieht – nur dort kommt die
+  /// HDR-Ansicht darüber (#669).
+  final bool aktuell;
 
   /// Über dem Bild, mit ihm gezoomt – die Gesichtsrahmen (Issue #190).
   final Widget? ebene;
@@ -860,6 +867,56 @@ class _BildSeiteState extends State<_BildSeite> {
   /// nicht jedes Foto wandeln lassen, an dem er vorbeikommt.
   var _vollAn = false;
   Timer? _vollUhr;
+
+  /// Das Original für die HDR-Ansicht (#669); `null` heisst: nur Flutter,
+  /// wie bisher.
+  String? _hdrPfad;
+  var _hdrLauf = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_hdrPruefen());
+  }
+
+  @override
+  void didUpdateWidget(covariant _BildSeite alt) {
+    super.didUpdateWidget(alt);
+    if (widget.aktuell != alt.aktuell || widget.zeile.id != alt.zeile.id) {
+      unawaited(_hdrPruefen());
+    }
+  }
+
+  /// Ob die native HDR-Ansicht über dieses Foto kommt: mit „HDR anzeigen“
+  /// auf einem HDR-Bildschirm, auf der sichtbaren Seite, für ein Foto,
+  /// dessen Original eine Gain Map trägt und das weder entwickelt noch
+  /// restauriert ist (`hdrFassung`). Erst, wenn das Foto einen Moment
+  /// steht: Wer durchwischt, lädt nicht jedes Original.
+  Future<void> _hdrPruefen() async {
+    final lauf = ++_hdrLauf;
+    String? pfad;
+    if (Hdr.moeglich &&
+        widget.aktuell &&
+        widget.zeile.hdr &&
+        widget.sitzung.hdrAnzeigen) {
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+      if (!mounted || lauf != _hdrLauf) return;
+      try {
+        final a = await widget.lade(widget.zeile.id);
+        if (a != null &&
+            hdrFassung(a) &&
+            !a.isLocked &&
+            await Hdr.bildschirmKann()) {
+          pfad = (await widget.sitzung.paths.bereit(a.relativePath)).path;
+        }
+      } catch (_) {
+        // Ohne Original (offline) bleibt es beim Bild von Flutter.
+      }
+    }
+    if (!mounted || lauf != _hdrLauf || pfad == _hdrPfad) return;
+    setState(() => _hdrPfad = pfad);
+  }
+
   ImageStream? _strom;
   ImageStreamListener? _hoerer;
 
@@ -987,6 +1044,12 @@ class _BildSeiteState extends State<_BildSeite> {
                 gaplessPlayback: true,
                 errorBuilder: (_, _, _) => const SizedBox.shrink(),
               ),
+            // HDR (#669): ungezoomt dasselbe Foto als EDR darüber – nicht
+            // unter Gesichtsrahmen, die am Bild von Flutter ausgerichtet
+            // sind.
+            if (_hdrPfad case final pfad?
+                when !widget.gezoomt && widget.ebene == null)
+              HdrBild(key: ValueKey(pfad), pfad: pfad),
           ],
         );
       },

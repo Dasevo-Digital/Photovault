@@ -1738,6 +1738,13 @@ class AppTexteEn extends AppTexte {
   String get einstAutomatisch => 'Automatic';
 
   @override
+  String get einstHdrAnzeigen => 'Show HDR';
+
+  @override
+  String get einstHdrAnzeigenHinweis =>
+      'Photos with a gain map – the HDR shots of recent phones – appear as bright as in the Photos app, as long as they are not zoomed and no face frames are shown. The viewer loads the original for this. Applies to this device only.';
+
+  @override
   String get einstVideosMobil => 'Videos on mobile data';
 
   @override

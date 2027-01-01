@@ -29,6 +29,9 @@ import '../state/library_state.dart';
 import '../theme/app_spacing.dart';
 import '../widgets/tastenkuerzel.dart' show schreibtGerade;
 import '../widgets/bild_zoom_gesten.dart';
+import '../widgets/hdr_bild.dart';
+import '../services/hdr_anzeige.dart';
+import 'package:kern/db/rasterzeile.dart' show hdrFassung;
 import '../widgets/asset_info_sheet.dart';
 import '../widgets/automatisch_zugeordnet_marke.dart';
 import '../widgets/gesichtsmenue.dart';
@@ -2583,6 +2586,19 @@ class _AssetPageState extends State<_AssetPage> {
   /// ihn setzen kann (siehe dort: eine Magic Mouse kann nicht kneifen).
   final PhotoViewController _zoomsteuerung = PhotoViewController();
 
+  /// HDR im Vollbild (#669): Ob das Foto gerade im Grundmass steht – nur
+  /// dann liegt die native Ansicht darüber. Vergrössert zeigt Flutter
+  /// allein, scharf bis in die Pixel.
+  final PhotoViewScaleStateController _skalenzustand =
+      PhotoViewScaleStateController();
+  StreamSubscription<PhotoViewScaleState>? _skalenabo;
+  bool _imGrundmass = true;
+
+  /// Das Original für die native Ansicht; `null` heisst: nur Flutter, wie
+  /// bisher.
+  String? _hdrPfad;
+  var _hdrLauf = 0;
+
   /// Die beiden Ecken, während ein Rahmen aufgezogen wird – in Punkten
   /// der Fotofläche, nicht des Fensters.
   Offset? _zugAnfang;
@@ -2750,6 +2766,40 @@ class _AssetPageState extends State<_AssetPage> {
     if (widget.gesichterZeigen) unawaited(_gesichterLaden());
     if (_brauchtMasse(widget)) unawaited(_masseSicherstellen());
     if (widget.fokusZeigen) unawaited(_fokusLaden());
+    _skalenabo = _skalenzustand.outputScaleStateStream.listen((zustand) {
+      final grund = zustand == PhotoViewScaleState.initial;
+      if (grund != _imGrundmass && mounted) {
+        setState(() => _imGrundmass = grund);
+      }
+    });
+    unawaited(_hdrPruefen());
+  }
+
+  /// Ob die native HDR-Ansicht über dieses Foto kommt (#669): nur am Mac
+  /// mit eingeschaltetem „HDR anzeigen“, auf der sichtbaren Seite, für ein
+  /// Foto, dessen Original eine Gain Map trägt und das weder entwickelt
+  /// noch restauriert ist ([hdrFassung]), nicht gesperrt und kein
+  /// Panorama – und nur, wenn der Bildschirm HDR zeigen kann.
+  Future<void> _hdrPruefen() async {
+    final lauf = ++_hdrLauf;
+    final a = widget.asset;
+    String? pfad;
+    if (HdrAnzeige.moeglich &&
+        widget.isCurrent &&
+        hdrFassung(a) &&
+        !a.isLocked &&
+        !isPanorama(a)) {
+      await HdrAnzeige.lies();
+      if (HdrAnzeige.an.value && await HdrAnzeige.bildschirmKann()) {
+        try {
+          pfad = (await widget.paths.bereit(a.relativePath)).path;
+        } catch (_) {
+          // Ohne Original (offline) bleibt es beim Bild von Flutter.
+        }
+      }
+    }
+    if (!mounted || lauf != _hdrLauf || pfad == _hdrPfad) return;
+    setState(() => _hdrPfad = pfad);
   }
 
   /// Raster, Textkästen und der Rahmen zum Nachtragen brauchen die Masse
@@ -2808,6 +2858,10 @@ class _AssetPageState extends State<_AssetPage> {
         (!_brauchtMasse(oldWidget) || widget.asset.id != oldWidget.asset.id)) {
       unawaited(_masseSicherstellen());
     }
+    if (widget.isCurrent != oldWidget.isCurrent ||
+        widget.asset.id != oldWidget.asset.id) {
+      unawaited(_hdrPruefen());
+    }
     if (widget.fokusZeigen &&
         !oldWidget.fokusZeigen &&
         widget.asset.id == oldWidget.asset.id) {
@@ -2828,6 +2882,8 @@ class _AssetPageState extends State<_AssetPage> {
   void dispose() {
     _focusPeakingDebounce?.cancel();
     _zoomsteuerung.dispose();
+    unawaited(_skalenabo?.cancel());
+    _skalenzustand.dispose();
     super.dispose();
   }
 
@@ -3192,6 +3248,7 @@ class _AssetPageState extends State<_AssetPage> {
                 child: PhotoView(
                   imageProvider: begrenztesBild(file),
                   controller: _zoomsteuerung,
+                  scaleStateController: _skalenzustand,
                   backgroundDecoration: const BoxDecoration(
                     color: Colors.black,
                   ),
@@ -3203,6 +3260,13 @@ class _AssetPageState extends State<_AssetPage> {
                       : null,
                 ),
               ),
+              // HDR (#669): im Grundmass dasselbe Foto als EDR darüber.
+              // Nur in diesem Zweig – über Rahmen und Kästen gehört das
+              // Bild von Flutter, an dem sie ausgerichtet sind.
+              if (_hdrPfad case final pfad? when _imGrundmass)
+                Positioned.fill(
+                  child: HdrBild(key: ValueKey(pfad), pfad: pfad),
+                ),
               // Im Malmodus steht stattdessen die Fahne zum Aufziehen – der
               // Malmodus ist eine Überlagerung und landet im Zweig unten.
               if (widget.gesichterZeigen && _gesichter.isEmpty)

@@ -2811,6 +2811,13 @@ class AppTexteEn extends AppTexte {
   String get exportUnveraendert => 'File unchanged, with an XMP file alongside';
 
   @override
+  String get einstHdrAnzeigenTitel => 'Show HDR';
+
+  @override
+  String get einstHdrAnzeigenText =>
+      'Photos with a gain map – the HDR shots of recent phones – appear as bright as in the Photos app in full screen on an HDR display, as long as they are not zoomed and no frames are shown on top. Applies to this Mac.';
+
+  @override
   String get exportHdrTitel => 'Keep HDR';
 
   @override

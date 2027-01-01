@@ -11,6 +11,7 @@ import 'package:photo_vault/l10n/app_localizations.dart';
 import 'package:photo_vault/screens/einstellungen/einstellungsstand.dart';
 import 'package:photo_vault/screens/einstellungen/gemeinsam.dart';
 import 'package:photo_vault/screens/settings_screen.dart';
+import 'package:photo_vault/services/hdr_anzeige.dart';
 import 'package:photo_vault/services/meldungsdienst.dart';
 import 'package:photo_vault/services/backup_service.dart';
 import 'package:photo_vault/services/library_location.dart';
@@ -178,6 +179,34 @@ void main() {
       await tester.tap(find.text(de.einstSchwebeVorschauTitel));
       await takte(tester);
       expect((await db.watchAppSettings().first)?.schwebeVorschau, isFalse);
+      await raeumeAb(tester);
+    });
+  });
+
+  testWidgets('Erscheinungsbild: „HDR anzeigen“ gilt für diesen Mac (#669)', (
+    tester,
+  ) async {
+    LibraryLocation.nutzeFuerTests(anker: wurzel);
+    HdrAnzeige.moeglichFuerTests = true;
+    addTearDown(() {
+      HdrAnzeige.moeglichFuerTests = null;
+      HdrAnzeige.zuruecksetzen();
+      LibraryLocation.zuruecksetzenFuerTests();
+    });
+    await tester.runAsync(() async {
+      await zeige(tester);
+      await suche(tester, de.einstAbschnittErscheinungsbild);
+      final schalter = find.widgetWithText(
+        SwitchListTile,
+        de.einstHdrAnzeigenTitel,
+      );
+      expect(tester.widget<SwitchListTile>(schalter).value, isFalse);
+      await tester.tap(schalter);
+      await takte(tester);
+      expect(tester.widget<SwitchListTile>(schalter).value, isTrue);
+      HdrAnzeige.zuruecksetzen();
+      await HdrAnzeige.lies();
+      expect(HdrAnzeige.an.value, isTrue);
       await raeumeAb(tester);
     });
   });

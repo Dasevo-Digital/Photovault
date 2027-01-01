@@ -761,6 +761,8 @@
   "einstSprache": "Language of this app",
   "einstSpracheHinweis": "Applies to this device only.",
   "einstAutomatisch": "Automatic",
+  "einstHdrAnzeigen": "Show HDR",
+  "einstHdrAnzeigenHinweis": "Photos with a gain map – the HDR shots of recent phones – appear as bright as in the Photos app, as long as they are not zoomed and no face frames are shown. The viewer loads the original for this. Applies to this device only.",
   "einstVideosMobil": "Videos on mobile data",
   "einstVideosMobilHinweis": "On the go, “Data saver” plays a small version from the server (about 720p), “Normal” the original and only very large videos scaled down, “Original” always the original file. On Wi-Fi like “Normal”. Applies to this device only.",
   "einstVideosSparsam": "Data saver",

@@ -582,6 +582,18 @@ class Sitzung extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Ob der Betrachter HDR-Fotos mit Gain Map hell zeigt (#669) – nur auf
+  /// diesem Gerät; Vorgabe aus.
+  bool get hdrAnzeigen => verbindung?.hdrAnzeigen ?? false;
+
+  Future<void> setzeHdrAnzeigen(bool an) async {
+    final v = verbindung;
+    if (v == null || an == hdrAnzeigen) return;
+    verbindung = v.mitHdrAnzeigen(an);
+    await verbindung!.schreibe(await _ordner());
+    notifyListeners();
+  }
+
   /// Wie ein Video gerade spielt: nach [videosMobil], im WLAN aber normal.
   /// Ein fremder Hotspot und ein WLAN im Datensparmodus zählen wie
   /// Mobilfunk ([imWlan]).

@@ -1741,6 +1741,13 @@ class AppTexteDe extends AppTexte {
   String get einstAutomatisch => 'Automatisch';
 
   @override
+  String get einstHdrAnzeigen => 'HDR anzeigen';
+
+  @override
+  String get einstHdrAnzeigenHinweis =>
+      'Fotos mit Gain Map – die HDR-Aufnahmen neuerer Telefone – zeigt der Betrachter so hell wie die Fotos-App, solange sie nicht vergrößert sind und keine Gesichtsrahmen darüber liegen. Dafür lädt er das Original. Gilt nur auf diesem Gerät.';
+
+  @override
   String get einstVideosMobil => 'Videos über Mobilfunk';
 
   @override

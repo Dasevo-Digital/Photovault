@@ -63,6 +63,7 @@ class Verbindungsdatei {
     this.listenspalten,
     this.sprache,
     this.videosMobil,
+    this.hdrAnzeigen = false,
     this.tokenkennung,
     this.heimadresse,
   });
@@ -120,6 +121,10 @@ class Verbindungsdatei {
   /// normal – das Original, solange es nicht zu schwer ist.
   final String? videosMobil;
 
+  /// Ob der Betrachter der Handy-App HDR-Fotos mit Gain Map hell zeigt
+  /// (#669), Schalter „HDR anzeigen“ – nur für dieses Gerät.
+  final bool hdrAnzeigen;
+
   Verbindungsdatei _mit({
     bool? rechenhilfe,
     Rechenzeit? rechenzeit,
@@ -133,6 +138,7 @@ class Verbindungsdatei {
     String? Function()? listenspalten,
     String? Function()? sprache,
     String? Function()? videosMobil,
+    bool? hdrAnzeigen,
     Heimadresse? Function()? heimadresse,
   }) => Verbindungsdatei(
     server: server,
@@ -153,6 +159,7 @@ class Verbindungsdatei {
     listenspalten: listenspalten == null ? this.listenspalten : listenspalten(),
     sprache: sprache == null ? this.sprache : sprache(),
     videosMobil: videosMobil == null ? this.videosMobil : videosMobil(),
+    hdrAnzeigen: hdrAnzeigen ?? this.hdrAnzeigen,
     tokenkennung: tokenkennung,
     heimadresse: heimadresse == null ? this.heimadresse : heimadresse(),
   );
@@ -185,6 +192,8 @@ class Verbindungsdatei {
   Verbindungsdatei mitSprache(String? s) => _mit(sprache: () => s);
 
   Verbindungsdatei mitVideosMobil(String? w) => _mit(videosMobil: () => w);
+
+  Verbindungsdatei mitHdrAnzeigen(bool an) => _mit(hdrAnzeigen: an);
 
   Verbindungsdatei mitHeimadresse(Heimadresse? h) => _mit(heimadresse: () => h);
 
@@ -224,6 +233,7 @@ class Verbindungsdatei {
       listenspalten: j['listenspalten'] as String?,
       sprache: j['sprache'] as String?,
       videosMobil: j['videosMobil'] as String?,
+      hdrAnzeigen: j['hdrAnzeigen'] == true,
       tokenkennung: kennung,
       heimadresse: Heimadresse.ausJson(j['heimnetz']),
     );
@@ -292,6 +302,7 @@ class Verbindungsdatei {
         if (listenspalten != null) 'listenspalten': listenspalten,
         if (sprache != null) 'sprache': sprache,
         if (videosMobil != null) 'videosMobil': videosMobil,
+        if (hdrAnzeigen) 'hdrAnzeigen': true,
         if (heimadresse case final h?) 'heimnetz': h.alsJson(),
       }),
       flush: true,
@@ -314,6 +325,7 @@ class Verbindungsdatei {
       listenspalten: listenspalten,
       sprache: sprache,
       videosMobil: videosMobil,
+      hdrAnzeigen: hdrAnzeigen,
       tokenkennung: kennung,
       heimadresse: heimadresse,
     );

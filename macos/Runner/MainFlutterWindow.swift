@@ -43,6 +43,7 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
       ImageConverterChannel.register(with: flutterViewController.registrar(forPlugin: "ImageConverter"))
       LibraryLocationChannel.register(with: flutterViewController.registrar(forPlugin: "LibraryLocation"))
       BeendenChannel.register(with: flutterViewController.registrar(forPlugin: "Beenden"))
+      HdrBildKanal.register(with: flutterViewController.registrar(forPlugin: "HdrBild"))
       ZweitfensterChannel.register(
         with: flutterViewController.registrar(forPlugin: "Zweitfenster"),
         engine: flutterViewController.engine,

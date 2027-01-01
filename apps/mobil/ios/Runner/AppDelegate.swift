@@ -56,6 +56,10 @@ import workmanager_apple
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "Fernseher") {
       Fernseherkanal.richteEin(registrar)
     }
+    // HDR-Fotos im Betrachter (lib/hdr.dart, #669).
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "HdrBild") {
+      HdrBildKanal.richteEin(registrar)
+    }
     // Das Recht für Mitteilungen (lib/benachrichtigungen.dart, #731).
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "Benachrichtigungen") {
       Benachrichtigungskanal.richteEin(registrar)

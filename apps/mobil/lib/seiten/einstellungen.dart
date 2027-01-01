@@ -7,6 +7,7 @@ import 'package:kern/services/bibliothekseinstellungen.dart';
 
 import '../app_sperre.dart';
 import '../einfuegbares_menue.dart';
+import '../hdr.dart';
 import '../l10n/app_localizations.dart';
 import '../sitzung.dart';
 import 'sicherung.dart';
@@ -189,6 +190,17 @@ class _EinstellungenState extends State<Einstellungen> {
             ),
           ),
         ),
+        // HDR-Fotos im Betrachter (#669): nur für dieses Gerät.
+        if (Hdr.moeglich)
+          ListenableBuilder(
+            listenable: widget.sitzung,
+            builder: (context, _) => _Zeile(
+              titel: t.einstHdrAnzeigen,
+              text: t.einstHdrAnzeigenHinweis,
+              an: widget.sitzung.hdrAnzeigen,
+              beiAenderung: widget.sitzung.setzeHdrAnzeigen,
+            ),
+          ),
         if (widget.sitzung.appSperre case final sperre?)
           ListenableBuilder(
             listenable: sperre,

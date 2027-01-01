@@ -1242,6 +1242,17 @@ Ausgabeprofil „Eingebetteten Farbraum beibehalten“ – jeder dieser Schritte
 kodiert das Bild neu, und die Gain Map fiele weg. Dann entsteht wie bisher
 ein SDR-JPEG. „Original“ kopiert die Datei und behält sie ohnehin.
 
+Im Vollbild am Mac und in der Handy-App unter iOS malt Flutter in eine
+SDR-Fläche; heller als Weiss wird dort nichts. Mit dem Schalter **HDR
+anzeigen** (Einstellungen → Erscheinungsbild am Mac, Einstellungen in der
+Handy-App; Vorgabe aus, gilt nur für dieses Gerät) legt der Betrachter auf
+einem HDR-Bildschirm eine native Ansicht über das Foto, die das Original
+mit seiner Gain Map als EDR-Inhalt zeigt (`HdrBild.swift`). Sie nimmt
+keine Maus- oder Berührungseingaben an und verschwindet, sobald das Foto
+vergrössert ist oder Gesichts-, Text- oder Fokusrahmen darüber liegen –
+dann zeigt Flutter das Foto wie bisher. Die Handy-App lädt dafür das
+Original, aber erst, wenn ein Foto einen Moment steht.
+
 Status prüfbar unter **Werkzeuge → Vorschaubilder → HEIC/HEIF & RAW-
 Unterstützung**. JPG/PNG/WebP/GIF/BMP/TIFF funktionieren immer, unabhängig
 von diesen Komponenten.

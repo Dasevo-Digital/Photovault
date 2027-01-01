@@ -1655,6 +1655,8 @@
   "exportWeb": "Web – 2048 px",
   "exportEmail": "E-Mail – 1024 px",
   "exportUnveraendert": "Datei unverändert, mit XMP-Datei daneben",
+  "einstHdrAnzeigenTitel": "HDR anzeigen",
+  "einstHdrAnzeigenText": "Fotos mit Gain Map – die HDR-Aufnahmen neuerer Telefone – zeigt das Vollbild auf einem HDR-Bildschirm so hell wie die Fotos-App, solange sie nicht vergrössert sind und keine Rahmen darüber liegen. Gilt für diesen Mac.",
   "exportHdrTitel": "HDR erhalten",
   "exportHdrText": "Fotos mit Gain Map bleiben im JPEG hell. Gilt nicht für entwickelte oder restaurierte Fotos, mit Wasserzeichen und mit einem anderen Ausgabeprofil als „Eingebetteten Farbraum beibehalten“.",
   "exportJpegKante": "Als JPEG, lange Kante höchstens {kante} px",

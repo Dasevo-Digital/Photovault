@@ -4619,6 +4619,18 @@ abstract class AppTexte {
   /// **'Datei unverändert, mit XMP-Datei daneben'**
   String get exportUnveraendert;
 
+  /// No description provided for @einstHdrAnzeigenTitel.
+  ///
+  /// In de, this message translates to:
+  /// **'HDR anzeigen'**
+  String get einstHdrAnzeigenTitel;
+
+  /// No description provided for @einstHdrAnzeigenText.
+  ///
+  /// In de, this message translates to:
+  /// **'Fotos mit Gain Map – die HDR-Aufnahmen neuerer Telefone – zeigt das Vollbild auf einem HDR-Bildschirm so hell wie die Fotos-App, solange sie nicht vergrössert sind und keine Rahmen darüber liegen. Gilt für diesen Mac.'**
+  String get einstHdrAnzeigenText;
+
   /// No description provided for @exportHdrTitel.
   ///
   /// In de, this message translates to:

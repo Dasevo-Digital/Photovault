@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'package:kern/db/database.dart';
 import '../../l10n/app_localizations.dart';
+import '../../services/hdr_anzeige.dart';
 import '../../theme/app_theme.dart';
 import 'einstellungsstand.dart';
 
@@ -70,6 +71,27 @@ class ErscheinungsbildGruppe extends StatelessWidget {
           },
         ),
       ),
+      // HDR-Fotos im Vollbild (#669) – nur am Mac, und nur für ihn.
+      if (HdrAnzeige.moeglich)
+        Card(
+          child: FutureBuilder<void>(
+            future: HdrAnzeige.lies(),
+            builder: (context, _) => ValueListenableBuilder<bool>(
+              valueListenable: HdrAnzeige.an,
+              builder: (context, an, _) {
+                final t = AppTexte.of(context);
+                return SwitchListTile(
+                  secondary: const Icon(Icons.hdr_on_outlined),
+                  title: Text(t.einstHdrAnzeigenTitel),
+                  subtitle: Text(t.einstHdrAnzeigenText),
+                  isThreeLine: true,
+                  value: an,
+                  onChanged: HdrAnzeige.setze,
+                );
+              },
+            ),
+          ),
+        ),
       // Gilt für die ganze Bibliothek und damit für alle ihre Geräte.
       Card(
         child: StreamBuilder<AppSettingsData?>(
