@@ -21,6 +21,7 @@ import '../services/bilddekodierung.dart';
 import 'package:kern/services/blur_detection.dart';
 import '../services/export_service.dart';
 import '../services/rasterauswahl.dart';
+import '../services/sichtungsmerker.dart';
 import 'package:kern/services/fokuspunkt.dart';
 import 'package:kern/services/textstellen.dart';
 import 'package:kern/services/storage_paths.dart';
@@ -381,6 +382,7 @@ class _AssetViewerScreenState extends State<AssetViewerScreen>
     _zweitfensterNachfuehren();
     _planeVorladen();
     _planeVerlauf();
+    if (widget.cullingMode) unawaited(Sichtungsmerker.lade());
   }
 
   // ---- Zweites Fenster (#511) ----
@@ -564,14 +566,31 @@ class _AssetViewerScreenState extends State<AssetViewerScreen>
       }
       return KeyEventResult.handled;
     }
-    final rating = bewertungFuerZiffer(event.logicalKey);
+    // Umschalt + Ziffer bewertet und geht weiter (#790); in der Sichtung
+    // mit „Nach dem Bewerten weiter“ auch ohne Umschalt.
+    final umschalt = HardwareKeyboard.instance.isShiftPressed;
+    final ziffer = zifferntaste(event, umschalt: umschalt);
+    final weiter =
+        umschalt || (widget.cullingMode && Sichtungsmerker.weiter.value);
+    final rating = bewertungFuerZiffer(ziffer);
     if (rating != null) {
-      _setRating(rating);
+      if (weiter) {
+        _bewerteUndWeiter(event, () => _setRating(rating));
+      } else {
+        _setRating(rating);
+      }
       return KeyEventResult.handled;
     }
-    final farbe = farbmarkeFuerZiffer(event.logicalKey);
+    final farbe = farbmarkeFuerZiffer(ziffer);
     if (farbe != null) {
-      _setColorLabel(farbe);
+      if (weiter) {
+        _bewerteUndWeiter(
+          event,
+          () => _setColorLabel(farbe, umschalten: false),
+        );
+      } else {
+        _setColorLabel(farbe);
+      }
       return KeyEventResult.handled;
     }
     if (event.logicalKey == LogicalKeyboardKey.backspace ||
@@ -1574,13 +1593,32 @@ class _AssetViewerScreenState extends State<AssetViewerScreen>
   /// Farbmarke über die Tasten 6–9 (siehe [farbmarkeFuerZiffer]). Dieselbe
   /// Taste noch einmal nimmt die Marke wieder weg – wie ein zweiter Klick auf
   /// denselben Kreis in der Palette.
-  Future<void> _setColorLabel(String farbe) async {
+  ///
+  /// Ohne [umschalten] setzt sie nur: Wer danach weitergeht, sähe nicht
+  /// mehr, dass er eine Marke eben weggenommen hat (#790).
+  Future<void> _setColorLabel(String farbe, {bool umschalten = true}) async {
     if (!_bearbeitbar) return;
     final asset = _currentAsset;
-    await widget.db.fuehreAus(
-      FarbmarkeSetzen([asset.id], asset.colorLabel == farbe ? null : farbe),
-    );
+    final weg = umschalten && asset.colorLabel == farbe;
+    await widget.db.fuehreAus(FarbmarkeSetzen([asset.id], weg ? null : farbe));
     await _refreshAsset(asset.id);
+  }
+
+  /// Bewertet das gezeigte Foto und geht zum nächsten (#790); am Ende der
+  /// Liste bleibt es stehen.
+  ///
+  /// Gehalten wiederholt sich die Taste – ohne diese Sperre vergäbe sie
+  /// Foto um Foto dieselbe Bewertung, bis die Liste zu Ende ist (wie beim
+  /// Ablehnen abgefangen).
+  Future<void> _bewerteUndWeiter(
+    KeyEvent event,
+    Future<void> Function() bewerte,
+  ) async {
+    if (event is KeyRepeatEvent || !_bearbeitbar) return;
+    final bewertet = _currentAsset.id;
+    await bewerte();
+    // Wer inzwischen selbst geblättert hat, ist schon woanders.
+    if (mounted && _currentAsset.id == bewertet) _goToNext();
   }
 
   Future<void> _developAsset() async {
@@ -2227,6 +2265,23 @@ class _CullingHintBar extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
+                // Nach dem Bewerten weiter (#790), gemerkt für diesen
+                // Rechner.
+                ValueListenableBuilder<bool>(
+                  valueListenable: Sichtungsmerker.weiter,
+                  builder: (context, an, _) => IconButton(
+                    icon: Icon(
+                      Icons.skip_next,
+                      size: 20,
+                      color: an
+                          ? Theme.of(context).colorScheme.primary
+                          : Colors.white70,
+                    ),
+                    isSelected: an,
+                    tooltip: AppTexte.of(context).sichtungWeiterNachBewertung,
+                    onPressed: () => Sichtungsmerker.setze(!an),
+                  ),
+                ),
                 IconButton(
                   icon: Icon(
                     Icons.grid_3x3,

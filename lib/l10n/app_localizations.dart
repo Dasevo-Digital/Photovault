@@ -492,6 +492,18 @@ abstract class AppTexte {
   /// **'Nächstes Foto'**
   String get kuerzelNaechstesFoto;
 
+  /// No description provided for @kuerzelUmschaltZiffer.
+  ///
+  /// In de, this message translates to:
+  /// **'Umschalt + 0 – 9'**
+  String get kuerzelUmschaltZiffer;
+
+  /// No description provided for @kuerzelBewertenUndWeiter.
+  ///
+  /// In de, this message translates to:
+  /// **'Bewerten und zum nächsten Foto'**
+  String get kuerzelBewertenUndWeiter;
+
   /// No description provided for @kuerzelBewertungSetzen.
   ///
   /// In de, this message translates to:
@@ -515,6 +527,12 @@ abstract class AppTexte {
   /// In de, this message translates to:
   /// **'Sofort ablehnen und weiter (ohne Bestätigung)'**
   String get kuerzelSofortAblehnen;
+
+  /// No description provided for @kuerzelWeiterNachBewertung.
+  ///
+  /// In de, this message translates to:
+  /// **'Mit „Nach dem Bewerten weiter“ in der Leiste: bewerten und weiter, auch ohne Umschalt'**
+  String get kuerzelWeiterNachBewertung;
 
   /// No description provided for @kuerzelZoomWischen.
   ///
@@ -3992,8 +4010,14 @@ abstract class AppTexte {
   /// No description provided for @sichtungHilfeleiste.
   ///
   /// In de, this message translates to:
-  /// **'{aktuell} / {gesamt}   ·   0–5 Bewertung   ·   ⌫ Ablehnen   ·   ← → weiter'**
+  /// **'{aktuell} / {gesamt}   ·   0–5 Bewertung   ·   ⇧ + Ziffer: und weiter   ·   ⌫ Ablehnen   ·   ← → weiter'**
   String sichtungHilfeleiste(int aktuell, int gesamt);
+
+  /// No description provided for @sichtungWeiterNachBewertung.
+  ///
+  /// In de, this message translates to:
+  /// **'Nach dem Bewerten weiter: Ziffern gehen auch ohne Umschalt zum nächsten Foto'**
+  String get sichtungWeiterNachBewertung;
 
   /// No description provided for @ansicht360.
   ///
@@ -19729,7 +19753,7 @@ abstract class AppTexte {
   /// No description provided for @kammerSichtenTasten.
   ///
   /// In de, this message translates to:
-  /// **'1 bis 5: Sterne · 0: keine Sterne · X: ablehnen und weiter · U: Ablehnung zurücknehmen · V: Serie vergleichen'**
+  /// **'1 bis 5: Sterne · 0: keine Sterne · X: ablehnen und weiter · Umschalt + Ziffer oder X: bewerten und weiter · U: Ablehnung zurücknehmen · V: Serie vergleichen'**
   String get kammerSichtenTasten;
 
   /// No description provided for @kammerAbschliessenText.

@@ -11,6 +11,7 @@ import 'package:kern/abgleich/verbindung.dart';
 import 'package:photo_vault/l10n/app_localizations.dart';
 import 'package:photo_vault/screens/fotokammer_screen.dart';
 import 'package:photo_vault/services/fotokammer_dienst.dart';
+import 'package:photo_vault/services/sichtungsmerker.dart';
 
 /// Die Fotokammer am Rechner (#336) gegen einen nachgebauten Server:
 /// zeigen, auswählen, in Stapeln freigeben, nach Rückfrage verwerfen.
@@ -112,6 +113,8 @@ void main() {
   }
 
   setUp(() {
+    Sichtungsmerker.zuruecksetzenFuerTests();
+    addTearDown(Sichtungsmerker.zuruecksetzenFuerTests);
     eintraege = [
       for (var i = 1; i <= 5; i++) eintrag(i),
       eintrag(6, bild: false),
@@ -482,6 +485,109 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.keyU);
       await tester.pumpAndSettle();
       expect(urteile.last['abgelehnt'], isFalse);
+    });
+
+    // Die Zeichen über den Ziffern kennt der Prüfstand nur als Tasten des
+    // Browsers; die Ansicht sieht dasselbe KeyEvent.
+    Future<void> umschalt(
+      WidgetTester tester,
+      LogicalKeyboardKey zeichen, [
+      PhysicalKeyboardKey? lage,
+    ]) async {
+      await tester.sendKeyDownEvent(
+        LogicalKeyboardKey.shiftLeft,
+        platform: 'web',
+      );
+      await tester.sendKeyEvent(zeichen, physicalKey: lage, platform: 'web');
+      await tester.sendKeyUpEvent(
+        LogicalKeyboardKey.shiftLeft,
+        platform: 'web',
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('Umschalt + Ziffer setzt Sterne und geht weiter (#790)', (
+      tester,
+    ) async {
+      await oeffne(tester);
+      // Umschalt + 3 auf einer deutschen Tastatur meldet „§“.
+      await umschalt(
+        tester,
+        const LogicalKeyboardKey(0xa7),
+        PhysicalKeyboardKey.digit3,
+      );
+      expect(urteile.single, {
+        'ids': [erste],
+        'sterne': 3,
+        'abgelehnt': false,
+      });
+      expect(find.text('2 / 6'), findsOneWidget);
+      // Zurück und noch einmal: gesetzt, nicht weggenommen.
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.pumpAndSettle();
+      await umschalt(
+        tester,
+        const LogicalKeyboardKey(0xa7),
+        PhysicalKeyboardKey.digit3,
+      );
+      expect(urteile.last['sterne'], 3);
+      expect(find.text('2 / 6'), findsOneWidget);
+    });
+
+    testWidgets('Umschalt + X lehnt ab und geht weiter, gehalten nur '
+        'einmal (#790)', (tester) async {
+      await oeffne(tester);
+      await tester.sendKeyDownEvent(
+        LogicalKeyboardKey.shiftLeft,
+        platform: 'web',
+      );
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.keyX, platform: 'web');
+      for (var i = 0; i < 4; i++) {
+        await tester.sendKeyRepeatEvent(
+          LogicalKeyboardKey.keyX,
+          platform: 'web',
+        );
+      }
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.keyX, platform: 'web');
+      await tester.sendKeyUpEvent(
+        LogicalKeyboardKey.shiftLeft,
+        platform: 'web',
+      );
+      await tester.pumpAndSettle();
+      expect(urteile.single['abgelehnt'], isTrue);
+      expect(find.text('2 / 6'), findsOneWidget);
+    });
+
+    testWidgets('X ohne Umschalt gehalten lehnt nur ein Foto ab', (
+      tester,
+    ) async {
+      await oeffne(tester);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.keyX);
+      for (var i = 0; i < 4; i++) {
+        await tester.sendKeyRepeatEvent(LogicalKeyboardKey.keyX);
+      }
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.keyX);
+      await tester.pumpAndSettle();
+      expect(urteile, hasLength(1));
+      expect(find.text('2 / 6'), findsOneWidget);
+    });
+
+    testWidgets('mit „Nach dem Bewerten weiter“ geht die Zahl allein weiter', (
+      tester,
+    ) async {
+      await oeffne(tester);
+      await tester.tap(
+        find.byTooltip(
+          'Nach dem Bewerten weiter: Ziffern gehen auch ohne Umschalt zum '
+          'nächsten Foto',
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(Sichtungsmerker.weiter.value, isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.digit4);
+      await tester.pumpAndSettle();
+      expect(urteile.single['sterne'], 4);
+      expect(find.text('2 / 6'), findsOneWidget);
     });
 
     testWidgets('ein älterer Server: die Tasten tun nichts', (tester) async {

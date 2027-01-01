@@ -128,10 +128,13 @@
   "kuerzelVorherigesNaechstes": "Vorheriges / nächstes Foto",
   "kuerzelLeertaste": "Leertaste",
   "kuerzelNaechstesFoto": "Nächstes Foto",
+  "kuerzelUmschaltZiffer": "Umschalt + 0 – 9",
+  "kuerzelBewertenUndWeiter": "Bewerten und zum nächsten Foto",
   "kuerzelBewertungSetzen": "Sternebewertung setzen",
   "kuerzelFavoritUmschalten": "Favorit umschalten",
   "kuerzelPapierkorbMitBestaetigung": "In den Papierkorb verschieben (mit Bestätigung)",
   "kuerzelSofortAblehnen": "Sofort ablehnen und weiter (ohne Bestätigung)",
+  "kuerzelWeiterNachBewertung": "Mit „Nach dem Bewerten weiter“ in der Leiste: bewerten und weiter, auch ohne Umschalt",
   "kuerzelZoomWischen": "{taste} + Wischen",
   "@kuerzelZoomWischen": {
     "placeholders": {
@@ -1378,7 +1381,7 @@
   "werkzXmpSchreibenTitel": "XMP-Sidecars schreiben",
   "werkzXmpLesenTitel": "XMP-Sidecars einlesen",
   "werkzXmpLesenText": "Liest vorhandene .xmp-Dateien (z.B. extern in Lightroom/darktable/digiKam bearbeitet) und zeigt Abweichungen zur Datenbank – Bewertung, Farbmarkierung, Beschreibung, Tags, Standort.",
-  "sichtungHilfeleiste": "{aktuell} / {gesamt}   ·   0–5 Bewertung   ·   ⌫ Ablehnen   ·   ← → weiter",
+  "sichtungHilfeleiste": "{aktuell} / {gesamt}   ·   0–5 Bewertung   ·   ⇧ + Ziffer: und weiter   ·   ⌫ Ablehnen   ·   ← → weiter",
   "@sichtungHilfeleiste": {
     "placeholders": {
       "aktuell": {
@@ -1389,6 +1392,7 @@
       }
     }
   },
+  "sichtungWeiterNachBewertung": "Nach dem Bewerten weiter: Ziffern gehen auch ohne Umschalt zum nächsten Foto",
   "ansicht360": "360°-Ansicht",
   "personenZuordnenKnopf": "{anzahl} zuordnen",
   "@personenZuordnenKnopf": {
@@ -8581,7 +8585,7 @@
   },
   "kammerAbschliessen": "Sichtung abschliessen",
   "kammerAblehnen": "Ablehnen (X)",
-  "kammerSichtenTasten": "1 bis 5: Sterne · 0: keine Sterne · X: ablehnen und weiter · U: Ablehnung zurücknehmen · V: Serie vergleichen",
+  "kammerSichtenTasten": "1 bis 5: Sterne · 0: keine Sterne · X: ablehnen und weiter · Umschalt + Ziffer oder X: bewerten und weiter · U: Ablehnung zurücknehmen · V: Serie vergleichen",
   "kammerAbschliessenText": "{weg, plural, =1{1 abgelehntes Foto wird} other{{weg} abgelehnte Fotos werden}} endgültig verworfen. {rest, plural, =1{1 Foto kommt} other{{rest} Fotos kommen}} in die Bibliothek.",
   "@kammerAbschliessenText": {
     "placeholders": {

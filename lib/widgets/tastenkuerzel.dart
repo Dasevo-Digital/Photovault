@@ -92,6 +92,8 @@ class Tastenkuerzeltafel extends StatelessWidget {
             (t.kuerzelLeertaste, t.kuerzelNaechstesFoto),
             ('0 – 5', t.kuerzelBewertungSetzen),
             ('6 – 9', t.kuerzelFarbmarkeSetzen),
+            // Bewerten und weiter (#790), in Sichtung und Fotokammer.
+            (t.kuerzelUmschaltZiffer, t.kuerzelBewertenUndWeiter),
             ('F', t.kuerzelFavoritUmschalten),
             // Die Sichthilfen werten nur Tasten aus (siehe
             // _AssetViewerScreenState._handleKeyEvent); ohne diese Zeilen
@@ -110,7 +112,10 @@ class Tastenkuerzeltafel extends StatelessWidget {
         const SizedBox(height: AppSpacing.md),
         _Abschnitt(
           titel: t.kuerzelSichtung,
-          kuerzel: [('⌫ / Delete', t.kuerzelSofortAblehnen)],
+          kuerzel: [
+            ('⌫ / Delete', t.kuerzelSofortAblehnen),
+            ('0 – 9', t.kuerzelWeiterNachBewertung),
+          ],
         ),
       ],
     );

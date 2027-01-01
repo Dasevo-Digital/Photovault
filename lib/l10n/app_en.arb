@@ -79,10 +79,13 @@
   "kuerzelVorherigesNaechstes": "Previous / next photo",
   "kuerzelLeertaste": "Space",
   "kuerzelNaechstesFoto": "Next photo",
+  "kuerzelUmschaltZiffer": "Shift + 0 – 9",
+  "kuerzelBewertenUndWeiter": "Rate and go to the next photo",
   "kuerzelBewertungSetzen": "Set star rating",
   "kuerzelFavoritUmschalten": "Toggle favourite",
   "kuerzelPapierkorbMitBestaetigung": "Move to trash (asks first)",
   "kuerzelSofortAblehnen": "Reject and move on (no confirmation)",
+  "kuerzelWeiterNachBewertung": "With “Next after rating” on in the bar: rate and go on, even without Shift",
   "kuerzelZoomWischen": "{taste} + swipe",
   "@kuerzelZoomWischen": {
     "placeholders": {
@@ -877,7 +880,8 @@
   "werkzXmpSchreibenTitel": "Write XMP sidecars",
   "werkzXmpLesenTitel": "Read XMP sidecars",
   "werkzXmpLesenText": "Reads existing .xmp files – edited externally in Lightroom, darktable or digiKam, say – and shows where they differ from the database: rating, colour label, description, tags, location.",
-  "sichtungHilfeleiste": "{aktuell} / {gesamt}   ·   0–5 rating   ·   ⌫ reject   ·   ← → next",
+  "sichtungHilfeleiste": "{aktuell} / {gesamt}   ·   0–5 rating   ·   ⇧ + digit: and next   ·   ⌫ reject   ·   ← → next",
+  "sichtungWeiterNachBewertung": "Next after rating: digits move to the next photo even without Shift",
   "ansicht360": "360° view",
   "personenZuordnenKnopf": "Assign {anzahl}",
   "aufgStatus": "Status",
@@ -6255,7 +6259,7 @@
   },
   "kammerAbschliessen": "Finish review",
   "kammerAblehnen": "Reject (X)",
-  "kammerSichtenTasten": "1 to 5: stars · 0: no stars · X: reject and continue · U: undo reject · V: compare series",
+  "kammerSichtenTasten": "1 to 5: stars · 0: no stars · X: reject and continue · Shift + digit or X: rate and continue · U: undo reject · V: compare series",
   "kammerAbschliessenText": "{weg, plural, =1{1 rejected photo is} other{{weg} rejected photos are}} permanently discarded. {rest, plural, =1{1 photo goes} other{{rest} photos go}} to the library.",
   "@kammerAbschliessenText": {
     "placeholders": {

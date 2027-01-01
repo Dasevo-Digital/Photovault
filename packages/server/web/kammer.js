@@ -20,6 +20,11 @@
 // Foto; die Sterne kommen beim Freigeben mit in die Bibliothek. „Sichtung
 // abschliessen“ gibt alles frei, was nicht abgelehnt ist, und verwirft
 // danach das Abgelehnte – erst, wenn das Freigeben ganz geklappt hat.
+//
+// Bewerten und weiter (#790): Umschalt + Zahl oder Umschalt + X setzt das
+// Urteil und zeigt gleich das nächste Foto. „Nach dem Bewerten weiter“ im
+// grossen Bild tut das auch ohne Umschalt; den Schalter merkt sich jeder
+// Browser selbst.
 
 const kammer = { eintraege: [], auswahl: new Set(), offen: -1, arbeit: false, bytes: 0, urteileUnterwegs: new Set(), urteile: 0 };
 
@@ -126,6 +131,37 @@ function lehneAb() {
   const jetzt = !e.abgelehnt;
   urteile(e, jetzt ? { abgelehnt: true, sterne: 0 } : { abgelehnt: false });
   if (jetzt) blaettereKammer(1);
+}
+
+// Setzt statt umzuschalten: Dieselbe Zahl noch einmal nähme die Sterne
+// sonst weg, und wer weitergeht, sähe das nicht mehr.
+function bewerteUndWeiter(urteil) {
+  const e = kammer.eintraege[kammer.offen];
+  if (!e || kammer.arbeit) return;
+  urteile(e, urteil);
+  blaettereKammer(1);
+}
+
+const KAMMER_WEITER_MERKER = 'pv-kammer-weiter';
+let kammerWeiter = (() => { try { return localStorage.getItem(KAMMER_WEITER_MERKER) === '1'; } catch (_) { return false; } })();
+
+function zeigeKammerWeiter() {
+  const b = $('kammer-gross-weiter');
+  b.classList.toggle('an', kammerWeiter);
+  b.setAttribute('aria-pressed', String(kammerWeiter));
+}
+
+// Welche Urteilstaste gedrückt ist: 0 bis 5, 'x' oder null. Mit Umschalt
+// meldet e.key das Zeichen über der Ziffer („!“, „§“ …), je Tastatur ein
+// anderes; e.code bleibt die Lage der Taste.
+function kammerTaste(e) {
+  if (e.metaKey || e.ctrlKey || e.altKey) return null;
+  if (e.key === 'x' || e.key === 'X') return 'x';
+  if (e.shiftKey) {
+    const lage = /^(?:Digit|Numpad)([0-5])$/.exec(e.code || '');
+    return lage ? Number(lage[1]) : null;
+  }
+  return /^[0-5]$/.test(e.key) ? Number(e.key) : null;
 }
 
 function umschalteKammer(id) {
@@ -359,6 +395,12 @@ $('kammer-erst').addEventListener('change', (e) => kammerSetzen(e.target.checked
 $('kammer-gross-zu').addEventListener('click', schliesseKammer);
 $('kammer-gross-zurueck').addEventListener('click', () => blaettereKammer(-1));
 $('kammer-gross-vor').addEventListener('click', () => blaettereKammer(1));
+$('kammer-gross-weiter').addEventListener('click', () => {
+  kammerWeiter = !kammerWeiter;
+  try { localStorage.setItem(KAMMER_WEITER_MERKER, kammerWeiter ? '1' : '0'); } catch (_) { /* privat */ }
+  zeigeKammerWeiter();
+});
+zeigeKammerWeiter();
 $('kammer-gross-waehlen').addEventListener('click', () => {
   const e = kammer.eintraege[kammer.offen];
   if (e) umschalteKammer(e.id);
@@ -369,9 +411,16 @@ document.addEventListener('keydown', (e) => {
   else if (e.key === 'ArrowLeft') { e.preventDefault(); blaettereKammer(-1); }
   else if (e.key === ' ') { e.preventDefault(); const x = kammer.eintraege[kammer.offen]; if (x) umschalteKammer(x.id); }
   else if (e.key === 'Escape') { e.preventDefault(); schliesseKammer(); }
-  else if (/^[0-5]$/.test(e.key) && !e.metaKey && !e.ctrlKey && !e.altKey) {
+  else {
+    const taste = kammerTaste(e);
+    if (taste === null) return;
     e.preventDefault();
-    const n = Number(e.key);
-    if (n === 0) { const x = kammer.eintraege[kammer.offen]; if (x && x.sterne) urteile(x, { sterne: 0 }); } else vergibSterne(n);
-  } else if ((e.key === 'x' || e.key === 'X') && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); lehneAb(); }
+    // Gehalten wiederholt sich die Taste: nicht Foto um Foto durch die
+    // ganze Liste.
+    if (e.repeat) return;
+    if (e.shiftKey || kammerWeiter) {
+      bewerteUndWeiter(taste === 'x' ? { abgelehnt: true, sterne: 0 } : { sterne: taste, abgelehnt: false });
+    } else if (taste === 'x') lehneAb();
+    else if (taste === 0) { const x = kammer.eintraege[kammer.offen]; if (x && x.sterne) urteile(x, { sterne: 0 }); } else vergibSterne(taste);
+  }
 });

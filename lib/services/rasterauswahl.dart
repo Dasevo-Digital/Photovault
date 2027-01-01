@@ -289,3 +289,41 @@ int? bewertungFuerZiffer(LogicalKeyboardKey taste) => switch (taste) {
   LogicalKeyboardKey.digit5 || LogicalKeyboardKey.numpad5 => 5,
   _ => null,
 };
+
+/// Die Zifferntaste eines Tastendrucks für [bewertungFuerZiffer] und
+/// [farbmarkeFuerZiffer] – mit gedrückter Umschalttaste nach ihrer Lage
+/// (#790).
+///
+/// **Warum die Lage.** Umschalt + Ziffer heisst „bewerten und weiter“.
+/// Mit Umschalt meldet [KeyEvent.logicalKey] auf manchen Tastaturen aber
+/// das Zeichen über der Ziffer (`!`, `"`, `§` …) statt der Ziffer, und je
+/// Belegung ein anderes. Die physische Taste bleibt dieselbe: die dritte
+/// der Zahlenreihe oder die 3 im Nummernfeld. Ohne Umschalt gilt weiter
+/// die logische Taste – eine umbelegte Tastatur, deren Ziffern woanders
+/// liegen, behält so ihre Ziffern.
+LogicalKeyboardKey zifferntaste(KeyEvent event, {required bool umschalt}) {
+  if (!umschalt) return event.logicalKey;
+  return switch (event.physicalKey) {
+    PhysicalKeyboardKey.digit0 => LogicalKeyboardKey.digit0,
+    PhysicalKeyboardKey.digit1 => LogicalKeyboardKey.digit1,
+    PhysicalKeyboardKey.digit2 => LogicalKeyboardKey.digit2,
+    PhysicalKeyboardKey.digit3 => LogicalKeyboardKey.digit3,
+    PhysicalKeyboardKey.digit4 => LogicalKeyboardKey.digit4,
+    PhysicalKeyboardKey.digit5 => LogicalKeyboardKey.digit5,
+    PhysicalKeyboardKey.digit6 => LogicalKeyboardKey.digit6,
+    PhysicalKeyboardKey.digit7 => LogicalKeyboardKey.digit7,
+    PhysicalKeyboardKey.digit8 => LogicalKeyboardKey.digit8,
+    PhysicalKeyboardKey.digit9 => LogicalKeyboardKey.digit9,
+    PhysicalKeyboardKey.numpad0 => LogicalKeyboardKey.numpad0,
+    PhysicalKeyboardKey.numpad1 => LogicalKeyboardKey.numpad1,
+    PhysicalKeyboardKey.numpad2 => LogicalKeyboardKey.numpad2,
+    PhysicalKeyboardKey.numpad3 => LogicalKeyboardKey.numpad3,
+    PhysicalKeyboardKey.numpad4 => LogicalKeyboardKey.numpad4,
+    PhysicalKeyboardKey.numpad5 => LogicalKeyboardKey.numpad5,
+    PhysicalKeyboardKey.numpad6 => LogicalKeyboardKey.numpad6,
+    PhysicalKeyboardKey.numpad7 => LogicalKeyboardKey.numpad7,
+    PhysicalKeyboardKey.numpad8 => LogicalKeyboardKey.numpad8,
+    PhysicalKeyboardKey.numpad9 => LogicalKeyboardKey.numpad9,
+    _ => event.logicalKey,
+  };
+}

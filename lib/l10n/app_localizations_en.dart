@@ -244,6 +244,12 @@ class AppTexteEn extends AppTexte {
   String get kuerzelNaechstesFoto => 'Next photo';
 
   @override
+  String get kuerzelUmschaltZiffer => 'Shift + 0 – 9';
+
+  @override
+  String get kuerzelBewertenUndWeiter => 'Rate and go to the next photo';
+
+  @override
   String get kuerzelBewertungSetzen => 'Set star rating';
 
   @override
@@ -254,6 +260,10 @@ class AppTexteEn extends AppTexte {
 
   @override
   String get kuerzelSofortAblehnen => 'Reject and move on (no confirmation)';
+
+  @override
+  String get kuerzelWeiterNachBewertung =>
+      'With “Next after rating” on in the bar: rate and go on, even without Shift';
 
   @override
   String kuerzelZoomWischen(String taste) {
@@ -2426,8 +2436,12 @@ class AppTexteEn extends AppTexte {
 
   @override
   String sichtungHilfeleiste(int aktuell, int gesamt) {
-    return '$aktuell / $gesamt   ·   0–5 rating   ·   ⌫ reject   ·   ← → next';
+    return '$aktuell / $gesamt   ·   0–5 rating   ·   ⇧ + digit: and next   ·   ⌫ reject   ·   ← → next';
   }
+
+  @override
+  String get sichtungWeiterNachBewertung =>
+      'Next after rating: digits move to the next photo even without Shift';
 
   @override
   String get ansicht360 => '360° view';
@@ -13123,7 +13137,7 @@ class AppTexteEn extends AppTexte {
 
   @override
   String get kammerSichtenTasten =>
-      '1 to 5: stars · 0: no stars · X: reject and continue · U: undo reject · V: compare series';
+      '1 to 5: stars · 0: no stars · X: reject and continue · Shift + digit or X: rate and continue · U: undo reject · V: compare series';
 
   @override
   String kammerAbschliessenText(int weg, int rest) {

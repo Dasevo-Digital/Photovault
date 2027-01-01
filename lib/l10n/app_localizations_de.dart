@@ -245,6 +245,12 @@ class AppTexteDe extends AppTexte {
   String get kuerzelNaechstesFoto => 'Nächstes Foto';
 
   @override
+  String get kuerzelUmschaltZiffer => 'Umschalt + 0 – 9';
+
+  @override
+  String get kuerzelBewertenUndWeiter => 'Bewerten und zum nächsten Foto';
+
+  @override
   String get kuerzelBewertungSetzen => 'Sternebewertung setzen';
 
   @override
@@ -257,6 +263,10 @@ class AppTexteDe extends AppTexte {
   @override
   String get kuerzelSofortAblehnen =>
       'Sofort ablehnen und weiter (ohne Bestätigung)';
+
+  @override
+  String get kuerzelWeiterNachBewertung =>
+      'Mit „Nach dem Bewerten weiter“ in der Leiste: bewerten und weiter, auch ohne Umschalt';
 
   @override
   String kuerzelZoomWischen(String taste) {
@@ -2443,8 +2453,12 @@ class AppTexteDe extends AppTexte {
 
   @override
   String sichtungHilfeleiste(int aktuell, int gesamt) {
-    return '$aktuell / $gesamt   ·   0–5 Bewertung   ·   ⌫ Ablehnen   ·   ← → weiter';
+    return '$aktuell / $gesamt   ·   0–5 Bewertung   ·   ⇧ + Ziffer: und weiter   ·   ⌫ Ablehnen   ·   ← → weiter';
   }
+
+  @override
+  String get sichtungWeiterNachBewertung =>
+      'Nach dem Bewerten weiter: Ziffern gehen auch ohne Umschalt zum nächsten Foto';
 
   @override
   String get ansicht360 => '360°-Ansicht';
@@ -13195,7 +13209,7 @@ class AppTexteDe extends AppTexte {
 
   @override
   String get kammerSichtenTasten =>
-      '1 bis 5: Sterne · 0: keine Sterne · X: ablehnen und weiter · U: Ablehnung zurücknehmen · V: Serie vergleichen';
+      '1 bis 5: Sterne · 0: keine Sterne · X: ablehnen und weiter · Umschalt + Ziffer oder X: bewerten und weiter · U: Ablehnung zurücknehmen · V: Serie vergleichen';
 
   @override
   String kammerAbschliessenText(int weg, int rest) {

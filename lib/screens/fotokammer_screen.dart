@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -8,6 +10,8 @@ import 'package:kern/abgleich/verbindung.dart';
 import '../l10n/app_localizations.dart';
 import '../services/fotokammer_dienst.dart';
 import '../services/groessentext.dart';
+import '../services/rasterauswahl.dart' show bewertungFuerZiffer, zifferntaste;
+import '../services/sichtungsmerker.dart';
 import '../state/library_state.dart';
 import '../theme/app_spacing.dart';
 import '../widgets/einfuegbares_menue.dart';
@@ -1287,6 +1291,7 @@ class _KammerbetrachterState extends State<_Kammerbetrachter>
     super.initState();
     _zoom.addListener(_zoomGeaendert);
     _vorladen(widget.start + 1);
+    if (widget.sichten) unawaited(Sichtungsmerker.lade());
   }
 
   /// Erst beim Hineinzoomen: Zum Durchblättern reicht die Vorschau (#342).
@@ -1362,6 +1367,43 @@ class _KammerbetrachterState extends State<_Kammerbetrachter>
     if (jetzt) _gehe(1);
   }
 
+  /// Bewerten und weiter (#790): Umschalt + Ziffer oder X, mit „Nach dem
+  /// Bewerten weiter“ auch ohne Umschalt. Alles andere nehmen die Kürzel
+  /// in [build].
+  ///
+  /// Hier wird gesetzt statt umgeschaltet: Dieselbe Zahl noch einmal nähme
+  /// die Sterne sonst weg, und wer weitergeht, sähe das nicht mehr.
+  KeyEventResult _bewerteUndWeiter(FocusNode _, KeyEvent event) {
+    if (!widget.sichten) return KeyEventResult.ignored;
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+      return KeyEventResult.ignored;
+    }
+    final tasten = HardwareKeyboard.instance;
+    final umschalt = tasten.isShiftPressed;
+    if (!umschalt && !Sichtungsmerker.weiter.value) {
+      return KeyEventResult.ignored;
+    }
+    if (tasten.isControlPressed ||
+        tasten.isMetaPressed ||
+        tasten.isAltPressed) {
+      return KeyEventResult.ignored;
+    }
+    final n = bewertungFuerZiffer(zifferntaste(event, umschalt: umschalt));
+    final ablehnen = event.logicalKey == LogicalKeyboardKey.keyX;
+    if (n == null && !ablehnen) return KeyEventResult.ignored;
+    // Gehalten wiederholt sich die Taste: nicht Foto um Foto durch die
+    // ganze Liste.
+    if (event is KeyRepeatEvent) return KeyEventResult.handled;
+    final e = widget.eintraege[_i];
+    if (ablehnen) {
+      _urteile(e, abgelehnt: true, sterne: 0);
+    } else {
+      _urteile(e, sterne: n, abgelehnt: false);
+    }
+    _gehe(1);
+    return KeyEventResult.handled;
+  }
+
   void _gehe(int schritt) {
     final neu = (_i + schritt).clamp(0, widget.eintraege.length - 1);
     if (neu != _i) {
@@ -1400,7 +1442,13 @@ class _KammerbetrachterState extends State<_Kammerbetrachter>
             (5, LogicalKeyboardKey.digit5),
           ])
             SingleActivator(taste): () => _sterne(e, n),
-          const SingleActivator(LogicalKeyboardKey.keyX): () => _ablehnen(e),
+          // Ohne Wiederholung: Gehalten lehnte X sonst Foto um Foto die
+          // ganze Liste ab (#790).
+          const SingleActivator(
+            LogicalKeyboardKey.keyX,
+            includeRepeats: false,
+          ): () =>
+              _ablehnen(e),
           const SingleActivator(LogicalKeyboardKey.keyU): () {
             if (e.abgelehnt) _urteile(e, abgelehnt: false);
           },
@@ -1411,6 +1459,7 @@ class _KammerbetrachterState extends State<_Kammerbetrachter>
       child: Focus(
         focusNode: _fokus,
         autofocus: true,
+        onKeyEvent: _bewerteUndWeiter,
         child: Scaffold(
           backgroundColor: Colors.black,
           appBar: AppBar(
@@ -1442,6 +1491,21 @@ class _KammerbetrachterState extends State<_Kammerbetrachter>
                   ),
                   onPressed: () => _ablehnen(e),
                   icon: const Icon(Icons.block),
+                ),
+                // Nach dem Bewerten weiter (#790), wie in der Sichtung.
+                ValueListenableBuilder<bool>(
+                  valueListenable: Sichtungsmerker.weiter,
+                  builder: (context, an, _) => IconButton(
+                    tooltip: t.sichtungWeiterNachBewertung,
+                    isSelected: an,
+                    color: Colors.white70,
+                    selectedIcon: Icon(
+                      Icons.skip_next,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                    onPressed: () => Sichtungsmerker.setze(!an),
+                    icon: const Icon(Icons.skip_next),
+                  ),
                 ),
                 const SizedBox(width: AppSpacing.sm),
               ],

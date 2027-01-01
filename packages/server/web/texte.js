@@ -1153,6 +1153,8 @@ const EN = {
   'Formate': 'Formats',
   '{name} herunterladen': 'Download {name}',
   'Ablehnen (X)': 'Reject (X)',
+  'Nach dem Bewerten weiter': 'Next after rating',
+  'Umschalt + Zahl oder X: bewerten und weiter – eingeschaltet auch ohne Umschalt': 'Shift + number or X: rate and go on – when on, also without Shift',
   '✕ Abgelehnt (X)': '✕ Rejected (X)',
   'Sterne': 'Stars',
   '1 Stern (1)': '1 star (1)',

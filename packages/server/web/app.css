@@ -1132,6 +1132,7 @@ body.landschaft-offen { overflow: hidden; }
 #kammer-gross-sterne button { padding: 2px 4px; border: 0; background: transparent; color: #888; font-size: 1.3em; line-height: 1; }
 #kammer-gross-sterne button.an { color: #ffd54a; }
 #kammer-gross-ablehnen.an { background: #a33; border-color: #a33; color: #fff; }
+#kammer-gross-weiter.an { background: var(--akzent); border-color: var(--akzent); color: #fff; }
 #kammer-gross > button { height: 100%; border: 0; background: transparent; color: #aaa; font-size: 2.2em; cursor: pointer; }
 #kammer-gross-bild { max-width: 100%; max-height: calc(100vh - 56px); margin: auto; object-fit: contain; }
 
