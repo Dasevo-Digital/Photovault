@@ -22033,6 +22033,15 @@ class $ExportPresetsTable extends ExportPresets
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _formatMeta = const VerificationMeta('format');
+  @override
+  late final GeneratedColumn<String> format = GeneratedColumn<String>(
+    'format',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -22045,6 +22054,7 @@ class $ExportPresetsTable extends ExportPresets
     erstelltAm,
     ortMitgeben,
     wasserzeichen,
+    format,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -22128,6 +22138,12 @@ class $ExportPresetsTable extends ExportPresets
         ),
       );
     }
+    if (data.containsKey('format')) {
+      context.handle(
+        _formatMeta,
+        format.isAcceptableOrUnknown(data['format']!, _formatMeta),
+      );
+    }
     return context;
   }
 
@@ -22176,6 +22192,10 @@ class $ExportPresetsTable extends ExportPresets
       wasserzeichen: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}wasserzeichen'],
+      ),
+      format: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}format'],
       ),
     );
   }
@@ -22228,6 +22248,15 @@ class ExportPresetData extends DataClass
   /// Nur mit [nachJpeg] von Bedeutung – eine unverändert kopierte Datei
   /// bekommt kein Zeichen (siehe `Exportvorgabe.ausPreset`).
   final String? wasserzeichen;
+
+  /// Worin eine gerenderte Vorgabe hinausgeht (#788): `NULL` = JPEG, wie
+  /// jede Vorgabe bis Schema 110; `'tiff16'` = 16-Bit-TIFF mit Entwicklung
+  /// (`exportformatTiff16`). Seit Schema 111.
+  ///
+  /// Eine Spalte mit Text statt eines zweiten Schalters neben [nachJpeg]:
+  /// Weitere Formate (PNG, JPEG XL) kommen dann ohne neue Spalte dazu. Nur
+  /// mit [nachJpeg] von Bedeutung; [qualitaet] gilt nur für JPEG.
+  final String? format;
   const ExportPresetData({
     required this.id,
     required this.name,
@@ -22239,6 +22268,7 @@ class ExportPresetData extends DataClass
     required this.erstelltAm,
     required this.ortMitgeben,
     this.wasserzeichen,
+    this.format,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -22256,6 +22286,9 @@ class ExportPresetData extends DataClass
     map['ort_mitgeben'] = Variable<bool>(ortMitgeben);
     if (!nullToAbsent || wasserzeichen != null) {
       map['wasserzeichen'] = Variable<String>(wasserzeichen);
+    }
+    if (!nullToAbsent || format != null) {
+      map['format'] = Variable<String>(format);
     }
     return map;
   }
@@ -22276,6 +22309,9 @@ class ExportPresetData extends DataClass
       wasserzeichen: wasserzeichen == null && nullToAbsent
           ? const Value.absent()
           : Value(wasserzeichen),
+      format: format == null && nullToAbsent
+          ? const Value.absent()
+          : Value(format),
     );
   }
 
@@ -22295,6 +22331,7 @@ class ExportPresetData extends DataClass
       erstelltAm: serializer.fromJson<DateTime>(json['erstelltAm']),
       ortMitgeben: serializer.fromJson<bool>(json['ortMitgeben']),
       wasserzeichen: serializer.fromJson<String?>(json['wasserzeichen']),
+      format: serializer.fromJson<String?>(json['format']),
     );
   }
   @override
@@ -22311,6 +22348,7 @@ class ExportPresetData extends DataClass
       'erstelltAm': serializer.toJson<DateTime>(erstelltAm),
       'ortMitgeben': serializer.toJson<bool>(ortMitgeben),
       'wasserzeichen': serializer.toJson<String?>(wasserzeichen),
+      'format': serializer.toJson<String?>(format),
     };
   }
 
@@ -22325,6 +22363,7 @@ class ExportPresetData extends DataClass
     DateTime? erstelltAm,
     bool? ortMitgeben,
     Value<String?> wasserzeichen = const Value.absent(),
+    Value<String?> format = const Value.absent(),
   }) => ExportPresetData(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -22338,6 +22377,7 @@ class ExportPresetData extends DataClass
     wasserzeichen: wasserzeichen.present
         ? wasserzeichen.value
         : this.wasserzeichen,
+    format: format.present ? format.value : this.format,
   );
   ExportPresetData copyWithCompanion(ExportPresetsCompanion data) {
     return ExportPresetData(
@@ -22361,6 +22401,7 @@ class ExportPresetData extends DataClass
       wasserzeichen: data.wasserzeichen.present
           ? data.wasserzeichen.value
           : this.wasserzeichen,
+      format: data.format.present ? data.format.value : this.format,
     );
   }
 
@@ -22376,7 +22417,8 @@ class ExportPresetData extends DataClass
           ..write('xmpDaneben: $xmpDaneben, ')
           ..write('erstelltAm: $erstelltAm, ')
           ..write('ortMitgeben: $ortMitgeben, ')
-          ..write('wasserzeichen: $wasserzeichen')
+          ..write('wasserzeichen: $wasserzeichen, ')
+          ..write('format: $format')
           ..write(')'))
         .toString();
   }
@@ -22393,6 +22435,7 @@ class ExportPresetData extends DataClass
     erstelltAm,
     ortMitgeben,
     wasserzeichen,
+    format,
   );
   @override
   bool operator ==(Object other) =>
@@ -22407,7 +22450,8 @@ class ExportPresetData extends DataClass
           other.xmpDaneben == this.xmpDaneben &&
           other.erstelltAm == this.erstelltAm &&
           other.ortMitgeben == this.ortMitgeben &&
-          other.wasserzeichen == this.wasserzeichen);
+          other.wasserzeichen == this.wasserzeichen &&
+          other.format == this.format);
 }
 
 class ExportPresetsCompanion extends UpdateCompanion<ExportPresetData> {
@@ -22421,6 +22465,7 @@ class ExportPresetsCompanion extends UpdateCompanion<ExportPresetData> {
   final Value<DateTime> erstelltAm;
   final Value<bool> ortMitgeben;
   final Value<String?> wasserzeichen;
+  final Value<String?> format;
   const ExportPresetsCompanion({
     this.id = const Value.absent(),
     this.name = const Value.absent(),
@@ -22432,6 +22477,7 @@ class ExportPresetsCompanion extends UpdateCompanion<ExportPresetData> {
     this.erstelltAm = const Value.absent(),
     this.ortMitgeben = const Value.absent(),
     this.wasserzeichen = const Value.absent(),
+    this.format = const Value.absent(),
   });
   ExportPresetsCompanion.insert({
     this.id = const Value.absent(),
@@ -22444,6 +22490,7 @@ class ExportPresetsCompanion extends UpdateCompanion<ExportPresetData> {
     required DateTime erstelltAm,
     this.ortMitgeben = const Value.absent(),
     this.wasserzeichen = const Value.absent(),
+    this.format = const Value.absent(),
   }) : name = Value(name),
        erstelltAm = Value(erstelltAm);
   static Insertable<ExportPresetData> custom({
@@ -22457,6 +22504,7 @@ class ExportPresetsCompanion extends UpdateCompanion<ExportPresetData> {
     Expression<DateTime>? erstelltAm,
     Expression<bool>? ortMitgeben,
     Expression<String>? wasserzeichen,
+    Expression<String>? format,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -22469,6 +22517,7 @@ class ExportPresetsCompanion extends UpdateCompanion<ExportPresetData> {
       if (erstelltAm != null) 'erstellt_am': erstelltAm,
       if (ortMitgeben != null) 'ort_mitgeben': ortMitgeben,
       if (wasserzeichen != null) 'wasserzeichen': wasserzeichen,
+      if (format != null) 'format': format,
     });
   }
 
@@ -22483,6 +22532,7 @@ class ExportPresetsCompanion extends UpdateCompanion<ExportPresetData> {
     Value<DateTime>? erstelltAm,
     Value<bool>? ortMitgeben,
     Value<String?>? wasserzeichen,
+    Value<String?>? format,
   }) {
     return ExportPresetsCompanion(
       id: id ?? this.id,
@@ -22495,6 +22545,7 @@ class ExportPresetsCompanion extends UpdateCompanion<ExportPresetData> {
       erstelltAm: erstelltAm ?? this.erstelltAm,
       ortMitgeben: ortMitgeben ?? this.ortMitgeben,
       wasserzeichen: wasserzeichen ?? this.wasserzeichen,
+      format: format ?? this.format,
     );
   }
 
@@ -22531,6 +22582,9 @@ class ExportPresetsCompanion extends UpdateCompanion<ExportPresetData> {
     if (wasserzeichen.present) {
       map['wasserzeichen'] = Variable<String>(wasserzeichen.value);
     }
+    if (format.present) {
+      map['format'] = Variable<String>(format.value);
+    }
     return map;
   }
 
@@ -22546,7 +22600,8 @@ class ExportPresetsCompanion extends UpdateCompanion<ExportPresetData> {
           ..write('xmpDaneben: $xmpDaneben, ')
           ..write('erstelltAm: $erstelltAm, ')
           ..write('ortMitgeben: $ortMitgeben, ')
-          ..write('wasserzeichen: $wasserzeichen')
+          ..write('wasserzeichen: $wasserzeichen, ')
+          ..write('format: $format')
           ..write(')'))
         .toString();
   }
@@ -43568,6 +43623,7 @@ typedef $$ExportPresetsTableCreateCompanionBuilder =
       required DateTime erstelltAm,
       Value<bool> ortMitgeben,
       Value<String?> wasserzeichen,
+      Value<String?> format,
     });
 typedef $$ExportPresetsTableUpdateCompanionBuilder =
     ExportPresetsCompanion Function({
@@ -43581,6 +43637,7 @@ typedef $$ExportPresetsTableUpdateCompanionBuilder =
       Value<DateTime> erstelltAm,
       Value<bool> ortMitgeben,
       Value<String?> wasserzeichen,
+      Value<String?> format,
     });
 
 class $$ExportPresetsTableFilterComposer
@@ -43639,6 +43696,11 @@ class $$ExportPresetsTableFilterComposer
 
   ColumnFilters<String> get wasserzeichen => $composableBuilder(
     column: $table.wasserzeichen,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get format => $composableBuilder(
+    column: $table.format,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -43701,6 +43763,11 @@ class $$ExportPresetsTableOrderingComposer
     column: $table.wasserzeichen,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get format => $composableBuilder(
+    column: $table.format,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$ExportPresetsTableAnnotationComposer
@@ -43751,6 +43818,9 @@ class $$ExportPresetsTableAnnotationComposer
     column: $table.wasserzeichen,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get format =>
+      $composableBuilder(column: $table.format, builder: (column) => column);
 }
 
 class $$ExportPresetsTableTableManager
@@ -43798,6 +43868,7 @@ class $$ExportPresetsTableTableManager
                 Value<DateTime> erstelltAm = const Value.absent(),
                 Value<bool> ortMitgeben = const Value.absent(),
                 Value<String?> wasserzeichen = const Value.absent(),
+                Value<String?> format = const Value.absent(),
               }) => ExportPresetsCompanion(
                 id: id,
                 name: name,
@@ -43809,6 +43880,7 @@ class $$ExportPresetsTableTableManager
                 erstelltAm: erstelltAm,
                 ortMitgeben: ortMitgeben,
                 wasserzeichen: wasserzeichen,
+                format: format,
               ),
           createCompanionCallback:
               ({
@@ -43822,6 +43894,7 @@ class $$ExportPresetsTableTableManager
                 required DateTime erstelltAm,
                 Value<bool> ortMitgeben = const Value.absent(),
                 Value<String?> wasserzeichen = const Value.absent(),
+                Value<String?> format = const Value.absent(),
               }) => ExportPresetsCompanion.insert(
                 id: id,
                 name: name,
@@ -43833,6 +43906,7 @@ class $$ExportPresetsTableTableManager
                 erstelltAm: erstelltAm,
                 ortMitgeben: ortMitgeben,
                 wasserzeichen: wasserzeichen,
+                format: format,
               ),
           withReferenceMapper: (p0) => p0
               .map(

@@ -9148,13 +9148,13 @@ abstract class AppTexte {
   /// No description provided for @exportVorgabeNachJpeg.
   ///
   /// In de, this message translates to:
-  /// **'Nach JPEG rendern'**
+  /// **'Neu rendern'**
   String get exportVorgabeNachJpeg;
 
   /// No description provided for @exportVorgabeNachJpegHinweis.
   ///
   /// In de, this message translates to:
-  /// **'Ohne das wird die Datei unverändert kopiert – der einzige Weg, der RAW und Videos unangetastet lässt.'**
+  /// **'Als JPEG oder 16-Bit-TIFF in der gewählten Grösse. Ohne das wird die Datei unverändert kopiert – der einzige Weg, der RAW und Videos unangetastet lässt.'**
   String get exportVorgabeNachJpegHinweis;
 
   /// No description provided for @exportVorgabeKante.
@@ -9268,7 +9268,7 @@ abstract class AppTexte {
   /// No description provided for @wasserzeichenNurGerendert.
   ///
   /// In de, this message translates to:
-  /// **'Nur mit „Nach JPEG rendern“: Unverändert kopierte Originale bekommen kein Wasserzeichen.'**
+  /// **'Nur mit „Neu rendern“: Unverändert kopierte Originale bekommen kein Wasserzeichen.'**
   String get wasserzeichenNurGerendert;
 
   /// No description provided for @wasserzeichenArtText.
@@ -21711,6 +21711,54 @@ abstract class AppTexte {
   /// In de, this message translates to:
   /// **'16-Bit-TIFF aus RAW-Original (neutral, linear)'**
   String get exportRaw16;
+
+  /// No description provided for @exportTiff16.
+  ///
+  /// In de, this message translates to:
+  /// **'16-Bit-TIFF mit Entwicklung'**
+  String get exportTiff16;
+
+  /// No description provided for @exportTiff16Text.
+  ///
+  /// In de, this message translates to:
+  /// **'Volle Auflösung mit Entwicklung, Zuschnitt und Masken, 16 Bit je Kanal – für Druck und Weiterbearbeitung'**
+  String get exportTiff16Text;
+
+  /// No description provided for @exportTiff16NurMac.
+  ///
+  /// In de, this message translates to:
+  /// **'Gibt es bisher nur unter macOS: Unter Linux und Windows rechnet die Entwicklung mit 8 Bit.'**
+  String get exportTiff16NurMac;
+
+  /// No description provided for @exportVorgabeFormatJpeg.
+  ///
+  /// In de, this message translates to:
+  /// **'JPEG'**
+  String get exportVorgabeFormatJpeg;
+
+  /// No description provided for @exportVorgabeFormatTiff16.
+  ///
+  /// In de, this message translates to:
+  /// **'16-Bit-TIFF'**
+  String get exportVorgabeFormatTiff16;
+
+  /// No description provided for @exportVorgabeFormatTiff16Hinweis.
+  ///
+  /// In de, this message translates to:
+  /// **'Unkomprimiert mit 16 Bit je Kanal, mit Entwicklung, Zuschnitt und Masken, im Ausgabeprofil der Farbverwaltung. Wasserzeichen, Ort und Aufnahmeangaben wie beim JPEG. Etwa 6 Byte je Bildpunkt, bei 45 Megapixeln rund 270 MB.'**
+  String get exportVorgabeFormatTiff16Hinweis;
+
+  /// No description provided for @exportVorgabeTiff16Voll.
+  ///
+  /// In de, this message translates to:
+  /// **'16-Bit-TIFF, volle Auflösung'**
+  String get exportVorgabeTiff16Voll;
+
+  /// No description provided for @exportVorgabeTiff16Kante.
+  ///
+  /// In de, this message translates to:
+  /// **'16-Bit-TIFF, lange Kante {kante} px'**
+  String exportVorgabeTiff16Kante(int kante);
 
   /// No description provided for @sucheExakterIndex.
   ///

@@ -157,6 +157,15 @@ class ExportPresets extends Table {
   /// Nur mit [nachJpeg] von Bedeutung – eine unverändert kopierte Datei
   /// bekommt kein Zeichen (siehe `Exportvorgabe.ausPreset`).
   TextColumn get wasserzeichen => text().nullable()();
+
+  /// Worin eine gerenderte Vorgabe hinausgeht (#788): `NULL` = JPEG, wie
+  /// jede Vorgabe bis Schema 110; `'tiff16'` = 16-Bit-TIFF mit Entwicklung
+  /// (`exportformatTiff16`). Seit Schema 111.
+  ///
+  /// Eine Spalte mit Text statt eines zweiten Schalters neben [nachJpeg]:
+  /// Weitere Formate (PNG, JPEG XL) kommen dann ohne neue Spalte dazu. Nur
+  /// mit [nachJpeg] von Bedeutung; [qualitaet] gilt nur für JPEG.
+  TextColumn get format => text().nullable()();
 }
 
 /// Verallgemeinerung von [CameraPresets] auf andere Bedingungen als die

@@ -5,7 +5,8 @@ import 'package:kern/db/database.dart';
 import 'package:kern/services/wasserzeichen.dart';
 import '../l10n/app_localizations.dart';
 import '../services/export_naming.dart';
-import '../services/export_service.dart' show vorgabeWasserzeichen;
+import '../services/export_service.dart'
+    show exportformatTiff16, tiff16MitEntwicklungMoeglich, vorgabeWasserzeichen;
 import '../state/library_state.dart';
 import '../theme/app_spacing.dart';
 import '../widgets/einfuegbares_menue.dart';
@@ -135,6 +136,10 @@ String vorgabeZusammenfassung(AppTexte t, ExportPresetData v) {
   final teile = <String>[
     if (!v.nachJpeg)
       t.exportUnveraendert
+    else if (v.format == exportformatTiff16)
+      v.maxKante == null
+          ? t.exportVorgabeTiff16Voll
+          : t.exportVorgabeTiff16Kante(v.maxKante!)
     else if (v.maxKante == null)
       t.exportVorgabeJpegVoll((v.qualitaet * 100).round())
     else
@@ -173,6 +178,11 @@ class _VorgabeEditorState extends State<_VorgabeEditor> {
   );
 
   late bool _nachJpeg = widget.bestehend?.nachJpeg ?? true;
+
+  /// Als 16-Bit-TIFF mit Entwicklung statt als JPEG (#788). Bleibt auch auf
+  /// einem System stehen, das es nicht rechnen kann: Wer die Vorgabe dort
+  /// nur umbenennt, soll ihr Format nicht nebenbei verlieren.
+  late bool _tiff16 = widget.bestehend?.format == exportformatTiff16;
   late double _qualitaet = widget.bestehend?.qualitaet ?? 0.9;
   late bool _xmp = widget.bestehend?.xmpDaneben ?? true;
 
@@ -248,6 +258,8 @@ class _VorgabeEditorState extends State<_VorgabeEditor> {
         nachJpeg: Value(_nachJpeg),
         maxKante: Value(_nachJpeg ? kante : null),
         qualitaet: Value(_qualitaet),
+        // `NULL` ist JPEG, wie bei jeder Vorgabe vor Schema 111.
+        format: Value(_nachJpeg && _tiff16 ? exportformatTiff16 : null),
         namensmuster: Value(muster),
         xmpDaneben: Value(_xmp),
         // Nur beim Rendern von Bedeutung, siehe Exportvorgabe.ausPreset.
@@ -290,6 +302,34 @@ class _VorgabeEditorState extends State<_VorgabeEditor> {
                 onChanged: (v) => setState(() => _nachJpeg = v),
               ),
               if (_nachJpeg) ...[
+                SegmentedButton<bool>(
+                  key: const ValueKey('exportformat'),
+                  segments: [
+                    ButtonSegment(
+                      value: false,
+                      label: Text(t.exportVorgabeFormatJpeg),
+                    ),
+                    ButtonSegment(
+                      value: true,
+                      label: Text(t.exportVorgabeFormatTiff16),
+                      // Gesperrt, nicht versteckt – der Hinweis darunter
+                      // sagt warum.
+                      enabled: tiff16MitEntwicklungMoeglich || _tiff16,
+                    ),
+                  ],
+                  selected: {_tiff16},
+                  onSelectionChanged: (w) => setState(() => _tiff16 = w.single),
+                ),
+                if (_tiff16 || !tiff16MitEntwicklungMoeglich) ...[
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    tiff16MitEntwicklungMoeglich
+                        ? t.exportVorgabeFormatTiff16Hinweis
+                        : t.exportTiff16NurMac,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
+                const SizedBox(height: AppSpacing.sm),
                 TextField(
                   contextMenuBuilder: einfuegbaresMenue,
                   controller: _kante,
@@ -299,18 +339,21 @@ class _VorgabeEditorState extends State<_VorgabeEditor> {
                     hintText: t.exportVorgabeKanteLeer,
                   ),
                 ),
-                const SizedBox(height: AppSpacing.lg),
-                Text(
-                  t.exportVorgabeQualitaet((_qualitaet * 100).round()),
-                  style: Theme.of(context).textTheme.labelLarge,
-                ),
-                Slider(
-                  value: _qualitaet,
-                  min: 0.4,
-                  max: 1,
-                  divisions: 12,
-                  onChanged: (v) => setState(() => _qualitaet = v),
-                ),
+                // Das TIFF ist unkomprimiert; eine Qualität gibt es nicht.
+                if (!_tiff16) ...[
+                  const SizedBox(height: AppSpacing.lg),
+                  Text(
+                    t.exportVorgabeQualitaet((_qualitaet * 100).round()),
+                    style: Theme.of(context).textTheme.labelLarge,
+                  ),
+                  Slider(
+                    value: _qualitaet,
+                    min: 0.4,
+                    max: 1,
+                    divisions: 12,
+                    onChanged: (v) => setState(() => _qualitaet = v),
+                  ),
+                ],
                 // Nur beim Rendern: Eine unverändert kopierte Datei behält
                 // ihren Ort ohnehin.
                 SwitchListTile(

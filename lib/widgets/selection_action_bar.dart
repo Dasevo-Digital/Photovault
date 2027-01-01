@@ -1319,6 +1319,12 @@ class _WahlFotokalender extends _Exportwahl {
 
 /// Fragt die Ausgabe ab: die vier festen Grössen und, sofern angelegt, die
 /// eigenen Voreinstellungen. `null` bedeutet Abbruch.
+/// Ob sich [v] auf diesem System ausführen lässt – eine Vorgabe mit
+/// 16-Bit-TIFF nur, wo Core Image rechnet (#788).
+bool _vorgabeHierAusfuehrbar(ExportPresetData v) =>
+    !(v.nachJpeg && v.format == exportformatTiff16) ||
+    tiff16MitEntwicklungMoeglich;
+
 Future<_Exportwahl?> _frageExportgroesse(
   BuildContext context,
   LibraryState library,
@@ -1384,21 +1390,25 @@ Future<_Exportwahl?> _frageExportgroesse(
           ),
           const Divider(),
           for (final g in Exportgroesse.values)
-            SimpleDialogOption(
-              onPressed: () => Navigator.pop(
-                context,
-                _WahlVorgabe(Exportvorgabe.ausGroesse(g)),
-              ),
-              child: ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(exportgroesseBezeichnung(t, g)),
-                subtitle: Text(
-                  g.maxKante == null
-                      ? t.exportUnveraendert
-                      : t.exportJpegKante(g.maxKante!),
+            // Das 16-Bit-TIFF mit Entwicklung rechnet nur Core Image (#788).
+            if (g != Exportgroesse.tiff16 || tiff16MitEntwicklungMoeglich)
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(
+                  context,
+                  _WahlVorgabe(Exportvorgabe.ausGroesse(g)),
+                ),
+                child: ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(exportgroesseBezeichnung(t, g)),
+                  subtitle: Text(
+                    g == Exportgroesse.tiff16
+                        ? t.exportTiff16Text
+                        : g.maxKante == null
+                        ? t.exportUnveraendert
+                        : t.exportJpegKante(g.maxKante!),
+                  ),
                 ),
               ),
-            ),
           if (vorgaben.isNotEmpty) ...[
             const Divider(),
             Padding(
@@ -1409,17 +1419,28 @@ Future<_Exportwahl?> _frageExportgroesse(
               ),
             ),
             for (final v in vorgaben)
-              SimpleDialogOption(
-                onPressed: () => Navigator.pop(
-                  context,
-                  _WahlVorgabe(Exportvorgabe.ausPreset(v)),
+              if (_vorgabeHierAusfuehrbar(v))
+                SimpleDialogOption(
+                  onPressed: () => Navigator.pop(
+                    context,
+                    _WahlVorgabe(Exportvorgabe.ausPreset(v)),
+                  ),
+                  child: ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(v.name),
+                    subtitle: Text(vorgabeZusammenfassung(t, v)),
+                  ),
+                )
+              else
+                // Über ein anderes Gerät gekommen: sichtbar, mit Grund.
+                SimpleDialogOption(
+                  child: ListTile(
+                    enabled: false,
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(v.name),
+                    subtitle: Text(t.exportTiff16NurMac),
+                  ),
                 ),
-                child: ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(v.name),
-                  subtitle: Text(vorgabeZusammenfassung(t, v)),
-                ),
-              ),
           ],
           const Divider(),
           SimpleDialogOption(

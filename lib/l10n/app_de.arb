@@ -3583,8 +3583,8 @@
   "exportVorgabeBearbeitenTitel": "Voreinstellung bearbeiten",
   "exportVorgabeName": "Name",
   "exportVorgabeNameNoetig": "Bitte einen Namen vergeben.",
-  "exportVorgabeNachJpeg": "Nach JPEG rendern",
-  "exportVorgabeNachJpegHinweis": "Ohne das wird die Datei unverändert kopiert – der einzige Weg, der RAW und Videos unangetastet lässt.",
+  "exportVorgabeNachJpeg": "Neu rendern",
+  "exportVorgabeNachJpegHinweis": "Als JPEG oder 16-Bit-TIFF in der gewählten Grösse. Ohne das wird die Datei unverändert kopiert – der einzige Weg, der RAW und Videos unangetastet lässt.",
   "exportVorgabeKante": "Längere Kante (Pixel)",
   "exportVorgabeKanteLeer": "leer = volle Auflösung",
   "exportVorgabeKanteUngueltig": "Die Kantenlänge muss zwischen 64 und 20000 liegen.",
@@ -3627,7 +3627,7 @@
   "exportVorgabeMitWasserzeichen": "mit Wasserzeichen",
   "wasserzeichen": "Wasserzeichen",
   "wasserzeichenHinweis": "Wird in jedes exportierte Foto eingerechnet.",
-  "wasserzeichenNurGerendert": "Nur mit „Nach JPEG rendern“: Unverändert kopierte Originale bekommen kein Wasserzeichen.",
+  "wasserzeichenNurGerendert": "Nur mit „Neu rendern“: Unverändert kopierte Originale bekommen kein Wasserzeichen.",
   "wasserzeichenArtText": "Text",
   "wasserzeichenArtLogo": "Logo",
   "wasserzeichenText": "Text des Wasserzeichens",
@@ -9283,6 +9283,21 @@
   "datierungBis": "Ende einschließlich",
   "datierungUngueltig": "Bitte einen gültigen Kalenderbereich eingeben.",
   "exportRaw16": "16-Bit-TIFF aus RAW-Original (neutral, linear)",
+  "exportTiff16": "16-Bit-TIFF mit Entwicklung",
+  "exportTiff16Text": "Volle Auflösung mit Entwicklung, Zuschnitt und Masken, 16 Bit je Kanal – für Druck und Weiterbearbeitung",
+  "exportTiff16NurMac": "Gibt es bisher nur unter macOS: Unter Linux und Windows rechnet die Entwicklung mit 8 Bit.",
+  "exportVorgabeFormatJpeg": "JPEG",
+  "exportVorgabeFormatTiff16": "16-Bit-TIFF",
+  "exportVorgabeFormatTiff16Hinweis": "Unkomprimiert mit 16 Bit je Kanal, mit Entwicklung, Zuschnitt und Masken, im Ausgabeprofil der Farbverwaltung. Wasserzeichen, Ort und Aufnahmeangaben wie beim JPEG. Etwa 6 Byte je Bildpunkt, bei 45 Megapixeln rund 270 MB.",
+  "exportVorgabeTiff16Voll": "16-Bit-TIFF, volle Auflösung",
+  "exportVorgabeTiff16Kante": "16-Bit-TIFF, lange Kante {kante} px",
+  "@exportVorgabeTiff16Kante": {
+    "placeholders": {
+      "kante": {
+        "type": "int"
+      }
+    }
+  },
   "sucheExakterIndex": "Optionaler exakter Suchindex: Aufbau benötigt Zeit und Speicher; je nach Bildbestand schneller oder langsamer.",
   "datierungBeispielJahr": "1985",
   "datierungBeispielMonat": "1985-06",

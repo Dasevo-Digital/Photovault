@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 import 'raw_praezision.dart';
 import 'dart:typed_data';
 
@@ -10,11 +12,13 @@ import 'package:image/image.dart' as img;
 import 'package:kern/db/database.dart';
 import 'package:kern/services/bildzuschnitt.dart';
 import '../state/library_state.dart';
+import 'develop_render.dart';
 import 'entwicklung_aus_original.dart';
 import 'export_naming.dart';
 import 'fotobuch.dart' show jpegOhneBeipackzettel;
 import 'wasserzeichen_einrechnen.dart';
 import 'native_image_converter.dart';
+import 'tiff16_export.dart';
 import 'package:kern/services/storage_paths.dart';
 import 'package:kern/services/jpeg_angaben.dart';
 import 'package:kern/services/textstellen.dart';
@@ -42,6 +46,10 @@ export 'package:kern/services/gesichterwahl.dart' show Gesichterwahl;
 enum Exportgroesse {
   original(null),
   raw16(null),
+
+  /// Volle Auflösung, 16 Bit je Kanal, mit Entwicklung (#788) – nur, wo
+  /// Core Image rechnet ([tiff16MitEntwicklungMoeglich]).
+  tiff16(null),
   gross(4096),
   web(2048),
   email(1024);
@@ -59,6 +67,7 @@ enum Exportgroesse {
 String exportgroesseBezeichnung(AppTexte t, Exportgroesse g) => switch (g) {
   Exportgroesse.original => t.exportOriginal,
   Exportgroesse.raw16 => t.exportRaw16,
+  Exportgroesse.tiff16 => t.exportTiff16,
   Exportgroesse.gross => t.exportGross,
   Exportgroesse.web => t.exportWeb,
   Exportgroesse.email => t.exportEmail,
@@ -78,6 +87,16 @@ class Exportvorgabe {
   /// der RAW, Videos und alles Übrige unangetastet lässt.
   final bool nachJpeg;
   final bool raw16;
+
+  /// Gerendert als 16-Bit-TIFF statt als JPEG (#788): in der Zielgrösse,
+  /// mit Entwicklung, Zuschnitt und Masken, Aufnahmeangaben, Wasserzeichen
+  /// und im Ausgabeprofil – was der JPEG-Weg auch tut, nur ohne die
+  /// Rundung auf 8 Bit und ohne JPEG-Verlust. Nur mit [nachJpeg], nicht
+  /// beim Datenschutzexport; [qualitaet] gilt dafür nicht.
+  ///
+  /// Anders als [raw16]: Das ist die Entwicklung des Systems ohne die
+  /// Regler, nur für RAW, und unverändert ohne Zeichen und Angaben.
+  final bool tiff16;
 
   /// Längere Bildkante in Pixeln, `null` = nicht begrenzen. Ohne
   /// [nachJpeg] ohne Bedeutung.
@@ -142,6 +161,7 @@ class Exportvorgabe {
   const Exportvorgabe({
     this.nachJpeg = false,
     this.raw16 = false,
+    bool tiff16 = false,
     this.maxKante,
     this.qualitaet = 0.9,
     this.namensmuster = '{name}',
@@ -153,14 +173,16 @@ class Exportvorgabe {
     Wasserzeichen? wasserzeichen,
   }) : ortMitgeben =
            !metadatenEntfernen && (ortMitgeben ?? (!nachJpeg && !raw16)),
+       tiff16 = tiff16 && nachJpeg && !raw16 && !metadatenEntfernen,
        wasserzeichen = nachJpeg && !raw16 ? wasserzeichen : null;
 
   /// Die Entsprechung einer der vier festen Grössen – damit der schnelle
   /// Weg und der Voreinstellungs-Weg denselben Code durchlaufen.
   factory Exportvorgabe.ausGroesse(Exportgroesse g) => Exportvorgabe(
-    nachJpeg: g.maxKante != null,
+    nachJpeg: g.maxKante != null || g == Exportgroesse.tiff16,
     maxKante: g.maxKante,
     raw16: g == Exportgroesse.raw16,
+    tiff16: g == Exportgroesse.tiff16,
   );
 
   factory Exportvorgabe.datenschutz({
@@ -184,6 +206,7 @@ class Exportvorgabe {
   /// eine Vorgabe von vor Schema 104 hat keines.
   factory Exportvorgabe.ausPreset(ExportPresetData p) => Exportvorgabe(
     nachJpeg: p.nachJpeg,
+    tiff16: p.format == exportformatTiff16,
     maxKante: p.maxKante,
     qualitaet: p.qualitaet,
     namensmuster: p.namensmuster,
@@ -192,6 +215,16 @@ class Exportvorgabe {
     wasserzeichen: p.nachJpeg ? vorgabeWasserzeichen(p) : null,
   );
 }
+
+/// `ExportPresets.format` einer Vorgabe, die als 16-Bit-TIFF mit
+/// Entwicklung hinausgeht (#788). `NULL` ist JPEG.
+const exportformatTiff16 = 'tiff16';
+
+/// Ob dieses System das 16-Bit-TIFF mit Entwicklung rechnen kann (#788):
+/// nur über Core Image. Der Shader unter Linux und Windows rechnet mit
+/// 8 Bit (#681) – dort gibt es das Format nicht zur Wahl, und eine
+/// gespeicherte Vorgabe damit lässt sich nicht ausführen.
+bool get tiff16MitEntwicklungMoeglich => !DevelopRender.istMassgeblich;
 
 /// Das gespeicherte Wasserzeichen einer Vorgabe – `null`, wenn sie keines
 /// hat oder es nichts Einrechenbares beschreibt (ein leerer Text, ein
@@ -413,9 +446,24 @@ class ExportService {
     // Die 16-Bit-Fassung kommt vom RAW-Werkzeug des Systems und kann den
     // Ort in ihren TIFF-Angaben tragen; sie lässt sich hier nicht säubern.
     if (privat && v.raw16) throw OrtNichtEntfernbar(asset.originalFileName);
+    // Eine gespeicherte Vorgabe kommt auch auf ein System, das kein
+    // 16-Bit-TIFF mit Entwicklung rechnen kann; dort lieber auslassen als
+    // stillschweigend ein JPEG oder das Original schreiben.
+    if (v.tiff16 && !tiff16MitEntwicklungMoeglich) {
+      throw const FormatException('pv_tiff16_nicht_hier');
+    }
     Uint8List? gerendert;
     if (v.raw16) gerendert = await RawPraezision.entwickle(sourceFile);
-    if ((v.nachJpeg || v.metadatenEntfernen || privat) &&
+    if (v.tiff16 && asset.type == 'IMAGE') {
+      gerendert = await _alsTiff16(
+        asset,
+        sourceFile,
+        v,
+        mitOrt: mitOrt,
+        nurGespeicherteFassung: nurGespeicherteFassung,
+        abgebrochen: abgebrochen,
+      );
+    } else if ((v.nachJpeg || v.metadatenEntfernen || privat) &&
         asset.type == 'IMAGE') {
       // **Gerendert wird, was man sieht** (#212): restauriert, sonst
       // entwickelt, sonst das Original – wie beim Herunterladen als JPEG
@@ -452,31 +500,8 @@ class ExportService {
           objektivkorrektur: bearbeitet == null,
         );
       }
-      if (gerendert != null && v.gesichterVerdecken && _library != null) {
-        final faces = await _library.db.facesForAsset(asset.id);
-        final plateBoxes = kennzeichenBoxen(asset.ocrBoxen);
-        final wahl = v.gesichterwahl;
-        // Die Geburtstage nur, wenn nach dem Alter gefragt ist.
-        final geburt = <String, DateTime?>{};
-        if (wahl.kinderUnter != null) {
-          final db = _library.db;
-          final ids = {for (final f in faces) ?f.personId}.toList();
-          for (final person in await (db.select(
-            db.people,
-          )..where((t) => t.id.isIn(ids))).get()) {
-            geburt[person.id] = person.geburtsdatum;
-          }
-        }
-        final boxes = <(double, double, double, double)>[
-          for (final face in faces)
-            if (wahl.verdeckt(
-              personId: face.personId,
-              geburt: geburt[face.personId],
-              aufnahme: asset.anzeigeDatum,
-            ))
-              (face.boxX, face.boxY, face.boxW, face.boxH),
-          ...plateBoxes,
-        ];
+      if (gerendert != null) {
+        final boxes = await _zuVerdecken(asset, v);
         if (boxes.isNotEmpty) {
           gerendert = await compute(verdeckeGesichter, (
             bytes: gerendert,
@@ -486,7 +511,9 @@ class ExportService {
       }
     }
 
-    if (gerendert != null && !v.raw16) {
+    // Das 16-Bit-TIFF hat Farbraum, Zeichen und Angaben schon
+    // ([_alsTiff16]); alles Weitere hier ist JPEG.
+    if (gerendert != null && !v.raw16 && !v.tiff16) {
       final farbe = await Farbverwaltung.fuer(_paths);
       if (v.wasserzeichen case final zeichen?) {
         // Das Wasserzeichen im selben Durchgang wie die Farbumrechnung:
@@ -564,7 +591,7 @@ class ExportService {
     // dann darf dort auch kein `.jpg` stehen.
     final mitNamen = await benannt(asset);
     final endung = gerendert != null
-        ? v.raw16
+        ? v.raw16 || v.tiff16
               ? '.tiff'
               : '.jpg'
         : videofassung != null
@@ -701,6 +728,177 @@ class ExportService {
     return bytes;
   }
 
+  /// Die Rechtecke, die [v] verdeckt haben will: Gesichter nach
+  /// [Exportvorgabe.gesichterwahl] und Kennzeichen – leer ohne
+  /// [Exportvorgabe.gesichterVerdecken].
+  Future<List<(double, double, double, double)>> _zuVerdecken(
+    AssetData asset,
+    Exportvorgabe v,
+  ) async {
+    final library = _library;
+    if (!v.gesichterVerdecken || library == null) return const [];
+    final faces = await library.db.facesForAsset(asset.id);
+    final plateBoxes = kennzeichenBoxen(asset.ocrBoxen);
+    final wahl = v.gesichterwahl;
+    // Die Geburtstage nur, wenn nach dem Alter gefragt ist.
+    final geburt = <String, DateTime?>{};
+    if (wahl.kinderUnter != null) {
+      final db = library.db;
+      final ids = {for (final f in faces) ?f.personId}.toList();
+      for (final person in await (db.select(
+        db.people,
+      )..where((t) => t.id.isIn(ids))).get()) {
+        geburt[person.id] = person.geburtsdatum;
+      }
+    }
+    return [
+      for (final face in faces)
+        if (wahl.verdeckt(
+          personId: face.personId,
+          geburt: geburt[face.personId],
+          aufnahme: asset.anzeigeDatum,
+        ))
+          (face.boxX, face.boxY, face.boxW, face.boxH),
+      ...plateBoxes,
+    ];
+  }
+
+  /// Das 16-Bit-TIFF mit Entwicklung von [asset] (#788), fertig mit
+  /// Farbprofil, verdeckten Gesichtern, Wasserzeichen und
+  /// Aufnahmeangaben – `null`, wenn sich nichts rendern liess; dann wird
+  /// kopiert wie beim JPEG-Weg (mit Wasserzeichen oder in der Privatzone
+  /// ausgelassen).
+  ///
+  /// Gerechnet wird, was man sieht, in derselben Reihenfolge wie beim
+  /// JPEG: die Restaurierung, sonst die Entwicklung aus dem Original (mit
+  /// allen Reglern, Masken und dem Zuschnitt), sonst das Original. Fehlt
+  /// für die Entwicklung etwas (Original, Maske, Farbtabelle), kommt die
+  /// gespeicherte Fassung mit 16 Bit hinaus, und [nurGespeicherteFassung]
+  /// hört davon.
+  ///
+  /// **Eines nach dem anderen.** Ein 45-MP-Foto braucht mit 16 Bit beim
+  /// Zusammensetzen gut 800 MB; vier davon nebeneinander, wie der
+  /// Exportlauf es bei JPEG tut (#659), wären zu viel. Die übrigen
+  /// Aufnahmen des Laufs warten davor und sind abbrechbar.
+  Future<Uint8List?> _alsTiff16(
+    AssetData asset,
+    File original,
+    Exportvorgabe v, {
+    required bool mitOrt,
+    void Function()? nurGespeicherteFassung,
+    bool Function()? abgebrochen,
+  }) => _tiff16Nacheinander(() async {
+    if (abgebrochen?.call() ?? false) throw const ExportAbgebrochen();
+    // Das Ausgabeprofil der Farbverwaltung, wie beim JPEG; „original“
+    // heisst Display P3, wie es Core Image auch dem JPEG gibt. Der Intent
+    // gilt hier nicht: Core Image rechnet relativ farbmetrisch.
+    final ziel = await (await Farbverwaltung.fuer(_paths)).exportziel();
+    Future<Bild16?> rechne(File datei, Entwicklungsauftrag auftrag) =>
+        NativeImageConverter.developImage16(
+          datei,
+          adjustments: auftrag.regler,
+          masks: auftrag.masken,
+          maxDimension: _kante16(asset, auftrag.zuschnitt, v.maxKante),
+          ausgabeprofil: ziel?.ziel,
+          srgb: ziel != null && ziel.ziel == null,
+        );
+
+    Bild16? bild;
+    final restauriert = asset.restoredRelativePath;
+    if (restauriert != null) {
+      // Die Restaurierung trägt Entwicklung und Zuschnitt schon.
+      bild = await rechne(
+        await _dateiZu(asset, restauriert),
+        const Entwicklungsauftrag(regler: DevelopAdjustments.neutral),
+      );
+    } else {
+      Entwicklungsauftrag? auftrag = const Entwicklungsauftrag(
+        regler: DevelopAdjustments.neutral,
+      );
+      if (_library case final library?) {
+        try {
+          auftrag = await entwicklungsauftrag(
+            library.db,
+            _paths,
+            asset,
+            streng: true,
+            abgebrochen: abgebrochen,
+          );
+          if (auftrag == null) throw const ExportAbgebrochen();
+        } on ExportAbgebrochen {
+          rethrow;
+        } catch (e) {
+          debugPrint(
+            'Entwicklung von ${asset.originalFileName} nicht aus dem '
+            'Original: $e',
+          );
+          auftrag = null;
+        }
+      }
+      if (auftrag != null) bild = await rechne(original, auftrag);
+      final gespeichert = asset.developedRelativePath;
+      if (bild == null && gespeichert != null) {
+        bild = await rechne(
+          await _dateiZu(asset, gespeichert),
+          const Entwicklungsauftrag(regler: DevelopAdjustments.neutral),
+        );
+        if (bild != null) nurGespeicherteFassung?.call();
+      }
+    }
+    if (bild == null) return null;
+    if (abgebrochen?.call() ?? false) throw const ExportAbgebrochen();
+
+    ({Zeichenpixel pixel, Wasserzeichen wasserzeichen})? zeichen;
+    if (v.wasserzeichen case final w?) {
+      final pixel = await wasserzeichenpixelFuer(
+        w,
+        bildBreite: bild.breite,
+        zielprofil: bild.icc,
+        intent: ziel?.intent ?? 1,
+      );
+      if (pixel == null) {
+        throw WasserzeichenNichtMoeglich(asset.originalFileName);
+      }
+      zeichen = (pixel: pixel, wasserzeichen: w);
+    }
+    return compute(tiff16Schreiben, (
+      bild: bild,
+      verdecken: await _zuVerdecken(asset, v),
+      zeichen: zeichen,
+      angaben: v.metadatenEntfernen
+          ? null
+          : aufnahmeangabenExif(asset, mitOrt: mitOrt),
+    ));
+  });
+
+  /// Die lange Kante für das 16-Bit-TIFF: die des Exports, aber nicht
+  /// mehr als [tiff16HoechstensPixel] Punkte (ein grosses Panorama kommt
+  /// dann entsprechend kleiner).
+  static int _kante16(AssetData asset, Bildzuschnitt zuschnitt, int? ziel) {
+    var kante = renderkanteFuer(asset, zielkante: ziel);
+    final b = asset.widthPx, h = asset.heightPx;
+    if (b != null && h != null && b > 0 && h > 0) {
+      final m = masseNachZuschnitt(zuschnitt, b, h);
+      final lang = math.max(m.breite, m.hoehe);
+      final kurz = math.max(1, math.min(m.breite, m.hoehe));
+      // Etwas Luft: Eine Drehung im Zuschnitt rundet auf.
+      final hoechstens = math
+          .sqrt(tiff16HoechstensPixel * .98 * lang / kurz)
+          .floor();
+      if (kante > hoechstens) kante = hoechstens;
+    }
+    return kante;
+  }
+
+  static Future<void> _tiff16Reihe = Future.value();
+
+  static Future<T> _tiff16Nacheinander<T>(Future<T> Function() arbeit) {
+    final vorher = _tiff16Reihe;
+    final fertig = Completer<void>();
+    _tiff16Reihe = fertig.future;
+    return vorher.then((_) => arbeit()).whenComplete(fertig.complete);
+  }
+
   /// Hängt bei einer bereits vorhandenen Datei gleichen Namens am Zielort
   /// "(1)", "(2)", … an den Dateinamen an, statt die vorhandene Datei
   /// stillschweigend zu überschreiben.
@@ -796,7 +994,22 @@ Uint8List verdeckeGesichter(
   final profil = JpegIcc.lesen(args.bytes);
   final image = img.decodeImage(args.bytes);
   if (image == null) return args.bytes;
-  for (final (bx, by, bw, bh) in args.boxen) {
+  verdeckeBereiche(image, args.boxen);
+  image.iccProfile = null;
+  return JpegIcc.schreiben(
+    Uint8List.fromList(img.encodeJpg(image, quality: 90)),
+    profil,
+  );
+}
+
+/// Verwischt die normierten Rechtecke [boxen] in [image] – in jedem
+/// Format des Bildpakets, auch mit 16 Bit je Kanal (das 16-Bit-TIFF,
+/// #788).
+void verdeckeBereiche(
+  img.Image image,
+  List<(double, double, double, double)> boxen,
+) {
+  for (final (bx, by, bw, bh) in boxen) {
     final marginX = bw * .12;
     final marginY = bh * .12;
     final x = ((bx - marginX) * image.width).floor().clamp(0, image.width - 1);
@@ -821,11 +1034,6 @@ Uint8List verdeckeGesichter(
     );
     img.compositeImage(image, verwischterAusschnitt(crop), dstX: x, dstY: y);
   }
-  image.iccProfile = null;
-  return JpegIcc.schreiben(
-    Uint8List.fromList(img.encodeJpg(image, quality: 90)),
-    profil,
-  );
 }
 
 /// Auf so viele Pixel (längere Seite) rechnet [verwischterAusschnitt] einen

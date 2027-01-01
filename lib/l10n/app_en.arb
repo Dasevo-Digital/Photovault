@@ -2161,8 +2161,8 @@
   "exportVorgabeBearbeitenTitel": "Edit preset",
   "exportVorgabeName": "Name",
   "exportVorgabeNameNoetig": "Please give the preset a name.",
-  "exportVorgabeNachJpeg": "Render to JPEG",
-  "exportVorgabeNachJpegHinweis": "Without this the file is copied unchanged – the only way that leaves RAW files and videos untouched.",
+  "exportVorgabeNachJpeg": "Render",
+  "exportVorgabeNachJpegHinweis": "As JPEG or 16-bit TIFF in the chosen size. Without this the file is copied unchanged – the only way that leaves RAW files and videos untouched.",
   "exportVorgabeKante": "Longer edge (pixels)",
   "exportVorgabeKanteLeer": "empty = full resolution",
   "exportVorgabeKanteUngueltig": "The edge length must be between 64 and 20000.",
@@ -2181,7 +2181,7 @@
   "exportVorgabeMitWasserzeichen": "with watermark",
   "wasserzeichen": "Watermark",
   "wasserzeichenHinweis": "Burned into every exported photo.",
-  "wasserzeichenNurGerendert": "Only with “Render as JPEG”: originals copied unchanged get no watermark.",
+  "wasserzeichenNurGerendert": "Only with “Render”: originals copied unchanged get no watermark.",
   "wasserzeichenArtText": "Text",
   "wasserzeichenArtLogo": "Logo",
   "wasserzeichenText": "Watermark text",
@@ -6922,6 +6922,21 @@
   "datierungBis": "End, inclusive",
   "datierungUngueltig": "Please enter a valid calendar range.",
   "exportRaw16": "16-bit TIFF from RAW original (neutral, linear)",
+  "exportTiff16": "16-bit TIFF with development",
+  "exportTiff16Text": "Full resolution with development, crop and masks, 16 bits per channel – for printing and further editing",
+  "exportTiff16NurMac": "Only available on macOS so far: on Linux and Windows development is calculated with 8 bits.",
+  "exportVorgabeFormatJpeg": "JPEG",
+  "exportVorgabeFormatTiff16": "16-bit TIFF",
+  "exportVorgabeFormatTiff16Hinweis": "Uncompressed with 16 bits per channel, with development, crop and masks, in the output profile of colour management. Watermark, location and capture details as with JPEG. About 6 bytes per pixel, around 270 MB at 45 megapixels.",
+  "exportVorgabeTiff16Voll": "16-bit TIFF, full resolution",
+  "exportVorgabeTiff16Kante": "16-bit TIFF, long edge {kante} px",
+  "@exportVorgabeTiff16Kante": {
+    "placeholders": {
+      "kante": {
+        "type": "int"
+      }
+    }
+  },
   "sucheExakterIndex": "Optional exact search index: building takes time and memory; may be faster or slower depending on the collection.",
   "datierungBeispielJahr": "1985",
   "datierungBeispielMonat": "1985-06",

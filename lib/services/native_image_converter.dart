@@ -15,6 +15,7 @@ import 'package:kern/services/dateikennung.dart';
 import 'bilddekodierung.dart' show verkleinertesJpeg;
 import 'package:kern/services/entwicklungswerte.dart';
 import 'develop_render.dart';
+import 'tiff16_export.dart' show Bild16;
 import 'package:kern/services/exif_camera.dart';
 import 'package:kern/services/objektivkorrektur.dart';
 import 'package:kern/services/platform/desktop_image_tools.dart';
@@ -499,6 +500,43 @@ class NativeImageConverter {
         ...adjustments.toChannelMap(),
         'masks': masks.map((m) => m.toChannelMap()).toList(),
       });
+    } on PlatformException {
+      return null;
+    } on MissingPluginException {
+      return null;
+    }
+  }
+
+  /// [developImage] mit 16 Bit je Kanal, für das 16-Bit-TIFF mit
+  /// Entwicklung (#788) – dieselben Regler, Masken und derselbe Zuschnitt,
+  /// nur ohne die Rundung auf 8 Bit.
+  ///
+  /// Nur über Core Image: Der Shader unter Linux und Windows rechnet mit
+  /// 8 Bit (#681), dort `null`. [ausgabeprofil] ist das ICC-Profil, in dem
+  /// die Werte stehen sollen; mit [srgb] statt dessen sRGB, ohne beides
+  /// Display P3 wie beim JPEG.
+  static Future<Bild16?> developImage16(
+    File file, {
+    required DevelopAdjustments adjustments,
+    List<MaskAdjustmentLayer> masks = const [],
+    required int maxDimension,
+    Uint8List? ausgabeprofil,
+    bool srgb = false,
+  }) async {
+    if (DevelopRender.istMassgeblich) return null;
+    if (!await isSupported()) return null;
+    try {
+      final antwort = await _channel.invokeMethod<Uint8List>('developImage', {
+        'path': file.path,
+        'maxDimension': maxDimension,
+        'quality': 1.0,
+        ...adjustments.toChannelMap(),
+        'masks': masks.map((m) => m.toChannelMap()).toList(),
+        'sechzehnBit': true,
+        'ausgabeprofil': ?ausgabeprofil,
+        if (srgb) 'ausgabeSrgb': true,
+      });
+      return antwort == null ? null : Bild16.aus(antwort);
     } on PlatformException {
       return null;
     } on MissingPluginException {

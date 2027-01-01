@@ -1885,6 +1885,17 @@ END''',
         }
       }
     }
+    if (from < 111) {
+      // Format einer Exportvorgabe (#788). `NULL` ist, was bis dahin für
+      // jede Vorgabe galt: JPEG.
+      await _addColumnIfMissing(
+        m,
+        exportPresets,
+        exportPresets.format,
+        'export_presets',
+        'format',
+      );
+    }
   }
 
   /// Die Spalten, die Schritt 110 in den Entwicklungstabellen anlegt, mit

@@ -5697,11 +5697,11 @@ class AppTexteDe extends AppTexte {
   String get exportVorgabeNameNoetig => 'Bitte einen Namen vergeben.';
 
   @override
-  String get exportVorgabeNachJpeg => 'Nach JPEG rendern';
+  String get exportVorgabeNachJpeg => 'Neu rendern';
 
   @override
   String get exportVorgabeNachJpegHinweis =>
-      'Ohne das wird die Datei unverändert kopiert – der einzige Weg, der RAW und Videos unangetastet lässt.';
+      'Als JPEG oder 16-Bit-TIFF in der gewählten Grösse. Ohne das wird die Datei unverändert kopiert – der einzige Weg, der RAW und Videos unangetastet lässt.';
 
   @override
   String get exportVorgabeKante => 'Längere Kante (Pixel)';
@@ -5771,7 +5771,7 @@ class AppTexteDe extends AppTexte {
 
   @override
   String get wasserzeichenNurGerendert =>
-      'Nur mit „Nach JPEG rendern“: Unverändert kopierte Originale bekommen kein Wasserzeichen.';
+      'Nur mit „Neu rendern“: Unverändert kopierte Originale bekommen kein Wasserzeichen.';
 
   @override
   String get wasserzeichenArtText => 'Text';
@@ -14418,6 +14418,35 @@ class AppTexteDe extends AppTexte {
 
   @override
   String get exportRaw16 => '16-Bit-TIFF aus RAW-Original (neutral, linear)';
+
+  @override
+  String get exportTiff16 => '16-Bit-TIFF mit Entwicklung';
+
+  @override
+  String get exportTiff16Text =>
+      'Volle Auflösung mit Entwicklung, Zuschnitt und Masken, 16 Bit je Kanal – für Druck und Weiterbearbeitung';
+
+  @override
+  String get exportTiff16NurMac =>
+      'Gibt es bisher nur unter macOS: Unter Linux und Windows rechnet die Entwicklung mit 8 Bit.';
+
+  @override
+  String get exportVorgabeFormatJpeg => 'JPEG';
+
+  @override
+  String get exportVorgabeFormatTiff16 => '16-Bit-TIFF';
+
+  @override
+  String get exportVorgabeFormatTiff16Hinweis =>
+      'Unkomprimiert mit 16 Bit je Kanal, mit Entwicklung, Zuschnitt und Masken, im Ausgabeprofil der Farbverwaltung. Wasserzeichen, Ort und Aufnahmeangaben wie beim JPEG. Etwa 6 Byte je Bildpunkt, bei 45 Megapixeln rund 270 MB.';
+
+  @override
+  String get exportVorgabeTiff16Voll => '16-Bit-TIFF, volle Auflösung';
+
+  @override
+  String exportVorgabeTiff16Kante(int kante) {
+    return '16-Bit-TIFF, lange Kante $kante px';
+  }
 
   @override
   String get sucheExakterIndex =>

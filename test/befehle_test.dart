@@ -1177,6 +1177,38 @@ void main() {
       },
     );
 
+    test(
+      'eine Exportvorgabe trägt ihr Format zum anderen Gerät (#788)',
+      () async {
+        await beide(
+          ExportvorgabeSpeichern(
+            ExportPresetsCompanion.insert(
+              name: 'Druck',
+              nachJpeg: const Value(true),
+              format: const Value('tiff16'),
+              erstelltAm: DateTime(2026, 12, 30),
+            ),
+          ),
+        );
+        final dortige = await dort.alleExportPresets();
+        expect(dortige.single.format, 'tiff16');
+        // Zurück auf JPEG heisst: keine Angabe.
+        await beide(
+          ExportvorgabeSpeichern(
+            ExportPresetsCompanion(
+              id: Value(dortige.single.id),
+              name: const Value('Druck'),
+              nachJpeg: const Value(true),
+              format: const Value(null),
+              erstelltAm: Value(DateTime(2026, 12, 30)),
+            ),
+          ),
+        );
+        expect((await dort.alleExportPresets()).single.format, isNull);
+        expect((await hier.alleExportPresets()).single.format, isNull);
+      },
+    );
+
     test('Schlagwörter: die Kennung folgt aus dem Namen', () async {
       await beide(const SchlagwortAnheften([], 'Leuchtturm'));
       expect(

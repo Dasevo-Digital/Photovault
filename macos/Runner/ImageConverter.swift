@@ -205,10 +205,13 @@ class ImageConverterChannel: NSObject {
                     )
                 }
                 let zuschnitt = Zuschnitt.aus(args)
+                // 16 Bit für den TIFF-Export (#788), in dem Farbraum, den die
+                // Farbverwaltung für die Ausgabe wählt.
+                let sechzehnBit = Ausgabe16.aus(args)
                 DispatchQueue.global(qos: .userInitiated).async {
                     let data = developImage(
                         path: path, maxDimension: maxDimension, quality: quality, adjustments: adjustments,
-                        maskLayers: maskLayers, zuschnitt: zuschnitt
+                        maskLayers: maskLayers, zuschnitt: zuschnitt, sechzehnBit: sechzehnBit
                     )
                     DispatchQueue.main.async {
                         if let data = data {
@@ -981,9 +984,89 @@ class ImageConverterChannel: NSObject {
     }
     // END RAW16
 
+    // BEGIN AUSGABE16
+    /// Die Entwicklung mit 16 Bit je Kanal, für das 16-Bit-TIFF mit
+    /// Entwicklung (#788).
+    ///
+    /// Core Image rechnet ohnehin mit halben Gleitkommazahlen; gerundet auf
+    /// 8 Bit wurde bisher erst beim Hinausschreiben (`.RGBA8`). Hier bleibt
+    /// es bei 16 Bit, im Farbraum der Ausgabe: dem Profil, das Dart
+    /// mitgibt (Ausgabeprofil der Farbverwaltung), sRGB, oder sonst
+    /// [ausgabefarbraum] wie beim JPEG. Das TIFF setzt Dart zusammen, mit
+    /// Aufnahmeangaben, Wasserzeichen und verdeckten Gesichtern
+    /// (tiff16_export.dart); von hier kommen nur die Punkte.
+    ///
+    /// Aufbau der Antwort: "PV16", Breite, Höhe und Länge des Farbprofils
+    /// (je UInt32, little endian), das ICC-Profil, aufgefüllt auf ein
+    /// Vielfaches von 8 Byte, dann RGB mit 16 Bit je Kanal (little endian),
+    /// Zeile für Zeile von oben.
+    private struct Ausgabe16 {
+        /// So viele Punkte höchstens: 100 MP sind mit dem Zwischenpuffer
+        /// gut 800 MB. Dieselbe Zahl steht in tiff16_export.dart.
+        static let hoechstensPunkte = 100_000_000
+
+        /// `nil`: der Farbraum, den auch das JPEG bekäme.
+        let farbraum: CGColorSpace?
+        let profilUnlesbar: Bool
+
+        static func aus(_ args: [String: Any]) -> Ausgabe16? {
+            guard (args["sechzehnBit"] as? Bool) == true else { return nil }
+            if let profil = args["ausgabeprofil"] as? FlutterStandardTypedData {
+                let raum = CGColorSpace(iccData: profil.data as CFData)
+                return Ausgabe16(farbraum: raum, profilUnlesbar: raum == nil)
+            }
+            if (args["ausgabeSrgb"] as? Bool) == true {
+                return Ausgabe16(farbraum: CGColorSpace(name: CGColorSpace.sRGB), profilUnlesbar: false)
+            }
+            return Ausgabe16(farbraum: nil, profilUnlesbar: false)
+        }
+
+        func bild(_ bild: CIImage, context: CIContext, sonst: CGColorSpace?) -> Data? {
+            guard !profilUnlesbar, let raum = farbraum ?? sonst, raum.model == .rgb,
+                let icc = raum.copyICCData() as Data?
+            else { return nil }
+            let e = bild.extent
+            guard e.minX.isFinite, e.minY.isFinite, e.width.isFinite, e.height.isFinite else { return nil }
+            let rahmen = e.integral
+            let breite = Int(rahmen.width), hoehe = Int(rahmen.height)
+            guard breite > 0, hoehe > 0, breite * hoehe <= Ausgabe16.hoechstensPunkte else { return nil }
+            let punkte = breite * hoehe
+            let start = (16 + icc.count + 7) / 8 * 8
+            // Erst RGBA (das kann Core Image schreiben), dann an Ort und
+            // Stelle zu RGB zusammengeschoben: Jeder Punkt rückt nach vorn,
+            // keiner überschreibt einen, der noch zu lesen ist.
+            var daten = Data(count: start + punkte * 8)
+            daten.withUnsafeMutableBytes { (roh: UnsafeMutableRawBufferPointer) in
+                guard let basis = roh.baseAddress else { return }
+                for (i, b) in [UInt8(0x50), 0x56, 0x31, 0x36].enumerated() { roh[i] = b }
+                basis.storeBytes(of: UInt32(breite).littleEndian, toByteOffset: 4, as: UInt32.self)
+                basis.storeBytes(of: UInt32(hoehe).littleEndian, toByteOffset: 8, as: UInt32.self)
+                basis.storeBytes(of: UInt32(icc.count).littleEndian, toByteOffset: 12, as: UInt32.self)
+                icc.withUnsafeBytes { quelle in
+                    if let q = quelle.baseAddress { (basis + 16).copyMemory(from: q, byteCount: icc.count) }
+                }
+                let pixel = basis + start
+                context.render(
+                    bild, toBitmap: pixel, rowBytes: breite * 8, bounds: rahmen,
+                    format: .RGBA16, colorSpace: raum
+                )
+                let p = pixel.bindMemory(to: UInt16.self, capacity: punkte * 4)
+                for i in 0..<punkte {
+                    let q = i * 4, z = i * 3
+                    p[z] = p[q]
+                    p[z + 1] = p[q + 1]
+                    p[z + 2] = p[q + 2]
+                }
+            }
+            daten.count = start + punkte * 6
+            return daten
+        }
+    }
+    // END AUSGABE16
+
     private static func developImage(
         path: String, maxDimension: Int, quality: Double, adjustments: DevelopAdjustments,
-        maskLayers: [MaskLayer] = [], zuschnitt: Zuschnitt? = nil
+        maskLayers: [MaskLayer] = [], zuschnitt: Zuschnitt? = nil, sechzehnBit: Ausgabe16? = nil
     ) -> Data? {
         let url = URL(fileURLWithPath: path)
         let ext = (path as NSString).pathExtension.lowercased()
@@ -1055,6 +1138,9 @@ class ImageConverterChannel: NSObject {
         // Erst nach den Masken: Sie liegen über dem ganzen Original.
         if let zuschnitt = zuschnitt {
             renderedImage = schneide(renderedImage, zuschnitt)
+        }
+        if let sechzehnBit = sechzehnBit {
+            return sechzehnBit.bild(renderedImage, context: sharedCIContext, sonst: ausgabefarbraum)
         }
 
         guard let colorSpace = ausgabefarbraum,

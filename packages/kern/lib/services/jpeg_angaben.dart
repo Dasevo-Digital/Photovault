@@ -34,49 +34,68 @@ Uint8List mitAufnahmeangaben(
   bool mitOrt = false,
   bool mitZeitversatz = false,
 }) {
+  try {
+    return img.injectJpgExif(
+          jpeg,
+          aufnahmeangabenExif(
+            a,
+            mitOrt: mitOrt,
+            mitZeitversatz: mitZeitversatz,
+          ),
+        ) ??
+        jpeg;
+  } catch (_) {
+    return jpeg;
+  }
+}
+
+/// Die Angaben von [mitAufnahmeangaben] als EXIF-Block – auch für das
+/// 16-Bit-TIFF des Exports (#788), das sie in seine eigenen Verzeichnisse
+/// schreibt.
+img.ExifData aufnahmeangabenExif(
+  AssetData a, {
+  bool mitOrt = false,
+  bool mitZeitversatz = false,
+}) {
   final ort = a.fileCreatedAt.toLocal();
   String zwei(int n) => n.toString().padLeft(2, '0');
   final zeit =
       '${ort.year.toString().padLeft(4, '0')}:${zwei(ort.month)}:'
       '${zwei(ort.day)} ${zwei(ort.hour)}:${zwei(ort.minute)}:'
       '${zwei(ort.second)}';
-  try {
-    final exif = img.ExifData();
-    exif.imageIfd.orientation = 1;
-    if (a.datumVon == null) exif.imageIfd['DateTime'] = img.IfdValueAscii(zeit);
-    if (a.cameraMake case final m? when m.trim().isNotEmpty) {
-      exif.imageIfd.make = m;
-    }
-    if (a.cameraModel case final m? when m.trim().isNotEmpty) {
-      exif.imageIfd.model = m;
-    }
-    // Urheber und Rechte (#542) – als UTF-8: Das Bildpaket schriebe sonst
-    // jedes Zeichen als ein Byte, und „Łukasz“ käme als „Aukasz“ an. Der
-    // Import liest UTF-8 zuerst (siehe `urheberAusExif`).
-    if (a.urheber case final u? when u.trim().isNotEmpty) {
-      exif.imageIfd['Artist'] = img.IfdValueAscii.list(utf8.encode(u));
-    }
-    if (a.rechte case final r? when r.trim().isNotEmpty) {
-      exif.imageIfd['Copyright'] = img.IfdValueAscii.list(utf8.encode(r));
-    }
-    if (a.datumVon == null) {
-      exif.exifIfd['DateTimeOriginal'] = img.IfdValueAscii(zeit);
-      exif.exifIfd['DateTimeDigitized'] = img.IfdValueAscii(zeit);
-      if (a.zeitversatzMinuten case final v? when mitZeitversatz) {
-        exif.exifIfd['OffsetTimeOriginal'] = img.IfdValueAscii(_versatzText(v));
-      }
-    }
-    if ((a.latitude, a.longitude) case (final lat?, final lon?) when mitOrt) {
-      final gps = exif.gpsIfd;
-      gps['GPSLatitudeRef'] = img.IfdValueAscii(lat < 0 ? 'S' : 'N');
-      gps['GPSLatitude'] = _gradMinutenSekunden(lat);
-      gps['GPSLongitudeRef'] = img.IfdValueAscii(lon < 0 ? 'W' : 'E');
-      gps['GPSLongitude'] = _gradMinutenSekunden(lon);
-    }
-    return img.injectJpgExif(jpeg, exif) ?? jpeg;
-  } catch (_) {
-    return jpeg;
+  final exif = img.ExifData();
+  exif.imageIfd.orientation = 1;
+  if (a.datumVon == null) exif.imageIfd['DateTime'] = img.IfdValueAscii(zeit);
+  if (a.cameraMake case final m? when m.trim().isNotEmpty) {
+    exif.imageIfd.make = m;
   }
+  if (a.cameraModel case final m? when m.trim().isNotEmpty) {
+    exif.imageIfd.model = m;
+  }
+  // Urheber und Rechte (#542) – als UTF-8: Das Bildpaket schriebe sonst
+  // jedes Zeichen als ein Byte, und „Łukasz“ käme als „Aukasz“ an. Der
+  // Import liest UTF-8 zuerst (siehe `urheberAusExif`).
+  if (a.urheber case final u? when u.trim().isNotEmpty) {
+    exif.imageIfd['Artist'] = img.IfdValueAscii.list(utf8.encode(u));
+  }
+  if (a.rechte case final r? when r.trim().isNotEmpty) {
+    exif.imageIfd['Copyright'] = img.IfdValueAscii.list(utf8.encode(r));
+  }
+  if (a.datumVon == null) {
+    exif.exifIfd['DateTimeOriginal'] = img.IfdValueAscii(zeit);
+    exif.exifIfd['DateTimeDigitized'] = img.IfdValueAscii(zeit);
+    if (a.zeitversatzMinuten case final v? when mitZeitversatz) {
+      exif.exifIfd['OffsetTimeOriginal'] = img.IfdValueAscii(_versatzText(v));
+    }
+  }
+  if ((a.latitude, a.longitude) case (final lat?, final lon?) when mitOrt) {
+    final gps = exif.gpsIfd;
+    gps['GPSLatitudeRef'] = img.IfdValueAscii(lat < 0 ? 'S' : 'N');
+    gps['GPSLatitude'] = _gradMinutenSekunden(lat);
+    gps['GPSLongitudeRef'] = img.IfdValueAscii(lon < 0 ? 'W' : 'E');
+    gps['GPSLongitude'] = _gradMinutenSekunden(lon);
+  }
+  return exif;
 }
 
 /// Grad, Minuten und Sekunden als drei Brüche – die Form, die EXIF für
