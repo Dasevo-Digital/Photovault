@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:kern/db/database.dart' show NeuereBibliothek;
+import 'package:kern/db/database.dart'
+    show NeuereBibliothek, UmstufungOhneKopie;
 
 import '../l10n/app_localizations.dart';
 import '../theme/app_spacing.dart';
@@ -12,10 +13,14 @@ class InitialisierungsfehlerScreen extends StatefulWidget {
     super.key,
     required this.fehler,
     required this.erneutVersuchen,
+    this.ohneKopieUmstufen,
   });
 
   final String fehler;
   final Future<void> Function() erneutVersuchen;
+
+  /// Nach [UmstufungOhneKopie] auf Wunsch ohne Kopie weiter (#789).
+  final Future<void> Function()? ohneKopieUmstufen;
 
   @override
   State<InitialisierungsfehlerScreen> createState() =>
@@ -26,10 +31,10 @@ class _InitialisierungsfehlerScreenState
     extends State<InitialisierungsfehlerScreen> {
   bool _laeuft = false;
 
-  Future<void> _erneut() async {
+  Future<void> _erneut([Future<void> Function()? wie]) async {
     if (_laeuft) return;
     setState(() => _laeuft = true);
-    await widget.erneutVersuchen();
+    await (wie ?? widget.erneutVersuchen)();
     if (mounted) setState(() => _laeuft = false);
   }
 
@@ -38,11 +43,14 @@ class _InitialisierungsfehlerScreenState
     final t = AppTexte.of(context);
     // Aus dem Hintergrund-Isolat kommt die Ausnahme nur als Text an.
     final neuer = widget.fehler.contains(NeuereBibliothek.kennung);
+    final ohneKopie = widget.fehler.contains(UmstufungOhneKopie.kennung);
     return Scaffold(
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 620),
-          child: Padding(
+          // Rollbar: Die längeren Erklärungen passen in ein kleines
+          // Fenster sonst nicht.
+          child: SingleChildScrollView(
             padding: const EdgeInsets.all(AppSpacing.xxl),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -54,13 +62,21 @@ class _InitialisierungsfehlerScreenState
                 ),
                 const SizedBox(height: AppSpacing.lg),
                 Text(
-                  neuer ? t.startFehlerNeuerTitel : t.startFehlerTitel,
+                  neuer
+                      ? t.startFehlerNeuerTitel
+                      : ohneKopie
+                      ? t.startFehlerOhneKopieTitel
+                      : t.startFehlerTitel,
                   style: Theme.of(context).textTheme.headlineSmall,
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 Text(
-                  neuer ? t.startFehlerNeuerText : t.startFehlerText,
+                  neuer
+                      ? t.startFehlerNeuerText
+                      : ohneKopie
+                      ? t.startFehlerOhneKopieText
+                      : t.startFehlerText,
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: AppSpacing.lg),
@@ -80,6 +96,15 @@ class _InitialisierungsfehlerScreenState
                       : const Icon(Icons.refresh),
                   label: Text(t.startFehlerErneut),
                 ),
+                if (ohneKopie && widget.ohneKopieUmstufen != null) ...[
+                  const SizedBox(height: AppSpacing.sm),
+                  TextButton(
+                    onPressed: _laeuft
+                        ? null
+                        : () => _erneut(widget.ohneKopieUmstufen),
+                    child: Text(t.startFehlerOhneKopieFortfahren),
+                  ),
+                ],
               ],
             ),
           ),

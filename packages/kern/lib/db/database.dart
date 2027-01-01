@@ -42,6 +42,8 @@ import '../services/eigene_orte.dart';
 import '../services/reverse_geocoder.dart' show ReverseGeocoder;
 import '../services/reihenfolge.dart' show Albumsortierung;
 import 'rasterzeile.dart';
+import 'umstufungskopie.dart';
+export 'umstufungskopie.dart' show Umstufungskopie, UmstufungOhneKopie;
 import '../services/blur_detection.dart' show blurryScoreThreshold;
 import '../services/rasterstufen.dart'
     show
@@ -572,17 +574,50 @@ class AppDatabase extends _$AppDatabase {
   ///
   /// Wo die Bibliothek liegt, weiss die App (`LibraryLocation`), nicht die
   /// Datenbank – so öffnet ein Server seine Bibliotheken auf demselben Weg.
-  static Future<AppDatabase> open(Directory libraryRoot) async {
+  ///
+  /// Mit [kopieVorUmstufung] legt es vor dem Umstufen eines älteren Schemas
+  /// eine geprüfte Kopie daneben ([Umstufungskopie], #789); [beiKopie]
+  /// erfährt, wann sie beginnt.
+  static Future<AppDatabase> open(
+    Directory libraryRoot, {
+    bool kopieVorUmstufung = false,
+    void Function(int stufe)? beiKopie,
+  }) async {
     await libraryRoot.create(recursive: true);
     final dbFile = File(p.join(libraryRoot.path, 'library.sqlite'));
-    final db = AppDatabase(
+    AppDatabase baue() => AppDatabase(
       mitSperrwartezeit(
         NativeDatabase.createInBackground(dbFile, setup: bereiteVerbindungVor),
       ),
     );
-    // Gleich öffnen statt bei der ersten Abfrage: Scheitert die Migration
-    // (etwa an [NeuereBibliothek]), soll das vor allem anderen auffallen,
-    // was danach Dateien der Bibliothek anfasst.
+    if (kopieVorUmstufung) {
+      return oeffneMitKopie(dbFile, baue, beiKopie: beiKopie);
+    }
+    return _oeffneGleich(baue());
+  }
+
+  /// Sichert [datei] vor dem Umstufen ([Umstufungskopie.sichere]) und
+  /// öffnet sie dann mit der Datenbank aus [baue] – für die App und die
+  /// Bibliotheken des Servers, die ihre Verbindung anders einrichten.
+  static Future<AppDatabase> oeffneMitKopie(
+    File datei,
+    AppDatabase Function() baue, {
+    void Function(int stufe)? beiKopie,
+  }) async {
+    await Umstufungskopie.sichere(
+      datei,
+      ziel: aktuelleSchemaVersion,
+      beiKopie: beiKopie,
+    );
+    final db = await _oeffneGleich(baue());
+    await Umstufungskopie.abgeschlossen(datei);
+    return db;
+  }
+
+  // Gleich öffnen statt bei der ersten Abfrage: Scheitert die Migration
+  // (etwa an [NeuereBibliothek]), soll das vor allem anderen auffallen,
+  // was danach Dateien der Bibliothek anfasst.
+  static Future<AppDatabase> _oeffneGleich(AppDatabase db) async {
     try {
       await db.customSelect('SELECT 1').get();
     } catch (_) {

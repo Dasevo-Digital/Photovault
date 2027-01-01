@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:kern/services/kalenderquellen.dart' show Kalenderablage;
+import 'package:kern/db/umstufungskopie.dart' show Umstufungskopie;
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -1203,6 +1204,10 @@ class LibraryLocation {
     for (final suffix in ['-wal', '-shm']) {
       await nimmAuf(File('${dbFrom.path}$suffix'), File('${dbTo.path}$suffix'));
     }
+    // Die Kopien vor dem Umstufen (#789) gehören zur Bibliothek.
+    for (final k in Umstufungskopie.vorhandene(dbFrom)) {
+      await nimmAuf(k.datei, File(p.join(to.path, p.basename(k.datei.path))));
+    }
     // Ohne sie öffnete sich die Kopie einer Server-Bibliothek danach als
     // eigenständige Bibliothek und glich nicht mehr ab.
     final verbindungFrom = File(p.join(from.path, 'verbindung.json'));
@@ -1318,6 +1323,7 @@ class LibraryLocation {
         if (await side.exists()) await side.delete();
       }
     }
+    await Umstufungskopie.loescheAlle(dbFrom);
     if (await libFrom.exists()) {
       await libFrom.delete(recursive: true);
     }

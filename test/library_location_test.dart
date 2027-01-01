@@ -393,8 +393,18 @@ void main() {
       File(p.join(ort.path, 'verbindung.json')).writeAsStringSync('{}');
       // Und den Familienkalender ohne Server (#763).
       File(p.join(ort.path, 'kalender.json')).writeAsStringSync('{}');
+      // Und die Kopie vor dem Umstufen (#789).
+      File(p.join(ort.path, 'library.vor-108.sqlite')).writeAsStringSync('x');
       final neu = Directory(p.join(wurzel.path, 'neu'))..createSync();
       await LibraryLocation.verschiebe(ort, neu);
+      expect(
+        File(p.join(neu.path, 'library.vor-108.sqlite')).existsSync(),
+        isTrue,
+      );
+      expect(
+        File(p.join(ort.path, 'library.vor-108.sqlite')).existsSync(),
+        isFalse,
+      );
       expect(File(p.join(neu.path, 'verbindung.json')).existsSync(), isTrue);
       expect(File(p.join(ort.path, 'verbindung.json')).existsSync(), isFalse);
       expect(File(p.join(neu.path, 'kalender.json')).existsSync(), isTrue);

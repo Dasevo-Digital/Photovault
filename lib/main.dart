@@ -291,10 +291,15 @@ class _PhotoVaultAppState extends State<PhotoVaultApp> {
                     ? InitialisierungsfehlerScreen(
                         fehler: library.initialisierungsfehler!,
                         erneutVersuchen: library.initialize,
+                        ohneKopieUmstufen: library.ohneKopieUmstufen,
                       )
                     : !library.isReady
-                    ? const Scaffold(
-                        body: Center(child: CircularProgressIndicator()),
+                    ? Scaffold(
+                        body: Center(
+                          child: library.kopieVorUmstufung == null
+                              ? const CircularProgressIndicator()
+                              : const _KopieVorUmstufung(),
+                        ),
                       )
                     // Der Bereich fuer die Schwebe-Vorschau liegt
                     // ueber allem, was Kacheln zeigt - und es gibt
@@ -312,4 +317,27 @@ class _PhotoVaultAppState extends State<PhotoVaultApp> {
       ),
     );
   }
+}
+
+/// Der Ladekreis, während der Start vor dem Umstufen die Bibliothek
+/// kopiert (#789): Bei einigen hundert MB dauert das, und ohne Satz sähe
+/// es aus wie ein hängender Start.
+class _KopieVorUmstufung extends StatelessWidget {
+  const _KopieVorUmstufung();
+
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+    constraints: const BoxConstraints(maxWidth: 420),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const CircularProgressIndicator(),
+        const SizedBox(height: 24),
+        Text(
+          AppTexte.of(context).startKopieVorUmstufung,
+          textAlign: TextAlign.center,
+        ),
+      ],
+    ),
+  );
 }

@@ -49,4 +49,52 @@ void main() {
     expect(find.text(t.startFehlerTitel), findsNothing);
     expect(find.text(fehler), findsOneWidget);
   });
+
+  testWidgets('ohne Kopie vor dem Umstufen: Erklärung, erneut oder bewusst '
+      'ohne Kopie (#789)', (tester) async {
+    const fehler =
+        'pv_umstufung_ohne_kopie: schema 108 -> 109 (disk full): '
+        'database or disk is full';
+    var erneut = 0, ohne = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppTexte.localizationsDelegates,
+        supportedLocales: AppTexte.supportedLocales,
+        home: InitialisierungsfehlerScreen(
+          fehler: fehler,
+          erneutVersuchen: () async => erneut++,
+          ohneKopieUmstufen: () async => ohne++,
+        ),
+      ),
+    );
+    final t = AppTexte.of(tester.element(find.byType(Scaffold)));
+
+    expect(find.text(t.startFehlerOhneKopieTitel), findsOneWidget);
+    expect(find.text(t.startFehlerOhneKopieText), findsOneWidget);
+    expect(find.text(fehler), findsOneWidget);
+    await tester.tap(find.text(t.startFehlerOhneKopieFortfahren));
+    await tester.pump();
+    expect((erneut, ohne), (0, 1));
+    await tester.tap(find.text(t.startFehlerErneut));
+    await tester.pump();
+    expect((erneut, ohne), (1, 1));
+  });
+
+  testWidgets('andere Startfehler bieten kein Umstufen ohne Kopie an', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppTexte.localizationsDelegates,
+        supportedLocales: AppTexte.supportedLocales,
+        home: InitialisierungsfehlerScreen(
+          fehler: 'database is locked',
+          erneutVersuchen: () async {},
+          ohneKopieUmstufen: () async {},
+        ),
+      ),
+    );
+    final t = AppTexte.of(tester.element(find.byType(Scaffold)));
+    expect(find.text(t.startFehlerOhneKopieFortfahren), findsNothing);
+  });
 }

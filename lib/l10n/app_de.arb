@@ -8277,6 +8277,10 @@
   "syncAuswahlZuGross": "Die Änderung ist zu groß für einen einzelnen Abgleich. Bitte verkleinere die Auswahl oder den Inhalt und versuche es erneut.",
   "startFehlerNeuerTitel": "Diese Bibliothek ist neuer als diese Fassung",
   "startFehlerNeuerText": "Eine neuere Fassung von Photo Vault hat die Bibliothek zuletzt aufgestuft. Diese Fassung öffnet sie nicht, damit nichts zurückgestuft wird und keine Daten verloren gehen. Bitte die aktuelle Fassung von Photo Vault installieren.",
+  "startKopieVorUmstufung": "Photo Vault stellt die Bibliothek auf ein neues Format um und legt vorher eine Kopie der Datenbank an. Bei einer großen Bibliothek dauert das etwas.",
+  "startFehlerOhneKopieTitel": "Vor dem Umstellen ließ sich keine Kopie anlegen",
+  "startFehlerOhneKopieText": "Diese Fassung stellt die Bibliothek auf ein neues Format um und legt vorher eine geprüfte Kopie der Datenbank neben sie. Die Kopie ließ sich nicht anlegen oder nicht prüfen, meist weil auf dem Laufwerk der Bibliothek Platz fehlt: Gebraucht wird etwa so viel, wie die Datei library.sqlite groß ist. Die Bibliothek ist unverändert. Nach dem Freigeben von Platz „Erneut versuchen“ wählen. „Ohne Kopie umstellen“ stellt sie trotzdem um; geht dabei etwas schief, hilft dann nur eine Sicherung.",
+  "startFehlerOhneKopieFortfahren": "Ohne Kopie umstellen",
   "backupRestoreZusammenfassung": "Wiederhergestellt: {importiert} importiert, {vorhanden} bereits vorhanden.",
   "@backupRestoreZusammenfassung": {
     "placeholders": {

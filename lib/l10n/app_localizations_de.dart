@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -6283,8 +6284,7 @@ class AppTexteDe extends AppTexte {
       locale: localeName,
       other:
           'Die $anzahl unbenannten Erkennungen auf diesem Foto löschen? Benannte Gesichter bleiben.',
-      one:
-          'Die unbenannte Erkennung auf diesem Foto löschen? Benannte Gesichter bleiben.',
+      one: 'Die unbenannte Erkennung auf diesem Foto löschen? Benannte Gesichter bleiben.',
     );
     return '$_temp0';
   }
@@ -7328,8 +7328,7 @@ class AppTexteDe extends AppTexte {
       locale: localeName,
       other:
           'Bei $anzahl Hochzeiten fehlt das Geburtsdatum; sie sind nicht eingerechnet.',
-      one:
-          'Bei einer Hochzeit fehlt das Geburtsdatum; sie ist nicht eingerechnet.',
+      one: 'Bei einer Hochzeit fehlt das Geburtsdatum; sie ist nicht eingerechnet.',
     );
     return '$_temp0';
   }
@@ -9864,8 +9863,7 @@ class AppTexteDe extends AppTexte {
       locale: localeName,
       other:
           '$n Fotos könnten heikel sein – etwa ohne Kleidung oder Kinder in Badekleidung. Wer sie bekommt, kann sie weitergeben.',
-      one:
-          '1 Foto könnte heikel sein – etwa ohne Kleidung oder ein Kind in Badekleidung. Wer es bekommt, kann es weitergeben.',
+      one: '1 Foto könnte heikel sein – etwa ohne Kleidung oder ein Kind in Badekleidung. Wer es bekommt, kann es weitergeben.',
     );
     return '$_temp0';
   }
@@ -9966,8 +9964,7 @@ class AppTexteDe extends AppTexte {
       locale: localeName,
       other:
           '$anzahl Verarbeitungen stammen von älteren Fassungen der Modelle oder der Auswertung.',
-      one:
-          'Eine Verarbeitung stammt von einer älteren Fassung des Modells oder der Auswertung.',
+      one: 'Eine Verarbeitung stammt von einer älteren Fassung des Modells oder der Auswertung.',
     );
     return '$_temp0 Die bisherigen Ergebnisse bleiben sichtbar, bis Sie die jeweilige Aufgabe vollständig neu ausführen.';
   }
@@ -10978,8 +10975,7 @@ class AppTexteDe extends AppTexte {
       locale: localeName,
       other:
           '$anzahl Fotos zeigen dem Text nach einen Ausweis oder eine Karte und liegen nicht im gesperrten Ordner.',
-      one:
-          '1 Foto zeigt dem Text nach einen Ausweis oder eine Karte und liegt nicht im gesperrten Ordner.',
+      one: '1 Foto zeigt dem Text nach einen Ausweis oder eine Karte und liegt nicht im gesperrten Ordner.',
     );
     return '$_temp0';
   }
@@ -11976,8 +11972,7 @@ class AppTexteDe extends AppTexte {
       locale: localeName,
       other:
           'Das automatische Backup wartet auf die Passphrase – das letzte ist $tage Tage alt.',
-      one:
-          'Das automatische Backup wartet auf die Passphrase – das letzte ist einen Tag alt.',
+      one: 'Das automatische Backup wartet auf die Passphrase – das letzte ist einen Tag alt.',
       zero: 'Das automatische Backup ist fällig und wartet auf die Passphrase.',
     );
     return '$_temp0';
@@ -12005,8 +12000,7 @@ class AppTexteDe extends AppTexte {
       locale: localeName,
       other:
           'Das automatische Backup ist gelaufen, aber $n Dateien ließen sich nicht sichern; sie kommen beim nächsten Lauf wieder dran.',
-      one:
-          'Das automatische Backup ist gelaufen, aber 1 Datei ließ sich nicht sichern; sie kommt beim nächsten Lauf wieder dran.',
+      one: 'Das automatische Backup ist gelaufen, aber 1 Datei ließ sich nicht sichern; sie kommt beim nächsten Lauf wieder dran.',
     );
     return '$_temp0';
   }
@@ -12155,8 +12149,7 @@ class AppTexteDe extends AppTexte {
       locale: localeName,
       other:
           'Bei $anzahl Paaren fehlte eine Seite (Duplikat oder Fehler); die übrigen Fotos wurden importiert, aber nicht gestapelt.',
-      one:
-          'Bei einem Paar fehlte eine Seite (Duplikat oder Fehler); das andere Foto wurde importiert, aber nicht gestapelt.',
+      one: 'Bei einem Paar fehlte eine Seite (Duplikat oder Fehler); das andere Foto wurde importiert, aber nicht gestapelt.',
     );
     return '$_temp0';
   }
@@ -12721,8 +12714,7 @@ class AppTexteDe extends AppTexte {
       locale: localeName,
       other:
           '$anzahl Änderungen wurden nicht übernommen, weil sich die Fotos am Server inzwischen geändert haben.',
-      one:
-          'Eine Änderung wurde nicht übernommen, weil sich das Foto am Server inzwischen geändert hat.',
+      one: 'Eine Änderung wurde nicht übernommen, weil sich das Foto am Server inzwischen geändert hat.',
     );
     return '$_temp0';
   }
@@ -12747,6 +12739,21 @@ class AppTexteDe extends AppTexte {
   @override
   String get startFehlerNeuerText =>
       'Eine neuere Fassung von Photo Vault hat die Bibliothek zuletzt aufgestuft. Diese Fassung öffnet sie nicht, damit nichts zurückgestuft wird und keine Daten verloren gehen. Bitte die aktuelle Fassung von Photo Vault installieren.';
+
+  @override
+  String get startKopieVorUmstufung =>
+      'Photo Vault stellt die Bibliothek auf ein neues Format um und legt vorher eine Kopie der Datenbank an. Bei einer großen Bibliothek dauert das etwas.';
+
+  @override
+  String get startFehlerOhneKopieTitel =>
+      'Vor dem Umstellen ließ sich keine Kopie anlegen';
+
+  @override
+  String get startFehlerOhneKopieText =>
+      'Diese Fassung stellt die Bibliothek auf ein neues Format um und legt vorher eine geprüfte Kopie der Datenbank neben sie. Die Kopie ließ sich nicht anlegen oder nicht prüfen, meist weil auf dem Laufwerk der Bibliothek Platz fehlt: Gebraucht wird etwa so viel, wie die Datei library.sqlite groß ist. Die Bibliothek ist unverändert. Nach dem Freigeben von Platz „Erneut versuchen“ wählen. „Ohne Kopie umstellen“ stellt sie trotzdem um; geht dabei etwas schief, hilft dann nur eine Sicherung.';
+
+  @override
+  String get startFehlerOhneKopieFortfahren => 'Ohne Kopie umstellen';
 
   @override
   String backupRestoreZusammenfassung(int importiert, int vorhanden) {
@@ -14212,8 +14219,7 @@ class AppTexteDe extends AppTexte {
       locale: localeName,
       other:
           '$anzahl ausgewählte Aufnahmen bleiben außen vor (Videos, gesperrte oder im Papierkorb).',
-      one:
-          'Eine ausgewählte Aufnahme bleibt außen vor (Video, gesperrt oder im Papierkorb).',
+      one: 'Eine ausgewählte Aufnahme bleibt außen vor (Video, gesperrt oder im Papierkorb).',
     );
     return '$_temp0';
   }
@@ -14260,8 +14266,7 @@ class AppTexteDe extends AppTexte {
       locale: localeName,
       other:
           '$anzahl Aufnahmen überlappen mit keiner anderen und wurden nicht eingefügt.',
-      one:
-          'Eine Aufnahme überlappt mit keiner anderen und wurde nicht eingefügt.',
+      one: 'Eine Aufnahme überlappt mit keiner anderen und wurde nicht eingefügt.',
     );
     return '$_temp0';
   }
@@ -14449,8 +14454,7 @@ class AppTexteDe extends AppTexte {
       locale: localeName,
       other: 'KI-Beschreibung für $anzahl Fotos übernommen',
       one: 'KI-Beschreibung für 1 Foto übernommen',
-      zero:
-          'Keine KI-Beschreibung übernommen – die Fotos haben schon eine Beschreibung oder keine KI-Beschreibung',
+      zero: 'Keine KI-Beschreibung übernommen – die Fotos haben schon eine Beschreibung oder keine KI-Beschreibung',
     );
     return '$_temp0';
   }
@@ -14492,8 +14496,7 @@ class AppTexteDe extends AppTexte {
       locale: localeName,
       other:
           '$anzahl Ordnungsbegriffe in eckigen Klammern werden übersprungen; Lightroom schreibt solche nicht in die Fotos.',
-      one:
-          'Ein Ordnungsbegriff in eckigen Klammern wird übersprungen; Lightroom schreibt solche nicht in die Fotos.',
+      one: 'Ein Ordnungsbegriff in eckigen Klammern wird übersprungen; Lightroom schreibt solche nicht in die Fotos.',
     );
     return '$_temp0';
   }
@@ -14505,8 +14508,7 @@ class AppTexteDe extends AppTexte {
       locale: localeName,
       other:
           '$anzahl Synonyme werden nicht übernommen, weil Photo Vault keine Synonyme kennt.',
-      one:
-          'Ein Synonym wird nicht übernommen, weil Photo Vault keine Synonyme kennt.',
+      one: 'Ein Synonym wird nicht übernommen, weil Photo Vault keine Synonyme kennt.',
     );
     return '$_temp0';
   }

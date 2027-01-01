@@ -361,6 +361,16 @@ class LibraryState extends ChangeNotifier {
 
   String? _initialisierungsfehler;
   String? get initialisierungsfehler => _initialisierungsfehler;
+
+  /// Die Stufe der Bibliothek, solange der Start vor dem Umstufen ihre
+  /// Kopie anlegt (#789) – bei einer grossen Bibliothek dauert das, und der
+  /// Ladekreis sagt dann, warum.
+  int? get kopieVorUmstufung => _kopieVorUmstufung;
+  int? _kopieVorUmstufung;
+
+  /// Nur für den nächsten Start: ohne Kopie umstufen (siehe
+  /// [ohneKopieUmstufen]).
+  bool _ohneKopie = false;
   bool _initialisierungLaeuft = false;
   bool _datenbankGeoeffnet = false;
 
@@ -965,6 +975,13 @@ class LibraryState extends ChangeNotifier {
     }
   }
 
+  /// Nach [UmstufungOhneKopie], auf ausdrücklichen Wunsch: Der nächste
+  /// Versuch stuft um, ohne vorher eine Kopie anzulegen.
+  Future<void> ohneKopieUmstufen() {
+    _ohneKopie = true;
+    return initialize();
+  }
+
   /// Vor dem Beenden der App (#215): Abgleich anhalten, Rechenhilfe
   /// beenden und die Datenbank schliessen – solange alle Isolate noch
   /// leben.
@@ -1104,7 +1121,20 @@ class LibraryState extends ChangeNotifier {
     _belegterOrt = null;
 
     final bibliothek = await LibraryLocation.currentRoot();
-    db = await AppDatabase.open(bibliothek);
+    final ohneKopie = _ohneKopie;
+    _ohneKopie = false;
+    try {
+      db = await AppDatabase.open(
+        bibliothek,
+        kopieVorUmstufung: !ohneKopie,
+        beiKopie: (stufe) {
+          _kopieVorUmstufung = stufe;
+          notifyListeners();
+        },
+      );
+    } finally {
+      _kopieVorUmstufung = null;
+    }
     _datenbankGeoeffnet = true;
     paths = await StoragePaths.oeffne(
       Directory(p.join(bibliothek.path, 'library')),
@@ -4616,6 +4646,8 @@ class LibraryState extends ChangeNotifier {
       final file = File('$dbPath$suffix');
       if (await file.exists()) await file.delete();
     }
+    // Die Kopien vor dem Umstufen (#789) tragen dieselben Daten.
+    await Umstufungskopie.loescheAlle(File(dbPath));
     final libraryDir = Directory(p.join(root.path, 'library'));
     if (await libraryDir.exists()) await libraryDir.delete(recursive: true);
   }

@@ -110,19 +110,29 @@ class Bibliothek {
     Vergabe? vergabe,
   }) async {
     await ordner.create(recursive: true);
-    final db = AppDatabase(
-      AppDatabase.mitSperrwartezeit(
-        NativeDatabase.createInBackground(
-          File(p.join(ordner.path, 'library.sqlite')),
-          // Eigene Verbindungen zum Lesen: Mit nur einer wartete eine Seite
-          // der Zeitleiste hinter jeder grossen Abfrage und bis zu 5 Sekunden
-          // hinter dem Abzug für ein neues Gerät.
-          readPool: 4,
-          setup: (verbindung) {
-            AppDatabase.bereiteVerbindungVor(verbindung);
-            verbindung.execute('PRAGMA journal_mode = WAL');
-          },
+    final datei = File(p.join(ordner.path, 'library.sqlite'));
+    // Vor dem Umstufen eines älteren Schemas eine geprüfte Kopie (#789).
+    // Scheitert sie, bleibt die Bibliothek zu, und der Grund steht im
+    // Protokoll und unter „nichtGeoeffnet“ der Gesundheit.
+    final db = await AppDatabase.oeffneMitKopie(
+      datei,
+      () => AppDatabase(
+        AppDatabase.mitSperrwartezeit(
+          NativeDatabase.createInBackground(
+            datei,
+            // Eigene Verbindungen zum Lesen: Mit nur einer wartete eine
+            // Seite der Zeitleiste hinter jeder grossen Abfrage und bis zu
+            // 5 Sekunden hinter dem Abzug für ein neues Gerät.
+            readPool: 4,
+            setup: (verbindung) {
+              AppDatabase.bereiteVerbindungVor(verbindung);
+              verbindung.execute('PRAGMA journal_mode = WAL');
+            },
+          ),
         ),
+      ),
+      beiKopie: (stufe) => stderr.writeln(
+        'Kopie vor dem Umstufen von Schema $stufe: ${datei.path}',
       ),
     );
     final pfade = await StoragePaths.oeffne(

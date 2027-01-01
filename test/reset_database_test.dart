@@ -54,6 +54,9 @@ void main() {
         ..createSync(recursive: true);
       final walFile = File('${dbFile.path}-wal')..createSync();
       final shmFile = File('${dbFile.path}-shm')..createSync();
+      // Die Kopie vor dem Umstufen trägt dieselben Daten (#789).
+      final vorher = File(p.join(libraryRoot.path, 'library.vor-108.sqlite'))
+        ..createSync();
 
       // Nachbar-Ordner außerhalb der Bibliothek (steht z.B. für den separaten
       // KI-Modell-Ordner) – darf vom Reset nicht berührt werden.
@@ -67,6 +70,7 @@ void main() {
       expect(dbFile.existsSync(), isFalse);
       expect(walFile.existsSync(), isFalse);
       expect(shmFile.existsSync(), isFalse);
+      expect(vorher.existsSync(), isFalse);
       expect(
         Directory(p.join(libraryRoot.path, 'library')).existsSync(),
         isFalse,

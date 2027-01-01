@@ -19104,6 +19104,30 @@ abstract class AppTexte {
   /// **'Eine neuere Fassung von Photo Vault hat die Bibliothek zuletzt aufgestuft. Diese Fassung öffnet sie nicht, damit nichts zurückgestuft wird und keine Daten verloren gehen. Bitte die aktuelle Fassung von Photo Vault installieren.'**
   String get startFehlerNeuerText;
 
+  /// No description provided for @startKopieVorUmstufung.
+  ///
+  /// In de, this message translates to:
+  /// **'Photo Vault stellt die Bibliothek auf ein neues Format um und legt vorher eine Kopie der Datenbank an. Bei einer großen Bibliothek dauert das etwas.'**
+  String get startKopieVorUmstufung;
+
+  /// No description provided for @startFehlerOhneKopieTitel.
+  ///
+  /// In de, this message translates to:
+  /// **'Vor dem Umstellen ließ sich keine Kopie anlegen'**
+  String get startFehlerOhneKopieTitel;
+
+  /// No description provided for @startFehlerOhneKopieText.
+  ///
+  /// In de, this message translates to:
+  /// **'Diese Fassung stellt die Bibliothek auf ein neues Format um und legt vorher eine geprüfte Kopie der Datenbank neben sie. Die Kopie ließ sich nicht anlegen oder nicht prüfen, meist weil auf dem Laufwerk der Bibliothek Platz fehlt: Gebraucht wird etwa so viel, wie die Datei library.sqlite groß ist. Die Bibliothek ist unverändert. Nach dem Freigeben von Platz „Erneut versuchen“ wählen. „Ohne Kopie umstellen“ stellt sie trotzdem um; geht dabei etwas schief, hilft dann nur eine Sicherung.'**
+  String get startFehlerOhneKopieText;
+
+  /// No description provided for @startFehlerOhneKopieFortfahren.
+  ///
+  /// In de, this message translates to:
+  /// **'Ohne Kopie umstellen'**
+  String get startFehlerOhneKopieFortfahren;
+
   /// No description provided for @backupRestoreZusammenfassung.
   ///
   /// In de, this message translates to:
