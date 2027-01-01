@@ -218,10 +218,36 @@ void main() {
 
     testWidgets('alle acht Bänder stehen zur Wahl', (tester) async {
       await baueMischer(tester);
-      expect(find.byType(Tooltip), findsNWidgets(ColorBand.values.length));
+      // Je Band ein Hinweis, dazu der von „Color Key“ (#616).
+      expect(find.byType(Tooltip), findsNWidgets(ColorBand.values.length + 1));
       expect(find.text('Farbton'), findsOneWidget);
       expect(find.text('Sättigung'), findsOneWidget);
       expect(find.text('Helligkeit'), findsOneWidget);
+    });
+
+    testWidgets('„Color Key“ lässt nur das gewählte Band farbig (#616)', (
+      tester,
+    ) async {
+      final e = await baueMischer(tester);
+      await tester.tap(find.byTooltip('Grün'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Color Key'));
+      await tester.pumpAndSettle();
+
+      expect(e.stand().band(ColorBand.gruen).istNeutral, isTrue);
+      for (final band in ColorBand.values.where((b) => b != ColorBand.gruen)) {
+        expect(e.stand().band(band).saettigung, -1, reason: band.name);
+      }
+      expect(e.stand().istColorKey(ColorBand.gruen), isTrue);
+      expect(e.endeGezaehlt(), 1);
+      // Schon gesetzt: der Knopf ist aus.
+      final knopf = tester.widget<TextButton>(
+        find.ancestor(
+          of: find.text('Color Key'),
+          matching: find.byType(TextButton),
+        ),
+      );
+      expect(knopf.onPressed, isNull);
     });
 
     testWidgets('ein Regler ändert nur das ausgewählte Band', (tester) async {
