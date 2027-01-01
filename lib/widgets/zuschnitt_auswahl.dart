@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:kern/services/bildzuschnitt.dart';
 import 'package:kern/services/jpeg_icc.dart';
 
+import 'seitenverhaeltnis.dart';
+
 /// Die Geste bleibt im Originalkoordinatensystem. Eine anschließende
 /// Vierteldrehung ändert weder Masken noch die Auswahlkoordinaten.
 class ZuschnittAuswahl extends StatefulWidget {
@@ -13,11 +15,16 @@ class ZuschnittAuswahl extends StatefulWidget {
     required this.wert,
     required this.beiAuswahl,
     required this.beschreibung,
+    this.verhaeltnis,
   });
   final Uint8List jpeg;
   final Bildzuschnitt wert;
   final ValueChanged<Bildzuschnitt> beiAuswahl;
   final String beschreibung;
+
+  /// Ein festes Seitenverhältnis (#616), Breite durch Höhe in Punkten des
+  /// **ungedrehten** Bildes; `null` lässt den Rahmen frei.
+  final double? verhaeltnis;
   @override
   State<ZuschnittAuswahl> createState() => _ZuschnittAuswahlState();
 }
@@ -40,19 +47,51 @@ class _ZuschnittAuswahlState extends State<ZuschnittAuswahl> {
                 (p.dx / c.maxWidth).clamp(0, 1),
                 (p.dy / c.maxHeight).clamp(0, 1),
               );
+              final flaeche = Size(c.maxWidth, c.maxHeight);
+              final v = widget.verhaeltnis;
+              // Mit festem Verhältnis wird in Punkten der Fläche gerechnet
+              // – deren Seiten stehen im Verhältnis des Bildes – und das
+              // Ergebnis wieder auf 0..1 gebracht.
+              Rect anteile(Rect r) => Rect.fromLTWH(
+                r.left / flaeche.width,
+                r.top / flaeche.height,
+                r.width / flaeche.width,
+                r.height / flaeche.height,
+              );
               return GestureDetector(
                 dragStartBehavior: DragStartBehavior.down,
-                onTap: () =>
-                    widget.beiAuswahl(Bildzuschnitt(drehungen: w.drehungen)),
+                onTap: () {
+                  if (v == null) {
+                    widget.beiAuswahl(Bildzuschnitt(drehungen: w.drehungen));
+                    return;
+                  }
+                  final r = anteile(mittigMitVerhaeltnis(v, flaeche));
+                  widget.beiAuswahl(
+                    Bildzuschnitt(
+                      links: r.left,
+                      oben: r.top,
+                      breite: r.width,
+                      hoehe: r.height,
+                      drehungen: w.drehungen,
+                    ),
+                  );
+                },
                 onPanStart: (d) {
                   _anfang = norm(d.localPosition);
                 },
                 onPanUpdate: (d) {
+                  final zu = norm(d.localPosition);
                   setState(
-                    () => _entwurf = Rect.fromPoints(
-                      _anfang!,
-                      norm(d.localPosition),
-                    ),
+                    () => _entwurf = v == null
+                        ? Rect.fromPoints(_anfang!, zu)
+                        : anteile(
+                            rahmenMitVerhaeltnis(
+                              _anfang!.scale(flaeche.width, flaeche.height),
+                              zu.scale(flaeche.width, flaeche.height),
+                              v,
+                              flaeche,
+                            ),
+                          ),
                   );
                 },
                 onPanCancel: () => setState(() => _entwurf = null),

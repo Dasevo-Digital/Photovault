@@ -355,6 +355,47 @@ class _ZuschnittDialogState extends State<_ZuschnittDialog> {
   ];
   late int _drehungen = widget.start.drehungen;
   bool _fehler = false;
+  // Festes Seitenverhältnis (#616), bezogen auf das fertige, also auch
+  // gedrehte Bild.
+  Seitenverhaeltnis _verhaeltnis = Seitenverhaeltnis.frei;
+  bool _getauscht = false;
+
+  /// Breite durch Höhe der Vorschau, ungedreht.
+  late final double? _bildVerhaeltnis = widget.jpeg == null
+      ? null
+      : (() {
+          final m = JpegIcc.masse(widget.jpeg!);
+          return m.hoehe > 0 ? m.breite / m.hoehe : null;
+        })();
+
+  /// Das gewählte Verhältnis in Punkten des ungedrehten Bildes: Nach einer
+  /// Vierteldrehung tauschen Breite und Höhe.
+  double? get _verhaeltnisUngedreht {
+    final bild = _bildVerhaeltnis;
+    if (bild == null) return null;
+    final quer = _drehungen.isOdd;
+    final v = _verhaeltnis.wert(quer ? 1 / bild : bild, getauscht: _getauscht);
+    if (v == null) return null;
+    return quer ? 1 / v : v;
+  }
+
+  /// Setzt den grössten mittigen Ausschnitt im gewählten Verhältnis.
+  void _verhaeltnisAnwenden() {
+    final v = _verhaeltnisUngedreht, bild = _bildVerhaeltnis;
+    if (v == null || bild == null) return;
+    // In Anteilen des Bildes: eine Fläche bild × 1.
+    final r = mittigMitVerhaeltnis(v, Size(bild, 1));
+    _auswahlSetzen(
+      Bildzuschnitt(
+        links: r.left / bild,
+        oben: r.top,
+        breite: r.width / bild,
+        hoehe: r.height,
+        drehungen: _drehungen,
+      ),
+    );
+  }
+
   Bildzuschnitt get _auswahl {
     try {
       final w = [
@@ -433,9 +474,23 @@ class _ZuschnittDialogState extends State<_ZuschnittDialog> {
                     wert: _auswahl,
                     beiAuswahl: _auswahlSetzen,
                     beschreibung: t.zuschnittZiehen,
+                    verhaeltnis: _verhaeltnisUngedreht,
                   ),
                 ),
                 Text(t.zuschnittZiehen),
+                const SizedBox(height: 8),
+                if (_bildVerhaeltnis != null)
+                  SeitenverhaeltnisAuswahl(
+                    wert: _verhaeltnis,
+                    getauscht: _getauscht,
+                    beiWahl: (v, g) {
+                      setState(() {
+                        _verhaeltnis = v;
+                        _getauscht = g;
+                      });
+                      _verhaeltnisAnwenden();
+                    },
+                  ),
                 const SizedBox(height: 12),
               ],
               for (var i = 0; i < 4; i++)
@@ -453,8 +508,10 @@ class _ZuschnittDialogState extends State<_ZuschnittDialog> {
                   ),
                 ),
               TextButton.icon(
-                onPressed: () =>
-                    setState(() => _drehungen = (_drehungen + 1) % 4),
+                onPressed: () {
+                  setState(() => _drehungen = (_drehungen + 1) % 4);
+                  _verhaeltnisAnwenden();
+                },
                 icon: const Icon(Icons.rotate_right),
                 label: Text('${t.zuschnittDrehen} · ${_drehungen * 90}°'),
               ),

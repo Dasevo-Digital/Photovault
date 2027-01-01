@@ -29,6 +29,7 @@ import 'package:kern/services/import_service.dart';
 import 'package:kern/services/storage_paths.dart';
 
 import '../theme/app_spacing.dart';
+import '../widgets/seitenverhaeltnis.dart';
 import '../services/meldungsdienst.dart';
 import 'negativ_werkzeug.dart';
 import 'rote_augen_werkzeug.dart';
@@ -305,6 +306,31 @@ class _ImageEditorScreenState extends State<ImageEditorScreen> {
   List<List<Offset>> _radierStriche = [];
   bool _radieren = false;
   Rect? _cropRect; // In lokalen Koordinaten des angezeigten (skalierten) Bilds.
+
+  /// Festes Seitenverhältnis beim Zuschneiden (#616).
+  Seitenverhaeltnis _cropVerhaeltnis = Seitenverhaeltnis.frei;
+  bool _cropGetauscht = false;
+
+  /// Breite durch Höhe für den Zuschnitt, `null` für frei.
+  double? get _cropWert {
+    final b = _currentWidth, h = _currentHeight;
+    if (b == null || h == null || h == 0) return null;
+    return _cropVerhaeltnis.wert(b / h, getauscht: _cropGetauscht);
+  }
+
+  void _cropVerhaeltnisWaehlen(Seitenverhaeltnis v, bool getauscht) {
+    setState(() {
+      _cropVerhaeltnis = v;
+      _cropGetauscht = getauscht;
+      final w = _cropWert, scale = _displayScale;
+      if (w != null && scale != null) {
+        _cropRect = mittigMitVerhaeltnis(
+          w,
+          Size(_currentWidth! * scale, _currentHeight! * scale),
+        );
+      }
+    });
+  }
 
   /// Ob das Werkzeug „Negativ“ offen ist (#667). Es bringt Bild und Leiste
   /// selbst mit, siehe [NegativWerkzeug].
@@ -750,12 +776,15 @@ class _ImageEditorScreenState extends State<ImageEditorScreen> {
         _displayScale = scale;
 
         if (_cropping) {
-          _cropRect ??= Rect.fromLTWH(
-            displayW * 0.1,
-            displayH * 0.1,
-            displayW * 0.8,
-            displayH * 0.8,
-          );
+          final v = _cropWert;
+          _cropRect ??= v == null
+              ? Rect.fromLTWH(
+                  displayW * 0.1,
+                  displayH * 0.1,
+                  displayW * 0.8,
+                  displayH * 0.8,
+                )
+              : mittigMitVerhaeltnis(v, Size(displayW, displayH));
         }
 
         return Center(
@@ -781,6 +810,7 @@ class _ImageEditorScreenState extends State<ImageEditorScreen> {
                   _CropOverlay(
                     imageSize: Size(displayW, displayH),
                     rect: _cropRect!,
+                    verhaeltnis: _cropWert,
                     onChanged: (r) => setState(() => _cropRect = r),
                   ),
                 // Beim Geradeziehen ein Gitter: Ein schiefer Horizont lässt
@@ -998,22 +1028,36 @@ class _ImageEditorScreenState extends State<ImageEditorScreen> {
       );
     }
     if (_cropping) {
-      return Row(
-        mainAxisAlignment: MainAxisAlignment.center,
+      return Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          TextButton.icon(
-            onPressed: _processing ? null : _cancelCrop,
-            icon: const Icon(Icons.close, color: Colors.white70),
-            label: Text(
-              AppTexte.of(context).allgAbbrechen,
-              style: const TextStyle(color: Colors.white70),
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+            child: SeitenverhaeltnisAuswahl(
+              wert: _cropVerhaeltnis,
+              getauscht: _cropGetauscht,
+              beiWahl: _cropVerhaeltnisWaehlen,
+              dunkel: true,
             ),
           ),
-          const SizedBox(width: 24),
-          FilledButton.icon(
-            onPressed: _processing ? null : _applyCrop,
-            icon: const Icon(Icons.check),
-            label: Text(AppTexte.of(context).bearbZuschneidenAnwenden),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              TextButton.icon(
+                onPressed: _processing ? null : _cancelCrop,
+                icon: const Icon(Icons.close, color: Colors.white70),
+                label: Text(
+                  AppTexte.of(context).allgAbbrechen,
+                  style: const TextStyle(color: Colors.white70),
+                ),
+              ),
+              const SizedBox(width: 24),
+              FilledButton.icon(
+                onPressed: _processing ? null : _applyCrop,
+                icon: const Icon(Icons.check),
+                label: Text(AppTexte.of(context).bearbZuschneidenAnwenden),
+              ),
+            ],
           ),
         ],
       );
@@ -1236,10 +1280,16 @@ class _CropOverlay extends StatelessWidget {
   final Size imageSize;
   final Rect rect;
   final ValueChanged<Rect> onChanged;
+
+  /// Festes Seitenverhältnis (Breite durch Höhe) oder `null` für frei
+  /// (#616). Mit Verhältnis bleibt beim Ziehen einer Ecke die
+  /// gegenüberliegende stehen, und der Rahmen behält seine Form.
+  final double? verhaeltnis;
   const _CropOverlay({
     required this.imageSize,
     required this.rect,
     required this.onChanged,
+    this.verhaeltnis,
   });
 
   static const _handleSize = 24.0;
@@ -1334,13 +1384,32 @@ class _CropOverlay extends StatelessWidget {
   }
 
   Widget _cornerHandle(Offset at, Rect Function(Offset delta) resize) {
+    final v = verhaeltnis;
+    // Mit festem Verhältnis: die gegenüberliegende Ecke bleibt stehen.
+    final rechts = at.dx > rect.center.dx, unten = at.dy > rect.center.dy;
+    final fest = Offset(
+      rechts ? rect.left : rect.right,
+      unten ? rect.top : rect.bottom,
+    );
     return Positioned(
       left: at.dx - _handleSize / 2,
       top: at.dy - _handleSize / 2,
       width: _handleSize,
       height: _handleSize,
       child: GestureDetector(
-        onPanUpdate: (details) => onChanged(resize(details.delta)),
+        onPanUpdate: (details) => onChanged(
+          v == null
+              ? resize(details.delta)
+              : rahmenMitVerhaeltnis(
+                  fest,
+                  at + details.delta,
+                  v,
+                  imageSize,
+                  mindest: _minSize,
+                  rechts: rechts,
+                  unten: unten,
+                ),
+        ),
         child: Container(
           decoration: BoxDecoration(
             color: Colors.white,

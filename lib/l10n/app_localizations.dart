@@ -20746,6 +20746,24 @@ abstract class AppTexte {
   /// **'Zuschnitt'**
   String get zuschnittTitel;
 
+  /// No description provided for @zuschnittFrei.
+  ///
+  /// In de, this message translates to:
+  /// **'Frei'**
+  String get zuschnittFrei;
+
+  /// No description provided for @zuschnittOriginal.
+  ///
+  /// In de, this message translates to:
+  /// **'Original'**
+  String get zuschnittOriginal;
+
+  /// No description provided for @zuschnittTauschen.
+  ///
+  /// In de, this message translates to:
+  /// **'Hoch- und Querformat tauschen'**
+  String get zuschnittTauschen;
+
   /// No description provided for @zuschnittLinks.
   ///
   /// In de, this message translates to:

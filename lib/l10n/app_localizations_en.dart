@@ -13773,6 +13773,15 @@ class AppTexteEn extends AppTexte {
   String get zuschnittTitel => 'Crop';
 
   @override
+  String get zuschnittFrei => 'Free';
+
+  @override
+  String get zuschnittOriginal => 'Original';
+
+  @override
+  String get zuschnittTauschen => 'Swap portrait and landscape';
+
+  @override
   String get zuschnittLinks => 'Left (%)';
 
   @override

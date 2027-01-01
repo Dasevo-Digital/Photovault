@@ -13851,6 +13851,15 @@ class AppTexteDe extends AppTexte {
   String get zuschnittTitel => 'Zuschnitt';
 
   @override
+  String get zuschnittFrei => 'Frei';
+
+  @override
+  String get zuschnittOriginal => 'Original';
+
+  @override
+  String get zuschnittTauschen => 'Hoch- und Querformat tauschen';
+
+  @override
   String get zuschnittLinks => 'Links (%)';
 
   @override
