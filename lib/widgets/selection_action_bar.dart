@@ -1353,11 +1353,7 @@ Future<List<Exportteil>?> frageMehrereVorgaben(
       if (g != Exportgroesse.tiff16 || tiff16MitEntwicklungMoeglich)
         (
           name: exportgroesseBezeichnung(t, g),
-          text: g == Exportgroesse.tiff16
-              ? t.exportTiff16Text
-              : g.maxKante == null
-              ? t.exportUnveraendert
-              : t.exportJpegKante(g.maxKante!),
+          text: exportgroesseText(t, g),
           vorgabe: Exportvorgabe.ausGroesse(g),
         ),
     for (final v in vorgaben)
@@ -1515,13 +1511,7 @@ Future<_Exportwahl?> _frageExportgroesse(
                 child: ListTile(
                   contentPadding: EdgeInsets.zero,
                   title: Text(exportgroesseBezeichnung(t, g)),
-                  subtitle: Text(
-                    g == Exportgroesse.tiff16
-                        ? t.exportTiff16Text
-                        : g.maxKante == null
-                        ? t.exportUnveraendert
-                        : t.exportJpegKante(g.maxKante!),
-                  ),
+                  subtitle: Text(exportgroesseText(t, g)),
                 ),
               ),
           if (vorgaben.isNotEmpty) ...[

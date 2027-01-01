@@ -14434,6 +14434,10 @@ class AppTexteDe extends AppTexte {
   String get exportRaw16 => '16-Bit-TIFF aus RAW-Original (neutral, linear)';
 
   @override
+  String get exportRaw16Text =>
+      'Neue Datei nur aus RAW: Sensordaten neutral und linear, ohne Entwicklung';
+
+  @override
   String get exportTiff16 => '16-Bit-TIFF mit Entwicklung';
 
   @override

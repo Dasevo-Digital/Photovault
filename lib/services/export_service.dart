@@ -75,6 +75,18 @@ String exportgroesseBezeichnung(AppTexte t, Exportgroesse g) => switch (g) {
   Exportgroesse.email => t.exportEmail,
 };
 
+/// Die Erklärung unter dem Namen einer Ausgabegrösse – eine Stelle für den
+/// Exportdialog und die Mehrfachwahl. „Unverändert, mit XMP daneben“ gilt
+/// nur für das Original; das 16-Bit-TIFF aus dem RAW ist eine neue Datei.
+String exportgroesseText(AppTexte t, Exportgroesse g) => switch (g) {
+  Exportgroesse.original => t.exportUnveraendert,
+  Exportgroesse.raw16 => t.exportRaw16Text,
+  Exportgroesse.tiff16 => t.exportTiff16Text,
+  Exportgroesse.gross ||
+  Exportgroesse.web ||
+  Exportgroesse.email => t.exportJpegKante(g.maxKante!),
+};
+
 /// Alles, was ein Export-Lauf über die Ausgabe wissen muss.
 ///
 /// Steht zwischen den beiden Wegen, auf denen ein Export ausgelöst werden

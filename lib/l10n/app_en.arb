@@ -6926,6 +6926,7 @@
   "datierungBis": "End, inclusive",
   "datierungUngueltig": "Please enter a valid calendar range.",
   "exportRaw16": "16-bit TIFF from RAW original (neutral, linear)",
+  "exportRaw16Text": "New file, RAW only: sensor data neutral and linear, without development",
   "exportTiff16": "16-bit TIFF with development",
   "exportTiff16Text": "Full resolution with development, crop and masks, 16 bits per channel – for printing and further editing",
   "exportTiff16NurMac": "Only available on macOS so far: on Linux and Windows development is calculated with 8 bits.",

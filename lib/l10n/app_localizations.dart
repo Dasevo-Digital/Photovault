@@ -21736,6 +21736,12 @@ abstract class AppTexte {
   /// **'16-Bit-TIFF aus RAW-Original (neutral, linear)'**
   String get exportRaw16;
 
+  /// No description provided for @exportRaw16Text.
+  ///
+  /// In de, this message translates to:
+  /// **'Neue Datei nur aus RAW: Sensordaten neutral und linear, ohne Entwicklung'**
+  String get exportRaw16Text;
+
   /// No description provided for @exportTiff16.
   ///
   /// In de, this message translates to:

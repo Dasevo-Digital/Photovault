@@ -9287,6 +9287,7 @@
   "datierungBis": "Ende einschließlich",
   "datierungUngueltig": "Bitte einen gültigen Kalenderbereich eingeben.",
   "exportRaw16": "16-Bit-TIFF aus RAW-Original (neutral, linear)",
+  "exportRaw16Text": "Neue Datei nur aus RAW: Sensordaten neutral und linear, ohne Entwicklung",
   "exportTiff16": "16-Bit-TIFF mit Entwicklung",
   "exportTiff16Text": "Volle Auflösung mit Entwicklung, Zuschnitt und Masken, 16 Bit je Kanal – für Druck und Weiterbearbeitung",
   "exportTiff16NurMac": "Gibt es bisher nur unter macOS: Unter Linux und Windows rechnet die Entwicklung mit 8 Bit.",
