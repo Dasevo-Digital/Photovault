@@ -118,7 +118,85 @@ class BibliothekenGruppe extends StatelessWidget {
           },
         ),
       ),
+      _VorigeFassung(stand),
     ],
+  );
+}
+
+/// „Vorige Fassung wiederherstellen“ (#789): nur, wenn vor einer Umstufung
+/// eine Kopie entstand.
+class _VorigeFassung extends StatefulWidget {
+  const _VorigeFassung(this.stand);
+
+  final Einstellungsstand stand;
+
+  @override
+  State<_VorigeFassung> createState() => _VorigeFassungState();
+}
+
+class _VorigeFassungState extends State<_VorigeFassung> {
+  late final Future<({int stufe, DateTime angelegt})?> _fassung = widget
+      .stand
+      .library
+      .vorigeFassung();
+
+  @override
+  Widget build(BuildContext context) =>
+      FutureBuilder<({int stufe, DateTime angelegt})?>(
+        future: _fassung,
+        builder: (context, snapshot) {
+          final f = snapshot.data;
+          if (f == null) return const SizedBox.shrink();
+          final t = AppTexte.of(context);
+          final datum = datumZeitText(context, f.angelegt);
+          return Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.md),
+            child: Card(
+              child: ListTile(
+                leading: const Icon(Icons.history),
+                title: Text(t.einstBibVorigeFassung),
+                subtitle: Text(t.einstBibVorigeFassungStand(datum)),
+                trailing: OutlinedButton(
+                  onPressed: () =>
+                      _stelleVorigeFassungWiederHer(widget.stand, datum),
+                  child: Text(t.einstBibVorigeFassungAktion),
+                ),
+              ),
+            ),
+          );
+        },
+      );
+}
+
+Future<void> _stelleVorigeFassungWiederHer(
+  Einstellungsstand stand,
+  String datum,
+) async {
+  final context = stand.kontext;
+  final bestaetigt = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text(AppTexte.of(context).einstBibVorigeFassungTitel),
+      content: Text(AppTexte.of(context).einstBibVorigeFassungText(datum)),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: Text(AppTexte.of(context).allgAbbrechen),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, true),
+          child: Text(AppTexte.of(context).einstBibVorigeFassungAktion),
+        ),
+      ],
+    ),
+  );
+  if (bestaetigt != true || !context.mounted) return;
+  await verlegeBibliothek(
+    stand,
+    loadingText: AppTexte.of(context).einstBibVorigeFassungLaeuft,
+    restartMessage: AppTexte.of(context).einstBibVorigeFassungFertig,
+    errorPrefix: AppTexte.of(context).einstBibVorigeFassungFehler,
+    action: stand.library.stelleVorigeFassungWiederHer,
   );
 }
 

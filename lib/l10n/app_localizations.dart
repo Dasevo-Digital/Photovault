@@ -1788,6 +1788,54 @@ abstract class AppTexte {
   /// **'Ein Wechsel biegt nur um, welche Bibliothek geöffnet wird – es werden keine Fotos verschoben. Zum Verlegen der aktuellen Bibliothek an einen anderen Ort dient „Speicherort ändern\" weiter unten.'**
   String get einstBibWechselHinweis;
 
+  /// No description provided for @einstBibVorigeFassung.
+  ///
+  /// In de, this message translates to:
+  /// **'Vorige Fassung wiederherstellen'**
+  String get einstBibVorigeFassung;
+
+  /// No description provided for @einstBibVorigeFassungStand.
+  ///
+  /// In de, this message translates to:
+  /// **'Stand vom {datum}, bevor diese Fassung von Photo Vault die Bibliothek auf ein neues Format umgestellt hat.'**
+  String einstBibVorigeFassungStand(String datum);
+
+  /// No description provided for @einstBibVorigeFassungAktion.
+  ///
+  /// In de, this message translates to:
+  /// **'Wiederherstellen'**
+  String get einstBibVorigeFassungAktion;
+
+  /// No description provided for @einstBibVorigeFassungTitel.
+  ///
+  /// In de, this message translates to:
+  /// **'Vorige Fassung wiederherstellen?'**
+  String get einstBibVorigeFassungTitel;
+
+  /// No description provided for @einstBibVorigeFassungText.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Bibliothek kehrt zum Stand vom {datum} zurück. Was seitdem geändert wurde, fehlt danach: neu importierte Fotos, Alben, Bewertungen, Schlagwörter, Personen und Bearbeitungen. Die Dateien seitdem importierter Fotos bleiben im Bibliotheksordner; die Bibliotheks-Integritätsprüfung unter Werkzeuge findet sie.\n\nDer jetzige Stand wird vorher als library.vor-wiederherstellung.sqlite neben die Bibliothek gelegt. Danach schließt sich die App. Beim nächsten Start stellt diese Fassung die Bibliothek erneut auf das neue Format um. Wer mit der vorigen Fassung von Photo Vault weiterarbeiten will, installiert sie vor dem nächsten Start.'**
+  String einstBibVorigeFassungText(String datum);
+
+  /// No description provided for @einstBibVorigeFassungLaeuft.
+  ///
+  /// In de, this message translates to:
+  /// **'Stelle die vorige Fassung wieder her …'**
+  String get einstBibVorigeFassungLaeuft;
+
+  /// No description provided for @einstBibVorigeFassungFertig.
+  ///
+  /// In de, this message translates to:
+  /// **'Die vorige Fassung ist wiederhergestellt. Die App wird jetzt geschlossen – bitte danach manuell neu öffnen.'**
+  String get einstBibVorigeFassungFertig;
+
+  /// No description provided for @einstBibVorigeFassungFehler.
+  ///
+  /// In de, this message translates to:
+  /// **'Wiederherstellen fehlgeschlagen'**
+  String get einstBibVorigeFassungFehler;
+
   /// No description provided for @einstSpeicherortTitel.
   ///
   /// In de, this message translates to:
@@ -19127,6 +19175,18 @@ abstract class AppTexte {
   /// In de, this message translates to:
   /// **'Ohne Kopie umstellen'**
   String get startFehlerOhneKopieFortfahren;
+
+  /// No description provided for @startFehlerAbgebrochenText.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Umstellung auf das neue Format kam beim letzten Versuch nicht zu Ende. Vorher entstand eine geprüfte Kopie der Bibliothek ({datum}). Photo Vault kann sie zurückholen und die Umstellung neu beginnen. Da sich die Bibliothek seitdem nicht öffnen ließ, fehlt danach nichts. Der jetzige Stand bleibt als library.vor-wiederherstellung.sqlite daneben liegen.'**
+  String startFehlerAbgebrochenText(String datum);
+
+  /// No description provided for @startFehlerAbgebrochenAktion.
+  ///
+  /// In de, this message translates to:
+  /// **'Kopie zurückholen und neu umstellen'**
+  String get startFehlerAbgebrochenAktion;
 
   /// No description provided for @backupRestoreZusammenfassung.
   ///

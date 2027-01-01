@@ -1205,8 +1205,8 @@ class LibraryLocation {
       await nimmAuf(File('${dbFrom.path}$suffix'), File('${dbTo.path}$suffix'));
     }
     // Die Kopien vor dem Umstufen (#789) gehören zur Bibliothek.
-    for (final k in Umstufungskopie.vorhandene(dbFrom)) {
-      await nimmAuf(k.datei, File(p.join(to.path, p.basename(k.datei.path))));
+    for (final k in Umstufungskopie.alle(dbFrom)) {
+      await nimmAuf(k, File(p.join(to.path, p.basename(k.path))));
     }
     // Ohne sie öffnete sich die Kopie einer Server-Bibliothek danach als
     // eigenständige Bibliothek und glich nicht mehr ab.

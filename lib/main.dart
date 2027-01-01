@@ -292,6 +292,8 @@ class _PhotoVaultAppState extends State<PhotoVaultApp> {
                         fehler: library.initialisierungsfehler!,
                         erneutVersuchen: library.initialize,
                         ohneKopieUmstufen: library.ohneKopieUmstufen,
+                        abgebrocheneUmstufung: library.abgebrocheneUmstufung,
+                        umstufungNeuBeginnen: library.umstufungNeuBeginnen,
                       )
                     : !library.isReady
                     ? Scaffold(

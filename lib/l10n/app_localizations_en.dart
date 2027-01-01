@@ -1,6 +1,5 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -1082,6 +1081,35 @@ class AppTexteEn extends AppTexte {
   @override
   String get einstBibWechselHinweis =>
       'Switching only changes which library opens – no photos are moved. To move the current library somewhere else, use “Change location” further down.';
+
+  @override
+  String get einstBibVorigeFassung => 'Restore previous version';
+
+  @override
+  String einstBibVorigeFassungStand(String datum) {
+    return 'State of $datum, before this version of Photo Vault converted the library to a new format.';
+  }
+
+  @override
+  String get einstBibVorigeFassungAktion => 'Restore';
+
+  @override
+  String get einstBibVorigeFassungTitel => 'Restore previous version?';
+
+  @override
+  String einstBibVorigeFassungText(String datum) {
+    return 'The library returns to its state of $datum. Everything changed since then will be missing: newly imported photos, albums, ratings, keywords, people and edits. The files of photos imported since then stay in the library folder; the library integrity check under Tools finds them.\n\nThe current state is first placed next to the library as library.vor-wiederherstellung.sqlite. The app then closes. On the next start this version converts the library to the new format again. To keep working with the previous version of Photo Vault, install it before the next start.';
+  }
+
+  @override
+  String get einstBibVorigeFassungLaeuft => 'Restoring the previous version …';
+
+  @override
+  String get einstBibVorigeFassungFertig =>
+      'The previous version has been restored. The app will now close – please reopen it manually.';
+
+  @override
+  String get einstBibVorigeFassungFehler => 'Restore failed';
 
   @override
   String get einstSpeicherortTitel => 'Location of the active library';
@@ -9811,7 +9839,8 @@ class AppTexteEn extends AppTexte {
       locale: localeName,
       other:
           '$n photos may be sensitive – for example without clothes or children in swimwear. Whoever receives them can pass them on.',
-      one: '1 photo may be sensitive – for example without clothes or a child in swimwear. Whoever receives it can pass it on.',
+      one:
+          '1 photo may be sensitive – for example without clothes or a child in swimwear. Whoever receives it can pass it on.',
     );
     return '$_temp0';
   }
@@ -9912,7 +9941,8 @@ class AppTexteEn extends AppTexte {
       locale: localeName,
       other:
           '$anzahl processing results come from older versions of the models or the analysis.',
-      one: 'One processing result comes from an older version of the model or the analysis.',
+      one:
+          'One processing result comes from an older version of the model or the analysis.',
     );
     return '$_temp0 Existing results remain visible until you run the corresponding task completely again.';
   }
@@ -10919,7 +10949,8 @@ class AppTexteEn extends AppTexte {
       locale: localeName,
       other:
           'Going by their text, $anzahl photos show an ID or a card and are not in the locked folder.',
-      one: 'Going by its text, 1 photo shows an ID or a card and is not in the locked folder.',
+      one:
+          'Going by its text, 1 photo shows an ID or a card and is not in the locked folder.',
     );
     return '$_temp0';
   }
@@ -11910,7 +11941,8 @@ class AppTexteEn extends AppTexte {
       locale: localeName,
       other:
           'The automatic backup is waiting for the passphrase – the last one is $tage days old.',
-      one: 'The automatic backup is waiting for the passphrase – the last one is a day old.',
+      one:
+          'The automatic backup is waiting for the passphrase – the last one is a day old.',
       zero: 'The automatic backup is due and waiting for the passphrase.',
     );
     return '$_temp0';
@@ -11938,7 +11970,8 @@ class AppTexteEn extends AppTexte {
       locale: localeName,
       other:
           'The automatic backup ran, but $n files could not be backed up; they will be retried next time.',
-      one: 'The automatic backup ran, but 1 file could not be backed up; it will be retried next time.',
+      one:
+          'The automatic backup ran, but 1 file could not be backed up; it will be retried next time.',
     );
     return '$_temp0';
   }
@@ -12086,7 +12119,8 @@ class AppTexteEn extends AppTexte {
       locale: localeName,
       other:
           '$anzahl pairs were missing a side (duplicate or error); the remaining photos were imported but not stacked.',
-      one: 'One pair was missing a side (duplicate or error); the other photo was imported but not stacked.',
+      one:
+          'One pair was missing a side (duplicate or error); the other photo was imported but not stacked.',
     );
     return '$_temp0';
   }
@@ -12647,7 +12681,8 @@ class AppTexteEn extends AppTexte {
       locale: localeName,
       other:
           '$anzahl changes were not applied because the photos have changed on the server in the meantime.',
-      one: 'One change was not applied because the photo has changed on the server in the meantime.',
+      one:
+          'One change was not applied because the photo has changed on the server in the meantime.',
     );
     return '$_temp0';
   }
@@ -12686,6 +12721,15 @@ class AppTexteEn extends AppTexte {
 
   @override
   String get startFehlerOhneKopieFortfahren => 'Convert without copy';
+
+  @override
+  String startFehlerAbgebrochenText(String datum) {
+    return 'The conversion to the new format did not finish last time. A verified copy of the library was made beforehand ($datum). Photo Vault can bring it back and start the conversion again. As the library could not be opened since then, nothing will be missing. The current state stays next to it as library.vor-wiederherstellung.sqlite.';
+  }
+
+  @override
+  String get startFehlerAbgebrochenAktion =>
+      'Bring back copy and convert again';
 
   @override
   String backupRestoreZusammenfassung(int importiert, int vorhanden) {
@@ -14375,7 +14419,8 @@ class AppTexteEn extends AppTexte {
       locale: localeName,
       other: 'AI description used for $anzahl photos',
       one: 'AI description used for 1 photo',
-      zero: 'No AI description used – the photos already have a description or no AI description',
+      zero:
+          'No AI description used – the photos already have a description or no AI description',
     );
     return '$_temp0';
   }
@@ -14417,7 +14462,8 @@ class AppTexteEn extends AppTexte {
       locale: localeName,
       other:
           '$anzahl category terms in square brackets are skipped; Lightroom does not write such terms into photos.',
-      one: 'One category term in square brackets is skipped; Lightroom does not write such terms into photos.',
+      one:
+          'One category term in square brackets is skipped; Lightroom does not write such terms into photos.',
     );
     return '$_temp0';
   }

@@ -42,6 +42,17 @@ class UmstufungOhneKopie implements Exception {
       '${platzFehlt ? ' (disk full)' : ''}: $grund';
 }
 
+/// Die vorige Fassung ließ sich nicht wiederherstellen; die Bibliothek
+/// ist dann unverändert.
+class VorigeFassungNichtWiederhergestellt implements Exception {
+  const VorigeFassungNichtWiederhergestellt(this.grund);
+
+  final String grund;
+
+  @override
+  String toString() => grund;
+}
+
 /// Kopien von `library.sqlite` vor dem Umstufen.
 ///
 /// **Warum.** drift führt die Schritte einer Umstufung ohne gemeinsame
@@ -72,6 +83,14 @@ abstract final class Umstufungskopie {
 
   /// Liegt neben [datei], solange eine Umstufung läuft oder abbrach.
   static File merker(File datei) => File('${datei.path}.umstufung');
+
+  /// Wohin [stelleWiederHer] den Stand von [datei] vorher legt.
+  static File beiseite(File datei) => File(
+    p.join(
+      p.dirname(datei.path),
+      '${_stamm(datei)}.vor-wiederherstellung.sqlite',
+    ),
+  );
 
   static String _stamm(File datei) => p.basenameWithoutExtension(datei.path);
 
@@ -139,13 +158,50 @@ abstract final class Umstufungskopie {
     if (await merk.exists()) await merk.delete();
   }
 
-  /// Nimmt alle Kopien und den Merker neben [datei] weg – für das
+  /// Alle Dateien dieser Art neben [datei]: die Kopien und, falls es ihn
+  /// gibt, der beiseitegelegte Stand ([beiseite]).
+  static List<File> alle(File datei) => [
+    for (final k in vorhandene(datei)) k.datei,
+    for (final f in [beiseite(datei), File('${beiseite(datei).path}-wal')])
+      if (f.existsSync()) f,
+  ];
+
+  /// Nimmt alle Kopien ([alle]) und den Merker neben [datei] weg – für das
   /// vollständige Löschen einer Bibliothek.
   static Future<void> loescheAlle(File datei) async {
-    for (final k in vorhandene(datei)) {
-      await k.datei.delete();
+    for (final k in alle(datei)) {
+      await k.delete();
     }
     await abgeschlossen(datei);
+  }
+
+  /// Setzt [datei] auf die neueste Kopie ([vorhandene]) zurück und gibt
+  /// deren Stufe zurück. Nur bei geschlossener Datenbank aufrufen.
+  ///
+  /// Der Reihe nach, und erst der letzte Schritt ändert die Bibliothek:
+  /// Die Kopie muss `integrity_check` bestehen; ihre Abschrift neben der
+  /// Bibliothek ebenfalls. Der jetzige Stand geht mit `VACUUM INTO` nach
+  /// [beiseite] (samt WAL). Dann gehen WAL, SHM und Journal der jetzigen
+  /// Datei – SQLite spielte ein altes WAL sonst in die zurückgeholte Datei
+  /// ein –, und die Abschrift tritt per Umbenennen an ihre Stelle. Die
+  /// Kopie selbst bleibt liegen.
+  ///
+  /// Wirft [VorigeFassungNichtWiederhergestellt], wenn etwas davon
+  /// scheitert.
+  static Future<int> stelleWiederHer(File datei) async {
+    final k = vorhandene(datei).firstOrNull;
+    if (k == null) {
+      throw const VorigeFassungNichtWiederhergestellt('pv_keine_kopie');
+    }
+    final fehler = await berechne(_stelleWiederHer, (
+      datei.path,
+      k.datei.path,
+      beiseite(datei).path,
+      k.stufe,
+    ));
+    if (fehler != null) throw VorigeFassungNichtWiederhergestellt(fehler);
+    await abgeschlossen(datei);
+    return k.stufe;
   }
 
   static Future<void> _raeumeAuf(File datei) async {
@@ -219,6 +275,85 @@ int _stufeVon(String pfad) {
       if (teil.existsSync()) teil.deleteSync();
     } on FileSystemException {
       // Der Zwischenstand stört nicht; der nächste Versuch nimmt ihn weg.
+    }
+  }
+}
+
+/// Was an [pfad] nicht stimmt, oder `null`: heil (gründlich mit
+/// `integrity_check`, sonst `quick_check`) und auf [stufe].
+String? _pruefe(String pfad, int stufe, {required bool gruendlich}) {
+  final db = roh.sqlite3.open(pfad, mode: roh.OpenMode.readOnly);
+  try {
+    final befund = db
+        .select(gruendlich ? 'PRAGMA integrity_check' : 'PRAGMA quick_check')
+        .first
+        .values
+        .first;
+    if (befund != 'ok') return '$pfad: $befund';
+    final nummer = db.select('PRAGMA user_version').single.values.single;
+    if (nummer != stufe) return '$pfad: user_version $nummer != $stufe';
+    return null;
+  } finally {
+    db.close();
+  }
+}
+
+String? _stelleWiederHer((String, String, String, int) angaben) {
+  final (ziel, quelle, beiseite, stufe) = angaben;
+  final abschrift = File('$ziel.wiederherstellen.pv-teil');
+  final beiseiteTeil = File('$beiseite.pv-teil');
+  try {
+    final q = _pruefe(quelle, stufe, gruendlich: true);
+    if (q != null) return q;
+    if (abschrift.existsSync()) abschrift.deleteSync();
+    File(quelle).copySync(abschrift.path);
+    final a = _pruefe(abschrift.path, stufe, gruendlich: false);
+    if (a != null) return a;
+
+    if (File(ziel).existsSync()) {
+      // Nebendateien eines früher beiseitegelegten Stands: SQLite spielte
+      // sie sonst in den neuen ein.
+      for (final f in [
+        beiseiteTeil,
+        File('$beiseite-wal'),
+        File('$beiseite-shm'),
+      ]) {
+        if (f.existsSync()) f.deleteSync();
+      }
+      try {
+        final db = _oeffne(ziel);
+        try {
+          db.execute('VACUUM INTO ?', [beiseiteTeil.path]);
+        } finally {
+          db.close();
+        }
+      } on roh.SqliteException {
+        // Eine beschädigte Datei lässt sich nicht umschreiben – gerade sie
+        // soll aber nicht verloren gehen: Byte für Byte, samt WAL.
+        if (beiseiteTeil.existsSync()) beiseiteTeil.deleteSync();
+        File(ziel).copySync(beiseiteTeil.path);
+        final wal = File('$ziel-wal');
+        if (wal.existsSync()) wal.copySync('$beiseite-wal');
+      }
+      beiseiteTeil.renameSync(beiseite);
+    }
+    for (final endung in ['-wal', '-shm', '-journal']) {
+      final f = File('$ziel$endung');
+      if (f.existsSync()) f.deleteSync();
+    }
+    abschrift.renameSync(ziel);
+    return null;
+  } on roh.SqliteException catch (e) {
+    return '$e';
+  } on FileSystemException catch (e) {
+    return '$e';
+  } finally {
+    for (final f in [abschrift, beiseiteTeil]) {
+      try {
+        if (f.existsSync()) f.deleteSync();
+      } on FileSystemException {
+        // Ein Zwischenstand stört nicht; der nächste Versuch nimmt ihn weg.
+      }
     }
   }
 }

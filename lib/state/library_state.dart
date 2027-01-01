@@ -952,6 +952,7 @@ class LibraryState extends ChangeNotifier {
     if (_initialisierungLaeuft) return;
     _initialisierungLaeuft = true;
     _initialisierungsfehler = null;
+    _abgebrocheneUmstufung = null;
     _ready = false;
     try {
       await _initialize();
@@ -969,10 +970,60 @@ class LibraryState extends ChangeNotifier {
       _belegterOrt = null;
       _unerreichbar = null;
       _initialisierungsfehler = e.toString();
+      _abgebrocheneUmstufung = await _kopieVorAbgebrochenerUmstufung();
       notifyListeners();
     } finally {
       _initialisierungLaeuft = false;
     }
+  }
+
+  /// Nach einem Startfehler: wann die Kopie vor einer Umstufung entstand,
+  /// die nicht zu Ende kam (#789) – ihr Merker liegt noch neben der Datei.
+  /// Dann bietet der Start an, sie zurückzuholen und neu umzustufen.
+  DateTime? get abgebrocheneUmstufung => _abgebrocheneUmstufung;
+  DateTime? _abgebrocheneUmstufung;
+
+  Future<DateTime?> _kopieVorAbgebrochenerUmstufung() async {
+    try {
+      final root = await LibraryLocation.currentRoot();
+      final datei = File(p.join(root.path, 'library.sqlite'));
+      if (!await Umstufungskopie.merker(datei).exists()) return null;
+      final k = Umstufungskopie.vorhandene(datei).firstOrNull;
+      return k == null ? null : await k.datei.lastModified();
+    } on Object {
+      return null;
+    }
+  }
+
+  /// Holt nach einer abgebrochenen Umstufung ([abgebrocheneUmstufung]) die
+  /// Kopie von davor zurück und startet neu, was erneut umstuft.
+  ///
+  /// Anders als [stelleVorigeFassungWiederHer] auch in einer verbundenen
+  /// Bibliothek: Seit der Kopie ließ sie sich nie öffnen, also weiss der
+  /// Abgleich nichts, was in ihr fehlte.
+  Future<void> umstufungNeuBeginnen() async {
+    if (_initialisierungLaeuft) return;
+    try {
+      // Währenddessen darf keine zweite Instanz die Datei öffnen.
+      final ort = await LibraryLocation.wurzelMitBefund();
+      final befund = await Bibliothekssperre.nimm(ort.wurzel);
+      if (befund.zustand == Sperrzustand.belegt) {
+        throw StateError('pv_bibliothek_belegt');
+      }
+      try {
+        final root = await LibraryLocation.currentRoot();
+        await Umstufungskopie.stelleWiederHer(
+          File(p.join(root.path, 'library.sqlite')),
+        );
+      } finally {
+        await Bibliothekssperre.gib();
+      }
+    } catch (e) {
+      _initialisierungsfehler = '$e';
+      notifyListeners();
+      return;
+    }
+    await initialize();
   }
 
   /// Nach [UmstufungOhneKopie], auf ausdrücklichen Wunsch: Der nächste
@@ -4557,6 +4608,35 @@ class LibraryState extends ChangeNotifier {
     await schliesseDatenbank();
     final root = await LibraryLocation.currentRoot();
     await eraseLibraryDataAt(root);
+  }
+
+  /// Die neueste Kopie vor dem Umstufen (#789): ihre Stufe und wann sie
+  /// entstand; `null`, wenn es keine gibt.
+  ///
+  /// Auch `null` in einer mit dem Server verbundenen Bibliothek: Deren
+  /// Stand kommt vom Server („Datenbank zurücksetzen“ lädt ihn neu), und
+  /// eine alte Kopie hier passte nicht mehr zu dem, was der Abgleich schon
+  /// weiss.
+  Future<({int stufe, DateTime angelegt})?> vorigeFassung() async {
+    if (verbunden) return null;
+    final root = await LibraryLocation.currentRoot();
+    final k = Umstufungskopie.vorhandene(
+      File(p.join(root.path, 'library.sqlite')),
+    ).firstOrNull;
+    if (k == null) return null;
+    return (stufe: k.stufe, angelegt: await k.datei.lastModified());
+  }
+
+  /// Setzt die Bibliothek auf [vorigeFassung] zurück
+  /// ([Umstufungskopie.stelleWiederHer]). Wie [eraseLibraryCompletely] ist
+  /// die Datenbank danach geschlossen; die App muss neu starten.
+  Future<void> stelleVorigeFassungWiederHer() async {
+    if (verbunden) throw StateError('pv_verbunden');
+    final root = await LibraryLocation.currentRoot();
+    await schliesseDatenbank();
+    await Umstufungskopie.stelleWiederHer(
+      File(p.join(root.path, 'library.sqlite')),
+    );
   }
 
   /// „Datenbank zurücksetzen“ in einer verbundenen Bibliothek (GRU-145):

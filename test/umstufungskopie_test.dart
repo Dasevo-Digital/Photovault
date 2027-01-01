@@ -211,4 +211,95 @@ void main() {
       expect(namen(), isEmpty);
     },
   );
+
+  group('vorige Fassung wiederherstellen', () {
+    Future<void> umgestuftMitNeuem() async {
+      await auf108();
+      final db = await AppDatabase.open(dir, kopieVorUmstufung: true);
+      await db.fuehreAus(AlbumAnlegen('al2', 'Neu', DateTime(2027, 1, 1)));
+      await db.close();
+    }
+
+    test('holt den Stand vor dem Umstufen zurück und legt den jetzigen '
+        'beiseite', () async {
+      await umgestuftMitNeuem();
+
+      expect(await Umstufungskopie.stelleWiederHer(datei), 108);
+
+      expect(nummer(datei), 108);
+      expect(befund(datei), 'ok');
+      expect(alben(datei), ['Garten']);
+      final beiseite = Umstufungskopie.beiseite(datei);
+      expect(
+        beiseite.uri.pathSegments.last,
+        'library.vor-wiederherstellung.sqlite',
+      );
+      expect(nummer(beiseite), aktuell);
+      expect(alben(beiseite), ['Garten', 'Neu']);
+      // Die Kopie bleibt, Zwischenstände und Nebendateien nicht.
+      expect(namen(), ['library.vor-108.sqlite']);
+      final reste = dir.listSync().map((e) => e.uri.pathSegments.last);
+      expect(reste, isNot(contains(endsWith('.pv-teil'))));
+      for (final endung in ['-wal', '-shm', '-journal']) {
+        expect(File('${datei.path}$endung').existsSync(), isFalse);
+      }
+
+      // Der nächste Start stuft wieder um.
+      final db = await AppDatabase.open(dir, kopieVorUmstufung: true);
+      await db.close();
+      expect(nummer(datei), aktuell);
+      expect(alben(datei), ['Garten']);
+
+      // Vollständiges Löschen nimmt alles davon mit.
+      await Umstufungskopie.loescheAlle(datei);
+      expect(namen(), isEmpty);
+      expect(beiseite.existsSync(), isFalse);
+    });
+
+    test('nach einer abgebrochenen Umstufung: zurückholen, Merker weg, '
+        'neu umstufen', () async {
+      await auf108();
+      await Umstufungskopie.sichere(datei, ziel: aktuell);
+      roh("UPDATE albums SET name = 'halb umgebaut'");
+      expect(Umstufungskopie.merker(datei).existsSync(), isTrue);
+
+      await Umstufungskopie.stelleWiederHer(datei);
+      expect(Umstufungskopie.merker(datei).existsSync(), isFalse);
+      expect(alben(datei), ['Garten']);
+      expect(alben(Umstufungskopie.beiseite(datei)), ['halb umgebaut']);
+
+      final db = await AppDatabase.open(dir, kopieVorUmstufung: true);
+      await db.close();
+      expect(nummer(datei), aktuell);
+      expect(alben(datei), ['Garten']);
+    });
+
+    test('eine beschädigte Kopie wird nicht zurückgeholt', () async {
+      await umgestuftMitNeuem();
+      final kopie = File('${dir.path}/library.vor-108.sqlite');
+      final bytes = kopie.readAsBytesSync();
+      // Kopf bleibt, der Rest ist Müll.
+      for (var i = 4096; i < bytes.length; i++) {
+        bytes[i] = 0x5a;
+      }
+      kopie.writeAsBytesSync(bytes);
+
+      await expectLater(
+        Umstufungskopie.stelleWiederHer(datei),
+        throwsA(isA<VorigeFassungNichtWiederhergestellt>()),
+      );
+      expect(nummer(datei), aktuell);
+      expect(alben(datei), ['Garten', 'Neu']);
+      expect(Umstufungskopie.beiseite(datei).existsSync(), isFalse);
+    });
+
+    test('ohne Kopie gibt es nichts wiederherzustellen', () async {
+      await legeAn();
+      await expectLater(
+        Umstufungskopie.stelleWiederHer(datei),
+        throwsA(isA<VorigeFassungNichtWiederhergestellt>()),
+      );
+      expect(alben(datei), ['Garten']);
+    });
+  });
 }

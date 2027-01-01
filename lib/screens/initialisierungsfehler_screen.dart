@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:kern/db/database.dart'
     show NeuereBibliothek, UmstufungOhneKopie;
 
@@ -14,6 +15,8 @@ class InitialisierungsfehlerScreen extends StatefulWidget {
     required this.fehler,
     required this.erneutVersuchen,
     this.ohneKopieUmstufen,
+    this.abgebrocheneUmstufung,
+    this.umstufungNeuBeginnen,
   });
 
   final String fehler;
@@ -21,6 +24,11 @@ class InitialisierungsfehlerScreen extends StatefulWidget {
 
   /// Nach [UmstufungOhneKopie] auf Wunsch ohne Kopie weiter (#789).
   final Future<void> Function()? ohneKopieUmstufen;
+
+  /// Wann die Kopie vor einer Umstufung entstand, die nicht zu Ende kam
+  /// (#789); dann lässt sie sich mit [umstufungNeuBeginnen] zurückholen.
+  final DateTime? abgebrocheneUmstufung;
+  final Future<void> Function()? umstufungNeuBeginnen;
 
   @override
   State<InitialisierungsfehlerScreen> createState() =>
@@ -96,6 +104,26 @@ class _InitialisierungsfehlerScreenState
                       : const Icon(Icons.refresh),
                   label: Text(t.startFehlerErneut),
                 ),
+                if (widget.abgebrocheneUmstufung case final am?
+                    when widget.umstufungNeuBeginnen != null) ...[
+                  const SizedBox(height: AppSpacing.xl),
+                  Text(
+                    t.startFehlerAbgebrochenText(
+                      DateFormat.yMd(
+                        Localizations.localeOf(context).toString(),
+                      ).add_Hm().format(am),
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  OutlinedButton.icon(
+                    onPressed: _laeuft
+                        ? null
+                        : () => _erneut(widget.umstufungNeuBeginnen),
+                    icon: const Icon(Icons.history),
+                    label: Text(t.startFehlerAbgebrochenAktion),
+                  ),
+                ],
                 if (ohneKopie && widget.ohneKopieUmstufen != null) ...[
                   const SizedBox(height: AppSpacing.sm),
                   TextButton(

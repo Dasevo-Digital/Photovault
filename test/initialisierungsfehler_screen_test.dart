@@ -97,4 +97,27 @@ void main() {
     final t = AppTexte.of(tester.element(find.byType(Scaffold)));
     expect(find.text(t.startFehlerOhneKopieFortfahren), findsNothing);
   });
+
+  testWidgets('nach einer abgebrochenen Umstufung lässt sich die Kopie von '
+      'davor zurückholen (#789)', (tester) async {
+    var neu = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppTexte.localizationsDelegates,
+        supportedLocales: AppTexte.supportedLocales,
+        home: InitialisierungsfehlerScreen(
+          fehler: 'SqliteException(1): duplicate column name: ritual',
+          erneutVersuchen: () async {},
+          abgebrocheneUmstufung: DateTime(2027, 1, 1, 9, 30),
+          umstufungNeuBeginnen: () async => neu++,
+        ),
+      ),
+    );
+    final t = AppTexte.of(tester.element(find.byType(Scaffold)));
+
+    expect(find.textContaining('09:30'), findsOneWidget);
+    await tester.tap(find.text(t.startFehlerAbgebrochenAktion));
+    await tester.pump();
+    expect(neu, 1);
+  });
 }

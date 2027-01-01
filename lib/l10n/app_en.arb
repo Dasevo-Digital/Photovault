@@ -374,6 +374,14 @@
   "einstBibAusListeEntfernen": "Remove from the list (deletes no photos)",
   "einstBibNichtGefunden": "Folder not found – is the drive connected?",
   "einstBibWechselHinweis": "Switching only changes which library opens – no photos are moved. To move the current library somewhere else, use “Change location” further down.",
+  "einstBibVorigeFassung": "Restore previous version",
+  "einstBibVorigeFassungStand": "State of {datum}, before this version of Photo Vault converted the library to a new format.",
+  "einstBibVorigeFassungAktion": "Restore",
+  "einstBibVorigeFassungTitel": "Restore previous version?",
+  "einstBibVorigeFassungText": "The library returns to its state of {datum}. Everything changed since then will be missing: newly imported photos, albums, ratings, keywords, people and edits. The files of photos imported since then stay in the library folder; the library integrity check under Tools finds them.\n\nThe current state is first placed next to the library as library.vor-wiederherstellung.sqlite. The app then closes. On the next start this version converts the library to the new format again. To keep working with the previous version of Photo Vault, install it before the next start.",
+  "einstBibVorigeFassungLaeuft": "Restoring the previous version …",
+  "einstBibVorigeFassungFertig": "The previous version has been restored. The app will now close – please reopen it manually.",
+  "einstBibVorigeFassungFehler": "Restore failed",
   "einstSpeicherortTitel": "Location of the active library",
   "einstSpeicherortWaehlen": "Photos, videos, thumbnails and the database move into this folder. Pick a folder that already exists (create it in Finder first if needed).",
   "einstSpeicherortZuruecksetzenTitel": "Reset the location?",
@@ -6062,6 +6070,8 @@
   "startFehlerOhneKopieTitel": "No copy could be made before converting",
   "startFehlerOhneKopieText": "This version converts the library to a new format and first places a verified copy of the database next to it. The copy could not be made or could not be verified, usually because the library's drive is short of space: it needs about as much as the size of the file library.sqlite. The library is unchanged. Free up space, then choose “Try again”. “Convert without copy” converts it anyway; if something goes wrong, only a backup can help.",
   "startFehlerOhneKopieFortfahren": "Convert without copy",
+  "startFehlerAbgebrochenText": "The conversion to the new format did not finish last time. A verified copy of the library was made beforehand ({datum}). Photo Vault can bring it back and start the conversion again. As the library could not be opened since then, nothing will be missing. The current state stays next to it as library.vor-wiederherstellung.sqlite.",
+  "startFehlerAbgebrochenAktion": "Bring back copy and convert again",
   "backupRestoreZusammenfassung": "Restored: {importiert} imported, {vorhanden} already present.",
   "@backupRestoreZusammenfassung": {
     "placeholders": {

@@ -43,7 +43,11 @@ import '../services/reverse_geocoder.dart' show ReverseGeocoder;
 import '../services/reihenfolge.dart' show Albumsortierung;
 import 'rasterzeile.dart';
 import 'umstufungskopie.dart';
-export 'umstufungskopie.dart' show Umstufungskopie, UmstufungOhneKopie;
+export 'umstufungskopie.dart'
+    show
+        Umstufungskopie,
+        UmstufungOhneKopie,
+        VorigeFassungNichtWiederhergestellt;
 import '../services/blur_detection.dart' show blurryScoreThreshold;
 import '../services/rasterstufen.dart'
     show
