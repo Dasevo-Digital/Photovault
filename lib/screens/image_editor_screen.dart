@@ -270,7 +270,8 @@ class _ImageEditorScreenState extends State<ImageEditorScreen> {
   int? _currentWidth;
   int? _currentHeight;
   bool _loading = true;
-  bool _processing = false; // Dreh-/Spiegel-/Zuschneide-Operation läuft im Hintergrund-Isolate.
+  bool _processing =
+      false; // Dreh-/Spiegel-/Zuschneide-Operation läuft im Hintergrund-Isolate.
   bool _saving = false;
   String? _error;
 
