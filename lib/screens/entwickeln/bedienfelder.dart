@@ -563,6 +563,28 @@ mixin _Bedienfelder on _EntwickelnBasis {
                       : null,
                 ),
               ),
+            // Color Key (#616): eine Maske über dem Hintergrund, der seine
+            // Farbe verliert – das Motiv bleibt farbig.
+            Tooltip(
+              message: modell ? t.entwAutoColorKeyHinweis : t.entwFormKiFehlt,
+              child: ActionChip(
+                label: Text(
+                  t.entwAutoColorKey,
+                  style: const TextStyle(fontSize: 12),
+                ),
+                avatar: const Icon(Icons.invert_colors, size: 15),
+                visualDensity: VisualDensity.compact,
+                onPressed: frei && modell
+                    ? () => unawaited(
+                        _automaskeAnlegen(
+                          Automaske.hintergrund,
+                          name: t.entwAutoColorKey,
+                          regler: colorKeyRegler,
+                        ),
+                      )
+                    : null,
+              ),
+            ),
           ],
         ),
       ],
@@ -1265,6 +1287,14 @@ mixin _Bedienfelder on _EntwickelnBasis {
       (v) => setState(() => _vignette = v),
       imShader: _EntwickelnBasis._shaderIstGenau,
     ),
+    _slider(
+      AppTexte.of(context).entwKoernung,
+      _grain,
+      0,
+      1,
+      (v) => setState(() => _grain = v),
+      imShader: _EntwickelnBasis._shaderIstGenau,
+    ),
     if (DevelopRender.ohneWirkung.isNotEmpty)
       Padding(
         padding: const EdgeInsets.only(top: 4, bottom: 4),
@@ -1467,6 +1497,15 @@ mixin _Bedienfelder on _EntwickelnBasis {
       -1,
       1,
       (v) => setState(() => _maskDehaze = v),
+      imShader: false,
+    ),
+    // Sättigung der Maske (#616): -1 entfärbt, so entsteht der Color Key.
+    _slider(
+      AppTexte.of(context).mischerSaettigung,
+      _maskSaturation,
+      -1,
+      1,
+      (v) => setState(() => _maskSaturation = v),
       imShader: false,
     ),
   ];

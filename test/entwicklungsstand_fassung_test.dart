@@ -21,6 +21,7 @@ void main() {
     lensCorrectionEnabled: true,
     dehaze: 0,
     structure: 0,
+    grain: 0,
     clarity: 0,
     vignette: 0,
     lutStrength: 1,
@@ -42,6 +43,7 @@ void main() {
     lensCorrectionEnabled: true,
     dehaze: 0,
     structure: 0,
+    saturation: 0,
     createdAt: DateTime.utc(2026, 11, 22),
   );
   String text(

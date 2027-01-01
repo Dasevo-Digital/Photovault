@@ -337,6 +337,7 @@ abstract class _EntwickelnBasis extends State<DevelopScreen> {
   double _vignette = 0;
   double _dehaze = 0;
   double _structure = 0;
+  double _grain = 0;
 
   /// Die importierte Farbtabelle: der Pfad in der Bibliothek, die bereits
   /// eingelesene Tabelle und wie stark sie wirkt.
@@ -418,6 +419,7 @@ abstract class _EntwickelnBasis extends State<DevelopScreen> {
   double _maskNoiseReduction = 0;
   double _maskDehaze = 0;
   double _maskStructure = 0;
+  double _maskSaturation = 0;
 
   bool _maskEditMode = false;
   bool _computingEmbedding = false;
@@ -1027,6 +1029,7 @@ String werkzeugName(AppTexte t, Entwicklungswerkzeug w) => switch (w) {
   Entwicklungswerkzeug.vignettierung => t.entwWerkzVignettierung,
   Entwicklungswerkzeug.dunst => t.entwWerkzDunst,
   Entwicklungswerkzeug.struktur => t.entwWerkzStruktur,
+  Entwicklungswerkzeug.koernung => t.entwWerkzKoernung,
   Entwicklungswerkzeug.tonwertkurve => t.entwWerkzKurve,
   Entwicklungswerkzeug.farbmischer => t.entwWerkzFarbmischer,
   Entwicklungswerkzeug.zuschnitt => t.zuschnittTitel,

@@ -2334,6 +2334,7 @@ class _Api {
               'vignette': e.vignette,
               'dehaze': e.dehaze,
               'structure': e.structure,
+              'grain': e.grain,
               'lut_path': lutPfad,
               'lut_strength': e.lutStrength,
               'lens_correction_enabled': e.lensCorrectionEnabled,

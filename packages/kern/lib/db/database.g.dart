@@ -11119,6 +11119,16 @@ class $DevelopSettingsTable extends DevelopSettings
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _grainMeta = const VerificationMeta('grain');
+  @override
+  late final GeneratedColumn<double> grain = GeneratedColumn<double>(
+    'grain',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
   static const VerificationMeta _lutPathMeta = const VerificationMeta(
     'lutPath',
   );
@@ -11192,6 +11202,7 @@ class $DevelopSettingsTable extends DevelopSettings
     vignette,
     dehaze,
     structure,
+    grain,
     lutPath,
     lutStrength,
     toneCurveJson,
@@ -11311,6 +11322,12 @@ class $DevelopSettingsTable extends DevelopSettings
         structure.isAcceptableOrUnknown(data['structure']!, _structureMeta),
       );
     }
+    if (data.containsKey('grain')) {
+      context.handle(
+        _grainMeta,
+        grain.isAcceptableOrUnknown(data['grain']!, _grainMeta),
+      );
+    }
     if (data.containsKey('lut_path')) {
       context.handle(
         _lutPathMeta,
@@ -11421,6 +11438,10 @@ class $DevelopSettingsTable extends DevelopSettings
         DriftSqlType.double,
         data['${effectivePrefix}structure'],
       )!,
+      grain: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}grain'],
+      )!,
       lutPath: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}lut_path'],
@@ -11489,6 +11510,11 @@ class DevelopSettingsData extends DataClass
   /// Klarheit. Seit Schema 110.
   final double structure;
 
+  /// Körnung, 0..1 (#616): Filmkorn über dem ganzen Bild, nach allen
+  /// übrigen Reglern. Das Korn hängt am unbeschnittenen Bild, ein
+  /// Ausschnitt vergrössert es wie beim Film. Seit Schema 110.
+  final double grain;
+
   /// Eine importierte Farbtabelle (`.cube`), relativ zur Bibliothek, und
   /// wie stark sie wirkt.
   ///
@@ -11524,6 +11550,7 @@ class DevelopSettingsData extends DataClass
     required this.vignette,
     required this.dehaze,
     required this.structure,
+    required this.grain,
     this.lutPath,
     required this.lutStrength,
     this.toneCurveJson,
@@ -11554,6 +11581,7 @@ class DevelopSettingsData extends DataClass
     map['vignette'] = Variable<double>(vignette);
     map['dehaze'] = Variable<double>(dehaze);
     map['structure'] = Variable<double>(structure);
+    map['grain'] = Variable<double>(grain);
     if (!nullToAbsent || lutPath != null) {
       map['lut_path'] = Variable<String>(lutPath);
     }
@@ -11589,6 +11617,7 @@ class DevelopSettingsData extends DataClass
       vignette: Value(vignette),
       dehaze: Value(dehaze),
       structure: Value(structure),
+      grain: Value(grain),
       lutPath: lutPath == null && nullToAbsent
           ? const Value.absent()
           : Value(lutPath),
@@ -11626,6 +11655,7 @@ class DevelopSettingsData extends DataClass
       vignette: serializer.fromJson<double>(json['vignette']),
       dehaze: serializer.fromJson<double>(json['dehaze']),
       structure: serializer.fromJson<double>(json['structure']),
+      grain: serializer.fromJson<double>(json['grain']),
       lutPath: serializer.fromJson<String?>(json['lutPath']),
       lutStrength: serializer.fromJson<double>(json['lutStrength']),
       toneCurveJson: serializer.fromJson<String?>(json['toneCurveJson']),
@@ -11652,6 +11682,7 @@ class DevelopSettingsData extends DataClass
       'vignette': serializer.toJson<double>(vignette),
       'dehaze': serializer.toJson<double>(dehaze),
       'structure': serializer.toJson<double>(structure),
+      'grain': serializer.toJson<double>(grain),
       'lutPath': serializer.toJson<String?>(lutPath),
       'lutStrength': serializer.toJson<double>(lutStrength),
       'toneCurveJson': serializer.toJson<String?>(toneCurveJson),
@@ -11676,6 +11707,7 @@ class DevelopSettingsData extends DataClass
     double? vignette,
     double? dehaze,
     double? structure,
+    double? grain,
     Value<String?> lutPath = const Value.absent(),
     double? lutStrength,
     Value<String?> toneCurveJson = const Value.absent(),
@@ -11697,6 +11729,7 @@ class DevelopSettingsData extends DataClass
     vignette: vignette ?? this.vignette,
     dehaze: dehaze ?? this.dehaze,
     structure: structure ?? this.structure,
+    grain: grain ?? this.grain,
     lutPath: lutPath.present ? lutPath.value : this.lutPath,
     lutStrength: lutStrength ?? this.lutStrength,
     toneCurveJson: toneCurveJson.present
@@ -11732,6 +11765,7 @@ class DevelopSettingsData extends DataClass
       vignette: data.vignette.present ? data.vignette.value : this.vignette,
       dehaze: data.dehaze.present ? data.dehaze.value : this.dehaze,
       structure: data.structure.present ? data.structure.value : this.structure,
+      grain: data.grain.present ? data.grain.value : this.grain,
       lutPath: data.lutPath.present ? data.lutPath.value : this.lutPath,
       lutStrength: data.lutStrength.present
           ? data.lutStrength.value
@@ -11764,6 +11798,7 @@ class DevelopSettingsData extends DataClass
           ..write('vignette: $vignette, ')
           ..write('dehaze: $dehaze, ')
           ..write('structure: $structure, ')
+          ..write('grain: $grain, ')
           ..write('lutPath: $lutPath, ')
           ..write('lutStrength: $lutStrength, ')
           ..write('toneCurveJson: $toneCurveJson, ')
@@ -11774,7 +11809,7 @@ class DevelopSettingsData extends DataClass
   }
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     assetId,
     cropJson,
     exposure,
@@ -11790,12 +11825,13 @@ class DevelopSettingsData extends DataClass
     vignette,
     dehaze,
     structure,
+    grain,
     lutPath,
     lutStrength,
     toneCurveJson,
     colorMixerJson,
     updatedAt,
-  );
+  ]);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -11815,6 +11851,7 @@ class DevelopSettingsData extends DataClass
           other.vignette == this.vignette &&
           other.dehaze == this.dehaze &&
           other.structure == this.structure &&
+          other.grain == this.grain &&
           other.lutPath == this.lutPath &&
           other.lutStrength == this.lutStrength &&
           other.toneCurveJson == this.toneCurveJson &&
@@ -11838,6 +11875,7 @@ class DevelopSettingsCompanion extends UpdateCompanion<DevelopSettingsData> {
   final Value<double> vignette;
   final Value<double> dehaze;
   final Value<double> structure;
+  final Value<double> grain;
   final Value<String?> lutPath;
   final Value<double> lutStrength;
   final Value<String?> toneCurveJson;
@@ -11860,6 +11898,7 @@ class DevelopSettingsCompanion extends UpdateCompanion<DevelopSettingsData> {
     this.vignette = const Value.absent(),
     this.dehaze = const Value.absent(),
     this.structure = const Value.absent(),
+    this.grain = const Value.absent(),
     this.lutPath = const Value.absent(),
     this.lutStrength = const Value.absent(),
     this.toneCurveJson = const Value.absent(),
@@ -11883,6 +11922,7 @@ class DevelopSettingsCompanion extends UpdateCompanion<DevelopSettingsData> {
     this.vignette = const Value.absent(),
     this.dehaze = const Value.absent(),
     this.structure = const Value.absent(),
+    this.grain = const Value.absent(),
     this.lutPath = const Value.absent(),
     this.lutStrength = const Value.absent(),
     this.toneCurveJson = const Value.absent(),
@@ -11907,6 +11947,7 @@ class DevelopSettingsCompanion extends UpdateCompanion<DevelopSettingsData> {
     Expression<double>? vignette,
     Expression<double>? dehaze,
     Expression<double>? structure,
+    Expression<double>? grain,
     Expression<String>? lutPath,
     Expression<double>? lutStrength,
     Expression<String>? toneCurveJson,
@@ -11931,6 +11972,7 @@ class DevelopSettingsCompanion extends UpdateCompanion<DevelopSettingsData> {
       if (vignette != null) 'vignette': vignette,
       if (dehaze != null) 'dehaze': dehaze,
       if (structure != null) 'structure': structure,
+      if (grain != null) 'grain': grain,
       if (lutPath != null) 'lut_path': lutPath,
       if (lutStrength != null) 'lut_strength': lutStrength,
       if (toneCurveJson != null) 'tone_curve_json': toneCurveJson,
@@ -11956,6 +11998,7 @@ class DevelopSettingsCompanion extends UpdateCompanion<DevelopSettingsData> {
     Value<double>? vignette,
     Value<double>? dehaze,
     Value<double>? structure,
+    Value<double>? grain,
     Value<String?>? lutPath,
     Value<double>? lutStrength,
     Value<String?>? toneCurveJson,
@@ -11980,6 +12023,7 @@ class DevelopSettingsCompanion extends UpdateCompanion<DevelopSettingsData> {
       vignette: vignette ?? this.vignette,
       dehaze: dehaze ?? this.dehaze,
       structure: structure ?? this.structure,
+      grain: grain ?? this.grain,
       lutPath: lutPath ?? this.lutPath,
       lutStrength: lutStrength ?? this.lutStrength,
       toneCurveJson: toneCurveJson ?? this.toneCurveJson,
@@ -12039,6 +12083,9 @@ class DevelopSettingsCompanion extends UpdateCompanion<DevelopSettingsData> {
     if (structure.present) {
       map['structure'] = Variable<double>(structure.value);
     }
+    if (grain.present) {
+      map['grain'] = Variable<double>(grain.value);
+    }
     if (lutPath.present) {
       map['lut_path'] = Variable<String>(lutPath.value);
     }
@@ -12078,6 +12125,7 @@ class DevelopSettingsCompanion extends UpdateCompanion<DevelopSettingsData> {
           ..write('vignette: $vignette, ')
           ..write('dehaze: $dehaze, ')
           ..write('structure: $structure, ')
+          ..write('grain: $grain, ')
           ..write('lutPath: $lutPath, ')
           ..write('lutStrength: $lutStrength, ')
           ..write('toneCurveJson: $toneCurveJson, ')
@@ -12277,6 +12325,16 @@ class $DevelopHistoryTable extends DevelopHistory
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _grainMeta = const VerificationMeta('grain');
+  @override
+  late final GeneratedColumn<double> grain = GeneratedColumn<double>(
+    'grain',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
   static const VerificationMeta _lutPathMeta = const VerificationMeta(
     'lutPath',
   );
@@ -12351,6 +12409,7 @@ class $DevelopHistoryTable extends DevelopHistory
     vignette,
     dehaze,
     structure,
+    grain,
     lutPath,
     lutStrength,
     toneCurveJson,
@@ -12485,6 +12544,12 @@ class $DevelopHistoryTable extends DevelopHistory
         structure.isAcceptableOrUnknown(data['structure']!, _structureMeta),
       );
     }
+    if (data.containsKey('grain')) {
+      context.handle(
+        _grainMeta,
+        grain.isAcceptableOrUnknown(data['grain']!, _grainMeta),
+      );
+    }
     if (data.containsKey('lut_path')) {
       context.handle(
         _lutPathMeta,
@@ -12599,6 +12664,10 @@ class $DevelopHistoryTable extends DevelopHistory
         DriftSqlType.double,
         data['${effectivePrefix}structure'],
       )!,
+      grain: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}grain'],
+      )!,
       lutPath: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}lut_path'],
@@ -12654,9 +12723,10 @@ class DevelopHistoryData extends DataClass
   final double clarity;
   final double vignette;
 
-  /// Wie in [DevelopSettings]. Seit Schema 110 (#663).
+  /// Wie in [DevelopSettings]. Seit Schema 110 (#663, #616).
   final double dehaze;
   final double structure;
+  final double grain;
   final String? lutPath;
   final double lutStrength;
 
@@ -12683,6 +12753,7 @@ class DevelopHistoryData extends DataClass
     required this.vignette,
     required this.dehaze,
     required this.structure,
+    required this.grain,
     this.lutPath,
     required this.lutStrength,
     this.toneCurveJson,
@@ -12714,6 +12785,7 @@ class DevelopHistoryData extends DataClass
     map['vignette'] = Variable<double>(vignette);
     map['dehaze'] = Variable<double>(dehaze);
     map['structure'] = Variable<double>(structure);
+    map['grain'] = Variable<double>(grain);
     if (!nullToAbsent || lutPath != null) {
       map['lut_path'] = Variable<String>(lutPath);
     }
@@ -12750,6 +12822,7 @@ class DevelopHistoryData extends DataClass
       vignette: Value(vignette),
       dehaze: Value(dehaze),
       structure: Value(structure),
+      grain: Value(grain),
       lutPath: lutPath == null && nullToAbsent
           ? const Value.absent()
           : Value(lutPath),
@@ -12788,6 +12861,7 @@ class DevelopHistoryData extends DataClass
       vignette: serializer.fromJson<double>(json['vignette']),
       dehaze: serializer.fromJson<double>(json['dehaze']),
       structure: serializer.fromJson<double>(json['structure']),
+      grain: serializer.fromJson<double>(json['grain']),
       lutPath: serializer.fromJson<String?>(json['lutPath']),
       lutStrength: serializer.fromJson<double>(json['lutStrength']),
       toneCurveJson: serializer.fromJson<String?>(json['toneCurveJson']),
@@ -12815,6 +12889,7 @@ class DevelopHistoryData extends DataClass
       'vignette': serializer.toJson<double>(vignette),
       'dehaze': serializer.toJson<double>(dehaze),
       'structure': serializer.toJson<double>(structure),
+      'grain': serializer.toJson<double>(grain),
       'lutPath': serializer.toJson<String?>(lutPath),
       'lutStrength': serializer.toJson<double>(lutStrength),
       'toneCurveJson': serializer.toJson<String?>(toneCurveJson),
@@ -12840,6 +12915,7 @@ class DevelopHistoryData extends DataClass
     double? vignette,
     double? dehaze,
     double? structure,
+    double? grain,
     Value<String?> lutPath = const Value.absent(),
     double? lutStrength,
     Value<String?> toneCurveJson = const Value.absent(),
@@ -12862,6 +12938,7 @@ class DevelopHistoryData extends DataClass
     vignette: vignette ?? this.vignette,
     dehaze: dehaze ?? this.dehaze,
     structure: structure ?? this.structure,
+    grain: grain ?? this.grain,
     lutPath: lutPath.present ? lutPath.value : this.lutPath,
     lutStrength: lutStrength ?? this.lutStrength,
     toneCurveJson: toneCurveJson.present
@@ -12898,6 +12975,7 @@ class DevelopHistoryData extends DataClass
       vignette: data.vignette.present ? data.vignette.value : this.vignette,
       dehaze: data.dehaze.present ? data.dehaze.value : this.dehaze,
       structure: data.structure.present ? data.structure.value : this.structure,
+      grain: data.grain.present ? data.grain.value : this.grain,
       lutPath: data.lutPath.present ? data.lutPath.value : this.lutPath,
       lutStrength: data.lutStrength.present
           ? data.lutStrength.value
@@ -12931,6 +13009,7 @@ class DevelopHistoryData extends DataClass
           ..write('vignette: $vignette, ')
           ..write('dehaze: $dehaze, ')
           ..write('structure: $structure, ')
+          ..write('grain: $grain, ')
           ..write('lutPath: $lutPath, ')
           ..write('lutStrength: $lutStrength, ')
           ..write('toneCurveJson: $toneCurveJson, ')
@@ -12958,6 +13037,7 @@ class DevelopHistoryData extends DataClass
     vignette,
     dehaze,
     structure,
+    grain,
     lutPath,
     lutStrength,
     toneCurveJson,
@@ -12984,6 +13064,7 @@ class DevelopHistoryData extends DataClass
           other.vignette == this.vignette &&
           other.dehaze == this.dehaze &&
           other.structure == this.structure &&
+          other.grain == this.grain &&
           other.lutPath == this.lutPath &&
           other.lutStrength == this.lutStrength &&
           other.toneCurveJson == this.toneCurveJson &&
@@ -13008,6 +13089,7 @@ class DevelopHistoryCompanion extends UpdateCompanion<DevelopHistoryData> {
   final Value<double> vignette;
   final Value<double> dehaze;
   final Value<double> structure;
+  final Value<double> grain;
   final Value<String?> lutPath;
   final Value<double> lutStrength;
   final Value<String?> toneCurveJson;
@@ -13030,6 +13112,7 @@ class DevelopHistoryCompanion extends UpdateCompanion<DevelopHistoryData> {
     this.vignette = const Value.absent(),
     this.dehaze = const Value.absent(),
     this.structure = const Value.absent(),
+    this.grain = const Value.absent(),
     this.lutPath = const Value.absent(),
     this.lutStrength = const Value.absent(),
     this.toneCurveJson = const Value.absent(),
@@ -13053,6 +13136,7 @@ class DevelopHistoryCompanion extends UpdateCompanion<DevelopHistoryData> {
     this.vignette = const Value.absent(),
     this.dehaze = const Value.absent(),
     this.structure = const Value.absent(),
+    this.grain = const Value.absent(),
     this.lutPath = const Value.absent(),
     this.lutStrength = const Value.absent(),
     this.toneCurveJson = const Value.absent(),
@@ -13083,6 +13167,7 @@ class DevelopHistoryCompanion extends UpdateCompanion<DevelopHistoryData> {
     Expression<double>? vignette,
     Expression<double>? dehaze,
     Expression<double>? structure,
+    Expression<double>? grain,
     Expression<String>? lutPath,
     Expression<double>? lutStrength,
     Expression<String>? toneCurveJson,
@@ -13107,6 +13192,7 @@ class DevelopHistoryCompanion extends UpdateCompanion<DevelopHistoryData> {
       if (vignette != null) 'vignette': vignette,
       if (dehaze != null) 'dehaze': dehaze,
       if (structure != null) 'structure': structure,
+      if (grain != null) 'grain': grain,
       if (lutPath != null) 'lut_path': lutPath,
       if (lutStrength != null) 'lut_strength': lutStrength,
       if (toneCurveJson != null) 'tone_curve_json': toneCurveJson,
@@ -13132,6 +13218,7 @@ class DevelopHistoryCompanion extends UpdateCompanion<DevelopHistoryData> {
     Value<double>? vignette,
     Value<double>? dehaze,
     Value<double>? structure,
+    Value<double>? grain,
     Value<String?>? lutPath,
     Value<double>? lutStrength,
     Value<String?>? toneCurveJson,
@@ -13156,6 +13243,7 @@ class DevelopHistoryCompanion extends UpdateCompanion<DevelopHistoryData> {
       vignette: vignette ?? this.vignette,
       dehaze: dehaze ?? this.dehaze,
       structure: structure ?? this.structure,
+      grain: grain ?? this.grain,
       lutPath: lutPath ?? this.lutPath,
       lutStrength: lutStrength ?? this.lutStrength,
       toneCurveJson: toneCurveJson ?? this.toneCurveJson,
@@ -13217,6 +13305,9 @@ class DevelopHistoryCompanion extends UpdateCompanion<DevelopHistoryData> {
     if (structure.present) {
       map['structure'] = Variable<double>(structure.value);
     }
+    if (grain.present) {
+      map['grain'] = Variable<double>(grain.value);
+    }
     if (lutPath.present) {
       map['lut_path'] = Variable<String>(lutPath.value);
     }
@@ -13254,6 +13345,7 @@ class DevelopHistoryCompanion extends UpdateCompanion<DevelopHistoryData> {
           ..write('vignette: $vignette, ')
           ..write('dehaze: $dehaze, ')
           ..write('structure: $structure, ')
+          ..write('grain: $grain, ')
           ..write('lutPath: $lutPath, ')
           ..write('lutStrength: $lutStrength, ')
           ..write('toneCurveJson: $toneCurveJson, ')
@@ -14584,6 +14676,18 @@ class $DevelopMasksTable extends DevelopMasks
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _saturationMeta = const VerificationMeta(
+    'saturation',
+  );
+  @override
+  late final GeneratedColumn<double> saturation = GeneratedColumn<double>(
+    'saturation',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -14634,6 +14738,7 @@ class $DevelopMasksTable extends DevelopMasks
     lensCorrectionEnabled,
     dehaze,
     structure,
+    saturation,
     createdAt,
     shapeDefinitionJson,
     automatik,
@@ -14755,6 +14860,12 @@ class $DevelopMasksTable extends DevelopMasks
         structure.isAcceptableOrUnknown(data['structure']!, _structureMeta),
       );
     }
+    if (data.containsKey('saturation')) {
+      context.handle(
+        _saturationMeta,
+        saturation.isAcceptableOrUnknown(data['saturation']!, _saturationMeta),
+      );
+    }
     if (data.containsKey('created_at')) {
       context.handle(
         _createdAtMeta,
@@ -14847,6 +14958,10 @@ class $DevelopMasksTable extends DevelopMasks
         DriftSqlType.double,
         data['${effectivePrefix}structure'],
       )!,
+      saturation: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}saturation'],
+      )!,
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
@@ -14892,6 +15007,11 @@ class DevelopMaskData extends DataClass implements Insertable<DevelopMaskData> {
   /// (#663).
   final double dehaze;
   final double structure;
+
+  /// Sättigung innerhalb der Maske, -1..1 (#616): -1 entfärbt ganz. So
+  /// entsteht der Color Key – der Hintergrund grau, das Motiv in Farbe.
+  /// Seit Schema 110.
+  final double saturation;
   final DateTime createdAt;
 
   /// JSON-kodierte [MaskShapeDefinition] (siehe vector_mask_service.dart) –
@@ -14928,6 +15048,7 @@ class DevelopMaskData extends DataClass implements Insertable<DevelopMaskData> {
     required this.lensCorrectionEnabled,
     required this.dehaze,
     required this.structure,
+    required this.saturation,
     required this.createdAt,
     this.shapeDefinitionJson,
     this.automatik,
@@ -14954,6 +15075,7 @@ class DevelopMaskData extends DataClass implements Insertable<DevelopMaskData> {
     map['lens_correction_enabled'] = Variable<bool>(lensCorrectionEnabled);
     map['dehaze'] = Variable<double>(dehaze);
     map['structure'] = Variable<double>(structure);
+    map['saturation'] = Variable<double>(saturation);
     map['created_at'] = Variable<DateTime>(createdAt);
     if (!nullToAbsent || shapeDefinitionJson != null) {
       map['shape_definition_json'] = Variable<String>(shapeDefinitionJson);
@@ -14983,6 +15105,7 @@ class DevelopMaskData extends DataClass implements Insertable<DevelopMaskData> {
       lensCorrectionEnabled: Value(lensCorrectionEnabled),
       dehaze: Value(dehaze),
       structure: Value(structure),
+      saturation: Value(saturation),
       createdAt: Value(createdAt),
       shapeDefinitionJson: shapeDefinitionJson == null && nullToAbsent
           ? const Value.absent()
@@ -15016,6 +15139,7 @@ class DevelopMaskData extends DataClass implements Insertable<DevelopMaskData> {
       ),
       dehaze: serializer.fromJson<double>(json['dehaze']),
       structure: serializer.fromJson<double>(json['structure']),
+      saturation: serializer.fromJson<double>(json['saturation']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       shapeDefinitionJson: serializer.fromJson<String?>(
         json['shapeDefinitionJson'],
@@ -15042,6 +15166,7 @@ class DevelopMaskData extends DataClass implements Insertable<DevelopMaskData> {
       'lensCorrectionEnabled': serializer.toJson<bool>(lensCorrectionEnabled),
       'dehaze': serializer.toJson<double>(dehaze),
       'structure': serializer.toJson<double>(structure),
+      'saturation': serializer.toJson<double>(saturation),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'shapeDefinitionJson': serializer.toJson<String?>(shapeDefinitionJson),
       'automatik': serializer.toJson<String?>(automatik),
@@ -15064,6 +15189,7 @@ class DevelopMaskData extends DataClass implements Insertable<DevelopMaskData> {
     bool? lensCorrectionEnabled,
     double? dehaze,
     double? structure,
+    double? saturation,
     DateTime? createdAt,
     Value<String?> shapeDefinitionJson = const Value.absent(),
     Value<String?> automatik = const Value.absent(),
@@ -15083,6 +15209,7 @@ class DevelopMaskData extends DataClass implements Insertable<DevelopMaskData> {
     lensCorrectionEnabled: lensCorrectionEnabled ?? this.lensCorrectionEnabled,
     dehaze: dehaze ?? this.dehaze,
     structure: structure ?? this.structure,
+    saturation: saturation ?? this.saturation,
     createdAt: createdAt ?? this.createdAt,
     shapeDefinitionJson: shapeDefinitionJson.present
         ? shapeDefinitionJson.value
@@ -15116,6 +15243,9 @@ class DevelopMaskData extends DataClass implements Insertable<DevelopMaskData> {
           : this.lensCorrectionEnabled,
       dehaze: data.dehaze.present ? data.dehaze.value : this.dehaze,
       structure: data.structure.present ? data.structure.value : this.structure,
+      saturation: data.saturation.present
+          ? data.saturation.value
+          : this.saturation,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       shapeDefinitionJson: data.shapeDefinitionJson.present
           ? data.shapeDefinitionJson.value
@@ -15142,6 +15272,7 @@ class DevelopMaskData extends DataClass implements Insertable<DevelopMaskData> {
           ..write('lensCorrectionEnabled: $lensCorrectionEnabled, ')
           ..write('dehaze: $dehaze, ')
           ..write('structure: $structure, ')
+          ..write('saturation: $saturation, ')
           ..write('createdAt: $createdAt, ')
           ..write('shapeDefinitionJson: $shapeDefinitionJson, ')
           ..write('automatik: $automatik')
@@ -15166,6 +15297,7 @@ class DevelopMaskData extends DataClass implements Insertable<DevelopMaskData> {
     lensCorrectionEnabled,
     dehaze,
     structure,
+    saturation,
     createdAt,
     shapeDefinitionJson,
     automatik,
@@ -15189,6 +15321,7 @@ class DevelopMaskData extends DataClass implements Insertable<DevelopMaskData> {
           other.lensCorrectionEnabled == this.lensCorrectionEnabled &&
           other.dehaze == this.dehaze &&
           other.structure == this.structure &&
+          other.saturation == this.saturation &&
           other.createdAt == this.createdAt &&
           other.shapeDefinitionJson == this.shapeDefinitionJson &&
           other.automatik == this.automatik);
@@ -15210,6 +15343,7 @@ class DevelopMasksCompanion extends UpdateCompanion<DevelopMaskData> {
   final Value<bool> lensCorrectionEnabled;
   final Value<double> dehaze;
   final Value<double> structure;
+  final Value<double> saturation;
   final Value<DateTime> createdAt;
   final Value<String?> shapeDefinitionJson;
   final Value<String?> automatik;
@@ -15229,6 +15363,7 @@ class DevelopMasksCompanion extends UpdateCompanion<DevelopMaskData> {
     this.lensCorrectionEnabled = const Value.absent(),
     this.dehaze = const Value.absent(),
     this.structure = const Value.absent(),
+    this.saturation = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.shapeDefinitionJson = const Value.absent(),
     this.automatik = const Value.absent(),
@@ -15249,6 +15384,7 @@ class DevelopMasksCompanion extends UpdateCompanion<DevelopMaskData> {
     this.lensCorrectionEnabled = const Value.absent(),
     this.dehaze = const Value.absent(),
     this.structure = const Value.absent(),
+    this.saturation = const Value.absent(),
     required DateTime createdAt,
     this.shapeDefinitionJson = const Value.absent(),
     this.automatik = const Value.absent(),
@@ -15272,6 +15408,7 @@ class DevelopMasksCompanion extends UpdateCompanion<DevelopMaskData> {
     Expression<bool>? lensCorrectionEnabled,
     Expression<double>? dehaze,
     Expression<double>? structure,
+    Expression<double>? saturation,
     Expression<DateTime>? createdAt,
     Expression<String>? shapeDefinitionJson,
     Expression<String>? automatik,
@@ -15293,6 +15430,7 @@ class DevelopMasksCompanion extends UpdateCompanion<DevelopMaskData> {
         'lens_correction_enabled': lensCorrectionEnabled,
       if (dehaze != null) 'dehaze': dehaze,
       if (structure != null) 'structure': structure,
+      if (saturation != null) 'saturation': saturation,
       if (createdAt != null) 'created_at': createdAt,
       if (shapeDefinitionJson != null)
         'shape_definition_json': shapeDefinitionJson,
@@ -15316,6 +15454,7 @@ class DevelopMasksCompanion extends UpdateCompanion<DevelopMaskData> {
     Value<bool>? lensCorrectionEnabled,
     Value<double>? dehaze,
     Value<double>? structure,
+    Value<double>? saturation,
     Value<DateTime>? createdAt,
     Value<String?>? shapeDefinitionJson,
     Value<String?>? automatik,
@@ -15337,6 +15476,7 @@ class DevelopMasksCompanion extends UpdateCompanion<DevelopMaskData> {
           lensCorrectionEnabled ?? this.lensCorrectionEnabled,
       dehaze: dehaze ?? this.dehaze,
       structure: structure ?? this.structure,
+      saturation: saturation ?? this.saturation,
       createdAt: createdAt ?? this.createdAt,
       shapeDefinitionJson: shapeDefinitionJson ?? this.shapeDefinitionJson,
       automatik: automatik ?? this.automatik,
@@ -15393,6 +15533,9 @@ class DevelopMasksCompanion extends UpdateCompanion<DevelopMaskData> {
     if (structure.present) {
       map['structure'] = Variable<double>(structure.value);
     }
+    if (saturation.present) {
+      map['saturation'] = Variable<double>(saturation.value);
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
@@ -15425,6 +15568,7 @@ class DevelopMasksCompanion extends UpdateCompanion<DevelopMaskData> {
           ..write('lensCorrectionEnabled: $lensCorrectionEnabled, ')
           ..write('dehaze: $dehaze, ')
           ..write('structure: $structure, ')
+          ..write('saturation: $saturation, ')
           ..write('createdAt: $createdAt, ')
           ..write('shapeDefinitionJson: $shapeDefinitionJson, ')
           ..write('automatik: $automatik')
@@ -20413,6 +20557,16 @@ class $DevelopPresetsTable extends DevelopPresets
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _grainMeta = const VerificationMeta('grain');
+  @override
+  late final GeneratedColumn<double> grain = GeneratedColumn<double>(
+    'grain',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
   static const VerificationMeta _lutPathMeta = const VerificationMeta(
     'lutPath',
   );
@@ -20497,6 +20651,7 @@ class $DevelopPresetsTable extends DevelopPresets
     vignette,
     dehaze,
     structure,
+    grain,
     lutPath,
     lutStrength,
     toneCurveJson,
@@ -20612,6 +20767,12 @@ class $DevelopPresetsTable extends DevelopPresets
       context.handle(
         _structureMeta,
         structure.isAcceptableOrUnknown(data['structure']!, _structureMeta),
+      );
+    }
+    if (data.containsKey('grain')) {
+      context.handle(
+        _grainMeta,
+        grain.isAcceptableOrUnknown(data['grain']!, _grainMeta),
       );
     }
     if (data.containsKey('lut_path')) {
@@ -20733,6 +20894,10 @@ class $DevelopPresetsTable extends DevelopPresets
         DriftSqlType.double,
         data['${effectivePrefix}structure'],
       )!,
+      grain: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}grain'],
+      )!,
       lutPath: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}lut_path'],
@@ -20784,9 +20949,10 @@ class DevelopPresetData extends DataClass
   final double clarity;
   final double vignette;
 
-  /// Wie in [DevelopSettings]. Seit Schema 110 (#663).
+  /// Wie in [DevelopSettings]. Seit Schema 110 (#663, #616).
   final double dehaze;
   final double structure;
+  final double grain;
 
   /// Der Pfad der Farbtabelle wandert mit. Zeigt er ins Leere, weil die
   /// `.cube`-Datei inzwischen fehlt, greift die Vorgabe ohne sie – der
@@ -20822,6 +20988,7 @@ class DevelopPresetData extends DataClass
     required this.vignette,
     required this.dehaze,
     required this.structure,
+    required this.grain,
     this.lutPath,
     required this.lutStrength,
     this.toneCurveJson,
@@ -20851,6 +21018,7 @@ class DevelopPresetData extends DataClass
     map['vignette'] = Variable<double>(vignette);
     map['dehaze'] = Variable<double>(dehaze);
     map['structure'] = Variable<double>(structure);
+    map['grain'] = Variable<double>(grain);
     if (!nullToAbsent || lutPath != null) {
       map['lut_path'] = Variable<String>(lutPath);
     }
@@ -20887,6 +21055,7 @@ class DevelopPresetData extends DataClass
       vignette: Value(vignette),
       dehaze: Value(dehaze),
       structure: Value(structure),
+      grain: Value(grain),
       lutPath: lutPath == null && nullToAbsent
           ? const Value.absent()
           : Value(lutPath),
@@ -20927,6 +21096,7 @@ class DevelopPresetData extends DataClass
       vignette: serializer.fromJson<double>(json['vignette']),
       dehaze: serializer.fromJson<double>(json['dehaze']),
       structure: serializer.fromJson<double>(json['structure']),
+      grain: serializer.fromJson<double>(json['grain']),
       lutPath: serializer.fromJson<String?>(json['lutPath']),
       lutStrength: serializer.fromJson<double>(json['lutStrength']),
       toneCurveJson: serializer.fromJson<String?>(json['toneCurveJson']),
@@ -20954,6 +21124,7 @@ class DevelopPresetData extends DataClass
       'vignette': serializer.toJson<double>(vignette),
       'dehaze': serializer.toJson<double>(dehaze),
       'structure': serializer.toJson<double>(structure),
+      'grain': serializer.toJson<double>(grain),
       'lutPath': serializer.toJson<String?>(lutPath),
       'lutStrength': serializer.toJson<double>(lutStrength),
       'toneCurveJson': serializer.toJson<String?>(toneCurveJson),
@@ -20979,6 +21150,7 @@ class DevelopPresetData extends DataClass
     double? vignette,
     double? dehaze,
     double? structure,
+    double? grain,
     Value<String?> lutPath = const Value.absent(),
     double? lutStrength,
     Value<String?> toneCurveJson = const Value.absent(),
@@ -21001,6 +21173,7 @@ class DevelopPresetData extends DataClass
     vignette: vignette ?? this.vignette,
     dehaze: dehaze ?? this.dehaze,
     structure: structure ?? this.structure,
+    grain: grain ?? this.grain,
     lutPath: lutPath.present ? lutPath.value : this.lutPath,
     lutStrength: lutStrength ?? this.lutStrength,
     toneCurveJson: toneCurveJson.present
@@ -21039,6 +21212,7 @@ class DevelopPresetData extends DataClass
       vignette: data.vignette.present ? data.vignette.value : this.vignette,
       dehaze: data.dehaze.present ? data.dehaze.value : this.dehaze,
       structure: data.structure.present ? data.structure.value : this.structure,
+      grain: data.grain.present ? data.grain.value : this.grain,
       lutPath: data.lutPath.present ? data.lutPath.value : this.lutPath,
       lutStrength: data.lutStrength.present
           ? data.lutStrength.value
@@ -21076,6 +21250,7 @@ class DevelopPresetData extends DataClass
           ..write('vignette: $vignette, ')
           ..write('dehaze: $dehaze, ')
           ..write('structure: $structure, ')
+          ..write('grain: $grain, ')
           ..write('lutPath: $lutPath, ')
           ..write('lutStrength: $lutStrength, ')
           ..write('toneCurveJson: $toneCurveJson, ')
@@ -21103,6 +21278,7 @@ class DevelopPresetData extends DataClass
     vignette,
     dehaze,
     structure,
+    grain,
     lutPath,
     lutStrength,
     toneCurveJson,
@@ -21129,6 +21305,7 @@ class DevelopPresetData extends DataClass
           other.vignette == this.vignette &&
           other.dehaze == this.dehaze &&
           other.structure == this.structure &&
+          other.grain == this.grain &&
           other.lutPath == this.lutPath &&
           other.lutStrength == this.lutStrength &&
           other.toneCurveJson == this.toneCurveJson &&
@@ -21153,6 +21330,7 @@ class DevelopPresetsCompanion extends UpdateCompanion<DevelopPresetData> {
   final Value<double> vignette;
   final Value<double> dehaze;
   final Value<double> structure;
+  final Value<double> grain;
   final Value<String?> lutPath;
   final Value<double> lutStrength;
   final Value<String?> toneCurveJson;
@@ -21175,6 +21353,7 @@ class DevelopPresetsCompanion extends UpdateCompanion<DevelopPresetData> {
     this.vignette = const Value.absent(),
     this.dehaze = const Value.absent(),
     this.structure = const Value.absent(),
+    this.grain = const Value.absent(),
     this.lutPath = const Value.absent(),
     this.lutStrength = const Value.absent(),
     this.toneCurveJson = const Value.absent(),
@@ -21198,6 +21377,7 @@ class DevelopPresetsCompanion extends UpdateCompanion<DevelopPresetData> {
     this.vignette = const Value.absent(),
     this.dehaze = const Value.absent(),
     this.structure = const Value.absent(),
+    this.grain = const Value.absent(),
     this.lutPath = const Value.absent(),
     this.lutStrength = const Value.absent(),
     this.toneCurveJson = const Value.absent(),
@@ -21222,6 +21402,7 @@ class DevelopPresetsCompanion extends UpdateCompanion<DevelopPresetData> {
     Expression<double>? vignette,
     Expression<double>? dehaze,
     Expression<double>? structure,
+    Expression<double>? grain,
     Expression<String>? lutPath,
     Expression<double>? lutStrength,
     Expression<String>? toneCurveJson,
@@ -21246,6 +21427,7 @@ class DevelopPresetsCompanion extends UpdateCompanion<DevelopPresetData> {
       if (vignette != null) 'vignette': vignette,
       if (dehaze != null) 'dehaze': dehaze,
       if (structure != null) 'structure': structure,
+      if (grain != null) 'grain': grain,
       if (lutPath != null) 'lut_path': lutPath,
       if (lutStrength != null) 'lut_strength': lutStrength,
       if (toneCurveJson != null) 'tone_curve_json': toneCurveJson,
@@ -21271,6 +21453,7 @@ class DevelopPresetsCompanion extends UpdateCompanion<DevelopPresetData> {
     Value<double>? vignette,
     Value<double>? dehaze,
     Value<double>? structure,
+    Value<double>? grain,
     Value<String?>? lutPath,
     Value<double>? lutStrength,
     Value<String?>? toneCurveJson,
@@ -21295,6 +21478,7 @@ class DevelopPresetsCompanion extends UpdateCompanion<DevelopPresetData> {
       vignette: vignette ?? this.vignette,
       dehaze: dehaze ?? this.dehaze,
       structure: structure ?? this.structure,
+      grain: grain ?? this.grain,
       lutPath: lutPath ?? this.lutPath,
       lutStrength: lutStrength ?? this.lutStrength,
       toneCurveJson: toneCurveJson ?? this.toneCurveJson,
@@ -21354,6 +21538,9 @@ class DevelopPresetsCompanion extends UpdateCompanion<DevelopPresetData> {
     if (structure.present) {
       map['structure'] = Variable<double>(structure.value);
     }
+    if (grain.present) {
+      map['grain'] = Variable<double>(grain.value);
+    }
     if (lutPath.present) {
       map['lut_path'] = Variable<String>(lutPath.value);
     }
@@ -21393,6 +21580,7 @@ class DevelopPresetsCompanion extends UpdateCompanion<DevelopPresetData> {
           ..write('vignette: $vignette, ')
           ..write('dehaze: $dehaze, ')
           ..write('structure: $structure, ')
+          ..write('grain: $grain, ')
           ..write('lutPath: $lutPath, ')
           ..write('lutStrength: $lutStrength, ')
           ..write('toneCurveJson: $toneCurveJson, ')
@@ -38108,6 +38296,7 @@ typedef $$DevelopSettingsTableCreateCompanionBuilder =
       Value<double> vignette,
       Value<double> dehaze,
       Value<double> structure,
+      Value<double> grain,
       Value<String?> lutPath,
       Value<double> lutStrength,
       Value<String?> toneCurveJson,
@@ -38132,6 +38321,7 @@ typedef $$DevelopSettingsTableUpdateCompanionBuilder =
       Value<double> vignette,
       Value<double> dehaze,
       Value<double> structure,
+      Value<double> grain,
       Value<String?> lutPath,
       Value<double> lutStrength,
       Value<String?> toneCurveJson,
@@ -38221,6 +38411,11 @@ class $$DevelopSettingsTableFilterComposer
 
   ColumnFilters<double> get structure => $composableBuilder(
     column: $table.structure,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get grain => $composableBuilder(
+    column: $table.grain,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -38334,6 +38529,11 @@ class $$DevelopSettingsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<double> get grain => $composableBuilder(
+    column: $table.grain,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get lutPath => $composableBuilder(
     column: $table.lutPath,
     builder: (column) => ColumnOrderings(column),
@@ -38422,6 +38622,9 @@ class $$DevelopSettingsTableAnnotationComposer
   GeneratedColumn<double> get structure =>
       $composableBuilder(column: $table.structure, builder: (column) => column);
 
+  GeneratedColumn<double> get grain =>
+      $composableBuilder(column: $table.grain, builder: (column) => column);
+
   GeneratedColumn<String> get lutPath =>
       $composableBuilder(column: $table.lutPath, builder: (column) => column);
 
@@ -38496,6 +38699,7 @@ class $$DevelopSettingsTableTableManager
                 Value<double> vignette = const Value.absent(),
                 Value<double> dehaze = const Value.absent(),
                 Value<double> structure = const Value.absent(),
+                Value<double> grain = const Value.absent(),
                 Value<String?> lutPath = const Value.absent(),
                 Value<double> lutStrength = const Value.absent(),
                 Value<String?> toneCurveJson = const Value.absent(),
@@ -38518,6 +38722,7 @@ class $$DevelopSettingsTableTableManager
                 vignette: vignette,
                 dehaze: dehaze,
                 structure: structure,
+                grain: grain,
                 lutPath: lutPath,
                 lutStrength: lutStrength,
                 toneCurveJson: toneCurveJson,
@@ -38542,6 +38747,7 @@ class $$DevelopSettingsTableTableManager
                 Value<double> vignette = const Value.absent(),
                 Value<double> dehaze = const Value.absent(),
                 Value<double> structure = const Value.absent(),
+                Value<double> grain = const Value.absent(),
                 Value<String?> lutPath = const Value.absent(),
                 Value<double> lutStrength = const Value.absent(),
                 Value<String?> toneCurveJson = const Value.absent(),
@@ -38564,6 +38770,7 @@ class $$DevelopSettingsTableTableManager
                 vignette: vignette,
                 dehaze: dehaze,
                 structure: structure,
+                grain: grain,
                 lutPath: lutPath,
                 lutStrength: lutStrength,
                 toneCurveJson: toneCurveJson,
@@ -38629,6 +38836,7 @@ typedef $$DevelopHistoryTableCreateCompanionBuilder =
       Value<double> vignette,
       Value<double> dehaze,
       Value<double> structure,
+      Value<double> grain,
       Value<String?> lutPath,
       Value<double> lutStrength,
       Value<String?> toneCurveJson,
@@ -38653,6 +38861,7 @@ typedef $$DevelopHistoryTableUpdateCompanionBuilder =
       Value<double> vignette,
       Value<double> dehaze,
       Value<double> structure,
+      Value<double> grain,
       Value<String?> lutPath,
       Value<double> lutStrength,
       Value<String?> toneCurveJson,
@@ -38746,6 +38955,11 @@ class $$DevelopHistoryTableFilterComposer
 
   ColumnFilters<double> get structure => $composableBuilder(
     column: $table.structure,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get grain => $composableBuilder(
+    column: $table.grain,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -38864,6 +39078,11 @@ class $$DevelopHistoryTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<double> get grain => $composableBuilder(
+    column: $table.grain,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get lutPath => $composableBuilder(
     column: $table.lutPath,
     builder: (column) => ColumnOrderings(column),
@@ -38955,6 +39174,9 @@ class $$DevelopHistoryTableAnnotationComposer
   GeneratedColumn<double> get structure =>
       $composableBuilder(column: $table.structure, builder: (column) => column);
 
+  GeneratedColumn<double> get grain =>
+      $composableBuilder(column: $table.grain, builder: (column) => column);
+
   GeneratedColumn<String> get lutPath =>
       $composableBuilder(column: $table.lutPath, builder: (column) => column);
 
@@ -39030,6 +39252,7 @@ class $$DevelopHistoryTableTableManager
                 Value<double> vignette = const Value.absent(),
                 Value<double> dehaze = const Value.absent(),
                 Value<double> structure = const Value.absent(),
+                Value<double> grain = const Value.absent(),
                 Value<String?> lutPath = const Value.absent(),
                 Value<double> lutStrength = const Value.absent(),
                 Value<String?> toneCurveJson = const Value.absent(),
@@ -39052,6 +39275,7 @@ class $$DevelopHistoryTableTableManager
                 vignette: vignette,
                 dehaze: dehaze,
                 structure: structure,
+                grain: grain,
                 lutPath: lutPath,
                 lutStrength: lutStrength,
                 toneCurveJson: toneCurveJson,
@@ -39076,6 +39300,7 @@ class $$DevelopHistoryTableTableManager
                 Value<double> vignette = const Value.absent(),
                 Value<double> dehaze = const Value.absent(),
                 Value<double> structure = const Value.absent(),
+                Value<double> grain = const Value.absent(),
                 Value<String?> lutPath = const Value.absent(),
                 Value<double> lutStrength = const Value.absent(),
                 Value<String?> toneCurveJson = const Value.absent(),
@@ -39098,6 +39323,7 @@ class $$DevelopHistoryTableTableManager
                 vignette: vignette,
                 dehaze: dehaze,
                 structure: structure,
+                grain: grain,
                 lutPath: lutPath,
                 lutStrength: lutStrength,
                 toneCurveJson: toneCurveJson,
@@ -39821,6 +40047,7 @@ typedef $$DevelopMasksTableCreateCompanionBuilder =
       Value<bool> lensCorrectionEnabled,
       Value<double> dehaze,
       Value<double> structure,
+      Value<double> saturation,
       required DateTime createdAt,
       Value<String?> shapeDefinitionJson,
       Value<String?> automatik,
@@ -39842,6 +40069,7 @@ typedef $$DevelopMasksTableUpdateCompanionBuilder =
       Value<bool> lensCorrectionEnabled,
       Value<double> dehaze,
       Value<double> structure,
+      Value<double> saturation,
       Value<DateTime> createdAt,
       Value<String?> shapeDefinitionJson,
       Value<String?> automatik,
@@ -39928,6 +40156,11 @@ class $$DevelopMasksTableFilterComposer
 
   ColumnFilters<double> get structure => $composableBuilder(
     column: $table.structure,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get saturation => $composableBuilder(
+    column: $table.saturation,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -40031,6 +40264,11 @@ class $$DevelopMasksTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<double> get saturation => $composableBuilder(
+    column: $table.saturation,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
@@ -40111,6 +40349,11 @@ class $$DevelopMasksTableAnnotationComposer
   GeneratedColumn<double> get structure =>
       $composableBuilder(column: $table.structure, builder: (column) => column);
 
+  GeneratedColumn<double> get saturation => $composableBuilder(
+    column: $table.saturation,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
 
@@ -40169,6 +40412,7 @@ class $$DevelopMasksTableTableManager
                 Value<bool> lensCorrectionEnabled = const Value.absent(),
                 Value<double> dehaze = const Value.absent(),
                 Value<double> structure = const Value.absent(),
+                Value<double> saturation = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<String?> shapeDefinitionJson = const Value.absent(),
                 Value<String?> automatik = const Value.absent(),
@@ -40188,6 +40432,7 @@ class $$DevelopMasksTableTableManager
                 lensCorrectionEnabled: lensCorrectionEnabled,
                 dehaze: dehaze,
                 structure: structure,
+                saturation: saturation,
                 createdAt: createdAt,
                 shapeDefinitionJson: shapeDefinitionJson,
                 automatik: automatik,
@@ -40209,6 +40454,7 @@ class $$DevelopMasksTableTableManager
                 Value<bool> lensCorrectionEnabled = const Value.absent(),
                 Value<double> dehaze = const Value.absent(),
                 Value<double> structure = const Value.absent(),
+                Value<double> saturation = const Value.absent(),
                 required DateTime createdAt,
                 Value<String?> shapeDefinitionJson = const Value.absent(),
                 Value<String?> automatik = const Value.absent(),
@@ -40228,6 +40474,7 @@ class $$DevelopMasksTableTableManager
                 lensCorrectionEnabled: lensCorrectionEnabled,
                 dehaze: dehaze,
                 structure: structure,
+                saturation: saturation,
                 createdAt: createdAt,
                 shapeDefinitionJson: shapeDefinitionJson,
                 automatik: automatik,
@@ -42340,6 +42587,7 @@ typedef $$DevelopPresetsTableCreateCompanionBuilder =
       Value<double> vignette,
       Value<double> dehaze,
       Value<double> structure,
+      Value<double> grain,
       Value<String?> lutPath,
       Value<double> lutStrength,
       Value<String?> toneCurveJson,
@@ -42364,6 +42612,7 @@ typedef $$DevelopPresetsTableUpdateCompanionBuilder =
       Value<double> vignette,
       Value<double> dehaze,
       Value<double> structure,
+      Value<double> grain,
       Value<String?> lutPath,
       Value<double> lutStrength,
       Value<String?> toneCurveJson,
@@ -42453,6 +42702,11 @@ class $$DevelopPresetsTableFilterComposer
 
   ColumnFilters<double> get structure => $composableBuilder(
     column: $table.structure,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get grain => $composableBuilder(
+    column: $table.grain,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -42571,6 +42825,11 @@ class $$DevelopPresetsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<double> get grain => $composableBuilder(
+    column: $table.grain,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get lutPath => $composableBuilder(
     column: $table.lutPath,
     builder: (column) => ColumnOrderings(column),
@@ -42664,6 +42923,9 @@ class $$DevelopPresetsTableAnnotationComposer
   GeneratedColumn<double> get structure =>
       $composableBuilder(column: $table.structure, builder: (column) => column);
 
+  GeneratedColumn<double> get grain =>
+      $composableBuilder(column: $table.grain, builder: (column) => column);
+
   GeneratedColumn<String> get lutPath =>
       $composableBuilder(column: $table.lutPath, builder: (column) => column);
 
@@ -42745,6 +43007,7 @@ class $$DevelopPresetsTableTableManager
                 Value<double> vignette = const Value.absent(),
                 Value<double> dehaze = const Value.absent(),
                 Value<double> structure = const Value.absent(),
+                Value<double> grain = const Value.absent(),
                 Value<String?> lutPath = const Value.absent(),
                 Value<double> lutStrength = const Value.absent(),
                 Value<String?> toneCurveJson = const Value.absent(),
@@ -42767,6 +43030,7 @@ class $$DevelopPresetsTableTableManager
                 vignette: vignette,
                 dehaze: dehaze,
                 structure: structure,
+                grain: grain,
                 lutPath: lutPath,
                 lutStrength: lutStrength,
                 toneCurveJson: toneCurveJson,
@@ -42791,6 +43055,7 @@ class $$DevelopPresetsTableTableManager
                 Value<double> vignette = const Value.absent(),
                 Value<double> dehaze = const Value.absent(),
                 Value<double> structure = const Value.absent(),
+                Value<double> grain = const Value.absent(),
                 Value<String?> lutPath = const Value.absent(),
                 Value<double> lutStrength = const Value.absent(),
                 Value<String?> toneCurveJson = const Value.absent(),
@@ -42813,6 +43078,7 @@ class $$DevelopPresetsTableTableManager
                 vignette: vignette,
                 dehaze: dehaze,
                 structure: structure,
+                grain: grain,
                 lutPath: lutPath,
                 lutStrength: lutStrength,
                 toneCurveJson: toneCurveJson,

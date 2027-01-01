@@ -4065,12 +4065,13 @@ void main() {
       await tester.pump();
     }
     final t = AppTexte.of(tester.element(find.byType(Entwickeln)));
-    // Zwölf Regler: die zehn bisherigen, dazu Struktur und Dunst
-    // entfernen (#663).
-    expect(find.byType(Slider), findsNWidgets(12));
+    // Dreizehn Regler: die zehn bisherigen, dazu Struktur und Dunst
+    // entfernen (#663) und Körnung (#616).
+    expect(find.byType(Slider), findsNWidgets(13));
     expect(find.text(t.entwBelichtung), findsOneWidget);
     expect(find.text(t.entwStruktur), findsOneWidget);
     expect(find.text(t.entwDunst), findsOneWidget);
+    expect(find.text(t.entwKoernung), findsOneWidget);
     expect(find.text(t.entwAutoWeiss), findsOneWidget);
     // Die Temperatur wie am Rechner (#466): höher ist wärmer, die Spur
     // zeigt links blau und rechts gelb, und 6500 K liegt auf einer Stufe.

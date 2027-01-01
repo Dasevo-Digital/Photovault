@@ -1,6 +1,5 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -2766,7 +2765,7 @@ class AppTexteDe extends AppTexte {
 
   @override
   String get auswUebertragenText =>
-      'Übernommen wird alles, was für das ganze Bild gilt: Belichtung, Weissabgleich, Kontrast, Lichter, Schatten, Struktur, Klarheit, Dunst entfernen, Schärfe, Rauschunterdrückung, Vignettierung, Objektivkorrektur, Farbtabelle, Tonwertkurve und Farbmischer. Jedes Foto wird dabei neu gerendert.\n\nMasken werden nicht übertragen. Der bisherige Stand jedes Fotos bleibt in dessen Verlauf erhalten.';
+      'Übernommen wird alles, was für das ganze Bild gilt: Belichtung, Weissabgleich, Kontrast, Lichter, Schatten, Struktur, Klarheit, Dunst entfernen, Schärfe, Rauschunterdrückung, Vignettierung, Körnung, Objektivkorrektur, Farbtabelle, Tonwertkurve und Farbmischer. Jedes Foto wird dabei neu gerendert.\n\nMasken werden nicht übertragen. Der bisherige Stand jedes Fotos bleibt in dessen Verlauf erhalten.';
 
   @override
   String get auswUebertragen => 'Übertragen';
@@ -3101,6 +3100,9 @@ class AppTexteDe extends AppTexte {
   String get entwWerkzStruktur => 'Struktur';
 
   @override
+  String get entwWerkzKoernung => 'Körnung';
+
+  @override
   String get entwWerkzKurve => 'Tonwertkurve';
 
   @override
@@ -3371,6 +3373,13 @@ class AppTexteDe extends AppTexte {
   String get entwAutoPersonen => 'Personen';
 
   @override
+  String get entwAutoColorKey => 'Color Key';
+
+  @override
+  String get entwAutoColorKeyHinweis =>
+      'Hintergrund grau, das Motiv behält seine Farbe';
+
+  @override
   String get entwAutoHinweis =>
       'Wird im Foto gesucht – auch beim Übertragen der Entwicklung auf andere Fotos.';
 
@@ -3528,6 +3537,14 @@ class AppTexteDe extends AppTexte {
 
   @override
   String get mischerTitel => 'Farbmischer';
+
+  @override
+  String get mischerColorKey => 'Color Key';
+
+  @override
+  String mischerColorKeyHinweis(String band) {
+    return 'Alles grau außer $band';
+  }
 
   @override
   String get mischerFarbton => 'Farbton';
@@ -6489,6 +6506,9 @@ class AppTexteDe extends AppTexte {
 
   @override
   String get entwStruktur => 'Struktur';
+
+  @override
+  String get entwKoernung => 'Körnung';
 
   @override
   String get entwLutKeine => 'Keine Farbtabelle';

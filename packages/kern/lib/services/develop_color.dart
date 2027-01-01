@@ -344,6 +344,34 @@ class ColorMixer {
     lichter: lichter ?? this.lichter,
   );
 
+  /// Color Key (#616): alles grau ausser [behalten]. Die übrigen Bänder
+  /// verlieren ihre Farbe ganz (Sättigung -1), Farbton und Helligkeit
+  /// bleiben, wie sie waren. Eine Entfärbung des ganzen Bildes
+  /// (Sättigung, Dynamik unter 0) fällt weg – sie nähme dem behaltenen
+  /// Band die Farbe mit.
+  ///
+  /// Zwischen zwei Bändern wird geblendet ([bandWeights]): Ein Farbton
+  /// genau zwischen Rot und Orange behält bei Rot die Hälfte seiner Farbe.
+  ColorMixer colorKey(ColorBand behalten) => kopie(
+    baender: {
+      for (final b in ColorBand.values)
+        b: b == behalten
+            ? band(b)
+            : BandAnpassung(
+                farbton: band(b).farbton,
+                saettigung: -1,
+                helligkeit: band(b).helligkeit,
+              ),
+    },
+    saettigung: math.max(0, saettigung),
+    dynamik: math.max(0, dynamik),
+  );
+
+  /// Ob [colorKey] für [b] schon eingestellt ist.
+  bool istColorKey(ColorBand b) => ColorBand.values.every(
+    (x) => x == b ? band(x).saettigung > -1 : band(x).saettigung == -1,
+  );
+
   bool get _baenderNeutral => baender.values.every((a) => a.istNeutral);
 
   bool get _toenungNeutral =>

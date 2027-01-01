@@ -4532,7 +4532,7 @@ abstract class AppTexte {
   /// No description provided for @auswUebertragenText.
   ///
   /// In de, this message translates to:
-  /// **'Übernommen wird alles, was für das ganze Bild gilt: Belichtung, Weissabgleich, Kontrast, Lichter, Schatten, Struktur, Klarheit, Dunst entfernen, Schärfe, Rauschunterdrückung, Vignettierung, Objektivkorrektur, Farbtabelle, Tonwertkurve und Farbmischer. Jedes Foto wird dabei neu gerendert.\n\nMasken werden nicht übertragen. Der bisherige Stand jedes Fotos bleibt in dessen Verlauf erhalten.'**
+  /// **'Übernommen wird alles, was für das ganze Bild gilt: Belichtung, Weissabgleich, Kontrast, Lichter, Schatten, Struktur, Klarheit, Dunst entfernen, Schärfe, Rauschunterdrückung, Vignettierung, Körnung, Objektivkorrektur, Farbtabelle, Tonwertkurve und Farbmischer. Jedes Foto wird dabei neu gerendert.\n\nMasken werden nicht übertragen. Der bisherige Stand jedes Fotos bleibt in dessen Verlauf erhalten.'**
   String get auswUebertragenText;
 
   /// No description provided for @auswUebertragen.
@@ -5147,6 +5147,12 @@ abstract class AppTexte {
   /// **'Struktur'**
   String get entwWerkzStruktur;
 
+  /// No description provided for @entwWerkzKoernung.
+  ///
+  /// In de, this message translates to:
+  /// **'Körnung'**
+  String get entwWerkzKoernung;
+
   /// No description provided for @entwWerkzKurve.
   ///
   /// In de, this message translates to:
@@ -5609,6 +5615,18 @@ abstract class AppTexte {
   /// **'Personen'**
   String get entwAutoPersonen;
 
+  /// No description provided for @entwAutoColorKey.
+  ///
+  /// In de, this message translates to:
+  /// **'Color Key'**
+  String get entwAutoColorKey;
+
+  /// No description provided for @entwAutoColorKeyHinweis.
+  ///
+  /// In de, this message translates to:
+  /// **'Hintergrund grau, das Motiv behält seine Farbe'**
+  String get entwAutoColorKeyHinweis;
+
   /// No description provided for @entwAutoHinweis.
   ///
   /// In de, this message translates to:
@@ -5872,6 +5890,18 @@ abstract class AppTexte {
   /// In de, this message translates to:
   /// **'Farbmischer'**
   String get mischerTitel;
+
+  /// No description provided for @mischerColorKey.
+  ///
+  /// In de, this message translates to:
+  /// **'Color Key'**
+  String get mischerColorKey;
+
+  /// No description provided for @mischerColorKeyHinweis.
+  ///
+  /// In de, this message translates to:
+  /// **'Alles grau außer {band}'**
+  String mischerColorKeyHinweis(String band);
 
   /// No description provided for @mischerFarbton.
   ///
@@ -10284,6 +10314,12 @@ abstract class AppTexte {
   /// In de, this message translates to:
   /// **'Struktur'**
   String get entwStruktur;
+
+  /// No description provided for @entwKoernung.
+  ///
+  /// In de, this message translates to:
+  /// **'Körnung'**
+  String get entwKoernung;
 
   /// No description provided for @entwLutKeine.
   ///

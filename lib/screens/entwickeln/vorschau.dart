@@ -124,6 +124,7 @@ mixin _Vorschau on _EntwickelnBasis {
       _vignette = settings.vignette;
       _dehaze = settings.dehaze;
       _structure = settings.structure;
+      _grain = settings.grain;
       _lutStaerke = settings.lutStrength;
       await _ladeLut(settings.lutPath);
       _lensCorrectionEnabled = settings.lensCorrectionEnabled;
@@ -332,6 +333,7 @@ mixin _Vorschau on _EntwickelnBasis {
     vignette: _vignette,
     dehaze: _dehaze,
     structure: _structure,
+    grain: _grain,
     lensCorrectionEnabled: _lensCorrectionEnabled,
     toneCurve: _toneCurve,
     colorMixer: _colorMixer,
@@ -359,6 +361,7 @@ mixin _Vorschau on _EntwickelnBasis {
               noiseReduction: _maskNoiseReduction,
               dehaze: _maskDehaze,
               structure: _maskStructure,
+              colorMixer: maskenmischer(_maskSaturation),
             )
           : reglerAusMaske(mask);
       return MaskAdjustmentLayer(

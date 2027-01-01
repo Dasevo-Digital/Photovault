@@ -164,6 +164,7 @@ class ImageConverterChannel: NSObject {
                     vignette: (args["vignette"] as? NSNumber)?.floatValue ?? 0,
                     dehaze: (args["dehaze"] as? NSNumber)?.floatValue ?? 0,
                     structure: (args["structure"] as? NSNumber)?.floatValue ?? 0,
+                    grain: (args["grain"] as? NSNumber)?.floatValue ?? 0,
                     lensCorrectionEnabled: (args["lensCorrectionEnabled"] as? Bool) ?? true,
                     curveLut: floatArray(args["toneCurveLut"]),
                     colorCube: floatArray(args["colorCube"]),
@@ -189,7 +190,13 @@ class ImageConverterChannel: NSObject {
                             vignette: (m["vignette"] as? NSNumber)?.floatValue ?? 0,
                             dehaze: (m["dehaze"] as? NSNumber)?.floatValue ?? 0,
                             structure: (m["structure"] as? NSNumber)?.floatValue ?? 0,
-                            lensCorrectionEnabled: true
+                            // Körnung gilt nur für das ganze Bild (#616).
+                            grain: 0,
+                            lensCorrectionEnabled: true,
+                            // Die Sättigung der Maske kommt als Farbwürfel
+                            // (#616, reglerAusMaske in entwicklungswerte.dart).
+                            colorCube: floatArray(m["colorCube"]),
+                            colorCubeSize: (m["colorCubeSize"] as? NSNumber)?.intValue ?? 0
                         )
                     )
                 }
@@ -828,6 +835,8 @@ class ImageConverterChannel: NSObject {
         /// Dunst und Struktur (#663), siehe Entwicklungseffekte.swift.
         let dehaze: Float
         let structure: Float
+        /// Körnung, 0..1 (#616), nur für das ganze Bild.
+        let grain: Float
         let lensCorrectionEnabled: Bool
 
         /// Tonwertkurve und Farbmischer kommen NICHT als Regler-Zahlen an,
@@ -838,7 +847,8 @@ class ImageConverterChannel: NSObject {
         /// Live-Vorschau – und beide könnten unbemerkt auseinanderlaufen.
         ///
         /// Fehlt eine der beiden, ist das Werkzeug neutral und der Filter
-        /// entfällt; Masken übertragen sie grundsätzlich nicht.
+        /// entfällt. Masken übertragen keine Kurve; vom Mischer nur ihre
+        /// Sättigung (#616).
         var curveLut: [Float]? = nil
         var colorCube: [Float]? = nil
         var colorCubeSize: Int = 0
@@ -1322,7 +1332,9 @@ class ImageConverterChannel: NSObject {
             f.setValue(a.vignette * 2.0, forKey: kCIInputIntensityKey)
             image = f.outputImage ?? image
         }
-        return image
+        // Die Körnung als letzter Schritt (#616), wie im Shader-Weg am Ende
+        // von wendeNachbarnAn. Masken tragen keine (grain 0).
+        return Entwicklungseffekte.korn(image, a.grain)
     }
 
     /// CIMix: Ergebnis = [b] + [anteil]·([a] − [b]). Bei 1 also [a], bei

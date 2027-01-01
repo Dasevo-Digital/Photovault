@@ -25,6 +25,7 @@ void main() {
         t.entwSchaerfe,
         t.entwRauschunterdrueckung,
         t.entwVignettierung,
+        t.entwKoernung,
         t.entwObjektivkorrektur,
         t.entwWerkzFarbtabelle,
         t.entwWerkzKurve,

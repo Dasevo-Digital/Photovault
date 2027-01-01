@@ -71,9 +71,10 @@ class DevelopPresets extends Table {
   RealColumn get clarity => real().withDefault(const Constant(0))();
   RealColumn get vignette => real().withDefault(const Constant(0))();
 
-  /// Wie in [DevelopSettings]. Seit Schema 110 (#663).
+  /// Wie in [DevelopSettings]. Seit Schema 110 (#663, #616).
   RealColumn get dehaze => real().withDefault(const Constant(0))();
   RealColumn get structure => real().withDefault(const Constant(0))();
+  RealColumn get grain => real().withDefault(const Constant(0))();
 
   /// Der Pfad der Farbtabelle wandert mit. Zeigt er ins Leere, weil die
   /// `.cube`-Datei inzwischen fehlt, greift die Vorgabe ohne sie – der
@@ -269,6 +270,11 @@ class DevelopSettings extends Table {
   /// Klarheit. Seit Schema 110.
   RealColumn get structure => real().withDefault(const Constant(0))();
 
+  /// Körnung, 0..1 (#616): Filmkorn über dem ganzen Bild, nach allen
+  /// übrigen Reglern. Das Korn hängt am unbeschnittenen Bild, ein
+  /// Ausschnitt vergrössert es wie beim Film. Seit Schema 110.
+  RealColumn get grain => real().withDefault(const Constant(0))();
+
   /// Eine importierte Farbtabelle (`.cube`), relativ zur Bibliothek, und
   /// wie stark sie wirkt.
   ///
@@ -354,9 +360,10 @@ class DevelopHistory extends Table {
   RealColumn get clarity => real().withDefault(const Constant(0))();
   RealColumn get vignette => real().withDefault(const Constant(0))();
 
-  /// Wie in [DevelopSettings]. Seit Schema 110 (#663).
+  /// Wie in [DevelopSettings]. Seit Schema 110 (#663, #616).
   RealColumn get dehaze => real().withDefault(const Constant(0))();
   RealColumn get structure => real().withDefault(const Constant(0))();
+  RealColumn get grain => real().withDefault(const Constant(0))();
   TextColumn get lutPath => text().nullable()();
   RealColumn get lutStrength => real().withDefault(const Constant(1))();
 
@@ -430,6 +437,11 @@ class DevelopMasks extends Table {
   /// (#663).
   RealColumn get dehaze => real().withDefault(const Constant(0))();
   RealColumn get structure => real().withDefault(const Constant(0))();
+
+  /// Sättigung innerhalb der Maske, -1..1 (#616): -1 entfärbt ganz. So
+  /// entsteht der Color Key – der Hintergrund grau, das Motiv in Farbe.
+  /// Seit Schema 110.
+  RealColumn get saturation => real().withDefault(const Constant(0))();
   DateTimeColumn get createdAt => dateTime()();
 
   /// JSON-kodierte [MaskShapeDefinition] (siehe vector_mask_service.dart) –

@@ -35,6 +35,7 @@ enum Entwicklungswerkzeug {
   vignettierung,
   dunst,
   struktur,
+  koernung,
   tonwertkurve,
   farbmischer,
   farbtabelle,
@@ -128,6 +129,7 @@ List<Entwicklungswerkzeug> geaenderteWerkzeuge(
     Entwicklungswerkzeug.struktur,
     _andersD(vorher.structure, nachher.structure),
   );
+  pruefe(Entwicklungswerkzeug.koernung, _andersD(vorher.grain, nachher.grain));
   pruefe(
     Entwicklungswerkzeug.tonwertkurve,
     vorher.toneCurve != nachher.toneCurve,

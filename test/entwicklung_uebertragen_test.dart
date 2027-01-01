@@ -149,6 +149,7 @@ void main() {
         lensCorrectionEnabled: true,
         dehaze: 0,
         structure: 0,
+        grain: 0,
         updatedAt: DateTime.now(),
       ),
     );

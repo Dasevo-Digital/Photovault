@@ -184,6 +184,7 @@ Map<String, double> maskenreglerVon(DevelopMaskData m) => {
   if (m.noiseReduction != 0) 'noiseReduction': m.noiseReduction,
   if (m.dehaze != 0) 'dehaze': m.dehaze,
   if (m.structure != 0) 'structure': m.structure,
+  if (m.saturation != 0) 'saturation': m.saturation,
 };
 
 /// Die Regler aus einer [Automaskenvorgabe] zum Rendern.
@@ -198,7 +199,12 @@ DevelopAdjustments maskenregler(Map<String, double> r) => DevelopAdjustments(
   noiseReduction: r['noiseReduction'] ?? 0,
   dehaze: r['dehaze'] ?? 0,
   structure: r['structure'] ?? 0,
+  colorMixer: maskenmischer(r['saturation'] ?? 0),
 );
+
+/// Die Regler des Color Key (#616): eine Maske über dem Hintergrund, die
+/// ihm die Farbe nimmt – das Motiv bleibt farbig.
+const colorKeyRegler = {'saturation': -1.0};
 
 /// Regler und Art für den Befehl [MaskeneinstellungAendern].
 DevelopMasksCompanion maskenwerte(Map<String, double> r, Automaske art) =>
@@ -213,6 +219,7 @@ DevelopMasksCompanion maskenwerte(Map<String, double> r, Automaske art) =>
       noiseReduction: Value(r['noiseReduction'] ?? 0),
       dehaze: Value(r['dehaze'] ?? 0),
       structure: Value(r['structure'] ?? 0),
+      saturation: Value(r['saturation'] ?? 0),
       automatik: Value(art.name),
     );
 

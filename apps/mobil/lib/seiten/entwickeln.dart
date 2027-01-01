@@ -143,6 +143,15 @@ final List<_Regler> _regler = [
     vorgabe: 0,
     weissabgleich: false,
   ),
+  (
+    spalte: 'grain',
+    name: (t) => t.entwKoernung,
+    min: 0,
+    max: 1,
+    schritt: 0.01,
+    vorgabe: 0,
+    weissabgleich: false,
+  ),
 ];
 
 /// Formate, die das Telefon selbst dekodiert – wie im Browser
@@ -299,6 +308,7 @@ class _EntwickelnState extends State<Entwickeln> {
             'vignette': e?.vignette ?? 0,
             'dehaze': e?.dehaze ?? 0,
             'structure': e?.structure ?? 0,
+            'grain': e?.grain ?? 0,
           });
       });
       await _rechne();
@@ -324,6 +334,7 @@ class _EntwickelnState extends State<Entwickeln> {
       vignette: w('vignette'),
       dehaze: w('dehaze'),
       structure: w('structure'),
+      grain: w('grain'),
       lensCorrectionEnabled: _e?.lensCorrectionEnabled ?? true,
       toneCurve: _kurve,
       colorMixer: _mischer,
@@ -454,6 +465,7 @@ class _EntwickelnState extends State<Entwickeln> {
             vignette: Value(w('vignette')),
             dehaze: Value(w('dehaze')),
             structure: Value(w('structure')),
+            grain: Value(w('grain')),
             lensCorrectionEnabled: Value(e?.lensCorrectionEnabled ?? true),
             lutPath: Value(farbtabellenpfad(e?.lutPath)),
             lutStrength: Value(e?.lutStrength ?? 1),

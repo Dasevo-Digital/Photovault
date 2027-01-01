@@ -810,6 +810,7 @@ const EN = {
   'Schärfe': 'Sharpness',
   'Rauschminderung': 'Noise reduction',
   'Vignettierung': 'Vignette',
+  'Körnung': 'Grain',
   'Automatischer Weissabgleich': 'Automatic white balance',
   'Vorher': 'Before',
   'Gedrückt halten zeigt das Original': 'Hold to show the original',

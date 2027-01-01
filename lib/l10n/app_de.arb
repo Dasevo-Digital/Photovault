@@ -1577,7 +1577,7 @@
       }
     }
   },
-  "auswUebertragenText": "Übernommen wird alles, was für das ganze Bild gilt: Belichtung, Weissabgleich, Kontrast, Lichter, Schatten, Struktur, Klarheit, Dunst entfernen, Schärfe, Rauschunterdrückung, Vignettierung, Objektivkorrektur, Farbtabelle, Tonwertkurve und Farbmischer. Jedes Foto wird dabei neu gerendert.\n\nMasken werden nicht übertragen. Der bisherige Stand jedes Fotos bleibt in dessen Verlauf erhalten.",
+  "auswUebertragenText": "Übernommen wird alles, was für das ganze Bild gilt: Belichtung, Weissabgleich, Kontrast, Lichter, Schatten, Struktur, Klarheit, Dunst entfernen, Schärfe, Rauschunterdrückung, Vignettierung, Körnung, Objektivkorrektur, Farbtabelle, Tonwertkurve und Farbmischer. Jedes Foto wird dabei neu gerendert.\n\nMasken werden nicht übertragen. Der bisherige Stand jedes Fotos bleibt in dessen Verlauf erhalten.",
   "auswUebertragen": "Übertragen",
   "auswUebertrageLaeuft": "Übertrage Entwicklung …",
   "auswUebertragenGescheitert": "{anzahl, plural, =1{Ein Foto wurde nicht übertragen} other{{anzahl} Fotos wurden nicht übertragen}} – das Original oder die Farbtabelle fehlt auf diesem Rechner, oder das Rendern scheiterte: {namen}",
@@ -1750,6 +1750,7 @@
   "entwWerkzVignettierung": "Vignettierung",
   "entwWerkzDunst": "Dunst entfernen",
   "entwWerkzStruktur": "Struktur",
+  "entwWerkzKoernung": "Körnung",
   "entwWerkzKurve": "Tonwertkurve",
   "entwWerkzFarbmischer": "Farbmischer",
   "entwWerkzFarbtabelle": "Farbtabelle",
@@ -1869,6 +1870,8 @@
   "entwAutoHimmel": "Himmel",
   "entwAutoHintergrund": "Hintergrund",
   "entwAutoPersonen": "Personen",
+  "entwAutoColorKey": "Color Key",
+  "entwAutoColorKeyHinweis": "Hintergrund grau, das Motiv behält seine Farbe",
   "entwAutoHinweis": "Wird im Foto gesucht – auch beim Übertragen der Entwicklung auf andere Fotos.",
   "entwAutoKeinePersonen": "Auf diesem Foto ist kein Gesicht erkannt. Die Maske findet Personen über ihre Gesichter.",
   "entwAutoNichtGefunden": "{art}: Auf diesem Foto nichts gefunden.",
@@ -1983,6 +1986,15 @@
   "kameraKeinDatentraeger": "Kein Datenträger mit Fotos/Videos gefunden. Kamera oder SD-Karte per USB einstecken – die Liste aktualisiert sich automatisch, sobald sie erkannt wird.",
   "kameraWechselmedienRecht": "Steckt die Karte, erscheint aber nicht? Dann braucht Photo Vault das Recht für Wechselmedien: Systemeinstellungen → Datenschutz & Sicherheit → Dateien und Ordner.",
   "mischerTitel": "Farbmischer",
+  "mischerColorKey": "Color Key",
+  "mischerColorKeyHinweis": "Alles grau außer {band}",
+  "@mischerColorKeyHinweis": {
+    "placeholders": {
+      "band": {
+        "type": "String"
+      }
+    }
+  },
   "mischerFarbton": "Farbton",
   "mischerSaettigung": "Sättigung",
   "mischerHelligkeit": "Helligkeit",
@@ -4047,6 +4059,7 @@
   "entwVignettierung": "Vignettierung",
   "entwDunst": "Dunst entfernen",
   "entwStruktur": "Struktur",
+  "entwKoernung": "Körnung",
   "entwLutKeine": "Keine Farbtabelle",
   "entwLutWaehlen": "Farbtabelle wählen (.cube)",
   "entwLutEntfernen": "Farbtabelle entfernen",

@@ -2002,6 +2002,9 @@ class AppTexteDe extends AppTexte {
   String get entwStruktur => 'Struktur';
 
   @override
+  String get entwKoernung => 'Körnung';
+
+  @override
   String get entwAutoWeiss => 'Automatischer Weissabgleich';
 
   @override

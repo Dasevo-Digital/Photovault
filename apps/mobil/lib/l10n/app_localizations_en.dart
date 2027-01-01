@@ -1998,6 +1998,9 @@ class AppTexteEn extends AppTexte {
   String get entwStruktur => 'Texture';
 
   @override
+  String get entwKoernung => 'Grain';
+
+  @override
   String get entwAutoWeiss => 'Automatic white balance';
 
   @override

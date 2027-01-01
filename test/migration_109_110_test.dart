@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kern/db/database.dart';
 import 'package:sqlite3/sqlite3.dart' as sqlite;
 
-/// Schritt 110 (#663): neue Regler des Entwickelns als Spalten der
+/// Schritt 110 (#663, #616): neue Regler des Entwickelns als Spalten der
 /// Einstellungen, des Verlaufs, der Vorgaben und der Masken. Bestehende
 /// Zeilen bekommen den neutralen Wert 0 – den Regler gab es damals
 /// nicht –, und ein zweiter Lauf des Schritts stört nicht.
@@ -16,10 +16,10 @@ void main() {
 
   /// Die Spalten, die Schritt 110 bringt, je Tabelle.
   const neu = {
-    'develop_settings': ['dehaze', 'structure'],
-    'develop_history': ['dehaze', 'structure'],
-    'develop_presets': ['dehaze', 'structure'],
-    'develop_masks': ['dehaze', 'structure'],
+    'develop_settings': ['dehaze', 'structure', 'grain'],
+    'develop_history': ['dehaze', 'structure', 'grain'],
+    'develop_presets': ['dehaze', 'structure', 'grain'],
+    'develop_masks': ['dehaze', 'structure', 'saturation'],
   };
 
   setUp(() async {
@@ -92,6 +92,8 @@ void main() {
       // Und die Zeilen lesen sich über die erzeugten Klassen wie zuvor.
       expect((await db.select(db.developSettings).getSingle()).dehaze, 0);
       expect((await db.select(db.developMasks).getSingle()).structure, 0);
+      expect((await db.select(db.developMasks).getSingle()).saturation, 0);
+      expect((await db.select(db.developPresets).getSingle()).grain, 0);
     },
   );
 

@@ -68,6 +68,7 @@ void main() {
     lensCorrectionEnabled: true,
     dehaze: 0,
     structure: 0,
+    grain: 0,
     clarity: 0,
     vignette: 0,
     lutPath: null,

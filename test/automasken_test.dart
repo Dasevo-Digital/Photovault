@@ -465,6 +465,7 @@ void main() {
         lensCorrectionEnabled: true,
         dehaze: 0,
         structure: 0,
+        saturation: 0,
         createdAt: DateTime(2026),
       ),
     );

@@ -6,8 +6,8 @@ import 'package:kern/services/entwicklungswerte.dart';
 
 import 'entwickeln_shader.dart' show texturVonBytes;
 
-/// Schärfe, Rauschminderung, Dunst, Struktur, Klarheit und Vignettierung
-/// auf der GPU.
+/// Schärfe, Rauschminderung, Dunst, Struktur, Klarheit, Vignettierung und
+/// Körnung auf der GPU.
 ///
 /// Diese Regler brauchen Nachbarpixel, und der Entwickeln-Shader
 /// (develop_adjustments.frag) sieht je Aufruf nur einen. Sie laufen
@@ -142,7 +142,12 @@ bool brauchtNachbarn(DevelopAdjustments a) =>
     a.clarity != 0 ||
     a.vignette != 0 ||
     a.dehaze != 0 ||
-    a.structure != 0;
+    a.structure != 0 ||
+    a.grain != 0;
+
+/// Höchste Auslenkung des Korns in sRGB-Werten bei Körnung 1 (#616), wie
+/// kornHub in Entwicklungseffekte.swift.
+const kornHub = 0.15;
 
 /// Rechnet die vier Regler aus [a] auf [bild] und gibt das Ergebnis
 /// zurück – oder [bild] selbst, wenn nichts zu tun ist.
@@ -198,7 +203,8 @@ Future<ui.Image> wendeNachbarnAn(
       struktur: strukturStaerke(a.structure),
     );
   }
-  if (a.clarity != 0 || a.vignette != 0 || beschneidungZeigen) {
+  // Klarheit, Vignette und zuletzt die Körnung (#616) in einer Stufe.
+  if (a.clarity != 0 || a.vignette != 0 || a.grain != 0 || beschneidungZeigen) {
     final weich = a.clarity != 0
         ? await _weich(x, klarheitSigma(x.width, x.height), shader, aufraeumen)
         : x;
@@ -209,6 +215,8 @@ Future<ui.Image> wendeNachbarnAn(
       aufraeumen,
       klarheit: klarheitStaerke(a.clarity),
       vignette: vignettenStaerke(a.vignette),
+      korn: a.grain * kornHub,
+      kornZelle: kornZelle(x.width, x.height),
       beschneidungZeigen: beschneidungZeigen,
     );
   }
@@ -251,6 +259,8 @@ Future<ui.Image> _stufe(
   double klarheit = 0,
   double vignette = 0,
   double struktur = 0,
+  double korn = 0,
+  double kornZelle = 1,
   bool beschneidungZeigen = false,
 }) async {
   final ergebnis = await _durchgang(bild, shader.stufe, (s) {
@@ -261,6 +271,8 @@ Future<ui.Image> _stufe(
       ..setFloat(5, vignette)
       ..setFloat(6, beschneidungZeigen ? 1 : 0)
       ..setFloat(7, struktur)
+      ..setFloat(8, korn)
+      ..setFloat(9, kornZelle)
       ..setImageSampler(0, bild)
       ..setImageSampler(1, weich);
   });

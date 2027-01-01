@@ -56,6 +56,11 @@ class DevelopAdjustments {
   /// Schärfe und Klarheit. Negativ glättet feine Strukturen (Haut).
   final double structure;
 
+  /// Körnung, 0..1 (#616): Filmkorn, als letzter Schritt vor den Masken.
+  /// Die Körner messen [kornZelle] Punkte; gesetzt wird es am
+  /// unbeschnittenen Bild, ein Ausschnitt vergrössert es wie beim Film.
+  final double grain;
+
   final bool lensCorrectionEnabled;
 
   /// Tonwertkurve und Farbmischer (siehe develop_color.dart). Anders als
@@ -87,6 +92,7 @@ class DevelopAdjustments {
     this.vignette = 0,
     this.dehaze = 0,
     this.structure = 0,
+    this.grain = 0,
     this.lensCorrectionEnabled = true,
     this.toneCurve = ToneCurve.neutral,
     this.colorMixer = ColorMixer.neutral,
@@ -125,6 +131,7 @@ class DevelopAdjustments {
     vignette: vignette,
     dehaze: dehaze,
     structure: structure,
+    grain: grain,
     lensCorrectionEnabled: lensCorrectionEnabled,
     toneCurve: toneCurve,
     colorMixer: colorMixer,
@@ -153,6 +160,7 @@ class DevelopAdjustments {
     'vignette': vignette,
     'dehaze': dehaze,
     'structure': structure,
+    'grain': grain,
     'lensCorrectionEnabled': lensCorrectionEnabled,
     if (!toneCurve.istNeutral) 'toneCurveLut': buildCurveLut(toneCurve),
     if (brauchtFarbwuerfel) ...{
@@ -216,10 +224,10 @@ class Entwicklungswerte {
 /// [NativeImageConverter.developImage]: [maskFilePath] zeigt auf eine
 /// Grauwert-PNG-Alphamaske, [adjustments] gilt nur innerhalb dieser Maske.
 ///
-/// Tonwertkurve und Farbmischer bleiben hier bewusst neutral – Masken
-/// führen sie nicht (siehe DevelopMasks in database.dart). Da
-/// [DevelopAdjustments.toChannelMap] neutrale Werte ohnehin weglässt,
-/// ergibt sich das von selbst, ohne Sonderfall.
+/// Die Tonwertkurve bleibt hier neutral, Masken führen keine (siehe
+/// DevelopMasks in database.dart). Vom Farbmischer trägt eine Maske nur
+/// die Sättigung (#616, siehe [reglerAusMaske]); sie geht wie beim ganzen
+/// Bild als Farbwürfel über den Kanal.
 class MaskAdjustmentLayer {
   final String maskFilePath;
   final DevelopAdjustments adjustments;
@@ -262,6 +270,7 @@ DevelopAdjustments reglerAusEinstellungen(
   vignette: d.vignette,
   dehaze: d.dehaze,
   structure: d.structure,
+  grain: d.grain,
   lensCorrectionEnabled: d.lensCorrectionEnabled,
   toneCurve: toneCurveAus(d.toneCurveJson),
   colorMixer: colorMixerAus(d.colorMixerJson),
@@ -288,7 +297,20 @@ DevelopAdjustments reglerAusMaske(DevelopMaskData m) => DevelopAdjustments(
   noiseReduction: m.noiseReduction,
   dehaze: m.dehaze,
   structure: m.structure,
+  colorMixer: maskenmischer(m.saturation),
 );
+
+/// Der Farbmischer einer Maske: nur ihre Sättigung (#616). Den Mischer
+/// rechnen beide Renderwege schon, auch für Masken – ein eigener Regler im
+/// Shader und in Core Image wäre dieselbe Rechnung ein zweites Mal.
+ColorMixer maskenmischer(double saettigung) => saettigung == 0
+    ? ColorMixer.neutral
+    : ColorMixer(const {}, saettigung: saettigung);
+
+/// Die Kante eines Korns der Körnung (#616) in Punkten, für ein Bild
+/// dieser Grösse: 1 bei 1600 Punkten langer Seite, wie die Radien der
+/// übrigen Regler. In jedem Renderweg dieselbe Zahl.
+double kornZelle(int breite, int hoehe) => math.max(breite, hoehe) / 1600;
 
 /// Lädt die Farbtabelle unter [relativerPfad], wenn eine hinterlegt ist.
 ///

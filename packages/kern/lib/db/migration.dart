@@ -1890,7 +1890,12 @@ END''',
   /// Die Spalten, die Schritt 110 in den Entwicklungstabellen anlegt, mit
   /// ihren Namen in SQL. Nicht jede steht in jeder Tabelle – was eine
   /// Tabelle nicht hat, überspringt der Schritt.
-  static const _neueEntwicklungsspalten110 = ['dehaze', 'structure'];
+  static const _neueEntwicklungsspalten110 = [
+    'dehaze',
+    'structure',
+    'grain',
+    'saturation',
+  ];
 
   /// Die Tabellen, deren Spalte `temperature` eine Farbtemperatur trägt.
   /// Entwicklungsvarianten speichern sie im JSON ihres Stands; der trägt

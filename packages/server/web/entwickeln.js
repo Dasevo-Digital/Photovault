@@ -113,11 +113,23 @@ void main() {
 const ENTW_NACHBARN = `#version 300 es
 precision highp float;
 uniform vec2 uSize;
-uniform float uSchaerfe, uRauschen, uKlarheit, uVignette, uStruktur;
+uniform float uSchaerfe, uRauschen, uKlarheit, uVignette, uStruktur, uKorn, uKornZelle;
 uniform sampler2D uBild, uWeich;
 out vec4 fragColor;
 ${ENTW_FARBRAUM}
 float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+float kornZufall(vec2 p) {
+  vec3 p3 = fract(vec3(p.x, p.y, p.x) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
+float kornWert(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = p - i;
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(kornZufall(i), kornZufall(i + vec2(1.0, 0.0)), u.x),
+             mix(kornZufall(i + vec2(0.0, 1.0)), kornZufall(i + vec2(1.0, 1.0)), u.x), u.y);
+}
 void main() {
   vec2 pos = gl_FragCoord.xy;
   vec2 uv = pos / uSize;
@@ -142,7 +154,16 @@ void main() {
     float r2 = r * r;
     x *= exp(-uVignette * (r2 * (0.2235 + r2 * (0.01083 + r2 * 0.0016))));
   }
-  fragColor = vec4(linearToSrgb(clamp(x, 0.0, 1.0)), quelle.a);
+  vec3 srgb = linearToSrgb(clamp(x, 0.0, 1.0));
+  // Körnung (#616). Die Flächen liegen mit der oberen Bildkante bei y = 0,
+  // gl_FragCoord zählt also wie FlutterFragCoord von oben.
+  if (uKorn != 0.0) {
+    vec2 p = pos / uKornZelle;
+    float n = 2.0 * (0.65 * kornWert(p) + 0.35 * kornWert(p * 2.0 + vec2(17.0, 31.0))) - 1.0;
+    float y = luma(srgb);
+    srgb = clamp(srgb + vec3(uKorn * min(uKornZelle, 1.0) * (0.25 + 3.0 * y * (1.0 - y)) * n), 0.0, 1.0);
+  }
+  fragColor = vec4(srgb, quelle.a);
 }`;
 
 // shaders/develop_dunst.frag (#663)
@@ -309,6 +330,7 @@ const ENTW_REGLER = [
   { spalte: 'sharpness', name: 'Schärfe', min: 0, max: 1, schritt: 0.01 },
   { spalte: 'noise_reduction', name: 'Rauschminderung', min: 0, max: 1, schritt: 0.01 },
   { spalte: 'vignette', name: 'Vignettierung', min: -1, max: 1, schritt: 0.01 },
+  { spalte: 'grain', name: 'Körnung', min: 0, max: 1, schritt: 0.01 },
 ];
 
 // develop_nachbarn.dart
@@ -318,6 +340,7 @@ const entwKlarheitSigma = (b, h) => (20 * Math.max(b, h)) / 1600;
 const entwKlarheitStaerke = (c) => (c > 0 ? 1.5 * c : 0.5 * c);
 const entwStrukturSigma = (b, h) => (5 * Math.max(b, h)) / 1600;
 const entwStrukturStaerke = (s) => (s > 0 ? 1.5 * s : 0.75 * s);
+const entwKornZelle = (b, h) => Math.max(b, h) / 1600;
 
 let entw = null;
 let entwK = null;
@@ -445,7 +468,7 @@ function entwRechne(k, werte, breite, hoehe, weg) {
     entwZeichne(k, k.weich, v, breite, hoehe, (f, b, f2) => { f2('uRichtung', 0, 1); f('uSigma', sigma); b('uBild', h.textur); });
     return v;
   };
-  const stufe = (bild, weichBild, { schaerfe = 0, rauschen = 0, klarheit = 0, vignette = 0, struktur = 0 }) => {
+  const stufe = (bild, weichBild, { schaerfe = 0, rauschen = 0, klarheit = 0, vignette = 0, struktur = 0, korn = 0 }) => {
     const aus = neu();
     entwZeichne(k, k.nachbarn, aus, breite, hoehe, (f, b) => {
       f('uSchaerfe', schaerfe);
@@ -453,6 +476,8 @@ function entwRechne(k, werte, breite, hoehe, weg) {
       f('uKlarheit', klarheit);
       f('uVignette', vignette);
       f('uStruktur', struktur);
+      f('uKorn', korn);
+      f('uKornZelle', entwKornZelle(breite, hoehe));
       b('uBild', bild.textur);
       b('uWeich', weichBild.textur);
     });
@@ -463,9 +488,9 @@ function entwRechne(k, werte, breite, hoehe, weg) {
   // Dunst vor Struktur und Klarheit, wie am Rechner.
   if (werte.dehaze) x = entwDunst(k, x, werte.dehaze, breite, hoehe, neu, weg);
   if (werte.structure) x = stufe(x, weich(x, entwStrukturSigma(breite, hoehe)), { struktur: entwStrukturStaerke(werte.structure) });
-  if (werte.clarity !== 0 || werte.vignette !== 0) {
+  if (werte.clarity !== 0 || werte.vignette !== 0 || werte.grain) {
     const w = werte.clarity !== 0 ? weich(x, entwKlarheitSigma(breite, hoehe)) : x;
-    x = stufe(x, w, { klarheit: entwKlarheitStaerke(werte.clarity), vignette: 2 * werte.vignette });
+    x = stufe(x, w, { klarheit: entwKlarheitStaerke(werte.clarity), vignette: 2 * werte.vignette, korn: 0.15 * (werte.grain || 0) });
   }
   return x;
 }
@@ -556,7 +581,7 @@ function entwSchneide(quelle, z) {
   return ziel;
 }
 
-const ENTW_NEUTRAL = { exposure: 0, contrast: 0, highlights: 0, shadows: 0, temperature: null, tint: null, clarity: 0, sharpness: 0, noise_reduction: 0, vignette: 0, dehaze: 0, structure: 0 };
+const ENTW_NEUTRAL = { exposure: 0, contrast: 0, highlights: 0, shadows: 0, temperature: null, tint: null, clarity: 0, sharpness: 0, noise_reduction: 0, vignette: 0, dehaze: 0, structure: 0, grain: 0 };
 
 // Auf den Bildschirm, in der Grösse der Leinwand.
 function entwZeigeJetzt() {
@@ -696,6 +721,7 @@ async function zeigeEntwickeln(id) {
       vignette: e.vignette ?? 0,
       dehaze: e.dehaze ?? 0,
       structure: e.structure ?? 0,
+      grain: e.grain ?? 0,
     },
   };
   const { gl } = k;

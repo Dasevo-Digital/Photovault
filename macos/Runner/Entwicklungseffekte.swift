@@ -2,7 +2,7 @@ import CoreImage
 import Foundation
 
 /// Regler des Entwickelns, die Core Image nicht als fertigen Filter hat:
-/// Dunst und Struktur (#663).
+/// Dunst und Struktur (#663), Körnung (#616).
 ///
 /// Bewusst ohne Flutter, nur Core Image und Foundation: So lässt sich die
 /// Datei für sich übersetzen und an der Prüftafel gegen den Shader-Weg
@@ -58,6 +58,65 @@ enum Entwicklungseffekte {
         let sigma = strukturRadiusBei1600 * Double(max(e.width, e.height)) / 1600
         let weich = bild.clampedToExtent().applyingGaussianBlur(sigma: sigma).cropped(to: e)
         return kern.apply(extent: e, arguments: [bild, weich, strukturStaerke(s)]) ?? bild
+    }
+
+    // MARK: Körnung
+
+    /// Das Korn als Wertrauschen aus zwei Lagen, wie kornWert und korn in
+    /// shaders/develop_nachbarn.frag. Die Zufallszahl ist „hash without
+    /// sine“: nur fract und Produkte, damit GPU und Core Image dieselben
+    /// Zahlen bekommen.
+    private static let kornKern = CIColorKernel(source: """
+        float kornZufall(vec2 p) {
+          vec3 p3 = fract(vec3(p.x, p.y, p.x) * 0.1031);
+          p3 += dot(p3, p3.yzx + 33.33);
+          return fract((p3.x + p3.y) * p3.z);
+        }
+        float kornWert(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = p - i;
+          vec2 u = f * f * (3.0 - 2.0 * f);
+          float a = kornZufall(i);
+          float b = kornZufall(i + vec2(1.0, 0.0));
+          float c = kornZufall(i + vec2(0.0, 1.0));
+          float d = kornZufall(i + vec2(1.0, 1.0));
+          return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+        }
+        kernel vec4 korn(__sample s, float staerke, float zelle, float oben, float links) {
+          vec2 d = destCoord();
+          vec2 pos = vec2(d.x - links, oben - d.y);
+          vec2 p = pos / zelle;
+          float n = 0.65 * kornWert(p) + 0.35 * kornWert(p * 2.0 + vec2(17.0, 31.0));
+          n = 2.0 * n - 1.0;
+          vec3 c = clamp(s.rgb, 0.0, 1.0);
+          vec3 unten = c * 12.92;
+          vec3 hoch = 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055;
+          vec3 xs = mix(unten, hoch, step(vec3(0.0031308), c));
+          float y = dot(xs, vec3(0.2126, 0.7152, 0.0722));
+          float gewicht = 0.25 + 3.0 * y * (1.0 - y);
+          xs = clamp(xs + vec3(staerke * min(zelle, 1.0) * gewicht * n), 0.0, 1.0);
+          vec3 lu = xs / 12.92;
+          vec3 lo = pow((xs + 0.055) / 1.055, vec3(2.4));
+          return vec4(mix(lu, lo, step(vec3(0.04045), xs)), s.a);
+        }
+        """)
+
+    /// Höchste Auslenkung des Korns in sRGB-Werten bei Körnung 1.
+    static let kornHub: Float = 0.15
+
+    /// Körnung (#616) über [bild]: ein Korn misst max(Breite, Höhe)/1600
+    /// Punkte (kornZelle in entwicklungswerte.dart), gezählt von der
+    /// linken oberen Ecke wie im Shader. Unter einem Punkt je Korn wird
+    /// der Ausschlag kleiner, wie beim Verkleinern eines Filmscans.
+    static func korn(_ bild: CIImage, _ staerke: Float) -> CIImage {
+        guard staerke != 0, let kern = kornKern else { return bild }
+        let e = bild.extent
+        let zelle = Float(max(e.width, e.height)) / 1600
+        guard zelle > 0 else { return bild }
+        return kern.apply(
+            extent: e,
+            arguments: [bild, staerke * kornHub, zelle, Float(e.maxY), Float(e.minX)]
+        ) ?? bild
     }
 
     // MARK: Dunst

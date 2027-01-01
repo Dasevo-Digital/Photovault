@@ -90,6 +90,7 @@ class Entwicklungsstand {
       settings.vignette,
       settings.dehaze,
       settings.structure,
+      settings.grain,
       settings.lutStrength,
       if (settings.temperature != null) settings.temperature!,
       if (settings.tint != null) settings.tint!,
@@ -108,6 +109,7 @@ class Entwicklungsstand {
         m.noiseReduction,
         m.dehaze,
         m.structure,
+        m.saturation,
         if (m.temperature != null) m.temperature!,
         if (m.tint != null) m.tint!,
       ]) {

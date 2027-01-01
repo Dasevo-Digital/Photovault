@@ -839,6 +839,7 @@
   "entwVignette": "Vignette",
   "entwDunst": "Dehaze",
   "entwStruktur": "Texture",
+  "entwKoernung": "Grain",
   "entwAutoWeiss": "Automatic white balance",
   "entwVorher": "Before",
   "entwZuruecksetzen": "Reset sliders",

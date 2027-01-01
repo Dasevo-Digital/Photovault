@@ -1,8 +1,9 @@
 #version 460 core
 #include <flutter/runtime_effect.glsl>
 
-// Die vier Entwickeln-Regler, die Nachbarpixel brauchen: Schärfe,
-// Rauschminderung, Klarheit und Vignettierung. Je Aufruf EINE Stufe,
+// Die Entwickeln-Regler, die Nachbarpixel brauchen: Schärfe,
+// Rauschminderung, Struktur, Klarheit und Vignettierung – dazu am Ende die
+// Körnung, die den Ort des Punktes braucht. Je Aufruf EINE Stufe,
 // in der Reihenfolge von Core Image (applyNonRawAdjustments in
 // macos/Runner/ImageConverter.swift): erst schärfen, dann entrauschen,
 // dann Klarheit und Vignette. Jede Stufe bekommt das Ergebnis der
@@ -19,6 +20,8 @@ uniform float uKlarheit;  // Stärke der grossen Unschärfemaske
 uniform float uVignette;  // Stärke wie CIVignette.inputIntensity
 uniform float uClipWarn;  // Beschneidungswarnung, nur Anzeige
 uniform float uStruktur;  // Stärke der Struktur (#663), 0 = aus
+uniform float uKorn;      // Ausschlag der Körnung in sRGB (#616), 0 = aus
+uniform float uKornZelle; // Kante eines Korns in Punkten
 
 uniform sampler2D uBild;
 uniform sampler2D uWeich;
@@ -40,6 +43,26 @@ vec3 linearToSrgb(vec3 c) {
 
 float luma(vec3 c) {
   return dot(c, vec3(0.2126, 0.7152, 0.0722));
+}
+
+// Die Körnung (#616): Wertrauschen aus zwei Lagen. Die Zufallszahl ist
+// „hash without sine“ – nur fract und Produkte, damit jede GPU und Core
+// Image (Entwicklungseffekte.swift) dieselben Zahlen bekommen.
+float kornZufall(vec2 p) {
+  vec3 p3 = fract(vec3(p.x, p.y, p.x) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
+
+float kornWert(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = p - i;
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  float a = kornZufall(i);
+  float b = kornZufall(i + vec2(1.0, 0.0));
+  float c = kornZufall(i + vec2(0.0, 1.0));
+  float d = kornZufall(i + vec2(1.0, 1.0));
+  return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
 }
 
 void main() {
@@ -94,6 +117,20 @@ void main() {
   }
 
   vec3 srgb = linearToSrgb(clamp(x, 0.0, 1.0));
+
+  // Körnung (#616) als letzter Schritt, in sRGB-Werten und für alle drei
+  // Kanäle gleich (Korn ohne Farbe). Am stärksten in den Mitteltönen, in
+  // Schatten und Lichtern ein Viertel davon. Unter einem Punkt je Korn
+  // wird der Ausschlag kleiner, wie beim Verkleinern eines Filmscans.
+  if (uKorn != 0.0) {
+    vec2 p = pos / uKornZelle;
+    float n = 0.65 * kornWert(p) + 0.35 * kornWert(p * 2.0 + vec2(17.0, 31.0));
+    n = 2.0 * n - 1.0;
+    float y = luma(srgb);
+    float gewicht = 0.25 + 3.0 * y * (1.0 - y);
+    srgb = clamp(srgb + vec3(uKorn * min(uKornZelle, 1.0) * gewicht * n),
+                 0.0, 1.0);
+  }
 
   // Wie in develop_adjustments.frag, aber hier ganz am Ende: Beurteilt
   // wird, was tatsächlich herauskommt.

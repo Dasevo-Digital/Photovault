@@ -1,6 +1,5 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -2748,7 +2747,7 @@ class AppTexteEn extends AppTexte {
 
   @override
   String get auswUebertragenText =>
-      'Everything that applies to the whole image is carried over: exposure, white balance, contrast, highlights, shadows, texture, clarity, dehaze, sharpness, noise reduction, vignette, lens correction, colour table, tone curve and colour mixer. Each photo is re-rendered.\n\nMasks are not carried over. Each photo\'s previous state stays in its history.';
+      'Everything that applies to the whole image is carried over: exposure, white balance, contrast, highlights, shadows, texture, clarity, dehaze, sharpness, noise reduction, vignette, grain, lens correction, colour table, tone curve and colour mixer. Each photo is re-rendered.\n\nMasks are not carried over. Each photo\'s previous state stays in its history.';
 
   @override
   String get auswUebertragen => 'Paste';
@@ -3083,6 +3082,9 @@ class AppTexteEn extends AppTexte {
   String get entwWerkzStruktur => 'Texture';
 
   @override
+  String get entwWerkzKoernung => 'Grain';
+
+  @override
   String get entwWerkzKurve => 'Tone curve';
 
   @override
@@ -3349,6 +3351,13 @@ class AppTexteEn extends AppTexte {
   String get entwAutoPersonen => 'People';
 
   @override
+  String get entwAutoColorKey => 'Colour key';
+
+  @override
+  String get entwAutoColorKeyHinweis =>
+      'Background grey, the subject keeps its colour';
+
+  @override
   String get entwAutoHinweis =>
       'Found in the photo – also when the development is transferred to other photos.';
 
@@ -3505,6 +3514,14 @@ class AppTexteEn extends AppTexte {
 
   @override
   String get mischerTitel => 'Colour mixer';
+
+  @override
+  String get mischerColorKey => 'Colour key';
+
+  @override
+  String mischerColorKeyHinweis(String band) {
+    return 'Everything grey except $band';
+  }
 
   @override
   String get mischerFarbton => 'Hue';
@@ -6445,6 +6462,9 @@ class AppTexteEn extends AppTexte {
 
   @override
   String get entwStruktur => 'Texture';
+
+  @override
+  String get entwKoernung => 'Grain';
 
   @override
   String get entwLutKeine => 'No colour table';

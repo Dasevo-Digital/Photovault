@@ -23,6 +23,7 @@ mixin _Verlauf on _EntwickelnBasis {
     vignette: e.vignette,
     dehaze: e.dehaze,
     structure: e.structure,
+    grain: e.grain,
     lensCorrectionEnabled: e.lensCorrectionEnabled,
     toneCurve: toneCurveAus(e.toneCurveJson),
     colorMixer: colorMixerAus(e.colorMixerJson),
@@ -43,6 +44,7 @@ mixin _Verlauf on _EntwickelnBasis {
       _vignette = stand.vignette;
       _dehaze = stand.dehaze;
       _structure = stand.structure;
+      _grain = stand.grain;
       _lutStaerke = stand.lutStrength;
       _lensCorrectionEnabled = stand.lensCorrectionEnabled;
       _toneCurve = stand.toneCurve;
@@ -272,6 +274,7 @@ mixin _Verlauf on _EntwickelnBasis {
           vignette: Value(a.vignette),
           dehaze: Value(a.dehaze),
           structure: Value(a.structure),
+          grain: Value(a.grain),
           lutPath: Value(_lutPfad),
           lutStrength: Value(a.lutStrength),
           toneCurveJson: Value(
@@ -334,6 +337,7 @@ mixin _Verlauf on _EntwickelnBasis {
       _vignette = gewaehlt.vignette;
       _dehaze = gewaehlt.dehaze;
       _structure = gewaehlt.structure;
+      _grain = gewaehlt.grain;
       _lensCorrectionEnabled = gewaehlt.lensCorrectionEnabled;
       _lutStaerke = gewaehlt.lutStrength;
       _toneCurve = toneCurveAus(gewaehlt.toneCurveJson);
@@ -380,6 +384,7 @@ mixin _Verlauf on _EntwickelnBasis {
         vignette: a.vignette,
         dehaze: a.dehaze,
         structure: a.structure,
+        grain: a.grain,
         lutPath: _lutPfad,
         lutStrength: a.lutStrength,
         lensCorrectionEnabled: a.lensCorrectionEnabled,
@@ -415,6 +420,7 @@ mixin _Verlauf on _EntwickelnBasis {
       _vignette = w.vignette;
       _dehaze = w.dehaze;
       _structure = w.structure;
+      _grain = w.grain;
       _lutStaerke = w.lutStrength;
       _lensCorrectionEnabled = w.lensCorrectionEnabled;
       _toneCurve = toneCurveAus(w.toneCurveJson);
@@ -448,6 +454,7 @@ mixin _Verlauf on _EntwickelnBasis {
       vignette: a.vignette,
       dehaze: a.dehaze,
       structure: a.structure,
+      grain: a.grain,
       lutPath: _lutPfad,
       lutStrength: a.lutStrength,
       lensCorrectionEnabled: a.lensCorrectionEnabled,

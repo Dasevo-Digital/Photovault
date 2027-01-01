@@ -121,6 +121,33 @@ class _ColorMixerPanelState extends State<ColorMixerPanel> {
               ),
           ],
         ),
+        // Color Key (#616): ein Klick, und nur das gewählte Band
+        // behält seine Farbe. Eine eigene Zeile: Neben dem Titel und
+        // „Zurücksetzen“ ist im 300 px breiten Bedienfeld kein Platz.
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Tooltip(
+            message: AppTexte.of(
+              context,
+            ).mischerColorKeyHinweis(bandName(AppTexte.of(context), _band)),
+            child: TextButton(
+              onPressed: widget.mixer.istColorKey(_band)
+                  ? null
+                  : () {
+                      widget.onChanged(widget.mixer.colorKey(_band));
+                      widget.onChangeEnd();
+                    },
+              style: TextButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              child: Text(
+                AppTexte.of(context).mischerColorKey,
+                style: const TextStyle(fontSize: 11),
+              ),
+            ),
+          ),
+        ),
         const SizedBox(height: AppSpacing.sm),
         _regler(
           AppTexte.of(context).mischerFarbton,

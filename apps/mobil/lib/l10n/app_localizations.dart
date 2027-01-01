@@ -3055,6 +3055,12 @@ abstract class AppTexte {
   /// **'Struktur'**
   String get entwStruktur;
 
+  /// No description provided for @entwKoernung.
+  ///
+  /// In de, this message translates to:
+  /// **'Körnung'**
+  String get entwKoernung;
+
   /// No description provided for @entwAutoWeiss.
   ///
   /// In de, this message translates to:
