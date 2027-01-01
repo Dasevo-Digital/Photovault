@@ -1895,6 +1895,8 @@ END''',
     'structure',
     'grain',
     'saturation',
+    'defringe_purple',
+    'defringe_green',
   ];
 
   /// Die Tabellen, deren Spalte `temperature` eine Farbtemperatur trägt.

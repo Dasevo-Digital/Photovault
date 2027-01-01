@@ -840,6 +840,8 @@
   "entwDunst": "Dehaze",
   "entwStruktur": "Texture",
   "entwKoernung": "Grain",
+  "entwFarbsaumViolett": "Purple fringe",
+  "entwFarbsaumGruen": "Green fringe",
   "entwAutoWeiss": "Automatic white balance",
   "entwVorher": "Before",
   "entwZuruecksetzen": "Reset sliders",

@@ -91,6 +91,8 @@ class Entwicklungsstand {
       settings.dehaze,
       settings.structure,
       settings.grain,
+      settings.defringePurple,
+      settings.defringeGreen,
       settings.lutStrength,
       if (settings.temperature != null) settings.temperature!,
       if (settings.tint != null) settings.tint!,

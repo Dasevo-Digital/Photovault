@@ -2747,7 +2747,7 @@ class AppTexteEn extends AppTexte {
 
   @override
   String get auswUebertragenText =>
-      'Everything that applies to the whole image is carried over: exposure, white balance, contrast, highlights, shadows, texture, clarity, dehaze, sharpness, noise reduction, vignette, grain, lens correction, colour table, tone curve and colour mixer. Each photo is re-rendered.\n\nMasks are not carried over. Each photo\'s previous state stays in its history.';
+      'Everything that applies to the whole image is carried over: exposure, white balance, contrast, highlights, shadows, texture, clarity, dehaze, sharpness, noise reduction, vignette, grain, defringe, lens correction, colour table, tone curve and colour mixer. Each photo is re-rendered.\n\nMasks are not carried over. Each photo\'s previous state stays in its history.';
 
   @override
   String get auswUebertragen => 'Paste';
@@ -3083,6 +3083,9 @@ class AppTexteEn extends AppTexte {
 
   @override
   String get entwWerkzKoernung => 'Grain';
+
+  @override
+  String get entwWerkzFarbsaum => 'Defringe';
 
   @override
   String get entwWerkzKurve => 'Tone curve';
@@ -6465,6 +6468,12 @@ class AppTexteEn extends AppTexte {
 
   @override
   String get entwKoernung => 'Grain';
+
+  @override
+  String get entwFarbsaumViolett => 'Purple fringe';
+
+  @override
+  String get entwFarbsaumGruen => 'Green fringe';
 
   @override
   String get entwLutKeine => 'No colour table';

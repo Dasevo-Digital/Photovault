@@ -11129,6 +11129,30 @@ class $DevelopSettingsTable extends DevelopSettings
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _defringePurpleMeta = const VerificationMeta(
+    'defringePurple',
+  );
+  @override
+  late final GeneratedColumn<double> defringePurple = GeneratedColumn<double>(
+    'defringe_purple',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _defringeGreenMeta = const VerificationMeta(
+    'defringeGreen',
+  );
+  @override
+  late final GeneratedColumn<double> defringeGreen = GeneratedColumn<double>(
+    'defringe_green',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
   static const VerificationMeta _lutPathMeta = const VerificationMeta(
     'lutPath',
   );
@@ -11203,6 +11227,8 @@ class $DevelopSettingsTable extends DevelopSettings
     dehaze,
     structure,
     grain,
+    defringePurple,
+    defringeGreen,
     lutPath,
     lutStrength,
     toneCurveJson,
@@ -11328,6 +11354,24 @@ class $DevelopSettingsTable extends DevelopSettings
         grain.isAcceptableOrUnknown(data['grain']!, _grainMeta),
       );
     }
+    if (data.containsKey('defringe_purple')) {
+      context.handle(
+        _defringePurpleMeta,
+        defringePurple.isAcceptableOrUnknown(
+          data['defringe_purple']!,
+          _defringePurpleMeta,
+        ),
+      );
+    }
+    if (data.containsKey('defringe_green')) {
+      context.handle(
+        _defringeGreenMeta,
+        defringeGreen.isAcceptableOrUnknown(
+          data['defringe_green']!,
+          _defringeGreenMeta,
+        ),
+      );
+    }
     if (data.containsKey('lut_path')) {
       context.handle(
         _lutPathMeta,
@@ -11442,6 +11486,14 @@ class $DevelopSettingsTable extends DevelopSettings
         DriftSqlType.double,
         data['${effectivePrefix}grain'],
       )!,
+      defringePurple: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}defringe_purple'],
+      )!,
+      defringeGreen: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}defringe_green'],
+      )!,
       lutPath: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}lut_path'],
@@ -11515,6 +11567,12 @@ class DevelopSettingsData extends DataClass
   /// Ausschnitt vergrössert es wie beim Film. Seit Schema 110.
   final double grain;
 
+  /// Farbsaum entfernen, je 0..1 (#670): nimmt violetten bzw. grünen
+  /// Säumen an harten Kanten die Farbe (Farbquerfehler des Objektivs).
+  /// Seit Schema 110.
+  final double defringePurple;
+  final double defringeGreen;
+
   /// Eine importierte Farbtabelle (`.cube`), relativ zur Bibliothek, und
   /// wie stark sie wirkt.
   ///
@@ -11551,6 +11609,8 @@ class DevelopSettingsData extends DataClass
     required this.dehaze,
     required this.structure,
     required this.grain,
+    required this.defringePurple,
+    required this.defringeGreen,
     this.lutPath,
     required this.lutStrength,
     this.toneCurveJson,
@@ -11582,6 +11642,8 @@ class DevelopSettingsData extends DataClass
     map['dehaze'] = Variable<double>(dehaze);
     map['structure'] = Variable<double>(structure);
     map['grain'] = Variable<double>(grain);
+    map['defringe_purple'] = Variable<double>(defringePurple);
+    map['defringe_green'] = Variable<double>(defringeGreen);
     if (!nullToAbsent || lutPath != null) {
       map['lut_path'] = Variable<String>(lutPath);
     }
@@ -11618,6 +11680,8 @@ class DevelopSettingsData extends DataClass
       dehaze: Value(dehaze),
       structure: Value(structure),
       grain: Value(grain),
+      defringePurple: Value(defringePurple),
+      defringeGreen: Value(defringeGreen),
       lutPath: lutPath == null && nullToAbsent
           ? const Value.absent()
           : Value(lutPath),
@@ -11656,6 +11720,8 @@ class DevelopSettingsData extends DataClass
       dehaze: serializer.fromJson<double>(json['dehaze']),
       structure: serializer.fromJson<double>(json['structure']),
       grain: serializer.fromJson<double>(json['grain']),
+      defringePurple: serializer.fromJson<double>(json['defringePurple']),
+      defringeGreen: serializer.fromJson<double>(json['defringeGreen']),
       lutPath: serializer.fromJson<String?>(json['lutPath']),
       lutStrength: serializer.fromJson<double>(json['lutStrength']),
       toneCurveJson: serializer.fromJson<String?>(json['toneCurveJson']),
@@ -11683,6 +11749,8 @@ class DevelopSettingsData extends DataClass
       'dehaze': serializer.toJson<double>(dehaze),
       'structure': serializer.toJson<double>(structure),
       'grain': serializer.toJson<double>(grain),
+      'defringePurple': serializer.toJson<double>(defringePurple),
+      'defringeGreen': serializer.toJson<double>(defringeGreen),
       'lutPath': serializer.toJson<String?>(lutPath),
       'lutStrength': serializer.toJson<double>(lutStrength),
       'toneCurveJson': serializer.toJson<String?>(toneCurveJson),
@@ -11708,6 +11776,8 @@ class DevelopSettingsData extends DataClass
     double? dehaze,
     double? structure,
     double? grain,
+    double? defringePurple,
+    double? defringeGreen,
     Value<String?> lutPath = const Value.absent(),
     double? lutStrength,
     Value<String?> toneCurveJson = const Value.absent(),
@@ -11730,6 +11800,8 @@ class DevelopSettingsData extends DataClass
     dehaze: dehaze ?? this.dehaze,
     structure: structure ?? this.structure,
     grain: grain ?? this.grain,
+    defringePurple: defringePurple ?? this.defringePurple,
+    defringeGreen: defringeGreen ?? this.defringeGreen,
     lutPath: lutPath.present ? lutPath.value : this.lutPath,
     lutStrength: lutStrength ?? this.lutStrength,
     toneCurveJson: toneCurveJson.present
@@ -11766,6 +11838,12 @@ class DevelopSettingsData extends DataClass
       dehaze: data.dehaze.present ? data.dehaze.value : this.dehaze,
       structure: data.structure.present ? data.structure.value : this.structure,
       grain: data.grain.present ? data.grain.value : this.grain,
+      defringePurple: data.defringePurple.present
+          ? data.defringePurple.value
+          : this.defringePurple,
+      defringeGreen: data.defringeGreen.present
+          ? data.defringeGreen.value
+          : this.defringeGreen,
       lutPath: data.lutPath.present ? data.lutPath.value : this.lutPath,
       lutStrength: data.lutStrength.present
           ? data.lutStrength.value
@@ -11799,6 +11877,8 @@ class DevelopSettingsData extends DataClass
           ..write('dehaze: $dehaze, ')
           ..write('structure: $structure, ')
           ..write('grain: $grain, ')
+          ..write('defringePurple: $defringePurple, ')
+          ..write('defringeGreen: $defringeGreen, ')
           ..write('lutPath: $lutPath, ')
           ..write('lutStrength: $lutStrength, ')
           ..write('toneCurveJson: $toneCurveJson, ')
@@ -11826,6 +11906,8 @@ class DevelopSettingsData extends DataClass
     dehaze,
     structure,
     grain,
+    defringePurple,
+    defringeGreen,
     lutPath,
     lutStrength,
     toneCurveJson,
@@ -11852,6 +11934,8 @@ class DevelopSettingsData extends DataClass
           other.dehaze == this.dehaze &&
           other.structure == this.structure &&
           other.grain == this.grain &&
+          other.defringePurple == this.defringePurple &&
+          other.defringeGreen == this.defringeGreen &&
           other.lutPath == this.lutPath &&
           other.lutStrength == this.lutStrength &&
           other.toneCurveJson == this.toneCurveJson &&
@@ -11876,6 +11960,8 @@ class DevelopSettingsCompanion extends UpdateCompanion<DevelopSettingsData> {
   final Value<double> dehaze;
   final Value<double> structure;
   final Value<double> grain;
+  final Value<double> defringePurple;
+  final Value<double> defringeGreen;
   final Value<String?> lutPath;
   final Value<double> lutStrength;
   final Value<String?> toneCurveJson;
@@ -11899,6 +11985,8 @@ class DevelopSettingsCompanion extends UpdateCompanion<DevelopSettingsData> {
     this.dehaze = const Value.absent(),
     this.structure = const Value.absent(),
     this.grain = const Value.absent(),
+    this.defringePurple = const Value.absent(),
+    this.defringeGreen = const Value.absent(),
     this.lutPath = const Value.absent(),
     this.lutStrength = const Value.absent(),
     this.toneCurveJson = const Value.absent(),
@@ -11923,6 +12011,8 @@ class DevelopSettingsCompanion extends UpdateCompanion<DevelopSettingsData> {
     this.dehaze = const Value.absent(),
     this.structure = const Value.absent(),
     this.grain = const Value.absent(),
+    this.defringePurple = const Value.absent(),
+    this.defringeGreen = const Value.absent(),
     this.lutPath = const Value.absent(),
     this.lutStrength = const Value.absent(),
     this.toneCurveJson = const Value.absent(),
@@ -11948,6 +12038,8 @@ class DevelopSettingsCompanion extends UpdateCompanion<DevelopSettingsData> {
     Expression<double>? dehaze,
     Expression<double>? structure,
     Expression<double>? grain,
+    Expression<double>? defringePurple,
+    Expression<double>? defringeGreen,
     Expression<String>? lutPath,
     Expression<double>? lutStrength,
     Expression<String>? toneCurveJson,
@@ -11973,6 +12065,8 @@ class DevelopSettingsCompanion extends UpdateCompanion<DevelopSettingsData> {
       if (dehaze != null) 'dehaze': dehaze,
       if (structure != null) 'structure': structure,
       if (grain != null) 'grain': grain,
+      if (defringePurple != null) 'defringe_purple': defringePurple,
+      if (defringeGreen != null) 'defringe_green': defringeGreen,
       if (lutPath != null) 'lut_path': lutPath,
       if (lutStrength != null) 'lut_strength': lutStrength,
       if (toneCurveJson != null) 'tone_curve_json': toneCurveJson,
@@ -11999,6 +12093,8 @@ class DevelopSettingsCompanion extends UpdateCompanion<DevelopSettingsData> {
     Value<double>? dehaze,
     Value<double>? structure,
     Value<double>? grain,
+    Value<double>? defringePurple,
+    Value<double>? defringeGreen,
     Value<String?>? lutPath,
     Value<double>? lutStrength,
     Value<String?>? toneCurveJson,
@@ -12024,6 +12120,8 @@ class DevelopSettingsCompanion extends UpdateCompanion<DevelopSettingsData> {
       dehaze: dehaze ?? this.dehaze,
       structure: structure ?? this.structure,
       grain: grain ?? this.grain,
+      defringePurple: defringePurple ?? this.defringePurple,
+      defringeGreen: defringeGreen ?? this.defringeGreen,
       lutPath: lutPath ?? this.lutPath,
       lutStrength: lutStrength ?? this.lutStrength,
       toneCurveJson: toneCurveJson ?? this.toneCurveJson,
@@ -12086,6 +12184,12 @@ class DevelopSettingsCompanion extends UpdateCompanion<DevelopSettingsData> {
     if (grain.present) {
       map['grain'] = Variable<double>(grain.value);
     }
+    if (defringePurple.present) {
+      map['defringe_purple'] = Variable<double>(defringePurple.value);
+    }
+    if (defringeGreen.present) {
+      map['defringe_green'] = Variable<double>(defringeGreen.value);
+    }
     if (lutPath.present) {
       map['lut_path'] = Variable<String>(lutPath.value);
     }
@@ -12126,6 +12230,8 @@ class DevelopSettingsCompanion extends UpdateCompanion<DevelopSettingsData> {
           ..write('dehaze: $dehaze, ')
           ..write('structure: $structure, ')
           ..write('grain: $grain, ')
+          ..write('defringePurple: $defringePurple, ')
+          ..write('defringeGreen: $defringeGreen, ')
           ..write('lutPath: $lutPath, ')
           ..write('lutStrength: $lutStrength, ')
           ..write('toneCurveJson: $toneCurveJson, ')
@@ -12335,6 +12441,30 @@ class $DevelopHistoryTable extends DevelopHistory
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _defringePurpleMeta = const VerificationMeta(
+    'defringePurple',
+  );
+  @override
+  late final GeneratedColumn<double> defringePurple = GeneratedColumn<double>(
+    'defringe_purple',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _defringeGreenMeta = const VerificationMeta(
+    'defringeGreen',
+  );
+  @override
+  late final GeneratedColumn<double> defringeGreen = GeneratedColumn<double>(
+    'defringe_green',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
   static const VerificationMeta _lutPathMeta = const VerificationMeta(
     'lutPath',
   );
@@ -12410,6 +12540,8 @@ class $DevelopHistoryTable extends DevelopHistory
     dehaze,
     structure,
     grain,
+    defringePurple,
+    defringeGreen,
     lutPath,
     lutStrength,
     toneCurveJson,
@@ -12550,6 +12682,24 @@ class $DevelopHistoryTable extends DevelopHistory
         grain.isAcceptableOrUnknown(data['grain']!, _grainMeta),
       );
     }
+    if (data.containsKey('defringe_purple')) {
+      context.handle(
+        _defringePurpleMeta,
+        defringePurple.isAcceptableOrUnknown(
+          data['defringe_purple']!,
+          _defringePurpleMeta,
+        ),
+      );
+    }
+    if (data.containsKey('defringe_green')) {
+      context.handle(
+        _defringeGreenMeta,
+        defringeGreen.isAcceptableOrUnknown(
+          data['defringe_green']!,
+          _defringeGreenMeta,
+        ),
+      );
+    }
     if (data.containsKey('lut_path')) {
       context.handle(
         _lutPathMeta,
@@ -12668,6 +12818,14 @@ class $DevelopHistoryTable extends DevelopHistory
         DriftSqlType.double,
         data['${effectivePrefix}grain'],
       )!,
+      defringePurple: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}defringe_purple'],
+      )!,
+      defringeGreen: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}defringe_green'],
+      )!,
       lutPath: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}lut_path'],
@@ -12723,10 +12881,12 @@ class DevelopHistoryData extends DataClass
   final double clarity;
   final double vignette;
 
-  /// Wie in [DevelopSettings]. Seit Schema 110 (#663, #616).
+  /// Wie in [DevelopSettings]. Seit Schema 110 (#663, #616, #670).
   final double dehaze;
   final double structure;
   final double grain;
+  final double defringePurple;
+  final double defringeGreen;
   final String? lutPath;
   final double lutStrength;
 
@@ -12754,6 +12914,8 @@ class DevelopHistoryData extends DataClass
     required this.dehaze,
     required this.structure,
     required this.grain,
+    required this.defringePurple,
+    required this.defringeGreen,
     this.lutPath,
     required this.lutStrength,
     this.toneCurveJson,
@@ -12786,6 +12948,8 @@ class DevelopHistoryData extends DataClass
     map['dehaze'] = Variable<double>(dehaze);
     map['structure'] = Variable<double>(structure);
     map['grain'] = Variable<double>(grain);
+    map['defringe_purple'] = Variable<double>(defringePurple);
+    map['defringe_green'] = Variable<double>(defringeGreen);
     if (!nullToAbsent || lutPath != null) {
       map['lut_path'] = Variable<String>(lutPath);
     }
@@ -12823,6 +12987,8 @@ class DevelopHistoryData extends DataClass
       dehaze: Value(dehaze),
       structure: Value(structure),
       grain: Value(grain),
+      defringePurple: Value(defringePurple),
+      defringeGreen: Value(defringeGreen),
       lutPath: lutPath == null && nullToAbsent
           ? const Value.absent()
           : Value(lutPath),
@@ -12862,6 +13028,8 @@ class DevelopHistoryData extends DataClass
       dehaze: serializer.fromJson<double>(json['dehaze']),
       structure: serializer.fromJson<double>(json['structure']),
       grain: serializer.fromJson<double>(json['grain']),
+      defringePurple: serializer.fromJson<double>(json['defringePurple']),
+      defringeGreen: serializer.fromJson<double>(json['defringeGreen']),
       lutPath: serializer.fromJson<String?>(json['lutPath']),
       lutStrength: serializer.fromJson<double>(json['lutStrength']),
       toneCurveJson: serializer.fromJson<String?>(json['toneCurveJson']),
@@ -12890,6 +13058,8 @@ class DevelopHistoryData extends DataClass
       'dehaze': serializer.toJson<double>(dehaze),
       'structure': serializer.toJson<double>(structure),
       'grain': serializer.toJson<double>(grain),
+      'defringePurple': serializer.toJson<double>(defringePurple),
+      'defringeGreen': serializer.toJson<double>(defringeGreen),
       'lutPath': serializer.toJson<String?>(lutPath),
       'lutStrength': serializer.toJson<double>(lutStrength),
       'toneCurveJson': serializer.toJson<String?>(toneCurveJson),
@@ -12916,6 +13086,8 @@ class DevelopHistoryData extends DataClass
     double? dehaze,
     double? structure,
     double? grain,
+    double? defringePurple,
+    double? defringeGreen,
     Value<String?> lutPath = const Value.absent(),
     double? lutStrength,
     Value<String?> toneCurveJson = const Value.absent(),
@@ -12939,6 +13111,8 @@ class DevelopHistoryData extends DataClass
     dehaze: dehaze ?? this.dehaze,
     structure: structure ?? this.structure,
     grain: grain ?? this.grain,
+    defringePurple: defringePurple ?? this.defringePurple,
+    defringeGreen: defringeGreen ?? this.defringeGreen,
     lutPath: lutPath.present ? lutPath.value : this.lutPath,
     lutStrength: lutStrength ?? this.lutStrength,
     toneCurveJson: toneCurveJson.present
@@ -12976,6 +13150,12 @@ class DevelopHistoryData extends DataClass
       dehaze: data.dehaze.present ? data.dehaze.value : this.dehaze,
       structure: data.structure.present ? data.structure.value : this.structure,
       grain: data.grain.present ? data.grain.value : this.grain,
+      defringePurple: data.defringePurple.present
+          ? data.defringePurple.value
+          : this.defringePurple,
+      defringeGreen: data.defringeGreen.present
+          ? data.defringeGreen.value
+          : this.defringeGreen,
       lutPath: data.lutPath.present ? data.lutPath.value : this.lutPath,
       lutStrength: data.lutStrength.present
           ? data.lutStrength.value
@@ -13010,6 +13190,8 @@ class DevelopHistoryData extends DataClass
           ..write('dehaze: $dehaze, ')
           ..write('structure: $structure, ')
           ..write('grain: $grain, ')
+          ..write('defringePurple: $defringePurple, ')
+          ..write('defringeGreen: $defringeGreen, ')
           ..write('lutPath: $lutPath, ')
           ..write('lutStrength: $lutStrength, ')
           ..write('toneCurveJson: $toneCurveJson, ')
@@ -13038,6 +13220,8 @@ class DevelopHistoryData extends DataClass
     dehaze,
     structure,
     grain,
+    defringePurple,
+    defringeGreen,
     lutPath,
     lutStrength,
     toneCurveJson,
@@ -13065,6 +13249,8 @@ class DevelopHistoryData extends DataClass
           other.dehaze == this.dehaze &&
           other.structure == this.structure &&
           other.grain == this.grain &&
+          other.defringePurple == this.defringePurple &&
+          other.defringeGreen == this.defringeGreen &&
           other.lutPath == this.lutPath &&
           other.lutStrength == this.lutStrength &&
           other.toneCurveJson == this.toneCurveJson &&
@@ -13090,6 +13276,8 @@ class DevelopHistoryCompanion extends UpdateCompanion<DevelopHistoryData> {
   final Value<double> dehaze;
   final Value<double> structure;
   final Value<double> grain;
+  final Value<double> defringePurple;
+  final Value<double> defringeGreen;
   final Value<String?> lutPath;
   final Value<double> lutStrength;
   final Value<String?> toneCurveJson;
@@ -13113,6 +13301,8 @@ class DevelopHistoryCompanion extends UpdateCompanion<DevelopHistoryData> {
     this.dehaze = const Value.absent(),
     this.structure = const Value.absent(),
     this.grain = const Value.absent(),
+    this.defringePurple = const Value.absent(),
+    this.defringeGreen = const Value.absent(),
     this.lutPath = const Value.absent(),
     this.lutStrength = const Value.absent(),
     this.toneCurveJson = const Value.absent(),
@@ -13137,6 +13327,8 @@ class DevelopHistoryCompanion extends UpdateCompanion<DevelopHistoryData> {
     this.dehaze = const Value.absent(),
     this.structure = const Value.absent(),
     this.grain = const Value.absent(),
+    this.defringePurple = const Value.absent(),
+    this.defringeGreen = const Value.absent(),
     this.lutPath = const Value.absent(),
     this.lutStrength = const Value.absent(),
     this.toneCurveJson = const Value.absent(),
@@ -13168,6 +13360,8 @@ class DevelopHistoryCompanion extends UpdateCompanion<DevelopHistoryData> {
     Expression<double>? dehaze,
     Expression<double>? structure,
     Expression<double>? grain,
+    Expression<double>? defringePurple,
+    Expression<double>? defringeGreen,
     Expression<String>? lutPath,
     Expression<double>? lutStrength,
     Expression<String>? toneCurveJson,
@@ -13193,6 +13387,8 @@ class DevelopHistoryCompanion extends UpdateCompanion<DevelopHistoryData> {
       if (dehaze != null) 'dehaze': dehaze,
       if (structure != null) 'structure': structure,
       if (grain != null) 'grain': grain,
+      if (defringePurple != null) 'defringe_purple': defringePurple,
+      if (defringeGreen != null) 'defringe_green': defringeGreen,
       if (lutPath != null) 'lut_path': lutPath,
       if (lutStrength != null) 'lut_strength': lutStrength,
       if (toneCurveJson != null) 'tone_curve_json': toneCurveJson,
@@ -13219,6 +13415,8 @@ class DevelopHistoryCompanion extends UpdateCompanion<DevelopHistoryData> {
     Value<double>? dehaze,
     Value<double>? structure,
     Value<double>? grain,
+    Value<double>? defringePurple,
+    Value<double>? defringeGreen,
     Value<String?>? lutPath,
     Value<double>? lutStrength,
     Value<String?>? toneCurveJson,
@@ -13244,6 +13442,8 @@ class DevelopHistoryCompanion extends UpdateCompanion<DevelopHistoryData> {
       dehaze: dehaze ?? this.dehaze,
       structure: structure ?? this.structure,
       grain: grain ?? this.grain,
+      defringePurple: defringePurple ?? this.defringePurple,
+      defringeGreen: defringeGreen ?? this.defringeGreen,
       lutPath: lutPath ?? this.lutPath,
       lutStrength: lutStrength ?? this.lutStrength,
       toneCurveJson: toneCurveJson ?? this.toneCurveJson,
@@ -13308,6 +13508,12 @@ class DevelopHistoryCompanion extends UpdateCompanion<DevelopHistoryData> {
     if (grain.present) {
       map['grain'] = Variable<double>(grain.value);
     }
+    if (defringePurple.present) {
+      map['defringe_purple'] = Variable<double>(defringePurple.value);
+    }
+    if (defringeGreen.present) {
+      map['defringe_green'] = Variable<double>(defringeGreen.value);
+    }
     if (lutPath.present) {
       map['lut_path'] = Variable<String>(lutPath.value);
     }
@@ -13346,6 +13552,8 @@ class DevelopHistoryCompanion extends UpdateCompanion<DevelopHistoryData> {
           ..write('dehaze: $dehaze, ')
           ..write('structure: $structure, ')
           ..write('grain: $grain, ')
+          ..write('defringePurple: $defringePurple, ')
+          ..write('defringeGreen: $defringeGreen, ')
           ..write('lutPath: $lutPath, ')
           ..write('lutStrength: $lutStrength, ')
           ..write('toneCurveJson: $toneCurveJson, ')
@@ -20567,6 +20775,30 @@ class $DevelopPresetsTable extends DevelopPresets
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _defringePurpleMeta = const VerificationMeta(
+    'defringePurple',
+  );
+  @override
+  late final GeneratedColumn<double> defringePurple = GeneratedColumn<double>(
+    'defringe_purple',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _defringeGreenMeta = const VerificationMeta(
+    'defringeGreen',
+  );
+  @override
+  late final GeneratedColumn<double> defringeGreen = GeneratedColumn<double>(
+    'defringe_green',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
   static const VerificationMeta _lutPathMeta = const VerificationMeta(
     'lutPath',
   );
@@ -20652,6 +20884,8 @@ class $DevelopPresetsTable extends DevelopPresets
     dehaze,
     structure,
     grain,
+    defringePurple,
+    defringeGreen,
     lutPath,
     lutStrength,
     toneCurveJson,
@@ -20773,6 +21007,24 @@ class $DevelopPresetsTable extends DevelopPresets
       context.handle(
         _grainMeta,
         grain.isAcceptableOrUnknown(data['grain']!, _grainMeta),
+      );
+    }
+    if (data.containsKey('defringe_purple')) {
+      context.handle(
+        _defringePurpleMeta,
+        defringePurple.isAcceptableOrUnknown(
+          data['defringe_purple']!,
+          _defringePurpleMeta,
+        ),
+      );
+    }
+    if (data.containsKey('defringe_green')) {
+      context.handle(
+        _defringeGreenMeta,
+        defringeGreen.isAcceptableOrUnknown(
+          data['defringe_green']!,
+          _defringeGreenMeta,
+        ),
       );
     }
     if (data.containsKey('lut_path')) {
@@ -20898,6 +21150,14 @@ class $DevelopPresetsTable extends DevelopPresets
         DriftSqlType.double,
         data['${effectivePrefix}grain'],
       )!,
+      defringePurple: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}defringe_purple'],
+      )!,
+      defringeGreen: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}defringe_green'],
+      )!,
       lutPath: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}lut_path'],
@@ -20949,10 +21209,12 @@ class DevelopPresetData extends DataClass
   final double clarity;
   final double vignette;
 
-  /// Wie in [DevelopSettings]. Seit Schema 110 (#663, #616).
+  /// Wie in [DevelopSettings]. Seit Schema 110 (#663, #616, #670).
   final double dehaze;
   final double structure;
   final double grain;
+  final double defringePurple;
+  final double defringeGreen;
 
   /// Der Pfad der Farbtabelle wandert mit. Zeigt er ins Leere, weil die
   /// `.cube`-Datei inzwischen fehlt, greift die Vorgabe ohne sie – der
@@ -20989,6 +21251,8 @@ class DevelopPresetData extends DataClass
     required this.dehaze,
     required this.structure,
     required this.grain,
+    required this.defringePurple,
+    required this.defringeGreen,
     this.lutPath,
     required this.lutStrength,
     this.toneCurveJson,
@@ -21019,6 +21283,8 @@ class DevelopPresetData extends DataClass
     map['dehaze'] = Variable<double>(dehaze);
     map['structure'] = Variable<double>(structure);
     map['grain'] = Variable<double>(grain);
+    map['defringe_purple'] = Variable<double>(defringePurple);
+    map['defringe_green'] = Variable<double>(defringeGreen);
     if (!nullToAbsent || lutPath != null) {
       map['lut_path'] = Variable<String>(lutPath);
     }
@@ -21056,6 +21322,8 @@ class DevelopPresetData extends DataClass
       dehaze: Value(dehaze),
       structure: Value(structure),
       grain: Value(grain),
+      defringePurple: Value(defringePurple),
+      defringeGreen: Value(defringeGreen),
       lutPath: lutPath == null && nullToAbsent
           ? const Value.absent()
           : Value(lutPath),
@@ -21097,6 +21365,8 @@ class DevelopPresetData extends DataClass
       dehaze: serializer.fromJson<double>(json['dehaze']),
       structure: serializer.fromJson<double>(json['structure']),
       grain: serializer.fromJson<double>(json['grain']),
+      defringePurple: serializer.fromJson<double>(json['defringePurple']),
+      defringeGreen: serializer.fromJson<double>(json['defringeGreen']),
       lutPath: serializer.fromJson<String?>(json['lutPath']),
       lutStrength: serializer.fromJson<double>(json['lutStrength']),
       toneCurveJson: serializer.fromJson<String?>(json['toneCurveJson']),
@@ -21125,6 +21395,8 @@ class DevelopPresetData extends DataClass
       'dehaze': serializer.toJson<double>(dehaze),
       'structure': serializer.toJson<double>(structure),
       'grain': serializer.toJson<double>(grain),
+      'defringePurple': serializer.toJson<double>(defringePurple),
+      'defringeGreen': serializer.toJson<double>(defringeGreen),
       'lutPath': serializer.toJson<String?>(lutPath),
       'lutStrength': serializer.toJson<double>(lutStrength),
       'toneCurveJson': serializer.toJson<String?>(toneCurveJson),
@@ -21151,6 +21423,8 @@ class DevelopPresetData extends DataClass
     double? dehaze,
     double? structure,
     double? grain,
+    double? defringePurple,
+    double? defringeGreen,
     Value<String?> lutPath = const Value.absent(),
     double? lutStrength,
     Value<String?> toneCurveJson = const Value.absent(),
@@ -21174,6 +21448,8 @@ class DevelopPresetData extends DataClass
     dehaze: dehaze ?? this.dehaze,
     structure: structure ?? this.structure,
     grain: grain ?? this.grain,
+    defringePurple: defringePurple ?? this.defringePurple,
+    defringeGreen: defringeGreen ?? this.defringeGreen,
     lutPath: lutPath.present ? lutPath.value : this.lutPath,
     lutStrength: lutStrength ?? this.lutStrength,
     toneCurveJson: toneCurveJson.present
@@ -21213,6 +21489,12 @@ class DevelopPresetData extends DataClass
       dehaze: data.dehaze.present ? data.dehaze.value : this.dehaze,
       structure: data.structure.present ? data.structure.value : this.structure,
       grain: data.grain.present ? data.grain.value : this.grain,
+      defringePurple: data.defringePurple.present
+          ? data.defringePurple.value
+          : this.defringePurple,
+      defringeGreen: data.defringeGreen.present
+          ? data.defringeGreen.value
+          : this.defringeGreen,
       lutPath: data.lutPath.present ? data.lutPath.value : this.lutPath,
       lutStrength: data.lutStrength.present
           ? data.lutStrength.value
@@ -21251,6 +21533,8 @@ class DevelopPresetData extends DataClass
           ..write('dehaze: $dehaze, ')
           ..write('structure: $structure, ')
           ..write('grain: $grain, ')
+          ..write('defringePurple: $defringePurple, ')
+          ..write('defringeGreen: $defringeGreen, ')
           ..write('lutPath: $lutPath, ')
           ..write('lutStrength: $lutStrength, ')
           ..write('toneCurveJson: $toneCurveJson, ')
@@ -21279,6 +21563,8 @@ class DevelopPresetData extends DataClass
     dehaze,
     structure,
     grain,
+    defringePurple,
+    defringeGreen,
     lutPath,
     lutStrength,
     toneCurveJson,
@@ -21306,6 +21592,8 @@ class DevelopPresetData extends DataClass
           other.dehaze == this.dehaze &&
           other.structure == this.structure &&
           other.grain == this.grain &&
+          other.defringePurple == this.defringePurple &&
+          other.defringeGreen == this.defringeGreen &&
           other.lutPath == this.lutPath &&
           other.lutStrength == this.lutStrength &&
           other.toneCurveJson == this.toneCurveJson &&
@@ -21331,6 +21619,8 @@ class DevelopPresetsCompanion extends UpdateCompanion<DevelopPresetData> {
   final Value<double> dehaze;
   final Value<double> structure;
   final Value<double> grain;
+  final Value<double> defringePurple;
+  final Value<double> defringeGreen;
   final Value<String?> lutPath;
   final Value<double> lutStrength;
   final Value<String?> toneCurveJson;
@@ -21354,6 +21644,8 @@ class DevelopPresetsCompanion extends UpdateCompanion<DevelopPresetData> {
     this.dehaze = const Value.absent(),
     this.structure = const Value.absent(),
     this.grain = const Value.absent(),
+    this.defringePurple = const Value.absent(),
+    this.defringeGreen = const Value.absent(),
     this.lutPath = const Value.absent(),
     this.lutStrength = const Value.absent(),
     this.toneCurveJson = const Value.absent(),
@@ -21378,6 +21670,8 @@ class DevelopPresetsCompanion extends UpdateCompanion<DevelopPresetData> {
     this.dehaze = const Value.absent(),
     this.structure = const Value.absent(),
     this.grain = const Value.absent(),
+    this.defringePurple = const Value.absent(),
+    this.defringeGreen = const Value.absent(),
     this.lutPath = const Value.absent(),
     this.lutStrength = const Value.absent(),
     this.toneCurveJson = const Value.absent(),
@@ -21403,6 +21697,8 @@ class DevelopPresetsCompanion extends UpdateCompanion<DevelopPresetData> {
     Expression<double>? dehaze,
     Expression<double>? structure,
     Expression<double>? grain,
+    Expression<double>? defringePurple,
+    Expression<double>? defringeGreen,
     Expression<String>? lutPath,
     Expression<double>? lutStrength,
     Expression<String>? toneCurveJson,
@@ -21428,6 +21724,8 @@ class DevelopPresetsCompanion extends UpdateCompanion<DevelopPresetData> {
       if (dehaze != null) 'dehaze': dehaze,
       if (structure != null) 'structure': structure,
       if (grain != null) 'grain': grain,
+      if (defringePurple != null) 'defringe_purple': defringePurple,
+      if (defringeGreen != null) 'defringe_green': defringeGreen,
       if (lutPath != null) 'lut_path': lutPath,
       if (lutStrength != null) 'lut_strength': lutStrength,
       if (toneCurveJson != null) 'tone_curve_json': toneCurveJson,
@@ -21454,6 +21752,8 @@ class DevelopPresetsCompanion extends UpdateCompanion<DevelopPresetData> {
     Value<double>? dehaze,
     Value<double>? structure,
     Value<double>? grain,
+    Value<double>? defringePurple,
+    Value<double>? defringeGreen,
     Value<String?>? lutPath,
     Value<double>? lutStrength,
     Value<String?>? toneCurveJson,
@@ -21479,6 +21779,8 @@ class DevelopPresetsCompanion extends UpdateCompanion<DevelopPresetData> {
       dehaze: dehaze ?? this.dehaze,
       structure: structure ?? this.structure,
       grain: grain ?? this.grain,
+      defringePurple: defringePurple ?? this.defringePurple,
+      defringeGreen: defringeGreen ?? this.defringeGreen,
       lutPath: lutPath ?? this.lutPath,
       lutStrength: lutStrength ?? this.lutStrength,
       toneCurveJson: toneCurveJson ?? this.toneCurveJson,
@@ -21541,6 +21843,12 @@ class DevelopPresetsCompanion extends UpdateCompanion<DevelopPresetData> {
     if (grain.present) {
       map['grain'] = Variable<double>(grain.value);
     }
+    if (defringePurple.present) {
+      map['defringe_purple'] = Variable<double>(defringePurple.value);
+    }
+    if (defringeGreen.present) {
+      map['defringe_green'] = Variable<double>(defringeGreen.value);
+    }
     if (lutPath.present) {
       map['lut_path'] = Variable<String>(lutPath.value);
     }
@@ -21581,6 +21889,8 @@ class DevelopPresetsCompanion extends UpdateCompanion<DevelopPresetData> {
           ..write('dehaze: $dehaze, ')
           ..write('structure: $structure, ')
           ..write('grain: $grain, ')
+          ..write('defringePurple: $defringePurple, ')
+          ..write('defringeGreen: $defringeGreen, ')
           ..write('lutPath: $lutPath, ')
           ..write('lutStrength: $lutStrength, ')
           ..write('toneCurveJson: $toneCurveJson, ')
@@ -38297,6 +38607,8 @@ typedef $$DevelopSettingsTableCreateCompanionBuilder =
       Value<double> dehaze,
       Value<double> structure,
       Value<double> grain,
+      Value<double> defringePurple,
+      Value<double> defringeGreen,
       Value<String?> lutPath,
       Value<double> lutStrength,
       Value<String?> toneCurveJson,
@@ -38322,6 +38634,8 @@ typedef $$DevelopSettingsTableUpdateCompanionBuilder =
       Value<double> dehaze,
       Value<double> structure,
       Value<double> grain,
+      Value<double> defringePurple,
+      Value<double> defringeGreen,
       Value<String?> lutPath,
       Value<double> lutStrength,
       Value<String?> toneCurveJson,
@@ -38416,6 +38730,16 @@ class $$DevelopSettingsTableFilterComposer
 
   ColumnFilters<double> get grain => $composableBuilder(
     column: $table.grain,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get defringePurple => $composableBuilder(
+    column: $table.defringePurple,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get defringeGreen => $composableBuilder(
+    column: $table.defringeGreen,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -38534,6 +38858,16 @@ class $$DevelopSettingsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<double> get defringePurple => $composableBuilder(
+    column: $table.defringePurple,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get defringeGreen => $composableBuilder(
+    column: $table.defringeGreen,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get lutPath => $composableBuilder(
     column: $table.lutPath,
     builder: (column) => ColumnOrderings(column),
@@ -38625,6 +38959,16 @@ class $$DevelopSettingsTableAnnotationComposer
   GeneratedColumn<double> get grain =>
       $composableBuilder(column: $table.grain, builder: (column) => column);
 
+  GeneratedColumn<double> get defringePurple => $composableBuilder(
+    column: $table.defringePurple,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get defringeGreen => $composableBuilder(
+    column: $table.defringeGreen,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<String> get lutPath =>
       $composableBuilder(column: $table.lutPath, builder: (column) => column);
 
@@ -38700,6 +39044,8 @@ class $$DevelopSettingsTableTableManager
                 Value<double> dehaze = const Value.absent(),
                 Value<double> structure = const Value.absent(),
                 Value<double> grain = const Value.absent(),
+                Value<double> defringePurple = const Value.absent(),
+                Value<double> defringeGreen = const Value.absent(),
                 Value<String?> lutPath = const Value.absent(),
                 Value<double> lutStrength = const Value.absent(),
                 Value<String?> toneCurveJson = const Value.absent(),
@@ -38723,6 +39069,8 @@ class $$DevelopSettingsTableTableManager
                 dehaze: dehaze,
                 structure: structure,
                 grain: grain,
+                defringePurple: defringePurple,
+                defringeGreen: defringeGreen,
                 lutPath: lutPath,
                 lutStrength: lutStrength,
                 toneCurveJson: toneCurveJson,
@@ -38748,6 +39096,8 @@ class $$DevelopSettingsTableTableManager
                 Value<double> dehaze = const Value.absent(),
                 Value<double> structure = const Value.absent(),
                 Value<double> grain = const Value.absent(),
+                Value<double> defringePurple = const Value.absent(),
+                Value<double> defringeGreen = const Value.absent(),
                 Value<String?> lutPath = const Value.absent(),
                 Value<double> lutStrength = const Value.absent(),
                 Value<String?> toneCurveJson = const Value.absent(),
@@ -38771,6 +39121,8 @@ class $$DevelopSettingsTableTableManager
                 dehaze: dehaze,
                 structure: structure,
                 grain: grain,
+                defringePurple: defringePurple,
+                defringeGreen: defringeGreen,
                 lutPath: lutPath,
                 lutStrength: lutStrength,
                 toneCurveJson: toneCurveJson,
@@ -38837,6 +39189,8 @@ typedef $$DevelopHistoryTableCreateCompanionBuilder =
       Value<double> dehaze,
       Value<double> structure,
       Value<double> grain,
+      Value<double> defringePurple,
+      Value<double> defringeGreen,
       Value<String?> lutPath,
       Value<double> lutStrength,
       Value<String?> toneCurveJson,
@@ -38862,6 +39216,8 @@ typedef $$DevelopHistoryTableUpdateCompanionBuilder =
       Value<double> dehaze,
       Value<double> structure,
       Value<double> grain,
+      Value<double> defringePurple,
+      Value<double> defringeGreen,
       Value<String?> lutPath,
       Value<double> lutStrength,
       Value<String?> toneCurveJson,
@@ -38960,6 +39316,16 @@ class $$DevelopHistoryTableFilterComposer
 
   ColumnFilters<double> get grain => $composableBuilder(
     column: $table.grain,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get defringePurple => $composableBuilder(
+    column: $table.defringePurple,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get defringeGreen => $composableBuilder(
+    column: $table.defringeGreen,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -39083,6 +39449,16 @@ class $$DevelopHistoryTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<double> get defringePurple => $composableBuilder(
+    column: $table.defringePurple,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get defringeGreen => $composableBuilder(
+    column: $table.defringeGreen,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get lutPath => $composableBuilder(
     column: $table.lutPath,
     builder: (column) => ColumnOrderings(column),
@@ -39177,6 +39553,16 @@ class $$DevelopHistoryTableAnnotationComposer
   GeneratedColumn<double> get grain =>
       $composableBuilder(column: $table.grain, builder: (column) => column);
 
+  GeneratedColumn<double> get defringePurple => $composableBuilder(
+    column: $table.defringePurple,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get defringeGreen => $composableBuilder(
+    column: $table.defringeGreen,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<String> get lutPath =>
       $composableBuilder(column: $table.lutPath, builder: (column) => column);
 
@@ -39253,6 +39639,8 @@ class $$DevelopHistoryTableTableManager
                 Value<double> dehaze = const Value.absent(),
                 Value<double> structure = const Value.absent(),
                 Value<double> grain = const Value.absent(),
+                Value<double> defringePurple = const Value.absent(),
+                Value<double> defringeGreen = const Value.absent(),
                 Value<String?> lutPath = const Value.absent(),
                 Value<double> lutStrength = const Value.absent(),
                 Value<String?> toneCurveJson = const Value.absent(),
@@ -39276,6 +39664,8 @@ class $$DevelopHistoryTableTableManager
                 dehaze: dehaze,
                 structure: structure,
                 grain: grain,
+                defringePurple: defringePurple,
+                defringeGreen: defringeGreen,
                 lutPath: lutPath,
                 lutStrength: lutStrength,
                 toneCurveJson: toneCurveJson,
@@ -39301,6 +39691,8 @@ class $$DevelopHistoryTableTableManager
                 Value<double> dehaze = const Value.absent(),
                 Value<double> structure = const Value.absent(),
                 Value<double> grain = const Value.absent(),
+                Value<double> defringePurple = const Value.absent(),
+                Value<double> defringeGreen = const Value.absent(),
                 Value<String?> lutPath = const Value.absent(),
                 Value<double> lutStrength = const Value.absent(),
                 Value<String?> toneCurveJson = const Value.absent(),
@@ -39324,6 +39716,8 @@ class $$DevelopHistoryTableTableManager
                 dehaze: dehaze,
                 structure: structure,
                 grain: grain,
+                defringePurple: defringePurple,
+                defringeGreen: defringeGreen,
                 lutPath: lutPath,
                 lutStrength: lutStrength,
                 toneCurveJson: toneCurveJson,
@@ -42588,6 +42982,8 @@ typedef $$DevelopPresetsTableCreateCompanionBuilder =
       Value<double> dehaze,
       Value<double> structure,
       Value<double> grain,
+      Value<double> defringePurple,
+      Value<double> defringeGreen,
       Value<String?> lutPath,
       Value<double> lutStrength,
       Value<String?> toneCurveJson,
@@ -42613,6 +43009,8 @@ typedef $$DevelopPresetsTableUpdateCompanionBuilder =
       Value<double> dehaze,
       Value<double> structure,
       Value<double> grain,
+      Value<double> defringePurple,
+      Value<double> defringeGreen,
       Value<String?> lutPath,
       Value<double> lutStrength,
       Value<String?> toneCurveJson,
@@ -42707,6 +43105,16 @@ class $$DevelopPresetsTableFilterComposer
 
   ColumnFilters<double> get grain => $composableBuilder(
     column: $table.grain,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get defringePurple => $composableBuilder(
+    column: $table.defringePurple,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get defringeGreen => $composableBuilder(
+    column: $table.defringeGreen,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -42830,6 +43238,16 @@ class $$DevelopPresetsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<double> get defringePurple => $composableBuilder(
+    column: $table.defringePurple,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get defringeGreen => $composableBuilder(
+    column: $table.defringeGreen,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get lutPath => $composableBuilder(
     column: $table.lutPath,
     builder: (column) => ColumnOrderings(column),
@@ -42926,6 +43344,16 @@ class $$DevelopPresetsTableAnnotationComposer
   GeneratedColumn<double> get grain =>
       $composableBuilder(column: $table.grain, builder: (column) => column);
 
+  GeneratedColumn<double> get defringePurple => $composableBuilder(
+    column: $table.defringePurple,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get defringeGreen => $composableBuilder(
+    column: $table.defringeGreen,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<String> get lutPath =>
       $composableBuilder(column: $table.lutPath, builder: (column) => column);
 
@@ -43008,6 +43436,8 @@ class $$DevelopPresetsTableTableManager
                 Value<double> dehaze = const Value.absent(),
                 Value<double> structure = const Value.absent(),
                 Value<double> grain = const Value.absent(),
+                Value<double> defringePurple = const Value.absent(),
+                Value<double> defringeGreen = const Value.absent(),
                 Value<String?> lutPath = const Value.absent(),
                 Value<double> lutStrength = const Value.absent(),
                 Value<String?> toneCurveJson = const Value.absent(),
@@ -43031,6 +43461,8 @@ class $$DevelopPresetsTableTableManager
                 dehaze: dehaze,
                 structure: structure,
                 grain: grain,
+                defringePurple: defringePurple,
+                defringeGreen: defringeGreen,
                 lutPath: lutPath,
                 lutStrength: lutStrength,
                 toneCurveJson: toneCurveJson,
@@ -43056,6 +43488,8 @@ class $$DevelopPresetsTableTableManager
                 Value<double> dehaze = const Value.absent(),
                 Value<double> structure = const Value.absent(),
                 Value<double> grain = const Value.absent(),
+                Value<double> defringePurple = const Value.absent(),
+                Value<double> defringeGreen = const Value.absent(),
                 Value<String?> lutPath = const Value.absent(),
                 Value<double> lutStrength = const Value.absent(),
                 Value<String?> toneCurveJson = const Value.absent(),
@@ -43079,6 +43513,8 @@ class $$DevelopPresetsTableTableManager
                 dehaze: dehaze,
                 structure: structure,
                 grain: grain,
+                defringePurple: defringePurple,
+                defringeGreen: defringeGreen,
                 lutPath: lutPath,
                 lutStrength: lutStrength,
                 toneCurveJson: toneCurveJson,

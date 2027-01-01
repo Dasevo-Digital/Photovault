@@ -165,6 +165,8 @@ class ImageConverterChannel: NSObject {
                     dehaze: (args["dehaze"] as? NSNumber)?.floatValue ?? 0,
                     structure: (args["structure"] as? NSNumber)?.floatValue ?? 0,
                     grain: (args["grain"] as? NSNumber)?.floatValue ?? 0,
+                    defringePurple: (args["defringePurple"] as? NSNumber)?.floatValue ?? 0,
+                    defringeGreen: (args["defringeGreen"] as? NSNumber)?.floatValue ?? 0,
                     lensCorrectionEnabled: (args["lensCorrectionEnabled"] as? Bool) ?? true,
                     curveLut: floatArray(args["toneCurveLut"]),
                     colorCube: floatArray(args["colorCube"]),
@@ -192,6 +194,8 @@ class ImageConverterChannel: NSObject {
                             structure: (m["structure"] as? NSNumber)?.floatValue ?? 0,
                             // Körnung gilt nur für das ganze Bild (#616).
                             grain: 0,
+                            defringePurple: 0,
+                            defringeGreen: 0,
                             lensCorrectionEnabled: true,
                             // Die Sättigung der Maske kommt als Farbwürfel
                             // (#616, reglerAusMaske in entwicklungswerte.dart).
@@ -837,6 +841,9 @@ class ImageConverterChannel: NSObject {
         let structure: Float
         /// Körnung, 0..1 (#616), nur für das ganze Bild.
         let grain: Float
+        /// Farbsaum entfernen, je 0..1 (#670), nur für das ganze Bild.
+        let defringePurple: Float
+        let defringeGreen: Float
         let lensCorrectionEnabled: Bool
 
         /// Tonwertkurve und Farbmischer kommen NICHT als Regler-Zahlen an,
@@ -1306,8 +1313,13 @@ class ImageConverterChannel: NSObject {
         // Dunst vor Struktur und Klarheit (#663): Beide sollen am
         // dunstfreien Bild arbeiten. Dieselbe Reihenfolge wie im Shader-Weg
         // (wendeNachbarnAn in packages/zierbild/lib/entwickeln_nachbarn.dart).
+        // Der Farbsaum (#670) noch davor: Dunst und Struktur heben den
+        // Kontrast an Kanten und damit auch jeden Saum.
+        let ohneSaum = Entwicklungseffekte.saum(
+            input, violett: a.defringePurple, gruen: a.defringeGreen
+        )
         var image = Entwicklungseffekte.struktur(
-            Entwicklungseffekte.dunst(input, a.dehaze, context: sharedCIContext),
+            Entwicklungseffekte.dunst(ohneSaum, a.dehaze, context: sharedCIContext),
             a.structure
         )
         if a.clarity != 0 {

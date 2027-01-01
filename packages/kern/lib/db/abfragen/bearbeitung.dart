@@ -207,6 +207,8 @@ extension BearbeitungsAbfragen on AppDatabase {
         dehaze: Value(previous.dehaze),
         structure: Value(previous.structure),
         grain: Value(previous.grain),
+        defringePurple: Value(previous.defringePurple),
+        defringeGreen: Value(previous.defringeGreen),
         lutPath: Value(previous.lutPath),
         lutStrength: Value(previous.lutStrength),
         toneCurveJson: Value(previous.toneCurveJson),

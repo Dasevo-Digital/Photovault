@@ -2765,7 +2765,7 @@ class AppTexteDe extends AppTexte {
 
   @override
   String get auswUebertragenText =>
-      'Übernommen wird alles, was für das ganze Bild gilt: Belichtung, Weissabgleich, Kontrast, Lichter, Schatten, Struktur, Klarheit, Dunst entfernen, Schärfe, Rauschunterdrückung, Vignettierung, Körnung, Objektivkorrektur, Farbtabelle, Tonwertkurve und Farbmischer. Jedes Foto wird dabei neu gerendert.\n\nMasken werden nicht übertragen. Der bisherige Stand jedes Fotos bleibt in dessen Verlauf erhalten.';
+      'Übernommen wird alles, was für das ganze Bild gilt: Belichtung, Weissabgleich, Kontrast, Lichter, Schatten, Struktur, Klarheit, Dunst entfernen, Schärfe, Rauschunterdrückung, Vignettierung, Körnung, Farbsaum, Objektivkorrektur, Farbtabelle, Tonwertkurve und Farbmischer. Jedes Foto wird dabei neu gerendert.\n\nMasken werden nicht übertragen. Der bisherige Stand jedes Fotos bleibt in dessen Verlauf erhalten.';
 
   @override
   String get auswUebertragen => 'Übertragen';
@@ -3101,6 +3101,9 @@ class AppTexteDe extends AppTexte {
 
   @override
   String get entwWerkzKoernung => 'Körnung';
+
+  @override
+  String get entwWerkzFarbsaum => 'Farbsaum';
 
   @override
   String get entwWerkzKurve => 'Tonwertkurve';
@@ -6509,6 +6512,12 @@ class AppTexteDe extends AppTexte {
 
   @override
   String get entwKoernung => 'Körnung';
+
+  @override
+  String get entwFarbsaumViolett => 'Farbsaum Violett';
+
+  @override
+  String get entwFarbsaumGruen => 'Farbsaum Grün';
 
   @override
   String get entwLutKeine => 'Keine Farbtabelle';

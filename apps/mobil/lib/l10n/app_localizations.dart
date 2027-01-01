@@ -3061,6 +3061,18 @@ abstract class AppTexte {
   /// **'Körnung'**
   String get entwKoernung;
 
+  /// No description provided for @entwFarbsaumViolett.
+  ///
+  /// In de, this message translates to:
+  /// **'Farbsaum Violett'**
+  String get entwFarbsaumViolett;
+
+  /// No description provided for @entwFarbsaumGruen.
+  ///
+  /// In de, this message translates to:
+  /// **'Farbsaum Grün'**
+  String get entwFarbsaumGruen;
+
   /// No description provided for @entwAutoWeiss.
   ///
   /// In de, this message translates to:

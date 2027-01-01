@@ -125,6 +125,8 @@ mixin _Vorschau on _EntwickelnBasis {
       _dehaze = settings.dehaze;
       _structure = settings.structure;
       _grain = settings.grain;
+      _defringePurple = settings.defringePurple;
+      _defringeGreen = settings.defringeGreen;
       _lutStaerke = settings.lutStrength;
       await _ladeLut(settings.lutPath);
       _lensCorrectionEnabled = settings.lensCorrectionEnabled;
@@ -334,6 +336,8 @@ mixin _Vorschau on _EntwickelnBasis {
     dehaze: _dehaze,
     structure: _structure,
     grain: _grain,
+    defringePurple: _defringePurple,
+    defringeGreen: _defringeGreen,
     lensCorrectionEnabled: _lensCorrectionEnabled,
     toneCurve: _toneCurve,
     colorMixer: _colorMixer,

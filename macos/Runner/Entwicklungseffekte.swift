@@ -2,7 +2,7 @@ import CoreImage
 import Foundation
 
 /// Regler des Entwickelns, die Core Image nicht als fertigen Filter hat:
-/// Dunst und Struktur (#663), Körnung (#616).
+/// Dunst und Struktur (#663), Körnung (#616), Farbsaum (#670).
 ///
 /// Bewusst ohne Flutter, nur Core Image und Foundation: So lässt sich die
 /// Datei für sich übersetzen und an der Prüftafel gegen den Shader-Weg
@@ -58,6 +58,45 @@ enum Entwicklungseffekte {
         let sigma = strukturRadiusBei1600 * Double(max(e.width, e.height)) / 1600
         let weich = bild.clampedToExtent().applyingGaussianBlur(sigma: sigma).cropped(to: e)
         return kern.apply(extent: e, arguments: [bild, weich, strukturStaerke(s)]) ?? bild
+    }
+
+    // MARK: Farbsaum
+
+    /// Wie der Block „Farbsaum entfernen“ in shaders/develop_nachbarn.frag,
+    /// in sRGB-Werten. Ein allgemeiner Kern, weil er die Nachbarn im
+    /// Abstand r liest.
+    private static let saumKern = CIKernel(source: farbraum + """
+        kernel vec4 saum(sampler bild, float violett, float gruen, float r) {
+          vec2 d = destCoord();
+          vec4 q = sample(bild, samplerTransform(bild, d));
+          vec3 s = zuSrgb(clamp(q.rgb, 0.0, 1.0));
+          float l0 = helligkeit(s);
+          float l1 = helligkeit(zuSrgb(clamp(sample(bild, samplerTransform(bild, d + vec2(r, 0.0))).rgb, 0.0, 1.0)));
+          float l2 = helligkeit(zuSrgb(clamp(sample(bild, samplerTransform(bild, d - vec2(r, 0.0))).rgb, 0.0, 1.0)));
+          float l3 = helligkeit(zuSrgb(clamp(sample(bild, samplerTransform(bild, d + vec2(0.0, r))).rgb, 0.0, 1.0)));
+          float l4 = helligkeit(zuSrgb(clamp(sample(bild, samplerTransform(bild, d - vec2(0.0, r))).rgb, 0.0, 1.0)));
+          float hoch = max(max(max(l1, l2), max(l3, l4)), l0);
+          float tief = min(min(min(l1, l2), min(l3, l4)), l0);
+          float kante = smoothstep(0.08, 0.3, hoch - tief);
+          float v = smoothstep(0.02, 0.15, min(s.r, s.b) - s.g);
+          float g = smoothstep(0.02, 0.15, s.g - max(s.r, s.b));
+          float anteil = kante * clamp(violett * v + gruen * g, 0.0, 1.0);
+          return vec4(zuLinear(mix(s, vec3(l0), anteil)), q.a);
+        }
+        """)
+
+    /// Farbsaum entfernen (#670): violette ([violett]) und grüne ([gruen])
+    /// Säume an harten Kanten verlieren ihre Farbe. Der Abstand der
+    /// Nachbarn ist saumAbstand in entwicklungswerte.dart.
+    static func saum(_ bild: CIImage, violett: Float, gruen: Float) -> CIImage {
+        guard violett > 0 || gruen > 0, let kern = saumKern else { return bild }
+        let e = bild.extent
+        let r = max(1, (1.5 * Double(max(e.width, e.height)) / 1600).rounded())
+        return kern.apply(
+            extent: e,
+            roiCallback: { _, rect in rect.insetBy(dx: -CGFloat(r) - 1, dy: -CGFloat(r) - 1) },
+            arguments: [bild.clampedToExtent(), violett, gruen, Float(r)]
+        ) ?? bild
     }
 
     // MARK: Körnung

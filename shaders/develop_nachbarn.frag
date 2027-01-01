@@ -22,6 +22,9 @@ uniform float uClipWarn;  // Beschneidungswarnung, nur Anzeige
 uniform float uStruktur;  // Stärke der Struktur (#663), 0 = aus
 uniform float uKorn;      // Ausschlag der Körnung in sRGB (#616), 0 = aus
 uniform float uKornZelle; // Kante eines Korns in Punkten
+uniform float uSaumViolett; // Farbsaum entfernen, violett (#670), 0 = aus
+uniform float uSaumGruen;   // Farbsaum entfernen, grün
+uniform float uSaumAbstand; // Abstand der Nachbarn in ganzen Punkten
 
 uniform sampler2D uBild;
 uniform sampler2D uWeich;
@@ -71,6 +74,30 @@ void main() {
   vec4 quelle = texture(uBild, uv);
   vec3 x = srgbToLinear(quelle.rgb);
   vec3 weich = srgbToLinear(texture(uWeich, uv).rgb);
+
+  // Farbsaum entfernen (#670): An einer harten Kante (grosser Unterschied
+  // der Helligkeit zwischen den Nachbarn im Abstand uSaumAbstand) verliert
+  // ein violetter oder grüner Punkt seine Farbe, zur Helligkeit hin. Fern
+  // von Kanten bleibt Violett und Grün, wie es ist. In sRGB-Werten, wie
+  // Entwicklungseffekte.swift.
+  if (uSaumViolett > 0.0 || uSaumGruen > 0.0) {
+    vec2 dx = vec2(uSaumAbstand, 0.0) / uSize;
+    vec2 dy = vec2(0.0, uSaumAbstand) / uSize;
+    float l1 = luma(texture(uBild, uv + dx).rgb);
+    float l2 = luma(texture(uBild, uv - dx).rgb);
+    float l3 = luma(texture(uBild, uv + dy).rgb);
+    float l4 = luma(texture(uBild, uv - dy).rgb);
+    float l0 = luma(quelle.rgb);
+    float hoch = max(max(max(l1, l2), max(l3, l4)), l0);
+    float tief = min(min(min(l1, l2), min(l3, l4)), l0);
+    float kante = smoothstep(0.08, 0.3, hoch - tief);
+    vec3 s = quelle.rgb;
+    float violett = smoothstep(0.02, 0.15, min(s.r, s.b) - s.g);
+    float gruen = smoothstep(0.02, 0.15, s.g - max(s.r, s.b));
+    float anteil = kante * clamp(uSaumViolett * violett + uSaumGruen * gruen,
+                                 0.0, 1.0);
+    x = srgbToLinear(mix(s, vec3(l0), anteil));
+  }
 
   // Schärfe (CISharpenLuminance): nur die Helligkeit, damit an Kanten
   // keine Farbsäume entstehen.

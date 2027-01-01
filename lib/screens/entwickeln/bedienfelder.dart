@@ -1295,6 +1295,23 @@ mixin _Bedienfelder on _EntwickelnBasis {
       (v) => setState(() => _grain = v),
       imShader: _EntwickelnBasis._shaderIstGenau,
     ),
+    // Farbsaum entfernen (#670): violette und grüne Säume an Kanten.
+    _slider(
+      AppTexte.of(context).entwFarbsaumViolett,
+      _defringePurple,
+      0,
+      1,
+      (v) => setState(() => _defringePurple = v),
+      imShader: _EntwickelnBasis._shaderIstGenau,
+    ),
+    _slider(
+      AppTexte.of(context).entwFarbsaumGruen,
+      _defringeGreen,
+      0,
+      1,
+      (v) => setState(() => _defringeGreen = v),
+      imShader: _EntwickelnBasis._shaderIstGenau,
+    ),
     if (DevelopRender.ohneWirkung.isNotEmpty)
       Padding(
         padding: const EdgeInsets.only(top: 4, bottom: 4),

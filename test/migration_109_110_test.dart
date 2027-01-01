@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kern/db/database.dart';
 import 'package:sqlite3/sqlite3.dart' as sqlite;
 
-/// Schritt 110 (#663, #616): neue Regler des Entwickelns als Spalten der
+/// Schritt 110 (#663, #616, #670): neue Regler des Entwickelns als Spalten der
 /// Einstellungen, des Verlaufs, der Vorgaben und der Masken. Bestehende
 /// Zeilen bekommen den neutralen Wert 0 – den Regler gab es damals
 /// nicht –, und ein zweiter Lauf des Schritts stört nicht.
@@ -15,11 +15,13 @@ void main() {
   late File datei;
 
   /// Die Spalten, die Schritt 110 bringt, je Tabelle.
+  const beide = ['dehaze', 'structure'];
+  const saum = ['defringe_purple', 'defringe_green'];
   const neu = {
-    'develop_settings': ['dehaze', 'structure', 'grain'],
-    'develop_history': ['dehaze', 'structure', 'grain'],
-    'develop_presets': ['dehaze', 'structure', 'grain'],
-    'develop_masks': ['dehaze', 'structure', 'saturation'],
+    'develop_settings': [...beide, 'grain', ...saum],
+    'develop_history': [...beide, 'grain', ...saum],
+    'develop_presets': [...beide, 'grain', ...saum],
+    'develop_masks': [...beide, 'saturation'],
   };
 
   setUp(() async {

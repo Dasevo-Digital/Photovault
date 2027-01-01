@@ -114,6 +114,7 @@ const ENTW_NACHBARN = `#version 300 es
 precision highp float;
 uniform vec2 uSize;
 uniform float uSchaerfe, uRauschen, uKlarheit, uVignette, uStruktur, uKorn, uKornZelle;
+uniform float uSaumViolett, uSaumGruen, uSaumAbstand;
 uniform sampler2D uBild, uWeich;
 out vec4 fragColor;
 ${ENTW_FARBRAUM}
@@ -136,6 +137,19 @@ void main() {
   vec4 quelle = texture(uBild, uv);
   vec3 x = srgbToLinear(quelle.rgb);
   vec3 weich = srgbToLinear(texture(uWeich, uv).rgb);
+  // Farbsaum entfernen (#670), wie shaders/develop_nachbarn.frag.
+  if (uSaumViolett > 0.0 || uSaumGruen > 0.0) {
+    vec2 dx = vec2(uSaumAbstand, 0.0) / uSize, dy = vec2(0.0, uSaumAbstand) / uSize;
+    float l1 = luma(texture(uBild, uv + dx).rgb), l2 = luma(texture(uBild, uv - dx).rgb);
+    float l3 = luma(texture(uBild, uv + dy).rgb), l4 = luma(texture(uBild, uv - dy).rgb);
+    float l0 = luma(quelle.rgb);
+    float hoch = max(max(max(l1, l2), max(l3, l4)), l0), tief = min(min(min(l1, l2), min(l3, l4)), l0);
+    float kante = smoothstep(0.08, 0.3, hoch - tief);
+    vec3 s = quelle.rgb;
+    float violett = smoothstep(0.02, 0.15, min(s.r, s.b) - s.g);
+    float gruen = smoothstep(0.02, 0.15, s.g - max(s.r, s.b));
+    x = srgbToLinear(mix(s, vec3(l0), kante * clamp(uSaumViolett * violett + uSaumGruen * gruen, 0.0, 1.0)));
+  }
   if (uSchaerfe != 0.0) x += vec3(uSchaerfe * (luma(x) - luma(weich)));
   if (uRauschen > 0.0) {
     vec3 detail = x - weich;
@@ -331,6 +345,8 @@ const ENTW_REGLER = [
   { spalte: 'noise_reduction', name: 'Rauschminderung', min: 0, max: 1, schritt: 0.01 },
   { spalte: 'vignette', name: 'Vignettierung', min: -1, max: 1, schritt: 0.01 },
   { spalte: 'grain', name: 'Körnung', min: 0, max: 1, schritt: 0.01 },
+  { spalte: 'defringe_purple', name: 'Farbsaum Violett', min: 0, max: 1, schritt: 0.01 },
+  { spalte: 'defringe_green', name: 'Farbsaum Grün', min: 0, max: 1, schritt: 0.01 },
 ];
 
 // develop_nachbarn.dart
@@ -341,6 +357,7 @@ const entwKlarheitStaerke = (c) => (c > 0 ? 1.5 * c : 0.5 * c);
 const entwStrukturSigma = (b, h) => (5 * Math.max(b, h)) / 1600;
 const entwStrukturStaerke = (s) => (s > 0 ? 1.5 * s : 0.75 * s);
 const entwKornZelle = (b, h) => Math.max(b, h) / 1600;
+const entwSaumAbstand = (b, h) => Math.max(1, Math.round((1.5 * Math.max(b, h)) / 1600));
 
 let entw = null;
 let entwK = null;
@@ -468,7 +485,7 @@ function entwRechne(k, werte, breite, hoehe, weg) {
     entwZeichne(k, k.weich, v, breite, hoehe, (f, b, f2) => { f2('uRichtung', 0, 1); f('uSigma', sigma); b('uBild', h.textur); });
     return v;
   };
-  const stufe = (bild, weichBild, { schaerfe = 0, rauschen = 0, klarheit = 0, vignette = 0, struktur = 0, korn = 0 }) => {
+  const stufe = (bild, weichBild, { schaerfe = 0, rauschen = 0, klarheit = 0, vignette = 0, struktur = 0, korn = 0, saumViolett = 0, saumGruen = 0 }) => {
     const aus = neu();
     entwZeichne(k, k.nachbarn, aus, breite, hoehe, (f, b) => {
       f('uSchaerfe', schaerfe);
@@ -478,6 +495,9 @@ function entwRechne(k, werte, breite, hoehe, weg) {
       f('uStruktur', struktur);
       f('uKorn', korn);
       f('uKornZelle', entwKornZelle(breite, hoehe));
+      f('uSaumViolett', saumViolett);
+      f('uSaumGruen', saumGruen);
+      f('uSaumAbstand', entwSaumAbstand(breite, hoehe));
       b('uBild', bild.textur);
       b('uWeich', weichBild.textur);
     });
@@ -485,6 +505,10 @@ function entwRechne(k, werte, breite, hoehe, weg) {
   };
   if (werte.sharpness > 0) x = stufe(x, weich(x, ENTW_SCHAERFE_SIGMA), { schaerfe: 2 * werte.sharpness });
   if (werte.noise_reduction > 0) x = stufe(x, weich(x, ENTW_RAUSCHEN_SIGMA), { rauschen: werte.noise_reduction });
+  // Farbsaum vor Dunst und Struktur, wie am Rechner (#670).
+  if (werte.defringe_purple > 0 || werte.defringe_green > 0) {
+    x = stufe(x, x, { saumViolett: werte.defringe_purple || 0, saumGruen: werte.defringe_green || 0 });
+  }
   // Dunst vor Struktur und Klarheit, wie am Rechner.
   if (werte.dehaze) x = entwDunst(k, x, werte.dehaze, breite, hoehe, neu, weg);
   if (werte.structure) x = stufe(x, weich(x, entwStrukturSigma(breite, hoehe)), { struktur: entwStrukturStaerke(werte.structure) });
@@ -581,7 +605,7 @@ function entwSchneide(quelle, z) {
   return ziel;
 }
 
-const ENTW_NEUTRAL = { exposure: 0, contrast: 0, highlights: 0, shadows: 0, temperature: null, tint: null, clarity: 0, sharpness: 0, noise_reduction: 0, vignette: 0, dehaze: 0, structure: 0, grain: 0 };
+const ENTW_NEUTRAL = { exposure: 0, contrast: 0, highlights: 0, shadows: 0, temperature: null, tint: null, clarity: 0, sharpness: 0, noise_reduction: 0, vignette: 0, dehaze: 0, structure: 0, grain: 0, defringe_purple: 0, defringe_green: 0 };
 
 // Auf den Bildschirm, in der Grösse der Leinwand.
 function entwZeigeJetzt() {
@@ -722,6 +746,8 @@ async function zeigeEntwickeln(id) {
       dehaze: e.dehaze ?? 0,
       structure: e.structure ?? 0,
       grain: e.grain ?? 0,
+      defringe_purple: e.defringe_purple ?? 0,
+      defringe_green: e.defringe_green ?? 0,
     },
   };
   const { gl } = k;

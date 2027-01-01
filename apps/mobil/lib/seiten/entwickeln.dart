@@ -152,6 +152,24 @@ final List<_Regler> _regler = [
     vorgabe: 0,
     weissabgleich: false,
   ),
+  (
+    spalte: 'defringe_purple',
+    name: (t) => t.entwFarbsaumViolett,
+    min: 0,
+    max: 1,
+    schritt: 0.01,
+    vorgabe: 0,
+    weissabgleich: false,
+  ),
+  (
+    spalte: 'defringe_green',
+    name: (t) => t.entwFarbsaumGruen,
+    min: 0,
+    max: 1,
+    schritt: 0.01,
+    vorgabe: 0,
+    weissabgleich: false,
+  ),
 ];
 
 /// Formate, die das Telefon selbst dekodiert – wie im Browser
@@ -309,6 +327,8 @@ class _EntwickelnState extends State<Entwickeln> {
             'dehaze': e?.dehaze ?? 0,
             'structure': e?.structure ?? 0,
             'grain': e?.grain ?? 0,
+            'defringe_purple': e?.defringePurple ?? 0,
+            'defringe_green': e?.defringeGreen ?? 0,
           });
       });
       await _rechne();
@@ -335,6 +355,8 @@ class _EntwickelnState extends State<Entwickeln> {
       dehaze: w('dehaze'),
       structure: w('structure'),
       grain: w('grain'),
+      defringePurple: w('defringe_purple'),
+      defringeGreen: w('defringe_green'),
       lensCorrectionEnabled: _e?.lensCorrectionEnabled ?? true,
       toneCurve: _kurve,
       colorMixer: _mischer,
@@ -466,6 +488,8 @@ class _EntwickelnState extends State<Entwickeln> {
             dehaze: Value(w('dehaze')),
             structure: Value(w('structure')),
             grain: Value(w('grain')),
+            defringePurple: Value(w('defringe_purple')),
+            defringeGreen: Value(w('defringe_green')),
             lensCorrectionEnabled: Value(e?.lensCorrectionEnabled ?? true),
             lutPath: Value(farbtabellenpfad(e?.lutPath)),
             lutStrength: Value(e?.lutStrength ?? 1),

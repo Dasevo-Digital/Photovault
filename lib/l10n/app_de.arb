@@ -1577,7 +1577,7 @@
       }
     }
   },
-  "auswUebertragenText": "Übernommen wird alles, was für das ganze Bild gilt: Belichtung, Weissabgleich, Kontrast, Lichter, Schatten, Struktur, Klarheit, Dunst entfernen, Schärfe, Rauschunterdrückung, Vignettierung, Körnung, Objektivkorrektur, Farbtabelle, Tonwertkurve und Farbmischer. Jedes Foto wird dabei neu gerendert.\n\nMasken werden nicht übertragen. Der bisherige Stand jedes Fotos bleibt in dessen Verlauf erhalten.",
+  "auswUebertragenText": "Übernommen wird alles, was für das ganze Bild gilt: Belichtung, Weissabgleich, Kontrast, Lichter, Schatten, Struktur, Klarheit, Dunst entfernen, Schärfe, Rauschunterdrückung, Vignettierung, Körnung, Farbsaum, Objektivkorrektur, Farbtabelle, Tonwertkurve und Farbmischer. Jedes Foto wird dabei neu gerendert.\n\nMasken werden nicht übertragen. Der bisherige Stand jedes Fotos bleibt in dessen Verlauf erhalten.",
   "auswUebertragen": "Übertragen",
   "auswUebertrageLaeuft": "Übertrage Entwicklung …",
   "auswUebertragenGescheitert": "{anzahl, plural, =1{Ein Foto wurde nicht übertragen} other{{anzahl} Fotos wurden nicht übertragen}} – das Original oder die Farbtabelle fehlt auf diesem Rechner, oder das Rendern scheiterte: {namen}",
@@ -1751,6 +1751,7 @@
   "entwWerkzDunst": "Dunst entfernen",
   "entwWerkzStruktur": "Struktur",
   "entwWerkzKoernung": "Körnung",
+  "entwWerkzFarbsaum": "Farbsaum",
   "entwWerkzKurve": "Tonwertkurve",
   "entwWerkzFarbmischer": "Farbmischer",
   "entwWerkzFarbtabelle": "Farbtabelle",
@@ -4060,6 +4061,8 @@
   "entwDunst": "Dunst entfernen",
   "entwStruktur": "Struktur",
   "entwKoernung": "Körnung",
+  "entwFarbsaumViolett": "Farbsaum Violett",
+  "entwFarbsaumGruen": "Farbsaum Grün",
   "entwLutKeine": "Keine Farbtabelle",
   "entwLutWaehlen": "Farbtabelle wählen (.cube)",
   "entwLutEntfernen": "Farbtabelle entfernen",

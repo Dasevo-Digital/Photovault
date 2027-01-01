@@ -4532,7 +4532,7 @@ abstract class AppTexte {
   /// No description provided for @auswUebertragenText.
   ///
   /// In de, this message translates to:
-  /// **'Übernommen wird alles, was für das ganze Bild gilt: Belichtung, Weissabgleich, Kontrast, Lichter, Schatten, Struktur, Klarheit, Dunst entfernen, Schärfe, Rauschunterdrückung, Vignettierung, Körnung, Objektivkorrektur, Farbtabelle, Tonwertkurve und Farbmischer. Jedes Foto wird dabei neu gerendert.\n\nMasken werden nicht übertragen. Der bisherige Stand jedes Fotos bleibt in dessen Verlauf erhalten.'**
+  /// **'Übernommen wird alles, was für das ganze Bild gilt: Belichtung, Weissabgleich, Kontrast, Lichter, Schatten, Struktur, Klarheit, Dunst entfernen, Schärfe, Rauschunterdrückung, Vignettierung, Körnung, Farbsaum, Objektivkorrektur, Farbtabelle, Tonwertkurve und Farbmischer. Jedes Foto wird dabei neu gerendert.\n\nMasken werden nicht übertragen. Der bisherige Stand jedes Fotos bleibt in dessen Verlauf erhalten.'**
   String get auswUebertragenText;
 
   /// No description provided for @auswUebertragen.
@@ -5152,6 +5152,12 @@ abstract class AppTexte {
   /// In de, this message translates to:
   /// **'Körnung'**
   String get entwWerkzKoernung;
+
+  /// No description provided for @entwWerkzFarbsaum.
+  ///
+  /// In de, this message translates to:
+  /// **'Farbsaum'**
+  String get entwWerkzFarbsaum;
 
   /// No description provided for @entwWerkzKurve.
   ///
@@ -10320,6 +10326,18 @@ abstract class AppTexte {
   /// In de, this message translates to:
   /// **'Körnung'**
   String get entwKoernung;
+
+  /// No description provided for @entwFarbsaumViolett.
+  ///
+  /// In de, this message translates to:
+  /// **'Farbsaum Violett'**
+  String get entwFarbsaumViolett;
+
+  /// No description provided for @entwFarbsaumGruen.
+  ///
+  /// In de, this message translates to:
+  /// **'Farbsaum Grün'**
+  String get entwFarbsaumGruen;
 
   /// No description provided for @entwLutKeine.
   ///

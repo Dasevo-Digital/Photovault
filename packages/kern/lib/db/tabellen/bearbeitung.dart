@@ -71,10 +71,12 @@ class DevelopPresets extends Table {
   RealColumn get clarity => real().withDefault(const Constant(0))();
   RealColumn get vignette => real().withDefault(const Constant(0))();
 
-  /// Wie in [DevelopSettings]. Seit Schema 110 (#663, #616).
+  /// Wie in [DevelopSettings]. Seit Schema 110 (#663, #616, #670).
   RealColumn get dehaze => real().withDefault(const Constant(0))();
   RealColumn get structure => real().withDefault(const Constant(0))();
   RealColumn get grain => real().withDefault(const Constant(0))();
+  RealColumn get defringePurple => real().withDefault(const Constant(0))();
+  RealColumn get defringeGreen => real().withDefault(const Constant(0))();
 
   /// Der Pfad der Farbtabelle wandert mit. Zeigt er ins Leere, weil die
   /// `.cube`-Datei inzwischen fehlt, greift die Vorgabe ohne sie – der
@@ -275,6 +277,12 @@ class DevelopSettings extends Table {
   /// Ausschnitt vergrössert es wie beim Film. Seit Schema 110.
   RealColumn get grain => real().withDefault(const Constant(0))();
 
+  /// Farbsaum entfernen, je 0..1 (#670): nimmt violetten bzw. grünen
+  /// Säumen an harten Kanten die Farbe (Farbquerfehler des Objektivs).
+  /// Seit Schema 110.
+  RealColumn get defringePurple => real().withDefault(const Constant(0))();
+  RealColumn get defringeGreen => real().withDefault(const Constant(0))();
+
   /// Eine importierte Farbtabelle (`.cube`), relativ zur Bibliothek, und
   /// wie stark sie wirkt.
   ///
@@ -360,10 +368,12 @@ class DevelopHistory extends Table {
   RealColumn get clarity => real().withDefault(const Constant(0))();
   RealColumn get vignette => real().withDefault(const Constant(0))();
 
-  /// Wie in [DevelopSettings]. Seit Schema 110 (#663, #616).
+  /// Wie in [DevelopSettings]. Seit Schema 110 (#663, #616, #670).
   RealColumn get dehaze => real().withDefault(const Constant(0))();
   RealColumn get structure => real().withDefault(const Constant(0))();
   RealColumn get grain => real().withDefault(const Constant(0))();
+  RealColumn get defringePurple => real().withDefault(const Constant(0))();
+  RealColumn get defringeGreen => real().withDefault(const Constant(0))();
   TextColumn get lutPath => text().nullable()();
   RealColumn get lutStrength => real().withDefault(const Constant(1))();
 

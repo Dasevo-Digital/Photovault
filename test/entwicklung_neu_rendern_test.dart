@@ -44,6 +44,8 @@ void main() {
         dehaze: 0.35,
         structure: -0.2,
         grain: 0.3,
+        defringePurple: 0.6,
+        defringeGreen: 0.2,
         clarity: 0.4,
         vignette: -0.3,
         lutPath: lutPath,
@@ -70,11 +72,13 @@ void main() {
         r.dehaze,
         r.structure,
         r.grain,
+        r.defringePurple,
+        r.defringeGreen,
         r.lutStrength,
       ],
       [
         0.4, 5200, 6, 0.2, 0.1, -0.3, 0.25, 0.15, 0.4, -0.3, 0.35, -0.2, //
-        0.3, 0.5,
+        0.3, 0.6, 0.2, 0.5,
       ],
     );
     expect(r.lensCorrectionEnabled, isFalse);
@@ -98,7 +102,8 @@ void main() {
         'highlights', 'sharpness', 'noise_reduction',
         'lens_correction_enabled', 'clarity', 'vignette', 'lut_path',
         'lut_strength', 'tone_curve_json', 'color_mixer_json',
-        'dehaze', 'structure', 'grain', //
+        'dehaze', 'structure', 'grain', 'defringe_purple', //
+        'defringe_green',
       },
     );
   });

@@ -2005,6 +2005,12 @@ class AppTexteDe extends AppTexte {
   String get entwKoernung => 'Körnung';
 
   @override
+  String get entwFarbsaumViolett => 'Farbsaum Violett';
+
+  @override
+  String get entwFarbsaumGruen => 'Farbsaum Grün';
+
+  @override
   String get entwAutoWeiss => 'Automatischer Weissabgleich';
 
   @override

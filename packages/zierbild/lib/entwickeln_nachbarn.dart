@@ -6,8 +6,8 @@ import 'package:kern/services/entwicklungswerte.dart';
 
 import 'entwickeln_shader.dart' show texturVonBytes;
 
-/// Schärfe, Rauschminderung, Dunst, Struktur, Klarheit, Vignettierung und
-/// Körnung auf der GPU.
+/// Schärfe, Rauschminderung, Farbsaum, Dunst, Struktur, Klarheit,
+/// Vignettierung und Körnung auf der GPU.
 ///
 /// Diese Regler brauchen Nachbarpixel, und der Entwickeln-Shader
 /// (develop_adjustments.frag) sieht je Aufruf nur einen. Sie laufen
@@ -143,7 +143,9 @@ bool brauchtNachbarn(DevelopAdjustments a) =>
     a.vignette != 0 ||
     a.dehaze != 0 ||
     a.structure != 0 ||
-    a.grain != 0;
+    a.grain != 0 ||
+    a.defringePurple > 0 ||
+    a.defringeGreen > 0;
 
 /// Höchste Auslenkung des Korns in sRGB-Werten bei Körnung 1 (#616), wie
 /// kornHub in Entwicklungseffekte.swift.
@@ -183,6 +185,19 @@ Future<ui.Image> wendeNachbarnAn(
   if (a.noiseReduction > 0) {
     final weich = await _weich(x, rauschenSigma, shader, aufraeumen);
     x = await _stufe(x, weich, shader, aufraeumen, rauschen: a.noiseReduction);
+  }
+  // Farbsaum (#670) vor Dunst und Struktur: Die heben den Kontrast an
+  // Kanten und damit auch jeden Saum. Dieselbe Stelle wie unter macOS.
+  if (a.defringePurple > 0 || a.defringeGreen > 0) {
+    x = await _stufe(
+      x,
+      x,
+      shader,
+      aufraeumen,
+      saumViolett: a.defringePurple,
+      saumGruen: a.defringeGreen,
+      saumAbstand: saumAbstand(x.width, x.height).toDouble(),
+    );
   }
   // Dunst vor Struktur und Klarheit: Beide sollen am dunstfreien Bild
   // arbeiten, nicht den Schleier mit betonen. Dieselbe Reihenfolge wie
@@ -261,6 +276,9 @@ Future<ui.Image> _stufe(
   double struktur = 0,
   double korn = 0,
   double kornZelle = 1,
+  double saumViolett = 0,
+  double saumGruen = 0,
+  double saumAbstand = 1,
   bool beschneidungZeigen = false,
 }) async {
   final ergebnis = await _durchgang(bild, shader.stufe, (s) {
@@ -273,6 +291,9 @@ Future<ui.Image> _stufe(
       ..setFloat(7, struktur)
       ..setFloat(8, korn)
       ..setFloat(9, kornZelle)
+      ..setFloat(10, saumViolett)
+      ..setFloat(11, saumGruen)
+      ..setFloat(12, saumAbstand)
       ..setImageSampler(0, bild)
       ..setImageSampler(1, weich);
   });

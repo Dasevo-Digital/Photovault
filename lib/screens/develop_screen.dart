@@ -338,6 +338,8 @@ abstract class _EntwickelnBasis extends State<DevelopScreen> {
   double _dehaze = 0;
   double _structure = 0;
   double _grain = 0;
+  double _defringePurple = 0;
+  double _defringeGreen = 0;
 
   /// Die importierte Farbtabelle: der Pfad in der Bibliothek, die bereits
   /// eingelesene Tabelle und wie stark sie wirkt.
@@ -1030,6 +1032,7 @@ String werkzeugName(AppTexte t, Entwicklungswerkzeug w) => switch (w) {
   Entwicklungswerkzeug.dunst => t.entwWerkzDunst,
   Entwicklungswerkzeug.struktur => t.entwWerkzStruktur,
   Entwicklungswerkzeug.koernung => t.entwWerkzKoernung,
+  Entwicklungswerkzeug.farbsaum => t.entwWerkzFarbsaum,
   Entwicklungswerkzeug.tonwertkurve => t.entwWerkzKurve,
   Entwicklungswerkzeug.farbmischer => t.entwWerkzFarbmischer,
   Entwicklungswerkzeug.zuschnitt => t.zuschnittTitel,

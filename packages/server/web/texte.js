@@ -811,6 +811,8 @@ const EN = {
   'Rauschminderung': 'Noise reduction',
   'Vignettierung': 'Vignette',
   'Körnung': 'Grain',
+  'Farbsaum Violett': 'Purple fringe',
+  'Farbsaum Grün': 'Green fringe',
   'Automatischer Weissabgleich': 'Automatic white balance',
   'Vorher': 'Before',
   'Gedrückt halten zeigt das Original': 'Hold to show the original',

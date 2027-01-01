@@ -2001,6 +2001,12 @@ class AppTexteEn extends AppTexte {
   String get entwKoernung => 'Grain';
 
   @override
+  String get entwFarbsaumViolett => 'Purple fringe';
+
+  @override
+  String get entwFarbsaumGruen => 'Green fringe';
+
+  @override
   String get entwAutoWeiss => 'Automatic white balance';
 
   @override

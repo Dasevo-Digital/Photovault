@@ -24,6 +24,8 @@ mixin _Verlauf on _EntwickelnBasis {
     dehaze: e.dehaze,
     structure: e.structure,
     grain: e.grain,
+    defringePurple: e.defringePurple,
+    defringeGreen: e.defringeGreen,
     lensCorrectionEnabled: e.lensCorrectionEnabled,
     toneCurve: toneCurveAus(e.toneCurveJson),
     colorMixer: colorMixerAus(e.colorMixerJson),
@@ -45,6 +47,8 @@ mixin _Verlauf on _EntwickelnBasis {
       _dehaze = stand.dehaze;
       _structure = stand.structure;
       _grain = stand.grain;
+      _defringePurple = stand.defringePurple;
+      _defringeGreen = stand.defringeGreen;
       _lutStaerke = stand.lutStrength;
       _lensCorrectionEnabled = stand.lensCorrectionEnabled;
       _toneCurve = stand.toneCurve;
@@ -275,6 +279,8 @@ mixin _Verlauf on _EntwickelnBasis {
           dehaze: Value(a.dehaze),
           structure: Value(a.structure),
           grain: Value(a.grain),
+          defringePurple: Value(a.defringePurple),
+          defringeGreen: Value(a.defringeGreen),
           lutPath: Value(_lutPfad),
           lutStrength: Value(a.lutStrength),
           toneCurveJson: Value(
@@ -338,6 +344,8 @@ mixin _Verlauf on _EntwickelnBasis {
       _dehaze = gewaehlt.dehaze;
       _structure = gewaehlt.structure;
       _grain = gewaehlt.grain;
+      _defringePurple = gewaehlt.defringePurple;
+      _defringeGreen = gewaehlt.defringeGreen;
       _lensCorrectionEnabled = gewaehlt.lensCorrectionEnabled;
       _lutStaerke = gewaehlt.lutStrength;
       _toneCurve = toneCurveAus(gewaehlt.toneCurveJson);
@@ -385,6 +393,8 @@ mixin _Verlauf on _EntwickelnBasis {
         dehaze: a.dehaze,
         structure: a.structure,
         grain: a.grain,
+        defringePurple: a.defringePurple,
+        defringeGreen: a.defringeGreen,
         lutPath: _lutPfad,
         lutStrength: a.lutStrength,
         lensCorrectionEnabled: a.lensCorrectionEnabled,
@@ -421,6 +431,8 @@ mixin _Verlauf on _EntwickelnBasis {
       _dehaze = w.dehaze;
       _structure = w.structure;
       _grain = w.grain;
+      _defringePurple = w.defringePurple;
+      _defringeGreen = w.defringeGreen;
       _lutStaerke = w.lutStrength;
       _lensCorrectionEnabled = w.lensCorrectionEnabled;
       _toneCurve = toneCurveAus(w.toneCurveJson);
@@ -455,6 +467,8 @@ mixin _Verlauf on _EntwickelnBasis {
       dehaze: a.dehaze,
       structure: a.structure,
       grain: a.grain,
+      defringePurple: a.defringePurple,
+      defringeGreen: a.defringeGreen,
       lutPath: _lutPfad,
       lutStrength: a.lutStrength,
       lensCorrectionEnabled: a.lensCorrectionEnabled,

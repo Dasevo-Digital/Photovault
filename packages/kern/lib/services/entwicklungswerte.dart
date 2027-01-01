@@ -61,6 +61,11 @@ class DevelopAdjustments {
   /// unbeschnittenen Bild, ein Ausschnitt vergrössert es wie beim Film.
   final double grain;
 
+  /// Farbsaum entfernen, je 0..1 (#670): violette und grüne Säume an
+  /// harten Kanten verlieren ihre Farbe. Nur für das ganze Bild.
+  final double defringePurple;
+  final double defringeGreen;
+
   final bool lensCorrectionEnabled;
 
   /// Tonwertkurve und Farbmischer (siehe develop_color.dart). Anders als
@@ -93,6 +98,8 @@ class DevelopAdjustments {
     this.dehaze = 0,
     this.structure = 0,
     this.grain = 0,
+    this.defringePurple = 0,
+    this.defringeGreen = 0,
     this.lensCorrectionEnabled = true,
     this.toneCurve = ToneCurve.neutral,
     this.colorMixer = ColorMixer.neutral,
@@ -132,6 +139,8 @@ class DevelopAdjustments {
     dehaze: dehaze,
     structure: structure,
     grain: grain,
+    defringePurple: defringePurple,
+    defringeGreen: defringeGreen,
     lensCorrectionEnabled: lensCorrectionEnabled,
     toneCurve: toneCurve,
     colorMixer: colorMixer,
@@ -161,6 +170,8 @@ class DevelopAdjustments {
     'dehaze': dehaze,
     'structure': structure,
     'grain': grain,
+    'defringePurple': defringePurple,
+    'defringeGreen': defringeGreen,
     'lensCorrectionEnabled': lensCorrectionEnabled,
     if (!toneCurve.istNeutral) 'toneCurveLut': buildCurveLut(toneCurve),
     if (brauchtFarbwuerfel) ...{
@@ -271,6 +282,8 @@ DevelopAdjustments reglerAusEinstellungen(
   dehaze: d.dehaze,
   structure: d.structure,
   grain: d.grain,
+  defringePurple: d.defringePurple,
+  defringeGreen: d.defringeGreen,
   lensCorrectionEnabled: d.lensCorrectionEnabled,
   toneCurve: toneCurveAus(d.toneCurveJson),
   colorMixer: colorMixerAus(d.colorMixerJson),
@@ -311,6 +324,13 @@ ColorMixer maskenmischer(double saettigung) => saettigung == 0
 /// dieser Grösse: 1 bei 1600 Punkten langer Seite, wie die Radien der
 /// übrigen Regler. In jedem Renderweg dieselbe Zahl.
 double kornZelle(int breite, int hoehe) => math.max(breite, hoehe) / 1600;
+
+/// Wie weit der Farbsaum-Regler (#670) zu beiden Seiten nach einer Kante
+/// sucht, in ganzen Punkten: 1,5 bei 1600 Punkten langer Seite, mindestens
+/// einer. Ganze Punkte, damit jeder Renderweg genau dieselben Nachbarn
+/// liest, ob er zwischen Punkten mittelt oder nicht.
+int saumAbstand(int breite, int hoehe) =>
+    math.max(1, (1.5 * math.max(breite, hoehe) / 1600).round());
 
 /// Lädt die Farbtabelle unter [relativerPfad], wenn eine hinterlegt ist.
 ///

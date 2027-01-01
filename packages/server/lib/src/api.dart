@@ -2335,6 +2335,8 @@ class _Api {
               'dehaze': e.dehaze,
               'structure': e.structure,
               'grain': e.grain,
+              'defringe_purple': e.defringePurple,
+              'defringe_green': e.defringeGreen,
               'lut_path': lutPfad,
               'lut_strength': e.lutStrength,
               'lens_correction_enabled': e.lensCorrectionEnabled,
