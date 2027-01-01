@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -2747,7 +2748,7 @@ class AppTexteEn extends AppTexte {
 
   @override
   String get auswUebertragenText =>
-      'Everything that applies to the whole image is carried over: exposure, white balance, contrast, highlights, shadows, clarity, sharpness, noise reduction, vignette, lens correction, colour table, tone curve and colour mixer. Each photo is re-rendered.\n\nMasks are not carried over. Each photo\'s previous state stays in its history.';
+      'Everything that applies to the whole image is carried over: exposure, white balance, contrast, highlights, shadows, texture, clarity, dehaze, sharpness, noise reduction, vignette, lens correction, colour table, tone curve and colour mixer. Each photo is re-rendered.\n\nMasks are not carried over. Each photo\'s previous state stays in its history.';
 
   @override
   String get auswUebertragen => 'Paste';
@@ -3074,6 +3075,12 @@ class AppTexteEn extends AppTexte {
 
   @override
   String get entwWerkzVignettierung => 'Vignette';
+
+  @override
+  String get entwWerkzDunst => 'Dehaze';
+
+  @override
+  String get entwWerkzStruktur => 'Texture';
 
   @override
   String get entwWerkzKurve => 'Tone curve';
@@ -6432,6 +6439,12 @@ class AppTexteEn extends AppTexte {
 
   @override
   String get entwVignettierung => 'Vignette';
+
+  @override
+  String get entwDunst => 'Dehaze';
+
+  @override
+  String get entwStruktur => 'Texture';
 
   @override
   String get entwLutKeine => 'No colour table';

@@ -33,6 +33,8 @@ enum Entwicklungswerkzeug {
   rauschunterdrueckung,
   klarheit,
   vignettierung,
+  dunst,
+  struktur,
   tonwertkurve,
   farbmischer,
   farbtabelle,
@@ -120,6 +122,11 @@ List<Entwicklungswerkzeug> geaenderteWerkzeuge(
   pruefe(
     Entwicklungswerkzeug.vignettierung,
     _andersD(vorher.vignette, nachher.vignette),
+  );
+  pruefe(Entwicklungswerkzeug.dunst, _andersD(vorher.dehaze, nachher.dehaze));
+  pruefe(
+    Entwicklungswerkzeug.struktur,
+    _andersD(vorher.structure, nachher.structure),
   );
   pruefe(
     Entwicklungswerkzeug.tonwertkurve,

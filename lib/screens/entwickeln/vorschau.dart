@@ -122,6 +122,8 @@ mixin _Vorschau on _EntwickelnBasis {
       _noiseReduction = settings.noiseReduction;
       _clarity = settings.clarity;
       _vignette = settings.vignette;
+      _dehaze = settings.dehaze;
+      _structure = settings.structure;
       _lutStaerke = settings.lutStrength;
       await _ladeLut(settings.lutPath);
       _lensCorrectionEnabled = settings.lensCorrectionEnabled;
@@ -328,6 +330,8 @@ mixin _Vorschau on _EntwickelnBasis {
     noiseReduction: _noiseReduction,
     clarity: _clarity,
     vignette: _vignette,
+    dehaze: _dehaze,
+    structure: _structure,
     lensCorrectionEnabled: _lensCorrectionEnabled,
     toneCurve: _toneCurve,
     colorMixer: _colorMixer,
@@ -353,17 +357,10 @@ mixin _Vorschau on _EntwickelnBasis {
               highlights: _maskHighlights,
               sharpness: _maskSharpness,
               noiseReduction: _maskNoiseReduction,
+              dehaze: _maskDehaze,
+              structure: _maskStructure,
             )
-          : DevelopAdjustments(
-              exposure: mask.exposure,
-              temperature: mask.temperature,
-              tint: mask.tint,
-              contrast: mask.contrast,
-              shadows: mask.shadows,
-              highlights: mask.highlights,
-              sharpness: mask.sharpness,
-              noiseReduction: mask.noiseReduction,
-            );
+          : reglerAusMaske(mask);
       return MaskAdjustmentLayer(
         maskFilePath: widget.paths.absolute(mask.maskRelativePath).path,
         adjustments: adjustments,

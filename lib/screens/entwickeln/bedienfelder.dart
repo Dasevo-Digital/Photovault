@@ -1231,12 +1231,30 @@ mixin _Bedienfelder on _EntwickelnBasis {
       (v) => setState(() => _noiseReduction = v),
       imShader: _EntwickelnBasis._shaderIstGenau,
     ),
+    // Struktur, Klarheit, Dunst (#663): vom feinen zum groben Kontrast,
+    // wie in Lightroom.
+    _slider(
+      AppTexte.of(context).entwStruktur,
+      _structure,
+      -1,
+      1,
+      (v) => setState(() => _structure = v),
+      imShader: _EntwickelnBasis._shaderIstGenau,
+    ),
     _slider(
       AppTexte.of(context).entwKlarheit,
       _clarity,
       -1,
       1,
       (v) => setState(() => _clarity = v),
+      imShader: _EntwickelnBasis._shaderIstGenau,
+    ),
+    _slider(
+      AppTexte.of(context).entwDunst,
+      _dehaze,
+      -1,
+      1,
+      (v) => setState(() => _dehaze = v),
       imShader: _EntwickelnBasis._shaderIstGenau,
     ),
     _slider(
@@ -1433,6 +1451,22 @@ mixin _Bedienfelder on _EntwickelnBasis {
       0,
       1,
       (v) => setState(() => _maskNoiseReduction = v),
+      imShader: false,
+    ),
+    _slider(
+      AppTexte.of(context).entwStruktur,
+      _maskStructure,
+      -1,
+      1,
+      (v) => setState(() => _maskStructure = v),
+      imShader: false,
+    ),
+    _slider(
+      AppTexte.of(context).entwDunst,
+      _maskDehaze,
+      -1,
+      1,
+      (v) => setState(() => _maskDehaze = v),
       imShader: false,
     ),
   ];

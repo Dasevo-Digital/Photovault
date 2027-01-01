@@ -21,6 +21,8 @@ mixin _Verlauf on _EntwickelnBasis {
     noiseReduction: e.noiseReduction,
     clarity: e.clarity,
     vignette: e.vignette,
+    dehaze: e.dehaze,
+    structure: e.structure,
     lensCorrectionEnabled: e.lensCorrectionEnabled,
     toneCurve: toneCurveAus(e.toneCurveJson),
     colorMixer: colorMixerAus(e.colorMixerJson),
@@ -39,6 +41,8 @@ mixin _Verlauf on _EntwickelnBasis {
       _noiseReduction = stand.noiseReduction;
       _clarity = stand.clarity;
       _vignette = stand.vignette;
+      _dehaze = stand.dehaze;
+      _structure = stand.structure;
       _lutStaerke = stand.lutStrength;
       _lensCorrectionEnabled = stand.lensCorrectionEnabled;
       _toneCurve = stand.toneCurve;
@@ -266,6 +270,8 @@ mixin _Verlauf on _EntwickelnBasis {
           lensCorrectionEnabled: Value(a.lensCorrectionEnabled),
           clarity: Value(a.clarity),
           vignette: Value(a.vignette),
+          dehaze: Value(a.dehaze),
+          structure: Value(a.structure),
           lutPath: Value(_lutPfad),
           lutStrength: Value(a.lutStrength),
           toneCurveJson: Value(
@@ -326,6 +332,8 @@ mixin _Verlauf on _EntwickelnBasis {
       _noiseReduction = gewaehlt.noiseReduction;
       _clarity = gewaehlt.clarity;
       _vignette = gewaehlt.vignette;
+      _dehaze = gewaehlt.dehaze;
+      _structure = gewaehlt.structure;
       _lensCorrectionEnabled = gewaehlt.lensCorrectionEnabled;
       _lutStaerke = gewaehlt.lutStrength;
       _toneCurve = toneCurveAus(gewaehlt.toneCurveJson);
@@ -370,6 +378,8 @@ mixin _Verlauf on _EntwickelnBasis {
         noiseReduction: a.noiseReduction,
         clarity: a.clarity,
         vignette: a.vignette,
+        dehaze: a.dehaze,
+        structure: a.structure,
         lutPath: _lutPfad,
         lutStrength: a.lutStrength,
         lensCorrectionEnabled: a.lensCorrectionEnabled,
@@ -403,6 +413,8 @@ mixin _Verlauf on _EntwickelnBasis {
       _noiseReduction = w.noiseReduction;
       _clarity = w.clarity;
       _vignette = w.vignette;
+      _dehaze = w.dehaze;
+      _structure = w.structure;
       _lutStaerke = w.lutStrength;
       _lensCorrectionEnabled = w.lensCorrectionEnabled;
       _toneCurve = toneCurveAus(w.toneCurveJson);
@@ -434,6 +446,8 @@ mixin _Verlauf on _EntwickelnBasis {
       noiseReduction: a.noiseReduction,
       clarity: a.clarity,
       vignette: a.vignette,
+      dehaze: a.dehaze,
+      structure: a.structure,
       lutPath: _lutPfad,
       lutStrength: a.lutStrength,
       lensCorrectionEnabled: a.lensCorrectionEnabled,

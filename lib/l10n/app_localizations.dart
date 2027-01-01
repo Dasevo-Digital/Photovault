@@ -4532,7 +4532,7 @@ abstract class AppTexte {
   /// No description provided for @auswUebertragenText.
   ///
   /// In de, this message translates to:
-  /// **'Übernommen wird alles, was für das ganze Bild gilt: Belichtung, Weissabgleich, Kontrast, Lichter, Schatten, Klarheit, Schärfe, Rauschunterdrückung, Vignettierung, Objektivkorrektur, Farbtabelle, Tonwertkurve und Farbmischer. Jedes Foto wird dabei neu gerendert.\n\nMasken werden nicht übertragen. Der bisherige Stand jedes Fotos bleibt in dessen Verlauf erhalten.'**
+  /// **'Übernommen wird alles, was für das ganze Bild gilt: Belichtung, Weissabgleich, Kontrast, Lichter, Schatten, Struktur, Klarheit, Dunst entfernen, Schärfe, Rauschunterdrückung, Vignettierung, Objektivkorrektur, Farbtabelle, Tonwertkurve und Farbmischer. Jedes Foto wird dabei neu gerendert.\n\nMasken werden nicht übertragen. Der bisherige Stand jedes Fotos bleibt in dessen Verlauf erhalten.'**
   String get auswUebertragenText;
 
   /// No description provided for @auswUebertragen.
@@ -5134,6 +5134,18 @@ abstract class AppTexte {
   /// In de, this message translates to:
   /// **'Vignettierung'**
   String get entwWerkzVignettierung;
+
+  /// No description provided for @entwWerkzDunst.
+  ///
+  /// In de, this message translates to:
+  /// **'Dunst entfernen'**
+  String get entwWerkzDunst;
+
+  /// No description provided for @entwWerkzStruktur.
+  ///
+  /// In de, this message translates to:
+  /// **'Struktur'**
+  String get entwWerkzStruktur;
 
   /// No description provided for @entwWerkzKurve.
   ///
@@ -10260,6 +10272,18 @@ abstract class AppTexte {
   /// In de, this message translates to:
   /// **'Vignettierung'**
   String get entwVignettierung;
+
+  /// No description provided for @entwDunst.
+  ///
+  /// In de, this message translates to:
+  /// **'Dunst entfernen'**
+  String get entwDunst;
+
+  /// No description provided for @entwStruktur.
+  ///
+  /// In de, this message translates to:
+  /// **'Struktur'**
+  String get entwStruktur;
 
   /// No description provided for @entwLutKeine.
   ///

@@ -204,6 +204,8 @@ extension BearbeitungsAbfragen on AppDatabase {
         lensCorrectionEnabled: previous.lensCorrectionEnabled,
         clarity: Value(previous.clarity),
         vignette: Value(previous.vignette),
+        dehaze: Value(previous.dehaze),
+        structure: Value(previous.structure),
         lutPath: Value(previous.lutPath),
         lutStrength: Value(previous.lutStrength),
         toneCurveJson: Value(previous.toneCurveJson),

@@ -20,6 +20,8 @@ void main() {
         t.entwLichter,
         t.entwSchatten,
         t.entwKlarheit,
+        t.entwStruktur,
+        t.entwDunst,
         t.entwSchaerfe,
         t.entwRauschunterdrueckung,
         t.entwVignettierung,

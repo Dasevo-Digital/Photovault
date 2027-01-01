@@ -3043,6 +3043,18 @@ abstract class AppTexte {
   /// **'Vignettierung'**
   String get entwVignette;
 
+  /// No description provided for @entwDunst.
+  ///
+  /// In de, this message translates to:
+  /// **'Dunst entfernen'**
+  String get entwDunst;
+
+  /// No description provided for @entwStruktur.
+  ///
+  /// In de, this message translates to:
+  /// **'Struktur'**
+  String get entwStruktur;
+
   /// No description provided for @entwAutoWeiss.
   ///
   /// In de, this message translates to:

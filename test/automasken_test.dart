@@ -463,6 +463,8 @@ void main() {
         sharpness: 0,
         noiseReduction: 0,
         lensCorrectionEnabled: true,
+        dehaze: 0,
+        structure: 0,
         createdAt: DateTime(2026),
       ),
     );

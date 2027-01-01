@@ -11097,6 +11097,28 @@ class $DevelopSettingsTable extends DevelopSettings
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _dehazeMeta = const VerificationMeta('dehaze');
+  @override
+  late final GeneratedColumn<double> dehaze = GeneratedColumn<double>(
+    'dehaze',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _structureMeta = const VerificationMeta(
+    'structure',
+  );
+  @override
+  late final GeneratedColumn<double> structure = GeneratedColumn<double>(
+    'structure',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
   static const VerificationMeta _lutPathMeta = const VerificationMeta(
     'lutPath',
   );
@@ -11168,6 +11190,8 @@ class $DevelopSettingsTable extends DevelopSettings
     lensCorrectionEnabled,
     clarity,
     vignette,
+    dehaze,
+    structure,
     lutPath,
     lutStrength,
     toneCurveJson,
@@ -11275,6 +11299,18 @@ class $DevelopSettingsTable extends DevelopSettings
         vignette.isAcceptableOrUnknown(data['vignette']!, _vignetteMeta),
       );
     }
+    if (data.containsKey('dehaze')) {
+      context.handle(
+        _dehazeMeta,
+        dehaze.isAcceptableOrUnknown(data['dehaze']!, _dehazeMeta),
+      );
+    }
+    if (data.containsKey('structure')) {
+      context.handle(
+        _structureMeta,
+        structure.isAcceptableOrUnknown(data['structure']!, _structureMeta),
+      );
+    }
     if (data.containsKey('lut_path')) {
       context.handle(
         _lutPathMeta,
@@ -11377,6 +11413,14 @@ class $DevelopSettingsTable extends DevelopSettings
         DriftSqlType.double,
         data['${effectivePrefix}vignette'],
       )!,
+      dehaze: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}dehaze'],
+      )!,
+      structure: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}structure'],
+      )!,
       lutPath: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}lut_path'],
@@ -11435,6 +11479,16 @@ class DevelopSettingsData extends DataClass
   final double clarity;
   final double vignette;
 
+  /// Dunst entfernen, -1..1 (#663): positiv nimmt Dunst heraus
+  /// (Dunkelkanal-Schätzung, siehe `services/dunstkarte.dart`), negativ legt
+  /// Nebel darüber. Seit Schema 110; 0 ist, was bis dahin für jedes Foto
+  /// galt.
+  final double dehaze;
+
+  /// Struktur, -1..1 (#663): feiner Kontrast zwischen Schärfe und
+  /// Klarheit. Seit Schema 110.
+  final double structure;
+
   /// Eine importierte Farbtabelle (`.cube`), relativ zur Bibliothek, und
   /// wie stark sie wirkt.
   ///
@@ -11468,6 +11522,8 @@ class DevelopSettingsData extends DataClass
     required this.lensCorrectionEnabled,
     required this.clarity,
     required this.vignette,
+    required this.dehaze,
+    required this.structure,
     this.lutPath,
     required this.lutStrength,
     this.toneCurveJson,
@@ -11496,6 +11552,8 @@ class DevelopSettingsData extends DataClass
     map['lens_correction_enabled'] = Variable<bool>(lensCorrectionEnabled);
     map['clarity'] = Variable<double>(clarity);
     map['vignette'] = Variable<double>(vignette);
+    map['dehaze'] = Variable<double>(dehaze);
+    map['structure'] = Variable<double>(structure);
     if (!nullToAbsent || lutPath != null) {
       map['lut_path'] = Variable<String>(lutPath);
     }
@@ -11529,6 +11587,8 @@ class DevelopSettingsData extends DataClass
       lensCorrectionEnabled: Value(lensCorrectionEnabled),
       clarity: Value(clarity),
       vignette: Value(vignette),
+      dehaze: Value(dehaze),
+      structure: Value(structure),
       lutPath: lutPath == null && nullToAbsent
           ? const Value.absent()
           : Value(lutPath),
@@ -11564,6 +11624,8 @@ class DevelopSettingsData extends DataClass
       ),
       clarity: serializer.fromJson<double>(json['clarity']),
       vignette: serializer.fromJson<double>(json['vignette']),
+      dehaze: serializer.fromJson<double>(json['dehaze']),
+      structure: serializer.fromJson<double>(json['structure']),
       lutPath: serializer.fromJson<String?>(json['lutPath']),
       lutStrength: serializer.fromJson<double>(json['lutStrength']),
       toneCurveJson: serializer.fromJson<String?>(json['toneCurveJson']),
@@ -11588,6 +11650,8 @@ class DevelopSettingsData extends DataClass
       'lensCorrectionEnabled': serializer.toJson<bool>(lensCorrectionEnabled),
       'clarity': serializer.toJson<double>(clarity),
       'vignette': serializer.toJson<double>(vignette),
+      'dehaze': serializer.toJson<double>(dehaze),
+      'structure': serializer.toJson<double>(structure),
       'lutPath': serializer.toJson<String?>(lutPath),
       'lutStrength': serializer.toJson<double>(lutStrength),
       'toneCurveJson': serializer.toJson<String?>(toneCurveJson),
@@ -11610,6 +11674,8 @@ class DevelopSettingsData extends DataClass
     bool? lensCorrectionEnabled,
     double? clarity,
     double? vignette,
+    double? dehaze,
+    double? structure,
     Value<String?> lutPath = const Value.absent(),
     double? lutStrength,
     Value<String?> toneCurveJson = const Value.absent(),
@@ -11629,6 +11695,8 @@ class DevelopSettingsData extends DataClass
     lensCorrectionEnabled: lensCorrectionEnabled ?? this.lensCorrectionEnabled,
     clarity: clarity ?? this.clarity,
     vignette: vignette ?? this.vignette,
+    dehaze: dehaze ?? this.dehaze,
+    structure: structure ?? this.structure,
     lutPath: lutPath.present ? lutPath.value : this.lutPath,
     lutStrength: lutStrength ?? this.lutStrength,
     toneCurveJson: toneCurveJson.present
@@ -11662,6 +11730,8 @@ class DevelopSettingsData extends DataClass
           : this.lensCorrectionEnabled,
       clarity: data.clarity.present ? data.clarity.value : this.clarity,
       vignette: data.vignette.present ? data.vignette.value : this.vignette,
+      dehaze: data.dehaze.present ? data.dehaze.value : this.dehaze,
+      structure: data.structure.present ? data.structure.value : this.structure,
       lutPath: data.lutPath.present ? data.lutPath.value : this.lutPath,
       lutStrength: data.lutStrength.present
           ? data.lutStrength.value
@@ -11692,6 +11762,8 @@ class DevelopSettingsData extends DataClass
           ..write('lensCorrectionEnabled: $lensCorrectionEnabled, ')
           ..write('clarity: $clarity, ')
           ..write('vignette: $vignette, ')
+          ..write('dehaze: $dehaze, ')
+          ..write('structure: $structure, ')
           ..write('lutPath: $lutPath, ')
           ..write('lutStrength: $lutStrength, ')
           ..write('toneCurveJson: $toneCurveJson, ')
@@ -11716,6 +11788,8 @@ class DevelopSettingsData extends DataClass
     lensCorrectionEnabled,
     clarity,
     vignette,
+    dehaze,
+    structure,
     lutPath,
     lutStrength,
     toneCurveJson,
@@ -11739,6 +11813,8 @@ class DevelopSettingsData extends DataClass
           other.lensCorrectionEnabled == this.lensCorrectionEnabled &&
           other.clarity == this.clarity &&
           other.vignette == this.vignette &&
+          other.dehaze == this.dehaze &&
+          other.structure == this.structure &&
           other.lutPath == this.lutPath &&
           other.lutStrength == this.lutStrength &&
           other.toneCurveJson == this.toneCurveJson &&
@@ -11760,6 +11836,8 @@ class DevelopSettingsCompanion extends UpdateCompanion<DevelopSettingsData> {
   final Value<bool> lensCorrectionEnabled;
   final Value<double> clarity;
   final Value<double> vignette;
+  final Value<double> dehaze;
+  final Value<double> structure;
   final Value<String?> lutPath;
   final Value<double> lutStrength;
   final Value<String?> toneCurveJson;
@@ -11780,6 +11858,8 @@ class DevelopSettingsCompanion extends UpdateCompanion<DevelopSettingsData> {
     this.lensCorrectionEnabled = const Value.absent(),
     this.clarity = const Value.absent(),
     this.vignette = const Value.absent(),
+    this.dehaze = const Value.absent(),
+    this.structure = const Value.absent(),
     this.lutPath = const Value.absent(),
     this.lutStrength = const Value.absent(),
     this.toneCurveJson = const Value.absent(),
@@ -11801,6 +11881,8 @@ class DevelopSettingsCompanion extends UpdateCompanion<DevelopSettingsData> {
     this.lensCorrectionEnabled = const Value.absent(),
     this.clarity = const Value.absent(),
     this.vignette = const Value.absent(),
+    this.dehaze = const Value.absent(),
+    this.structure = const Value.absent(),
     this.lutPath = const Value.absent(),
     this.lutStrength = const Value.absent(),
     this.toneCurveJson = const Value.absent(),
@@ -11823,6 +11905,8 @@ class DevelopSettingsCompanion extends UpdateCompanion<DevelopSettingsData> {
     Expression<bool>? lensCorrectionEnabled,
     Expression<double>? clarity,
     Expression<double>? vignette,
+    Expression<double>? dehaze,
+    Expression<double>? structure,
     Expression<String>? lutPath,
     Expression<double>? lutStrength,
     Expression<String>? toneCurveJson,
@@ -11845,6 +11929,8 @@ class DevelopSettingsCompanion extends UpdateCompanion<DevelopSettingsData> {
         'lens_correction_enabled': lensCorrectionEnabled,
       if (clarity != null) 'clarity': clarity,
       if (vignette != null) 'vignette': vignette,
+      if (dehaze != null) 'dehaze': dehaze,
+      if (structure != null) 'structure': structure,
       if (lutPath != null) 'lut_path': lutPath,
       if (lutStrength != null) 'lut_strength': lutStrength,
       if (toneCurveJson != null) 'tone_curve_json': toneCurveJson,
@@ -11868,6 +11954,8 @@ class DevelopSettingsCompanion extends UpdateCompanion<DevelopSettingsData> {
     Value<bool>? lensCorrectionEnabled,
     Value<double>? clarity,
     Value<double>? vignette,
+    Value<double>? dehaze,
+    Value<double>? structure,
     Value<String?>? lutPath,
     Value<double>? lutStrength,
     Value<String?>? toneCurveJson,
@@ -11890,6 +11978,8 @@ class DevelopSettingsCompanion extends UpdateCompanion<DevelopSettingsData> {
           lensCorrectionEnabled ?? this.lensCorrectionEnabled,
       clarity: clarity ?? this.clarity,
       vignette: vignette ?? this.vignette,
+      dehaze: dehaze ?? this.dehaze,
+      structure: structure ?? this.structure,
       lutPath: lutPath ?? this.lutPath,
       lutStrength: lutStrength ?? this.lutStrength,
       toneCurveJson: toneCurveJson ?? this.toneCurveJson,
@@ -11943,6 +12033,12 @@ class DevelopSettingsCompanion extends UpdateCompanion<DevelopSettingsData> {
     if (vignette.present) {
       map['vignette'] = Variable<double>(vignette.value);
     }
+    if (dehaze.present) {
+      map['dehaze'] = Variable<double>(dehaze.value);
+    }
+    if (structure.present) {
+      map['structure'] = Variable<double>(structure.value);
+    }
     if (lutPath.present) {
       map['lut_path'] = Variable<String>(lutPath.value);
     }
@@ -11980,6 +12076,8 @@ class DevelopSettingsCompanion extends UpdateCompanion<DevelopSettingsData> {
           ..write('lensCorrectionEnabled: $lensCorrectionEnabled, ')
           ..write('clarity: $clarity, ')
           ..write('vignette: $vignette, ')
+          ..write('dehaze: $dehaze, ')
+          ..write('structure: $structure, ')
           ..write('lutPath: $lutPath, ')
           ..write('lutStrength: $lutStrength, ')
           ..write('toneCurveJson: $toneCurveJson, ')
@@ -12157,6 +12255,28 @@ class $DevelopHistoryTable extends DevelopHistory
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _dehazeMeta = const VerificationMeta('dehaze');
+  @override
+  late final GeneratedColumn<double> dehaze = GeneratedColumn<double>(
+    'dehaze',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _structureMeta = const VerificationMeta(
+    'structure',
+  );
+  @override
+  late final GeneratedColumn<double> structure = GeneratedColumn<double>(
+    'structure',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
   static const VerificationMeta _lutPathMeta = const VerificationMeta(
     'lutPath',
   );
@@ -12229,6 +12349,8 @@ class $DevelopHistoryTable extends DevelopHistory
     lensCorrectionEnabled,
     clarity,
     vignette,
+    dehaze,
+    structure,
     lutPath,
     lutStrength,
     toneCurveJson,
@@ -12351,6 +12473,18 @@ class $DevelopHistoryTable extends DevelopHistory
         vignette.isAcceptableOrUnknown(data['vignette']!, _vignetteMeta),
       );
     }
+    if (data.containsKey('dehaze')) {
+      context.handle(
+        _dehazeMeta,
+        dehaze.isAcceptableOrUnknown(data['dehaze']!, _dehazeMeta),
+      );
+    }
+    if (data.containsKey('structure')) {
+      context.handle(
+        _structureMeta,
+        structure.isAcceptableOrUnknown(data['structure']!, _structureMeta),
+      );
+    }
     if (data.containsKey('lut_path')) {
       context.handle(
         _lutPathMeta,
@@ -12457,6 +12591,14 @@ class $DevelopHistoryTable extends DevelopHistory
         DriftSqlType.double,
         data['${effectivePrefix}vignette'],
       )!,
+      dehaze: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}dehaze'],
+      )!,
+      structure: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}structure'],
+      )!,
       lutPath: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}lut_path'],
@@ -12511,6 +12653,10 @@ class DevelopHistoryData extends DataClass
   /// einem anderen Bild als damals.
   final double clarity;
   final double vignette;
+
+  /// Wie in [DevelopSettings]. Seit Schema 110 (#663).
+  final double dehaze;
+  final double structure;
   final String? lutPath;
   final double lutStrength;
 
@@ -12535,6 +12681,8 @@ class DevelopHistoryData extends DataClass
     required this.lensCorrectionEnabled,
     required this.clarity,
     required this.vignette,
+    required this.dehaze,
+    required this.structure,
     this.lutPath,
     required this.lutStrength,
     this.toneCurveJson,
@@ -12564,6 +12712,8 @@ class DevelopHistoryData extends DataClass
     map['lens_correction_enabled'] = Variable<bool>(lensCorrectionEnabled);
     map['clarity'] = Variable<double>(clarity);
     map['vignette'] = Variable<double>(vignette);
+    map['dehaze'] = Variable<double>(dehaze);
+    map['structure'] = Variable<double>(structure);
     if (!nullToAbsent || lutPath != null) {
       map['lut_path'] = Variable<String>(lutPath);
     }
@@ -12598,6 +12748,8 @@ class DevelopHistoryData extends DataClass
       lensCorrectionEnabled: Value(lensCorrectionEnabled),
       clarity: Value(clarity),
       vignette: Value(vignette),
+      dehaze: Value(dehaze),
+      structure: Value(structure),
       lutPath: lutPath == null && nullToAbsent
           ? const Value.absent()
           : Value(lutPath),
@@ -12634,6 +12786,8 @@ class DevelopHistoryData extends DataClass
       ),
       clarity: serializer.fromJson<double>(json['clarity']),
       vignette: serializer.fromJson<double>(json['vignette']),
+      dehaze: serializer.fromJson<double>(json['dehaze']),
+      structure: serializer.fromJson<double>(json['structure']),
       lutPath: serializer.fromJson<String?>(json['lutPath']),
       lutStrength: serializer.fromJson<double>(json['lutStrength']),
       toneCurveJson: serializer.fromJson<String?>(json['toneCurveJson']),
@@ -12659,6 +12813,8 @@ class DevelopHistoryData extends DataClass
       'lensCorrectionEnabled': serializer.toJson<bool>(lensCorrectionEnabled),
       'clarity': serializer.toJson<double>(clarity),
       'vignette': serializer.toJson<double>(vignette),
+      'dehaze': serializer.toJson<double>(dehaze),
+      'structure': serializer.toJson<double>(structure),
       'lutPath': serializer.toJson<String?>(lutPath),
       'lutStrength': serializer.toJson<double>(lutStrength),
       'toneCurveJson': serializer.toJson<String?>(toneCurveJson),
@@ -12682,6 +12838,8 @@ class DevelopHistoryData extends DataClass
     bool? lensCorrectionEnabled,
     double? clarity,
     double? vignette,
+    double? dehaze,
+    double? structure,
     Value<String?> lutPath = const Value.absent(),
     double? lutStrength,
     Value<String?> toneCurveJson = const Value.absent(),
@@ -12702,6 +12860,8 @@ class DevelopHistoryData extends DataClass
     lensCorrectionEnabled: lensCorrectionEnabled ?? this.lensCorrectionEnabled,
     clarity: clarity ?? this.clarity,
     vignette: vignette ?? this.vignette,
+    dehaze: dehaze ?? this.dehaze,
+    structure: structure ?? this.structure,
     lutPath: lutPath.present ? lutPath.value : this.lutPath,
     lutStrength: lutStrength ?? this.lutStrength,
     toneCurveJson: toneCurveJson.present
@@ -12736,6 +12896,8 @@ class DevelopHistoryData extends DataClass
           : this.lensCorrectionEnabled,
       clarity: data.clarity.present ? data.clarity.value : this.clarity,
       vignette: data.vignette.present ? data.vignette.value : this.vignette,
+      dehaze: data.dehaze.present ? data.dehaze.value : this.dehaze,
+      structure: data.structure.present ? data.structure.value : this.structure,
       lutPath: data.lutPath.present ? data.lutPath.value : this.lutPath,
       lutStrength: data.lutStrength.present
           ? data.lutStrength.value
@@ -12767,6 +12929,8 @@ class DevelopHistoryData extends DataClass
           ..write('lensCorrectionEnabled: $lensCorrectionEnabled, ')
           ..write('clarity: $clarity, ')
           ..write('vignette: $vignette, ')
+          ..write('dehaze: $dehaze, ')
+          ..write('structure: $structure, ')
           ..write('lutPath: $lutPath, ')
           ..write('lutStrength: $lutStrength, ')
           ..write('toneCurveJson: $toneCurveJson, ')
@@ -12777,7 +12941,7 @@ class DevelopHistoryData extends DataClass
   }
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     cropJson,
     id,
     assetId,
@@ -12792,12 +12956,14 @@ class DevelopHistoryData extends DataClass
     lensCorrectionEnabled,
     clarity,
     vignette,
+    dehaze,
+    structure,
     lutPath,
     lutStrength,
     toneCurveJson,
     colorMixerJson,
     createdAt,
-  );
+  ]);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -12816,6 +12982,8 @@ class DevelopHistoryData extends DataClass
           other.lensCorrectionEnabled == this.lensCorrectionEnabled &&
           other.clarity == this.clarity &&
           other.vignette == this.vignette &&
+          other.dehaze == this.dehaze &&
+          other.structure == this.structure &&
           other.lutPath == this.lutPath &&
           other.lutStrength == this.lutStrength &&
           other.toneCurveJson == this.toneCurveJson &&
@@ -12838,6 +13006,8 @@ class DevelopHistoryCompanion extends UpdateCompanion<DevelopHistoryData> {
   final Value<bool> lensCorrectionEnabled;
   final Value<double> clarity;
   final Value<double> vignette;
+  final Value<double> dehaze;
+  final Value<double> structure;
   final Value<String?> lutPath;
   final Value<double> lutStrength;
   final Value<String?> toneCurveJson;
@@ -12858,6 +13028,8 @@ class DevelopHistoryCompanion extends UpdateCompanion<DevelopHistoryData> {
     this.lensCorrectionEnabled = const Value.absent(),
     this.clarity = const Value.absent(),
     this.vignette = const Value.absent(),
+    this.dehaze = const Value.absent(),
+    this.structure = const Value.absent(),
     this.lutPath = const Value.absent(),
     this.lutStrength = const Value.absent(),
     this.toneCurveJson = const Value.absent(),
@@ -12879,6 +13051,8 @@ class DevelopHistoryCompanion extends UpdateCompanion<DevelopHistoryData> {
     required bool lensCorrectionEnabled,
     this.clarity = const Value.absent(),
     this.vignette = const Value.absent(),
+    this.dehaze = const Value.absent(),
+    this.structure = const Value.absent(),
     this.lutPath = const Value.absent(),
     this.lutStrength = const Value.absent(),
     this.toneCurveJson = const Value.absent(),
@@ -12907,6 +13081,8 @@ class DevelopHistoryCompanion extends UpdateCompanion<DevelopHistoryData> {
     Expression<bool>? lensCorrectionEnabled,
     Expression<double>? clarity,
     Expression<double>? vignette,
+    Expression<double>? dehaze,
+    Expression<double>? structure,
     Expression<String>? lutPath,
     Expression<double>? lutStrength,
     Expression<String>? toneCurveJson,
@@ -12929,6 +13105,8 @@ class DevelopHistoryCompanion extends UpdateCompanion<DevelopHistoryData> {
         'lens_correction_enabled': lensCorrectionEnabled,
       if (clarity != null) 'clarity': clarity,
       if (vignette != null) 'vignette': vignette,
+      if (dehaze != null) 'dehaze': dehaze,
+      if (structure != null) 'structure': structure,
       if (lutPath != null) 'lut_path': lutPath,
       if (lutStrength != null) 'lut_strength': lutStrength,
       if (toneCurveJson != null) 'tone_curve_json': toneCurveJson,
@@ -12952,6 +13130,8 @@ class DevelopHistoryCompanion extends UpdateCompanion<DevelopHistoryData> {
     Value<bool>? lensCorrectionEnabled,
     Value<double>? clarity,
     Value<double>? vignette,
+    Value<double>? dehaze,
+    Value<double>? structure,
     Value<String?>? lutPath,
     Value<double>? lutStrength,
     Value<String?>? toneCurveJson,
@@ -12974,6 +13154,8 @@ class DevelopHistoryCompanion extends UpdateCompanion<DevelopHistoryData> {
           lensCorrectionEnabled ?? this.lensCorrectionEnabled,
       clarity: clarity ?? this.clarity,
       vignette: vignette ?? this.vignette,
+      dehaze: dehaze ?? this.dehaze,
+      structure: structure ?? this.structure,
       lutPath: lutPath ?? this.lutPath,
       lutStrength: lutStrength ?? this.lutStrength,
       toneCurveJson: toneCurveJson ?? this.toneCurveJson,
@@ -13029,6 +13211,12 @@ class DevelopHistoryCompanion extends UpdateCompanion<DevelopHistoryData> {
     if (vignette.present) {
       map['vignette'] = Variable<double>(vignette.value);
     }
+    if (dehaze.present) {
+      map['dehaze'] = Variable<double>(dehaze.value);
+    }
+    if (structure.present) {
+      map['structure'] = Variable<double>(structure.value);
+    }
     if (lutPath.present) {
       map['lut_path'] = Variable<String>(lutPath.value);
     }
@@ -13064,6 +13252,8 @@ class DevelopHistoryCompanion extends UpdateCompanion<DevelopHistoryData> {
           ..write('lensCorrectionEnabled: $lensCorrectionEnabled, ')
           ..write('clarity: $clarity, ')
           ..write('vignette: $vignette, ')
+          ..write('dehaze: $dehaze, ')
+          ..write('structure: $structure, ')
           ..write('lutPath: $lutPath, ')
           ..write('lutStrength: $lutStrength, ')
           ..write('toneCurveJson: $toneCurveJson, ')
@@ -14372,6 +14562,28 @@ class $DevelopMasksTable extends DevelopMasks
         ),
         defaultValue: const Constant(true),
       );
+  static const VerificationMeta _dehazeMeta = const VerificationMeta('dehaze');
+  @override
+  late final GeneratedColumn<double> dehaze = GeneratedColumn<double>(
+    'dehaze',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _structureMeta = const VerificationMeta(
+    'structure',
+  );
+  @override
+  late final GeneratedColumn<double> structure = GeneratedColumn<double>(
+    'structure',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -14420,6 +14632,8 @@ class $DevelopMasksTable extends DevelopMasks
     sharpness,
     noiseReduction,
     lensCorrectionEnabled,
+    dehaze,
+    structure,
     createdAt,
     shapeDefinitionJson,
     automatik,
@@ -14529,6 +14743,18 @@ class $DevelopMasksTable extends DevelopMasks
         ),
       );
     }
+    if (data.containsKey('dehaze')) {
+      context.handle(
+        _dehazeMeta,
+        dehaze.isAcceptableOrUnknown(data['dehaze']!, _dehazeMeta),
+      );
+    }
+    if (data.containsKey('structure')) {
+      context.handle(
+        _structureMeta,
+        structure.isAcceptableOrUnknown(data['structure']!, _structureMeta),
+      );
+    }
     if (data.containsKey('created_at')) {
       context.handle(
         _createdAtMeta,
@@ -14613,6 +14839,14 @@ class $DevelopMasksTable extends DevelopMasks
         DriftSqlType.bool,
         data['${effectivePrefix}lens_correction_enabled'],
       )!,
+      dehaze: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}dehaze'],
+      )!,
+      structure: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}structure'],
+      )!,
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
@@ -14652,6 +14886,12 @@ class DevelopMaskData extends DataClass implements Insertable<DevelopMaskData> {
   final double sharpness;
   final double noiseReduction;
   final bool lensCorrectionEnabled;
+
+  /// Dunst und Struktur wie in [DevelopSettings], nur innerhalb der Maske
+  /// – den Dunst über dem Tal, nicht den Vordergrund. Seit Schema 110
+  /// (#663).
+  final double dehaze;
+  final double structure;
   final DateTime createdAt;
 
   /// JSON-kodierte [MaskShapeDefinition] (siehe vector_mask_service.dart) –
@@ -14686,6 +14926,8 @@ class DevelopMaskData extends DataClass implements Insertable<DevelopMaskData> {
     required this.sharpness,
     required this.noiseReduction,
     required this.lensCorrectionEnabled,
+    required this.dehaze,
+    required this.structure,
     required this.createdAt,
     this.shapeDefinitionJson,
     this.automatik,
@@ -14710,6 +14952,8 @@ class DevelopMaskData extends DataClass implements Insertable<DevelopMaskData> {
     map['sharpness'] = Variable<double>(sharpness);
     map['noise_reduction'] = Variable<double>(noiseReduction);
     map['lens_correction_enabled'] = Variable<bool>(lensCorrectionEnabled);
+    map['dehaze'] = Variable<double>(dehaze);
+    map['structure'] = Variable<double>(structure);
     map['created_at'] = Variable<DateTime>(createdAt);
     if (!nullToAbsent || shapeDefinitionJson != null) {
       map['shape_definition_json'] = Variable<String>(shapeDefinitionJson);
@@ -14737,6 +14981,8 @@ class DevelopMaskData extends DataClass implements Insertable<DevelopMaskData> {
       sharpness: Value(sharpness),
       noiseReduction: Value(noiseReduction),
       lensCorrectionEnabled: Value(lensCorrectionEnabled),
+      dehaze: Value(dehaze),
+      structure: Value(structure),
       createdAt: Value(createdAt),
       shapeDefinitionJson: shapeDefinitionJson == null && nullToAbsent
           ? const Value.absent()
@@ -14768,6 +15014,8 @@ class DevelopMaskData extends DataClass implements Insertable<DevelopMaskData> {
       lensCorrectionEnabled: serializer.fromJson<bool>(
         json['lensCorrectionEnabled'],
       ),
+      dehaze: serializer.fromJson<double>(json['dehaze']),
+      structure: serializer.fromJson<double>(json['structure']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       shapeDefinitionJson: serializer.fromJson<String?>(
         json['shapeDefinitionJson'],
@@ -14792,6 +15040,8 @@ class DevelopMaskData extends DataClass implements Insertable<DevelopMaskData> {
       'sharpness': serializer.toJson<double>(sharpness),
       'noiseReduction': serializer.toJson<double>(noiseReduction),
       'lensCorrectionEnabled': serializer.toJson<bool>(lensCorrectionEnabled),
+      'dehaze': serializer.toJson<double>(dehaze),
+      'structure': serializer.toJson<double>(structure),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'shapeDefinitionJson': serializer.toJson<String?>(shapeDefinitionJson),
       'automatik': serializer.toJson<String?>(automatik),
@@ -14812,6 +15062,8 @@ class DevelopMaskData extends DataClass implements Insertable<DevelopMaskData> {
     double? sharpness,
     double? noiseReduction,
     bool? lensCorrectionEnabled,
+    double? dehaze,
+    double? structure,
     DateTime? createdAt,
     Value<String?> shapeDefinitionJson = const Value.absent(),
     Value<String?> automatik = const Value.absent(),
@@ -14829,6 +15081,8 @@ class DevelopMaskData extends DataClass implements Insertable<DevelopMaskData> {
     sharpness: sharpness ?? this.sharpness,
     noiseReduction: noiseReduction ?? this.noiseReduction,
     lensCorrectionEnabled: lensCorrectionEnabled ?? this.lensCorrectionEnabled,
+    dehaze: dehaze ?? this.dehaze,
+    structure: structure ?? this.structure,
     createdAt: createdAt ?? this.createdAt,
     shapeDefinitionJson: shapeDefinitionJson.present
         ? shapeDefinitionJson.value
@@ -14860,6 +15114,8 @@ class DevelopMaskData extends DataClass implements Insertable<DevelopMaskData> {
       lensCorrectionEnabled: data.lensCorrectionEnabled.present
           ? data.lensCorrectionEnabled.value
           : this.lensCorrectionEnabled,
+      dehaze: data.dehaze.present ? data.dehaze.value : this.dehaze,
+      structure: data.structure.present ? data.structure.value : this.structure,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       shapeDefinitionJson: data.shapeDefinitionJson.present
           ? data.shapeDefinitionJson.value
@@ -14884,6 +15140,8 @@ class DevelopMaskData extends DataClass implements Insertable<DevelopMaskData> {
           ..write('sharpness: $sharpness, ')
           ..write('noiseReduction: $noiseReduction, ')
           ..write('lensCorrectionEnabled: $lensCorrectionEnabled, ')
+          ..write('dehaze: $dehaze, ')
+          ..write('structure: $structure, ')
           ..write('createdAt: $createdAt, ')
           ..write('shapeDefinitionJson: $shapeDefinitionJson, ')
           ..write('automatik: $automatik')
@@ -14906,6 +15164,8 @@ class DevelopMaskData extends DataClass implements Insertable<DevelopMaskData> {
     sharpness,
     noiseReduction,
     lensCorrectionEnabled,
+    dehaze,
+    structure,
     createdAt,
     shapeDefinitionJson,
     automatik,
@@ -14927,6 +15187,8 @@ class DevelopMaskData extends DataClass implements Insertable<DevelopMaskData> {
           other.sharpness == this.sharpness &&
           other.noiseReduction == this.noiseReduction &&
           other.lensCorrectionEnabled == this.lensCorrectionEnabled &&
+          other.dehaze == this.dehaze &&
+          other.structure == this.structure &&
           other.createdAt == this.createdAt &&
           other.shapeDefinitionJson == this.shapeDefinitionJson &&
           other.automatik == this.automatik);
@@ -14946,6 +15208,8 @@ class DevelopMasksCompanion extends UpdateCompanion<DevelopMaskData> {
   final Value<double> sharpness;
   final Value<double> noiseReduction;
   final Value<bool> lensCorrectionEnabled;
+  final Value<double> dehaze;
+  final Value<double> structure;
   final Value<DateTime> createdAt;
   final Value<String?> shapeDefinitionJson;
   final Value<String?> automatik;
@@ -14963,6 +15227,8 @@ class DevelopMasksCompanion extends UpdateCompanion<DevelopMaskData> {
     this.sharpness = const Value.absent(),
     this.noiseReduction = const Value.absent(),
     this.lensCorrectionEnabled = const Value.absent(),
+    this.dehaze = const Value.absent(),
+    this.structure = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.shapeDefinitionJson = const Value.absent(),
     this.automatik = const Value.absent(),
@@ -14981,6 +15247,8 @@ class DevelopMasksCompanion extends UpdateCompanion<DevelopMaskData> {
     this.sharpness = const Value.absent(),
     this.noiseReduction = const Value.absent(),
     this.lensCorrectionEnabled = const Value.absent(),
+    this.dehaze = const Value.absent(),
+    this.structure = const Value.absent(),
     required DateTime createdAt,
     this.shapeDefinitionJson = const Value.absent(),
     this.automatik = const Value.absent(),
@@ -15002,6 +15270,8 @@ class DevelopMasksCompanion extends UpdateCompanion<DevelopMaskData> {
     Expression<double>? sharpness,
     Expression<double>? noiseReduction,
     Expression<bool>? lensCorrectionEnabled,
+    Expression<double>? dehaze,
+    Expression<double>? structure,
     Expression<DateTime>? createdAt,
     Expression<String>? shapeDefinitionJson,
     Expression<String>? automatik,
@@ -15021,6 +15291,8 @@ class DevelopMasksCompanion extends UpdateCompanion<DevelopMaskData> {
       if (noiseReduction != null) 'noise_reduction': noiseReduction,
       if (lensCorrectionEnabled != null)
         'lens_correction_enabled': lensCorrectionEnabled,
+      if (dehaze != null) 'dehaze': dehaze,
+      if (structure != null) 'structure': structure,
       if (createdAt != null) 'created_at': createdAt,
       if (shapeDefinitionJson != null)
         'shape_definition_json': shapeDefinitionJson,
@@ -15042,6 +15314,8 @@ class DevelopMasksCompanion extends UpdateCompanion<DevelopMaskData> {
     Value<double>? sharpness,
     Value<double>? noiseReduction,
     Value<bool>? lensCorrectionEnabled,
+    Value<double>? dehaze,
+    Value<double>? structure,
     Value<DateTime>? createdAt,
     Value<String?>? shapeDefinitionJson,
     Value<String?>? automatik,
@@ -15061,6 +15335,8 @@ class DevelopMasksCompanion extends UpdateCompanion<DevelopMaskData> {
       noiseReduction: noiseReduction ?? this.noiseReduction,
       lensCorrectionEnabled:
           lensCorrectionEnabled ?? this.lensCorrectionEnabled,
+      dehaze: dehaze ?? this.dehaze,
+      structure: structure ?? this.structure,
       createdAt: createdAt ?? this.createdAt,
       shapeDefinitionJson: shapeDefinitionJson ?? this.shapeDefinitionJson,
       automatik: automatik ?? this.automatik,
@@ -15111,6 +15387,12 @@ class DevelopMasksCompanion extends UpdateCompanion<DevelopMaskData> {
         lensCorrectionEnabled.value,
       );
     }
+    if (dehaze.present) {
+      map['dehaze'] = Variable<double>(dehaze.value);
+    }
+    if (structure.present) {
+      map['structure'] = Variable<double>(structure.value);
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
@@ -15141,6 +15423,8 @@ class DevelopMasksCompanion extends UpdateCompanion<DevelopMaskData> {
           ..write('sharpness: $sharpness, ')
           ..write('noiseReduction: $noiseReduction, ')
           ..write('lensCorrectionEnabled: $lensCorrectionEnabled, ')
+          ..write('dehaze: $dehaze, ')
+          ..write('structure: $structure, ')
           ..write('createdAt: $createdAt, ')
           ..write('shapeDefinitionJson: $shapeDefinitionJson, ')
           ..write('automatik: $automatik')
@@ -20107,6 +20391,28 @@ class $DevelopPresetsTable extends DevelopPresets
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _dehazeMeta = const VerificationMeta('dehaze');
+  @override
+  late final GeneratedColumn<double> dehaze = GeneratedColumn<double>(
+    'dehaze',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _structureMeta = const VerificationMeta(
+    'structure',
+  );
+  @override
+  late final GeneratedColumn<double> structure = GeneratedColumn<double>(
+    'structure',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
   static const VerificationMeta _lutPathMeta = const VerificationMeta(
     'lutPath',
   );
@@ -20189,6 +20495,8 @@ class $DevelopPresetsTable extends DevelopPresets
     lensCorrectionEnabled,
     clarity,
     vignette,
+    dehaze,
+    structure,
     lutPath,
     lutStrength,
     toneCurveJson,
@@ -20292,6 +20600,18 @@ class $DevelopPresetsTable extends DevelopPresets
       context.handle(
         _vignetteMeta,
         vignette.isAcceptableOrUnknown(data['vignette']!, _vignetteMeta),
+      );
+    }
+    if (data.containsKey('dehaze')) {
+      context.handle(
+        _dehazeMeta,
+        dehaze.isAcceptableOrUnknown(data['dehaze']!, _dehazeMeta),
+      );
+    }
+    if (data.containsKey('structure')) {
+      context.handle(
+        _structureMeta,
+        structure.isAcceptableOrUnknown(data['structure']!, _structureMeta),
       );
     }
     if (data.containsKey('lut_path')) {
@@ -20405,6 +20725,14 @@ class $DevelopPresetsTable extends DevelopPresets
         DriftSqlType.double,
         data['${effectivePrefix}vignette'],
       )!,
+      dehaze: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}dehaze'],
+      )!,
+      structure: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}structure'],
+      )!,
       lutPath: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}lut_path'],
@@ -20456,6 +20784,10 @@ class DevelopPresetData extends DataClass
   final double clarity;
   final double vignette;
 
+  /// Wie in [DevelopSettings]. Seit Schema 110 (#663).
+  final double dehaze;
+  final double structure;
+
   /// Der Pfad der Farbtabelle wandert mit. Zeigt er ins Leere, weil die
   /// `.cube`-Datei inzwischen fehlt, greift die Vorgabe ohne sie – der
   /// Rest der Werte ist deswegen nicht falsch.
@@ -20488,6 +20820,8 @@ class DevelopPresetData extends DataClass
     required this.lensCorrectionEnabled,
     required this.clarity,
     required this.vignette,
+    required this.dehaze,
+    required this.structure,
     this.lutPath,
     required this.lutStrength,
     this.toneCurveJson,
@@ -20515,6 +20849,8 @@ class DevelopPresetData extends DataClass
     map['lens_correction_enabled'] = Variable<bool>(lensCorrectionEnabled);
     map['clarity'] = Variable<double>(clarity);
     map['vignette'] = Variable<double>(vignette);
+    map['dehaze'] = Variable<double>(dehaze);
+    map['structure'] = Variable<double>(structure);
     if (!nullToAbsent || lutPath != null) {
       map['lut_path'] = Variable<String>(lutPath);
     }
@@ -20549,6 +20885,8 @@ class DevelopPresetData extends DataClass
       lensCorrectionEnabled: Value(lensCorrectionEnabled),
       clarity: Value(clarity),
       vignette: Value(vignette),
+      dehaze: Value(dehaze),
+      structure: Value(structure),
       lutPath: lutPath == null && nullToAbsent
           ? const Value.absent()
           : Value(lutPath),
@@ -20587,6 +20925,8 @@ class DevelopPresetData extends DataClass
       ),
       clarity: serializer.fromJson<double>(json['clarity']),
       vignette: serializer.fromJson<double>(json['vignette']),
+      dehaze: serializer.fromJson<double>(json['dehaze']),
+      structure: serializer.fromJson<double>(json['structure']),
       lutPath: serializer.fromJson<String?>(json['lutPath']),
       lutStrength: serializer.fromJson<double>(json['lutStrength']),
       toneCurveJson: serializer.fromJson<String?>(json['toneCurveJson']),
@@ -20612,6 +20952,8 @@ class DevelopPresetData extends DataClass
       'lensCorrectionEnabled': serializer.toJson<bool>(lensCorrectionEnabled),
       'clarity': serializer.toJson<double>(clarity),
       'vignette': serializer.toJson<double>(vignette),
+      'dehaze': serializer.toJson<double>(dehaze),
+      'structure': serializer.toJson<double>(structure),
       'lutPath': serializer.toJson<String?>(lutPath),
       'lutStrength': serializer.toJson<double>(lutStrength),
       'toneCurveJson': serializer.toJson<String?>(toneCurveJson),
@@ -20635,6 +20977,8 @@ class DevelopPresetData extends DataClass
     bool? lensCorrectionEnabled,
     double? clarity,
     double? vignette,
+    double? dehaze,
+    double? structure,
     Value<String?> lutPath = const Value.absent(),
     double? lutStrength,
     Value<String?> toneCurveJson = const Value.absent(),
@@ -20655,6 +20999,8 @@ class DevelopPresetData extends DataClass
     lensCorrectionEnabled: lensCorrectionEnabled ?? this.lensCorrectionEnabled,
     clarity: clarity ?? this.clarity,
     vignette: vignette ?? this.vignette,
+    dehaze: dehaze ?? this.dehaze,
+    structure: structure ?? this.structure,
     lutPath: lutPath.present ? lutPath.value : this.lutPath,
     lutStrength: lutStrength ?? this.lutStrength,
     toneCurveJson: toneCurveJson.present
@@ -20691,6 +21037,8 @@ class DevelopPresetData extends DataClass
           : this.lensCorrectionEnabled,
       clarity: data.clarity.present ? data.clarity.value : this.clarity,
       vignette: data.vignette.present ? data.vignette.value : this.vignette,
+      dehaze: data.dehaze.present ? data.dehaze.value : this.dehaze,
+      structure: data.structure.present ? data.structure.value : this.structure,
       lutPath: data.lutPath.present ? data.lutPath.value : this.lutPath,
       lutStrength: data.lutStrength.present
           ? data.lutStrength.value
@@ -20726,6 +21074,8 @@ class DevelopPresetData extends DataClass
           ..write('lensCorrectionEnabled: $lensCorrectionEnabled, ')
           ..write('clarity: $clarity, ')
           ..write('vignette: $vignette, ')
+          ..write('dehaze: $dehaze, ')
+          ..write('structure: $structure, ')
           ..write('lutPath: $lutPath, ')
           ..write('lutStrength: $lutStrength, ')
           ..write('toneCurveJson: $toneCurveJson, ')
@@ -20737,7 +21087,7 @@ class DevelopPresetData extends DataClass
   }
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     id,
     name,
     exposure,
@@ -20751,13 +21101,15 @@ class DevelopPresetData extends DataClass
     lensCorrectionEnabled,
     clarity,
     vignette,
+    dehaze,
+    structure,
     lutPath,
     lutStrength,
     toneCurveJson,
     colorMixerJson,
     erstelltAm,
     automaskenJson,
-  );
+  ]);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -20775,6 +21127,8 @@ class DevelopPresetData extends DataClass
           other.lensCorrectionEnabled == this.lensCorrectionEnabled &&
           other.clarity == this.clarity &&
           other.vignette == this.vignette &&
+          other.dehaze == this.dehaze &&
+          other.structure == this.structure &&
           other.lutPath == this.lutPath &&
           other.lutStrength == this.lutStrength &&
           other.toneCurveJson == this.toneCurveJson &&
@@ -20797,6 +21151,8 @@ class DevelopPresetsCompanion extends UpdateCompanion<DevelopPresetData> {
   final Value<bool> lensCorrectionEnabled;
   final Value<double> clarity;
   final Value<double> vignette;
+  final Value<double> dehaze;
+  final Value<double> structure;
   final Value<String?> lutPath;
   final Value<double> lutStrength;
   final Value<String?> toneCurveJson;
@@ -20817,6 +21173,8 @@ class DevelopPresetsCompanion extends UpdateCompanion<DevelopPresetData> {
     this.lensCorrectionEnabled = const Value.absent(),
     this.clarity = const Value.absent(),
     this.vignette = const Value.absent(),
+    this.dehaze = const Value.absent(),
+    this.structure = const Value.absent(),
     this.lutPath = const Value.absent(),
     this.lutStrength = const Value.absent(),
     this.toneCurveJson = const Value.absent(),
@@ -20838,6 +21196,8 @@ class DevelopPresetsCompanion extends UpdateCompanion<DevelopPresetData> {
     this.lensCorrectionEnabled = const Value.absent(),
     this.clarity = const Value.absent(),
     this.vignette = const Value.absent(),
+    this.dehaze = const Value.absent(),
+    this.structure = const Value.absent(),
     this.lutPath = const Value.absent(),
     this.lutStrength = const Value.absent(),
     this.toneCurveJson = const Value.absent(),
@@ -20860,6 +21220,8 @@ class DevelopPresetsCompanion extends UpdateCompanion<DevelopPresetData> {
     Expression<bool>? lensCorrectionEnabled,
     Expression<double>? clarity,
     Expression<double>? vignette,
+    Expression<double>? dehaze,
+    Expression<double>? structure,
     Expression<String>? lutPath,
     Expression<double>? lutStrength,
     Expression<String>? toneCurveJson,
@@ -20882,6 +21244,8 @@ class DevelopPresetsCompanion extends UpdateCompanion<DevelopPresetData> {
         'lens_correction_enabled': lensCorrectionEnabled,
       if (clarity != null) 'clarity': clarity,
       if (vignette != null) 'vignette': vignette,
+      if (dehaze != null) 'dehaze': dehaze,
+      if (structure != null) 'structure': structure,
       if (lutPath != null) 'lut_path': lutPath,
       if (lutStrength != null) 'lut_strength': lutStrength,
       if (toneCurveJson != null) 'tone_curve_json': toneCurveJson,
@@ -20905,6 +21269,8 @@ class DevelopPresetsCompanion extends UpdateCompanion<DevelopPresetData> {
     Value<bool>? lensCorrectionEnabled,
     Value<double>? clarity,
     Value<double>? vignette,
+    Value<double>? dehaze,
+    Value<double>? structure,
     Value<String?>? lutPath,
     Value<double>? lutStrength,
     Value<String?>? toneCurveJson,
@@ -20927,6 +21293,8 @@ class DevelopPresetsCompanion extends UpdateCompanion<DevelopPresetData> {
           lensCorrectionEnabled ?? this.lensCorrectionEnabled,
       clarity: clarity ?? this.clarity,
       vignette: vignette ?? this.vignette,
+      dehaze: dehaze ?? this.dehaze,
+      structure: structure ?? this.structure,
       lutPath: lutPath ?? this.lutPath,
       lutStrength: lutStrength ?? this.lutStrength,
       toneCurveJson: toneCurveJson ?? this.toneCurveJson,
@@ -20980,6 +21348,12 @@ class DevelopPresetsCompanion extends UpdateCompanion<DevelopPresetData> {
     if (vignette.present) {
       map['vignette'] = Variable<double>(vignette.value);
     }
+    if (dehaze.present) {
+      map['dehaze'] = Variable<double>(dehaze.value);
+    }
+    if (structure.present) {
+      map['structure'] = Variable<double>(structure.value);
+    }
     if (lutPath.present) {
       map['lut_path'] = Variable<String>(lutPath.value);
     }
@@ -21017,6 +21391,8 @@ class DevelopPresetsCompanion extends UpdateCompanion<DevelopPresetData> {
           ..write('lensCorrectionEnabled: $lensCorrectionEnabled, ')
           ..write('clarity: $clarity, ')
           ..write('vignette: $vignette, ')
+          ..write('dehaze: $dehaze, ')
+          ..write('structure: $structure, ')
           ..write('lutPath: $lutPath, ')
           ..write('lutStrength: $lutStrength, ')
           ..write('toneCurveJson: $toneCurveJson, ')
@@ -37730,6 +38106,8 @@ typedef $$DevelopSettingsTableCreateCompanionBuilder =
       Value<bool> lensCorrectionEnabled,
       Value<double> clarity,
       Value<double> vignette,
+      Value<double> dehaze,
+      Value<double> structure,
       Value<String?> lutPath,
       Value<double> lutStrength,
       Value<String?> toneCurveJson,
@@ -37752,6 +38130,8 @@ typedef $$DevelopSettingsTableUpdateCompanionBuilder =
       Value<bool> lensCorrectionEnabled,
       Value<double> clarity,
       Value<double> vignette,
+      Value<double> dehaze,
+      Value<double> structure,
       Value<String?> lutPath,
       Value<double> lutStrength,
       Value<String?> toneCurveJson,
@@ -37831,6 +38211,16 @@ class $$DevelopSettingsTableFilterComposer
 
   ColumnFilters<double> get vignette => $composableBuilder(
     column: $table.vignette,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get dehaze => $composableBuilder(
+    column: $table.dehaze,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get structure => $composableBuilder(
+    column: $table.structure,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -37934,6 +38324,16 @@ class $$DevelopSettingsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<double> get dehaze => $composableBuilder(
+    column: $table.dehaze,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get structure => $composableBuilder(
+    column: $table.structure,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get lutPath => $composableBuilder(
     column: $table.lutPath,
     builder: (column) => ColumnOrderings(column),
@@ -38016,6 +38416,12 @@ class $$DevelopSettingsTableAnnotationComposer
   GeneratedColumn<double> get vignette =>
       $composableBuilder(column: $table.vignette, builder: (column) => column);
 
+  GeneratedColumn<double> get dehaze =>
+      $composableBuilder(column: $table.dehaze, builder: (column) => column);
+
+  GeneratedColumn<double> get structure =>
+      $composableBuilder(column: $table.structure, builder: (column) => column);
+
   GeneratedColumn<String> get lutPath =>
       $composableBuilder(column: $table.lutPath, builder: (column) => column);
 
@@ -38088,6 +38494,8 @@ class $$DevelopSettingsTableTableManager
                 Value<bool> lensCorrectionEnabled = const Value.absent(),
                 Value<double> clarity = const Value.absent(),
                 Value<double> vignette = const Value.absent(),
+                Value<double> dehaze = const Value.absent(),
+                Value<double> structure = const Value.absent(),
                 Value<String?> lutPath = const Value.absent(),
                 Value<double> lutStrength = const Value.absent(),
                 Value<String?> toneCurveJson = const Value.absent(),
@@ -38108,6 +38516,8 @@ class $$DevelopSettingsTableTableManager
                 lensCorrectionEnabled: lensCorrectionEnabled,
                 clarity: clarity,
                 vignette: vignette,
+                dehaze: dehaze,
+                structure: structure,
                 lutPath: lutPath,
                 lutStrength: lutStrength,
                 toneCurveJson: toneCurveJson,
@@ -38130,6 +38540,8 @@ class $$DevelopSettingsTableTableManager
                 Value<bool> lensCorrectionEnabled = const Value.absent(),
                 Value<double> clarity = const Value.absent(),
                 Value<double> vignette = const Value.absent(),
+                Value<double> dehaze = const Value.absent(),
+                Value<double> structure = const Value.absent(),
                 Value<String?> lutPath = const Value.absent(),
                 Value<double> lutStrength = const Value.absent(),
                 Value<String?> toneCurveJson = const Value.absent(),
@@ -38150,6 +38562,8 @@ class $$DevelopSettingsTableTableManager
                 lensCorrectionEnabled: lensCorrectionEnabled,
                 clarity: clarity,
                 vignette: vignette,
+                dehaze: dehaze,
+                structure: structure,
                 lutPath: lutPath,
                 lutStrength: lutStrength,
                 toneCurveJson: toneCurveJson,
@@ -38213,6 +38627,8 @@ typedef $$DevelopHistoryTableCreateCompanionBuilder =
       required bool lensCorrectionEnabled,
       Value<double> clarity,
       Value<double> vignette,
+      Value<double> dehaze,
+      Value<double> structure,
       Value<String?> lutPath,
       Value<double> lutStrength,
       Value<String?> toneCurveJson,
@@ -38235,6 +38651,8 @@ typedef $$DevelopHistoryTableUpdateCompanionBuilder =
       Value<bool> lensCorrectionEnabled,
       Value<double> clarity,
       Value<double> vignette,
+      Value<double> dehaze,
+      Value<double> structure,
       Value<String?> lutPath,
       Value<double> lutStrength,
       Value<String?> toneCurveJson,
@@ -38318,6 +38736,16 @@ class $$DevelopHistoryTableFilterComposer
 
   ColumnFilters<double> get vignette => $composableBuilder(
     column: $table.vignette,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get dehaze => $composableBuilder(
+    column: $table.dehaze,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get structure => $composableBuilder(
+    column: $table.structure,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -38426,6 +38854,16 @@ class $$DevelopHistoryTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<double> get dehaze => $composableBuilder(
+    column: $table.dehaze,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get structure => $composableBuilder(
+    column: $table.structure,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get lutPath => $composableBuilder(
     column: $table.lutPath,
     builder: (column) => ColumnOrderings(column),
@@ -38511,6 +38949,12 @@ class $$DevelopHistoryTableAnnotationComposer
   GeneratedColumn<double> get vignette =>
       $composableBuilder(column: $table.vignette, builder: (column) => column);
 
+  GeneratedColumn<double> get dehaze =>
+      $composableBuilder(column: $table.dehaze, builder: (column) => column);
+
+  GeneratedColumn<double> get structure =>
+      $composableBuilder(column: $table.structure, builder: (column) => column);
+
   GeneratedColumn<String> get lutPath =>
       $composableBuilder(column: $table.lutPath, builder: (column) => column);
 
@@ -38584,6 +39028,8 @@ class $$DevelopHistoryTableTableManager
                 Value<bool> lensCorrectionEnabled = const Value.absent(),
                 Value<double> clarity = const Value.absent(),
                 Value<double> vignette = const Value.absent(),
+                Value<double> dehaze = const Value.absent(),
+                Value<double> structure = const Value.absent(),
                 Value<String?> lutPath = const Value.absent(),
                 Value<double> lutStrength = const Value.absent(),
                 Value<String?> toneCurveJson = const Value.absent(),
@@ -38604,6 +39050,8 @@ class $$DevelopHistoryTableTableManager
                 lensCorrectionEnabled: lensCorrectionEnabled,
                 clarity: clarity,
                 vignette: vignette,
+                dehaze: dehaze,
+                structure: structure,
                 lutPath: lutPath,
                 lutStrength: lutStrength,
                 toneCurveJson: toneCurveJson,
@@ -38626,6 +39074,8 @@ class $$DevelopHistoryTableTableManager
                 required bool lensCorrectionEnabled,
                 Value<double> clarity = const Value.absent(),
                 Value<double> vignette = const Value.absent(),
+                Value<double> dehaze = const Value.absent(),
+                Value<double> structure = const Value.absent(),
                 Value<String?> lutPath = const Value.absent(),
                 Value<double> lutStrength = const Value.absent(),
                 Value<String?> toneCurveJson = const Value.absent(),
@@ -38646,6 +39096,8 @@ class $$DevelopHistoryTableTableManager
                 lensCorrectionEnabled: lensCorrectionEnabled,
                 clarity: clarity,
                 vignette: vignette,
+                dehaze: dehaze,
+                structure: structure,
                 lutPath: lutPath,
                 lutStrength: lutStrength,
                 toneCurveJson: toneCurveJson,
@@ -39367,6 +39819,8 @@ typedef $$DevelopMasksTableCreateCompanionBuilder =
       Value<double> sharpness,
       Value<double> noiseReduction,
       Value<bool> lensCorrectionEnabled,
+      Value<double> dehaze,
+      Value<double> structure,
       required DateTime createdAt,
       Value<String?> shapeDefinitionJson,
       Value<String?> automatik,
@@ -39386,6 +39840,8 @@ typedef $$DevelopMasksTableUpdateCompanionBuilder =
       Value<double> sharpness,
       Value<double> noiseReduction,
       Value<bool> lensCorrectionEnabled,
+      Value<double> dehaze,
+      Value<double> structure,
       Value<DateTime> createdAt,
       Value<String?> shapeDefinitionJson,
       Value<String?> automatik,
@@ -39462,6 +39918,16 @@ class $$DevelopMasksTableFilterComposer
 
   ColumnFilters<bool> get lensCorrectionEnabled => $composableBuilder(
     column: $table.lensCorrectionEnabled,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get dehaze => $composableBuilder(
+    column: $table.dehaze,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get structure => $composableBuilder(
+    column: $table.structure,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -39555,6 +40021,16 @@ class $$DevelopMasksTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<double> get dehaze => $composableBuilder(
+    column: $table.dehaze,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get structure => $composableBuilder(
+    column: $table.structure,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
@@ -39629,6 +40105,12 @@ class $$DevelopMasksTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<double> get dehaze =>
+      $composableBuilder(column: $table.dehaze, builder: (column) => column);
+
+  GeneratedColumn<double> get structure =>
+      $composableBuilder(column: $table.structure, builder: (column) => column);
+
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
 
@@ -39685,6 +40167,8 @@ class $$DevelopMasksTableTableManager
                 Value<double> sharpness = const Value.absent(),
                 Value<double> noiseReduction = const Value.absent(),
                 Value<bool> lensCorrectionEnabled = const Value.absent(),
+                Value<double> dehaze = const Value.absent(),
+                Value<double> structure = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<String?> shapeDefinitionJson = const Value.absent(),
                 Value<String?> automatik = const Value.absent(),
@@ -39702,6 +40186,8 @@ class $$DevelopMasksTableTableManager
                 sharpness: sharpness,
                 noiseReduction: noiseReduction,
                 lensCorrectionEnabled: lensCorrectionEnabled,
+                dehaze: dehaze,
+                structure: structure,
                 createdAt: createdAt,
                 shapeDefinitionJson: shapeDefinitionJson,
                 automatik: automatik,
@@ -39721,6 +40207,8 @@ class $$DevelopMasksTableTableManager
                 Value<double> sharpness = const Value.absent(),
                 Value<double> noiseReduction = const Value.absent(),
                 Value<bool> lensCorrectionEnabled = const Value.absent(),
+                Value<double> dehaze = const Value.absent(),
+                Value<double> structure = const Value.absent(),
                 required DateTime createdAt,
                 Value<String?> shapeDefinitionJson = const Value.absent(),
                 Value<String?> automatik = const Value.absent(),
@@ -39738,6 +40226,8 @@ class $$DevelopMasksTableTableManager
                 sharpness: sharpness,
                 noiseReduction: noiseReduction,
                 lensCorrectionEnabled: lensCorrectionEnabled,
+                dehaze: dehaze,
+                structure: structure,
                 createdAt: createdAt,
                 shapeDefinitionJson: shapeDefinitionJson,
                 automatik: automatik,
@@ -41848,6 +42338,8 @@ typedef $$DevelopPresetsTableCreateCompanionBuilder =
       Value<bool> lensCorrectionEnabled,
       Value<double> clarity,
       Value<double> vignette,
+      Value<double> dehaze,
+      Value<double> structure,
       Value<String?> lutPath,
       Value<double> lutStrength,
       Value<String?> toneCurveJson,
@@ -41870,6 +42362,8 @@ typedef $$DevelopPresetsTableUpdateCompanionBuilder =
       Value<bool> lensCorrectionEnabled,
       Value<double> clarity,
       Value<double> vignette,
+      Value<double> dehaze,
+      Value<double> structure,
       Value<String?> lutPath,
       Value<double> lutStrength,
       Value<String?> toneCurveJson,
@@ -41949,6 +42443,16 @@ class $$DevelopPresetsTableFilterComposer
 
   ColumnFilters<double> get vignette => $composableBuilder(
     column: $table.vignette,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get dehaze => $composableBuilder(
+    column: $table.dehaze,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get structure => $composableBuilder(
+    column: $table.structure,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -42057,6 +42561,16 @@ class $$DevelopPresetsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<double> get dehaze => $composableBuilder(
+    column: $table.dehaze,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get structure => $composableBuilder(
+    column: $table.structure,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get lutPath => $composableBuilder(
     column: $table.lutPath,
     builder: (column) => ColumnOrderings(column),
@@ -42144,6 +42658,12 @@ class $$DevelopPresetsTableAnnotationComposer
   GeneratedColumn<double> get vignette =>
       $composableBuilder(column: $table.vignette, builder: (column) => column);
 
+  GeneratedColumn<double> get dehaze =>
+      $composableBuilder(column: $table.dehaze, builder: (column) => column);
+
+  GeneratedColumn<double> get structure =>
+      $composableBuilder(column: $table.structure, builder: (column) => column);
+
   GeneratedColumn<String> get lutPath =>
       $composableBuilder(column: $table.lutPath, builder: (column) => column);
 
@@ -42223,6 +42743,8 @@ class $$DevelopPresetsTableTableManager
                 Value<bool> lensCorrectionEnabled = const Value.absent(),
                 Value<double> clarity = const Value.absent(),
                 Value<double> vignette = const Value.absent(),
+                Value<double> dehaze = const Value.absent(),
+                Value<double> structure = const Value.absent(),
                 Value<String?> lutPath = const Value.absent(),
                 Value<double> lutStrength = const Value.absent(),
                 Value<String?> toneCurveJson = const Value.absent(),
@@ -42243,6 +42765,8 @@ class $$DevelopPresetsTableTableManager
                 lensCorrectionEnabled: lensCorrectionEnabled,
                 clarity: clarity,
                 vignette: vignette,
+                dehaze: dehaze,
+                structure: structure,
                 lutPath: lutPath,
                 lutStrength: lutStrength,
                 toneCurveJson: toneCurveJson,
@@ -42265,6 +42789,8 @@ class $$DevelopPresetsTableTableManager
                 Value<bool> lensCorrectionEnabled = const Value.absent(),
                 Value<double> clarity = const Value.absent(),
                 Value<double> vignette = const Value.absent(),
+                Value<double> dehaze = const Value.absent(),
+                Value<double> structure = const Value.absent(),
                 Value<String?> lutPath = const Value.absent(),
                 Value<double> lutStrength = const Value.absent(),
                 Value<String?> toneCurveJson = const Value.absent(),
@@ -42285,6 +42811,8 @@ class $$DevelopPresetsTableTableManager
                 lensCorrectionEnabled: lensCorrectionEnabled,
                 clarity: clarity,
                 vignette: vignette,
+                dehaze: dehaze,
+                structure: structure,
                 lutPath: lutPath,
                 lutStrength: lutStrength,
                 toneCurveJson: toneCurveJson,

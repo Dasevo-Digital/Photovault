@@ -5,7 +5,7 @@
 // Dieselbe Rechnung wie unter Linux und Windows (lib/services/develop_render
 // .dart): ein Durchgang für Belichtung, Weissabgleich, Kontrast, Schatten,
 // Lichter, Tonkurve und Farbmischer, danach die Stufen, die Nachbarpixel
-// brauchen – Schärfe, Rauschminderung, Klarheit, Vignette. Die Shader sind
+// brauchen – Schärfe, Rauschminderung, Dunst, Struktur, Klarheit, Vignette. Die Shader sind
 // aus shaders/develop_*.frag übertragen; Tonkurve und Farbwürfel kommen als
 // fertige Texturen vom Server, gebaut vom selben Code wie am Rechner.
 //
@@ -113,7 +113,7 @@ void main() {
 const ENTW_NACHBARN = `#version 300 es
 precision highp float;
 uniform vec2 uSize;
-uniform float uSchaerfe, uRauschen, uKlarheit, uVignette;
+uniform float uSchaerfe, uRauschen, uKlarheit, uVignette, uStruktur;
 uniform sampler2D uBild, uWeich;
 out vec4 fragColor;
 ${ENTW_FARBRAUM}
@@ -130,6 +130,12 @@ void main() {
     float rauschen = 1.0 - smoothstep(0.7 * uRauschen, 1.3 * uRauschen, abs(luma(detail)));
     x += detail * (-rauschen + (1.0 - rauschen) * 0.4);
   }
+  if (uStruktur != 0.0) {
+    vec3 xs = linearToSrgb(clamp(x, 0.0, 1.0));
+    float d = luma(xs) - luma(texture(uWeich, uv).rgb);
+    d = d / (1.0 + 4.0 * abs(d));
+    x = srgbToLinear(clamp(xs + vec3(uStruktur * d), 0.0, 1.0));
+  }
   if (uKlarheit != 0.0) x += uKlarheit * (x - weich);
   if (uVignette != 0.0) {
     float r = length(pos - 0.5 * uSize) / (0.5 * min(uSize.x, uSize.y));
@@ -138,6 +144,128 @@ void main() {
   }
   fragColor = vec4(linearToSrgb(clamp(x, 0.0, 1.0)), quelle.a);
 }`;
+
+// shaders/develop_dunst.frag (#663)
+const ENTW_DUNST = `#version 300 es
+precision highp float;
+uniform vec2 uSize;
+uniform vec3 uLicht;
+uniform float uDunst;
+uniform sampler2D uBild, uKarteA, uKarteB;
+out vec4 fragColor;
+${ENTW_FARBRAUM}
+float beiwert(vec4 t) { return (t.r * 255.0 * 256.0 + t.g * 255.0) / 65535.0 * 16.0 - 8.0; }
+void main() {
+  vec2 uv = gl_FragCoord.xy / uSize;
+  vec4 quelle = texture(uBild, uv);
+  vec3 x = srgbToLinear(quelle.rgb);
+  float g = dot(quelle.rgb, vec3(0.2126, 0.7152, 0.0722));
+  float t = clamp(beiwert(texture(uKarteA, uv)) * g + beiwert(texture(uKarteB, uv)), 0.0, 1.0);
+  if (uDunst > 0.0) {
+    x = (x - uLicht) / max(1.0 - uDunst * (1.0 - t), 0.1) + uLicht;
+  } else {
+    x = mix(x, uLicht, -uDunst * (0.3 + 0.6 * (1.0 - t)));
+  }
+  fragColor = vec4(linearToSrgb(clamp(x, 0.0, 1.0)), quelle.a);
+}`;
+
+// Die Dunstkarte wie dunstkarte() in packages/kern/lib/services/
+// dunstkarte.dart: Dunkelkanal, Dunstlicht aus den hellsten 0,1 %,
+// Durchlässigkeit und die Beiwerte des Führungsfilters, je als 16 Bit in
+// R (oben) und G (unten). pixel ist sRGB mit 8 Bit, Zeile 0 oben.
+const ENTW_DUNST_KANTE = 256;
+function entwDunstGroesse(b, h) {
+  const lang = Math.max(b, h);
+  if (lang <= ENTW_DUNST_KANTE) return [b, h];
+  const f = ENTW_DUNST_KANTE / lang;
+  return [Math.max(1, Math.round(b * f)), Math.max(1, Math.round(h * f))];
+}
+function entwMinimum(q, b, h, r, groesstes = false) {
+  const zeilen = new Float64Array(q.length), aus = new Float64Array(q.length);
+  const wahl = groesstes ? Math.max : Math.min, start = groesstes ? -Infinity : Infinity;
+  for (let y = 0; y < h; y++) for (let x = 0; x < b; x++) {
+    let m = start;
+    for (let i = Math.max(0, x - r); i <= Math.min(b - 1, x + r); i++) m = wahl(m, q[y * b + i]);
+    zeilen[y * b + x] = m;
+  }
+  for (let x = 0; x < b; x++) for (let y = 0; y < h; y++) {
+    let m = start;
+    for (let i = Math.max(0, y - r); i <= Math.min(h - 1, y + r); i++) m = wahl(m, zeilen[i * b + x]);
+    aus[y * b + x] = m;
+  }
+  return aus;
+}
+function entwKasten(q, b, h, r) {
+  const zeilen = new Float64Array(q.length), aus = new Float64Array(q.length);
+  const summe = new Float64Array(Math.max(b, h) + 1);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < b; x++) summe[x + 1] = summe[x] + q[y * b + x];
+    for (let x = 0; x < b; x++) {
+      const von = Math.max(0, x - r), bis = Math.min(b - 1, x + r);
+      zeilen[y * b + x] = (summe[bis + 1] - summe[von]) / (bis - von + 1);
+    }
+  }
+  for (let x = 0; x < b; x++) {
+    for (let y = 0; y < h; y++) summe[y + 1] = summe[y] + zeilen[y * b + x];
+    for (let y = 0; y < h; y++) {
+      const von = Math.max(0, y - r), bis = Math.min(h - 1, y + r);
+      aus[y * b + x] = (summe[bis + 1] - summe[von]) / (bis - von + 1);
+    }
+  }
+  return aus;
+}
+function entwDunstkarte(pixel, b, h) {
+  const n = b * h;
+  const lin = (c) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+  const tabelle = Array.from({ length: 256 }, (_, i) => lin(i / 255));
+  const r = new Float64Array(n), g = new Float64Array(n), bl = new Float64Array(n);
+  const fuehrung = new Float64Array(n), dunkel = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    const r8 = pixel[4 * i], g8 = pixel[4 * i + 1], b8 = pixel[4 * i + 2];
+    r[i] = tabelle[r8]; g[i] = tabelle[g8]; bl[i] = tabelle[b8];
+    fuehrung[i] = (0.2126 * r8 + 0.7152 * g8 + 0.0722 * b8) / 255;
+    dunkel[i] = Math.min(r[i], g[i], bl[i]);
+  }
+  const lang = Math.max(b, h);
+  const fenster = Math.max(1, Math.round(lang * 0.02));
+  const dk = entwMinimum(dunkel, b, h, fenster);
+  const anzahl = Math.max(1, Math.ceil(n * 0.001));
+  const schwelle = Float64Array.from(dk).sort()[n - anzahl];
+  let sr = 0, sg = 0, sb = 0, k = 0;
+  for (let i = 0; i < n; i++) if (dk[i] >= schwelle) { sr += r[i]; sg += g[i]; sb += bl[i]; k++; }
+  // Dunst ist hell: ohne helle Stelle bis zur Helligkeit 0,6 anheben.
+  let roh = [sr / k, sg / k, sb / k];
+  const hell = 0.2126 * roh[0] + 0.7152 * roh[1] + 0.0722 * roh[2];
+  if (hell < 0.6) roh = roh.map((v) => (v * 0.6) / Math.max(hell, 1e-6));
+  const licht = roh.map((v) => Math.min(Math.max(v, 0.05), 1));
+  const normiert = new Float64Array(n);
+  for (let i = 0; i < n; i++) normiert[i] = Math.min(r[i] / licht[0], g[i] / licht[1], bl[i] / licht[2]);
+  // Öffnung (Minimum, dann Maximum): kein Saum über Kanten.
+  const dn = entwMinimum(entwMinimum(normiert, b, h, fenster), b, h, fenster, true);
+  const durch = new Float64Array(n), gt = new Float64Array(n), gg = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    durch[i] = Math.min(Math.max(1 - 0.95 * dn[i], 0), 1);
+    gt[i] = fuehrung[i] * durch[i];
+    gg[i] = fuehrung[i] * fuehrung[i];
+  }
+  const radius = Math.max(1, Math.round(lang * 0.06));
+  const mg = entwKasten(fuehrung, b, h, radius), mt = entwKasten(durch, b, h, radius);
+  const mgt = entwKasten(gt, b, h, radius), mgg = entwKasten(gg, b, h, radius);
+  const ka = new Float64Array(n), kb = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    ka[i] = (mgt[i] - mg[i] * mt[i]) / (mgg[i] - mg[i] * mg[i] + 1e-3);
+    kb[i] = mt[i] - ka[i] * mg[i];
+  }
+  const bild = (werte) => {
+    const aus = new Uint8Array(4 * n);
+    for (let i = 0; i < n; i++) {
+      const v = Math.min(Math.max(Math.round(((werte[i] + 8) / 16) * 65535), 0), 65535);
+      aus[4 * i] = v >> 8; aus[4 * i + 1] = v & 255; aus[4 * i + 3] = 255;
+    }
+    return aus;
+  };
+  return { licht, a: bild(entwKasten(ka, b, h, radius)), b: bild(entwKasten(kb, b, h, radius)) };
+}
 
 // Kopie auf den Bildschirm – hier und nur hier steht das Bild auf dem Kopf.
 // Dabei der Zuschnitt vom Rechner (#429): ein Ausschnitt des ganzen
@@ -175,7 +303,9 @@ const ENTW_REGLER = [
   // Stufe liegen.
   { spalte: 'temperature', name: 'Farbtemperatur', min: 2000, max: 21125, schritt: 25, vorgabe: 6500, wb: true, verlauf: true },
   { spalte: 'tint', name: 'Tönung', min: -100, max: 100, schritt: 1, wb: true },
+  { spalte: 'structure', name: 'Struktur', min: -1, max: 1, schritt: 0.01 },
   { spalte: 'clarity', name: 'Klarheit', min: -1, max: 1, schritt: 0.01 },
+  { spalte: 'dehaze', name: 'Dunst entfernen', min: -1, max: 1, schritt: 0.01 },
   { spalte: 'sharpness', name: 'Schärfe', min: 0, max: 1, schritt: 0.01 },
   { spalte: 'noise_reduction', name: 'Rauschminderung', min: 0, max: 1, schritt: 0.01 },
   { spalte: 'vignette', name: 'Vignettierung', min: -1, max: 1, schritt: 0.01 },
@@ -186,6 +316,8 @@ const ENTW_SCHAERFE_SIGMA = 1.69;
 const ENTW_RAUSCHEN_SIGMA = 1.2;
 const entwKlarheitSigma = (b, h) => (20 * Math.max(b, h)) / 1600;
 const entwKlarheitStaerke = (c) => (c > 0 ? 1.5 * c : 0.5 * c);
+const entwStrukturSigma = (b, h) => (5 * Math.max(b, h)) / 1600;
+const entwStrukturStaerke = (s) => (s > 0 ? 1.5 * s : 0.75 * s);
 
 let entw = null;
 let entwK = null;
@@ -231,6 +363,7 @@ function entwKontext() {
     anpassung: programm(ENTW_ANPASSUNG),
     weich: programm(ENTW_WEICH),
     nachbarn: programm(ENTW_NACHBARN),
+    dunst: programm(ENTW_DUNST),
     zeigen: programm(ENTW_ZEIGEN),
   };
 }
@@ -312,13 +445,14 @@ function entwRechne(k, werte, breite, hoehe, weg) {
     entwZeichne(k, k.weich, v, breite, hoehe, (f, b, f2) => { f2('uRichtung', 0, 1); f('uSigma', sigma); b('uBild', h.textur); });
     return v;
   };
-  const stufe = (bild, weichBild, { schaerfe = 0, rauschen = 0, klarheit = 0, vignette = 0 }) => {
+  const stufe = (bild, weichBild, { schaerfe = 0, rauschen = 0, klarheit = 0, vignette = 0, struktur = 0 }) => {
     const aus = neu();
     entwZeichne(k, k.nachbarn, aus, breite, hoehe, (f, b) => {
       f('uSchaerfe', schaerfe);
       f('uRauschen', rauschen);
       f('uKlarheit', klarheit);
       f('uVignette', vignette);
+      f('uStruktur', struktur);
       b('uBild', bild.textur);
       b('uWeich', weichBild.textur);
     });
@@ -326,11 +460,49 @@ function entwRechne(k, werte, breite, hoehe, weg) {
   };
   if (werte.sharpness > 0) x = stufe(x, weich(x, ENTW_SCHAERFE_SIGMA), { schaerfe: 2 * werte.sharpness });
   if (werte.noise_reduction > 0) x = stufe(x, weich(x, ENTW_RAUSCHEN_SIGMA), { rauschen: werte.noise_reduction });
+  // Dunst vor Struktur und Klarheit, wie am Rechner.
+  if (werte.dehaze) x = entwDunst(k, x, werte.dehaze, breite, hoehe, neu, weg);
+  if (werte.structure) x = stufe(x, weich(x, entwStrukturSigma(breite, hoehe)), { struktur: entwStrukturStaerke(werte.structure) });
   if (werte.clarity !== 0 || werte.vignette !== 0) {
     const w = werte.clarity !== 0 ? weich(x, entwKlarheitSigma(breite, hoehe)) : x;
     x = stufe(x, w, { klarheit: entwKlarheitStaerke(werte.clarity), vignette: 2 * werte.vignette });
   }
   return x;
+}
+
+// Dunst entfernen: erst verkleinern wie verkleinereFuerDunst am Rechner
+// (Halbierungen, dann ein Schritt), die Karte auf der CPU rechnen und mit
+// ihr über ENTW_DUNST anwenden.
+function entwDunst(k, x, staerke, breite, hoehe, neu, weg) {
+  const { gl } = k;
+  const [kb, kh] = entwDunstGroesse(breite, hoehe);
+  let quelle = x, b = breite, h = hoehe;
+  const kopiere = (zb, zh) => {
+    const ziel = entwFlaeche(gl, zb, zh);
+    weg.push(ziel);
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, quelle.fb);
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, ziel.fb);
+    gl.blitFramebuffer(0, 0, b, h, 0, 0, zb, zh, gl.COLOR_BUFFER_BIT, gl.LINEAR);
+    quelle = ziel; b = zb; h = zh;
+  };
+  while (Math.max(b, h) > 2 * Math.max(kb, kh)) kopiere(Math.max(1, Math.round(b / 2)), Math.max(1, Math.round(h / 2)));
+  if (b !== kb || h !== kh) kopiere(kb, kh);
+  const pixel = new Uint8Array(kb * kh * 4);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, quelle.fb);
+  gl.readPixels(0, 0, kb, kh, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+  const karte = entwDunstkarte(pixel, kb, kh);
+  const ta = entwTextur(gl, kb, kh, karte.a);
+  const tb = entwTextur(gl, kb, kh, karte.b);
+  weg.push({ textur: ta, fb: null }, { textur: tb, fb: null });
+  const aus = neu();
+  entwZeichne(k, k.dunst, aus, breite, hoehe, (f, bild) => {
+    gl.uniform3f(k.dunst.orte.uLicht, karte.licht[0], karte.licht[1], karte.licht[2]);
+    f('uDunst', staerke);
+    bild('uBild', x.textur);
+    bild('uKarteA', ta);
+    bild('uKarteB', tb);
+  });
+  return aus;
 }
 
 function entwRaeumeAuf(weg) {
@@ -384,7 +556,7 @@ function entwSchneide(quelle, z) {
   return ziel;
 }
 
-const ENTW_NEUTRAL = { exposure: 0, contrast: 0, highlights: 0, shadows: 0, temperature: null, tint: null, clarity: 0, sharpness: 0, noise_reduction: 0, vignette: 0 };
+const ENTW_NEUTRAL = { exposure: 0, contrast: 0, highlights: 0, shadows: 0, temperature: null, tint: null, clarity: 0, sharpness: 0, noise_reduction: 0, vignette: 0, dehaze: 0, structure: 0 };
 
 // Auf den Bildschirm, in der Grösse der Leinwand.
 function entwZeigeJetzt() {
@@ -522,6 +694,8 @@ async function zeigeEntwickeln(id) {
       sharpness: e.sharpness ?? 0,
       noise_reduction: e.noise_reduction ?? 0,
       vignette: e.vignette ?? 0,
+      dehaze: e.dehaze ?? 0,
+      structure: e.structure ?? 0,
     },
   };
   const { gl } = k;

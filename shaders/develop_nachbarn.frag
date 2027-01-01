@@ -18,6 +18,7 @@ uniform float uRauschen;  // Schwelle der Rauschminderung, 0 = aus
 uniform float uKlarheit;  // Stärke der grossen Unschärfemaske
 uniform float uVignette;  // Stärke wie CIVignette.inputIntensity
 uniform float uClipWarn;  // Beschneidungswarnung, nur Anzeige
+uniform float uStruktur;  // Stärke der Struktur (#663), 0 = aus
 
 uniform sampler2D uBild;
 uniform sampler2D uWeich;
@@ -62,6 +63,18 @@ void main() {
     float rauschen = 1.0 - smoothstep(0.7 * uRauschen, 1.3 * uRauschen,
                                       abs(luma(detail)));
     x += detail * (-rauschen + (1.0 - rauschen) * 0.4);
+  }
+
+  // Struktur (#663): feiner Kontrast der Helligkeit mit einem Radius
+  // zwischen Schärfe und Klarheit, gemessen in sRGB-Werten – im linearen
+  // Licht wirkte er fast nur in den Lichtern. Harte Kanten werden
+  // gedämpft (d / (1 + 4|d|)), damit Struktur die Fläche betont und keine
+  // Säume zieht. Dieselbe Rechnung in Entwicklungseffekte.swift.
+  if (uStruktur != 0.0) {
+    vec3 xs = linearToSrgb(clamp(x, 0.0, 1.0));
+    float d = luma(xs) - luma(texture(uWeich, uv).rgb);
+    d = d / (1.0 + 4.0 * abs(d));
+    x = srgbToLinear(clamp(xs + vec3(uStruktur * d), 0.0, 1.0));
   }
 
   // Klarheit (CIUnsharpMask mit grossem Radius): positiv hebt, negativ

@@ -81,6 +81,7 @@ flutter:
   # Wurzelverzeichnis) – dieselbe Rechnung wie unter Linux und Windows.
   shaders:
     - shaders/develop_adjustments.frag
+    - shaders/develop_dunst.frag
     - shaders/develop_maske.frag
     - shaders/develop_nachbarn.frag
     - shaders/develop_weich.frag

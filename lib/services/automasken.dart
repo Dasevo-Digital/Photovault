@@ -182,6 +182,8 @@ Map<String, double> maskenreglerVon(DevelopMaskData m) => {
   if (m.highlights != 0) 'highlights': m.highlights,
   if (m.sharpness != 0) 'sharpness': m.sharpness,
   if (m.noiseReduction != 0) 'noiseReduction': m.noiseReduction,
+  if (m.dehaze != 0) 'dehaze': m.dehaze,
+  if (m.structure != 0) 'structure': m.structure,
 };
 
 /// Die Regler aus einer [Automaskenvorgabe] zum Rendern.
@@ -194,6 +196,8 @@ DevelopAdjustments maskenregler(Map<String, double> r) => DevelopAdjustments(
   highlights: r['highlights'] ?? 0,
   sharpness: r['sharpness'] ?? 0,
   noiseReduction: r['noiseReduction'] ?? 0,
+  dehaze: r['dehaze'] ?? 0,
+  structure: r['structure'] ?? 0,
 );
 
 /// Regler und Art für den Befehl [MaskeneinstellungAendern].
@@ -207,6 +211,8 @@ DevelopMasksCompanion maskenwerte(Map<String, double> r, Automaske art) =>
       highlights: Value(r['highlights'] ?? 0),
       sharpness: Value(r['sharpness'] ?? 0),
       noiseReduction: Value(r['noiseReduction'] ?? 0),
+      dehaze: Value(r['dehaze'] ?? 0),
+      structure: Value(r['structure'] ?? 0),
       automatik: Value(art.name),
     );
 
@@ -284,16 +290,7 @@ Future<List<MaskAdjustmentLayer>> maskenebenenMit(
       if (!ersetzt.contains(Automaske.aus(m.automatik)))
         MaskAdjustmentLayer(
           maskFilePath: (await paths.bereit(m.maskRelativePath)).path,
-          adjustments: DevelopAdjustments(
-            exposure: m.exposure,
-            temperature: m.temperature,
-            tint: m.tint,
-            contrast: m.contrast,
-            shadows: m.shadows,
-            highlights: m.highlights,
-            sharpness: m.sharpness,
-            noiseReduction: m.noiseReduction,
-          ),
+          adjustments: reglerAusMaske(m),
         ),
     for (final f in funde)
       MaskAdjustmentLayer(

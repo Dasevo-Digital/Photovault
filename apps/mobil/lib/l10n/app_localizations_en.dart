@@ -1992,6 +1992,12 @@ class AppTexteEn extends AppTexte {
   String get entwVignette => 'Vignette';
 
   @override
+  String get entwDunst => 'Dehaze';
+
+  @override
+  String get entwStruktur => 'Texture';
+
+  @override
   String get entwAutoWeiss => 'Automatic white balance';
 
   @override

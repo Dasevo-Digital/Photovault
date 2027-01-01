@@ -1867,7 +1867,30 @@ END''',
       // kennen sie nur nicht.
       await _addColumnIfMissing(m, albums, albums.ritual, 'albums', 'ritual');
     }
+    if (from < 110) {
+      // Neue Regler im Entwickeln: Dunst und Struktur (#663). 0 ist, was bis
+      // 109 für jedes Foto, jeden Verlaufseintrag, jede Vorgabe und jede
+      // Maske galt. Ältere Geräte lesen die Bibliothek weiter; die Spalten
+      // kennen sie nur nicht.
+      for (final (tabelle, name) in <(TableInfo, String)>[
+        (developSettings, 'develop_settings'),
+        (developHistory, 'develop_history'),
+        (developPresets, 'develop_presets'),
+        (developMasks, 'develop_masks'),
+      ]) {
+        for (final spalte in _neueEntwicklungsspalten110) {
+          final c = tabelle.columnsByName[spalte];
+          if (c == null) continue;
+          await _addColumnIfMissing(m, tabelle, c, name, spalte);
+        }
+      }
+    }
   }
+
+  /// Die Spalten, die Schritt 110 in den Entwicklungstabellen anlegt, mit
+  /// ihren Namen in SQL. Nicht jede steht in jeder Tabelle – was eine
+  /// Tabelle nicht hat, überspringt der Schritt.
+  static const _neueEntwicklungsspalten110 = ['dehaze', 'structure'];
 
   /// Die Tabellen, deren Spalte `temperature` eine Farbtemperatur trägt.
   /// Entwicklungsvarianten speichern sie im JSON ihres Stands; der trägt

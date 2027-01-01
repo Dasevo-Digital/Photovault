@@ -1577,7 +1577,7 @@
       }
     }
   },
-  "auswUebertragenText": "Übernommen wird alles, was für das ganze Bild gilt: Belichtung, Weissabgleich, Kontrast, Lichter, Schatten, Klarheit, Schärfe, Rauschunterdrückung, Vignettierung, Objektivkorrektur, Farbtabelle, Tonwertkurve und Farbmischer. Jedes Foto wird dabei neu gerendert.\n\nMasken werden nicht übertragen. Der bisherige Stand jedes Fotos bleibt in dessen Verlauf erhalten.",
+  "auswUebertragenText": "Übernommen wird alles, was für das ganze Bild gilt: Belichtung, Weissabgleich, Kontrast, Lichter, Schatten, Struktur, Klarheit, Dunst entfernen, Schärfe, Rauschunterdrückung, Vignettierung, Objektivkorrektur, Farbtabelle, Tonwertkurve und Farbmischer. Jedes Foto wird dabei neu gerendert.\n\nMasken werden nicht übertragen. Der bisherige Stand jedes Fotos bleibt in dessen Verlauf erhalten.",
   "auswUebertragen": "Übertragen",
   "auswUebertrageLaeuft": "Übertrage Entwicklung …",
   "auswUebertragenGescheitert": "{anzahl, plural, =1{Ein Foto wurde nicht übertragen} other{{anzahl} Fotos wurden nicht übertragen}} – das Original oder die Farbtabelle fehlt auf diesem Rechner, oder das Rendern scheiterte: {namen}",
@@ -1748,6 +1748,8 @@
   "entwWerkzRauschen": "Rauschunterdrückung",
   "entwWerkzKlarheit": "Klarheit",
   "entwWerkzVignettierung": "Vignettierung",
+  "entwWerkzDunst": "Dunst entfernen",
+  "entwWerkzStruktur": "Struktur",
   "entwWerkzKurve": "Tonwertkurve",
   "entwWerkzFarbmischer": "Farbmischer",
   "entwWerkzFarbtabelle": "Farbtabelle",
@@ -4043,6 +4045,8 @@
   "gesichtRahmenEinblenden": "Rahmen einblenden",
   "entwKlarheit": "Klarheit",
   "entwVignettierung": "Vignettierung",
+  "entwDunst": "Dunst entfernen",
+  "entwStruktur": "Struktur",
   "entwLutKeine": "Keine Farbtabelle",
   "entwLutWaehlen": "Farbtabelle wählen (.cube)",
   "entwLutEntfernen": "Farbtabelle entfernen",

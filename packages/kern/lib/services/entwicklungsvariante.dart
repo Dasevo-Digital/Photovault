@@ -88,6 +88,8 @@ class Entwicklungsstand {
       settings.noiseReduction,
       settings.clarity,
       settings.vignette,
+      settings.dehaze,
+      settings.structure,
       settings.lutStrength,
       if (settings.temperature != null) settings.temperature!,
       if (settings.tint != null) settings.tint!,
@@ -104,6 +106,8 @@ class Entwicklungsstand {
         m.highlights,
         m.sharpness,
         m.noiseReduction,
+        m.dehaze,
+        m.structure,
         if (m.temperature != null) m.temperature!,
         if (m.tint != null) m.tint!,
       ]) {

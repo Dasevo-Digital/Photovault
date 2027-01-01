@@ -162,6 +162,8 @@ class ImageConverterChannel: NSObject {
                     noiseReduction: (args["noiseReduction"] as? NSNumber)?.floatValue ?? 0,
                     clarity: (args["clarity"] as? NSNumber)?.floatValue ?? 0,
                     vignette: (args["vignette"] as? NSNumber)?.floatValue ?? 0,
+                    dehaze: (args["dehaze"] as? NSNumber)?.floatValue ?? 0,
+                    structure: (args["structure"] as? NSNumber)?.floatValue ?? 0,
                     lensCorrectionEnabled: (args["lensCorrectionEnabled"] as? Bool) ?? true,
                     curveLut: floatArray(args["toneCurveLut"]),
                     colorCube: floatArray(args["colorCube"]),
@@ -185,6 +187,8 @@ class ImageConverterChannel: NSObject {
                             noiseReduction: (m["noiseReduction"] as? NSNumber)?.floatValue ?? 0,
                             clarity: (m["clarity"] as? NSNumber)?.floatValue ?? 0,
                             vignette: (m["vignette"] as? NSNumber)?.floatValue ?? 0,
+                            dehaze: (m["dehaze"] as? NSNumber)?.floatValue ?? 0,
+                            structure: (m["structure"] as? NSNumber)?.floatValue ?? 0,
                             lensCorrectionEnabled: true
                         )
                     )
@@ -821,6 +825,9 @@ class ImageConverterChannel: NSObject {
         let noiseReduction: Float
         let clarity: Float
         let vignette: Float
+        /// Dunst und Struktur (#663), siehe Entwicklungseffekte.swift.
+        let dehaze: Float
+        let structure: Float
         let lensCorrectionEnabled: Bool
 
         /// Tonwertkurve und Farbmischer kommen NICHT als Regler-Zahlen an,
@@ -1286,7 +1293,13 @@ class ImageConverterChannel: NSObject {
     /// (lib/services/develop_nachbarn.dart); der Vergleich steht in
     /// integration_test/nachbarregler_test.dart.
     private static func klarheitUndVignette(_ input: CIImage, _ a: DevelopAdjustments) -> CIImage {
-        var image = input
+        // Dunst vor Struktur und Klarheit (#663): Beide sollen am
+        // dunstfreien Bild arbeiten. Dieselbe Reihenfolge wie im Shader-Weg
+        // (wendeNachbarnAn in packages/zierbild/lib/entwickeln_nachbarn.dart).
+        var image = Entwicklungseffekte.struktur(
+            Entwicklungseffekte.dunst(input, a.dehaze, context: sharedCIContext),
+            a.structure
+        )
         if a.clarity != 0 {
             let radius = 20.0 * Double(max(image.extent.width, image.extent.height)) / 1600.0
             if a.clarity > 0, let f = CIFilter(name: "CIUnsharpMask") {

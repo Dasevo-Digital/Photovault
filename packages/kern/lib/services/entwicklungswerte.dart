@@ -47,6 +47,15 @@ class DevelopAdjustments {
   /// Randabdunklung, -1..1. Negativ dunkelt ab, positiv hellt auf.
   final double vignette;
 
+  /// Dunst entfernen, -1..1 (#663). Positiv nimmt Dunst heraus, negativ
+  /// legt Nebel darüber – beides nach der Karte aus `dunstkarte.dart`, die
+  /// jeder Renderweg an derselben Stelle der Kette selbst rechnet.
+  final double dehaze;
+
+  /// Struktur, -1..1 (#663): feiner Kontrast mit einem Radius zwischen
+  /// Schärfe und Klarheit. Negativ glättet feine Strukturen (Haut).
+  final double structure;
+
   final bool lensCorrectionEnabled;
 
   /// Tonwertkurve und Farbmischer (siehe develop_color.dart). Anders als
@@ -76,6 +85,8 @@ class DevelopAdjustments {
     this.noiseReduction = 0,
     this.clarity = 0,
     this.vignette = 0,
+    this.dehaze = 0,
+    this.structure = 0,
     this.lensCorrectionEnabled = true,
     this.toneCurve = ToneCurve.neutral,
     this.colorMixer = ColorMixer.neutral,
@@ -97,6 +108,31 @@ class DevelopAdjustments {
   /// DevelopScreen._init).
   static const neutral = DevelopAdjustments();
 
+  /// Dieselben Werte mit einem anderen Zuschnitt – für die Pixelansicht,
+  /// die einen Ausschnitt in voller Grösse rechnet. Eine Stelle statt einer
+  /// Liste aller Regler am Aufrufer, die beim nächsten neuen Regler einen
+  /// vergässe.
+  DevelopAdjustments mitZuschnitt(Bildzuschnitt z) => DevelopAdjustments(
+    exposure: exposure,
+    temperature: temperature,
+    tint: tint,
+    contrast: contrast,
+    shadows: shadows,
+    highlights: highlights,
+    sharpness: sharpness,
+    noiseReduction: noiseReduction,
+    clarity: clarity,
+    vignette: vignette,
+    dehaze: dehaze,
+    structure: structure,
+    lensCorrectionEnabled: lensCorrectionEnabled,
+    toneCurve: toneCurve,
+    colorMixer: colorMixer,
+    lut: lut,
+    lutStrength: lutStrength,
+    zuschnitt: z,
+  );
+
   /// Neutrale Kurve bzw. neutraler Mischer werden gar nicht erst
   /// übertragen: Die native Seite lässt den jeweiligen Filter dann weg,
   /// statt eine Identität durch Core Image zu schicken.
@@ -115,6 +151,8 @@ class DevelopAdjustments {
     'noiseReduction': noiseReduction,
     'clarity': clarity,
     'vignette': vignette,
+    'dehaze': dehaze,
+    'structure': structure,
     'lensCorrectionEnabled': lensCorrectionEnabled,
     if (!toneCurve.istNeutral) 'toneCurveLut': buildCurveLut(toneCurve),
     if (brauchtFarbwuerfel) ...{
@@ -222,12 +260,34 @@ DevelopAdjustments reglerAusEinstellungen(
   noiseReduction: d.noiseReduction,
   clarity: d.clarity,
   vignette: d.vignette,
+  dehaze: d.dehaze,
+  structure: d.structure,
   lensCorrectionEnabled: d.lensCorrectionEnabled,
   toneCurve: toneCurveAus(d.toneCurveJson),
   colorMixer: colorMixerAus(d.colorMixerJson),
   lut: lut,
   lutStrength: d.lutStrength,
   zuschnitt: Bildzuschnitt.aus(d.cropJson),
+);
+
+/// Die Regler einer gespeicherten Maske zum Rendern.
+///
+/// Eine Stelle für alle Wege, die Masken aus der Datenbank rendern – die
+/// Vorschau im Entwickeln, das Neu-Rendern, das Übertragen, die
+/// Restaurierung und die Arbeitsvorschauen. Bis 3.91 baute jeder davon
+/// seine eigene Liste; ein neuer Maskenregler hätte an fünf Stellen
+/// nachgetragen werden müssen.
+DevelopAdjustments reglerAusMaske(DevelopMaskData m) => DevelopAdjustments(
+  exposure: m.exposure,
+  temperature: m.temperature,
+  tint: m.tint,
+  contrast: m.contrast,
+  shadows: m.shadows,
+  highlights: m.highlights,
+  sharpness: m.sharpness,
+  noiseReduction: m.noiseReduction,
+  dehaze: m.dehaze,
+  structure: m.structure,
 );
 
 /// Lädt die Farbtabelle unter [relativerPfad], wenn eine hinterlegt ist.

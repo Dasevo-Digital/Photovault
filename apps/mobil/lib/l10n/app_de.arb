@@ -1216,6 +1216,8 @@
   "entwSchaerfe": "Schärfe",
   "entwRauschen": "Rauschminderung",
   "entwVignette": "Vignettierung",
+  "entwDunst": "Dunst entfernen",
+  "entwStruktur": "Struktur",
   "entwAutoWeiss": "Automatischer Weissabgleich",
   "entwVorher": "Vorher",
   "entwZuruecksetzen": "Regler zurücksetzen",

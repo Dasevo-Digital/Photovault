@@ -2332,6 +2332,8 @@ class _Api {
               'noise_reduction': e.noiseReduction,
               'clarity': e.clarity,
               'vignette': e.vignette,
+              'dehaze': e.dehaze,
+              'structure': e.structure,
               'lut_path': lutPfad,
               'lut_strength': e.lutStrength,
               'lens_correction_enabled': e.lensCorrectionEnabled,

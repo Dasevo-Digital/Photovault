@@ -1996,6 +1996,12 @@ class AppTexteDe extends AppTexte {
   String get entwVignette => 'Vignettierung';
 
   @override
+  String get entwDunst => 'Dunst entfernen';
+
+  @override
+  String get entwStruktur => 'Struktur';
+
+  @override
   String get entwAutoWeiss => 'Automatischer Weissabgleich';
 
   @override

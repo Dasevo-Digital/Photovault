@@ -959,16 +959,7 @@ class RestoreQueueService {
       for (final m in masks)
         MaskAdjustmentLayer(
           maskFilePath: (await _paths.bereit(m.maskRelativePath)).path,
-          adjustments: DevelopAdjustments(
-            exposure: m.exposure,
-            temperature: m.temperature,
-            tint: m.tint,
-            contrast: m.contrast,
-            shadows: m.shadows,
-            highlights: m.highlights,
-            sharpness: m.sharpness,
-            noiseReduction: m.noiseReduction,
-          ),
+          adjustments: reglerAusMaske(m),
         ),
     ];
 

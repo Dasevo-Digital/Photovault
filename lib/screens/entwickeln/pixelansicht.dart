@@ -68,24 +68,7 @@ mixin _Pixelansicht on _EntwickelnBasis {
         final a = _currentAdjustments();
         final roh = await NativeImageConverter.developImage(
           quelle,
-          adjustments: DevelopAdjustments(
-            exposure: a.exposure,
-            temperature: a.temperature,
-            tint: a.tint,
-            contrast: a.contrast,
-            shadows: a.shadows,
-            highlights: a.highlights,
-            sharpness: a.sharpness,
-            noiseReduction: a.noiseReduction,
-            clarity: a.clarity,
-            vignette: a.vignette,
-            lensCorrectionEnabled: a.lensCorrectionEnabled,
-            toneCurve: a.toneCurve,
-            colorMixer: a.colorMixer,
-            lut: a.lut,
-            lutStrength: a.lutStrength,
-            zuschnitt: plan.zuschnitt,
-          ),
+          adjustments: a.mitZuschnitt(plan.zuschnitt),
           masks: _currentMaskLayers(),
           maxDimension: plan.kante,
           // Wie beim Speichern (_save).

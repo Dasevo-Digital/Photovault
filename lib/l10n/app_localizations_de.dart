@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -2765,7 +2766,7 @@ class AppTexteDe extends AppTexte {
 
   @override
   String get auswUebertragenText =>
-      'Übernommen wird alles, was für das ganze Bild gilt: Belichtung, Weissabgleich, Kontrast, Lichter, Schatten, Klarheit, Schärfe, Rauschunterdrückung, Vignettierung, Objektivkorrektur, Farbtabelle, Tonwertkurve und Farbmischer. Jedes Foto wird dabei neu gerendert.\n\nMasken werden nicht übertragen. Der bisherige Stand jedes Fotos bleibt in dessen Verlauf erhalten.';
+      'Übernommen wird alles, was für das ganze Bild gilt: Belichtung, Weissabgleich, Kontrast, Lichter, Schatten, Struktur, Klarheit, Dunst entfernen, Schärfe, Rauschunterdrückung, Vignettierung, Objektivkorrektur, Farbtabelle, Tonwertkurve und Farbmischer. Jedes Foto wird dabei neu gerendert.\n\nMasken werden nicht übertragen. Der bisherige Stand jedes Fotos bleibt in dessen Verlauf erhalten.';
 
   @override
   String get auswUebertragen => 'Übertragen';
@@ -3092,6 +3093,12 @@ class AppTexteDe extends AppTexte {
 
   @override
   String get entwWerkzVignettierung => 'Vignettierung';
+
+  @override
+  String get entwWerkzDunst => 'Dunst entfernen';
+
+  @override
+  String get entwWerkzStruktur => 'Struktur';
 
   @override
   String get entwWerkzKurve => 'Tonwertkurve';
@@ -6476,6 +6483,12 @@ class AppTexteDe extends AppTexte {
 
   @override
   String get entwVignettierung => 'Vignettierung';
+
+  @override
+  String get entwDunst => 'Dunst entfernen';
+
+  @override
+  String get entwStruktur => 'Struktur';
 
   @override
   String get entwLutKeine => 'Keine Farbtabelle';

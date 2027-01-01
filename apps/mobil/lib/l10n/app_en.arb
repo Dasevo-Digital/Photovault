@@ -837,6 +837,8 @@
   "entwSchaerfe": "Sharpness",
   "entwRauschen": "Noise reduction",
   "entwVignette": "Vignette",
+  "entwDunst": "Dehaze",
+  "entwStruktur": "Texture",
   "entwAutoWeiss": "Automatic white balance",
   "entwVorher": "Before",
   "entwZuruecksetzen": "Reset sliders",

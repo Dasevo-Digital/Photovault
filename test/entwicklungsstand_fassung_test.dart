@@ -19,6 +19,8 @@ void main() {
     sharpness: 0,
     noiseReduction: 0,
     lensCorrectionEnabled: true,
+    dehaze: 0,
+    structure: 0,
     clarity: 0,
     vignette: 0,
     lutStrength: 1,
@@ -38,6 +40,8 @@ void main() {
     sharpness: 0,
     noiseReduction: 0,
     lensCorrectionEnabled: true,
+    dehaze: 0,
+    structure: 0,
     createdAt: DateTime.utc(2026, 11, 22),
   );
   String text(

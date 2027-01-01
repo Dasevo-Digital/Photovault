@@ -147,6 +147,8 @@ void main() {
         vignette: 0,
         lutStrength: 1,
         lensCorrectionEnabled: true,
+        dehaze: 0,
+        structure: 0,
         updatedAt: DateTime.now(),
       ),
     );

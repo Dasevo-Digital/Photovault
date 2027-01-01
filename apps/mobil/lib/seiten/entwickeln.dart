@@ -90,8 +90,26 @@ final List<_Regler> _regler = [
     weissabgleich: true,
   ),
   (
+    spalte: 'structure',
+    name: (t) => t.entwStruktur,
+    min: -1,
+    max: 1,
+    schritt: 0.01,
+    vorgabe: 0,
+    weissabgleich: false,
+  ),
+  (
     spalte: 'clarity',
     name: (t) => t.entwKlarheit,
+    min: -1,
+    max: 1,
+    schritt: 0.01,
+    vorgabe: 0,
+    weissabgleich: false,
+  ),
+  (
+    spalte: 'dehaze',
+    name: (t) => t.entwDunst,
     min: -1,
     max: 1,
     schritt: 0.01,
@@ -134,7 +152,7 @@ const _selbstLesbar = {'jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp'};
 /// Die längste Kante der Vorschau auf dem Bildschirm.
 const _vorschauKante = 1600;
 
-/// Entwickeln wie im Browser: dieselben zehn Regler, automatischer
+/// Entwickeln wie im Browser: dieselben Regler, automatischer
 /// Weissabgleich, „Vorher“ zum Vergleichen, Zurücksetzen, die Entwicklung
 /// entfernen und Speichern in voller Grösse. Gerechnet wird mit denselben
 /// Shadern wie am Rechner unter Linux und Windows (Paket zierbild); Kurve,
@@ -279,6 +297,8 @@ class _EntwickelnState extends State<Entwickeln> {
             'sharpness': e?.sharpness ?? 0,
             'noise_reduction': e?.noiseReduction ?? 0,
             'vignette': e?.vignette ?? 0,
+            'dehaze': e?.dehaze ?? 0,
+            'structure': e?.structure ?? 0,
           });
       });
       await _rechne();
@@ -302,6 +322,8 @@ class _EntwickelnState extends State<Entwickeln> {
       noiseReduction: w('noise_reduction'),
       clarity: w('clarity'),
       vignette: w('vignette'),
+      dehaze: w('dehaze'),
+      structure: w('structure'),
       lensCorrectionEnabled: _e?.lensCorrectionEnabled ?? true,
       toneCurve: _kurve,
       colorMixer: _mischer,
@@ -430,6 +452,8 @@ class _EntwickelnState extends State<Entwickeln> {
             noiseReduction: Value(w('noise_reduction')),
             clarity: Value(w('clarity')),
             vignette: Value(w('vignette')),
+            dehaze: Value(w('dehaze')),
+            structure: Value(w('structure')),
             lensCorrectionEnabled: Value(e?.lensCorrectionEnabled ?? true),
             lutPath: Value(farbtabellenpfad(e?.lutPath)),
             lutStrength: Value(e?.lutStrength ?? 1),

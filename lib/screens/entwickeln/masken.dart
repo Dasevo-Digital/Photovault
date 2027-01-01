@@ -20,6 +20,8 @@ mixin _Masken on _EntwickelnBasis {
         m.highlights == _maskHighlights &&
         m.sharpness == _maskSharpness &&
         m.noiseReduction == _maskNoiseReduction &&
+        m.dehaze == _maskDehaze &&
+        m.structure == _maskStructure &&
         m.temperature == temperatur &&
         m.tint == tint) {
       return;
@@ -33,6 +35,8 @@ mixin _Masken on _EntwickelnBasis {
       highlights: Value(_maskHighlights),
       sharpness: Value(_maskSharpness),
       noiseReduction: Value(_maskNoiseReduction),
+      dehaze: Value(_maskDehaze),
+      structure: Value(_maskStructure),
     );
     _masks = [for (final x in _masks) x.id == id ? _mitEntwurf(x) : x];
   }
@@ -50,6 +54,8 @@ mixin _Masken on _EntwickelnBasis {
       highlights: e.highlights.value,
       sharpness: e.sharpness.value,
       noiseReduction: e.noiseReduction.value,
+      dehaze: e.dehaze.present ? e.dehaze.value : null,
+      structure: e.structure.present ? e.structure.value : null,
     );
   }
 
@@ -68,6 +74,8 @@ mixin _Masken on _EntwickelnBasis {
       _maskHighlights = gewaehlt.highlights;
       _maskSharpness = gewaehlt.sharpness;
       _maskNoiseReduction = gewaehlt.noiseReduction;
+      _maskDehaze = gewaehlt.dehaze;
+      _maskStructure = gewaehlt.structure;
       _maskAutoWhiteBalance = gewaehlt.temperature == null;
       _maskTemperature = gewaehlt.temperature ?? 6500;
       _maskTint = gewaehlt.tint ?? 0;
@@ -133,6 +141,8 @@ mixin _Masken on _EntwickelnBasis {
       sharpness: 0,
       noiseReduction: 0,
       lensCorrectionEnabled: true,
+      dehaze: 0,
+      structure: 0,
       createdAt: befehl.angelegt,
       shapeDefinitionJson: form,
     );

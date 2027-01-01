@@ -353,16 +353,7 @@ class Arbeitsvorschauen {
         for (final m in masken)
           MaskAdjustmentLayer(
             maskFilePath: arbeit.paths.absolute(m.maskRelativePath).path,
-            adjustments: DevelopAdjustments(
-              exposure: m.exposure,
-              temperature: m.temperature,
-              tint: m.tint,
-              contrast: m.contrast,
-              shadows: m.shadows,
-              highlights: m.highlights,
-              sharpness: m.sharpness,
-              noiseReduction: m.noiseReduction,
-            ),
+            adjustments: reglerAusMaske(m),
           ),
       ], 4096);
       if (bytes == null) throw const FormatException('pv_arbeitsvorschau_bild');
