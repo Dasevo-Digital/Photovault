@@ -1220,6 +1220,19 @@ AVIF-Dateien allerdings an den RAW-Entwickler weitergereicht, der sie
 nicht öffnen kann – die Fotos blieben ohne Vorschau, obwohl der passende
 Dekoder die ganze Zeit vorhanden war.
 
+**HDR-Fotos mit Gain Map.** Neuere iPhones und Android-Telefone legen
+neben das gewöhnliche Bild eine Gain Map: eine kleine Ebene, aus der ein
+HDR-Bildschirm das Foto heller zeigt. Der Import merkt sich, welche Fotos
+eine tragen (Apples Hilfsebene in HEIC und JPEG, Googles Ultra HDR und
+ISO 21496-1); für ältere Fotos sieht ein Nachlauf am Server bzw. am
+Rechner ohne Server einmal nach. Vorschauen tragen keine Gain Map. Auf
+einem HDR-Bildschirm lädt der Betrachter im Browser deshalb das Original
+(`/api/v1/aufnahmen/<id>/hdr`): ein JPEG in Chrome, Edge und Safari ab
+26, ein HEIC nur in Safari, ein AVIF in Chrome und Safari. Firefox zeigt
+keine Gain Map. Der Schalter **HDR anzeigen** in den Einstellungen gilt
+für diesen Browser. Entwickelte und restaurierte Fotos und geteilte Fotos
+ohne Ortsfreigabe bleiben SDR.
+
 Status prüfbar unter **Werkzeuge → Vorschaubilder → HEIC/HEIF & RAW-
 Unterstützung**. JPG/PNG/WebP/GIF/BMP/TIFF funktionieren immer, unabhängig
 von diesen Komponenten.
@@ -1575,8 +1588,10 @@ gilt die `LICENSE`-Datei, die ihnen beiliegt.
 - Die KI-Restaurierung hält das komplette 4× vergrößerte Ergebnis im
   Arbeitsspeicher (12 MP → ~49 MP). Die Warteschlange arbeitet deshalb
   bewusst nur einen Auftrag gleichzeitig ab.
-- HEIC-Dateien mit HDR-Gain-Map werden korrekt angezeigt, die HDR-Feinheiten
-  gehen bei der JPEG-Vorschau aber verloren.
+- HDR-Fotos mit Gain Map zeigt der Browser auf einem HDR-Bildschirm hell
+  (siehe Bildformat-Unterstützung); die Vorschauen selbst bleiben SDR.
+  Einen HEIC zeigt nur Safari so – eine eigene HDR-Fassung als JPEG für
+  Chrome legt der Server nicht an.
 - **HDR und Panorama** rechnen in reinem Dart. Ein HDR wird höchstens
   24 MP gross (aus drei 24-MP-Aufnahmen gemessen rund 11 s und 0,7 GB
   Arbeitsspeicher), ein Panorama höchstens 50 MP und 30 000 Punkte an

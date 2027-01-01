@@ -369,6 +369,17 @@ class Assets extends Table {
   /// zusätzliche COUNT-Abfrage pro Kachel anzeigen kann.
   IntColumn get stackSize => integer().nullable()();
 
+  /// Ob die Datei unter [relativePath] eine Gain Map trägt (#669) – die
+  /// Ebene, aus der ein HDR-Bildschirm das Foto heller zeigt als ein
+  /// gewöhnlicher (siehe `services/gain_map.dart`).
+  ///
+  /// `null` heisst „noch nicht nachgesehen“: alles von vor Schema 112,
+  /// bis der Nachlauf `leseGainMapsNach` dort lief, wo die Originale
+  /// liegen. Browser und Handy laden für ein solches Foto das Original nur,
+  /// wenn hier `true` steht – sonst bleibt es bei der Vorschau wie bisher.
+  /// Ersetzt eine Bearbeitung die Datei, gilt der Wert der neuen.
+  BoolColumn get hatGainMap => boolean().nullable()();
+
   @override
   Set<Column> get primaryKey => {id};
 }

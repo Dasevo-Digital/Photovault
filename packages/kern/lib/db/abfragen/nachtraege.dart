@@ -169,6 +169,40 @@ extension NachtragsAbfragen on AppDatabase {
             AssetsCompanion(urheber: Value(a.urheber), rechte: Value(a.rechte)),
           );
 
+  /// Fotos, bei denen noch nicht nachgesehen wurde, ob sie eine Gain Map
+  /// tragen (#669), als (Kennung, Ablage, Dateiformat) – für
+  /// `leseGainMapsNach`. Gesperrte bleiben aussen vor: Ihr Original liegt
+  /// verschlüsselt.
+  Future<List<(String, String, String?)>> fotosOhneGainMapAngabe() async {
+    final zeilen =
+        await (selectOnly(assets)
+              ..addColumns([assets.id, assets.relativePath, assets.dateiformat])
+              ..where(
+                assets.type.equals('IMAGE') &
+                    assets.isLocked.equals(false) &
+                    assets.hatGainMap.isNull(),
+              ))
+            .get();
+    return [
+      for (final z in zeilen)
+        (
+          z.read(assets.id)!,
+          z.read(assets.relativePath)!,
+          z.read(assets.dateiformat),
+        ),
+    ];
+  }
+
+  /// Hält für [ids] fest, ob sie eine Gain Map tragen (#669).
+  Future<void> setzeGainMap(List<String> ids, bool wert) async {
+    for (var i = 0; i < ids.length; i += 500) {
+      final teil = ids.skip(i).take(500).toList();
+      await (update(assets)..where((t) => t.id.isIn(teil))).write(
+        AssetsCompanion(hatGainMap: Value(wert)),
+      );
+    }
+  }
+
   /// Fotos ohne Urheber und ohne Rechte, als (Kennung, Ablage) – für
   /// [leseUrheberangabenNach]. Gesperrte bleiben aussen vor: Ihr Original
   /// liegt verschlüsselt.

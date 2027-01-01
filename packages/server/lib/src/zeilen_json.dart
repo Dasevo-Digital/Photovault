@@ -49,6 +49,9 @@ Map<String, Object?> zeileAlsJson(Rasterzeile r) => {
   // in Worten fällt ohne Ortsfreigabe mit `zeileOhneOrt` weg.
   if (r.beschreibung?.trim() case final b? when b.isNotEmpty) 'beschreibung': b,
   if (r.stadt?.trim() case final s? when s.isNotEmpty) 'stadt': s,
+  // Das Original trägt eine Gain Map (#669): Ein HDR-Bildschirm lädt es
+  // über `hdr`, statt bei der Vorschau zu bleiben.
+  if (r.hdr) 'hdr': true,
 };
 
 /// Ein kurzes Merkmal dafür, welche Dateien Miniatur, Ansicht und volle

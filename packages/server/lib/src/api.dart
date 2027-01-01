@@ -3358,6 +3358,7 @@ class _Api {
       }
     }
     if (art == 'voll') return _voll(anfrage, b, a, ohneOrt: ohneOrt);
+    if (art == 'hdr') return _hdr(anfrage, b, a, ohneOrt: ohneOrt);
     final relativ = switch (art) {
       'miniatur' => a.thumbnailRelativePath,
       // Was der Betrachter zeigt – wie in den Apps: restauriert,
@@ -3504,6 +3505,43 @@ class _Api {
       return _json({'fehler': 'nicht umwandelbar'}, status: 422);
     }
     return dateiAntwort(anfrage, fertig);
+  }
+
+  /// Das Foto mit seiner Gain Map (#669): das Original, unverändert – für
+  /// einen Browser oder ein Handy, das es auf einem HDR-Bildschirm heller
+  /// zeigt, als eine Vorschau es kann. Die Vorschau, das Ansichtsbild und
+  /// die JPEG-Fassung von `voll` tragen keine Gain Map; der Wandler rechnet
+  /// sie auf SDR.
+  ///
+  /// `404`, wenn es nichts dergleichen gibt ([hdrFassung]: das Original
+  /// trägt keine, oder eine Entwicklung oder Restaurierung steht davor) und
+  /// [ohneOrt]: Ein HEIC lässt sich ohne Wandlung nicht vom Ort befreien,
+  /// und [jpegOhneOrt] nimmt mit den angehängten Bildern auch die Gain Map
+  /// mit. Der Betrachter bleibt dann bei `voll`.
+  ///
+  /// Der Medientyp folgt dem Format des Inhalts ([bildendung]), nicht nur
+  /// der Endung der Ablage.
+  Future<Response> _hdr(
+    Request anfrage,
+    Bibliothek b,
+    AssetData a, {
+    bool ohneOrt = false,
+  }) async {
+    if (ohneOrt || !hdrFassung(a)) return Response.notFound(null);
+    final quelle = b.pfade.absolute(a.relativePath);
+    if (!p.isWithin(b.pfade.root.path, quelle.path) || !await quelle.exists()) {
+      return Response.notFound(null);
+    }
+    final typ = switch (bildendung(a.relativePath, a.dateiformat)) {
+      '.jpg' || '.jpeg' => 'image/jpeg',
+      '.heic' || '.hif' => 'image/heic',
+      '.heif' => 'image/heif',
+      '.avif' => 'image/avif',
+      _ => null,
+    };
+    if (typ == null) return Response.notFound(null);
+    final antwort = await dateiAntwort(anfrage, quelle);
+    return antwort.change(headers: {'content-type': typ});
   }
 
   /// Eine Collage aus 2 bis 9 eigenen Fotos (#301): `{ids, vorlage?,

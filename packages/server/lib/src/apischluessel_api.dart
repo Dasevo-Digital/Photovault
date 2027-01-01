@@ -47,6 +47,7 @@ const _lesenArten = {
   'wiedergabe',
   'jpeg',
   'abspielbar',
+  'hdr',
 };
 
 /// Die ein Bilderrahmen braucht ([Apischluessel.rahmen]): Bilder, kein

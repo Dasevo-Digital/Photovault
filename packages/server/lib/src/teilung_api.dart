@@ -138,6 +138,8 @@ class Teilungsapi {
     'wiedergabe',
     'abspielbar',
     'jpeg',
+    // Das Original mit Gain Map (#669) – nie ohne Ortsfreigabe.
+    'hdr',
   };
 
   // --- Für den Besitzer ----------------------------------------------------

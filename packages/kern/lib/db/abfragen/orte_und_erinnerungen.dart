@@ -700,15 +700,22 @@ extension ErinnerungsAbfragen on AppDatabase {
   ///
   /// [fileSizeBytes] ist die Grösse der neuen Datei. Ohne sie führte ein
   /// 3-MP-JPEG weiter die 68 MB seines DNG.
+  ///
+  /// [hatGainMap] sagt, ob die neue Datei eine Gain Map trägt (#669) – die
+  /// Bearbeitung aus der Fotos-App des iPhones tut es (#704), eine am
+  /// Rechner gerenderte nicht. `null` heisst „unbekannt“ und zeigt das Foto
+  /// wie bisher ohne HDR.
   Future<void> setEditedAssetFile(
     String assetId, {
     required String relativePath,
     required String checksum,
     int? fileSizeBytes,
+    bool? hatGainMap,
   }) => (update(assets)..where((t) => t.id.equals(assetId))).write(
     AssetsCompanion(
       relativePath: Value(relativePath),
       checksum: Value(checksum),
+      hatGainMap: Value(hatGainMap),
       fileSizeBytes: fileSizeBytes == null
           ? const Value.absent()
           : Value(fileSizeBytes),

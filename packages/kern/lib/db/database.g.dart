@@ -890,6 +890,20 @@ class $AssetsTable extends Assets with TableInfo<$AssetsTable, AssetData> {
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _hatGainMapMeta = const VerificationMeta(
+    'hatGainMap',
+  );
+  @override
+  late final GeneratedColumn<bool> hatGainMap = GeneratedColumn<bool>(
+    'hat_gain_map',
+    aliasedName,
+    true,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("hat_gain_map" IN (0, 1))',
+    ),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -966,6 +980,7 @@ class $AssetsTable extends Assets with TableInfo<$AssetsTable, AssetData> {
     stackId,
     isStackCover,
     stackSize,
+    hatGainMap,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1557,6 +1572,15 @@ class $AssetsTable extends Assets with TableInfo<$AssetsTable, AssetData> {
         stackSize.isAcceptableOrUnknown(data['stack_size']!, _stackSizeMeta),
       );
     }
+    if (data.containsKey('hat_gain_map')) {
+      context.handle(
+        _hatGainMapMeta,
+        hatGainMap.isAcceptableOrUnknown(
+          data['hat_gain_map']!,
+          _hatGainMapMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -1861,6 +1885,10 @@ class $AssetsTable extends Assets with TableInfo<$AssetsTable, AssetData> {
       stackSize: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}stack_size'],
+      ),
+      hatGainMap: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}hat_gain_map'],
       ),
     );
   }
@@ -2224,6 +2252,17 @@ class AssetData extends DataClass implements Insertable<AssetData> {
   /// (sonst `null`), damit die Rasteransicht die Zahl fürs Abzeichen ohne
   /// zusätzliche COUNT-Abfrage pro Kachel anzeigen kann.
   final int? stackSize;
+
+  /// Ob die Datei unter [relativePath] eine Gain Map trägt (#669) – die
+  /// Ebene, aus der ein HDR-Bildschirm das Foto heller zeigt als ein
+  /// gewöhnlicher (siehe `services/gain_map.dart`).
+  ///
+  /// `null` heisst „noch nicht nachgesehen“: alles von vor Schema 112,
+  /// bis der Nachlauf `leseGainMapsNach` dort lief, wo die Originale
+  /// liegen. Browser und Handy laden für ein solches Foto das Original nur,
+  /// wenn hier `true` steht – sonst bleibt es bei der Vorschau wie bisher.
+  /// Ersetzt eine Bearbeitung die Datei, gilt der Wert der neuen.
+  final bool? hatGainMap;
   const AssetData({
     required this.id,
     required this.originalFileName,
@@ -2299,6 +2338,7 @@ class AssetData extends DataClass implements Insertable<AssetData> {
     this.stackId,
     required this.isStackCover,
     this.stackSize,
+    this.hatGainMap,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -2469,6 +2509,9 @@ class AssetData extends DataClass implements Insertable<AssetData> {
     if (!nullToAbsent || stackSize != null) {
       map['stack_size'] = Variable<int>(stackSize);
     }
+    if (!nullToAbsent || hatGainMap != null) {
+      map['hat_gain_map'] = Variable<bool>(hatGainMap);
+    }
     return map;
   }
 
@@ -2638,6 +2681,9 @@ class AssetData extends DataClass implements Insertable<AssetData> {
       stackSize: stackSize == null && nullToAbsent
           ? const Value.absent()
           : Value(stackSize),
+      hatGainMap: hatGainMap == null && nullToAbsent
+          ? const Value.absent()
+          : Value(hatGainMap),
     );
   }
 
@@ -2737,6 +2783,7 @@ class AssetData extends DataClass implements Insertable<AssetData> {
       stackId: serializer.fromJson<String?>(json['stackId']),
       isStackCover: serializer.fromJson<bool>(json['isStackCover']),
       stackSize: serializer.fromJson<int?>(json['stackSize']),
+      hatGainMap: serializer.fromJson<bool?>(json['hatGainMap']),
     );
   }
   @override
@@ -2821,6 +2868,7 @@ class AssetData extends DataClass implements Insertable<AssetData> {
       'stackId': serializer.toJson<String?>(stackId),
       'isStackCover': serializer.toJson<bool>(isStackCover),
       'stackSize': serializer.toJson<int?>(stackSize),
+      'hatGainMap': serializer.toJson<bool?>(hatGainMap),
     };
   }
 
@@ -2899,6 +2947,7 @@ class AssetData extends DataClass implements Insertable<AssetData> {
     Value<String?> stackId = const Value.absent(),
     bool? isStackCover,
     Value<int?> stackSize = const Value.absent(),
+    Value<bool?> hatGainMap = const Value.absent(),
   }) => AssetData(
     id: id ?? this.id,
     originalFileName: originalFileName ?? this.originalFileName,
@@ -3010,6 +3059,7 @@ class AssetData extends DataClass implements Insertable<AssetData> {
     stackId: stackId.present ? stackId.value : this.stackId,
     isStackCover: isStackCover ?? this.isStackCover,
     stackSize: stackSize.present ? stackSize.value : this.stackSize,
+    hatGainMap: hatGainMap.present ? hatGainMap.value : this.hatGainMap,
   );
   AssetData copyWithCompanion(AssetsCompanion data) {
     return AssetData(
@@ -3183,6 +3233,9 @@ class AssetData extends DataClass implements Insertable<AssetData> {
           ? data.isStackCover.value
           : this.isStackCover,
       stackSize: data.stackSize.present ? data.stackSize.value : this.stackSize,
+      hatGainMap: data.hatGainMap.present
+          ? data.hatGainMap.value
+          : this.hatGainMap,
     );
   }
 
@@ -3262,7 +3315,8 @@ class AssetData extends DataClass implements Insertable<AssetData> {
           ..write('sharpnessScore: $sharpnessScore, ')
           ..write('stackId: $stackId, ')
           ..write('isStackCover: $isStackCover, ')
-          ..write('stackSize: $stackSize')
+          ..write('stackSize: $stackSize, ')
+          ..write('hatGainMap: $hatGainMap')
           ..write(')'))
         .toString();
   }
@@ -3343,6 +3397,7 @@ class AssetData extends DataClass implements Insertable<AssetData> {
     stackId,
     isStackCover,
     stackSize,
+    hatGainMap,
   ]);
   @override
   bool operator ==(Object other) =>
@@ -3421,7 +3476,8 @@ class AssetData extends DataClass implements Insertable<AssetData> {
           other.sharpnessScore == this.sharpnessScore &&
           other.stackId == this.stackId &&
           other.isStackCover == this.isStackCover &&
-          other.stackSize == this.stackSize);
+          other.stackSize == this.stackSize &&
+          other.hatGainMap == this.hatGainMap);
 }
 
 class AssetsCompanion extends UpdateCompanion<AssetData> {
@@ -3499,6 +3555,7 @@ class AssetsCompanion extends UpdateCompanion<AssetData> {
   final Value<String?> stackId;
   final Value<bool> isStackCover;
   final Value<int?> stackSize;
+  final Value<bool?> hatGainMap;
   final Value<int> rowid;
   const AssetsCompanion({
     this.id = const Value.absent(),
@@ -3575,6 +3632,7 @@ class AssetsCompanion extends UpdateCompanion<AssetData> {
     this.stackId = const Value.absent(),
     this.isStackCover = const Value.absent(),
     this.stackSize = const Value.absent(),
+    this.hatGainMap = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   AssetsCompanion.insert({
@@ -3652,6 +3710,7 @@ class AssetsCompanion extends UpdateCompanion<AssetData> {
     this.stackId = const Value.absent(),
     this.isStackCover = const Value.absent(),
     this.stackSize = const Value.absent(),
+    this.hatGainMap = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        originalFileName = Value(originalFileName),
@@ -3735,6 +3794,7 @@ class AssetsCompanion extends UpdateCompanion<AssetData> {
     Expression<String>? stackId,
     Expression<bool>? isStackCover,
     Expression<int>? stackSize,
+    Expression<bool>? hatGainMap,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -3819,6 +3879,7 @@ class AssetsCompanion extends UpdateCompanion<AssetData> {
       if (stackId != null) 'stack_id': stackId,
       if (isStackCover != null) 'is_stack_cover': isStackCover,
       if (stackSize != null) 'stack_size': stackSize,
+      if (hatGainMap != null) 'hat_gain_map': hatGainMap,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -3898,6 +3959,7 @@ class AssetsCompanion extends UpdateCompanion<AssetData> {
     Value<String?>? stackId,
     Value<bool>? isStackCover,
     Value<int?>? stackSize,
+    Value<bool?>? hatGainMap,
     Value<int>? rowid,
   }) {
     return AssetsCompanion(
@@ -3977,6 +4039,7 @@ class AssetsCompanion extends UpdateCompanion<AssetData> {
       stackId: stackId ?? this.stackId,
       isStackCover: isStackCover ?? this.isStackCover,
       stackSize: stackSize ?? this.stackSize,
+      hatGainMap: hatGainMap ?? this.hatGainMap,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -4218,6 +4281,9 @@ class AssetsCompanion extends UpdateCompanion<AssetData> {
     if (stackSize.present) {
       map['stack_size'] = Variable<int>(stackSize.value);
     }
+    if (hatGainMap.present) {
+      map['hat_gain_map'] = Variable<bool>(hatGainMap.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -4301,6 +4367,7 @@ class AssetsCompanion extends UpdateCompanion<AssetData> {
           ..write('stackId: $stackId, ')
           ..write('isStackCover: $isStackCover, ')
           ..write('stackSize: $stackSize, ')
+          ..write('hatGainMap: $hatGainMap, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -33403,6 +33470,7 @@ typedef $$AssetsTableCreateCompanionBuilder =
       Value<String?> stackId,
       Value<bool> isStackCover,
       Value<int?> stackSize,
+      Value<bool?> hatGainMap,
       Value<int> rowid,
     });
 typedef $$AssetsTableUpdateCompanionBuilder =
@@ -33481,6 +33549,7 @@ typedef $$AssetsTableUpdateCompanionBuilder =
       Value<String?> stackId,
       Value<bool> isStackCover,
       Value<int?> stackSize,
+      Value<bool?> hatGainMap,
       Value<int> rowid,
     });
 
@@ -33893,6 +33962,11 @@ class $$AssetsTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<bool> get hatGainMap => $composableBuilder(
+    column: $table.hatGainMap,
+    builder: (column) => ColumnFilters(column),
+  );
+
   Expression<bool> beschriftungsvorschlaegeRefs(
     Expression<bool> Function($$BeschriftungsvorschlaegeTableFilterComposer f)
     f,
@@ -34299,6 +34373,11 @@ class $$AssetsTableOrderingComposer
     column: $table.stackSize,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<bool> get hatGainMap => $composableBuilder(
+    column: $table.hatGainMap,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$AssetsTableAnnotationComposer
@@ -34628,6 +34707,11 @@ class $$AssetsTableAnnotationComposer
   GeneratedColumn<int> get stackSize =>
       $composableBuilder(column: $table.stackSize, builder: (column) => column);
 
+  GeneratedColumn<bool> get hatGainMap => $composableBuilder(
+    column: $table.hatGainMap,
+    builder: (column) => column,
+  );
+
   Expression<T> beschriftungsvorschlaegeRefs<T extends Object>(
     Expression<T> Function($$BeschriftungsvorschlaegeTableAnnotationComposer a)
     f,
@@ -34758,6 +34842,7 @@ class $$AssetsTableTableManager
                 Value<String?> stackId = const Value.absent(),
                 Value<bool> isStackCover = const Value.absent(),
                 Value<int?> stackSize = const Value.absent(),
+                Value<bool?> hatGainMap = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => AssetsCompanion(
                 id: id,
@@ -34834,6 +34919,7 @@ class $$AssetsTableTableManager
                 stackId: stackId,
                 isStackCover: isStackCover,
                 stackSize: stackSize,
+                hatGainMap: hatGainMap,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -34912,6 +34998,7 @@ class $$AssetsTableTableManager
                 Value<String?> stackId = const Value.absent(),
                 Value<bool> isStackCover = const Value.absent(),
                 Value<int?> stackSize = const Value.absent(),
+                Value<bool?> hatGainMap = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => AssetsCompanion.insert(
                 id: id,
@@ -34988,6 +35075,7 @@ class $$AssetsTableTableManager
                 stackId: stackId,
                 isStackCover: isStackCover,
                 stackSize: stackSize,
+                hatGainMap: hatGainMap,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

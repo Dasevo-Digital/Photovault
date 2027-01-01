@@ -10,6 +10,7 @@ import 'package:uuid/uuid.dart';
 import '../db/database.dart';
 import '../protokoll.dart';
 import 'bildnachlauf.dart' show naechsterZusatz;
+import 'gain_map.dart';
 import 'import_service.dart';
 import 'pruefsumme.dart';
 import 'storage_paths.dart';
@@ -176,6 +177,7 @@ Future<Bearbeitungsergebnis> speichereBearbeitung({
       relativePath: neuRelativ,
       checksum: summe,
       fileSizeBytes: groesse,
+      hatGainMap: video == null && await jpegHatGainMap(jpeg!),
     );
     eingetragen = true;
     _unterbrich('eingetragen');
@@ -438,17 +440,25 @@ Future<void> _dreheZurueck(
         previewRelativePath: Value(j.abgeleitet.vorschau),
         developedRelativePath: Value(j.abgeleitet.entwickelt),
         trimmedRelativePath: Value(j.abgeleitet.zuschnitt),
+        // Bis das Original wieder liegt, unbekannt; siehe unten.
+        hatGainMap: const Value(null),
       ),
     );
   }
   final geparkt = File(p.join(arbeit.path, j.geparkt));
-  if (!await geparkt.exists()) return;
-  // Ist das Original beiseite, kann am neuen Pfad nur die neue Datei
-  // liegen – auch wenn er derselbe ist wie der alte.
-  final neu = paths.absolute(j.neu.pfad), alt = paths.absolute(j.alt.pfad);
-  if (await neu.exists()) await neu.delete();
-  await alt.parent.create(recursive: true);
-  await geparkt.rename(alt.path);
+  final alt = paths.absolute(j.alt.pfad);
+  if (await geparkt.exists()) {
+    // Ist das Original beiseite, kann am neuen Pfad nur die neue Datei
+    // liegen – auch wenn er derselbe ist wie der alte.
+    final neu = paths.absolute(j.neu.pfad);
+    if (await neu.exists()) await neu.delete();
+    await alt.parent.create(recursive: true);
+    await geparkt.rename(alt.path);
+  }
+  // Die Gain Map des zurückgekehrten Originals (#669), wie beim Import.
+  if (eingetragen && await alt.exists()) {
+    await db.setzeGainMap([j.aufnahme], await hatGainMap(alt));
+  }
 }
 
 /// Schliesst die Bearbeitung in [arbeit] ab (siehe

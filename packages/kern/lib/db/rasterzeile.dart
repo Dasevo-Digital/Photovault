@@ -45,7 +45,9 @@ const String rasterSpalten =
     'camera_make, is_locked, dateiformat, datum_von, datum_bis, datum_genauigkeit, datum_quelle, datum_hinweis, '
     'description, location_city, '
     'coalesce(restored_relative_path, developed_relative_path, '
-    'trimmed_relative_path, preview_relative_path) AS fassung';
+    'trimmed_relative_path, preview_relative_path) AS fassung, '
+    '(coalesce(hat_gain_map, 0) = 1 AND restored_relative_path IS NULL '
+    'AND developed_relative_path IS NULL) AS hdr';
 
 /// Wer im Raster eigenständig sichtbar ist – als SQL-Bedingung.
 ///
@@ -96,6 +98,7 @@ class Rasterzeile {
     this.datierung,
     this.beschreibung,
     this.stadt,
+    this.hdr = false,
   });
 
   final AufnahmeDatierung? datierung;
@@ -149,6 +152,13 @@ class Rasterzeile {
   final String? beschreibung;
   final String? stadt;
 
+  /// Ob das Bild, das man sieht, eine Gain Map trägt (#669): Das Original
+  /// trägt eine (`Assets.hatGainMap`), und weder eine Restaurierung noch
+  /// eine Entwicklung steht davor – beide rechnen ohne sie. Dann lohnt es
+  /// sich für einen HDR-Bildschirm, das Original zu laden (siehe
+  /// [hdrFassung]).
+  final bool hdr;
+
   /// Aus einer vollen Zeile – für die Bildschirme, die ohnehin schon
   /// `AssetData` in der Hand halten (Alben, Suche, Personen und die
   /// anderen). Sie gewinnen nichts, verlieren aber auch nichts: Die
@@ -183,6 +193,7 @@ class Rasterzeile {
         a.previewRelativePath,
     beschreibung: a.description,
     stadt: a.locationCity,
+    hdr: hdrFassung(a),
   );
 
   /// Aus einer rohen Abfragezeile – der Weg, um dessentwillen es diese
@@ -227,6 +238,7 @@ class Rasterzeile {
     fassung: r.readNullable<String>('fassung'),
     beschreibung: r.readNullable<String>('description'),
     stadt: r.readNullable<String>('location_city'),
+    hdr: (r.readNullable<int>('hdr') ?? 0) != 0,
   );
 
   /// Das Format-Kürzel für die Kachel – dieselbe Rechnung wie für eine
@@ -243,6 +255,14 @@ class Rasterzeile {
   // „nichts geaendert" herein. Die Auswahl arbeitet ohnehin mit
   // Kennungen (siehe Rasterbedienung), nicht mit Objekten.
 }
+
+/// Ob [a] so, wie man es sieht, eine Gain Map trägt (#669) – dieselbe
+/// Bedingung wie die Spalte `hdr` in [rasterSpalten].
+bool hdrFassung(AssetData a) =>
+    a.type == 'IMAGE' &&
+    a.hatGainMap == true &&
+    a.restoredRelativePath == null &&
+    a.developedRelativePath == null;
 
 AufnahmeDatierung? _rasterDatierung(QueryRow r) {
   final von = r.readNullable<int>('datum_von'),

@@ -8,6 +8,7 @@ import 'package:kern/services/bildnachlauf.dart';
 import 'package:kern/services/gesichtsausschnitte.dart';
 import 'package:kern/protokoll.dart';
 import 'package:kern/services/speicher_rueckgabe.dart';
+import 'package:kern/services/gain_map.dart';
 import 'package:kern/services/urheberangaben.dart';
 
 import 'bibliothek.dart';
@@ -261,6 +262,12 @@ class Auswertungsdienst {
           bibliothek.pfade,
           abbrechen: () => _beendet,
         ),
+      ),
+      // Welche Fotos von vor Schema 112 eine Gain Map tragen (#669) – damit
+      // ein HDR-Bildschirm auch sie hell zeigt.
+      (
+        nachlaufGainMaps,
+        () => leseGainMapsNach(db, bibliothek.pfade, abbrechen: () => _beendet),
       ),
     ];
     for (final (schluessel, lauf) in laeufe) {

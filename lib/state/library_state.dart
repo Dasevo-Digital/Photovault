@@ -92,6 +92,8 @@ import 'package:kern/services/xmp_einmischen.dart';
 import 'package:kern/services/pruefsumme.dart' show pruefsummeDerDatei;
 import 'package:kern/services/urheberangaben.dart'
     show leseUrheberangabenNach, nachlaufUrheberangaben;
+import 'package:kern/services/gain_map.dart'
+    show leseGainMapsNach, nachlaufGainMaps;
 import 'hintergrundlauf.dart';
 import 'importlauf.dart';
 import 'package:kern/abgleich/spuren_nachreichen.dart';
@@ -466,6 +468,8 @@ class LibraryState extends ChangeNotifier {
       // Einstellungen die Vorlage anwendet – und die nähme dann auch
       // Fotos, deren Datei einen anderen Urheber nennt.
       (nachlaufUrheberangaben, () => leseUrheberangabenNach(db, paths)),
+      // Welche Fotos von vor Schema 112 eine Gain Map tragen (#669).
+      (nachlaufGainMaps, () => leseGainMapsNach(db, paths)),
     ];
     for (final (schluessel, lauf) in laeufe) {
       try {

@@ -1517,6 +1517,8 @@ const _einordnung = <String, _Art>{
   'fuelleUrheberangabenAusVorlage': _Art.befehl,
   'setzeUrheberangaben': _Art.befehl,
   'uebernimmUrheberangabenAusDatei': _Art.ergebnis,
+  // Ob die Datei eine Gain Map trägt (#669): aus der Datei gelesen.
+  'setzeGainMap': _Art.ergebnis,
   'loeseFormatstapelAuf': _Art.befehl,
   'stapleFormate': _Art.ergebnis,
   // Messenger-Kopien (#513): Erkennen und Stapeln ist ein Ergebnis der

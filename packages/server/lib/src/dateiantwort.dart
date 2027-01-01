@@ -12,6 +12,7 @@ const _typen = {
   '.png': 'image/png',
   '.heic': 'image/heic',
   '.heif': 'image/heif',
+  '.avif': 'image/avif',
   '.webp': 'image/webp',
   '.gif': 'image/gif',
   '.tif': 'image/tiff',

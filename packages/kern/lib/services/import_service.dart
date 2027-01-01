@@ -16,6 +16,7 @@ import 'cr3_gps.dart';
 import 'dateikennung.dart';
 import 'exif_camera.dart';
 import 'exif_gps.dart';
+import 'gain_map.dart';
 import 'gleiche_aufnahme.dart';
 import 'namensdatum.dart';
 import 'pruefsumme.dart';
@@ -617,6 +618,13 @@ class ImportService {
             )
           : exifMeta.urheber;
 
+      // Die Gain Map eines HDR-Fotos (#669): Danach entscheiden Browser und
+      // Handy, ob sie für einen HDR-Bildschirm das Original laden.
+      final gainMap =
+          isImage &&
+          kannGainMapTragen(relativePath, dateiformat) &&
+          await hatGainMap(targetFile);
+
       await pruefeQuelle();
       if (referenzPfad != null) {
         await _paths.referenzen!.lesen(referenzPfad, inhaltPruefen: true);
@@ -654,6 +662,7 @@ class ImportService {
             exposureTimeSeconds: Value(exifMeta.camera.exposureTimeSeconds),
             urheber: Value(urheber.urheber),
             rechte: Value(urheber.rechte),
+            hatGainMap: Value(gainMap),
           ),
         );
         if (beiEintrag != null) await beiEintrag(assetId);

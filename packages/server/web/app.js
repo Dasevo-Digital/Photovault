@@ -4637,6 +4637,12 @@ async function zeigeEinstellungen() {
     try { localStorage.setItem(SCHWEBE_MERKER, an ? '1' : '0'); } catch (_) { /* privat */ }
     melde(t('Gespeichert.'));
   }));
+  // HDR-Fotos mit Gain Map (#669), ebenso nur für diesen Browser.
+  ziel.append(zeile('HDR anzeigen', 'Fotos mit Gain Map – die HDR-Aufnahmen neuerer Telefone – zeigt der Betrachter auf einem HDR-Bildschirm so hell wie die Fotos-App. Dafür lädt er das Original statt der Vorschau. HEIC-Fotos zeigt nur Safari so, Firefox keine. Auf anderen Bildschirmen ändert sich nichts. Gilt für diesen Browser.', hdrAn, (an) => {
+    hdrAn = an;
+    try { localStorage.setItem(HDR_MERKER, an ? '1' : '0'); } catch (_) { /* privat */ }
+    melde(t('Gespeichert.'));
+  }));
   // Ebenso nur hier (#462); ausgeschaltet fragt der Betrachter nach.
   ziel.append(zeile('Beschreibung beim Verlassen automatisch speichern', 'Eine geänderte Beschreibung im Betrachter wird gespeichert, sobald du das Feld verlässt, weiterblätterst, den Betrachter schliesst, einen Ort setzt oder die Seite wechselst. Ausgeschaltet fragt der Betrachter vorher nach. Gilt für diesen Browser.', beschreibungSelbst, (an) => {
     beschreibungSelbst = an;
@@ -7300,6 +7306,34 @@ function vollZuruecksetzen() {
   clearTimeout(vollUhr);
   vollUhr = null;
 }
+// HDR-Fotos mit Gain Map (#669): Auf einem HDR-Bildschirm kommt statt der
+// Vorschau, die der Server auf SDR rechnet, das Original – so hell wie in
+// der Fotos-App. Ein JPEG zeigen Chrome, Edge und Safari ab 26 so, ein HEIC
+// nur Safari (kein anderer Browser liest HEIC), ein AVIF Chrome und Safari.
+// Firefox kennt keine Gain Map; auf einem gewöhnlichen Bildschirm und mit
+// ausgeschaltetem „HDR anzeigen“ bleibt alles wie bisher. Gilt je Browser.
+const HDR_MERKER = 'pv-hdr';
+let hdrAn = (() => { try { return localStorage.getItem(HDR_MERKER) !== '0'; } catch (_) { return true; } })();
+const hdrBildschirm = typeof matchMedia === 'function' ? matchMedia('(dynamic-range: high)') : null;
+// Ob dieser Browser HEIC liest – einmal an einem Bild mit 8 × 8 Punkten.
+let liestHeic = false;
+(() => {
+  const probe = new Image();
+  probe.onload = () => { liestHeic = probe.naturalWidth === 8; };
+  probe.src = 'data:image/heic;base64,AAAAJGZ0eXBoZWljAAAAAG1pZjFNaVBybWlhZk1pSEJoZWljAAABhm1ldGEAAAAAAAAAIWhkbHIAAAAAAAAAAHBpY3QAAAAAAAAAAAAAAAAAAAAAJGRpbmYAAAAcZHJlZgAAAAAAAAABAAAADHVybCAAAAABAAAADnBpdG0AAAAAAAEAAAAjaWluZgAAAAAAAQAAABVpbmZlAgAAAAABAABodmMxAAAAAOZpcHJwAAAAxWlwY28AAAATY29scm5jbHgAAgACAAaAAAAADGNsbGkAywBAAAAAFGlzcGUAAAAAAAAACAAAAAgAAAAJaXJvdAAAAAAQcGl4aQAAAAADCAgIAAAAcWh2Y0MBA3AAAACwAAAAAAAe8AD8/fj4AAALA6AAAQAXQAEMAf//A3AAAAMAsAAAAwAAAwAecCShAAEAI0IBAQNwAAADALAAAAMAAAMAHqAUIEHAmw7iHuRZVNwICBgCogABAAlEAcBh4shEU2QAAAAZaXBtYQAAAAAAAAABAAEGgQIDBYaEAAAAHmlsb2MAAAAARAAAAQABAAAAAQAAAboAAAAWAAAAAW1kYXQAAAAAAAAAJgAAABIoAa+noPi95iz7BUCgRp7QyhA=';
+})();
+function hdrUrl(a) {
+  if (!hdrAn || !a.hdr || a.art === 'video' || a.ohneOrt) return null;
+  if (!hdrBildschirm || !hdrBildschirm.matches) return null;
+  if (a.format === 'HEIC' && !liestHeic) return null;
+  return aufnahmeUrl(a.id, 'hdr', a.stand);
+}
+// Ausgeschaltet zeigt der Betrachter auch ein Original mit Gain Map (ein
+// JPEG in voller Auflösung) nur in SDR.
+function hdrGrenze() {
+  $('bild').style.setProperty('dynamic-range-limit', hdrAn ? 'no-limit' : 'standard');
+}
+
 function holeVoll(a) {
   const lauf = vollLauf;
   const bild = $('bild');
@@ -7307,13 +7341,15 @@ function holeVoll(a) {
   bild.addEventListener('load', () => {
     if (lauf !== vollLauf) return;
     const lang = Math.max(a.breite || 0, a.hoehe || 0);
-    if (Math.max(bild.naturalWidth, bild.naturalHeight) >= lang) return;
+    // Mit Gain Map lohnt das Original auch, wenn die Ansicht gross genug ist.
+    const hdr = hdrUrl(a);
+    if (!hdr && Math.max(bild.naturalWidth, bild.naturalHeight) >= lang) return;
     vollOffen = { lauf, a };
     // Schon vergrössert, ehe die Ansicht da war.
     if (blick.zoom > 1) { ladeVoll(); return; }
     // Die Vorschau reicht, solange das Fenster sie nicht vergrössert (#332).
     const dichte = window.devicePixelRatio || 1;
-    if (Math.min(innerWidth * dichte / bild.naturalWidth, innerHeight * dichte / bild.naturalHeight) <= 1.02) return;
+    if (!hdr && Math.min(innerWidth * dichte / bild.naturalWidth, innerHeight * dichte / bild.naturalHeight) <= 1.02) return;
     // Erst nach kurzem Verweilen, wie in der Handy-App (#266): Wer mit den
     // Pfeiltasten durch HEIC oder RAW blättert, stiess sonst für jedes Foto
     // eine Wandlung am Server an.
@@ -7332,7 +7368,11 @@ function ladeVoll() {
   vollOffen = null;
   const voll = new Image();
   voll.onload = () => { if (ziel.lauf === vollLauf) $('bild').src = voll.src; };
-  voll.src = aufnahmeUrl(ziel.a.id, 'voll', ziel.a.stand);
+  const hdr = hdrUrl(ziel.a);
+  // Kommt das Original nicht (ein Server von vor #669, keine Freigabe),
+  // dann eben die volle Auflösung ohne Gain Map.
+  if (hdr) voll.onerror = () => { voll.onerror = null; voll.src = aufnahmeUrl(ziel.a.id, 'voll', ziel.a.stand); };
+  voll.src = hdr || aufnahmeUrl(ziel.a.id, 'voll', ziel.a.stand);
 }
 
 // Was ein Bildschirmleser zum Foto im Betrachter sagt (#537): die eigene
@@ -7378,6 +7418,7 @@ function oeffne(i) {
   } else {
     video.hidden = true;
     bild.hidden = false;
+    hdrGrenze();
     holeVoll(a);
     bild.src = aufnahmeUrl(a.id, 'ansicht', a.stand);
   }

@@ -1896,6 +1896,19 @@ END''',
         'format',
       );
     }
+    if (from < 112) {
+      // Ob ein Foto eine Gain Map trägt (#669). `NULL` heisst „noch nicht
+      // nachgesehen“ – das gilt für alles bis 111, bis der Nachlauf
+      // `leseGainMapsNach` dort lief, wo die Originale liegen. Ältere
+      // Geräte überlesen die Spalte.
+      await _addColumnIfMissing(
+        m,
+        assets,
+        assets.hatGainMap,
+        'assets',
+        'hat_gain_map',
+      );
+    }
   }
 
   /// Die Spalten, die Schritt 110 in den Entwicklungstabellen anlegt, mit

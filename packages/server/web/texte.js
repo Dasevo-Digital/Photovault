@@ -256,6 +256,9 @@ const EN = {
   'Grössere Kacheln': 'Larger tiles',
   'Videos beim Schweben abspielen': 'Play videos on hover',
   'Bleibt die Maus einen Augenblick über einem Video oder einem Live Photo stehen, läuft es in der Kachel an – ohne Ton und in Dauerschleife, bis der Zeiger weiterwandert. Es läuft immer nur eines. Gilt für diesen Browser.': 'When the mouse rests on a video or Live Photo for a moment, it starts playing in the tile – muted and looping until the pointer moves on. Only one plays at a time. Applies to this browser.',
+  // HDR-Fotos mit Gain Map (#669).
+  'HDR anzeigen': 'Show HDR',
+  'Fotos mit Gain Map – die HDR-Aufnahmen neuerer Telefone – zeigt der Betrachter auf einem HDR-Bildschirm so hell wie die Fotos-App. Dafür lädt er das Original statt der Vorschau. HEIC-Fotos zeigt nur Safari so, Firefox keine. Auf anderen Bildschirmen ändert sich nichts. Gilt für diesen Browser.': 'Photos with a gain map – the HDR shots of recent phones – are shown as bright as in the Photos app on an HDR display. The viewer loads the original instead of the preview for this. Only Safari shows HEIC photos this way, Firefox none. Nothing changes on other displays. Applies to this browser.',
   // Ungespeicherte Eingaben im Betrachter (#462).
   'Beschreibung beim Verlassen automatisch speichern': 'Save the description automatically when leaving',
   'Eine geänderte Beschreibung im Betrachter wird gespeichert, sobald du das Feld verlässt, weiterblätterst, den Betrachter schliesst, einen Ort setzt oder die Seite wechselst. Ausgeschaltet fragt der Betrachter vorher nach. Gilt für diesen Browser.': 'A changed description in the viewer is saved as soon as you leave the field, go to another photo, close the viewer, set a place or switch pages. When off, the viewer asks first. Applies to this browser.',
