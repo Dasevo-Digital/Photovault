@@ -6487,6 +6487,8 @@
       }
     }
   },
+  "exportNurGespeicherteFassung": "{anzahl, plural, =1{1 entwickeltes Foto kam in seiner gespeicherten Fassung} other{{anzahl} entwickelte Fotos kamen in ihrer gespeicherten Fassung}} (höchstens {kante} px): Die Entwicklung liess sich nicht aus dem Original rechnen, etwa weil das Original, eine Maske oder die Farbtabelle fehlt.",
+  "@exportNurGespeicherteFassung": {"placeholders": {"anzahl": {"type": "int"}, "kante": {"type": "int"}}},
   "heikelTitel": "Vor dem Teilen ansehen",
   "heikelText": "{n, plural, =1{1 Foto könnte heikel sein – etwa ohne Kleidung oder ein Kind in Badekleidung. Wer es bekommt, kann es weitergeben.} other{{n} Fotos könnten heikel sein – etwa ohne Kleidung oder Kinder in Badekleidung. Wer sie bekommt, kann sie weitergeben.}}",
   "@heikelText": {"placeholders": {"n": {"type": "int"}}},

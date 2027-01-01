@@ -9963,6 +9963,17 @@ class AppTexteEn extends AppTexte {
   }
 
   @override
+  String exportNurGespeicherteFassung(int anzahl, int kante) {
+    String _temp0 = intl.Intl.pluralLogic(
+      anzahl,
+      locale: localeName,
+      other: '$anzahl developed photos were exported in their saved version',
+      one: '1 developed photo was exported in its saved version',
+    );
+    return '$_temp0 (at most $kante px): the development could not be rendered from the original, for example because the original, a mask or the colour table is missing.';
+  }
+
+  @override
   String get heikelTitel => 'Look before sharing';
 
   @override

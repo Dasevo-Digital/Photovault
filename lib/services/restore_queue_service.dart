@@ -12,6 +12,7 @@ import 'package:uuid/uuid.dart';
 import 'package:kern/db/database.dart';
 import 'package:kern/services/import_service.dart';
 import 'entwicklung_ablegen.dart';
+import 'entwicklung_aus_original.dart';
 import 'hochskalieren.dart';
 import 'hochskalieren_ablegen.dart';
 import 'package:kern/services/modell_halter.dart';
@@ -936,39 +937,25 @@ class RestoreQueueService {
   /// Auflösung als JPEG – die Vorlage für die Restaurierung und für das
   /// KI-Entrauschen (#275). `null`, wenn es sich nicht rendern liess.
   Future<Uint8List?> entwickeltesJpeg(AssetData asset) async {
-    // Ohne bekannte Grösse: so gross, wie der Wandler es hergibt.
-    final kante = math.max(asset.widthPx ?? 0, asset.heightPx ?? 0);
     // Eingabe: das bereits entwickelte Bild (aktuelle Regler/Masken) in
     // voller Auflösung über den nativen Kanal – das `image`-Dart-Paket
     // kann RAW-Originale nicht selbst dekodieren (siehe DevelopScreen).
-    if (_beendet) return null;
-    final settings = await _db.developSettingsForAsset(asset.id);
-    if (_beendet) return null;
-    // Alle Regler, auch Kurve, Mischer und Farbtabelle – bis 3.51 nur die
-    // acht Grundregler, und die Vorlage wich vom entwickelten Bild ab (#283).
-    final adjustments = settings == null
-        ? DevelopAdjustments.neutral
-        : reglerAusEinstellungen(
-            settings,
-            lut: await ladeFarbtabelle(_paths, settings.lutPath),
-          );
-    if (_beendet) return null;
-    final masks = await _db.masksForAsset(asset.id);
-    if (_beendet) return null;
-    final maskLayers = [
-      for (final m in masks)
-        MaskAdjustmentLayer(
-          maskFilePath: (await _paths.bereit(m.maskRelativePath)).path,
-          adjustments: reglerAusMaske(m),
-        ),
-    ];
+    // Dieselbe Strecke nimmt der Export in voller Auflösung (#788).
+    final auftrag = await entwicklungsauftrag(
+      _db,
+      _paths,
+      asset,
+      abgebrochen: () => _beendet,
+    );
+    if (auftrag == null || _beendet) return null;
 
     final sourceFile = (await _paths.bereit(asset.relativePath));
     final jpegBytes = await NativeImageConverter.developImage(
       sourceFile,
-      adjustments: adjustments,
-      masks: maskLayers,
-      maxDimension: kante > 0 ? kante : 16384,
+      adjustments: auftrag.regler,
+      masks: auftrag.masken,
+      // Ohne bekannte Grösse: so gross, wie der Wandler es hergibt.
+      maxDimension: renderkanteFuer(asset),
       quality: 0.95,
     );
     return jpegBytes;

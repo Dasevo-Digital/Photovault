@@ -18,6 +18,7 @@ class Exportbilanz {
     required this.gescheitert,
     required this.abgebrochen,
     this.exportierteIds = const [],
+    this.nurGespeicherteFassung = 0,
   });
 
   /// Was ganz im Zielordner liegt.
@@ -36,6 +37,11 @@ class Exportbilanz {
   /// Welche Aufnahmen ganz im Zielordner liegen, in der Reihenfolge des
   /// Laufs – für „Zuletzt geteilt“ (#764).
   final List<String> exportierteIds;
+
+  /// Wie viele der exportierten Fotos in ihrer gespeicherten Entwicklung
+  /// hinausgingen, obwohl der Export grösser sein sollte (#788): Die
+  /// Entwicklung liess sich nicht aus dem Original rechnen.
+  final int nurGespeicherteFassung;
 }
 
 /// Viele Aufnahmen in einen Ordner exportieren – einige nebeneinander und
@@ -106,7 +112,7 @@ class Exportlauf {
   }) async {
     var naechste = 0, erledigt = 0;
     var exportiert = 0, ausgelassen = 0, ohneZeichen = 0, privat = 0;
-    var gescheitert = 0;
+    var gescheitert = 0, nurGespeichert = 0;
     final fertig = <int>{};
     // Wie viele schwere Aufnahmen gleichzeitig laufen dürfen, und wer auf
     // einen Platz wartet.
@@ -124,6 +130,7 @@ class Exportlauf {
           schwerFrei--;
         }
       }
+      var begrenzt = false;
       try {
         // Die laufende Nummer zählt die Fotos des Laufs in ihrer
         // Reihenfolge, nicht die erfolgreichen und nicht die zuerst
@@ -135,8 +142,10 @@ class Exportlauf {
           nummer: nummer,
           zielnamen: _zielnamen,
           abgebrochen: () => _abgebrochen,
+          nurGespeicherteFassung: () => begrenzt = true,
         );
         exportiert++;
+        if (begrenzt) nurGespeichert++;
         fertig.add(nummer - 1);
       } on ExportAbgebrochen {
         // Verworfen, nicht gescheitert.
@@ -184,6 +193,7 @@ class Exportlauf {
       gescheitert: gescheitert,
       abgebrochen: _abgebrochen,
       exportierteIds: [for (final i in fertig.toList()..sort()) assets[i].id],
+      nurGespeicherteFassung: nurGespeichert,
     );
   }
 }

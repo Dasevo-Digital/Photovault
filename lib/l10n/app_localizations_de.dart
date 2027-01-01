@@ -10018,6 +10018,17 @@ class AppTexteDe extends AppTexte {
   }
 
   @override
+  String exportNurGespeicherteFassung(int anzahl, int kante) {
+    String _temp0 = intl.Intl.pluralLogic(
+      anzahl,
+      locale: localeName,
+      other: '$anzahl entwickelte Fotos kamen in ihrer gespeicherten Fassung',
+      one: '1 entwickeltes Foto kam in seiner gespeicherten Fassung',
+    );
+    return '$_temp0 (höchstens $kante px): Die Entwicklung liess sich nicht aus dem Original rechnen, etwa weil das Original, eine Maske oder die Farbtabelle fehlt.';
+  }
+
+  @override
   String get heikelTitel => 'Vor dem Teilen ansehen';
 
   @override

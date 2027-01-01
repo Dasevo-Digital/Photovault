@@ -7,6 +7,7 @@ import '../l10n/app_localizations.dart';
 import '../services/export_service.dart';
 import '../services/exportlauf.dart';
 import '../services/meldungsdienst.dart';
+import '../services/pixelansicht.dart' show entwicklungSpeicherkante;
 import '../services/zuletzt_verlauf.dart';
 import '../state/library_state.dart';
 
@@ -76,6 +77,14 @@ Future<void> exportiereMitFortschritt(
     melde.warnung(t.wasserzeichenAusgelassen(bilanz.ohneWasserzeichen));
   }
   if (bilanz.privat > 0) melde.warnung(t.privatzoneAusgelassen(bilanz.privat));
+  if (bilanz.nurGespeicherteFassung > 0) {
+    melde.warnung(
+      t.exportNurGespeicherteFassung(
+        bilanz.nurGespeicherteFassung,
+        entwicklungSpeicherkante,
+      ),
+    );
+  }
 }
 
 /// Das Fenster während des Exports. Der Builder von `showDialog` läuft bei

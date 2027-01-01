@@ -15361,6 +15361,12 @@ abstract class AppTexte {
   /// **'{anzahl, plural, =1{1 Aufnahme aus einer Privatzone ausgelassen} other{{anzahl} Aufnahmen aus einer Privatzone ausgelassen}}: Aus Videos und Bildern, die sich nicht rendern lassen, lässt sich der Ort nicht entfernen.'**
   String privatzoneAusgelassen(int anzahl);
 
+  /// No description provided for @exportNurGespeicherteFassung.
+  ///
+  /// In de, this message translates to:
+  /// **'{anzahl, plural, =1{1 entwickeltes Foto kam in seiner gespeicherten Fassung} other{{anzahl} entwickelte Fotos kamen in ihrer gespeicherten Fassung}} (höchstens {kante} px): Die Entwicklung liess sich nicht aus dem Original rechnen, etwa weil das Original, eine Maske oder die Farbtabelle fehlt.'**
+  String exportNurGespeicherteFassung(int anzahl, int kante);
+
   /// No description provided for @heikelTitel.
   ///
   /// In de, this message translates to:

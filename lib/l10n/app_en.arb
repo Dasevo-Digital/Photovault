@@ -4808,6 +4808,8 @@
   },
   "wasserzeichenAusgelassen": "{anzahl, plural, =1{1 item left out} other{{anzahl} items left out}}: videos and images that cannot be rendered cannot get a watermark.",
   "privatzoneAusgelassen": "{anzahl, plural, =1{1 item from a private zone left out} other{{anzahl} items from a private zone left out}}: the location cannot be removed from videos and images that cannot be rendered.",
+  "exportNurGespeicherteFassung": "{anzahl, plural, =1{1 developed photo was exported in its saved version} other{{anzahl} developed photos were exported in their saved version}} (at most {kante} px): the development could not be rendered from the original, for example because the original, a mask or the colour table is missing.",
+  "@exportNurGespeicherteFassung": {"placeholders": {"anzahl": {"type": "int"}, "kante": {"type": "int"}}},
   "heikelTitel": "Look before sharing",
   "heikelText": "{n, plural, =1{1 photo may be sensitive – for example without clothes or a child in swimwear. Whoever receives it can pass it on.} other{{n} photos may be sensitive – for example without clothes or children in swimwear. Whoever receives them can pass them on.}}",
   "heikelHinweis": "The check is only a hint and can be wrong. Only “Share anyway” is remembered – you will not be asked about these photos again, in the browser and on the phone either.",

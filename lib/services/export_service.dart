@@ -3,12 +3,14 @@ import 'raw_praezision.dart';
 import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
-import 'package:flutter/foundation.dart' show compute;
+import 'package:flutter/foundation.dart' show compute, debugPrint;
 import 'package:uuid/uuid.dart';
 import 'package:image/image.dart' as img;
 
 import 'package:kern/db/database.dart';
+import 'package:kern/services/bildzuschnitt.dart';
 import '../state/library_state.dart';
+import 'entwicklung_aus_original.dart';
 import 'export_naming.dart';
 import 'fotobuch.dart' show jpegOhneBeipackzettel;
 import 'wasserzeichen_einrechnen.dart';
@@ -372,6 +374,11 @@ class ExportService {
   /// `Exportlauf`): [zielnamen] hält vergebene Namen fest, und sagt
   /// [abgebrochen] ja, endet der Export mit [ExportAbgebrochen], ohne am
   /// Zielort etwas zu hinterlassen.
+  ///
+  /// [nurGespeicherteFassung] hört, wenn ein entwickeltes Foto grösser
+  /// hinausgehen sollte, als seine gespeicherte Entwicklung ist, sich aber
+  /// nicht aus dem Original rechnen liess (#788) – es kam dann in der
+  /// gespeicherten Fassung.
   Future<String> exportAsset(
     AssetData asset,
     String destinationDir, {
@@ -380,6 +387,7 @@ class ExportService {
     int nummer = 1,
     Zielnamen? zielnamen,
     bool Function()? abgebrochen,
+    void Function()? nurGespeicherteFassung,
   }) async {
     if (abgebrochen?.call() ?? false) throw const ExportAbgebrochen();
     final v = vorgabe ?? Exportvorgabe.ausGroesse(groesse);
@@ -412,20 +420,38 @@ class ExportService {
       // **Gerendert wird, was man sieht** (#212): restauriert, sonst
       // entwickelt, sonst das Original – wie beim Herunterladen als JPEG
       // im Browser und auf dem Telefon. Kopiert wird weiterhin das
-      // Original. Die entwickelte Fassung liegt höchstens 4096 px gross
-      // vor; grösser wird ein bearbeitetes Foto deshalb nicht.
-      final bearbeitet =
-          asset.restoredRelativePath ?? asset.developedRelativePath;
-      final renderQuelle = bearbeitet == null
-          ? sourceFile
-          : await _dateiZu(asset, bearbeitet);
-      gerendert = await NativeImageConverter.convertToJpegBytes(
-        renderQuelle,
-        maxDimension: v.maxKante,
-        quality: v.qualitaet,
-        // Die bearbeitete Fassung ist schon entzerrt.
-        objektivkorrektur: bearbeitet == null,
-      );
+      // Original.
+      //
+      // **Entwickelt in der Zielgrösse** (#788): Die gespeicherte
+      // Entwicklung ist höchstens 4096 px gross. Bis 3.91 kam ein
+      // entwickeltes 45-MP-RAW deshalb auch mit „volle Auflösung“ mit
+      // einem Viertel der Punkte heraus. Wird der Export grösser als sie,
+      // rechnet er die Entwicklung aus dem Original, mit denselben Reglern
+      // und Masken. Eine Restaurierung geht weiter vor.
+      if (asset.restoredRelativePath == null &&
+          asset.developedRelativePath != null) {
+        gerendert = await _entwicklungAusOriginal(
+          asset,
+          sourceFile,
+          v,
+          nurGespeicherteFassung: nurGespeicherteFassung,
+          abgebrochen: abgebrochen,
+        );
+      }
+      if (gerendert == null) {
+        final bearbeitet =
+            asset.restoredRelativePath ?? asset.developedRelativePath;
+        final renderQuelle = bearbeitet == null
+            ? sourceFile
+            : await _dateiZu(asset, bearbeitet);
+        gerendert = await NativeImageConverter.convertToJpegBytes(
+          renderQuelle,
+          maxDimension: v.maxKante,
+          quality: v.qualitaet,
+          // Die bearbeitete Fassung ist schon entzerrt.
+          objektivkorrektur: bearbeitet == null,
+        );
+      }
       if (gerendert != null && v.gesichterVerdecken && _library != null) {
         final faces = await _library.db.facesForAsset(asset.id);
         final plateBoxes = kennzeichenBoxen(asset.ocrBoxen);
@@ -613,6 +639,66 @@ class ExportService {
     }
 
     return p.basename(targetPath);
+  }
+
+  /// Die Entwicklung von [asset] aus dem [original] gerechnet, in der
+  /// Grösse, die [v] verlangt (#788) – `null`, wenn die gespeicherte
+  /// Fassung reicht ([entwicklungAusOriginalNoetig]) oder sich das Original
+  /// nicht rendern lässt. Im zweiten Fall hört [nurGespeicherteFassung]
+  /// davon, und der Export nimmt die gespeicherte Fassung wie bisher.
+  ///
+  /// Nicht ohne die Farbtabelle (#739) und nicht ohne eine der Masken:
+  /// Das Bild wiche sonst von dem ab, was man sieht, und das soll ein
+  /// Export nicht stillschweigend tun.
+  Future<Uint8List?> _entwicklungAusOriginal(
+    AssetData asset,
+    File original,
+    Exportvorgabe v, {
+    void Function()? nurGespeicherteFassung,
+    bool Function()? abgebrochen,
+  }) async {
+    final library = _library;
+    if (library == null) return null;
+    var zuschnitt = Bildzuschnitt.ganz;
+    try {
+      zuschnitt = Bildzuschnitt.aus(
+        (await library.db.developSettingsForAsset(asset.id))?.cropJson,
+      );
+    } on FormatException {
+      // So, wie das Entwickeln einen unlesbaren Zuschnitt auch nähme.
+    }
+    if (!entwicklungAusOriginalNoetig(
+      zielkante: v.maxKante,
+      vollkante: vollkanteNachZuschnitt(asset, zuschnitt),
+    )) {
+      return null;
+    }
+    Uint8List? bytes;
+    try {
+      final auftrag = await entwicklungsauftrag(
+        library.db,
+        _paths,
+        asset,
+        streng: true,
+        abgebrochen: abgebrochen,
+      );
+      if (auftrag == null) throw const ExportAbgebrochen();
+      bytes = await NativeImageConverter.developImage(
+        original,
+        adjustments: auftrag.regler,
+        masks: auftrag.masken,
+        maxDimension: renderkanteFuer(asset, zielkante: v.maxKante),
+        quality: v.qualitaet,
+      );
+    } on ExportAbgebrochen {
+      rethrow;
+    } catch (e) {
+      debugPrint(
+        'Entwicklung von ${asset.originalFileName} nicht aus dem Original: $e',
+      );
+    }
+    if (bytes == null) nurGespeicherteFassung?.call();
+    return bytes;
   }
 
   /// Hängt bei einer bereits vorhandenen Datei gleichen Namens am Zielort
