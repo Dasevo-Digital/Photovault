@@ -30,6 +30,7 @@ import '../services/secure_share_service.dart';
 import 'pin_dialogs.dart';
 import 'progress_dialog.dart';
 import 'exportlauf_dialog.dart';
+import '../services/exportlauf.dart' show Exportteil, unterordnerNamen;
 import '../state/library_state.dart';
 import '../theme/app_spacing.dart';
 import 'fotobuch_export.dart';
@@ -1301,6 +1302,12 @@ class _WahlVerwalten extends _Exportwahl {
   const _WahlVerwalten();
 }
 
+/// In mehreren Vorgaben auf einmal (#616); welche, fragt
+/// [frageMehrereVorgaben].
+class _WahlMehrere extends _Exportwahl {
+  const _WahlMehrere();
+}
+
 class _WahlSicherTeilen extends _Exportwahl {
   const _WahlSicherTeilen();
 }
@@ -1324,6 +1331,97 @@ class _WahlFotokalender extends _Exportwahl {
 bool _vorgabeHierAusfuehrbar(ExportPresetData v) =>
     !(v.nachJpeg && v.format == exportformatTiff16) ||
     tiff16MitEntwicklungMoeglich;
+
+/// Fragt, in welchen Vorgaben auf einmal exportiert wird (#616): die
+/// festen Grössen und die eigenen Voreinstellungen, die hier laufen. Jede
+/// bekommt einen Unterordner mit ihrem Namen ([unterordnerNamen]). `null`
+/// bei Abbruch.
+///
+/// Der Datenschutzexport steht nicht zur Wahl: Er fragt vorher, welche
+/// Gesichter er verdeckt, und gehört ohnehin nicht neben dieselben Fotos
+/// mit allen Angaben.
+@visibleForTesting
+Future<List<Exportteil>?> frageMehrereVorgaben(
+  BuildContext context,
+  LibraryState library,
+) async {
+  final vorgaben = await library.db.alleExportPresets();
+  if (!context.mounted) return null;
+  final t = AppTexte.of(context);
+  final moeglich = <({String name, String text, Exportvorgabe vorgabe})>[
+    for (final g in Exportgroesse.values)
+      if (g != Exportgroesse.tiff16 || tiff16MitEntwicklungMoeglich)
+        (
+          name: exportgroesseBezeichnung(t, g),
+          text: g == Exportgroesse.tiff16
+              ? t.exportTiff16Text
+              : g.maxKante == null
+              ? t.exportUnveraendert
+              : t.exportJpegKante(g.maxKante!),
+          vorgabe: Exportvorgabe.ausGroesse(g),
+        ),
+    for (final v in vorgaben)
+      if (_vorgabeHierAusfuehrbar(v))
+        (
+          name: v.name,
+          text: vorgabeZusammenfassung(t, v),
+          vorgabe: Exportvorgabe.ausPreset(v),
+        ),
+  ];
+  final gewaehlt = <int>{};
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (context) => StatefulBuilder(
+      builder: (context, setState) => AlertDialog(
+        title: Text(t.exportMehrfachTitel),
+        content: SizedBox(
+          width: 480,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(t.exportMehrfachHinweis),
+                const SizedBox(height: AppSpacing.sm),
+                for (final (i, m) in moeglich.indexed)
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: gewaehlt.contains(i),
+                    title: Text(m.name),
+                    subtitle: Text(m.text),
+                    onChanged: (an) => setState(
+                      () => an == true ? gewaehlt.add(i) : gewaehlt.remove(i),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(t.allgAbbrechen),
+          ),
+          FilledButton(
+            onPressed: gewaehlt.isEmpty
+                ? null
+                : () => Navigator.pop(context, true),
+            child: Text(t.auswExportieren),
+          ),
+        ],
+      ),
+    ),
+  );
+  if (ok != true) return null;
+  final wahl = [
+    for (final (i, m) in moeglich.indexed)
+      if (gewaehlt.contains(i)) m,
+  ];
+  final ordner = unterordnerNamen([for (final m in wahl) m.name]);
+  return [
+    for (final (i, m) in wahl.indexed) (ordner: ordner[i], vorgabe: m.vorgabe),
+  ];
+}
 
 Future<_Exportwahl?> _frageExportgroesse(
   BuildContext context,
@@ -1443,6 +1541,15 @@ Future<_Exportwahl?> _frageExportgroesse(
                 ),
           ],
           const Divider(),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context, const _WahlMehrere()),
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.library_add_check_outlined),
+              title: Text(t.exportMehrfach),
+              subtitle: Text(t.exportMehrfachText),
+            ),
+          ),
           SimpleDialogOption(
             onPressed: () => Navigator.pop(context, const _WahlVerwalten()),
             child: ListTile(
@@ -1605,6 +1712,22 @@ Future<void> runBatchExport(
     );
     if (!context.mounted) return;
     return runBatchExport(context, library, assets);
+  }
+  if (wahl is _WahlMehrere) {
+    final teile = await frageMehrereVorgaben(context, library);
+    if (teile == null || !context.mounted) return;
+    final destination = await FilePicker.getDirectoryPath(
+      dialogTitle: AppTexte.of(context).auswZielordner(assets.length),
+    );
+    if (destination == null || !context.mounted) return;
+    await exportiereMitFortschritt(
+      context,
+      library,
+      assets,
+      destination,
+      teile: teile,
+    );
+    return;
   }
   if (wahl is _WahlSicherTeilen) {
     // Heikle Fotos (#727): erst fragen, „Weglassen“ nimmt sie aus dem Paket.

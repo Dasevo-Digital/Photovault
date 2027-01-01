@@ -14449,6 +14449,41 @@ class AppTexteDe extends AppTexte {
   }
 
   @override
+  String get exportMehrfach => 'In mehreren Voreinstellungen …';
+
+  @override
+  String get exportMehrfachText =>
+      'Dieselben Fotos auf einmal in mehreren Grössen oder Formaten, jede Voreinstellung in einem eigenen Unterordner';
+
+  @override
+  String get exportMehrfachTitel => 'In mehreren Voreinstellungen exportieren';
+
+  @override
+  String get exportMehrfachHinweis =>
+      'Jede gewählte Voreinstellung bekommt im Zielordner einen Unterordner mit ihrem Namen.';
+
+  @override
+  String exportMehrfachFertig(
+    int erledigt,
+    int gesamt,
+    int teile,
+    String ziel,
+  ) {
+    String _temp0 = intl.Intl.pluralLogic(
+      teile,
+      locale: localeName,
+      other: '$teile Unterordner',
+      one: 'einen Unterordner',
+    );
+    return '$erledigt von $gesamt Dateien in $_temp0 von $ziel exportiert';
+  }
+
+  @override
+  String exportMehrfachAbgebrochen(int erledigt, int gesamt, String ziel) {
+    return 'Export abgebrochen: $erledigt von $gesamt Dateien liegen vollständig in den Unterordnern von $ziel';
+  }
+
+  @override
   String get sucheExakterIndex =>
       'Optionaler exakter Suchindex: Aufbau benötigt Zeit und Speicher; je nach Bildbestand schneller oder langsamer.';
 

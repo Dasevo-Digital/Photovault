@@ -197,3 +197,131 @@ class Exportlauf {
     );
   }
 }
+
+/// Ein Teil eines Exports in mehreren Vorgaben auf einmal (#616): der
+/// Unterordner im Zielordner und die Vorgabe dafür.
+typedef Exportteil = ({String ordner, Exportvorgabe vorgabe});
+
+/// Namen für die Unterordner eines [Mehrfachexport]s aus den Namen der
+/// Vorgaben – in derselben Reihenfolge, jeder zulässig und keiner doppelt.
+///
+/// Vorgaben heissen, wie ihr Besitzer will, auch „Web/Social“ oder „Druck:
+/// A4“. Zeichen, die unter Windows oder macOS nicht in einen Ordnernamen
+/// dürfen, werden zu „-“; Punkte und Leerzeichen am Ende fallen weg
+/// (Windows schneidet sie sonst selbst ab, und zwei Namen fielen
+/// zusammen). Zwei gleiche Namen – auch nur in Gross- und Kleinschreibung
+/// verschieden, was macOS und Windows nicht unterscheiden – werden
+/// durchgezählt: „Web“, „Web (2)“.
+List<String> unterordnerNamen(List<String> vorgaben) {
+  // Unter Windows Gerätenamen, kein Ordner.
+  final reserviert = {
+    'con',
+    'prn',
+    'aux',
+    'nul',
+    for (var i = 1; i <= 9; i++) ...['com$i', 'lpt$i'],
+  };
+  final vergeben = <String>{};
+  final namen = <String>[];
+  for (final roh in vorgaben) {
+    var name = roh
+        .replaceAll(RegExp(r'[<>:"/\\|?*\x00-\x1f]'), '-')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim()
+        .replaceAll(RegExp(r'[. ]+$'), '');
+    while (name.startsWith('.')) {
+      name = name.substring(1).trimLeft();
+    }
+    if (name.isEmpty || reserviert.contains(name.toLowerCase())) {
+      name = name.isEmpty ? 'Export' : '$name-';
+    }
+    if (name.length > 80) name = name.substring(0, 80).trimRight();
+    var kandidat = name;
+    for (var i = 2; vergeben.contains(kandidat.toLowerCase()); i++) {
+      kandidat = '$name ($i)';
+    }
+    vergeben.add(kandidat.toLowerCase());
+    namen.add(kandidat);
+  }
+  return namen;
+}
+
+/// Dieselben Aufnahmen in mehreren Vorgaben auf einmal (#616), etwa in
+/// voller Auflösung, 2048 px fürs Web und 1080 px für soziale Netze – jede
+/// in ihren eigenen Unterordner von [ziel].
+///
+/// Die Vorgaben laufen nacheinander, jede als gewöhnlicher [Exportlauf]
+/// mit dessen Nebeneinander. Alle gleichzeitig zu rechnen brächte nichts:
+/// Ein Lauf nutzt die Kerne schon, und mehrere volle Auflösungen
+/// nebeneinander brauchten nur mehr Speicher. [abbrechen] beendet den
+/// laufenden Teil wie beim einfachen Export, und kein weiterer beginnt.
+class Mehrfachexport {
+  Mehrfachexport(this._exporter, this.ziel, this.teile, {this.nebeneinander});
+
+  final ExportService _exporter;
+  final String ziel;
+  final List<Exportteil> teile;
+  final int? nebeneinander;
+  Exportlauf? _laufend;
+  var _abgebrochen = false;
+
+  bool get abgebrochen => _abgebrochen;
+
+  void abbrechen() {
+    _abgebrochen = true;
+    _laufend?.abbrechen();
+  }
+
+  /// Exportiert [assets] in jeder Vorgabe. [fortschritt] zählt über alle
+  /// Teile: bis `assets.length * teile.length`. Die Bilanz zählt Dateien,
+  /// nicht Fotos – ein Foto in drei Vorgaben sind drei.
+  Future<Exportbilanz> laufe(
+    List<AssetData> assets, {
+    void Function(int erledigt)? fortschritt,
+  }) async {
+    var exportiert = 0, ausgelassen = 0, ohneZeichen = 0, privat = 0;
+    var gescheitert = 0, nurGespeichert = 0, vorher = 0;
+    final ids = <String>{};
+    for (final teil in teile) {
+      if (_abgebrochen) break;
+      final ordner = Directory(p.join(ziel, teil.ordner));
+      final neu = !await ordner.exists();
+      await ordner.create(recursive: true);
+      final lauf = _laufend = Exportlauf(
+        _exporter,
+        ordner.path,
+        vorgabe: teil.vorgabe,
+        nebeneinander: nebeneinander,
+      );
+      if (_abgebrochen) lauf.abbrechen();
+      final b = await lauf.laufe(
+        assets,
+        fortschritt: (n) => fortschritt?.call(vorher + n),
+      );
+      vorher += assets.length;
+      exportiert += b.exportiert;
+      ausgelassen += b.datenschutzAusgelassen;
+      ohneZeichen += b.ohneWasserzeichen;
+      privat += b.privat;
+      gescheitert += b.gescheitert;
+      nurGespeichert += b.nurGespeicherteFassung;
+      ids.addAll(b.exportierteIds);
+      // Ein Ordner, in dem nichts ankam (abgebrochen, alles ausgelassen),
+      // bliebe als leere Hülle liegen – nur den, den dieser Lauf anlegte.
+      if (neu && b.exportiert == 0 && await ordner.list().isEmpty) {
+        await ordner.delete();
+      }
+    }
+    _laufend = null;
+    return Exportbilanz(
+      exportiert: exportiert,
+      datenschutzAusgelassen: ausgelassen,
+      ohneWasserzeichen: ohneZeichen,
+      privat: privat,
+      gescheitert: gescheitert,
+      abgebrochen: _abgebrochen,
+      exportierteIds: ids.toList(),
+      nurGespeicherteFassung: nurGespeichert,
+    );
+  }
+}

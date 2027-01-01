@@ -14,6 +14,10 @@ import '../state/library_state.dart';
 /// Exportiert [assets] nach [ziel] mit Fortschritt und Abbrechen (#659) –
 /// derselbe Weg für die Auswahl und für das Album (siehe [Exportlauf]).
 ///
+/// Mit [teile] in mehreren Vorgaben auf einmal (#616), jede in ihren
+/// Unterordner von [ziel] ([Mehrfachexport]); Fortschritt und Meldung
+/// zählen dann Dateien.
+///
 /// Am Ende eine Meldung, was ankam, und je eine Warnung für das, was eine
 /// Zusage auslassen musste (Datenschutz, Wasserzeichen, Privatzone). Nach
 /// der Erfolgsmeldung und als Warnung, nicht als Hinweis: Sie schränkt die
@@ -25,25 +29,31 @@ Future<void> exportiereMitFortschritt(
   List<AssetData> assets,
   String ziel, {
   Exportvorgabe? vorgabe,
+  List<Exportteil>? teile,
 }) async {
-  final lauf = Exportlauf(
-    ExportService(library.paths, library: library),
-    ziel,
-    vorgabe: vorgabe,
-  );
+  final exporter = ExportService(library.paths, library: library);
+  final mehrfach = teile == null ? null : Mehrfachexport(exporter, ziel, teile);
+  final einfach = mehrfach == null
+      ? Exportlauf(exporter, ziel, vorgabe: vorgabe)
+      : null;
+  final gesamt = assets.length * (teile?.length ?? 1);
   final erledigt = ValueNotifier(0);
   showDialog<void>(
     context: context,
     barrierDismissible: false,
     builder: (_) => _Exportfortschritt(
-      lauf: lauf,
+      abgebrochen: () => mehrfach?.abgebrochen ?? einfach!.abgebrochen,
+      abbrechen: mehrfach?.abbrechen ?? einfach!.abbrechen,
       erledigt: erledigt,
-      gesamt: assets.length,
+      gesamt: gesamt,
     ),
   );
   final Exportbilanz bilanz;
   try {
-    bilanz = await lauf.laufe(assets, fortschritt: (n) => erledigt.value = n);
+    void zaehle(int n) => erledigt.value = n;
+    bilanz =
+        await (mehrfach?.laufe(assets, fortschritt: zaehle) ??
+            einfach!.laufe(assets, fortschritt: zaehle));
   } finally {
     if (context.mounted) {
       // Das Fenster liegt auf dem Wurzel-Navigator (showDialog). Ohne
@@ -63,7 +73,17 @@ Future<void> exportiereMitFortschritt(
   );
   if (!context.mounted) return;
   final t = AppTexte.of(context);
-  if (bilanz.abgebrochen) {
+  if (teile != null) {
+    if (bilanz.abgebrochen) {
+      melde.warnung(
+        t.exportMehrfachAbgebrochen(bilanz.exportiert, gesamt, ziel),
+      );
+    } else {
+      melde.erfolg(
+        t.exportMehrfachFertig(bilanz.exportiert, gesamt, teile.length, ziel),
+      );
+    }
+  } else if (bilanz.abgebrochen) {
     melde.warnung(
       t.auswExportAbgebrochen(bilanz.exportiert, assets.length, ziel),
     );
@@ -92,11 +112,15 @@ Future<void> exportiereMitFortschritt(
 /// Zähler liegen deshalb draussen.
 class _Exportfortschritt extends StatelessWidget {
   const _Exportfortschritt({
-    required this.lauf,
+    required this.abgebrochen,
+    required this.abbrechen,
     required this.erledigt,
     required this.gesamt,
   });
-  final Exportlauf lauf;
+
+  /// Vom [Exportlauf] oder [Mehrfachexport].
+  final bool Function() abgebrochen;
+  final void Function() abbrechen;
   final ValueNotifier<int> erledigt;
   final int gesamt;
 
@@ -107,13 +131,13 @@ class _Exportfortschritt extends StatelessWidget {
       valueListenable: erledigt,
       builder: (context, n, _) => StatefulBuilder(
         builder: (context, setState) {
-          void abbrechen() => setState(lauf.abbrechen);
+          void brichAb() => setState(abbrechen);
           // Escape bricht ab, statt nur das Fenster zu schliessen – der
           // Export liefe sonst unsichtbar weiter.
           return PopScope(
             canPop: false,
             onPopInvokedWithResult: (geschlossen, _) {
-              if (!geschlossen && !lauf.abgebrochen) abbrechen();
+              if (!geschlossen && !abgebrochen()) brichAb();
             },
             child: AlertDialog(
               content: Row(
@@ -126,7 +150,7 @@ class _Exportfortschritt extends StatelessWidget {
                   const SizedBox(width: 16),
                   Expanded(
                     child: Text(
-                      lauf.abgebrochen
+                      abgebrochen()
                           ? t.auswExportWirdAbgebrochen(n, gesamt)
                           : t.auswExportiereLaeuft(n, gesamt),
                     ),
@@ -135,7 +159,7 @@ class _Exportfortschritt extends StatelessWidget {
               ),
               actions: [
                 TextButton(
-                  onPressed: lauf.abgebrochen ? null : abbrechen,
+                  onPressed: abgebrochen() ? null : brichAb,
                   child: Text(t.allgAbbrechen),
                 ),
               ],

@@ -9298,6 +9298,41 @@
       }
     }
   },
+  "exportMehrfach": "In mehreren Voreinstellungen …",
+  "exportMehrfachText": "Dieselben Fotos auf einmal in mehreren Grössen oder Formaten, jede Voreinstellung in einem eigenen Unterordner",
+  "exportMehrfachTitel": "In mehreren Voreinstellungen exportieren",
+  "exportMehrfachHinweis": "Jede gewählte Voreinstellung bekommt im Zielordner einen Unterordner mit ihrem Namen.",
+  "exportMehrfachFertig": "{erledigt} von {gesamt} Dateien in {teile, plural, =1{einen Unterordner} other{{teile} Unterordner}} von {ziel} exportiert",
+  "@exportMehrfachFertig": {
+    "placeholders": {
+      "erledigt": {
+        "type": "int"
+      },
+      "gesamt": {
+        "type": "int"
+      },
+      "teile": {
+        "type": "int"
+      },
+      "ziel": {
+        "type": "String"
+      }
+    }
+  },
+  "exportMehrfachAbgebrochen": "Export abgebrochen: {erledigt} von {gesamt} Dateien liegen vollständig in den Unterordnern von {ziel}",
+  "@exportMehrfachAbgebrochen": {
+    "placeholders": {
+      "erledigt": {
+        "type": "int"
+      },
+      "gesamt": {
+        "type": "int"
+      },
+      "ziel": {
+        "type": "String"
+      }
+    }
+  },
   "sucheExakterIndex": "Optionaler exakter Suchindex: Aufbau benötigt Zeit und Speicher; je nach Bildbestand schneller oder langsamer.",
   "datierungBeispielJahr": "1985",
   "datierungBeispielMonat": "1985-06",

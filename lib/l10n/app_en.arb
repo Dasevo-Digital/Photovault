@@ -6937,6 +6937,41 @@
       }
     }
   },
+  "exportMehrfach": "In several presets …",
+  "exportMehrfachText": "The same photos in several sizes or formats at once, each preset in its own subfolder",
+  "exportMehrfachTitel": "Export in several presets",
+  "exportMehrfachHinweis": "Each chosen preset gets a subfolder with its name in the destination folder.",
+  "exportMehrfachFertig": "Exported {erledigt} of {gesamt} files into {teile, plural, =1{one subfolder} other{{teile} subfolders}} of {ziel}",
+  "@exportMehrfachFertig": {
+    "placeholders": {
+      "erledigt": {
+        "type": "int"
+      },
+      "gesamt": {
+        "type": "int"
+      },
+      "teile": {
+        "type": "int"
+      },
+      "ziel": {
+        "type": "String"
+      }
+    }
+  },
+  "exportMehrfachAbgebrochen": "Export cancelled: {erledigt} of {gesamt} files are complete in the subfolders of {ziel}",
+  "@exportMehrfachAbgebrochen": {
+    "placeholders": {
+      "erledigt": {
+        "type": "int"
+      },
+      "gesamt": {
+        "type": "int"
+      },
+      "ziel": {
+        "type": "String"
+      }
+    }
+  },
   "sucheExakterIndex": "Optional exact search index: building takes time and memory; may be faster or slower depending on the collection.",
   "datierungBeispielJahr": "1985",
   "datierungBeispielMonat": "1985-06",

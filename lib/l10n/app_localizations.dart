@@ -21760,6 +21760,42 @@ abstract class AppTexte {
   /// **'16-Bit-TIFF, lange Kante {kante} px'**
   String exportVorgabeTiff16Kante(int kante);
 
+  /// No description provided for @exportMehrfach.
+  ///
+  /// In de, this message translates to:
+  /// **'In mehreren Voreinstellungen …'**
+  String get exportMehrfach;
+
+  /// No description provided for @exportMehrfachText.
+  ///
+  /// In de, this message translates to:
+  /// **'Dieselben Fotos auf einmal in mehreren Grössen oder Formaten, jede Voreinstellung in einem eigenen Unterordner'**
+  String get exportMehrfachText;
+
+  /// No description provided for @exportMehrfachTitel.
+  ///
+  /// In de, this message translates to:
+  /// **'In mehreren Voreinstellungen exportieren'**
+  String get exportMehrfachTitel;
+
+  /// No description provided for @exportMehrfachHinweis.
+  ///
+  /// In de, this message translates to:
+  /// **'Jede gewählte Voreinstellung bekommt im Zielordner einen Unterordner mit ihrem Namen.'**
+  String get exportMehrfachHinweis;
+
+  /// No description provided for @exportMehrfachFertig.
+  ///
+  /// In de, this message translates to:
+  /// **'{erledigt} von {gesamt} Dateien in {teile, plural, =1{einen Unterordner} other{{teile} Unterordner}} von {ziel} exportiert'**
+  String exportMehrfachFertig(int erledigt, int gesamt, int teile, String ziel);
+
+  /// No description provided for @exportMehrfachAbgebrochen.
+  ///
+  /// In de, this message translates to:
+  /// **'Export abgebrochen: {erledigt} von {gesamt} Dateien liegen vollständig in den Unterordnern von {ziel}'**
+  String exportMehrfachAbgebrochen(int erledigt, int gesamt, String ziel);
+
   /// No description provided for @sucheExakterIndex.
   ///
   /// In de, this message translates to:

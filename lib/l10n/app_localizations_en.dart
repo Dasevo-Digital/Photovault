@@ -14367,6 +14367,41 @@ class AppTexteEn extends AppTexte {
   }
 
   @override
+  String get exportMehrfach => 'In several presets …';
+
+  @override
+  String get exportMehrfachText =>
+      'The same photos in several sizes or formats at once, each preset in its own subfolder';
+
+  @override
+  String get exportMehrfachTitel => 'Export in several presets';
+
+  @override
+  String get exportMehrfachHinweis =>
+      'Each chosen preset gets a subfolder with its name in the destination folder.';
+
+  @override
+  String exportMehrfachFertig(
+    int erledigt,
+    int gesamt,
+    int teile,
+    String ziel,
+  ) {
+    String _temp0 = intl.Intl.pluralLogic(
+      teile,
+      locale: localeName,
+      other: '$teile subfolders',
+      one: 'one subfolder',
+    );
+    return 'Exported $erledigt of $gesamt files into $_temp0 of $ziel';
+  }
+
+  @override
+  String exportMehrfachAbgebrochen(int erledigt, int gesamt, String ziel) {
+    return 'Export cancelled: $erledigt of $gesamt files are complete in the subfolders of $ziel';
+  }
+
+  @override
   String get sucheExakterIndex =>
       'Optional exact search index: building takes time and memory; may be faster or slower depending on the collection.';
 
