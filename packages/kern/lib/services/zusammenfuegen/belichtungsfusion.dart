@@ -122,9 +122,100 @@ HdrErgebnis fuegeBelichtungen(
   var erledigt = 0;
   void schritt() => fortschritt?.call(++erledigt, gesamt);
 
+  final reihe = richteReiheAus(
+    anzahl,
+    lade,
+    ladeKlein: ladeKlein,
+    ausrichten: optionen.ausrichten,
+    drehung: optionen.drehung,
+    hoechstensPixel: optionen.hoechstensPixel,
+    // Bezug ist die mittlere Helligkeit: Mit ihr teilen die hellste und
+    // die dunkelste Aufnahme am meisten Zeichnung.
+    waehleBezug: (hell) {
+      final r = List<int>.generate(hell.length, (i) => i)
+        ..sort((a, b) => hell[a].compareTo(hell[b]));
+      return r[(hell.length - 1) ~/ 2];
+    },
+    schritt: schritt,
+  );
+  final bild = verschmelzeReihe(
+    reihe,
+    (a, _) => gewichteNachMertens(a, saettigung: reihe.farbig),
+    schritt: schritt,
+  );
+  schritt();
+  return HdrErgebnis(bild, reihe.lagen, reihe.bezug, reihe.ausschnitt);
+}
+
+/// Was der erste Durchgang über eine Reihe weiss: die Grösse, auf die alle
+/// Aufnahmen gebracht werden, die Lage jeder auf dem Bezug, den
+/// gemeinsamen Ausschnitt und ob die Reihe Farbe hat. Für das HDR wie für
+/// die Stapel (`stapel.dart`).
+class Reihenausrichtung {
+  Reihenausrichtung._(
+    this.breite,
+    this.hoehe,
+    this.lagen,
+    this.bezug,
+    this.farbig,
+    this.ausschnitt,
+    this._lade,
+    this._vorab,
+  );
+
+  final int breite, hoehe;
+  final List<Lage> lagen;
+  final int bezug;
+  final bool farbig;
+
+  /// Links, oben, Breite, Höhe – in [breite] × [hoehe].
+  final (int, int, int, int) ausschnitt;
+
+  final Farbbild Function(int i) _lade;
+  Farbbild? _vorab;
+
+  int get anzahl => lagen.length;
+
+  /// Aufnahme [i] in voller Grösse, auf den gemeinsamen [ausschnitt]
+  /// gelegt. Liest jedes Mal neu (bis auf die erste, die schon für die
+  /// Grösse gelesen wurde): So liegt nie mehr als eine Quelle im Speicher.
+  Farbbild gelegt(int i) {
+    final q = angleichen(_vorab ?? _lade(i), breite, hoehe, i);
+    _vorab = null;
+    final lage = lagen[i];
+    final (x0, y0, w, h) = ausschnitt;
+    return lage.winkel == 0 &&
+            lage.dx == 0 &&
+            lage.dy == 0 &&
+            x0 == 0 &&
+            y0 == 0 &&
+            w == q.breite &&
+            h == q.hoehe
+        ? q
+        : lege(q, lage, x0, y0, w, h);
+  }
+}
+
+/// Der erste Durchgang über [anzahl] Aufnahmen: Grösse festlegen (höchstens
+/// [hoechstensPixel]), Helligkeit und Farbe je Aufnahme, den Bezug nach
+/// [waehleBezug] (aus den mittleren Helligkeiten) und, mit [ausrichten],
+/// die Lage jeder Aufnahme darauf. [schritt] kommt je Aufnahme einmal
+/// beim Lesen und einmal beim Ausrichten (ausser beim Bezug), also
+/// 2 × [anzahl] − 1 Mal. [lade] und [ladeKlein] wie bei
+/// [fuegeBelichtungen].
+Reihenausrichtung richteReiheAus(
+  int anzahl,
+  Farbbild Function(int i) lade, {
+  Kleinfassung Function(int i)? ladeKlein,
+  required bool ausrichten,
+  required bool drehung,
+  required int hoechstensPixel,
+  required int Function(List<double> helligkeiten) waehleBezug,
+  void Function()? schritt,
+}) {
   (int, int) begrenzt(Farbbild b) {
-    final f = b.pixel > optionen.hoechstensPixel
-        ? math.sqrt(optionen.hoechstensPixel / b.pixel)
+    final f = b.pixel > hoechstensPixel
+        ? math.sqrt(hoechstensPixel / b.pixel)
         : 1.0;
     return (
       math.max(1, (b.breite * f).floor()),
@@ -132,9 +223,8 @@ HdrErgebnis fuegeBelichtungen(
     );
   }
 
-  // Erster Durchgang: Grösse festlegen, Grauwerte, Helligkeit und Farbe je
-  // Aufnahme. Die Grauwerte (1 Byte je Punkt, höchstens 3200 an der langen
-  // Seite) bleiben bis zum Ausrichten.
+  // Grauwerte, Helligkeit und Farbe je Aufnahme. Die Grauwerte (1 Byte je
+  // Punkt, höchstens 3200 an der langen Seite) bleiben bis zum Ausrichten.
   var b1 = 0, h1 = 0;
   final grau = <Graubild>[];
   final hell = <double>[];
@@ -144,7 +234,7 @@ HdrErgebnis fuegeBelichtungen(
   for (var i = 0; i < anzahl; i++) {
     var b = ladeKlein?.call(i).bild ?? lade(i);
     if (i == 0) (b1, h1) = begrenzt(b);
-    b = _angleichen(b, b1, h1, i);
+    b = angleichen(b, b1, h1, i);
     farbig = farbig || _mittlereSaettigung(b) > _farblosBis;
     var g = Graubild.aus(b);
     var summe = 0;
@@ -152,7 +242,7 @@ HdrErgebnis fuegeBelichtungen(
       summe += v;
     }
     hell.add(summe / g.werte.length);
-    if (optionen.ausrichten) {
+    if (ausrichten) {
       if (math.min(g.breite, g.hoehe) < _ausrichtenMindestensKante) {
         throw const Zusammenfuegefehler(Fuegegrund.zuKlein);
       }
@@ -165,33 +255,29 @@ HdrErgebnis fuegeBelichtungen(
       }
       teiler = t;
     }
-    grau.add(optionen.ausrichten ? g : Graubild(1, 1));
-    schritt();
+    grau.add(ausrichten ? g : Graubild(1, 1));
+    schritt?.call();
   }
 
-  // Bezug ist die mittlere Helligkeit: Mit ihr teilen die hellste und die
-  // dunkelste Aufnahme am meisten Zeichnung. Seine Stufen entstehen einmal
-  // für alle.
-  final reihe = List<int>.generate(anzahl, (i) => i)
-    ..sort((a, b) => hell[a].compareTo(hell[b]));
-  final bezug = reihe[(anzahl - 1) ~/ 2];
+  // Die Stufen des Bezugs entstehen einmal für alle.
+  final bezug = waehleBezug(hell);
   final grob = List<Lage>.filled(anzahl, Lage.ruhe);
-  final vorbereitet = optionen.ausrichten ? Ausrichtbezug(grau[bezug]) : null;
+  final vorbereitet = ausrichten ? Ausrichtbezug(grau[bezug]) : null;
   for (var i = 0; i < anzahl; i++) {
     if (i == bezug) continue;
     if (vorbereitet != null) {
-      final r = richteAusAn(vorbereitet, grau[i], drehung: optionen.drehung);
+      final r = richteAusAn(vorbereitet, grau[i], drehung: drehung);
       if (math.max(r.guete, r.gueteRuhe) < ausrichtgueteMindestens) {
         throw Zusammenfuegefehler(Fuegegrund.nichtAusrichtbar, quelle: i);
       }
       grob[i] = r.gueteRuhe >= r.guete ? Lage.ruhe : r.lage;
     }
-    schritt();
+    schritt?.call();
   }
   grau.clear();
 
-  // Zweiter Durchgang: verschmelzen. Mit kleiner Fassung steht die volle
-  // Grösse erst fest, wenn die erste Aufnahme gelesen ist.
+  // Mit kleiner Fassung steht die volle Grösse erst fest, wenn die erste
+  // Aufnahme gelesen ist.
   Farbbild? vorab;
   var breite = b1, hoehe = h1;
   if (ladeKlein != null) {
@@ -202,32 +288,47 @@ HdrErgebnis fuegeBelichtungen(
   final lagen = [
     for (final l in grob) glaetteLage(Lage(l.dx * kx, l.dy * ky, l.winkel)),
   ];
-  final (x0, y0, w, h) = gemeinsamerAusschnitt(lagen, breite, hoehe);
-  if (w < 16 || h < 16) {
+  final ausschnitt = gemeinsamerAusschnitt(lagen, breite, hoehe);
+  if (ausschnitt.$3 < 16 || ausschnitt.$4 < 16) {
     throw const Zusammenfuegefehler(Fuegegrund.nichtAusrichtbar);
   }
+  return Reihenausrichtung._(
+    breite,
+    hoehe,
+    lagen,
+    bezug,
+    farbig,
+    ausschnitt,
+    lade,
+    vorab,
+  );
+}
+
+/// Der zweite Durchgang: verschmilzt die Aufnahmen von [reihe] über
+/// Laplacepyramiden mit den Gewichten aus [gewicht] (je Punkt der gelegten
+/// Aufnahme, grösser als null). [schritt] kommt je Aufnahme einmal.
+///
+/// Helligkeit in voller, Farbe in halber Auflösung; je Stufe wird durch
+/// die Summe der Gewichte geteilt (wie beim Mehrband-Überblenden). Dann
+/// ergeben die Gewichte auf jeder Stufe eins, ohne dass alle
+/// Gewichtskarten zugleich im Speicher liegen müssten.
+Farbbild verschmelzeReihe(
+  Reihenausrichtung reihe,
+  Ebene Function(Farbbild gelegt, int i) gewicht, {
+  void Function()? schritt,
+}) {
+  final (_, _, w, h) = reihe.ausschnitt;
   final stufen = pyramidenstufen(w, h);
   List<Ebene>? summeGewichte;
   List<Ebene>? summeY, summeCb, summeCr;
-  for (var i = 0; i < anzahl; i++) {
+  for (var i = 0; i < reihe.anzahl; i++) {
     // In einer eigenen Funktion, damit das Farbbild schon wieder frei ist,
     // wenn die Pyramiden entstehen – bei 24 MP 144 MB weniger zugleich.
-    final (gp, y, cb, cr) = _bereite(
-      () {
-        final q = vorab ?? lade(i);
-        vorab = null;
-        return _angleichen(q, breite, hoehe, i);
-      },
-      lagen[i],
-      (x0, y0, w, h),
-      stufen,
-      saettigung: farbig,
-    );
-    // Helligkeit in voller, Farbe in halber Auflösung – Farbe ab Stufe 1
-    // der Gewichte.
-    summeY = _gewichtetDazu(summeY, y, gp, 0, stufen);
-    summeCb = _gewichtetDazu(summeCb, cb, gp, 1, stufen - 1);
-    summeCr = _gewichtetDazu(summeCr, cr, gp, 1, stufen - 1);
+    final (gp, y, cb, cr) = _bereite(reihe, i, gewicht, stufen);
+    // Farbe ab Stufe 1 der Gewichte.
+    summeY = gewichtetDazu(summeY, y, gp, 0, stufen);
+    summeCb = gewichtetDazu(summeCb, cb, gp, 1, stufen - 1);
+    summeCr = gewichtetDazu(summeCr, cr, gp, 1, stufen - 1);
     if (summeGewichte == null) {
       summeGewichte = gp;
     } else {
@@ -239,12 +340,9 @@ HdrErgebnis fuegeBelichtungen(
         }
       }
     }
-    schritt();
+    schritt?.call();
   }
 
-  // Je Stufe durch die Summe der Gewichte teilen (wie beim Mehrband-
-  // Überblenden): Dann ergeben die Gewichte auf jeder Stufe eins, ohne
-  // dass alle Gewichtskarten zugleich im Speicher liegen müssten.
   void teile(List<Ebene> p, int ab) {
     for (var l = 0; l < p.length; l++) {
       final z = p[l].werte;
@@ -262,44 +360,27 @@ HdrErgebnis fuegeBelichtungen(
   final yEbene = falteZusammen(summeY);
   final cbHalb = falteZusammen(summeCb);
   final crHalb = falteZusammen(summeCr);
-  final bild = _setzeZusammen(yEbene, cbHalb, crHalb);
-  schritt();
-  return HdrErgebnis(bild, lagen, bezug, (x0, y0, w, h));
+  return setzeAusYCbCr(yEbene, cbHalb, crHalb);
 }
 
-/// Liest eine Quelle, legt sie auf den gemeinsamen [ausschnitt] und gibt
-/// ihre Gewichtspyramide, die Helligkeit und die beiden halben
-/// Farbdifferenzen. [saettigung] wie bei [gewichteNachMertens].
+/// Liest Aufnahme [i] von [reihe], gelegt, und gibt ihre Gewichtspyramide,
+/// die Helligkeit und die beiden halben Farbdifferenzen.
 (List<Ebene>, Ebene, Ebene, Ebene) _bereite(
-  Farbbild Function() lade,
-  Lage lage,
-  (int, int, int, int) ausschnitt,
-  int stufen, {
-  required bool saettigung,
-}) {
-  final quelle = lade();
-  final (x0, y0, w, h) = ausschnitt;
-  final a =
-      lage.winkel == 0 &&
-          lage.dx == 0 &&
-          lage.dy == 0 &&
-          x0 == 0 &&
-          y0 == 0 &&
-          w == quelle.breite &&
-          h == quelle.hoehe
-      ? quelle
-      : lege(quelle, lage, x0, y0, w, h);
-  final gp = gausspyramide(
-    gewichteNachMertens(a, saettigung: saettigung),
-    stufen,
-  );
-  final (y, cb, cr) = _zerlege(a);
+  Reihenausrichtung reihe,
+  int i,
+  Ebene Function(Farbbild gelegt, int i) gewicht,
+  int stufen,
+) {
+  final a = reihe.gelegt(i);
+  final gp = gausspyramide(gewicht(a, i), stufen);
+  final (y, cb, cr) = zerlegeInYCbCr(a);
   return (gp, y, cb, cr);
 }
 
 /// Bringt [b] auf [breite] × [hoehe] – gleiches Seitenverhältnis
 /// vorausgesetzt (auf 1,5 % genau), sonst [Fuegegrund.groessenUngleich].
-Farbbild _angleichen(Farbbild b, int breite, int hoehe, int i) {
+/// Auch für die Stapel (`stapel.dart`).
+Farbbild angleichen(Farbbild b, int breite, int hoehe, int i) {
   if (b.breite == breite && b.hoehe == hoehe) return b;
   final soll = breite / hoehe;
   final ist = b.breite / b.hoehe;
@@ -389,8 +470,8 @@ double _mittlereSaettigung(Farbbild b) {
 }
 
 /// Helligkeit (voll) und die Farbdifferenzen Cb, Cr (halb, je vier Punkte
-/// gemittelt), alles in 0..1 bzw. −0,5..0,5.
-(Ebene, Ebene, Ebene) _zerlege(Farbbild a) {
+/// gemittelt), alles in 0..1 bzw. −0,5..0,5. Auch für das Fokus-Stapeln.
+(Ebene, Ebene, Ebene) zerlegeInYCbCr(Farbbild a) {
   final w = a.breite, h = a.hoehe;
   final q = a.rgb;
   final y = Ebene(w, h);
@@ -427,7 +508,7 @@ double _mittlereSaettigung(Farbbild b) {
 
 /// Baut die Laplacepyramide von [e] mit [stufen] Stufen, wiegt jede Stufe
 /// mit den Gewichten [gp] ab Stufe [ab] und zählt sie auf [summe] auf.
-List<Ebene> _gewichtetDazu(
+List<Ebene> gewichtetDazu(
   List<Ebene>? summe,
   Ebene e,
   List<Ebene> gp,
@@ -456,7 +537,7 @@ List<Ebene> _gewichtetDazu(
 
 /// Setzt Helligkeit und Farbdifferenzen wieder zu RGB zusammen, mit 0..255
 /// begrenzt. Die halben Farbebenen werden dafür einzeln erweitert.
-Farbbild _setzeZusammen(Ebene y, Ebene cbHalb, Ebene crHalb) {
+Farbbild setzeAusYCbCr(Ebene y, Ebene cbHalb, Ebene crHalb) {
   final w = y.breite, h = y.hoehe;
   final aus = Farbbild.leer(w, h);
   final z = aus.rgb;

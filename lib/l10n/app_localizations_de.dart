@@ -14414,6 +14414,50 @@ class AppTexteDe extends AppTexte {
       'Das Panorama ist fertig und liegt vorn im Stapel seiner Quellen.';
 
   @override
+  String get zusfFokus => 'Fokus-Stapeln …';
+
+  @override
+  String get zusfMittelwert => 'Zum Mittelwert stapeln …';
+
+  @override
+  String get zusfFokusTitel => 'Fokus-Stapeln';
+
+  @override
+  String get zusfMittelwertTitel => 'Zum Mittelwert stapeln';
+
+  @override
+  String zusfFokusText(int anzahl) {
+    return '$anzahl Aufnahmen mit verschiedenem Fokus werden zu einem Bild verschmolzen, in dem jede Stelle aus der Aufnahme kommt, die dort am schärfsten ist. Das Ergebnis wird ein neues Foto; die Quellen liegen danach als Varianten dahinter.';
+  }
+
+  @override
+  String zusfMittelwertText(int anzahl) {
+    return '$anzahl Aufnahmen desselben Motivs werden gemittelt. Das mindert das Rauschen; was sich bewegt, verwischt wie bei einer langen Belichtung. Das Ergebnis wird ein neues Foto; die Quellen liegen danach als Varianten dahinter.';
+  }
+
+  @override
+  String get zusfFokusHinweis =>
+      'Ändert das Objektiv beim Fokussieren den Bildausschnitt merklich, können am Rand Doppelkanten bleiben.';
+
+  @override
+  String get zusfMittelwertHinweis =>
+      'Vom Stativ aufgenommen? Dann ohne „Aus der Hand aufgenommen“ – Bewegtes wie Wasser oder Wolken stört sonst das Ausrichten.';
+
+  @override
+  String get zusfLaufFokus => 'Fokus-Stapel wird berechnet';
+
+  @override
+  String get zusfLaufMittelwert => 'Mittelwert wird berechnet';
+
+  @override
+  String get zusfFertigFokus =>
+      'Der Fokus-Stapel ist fertig und liegt vorn im Stapel seiner Quellen.';
+
+  @override
+  String get zusfFertigMittelwert =>
+      'Das gemittelte Bild ist fertig und liegt vorn im Stapel seiner Quellen.';
+
+  @override
   String zusfTeilweise(int anzahl) {
     String _temp0 = intl.Intl.pluralLogic(
       anzahl,

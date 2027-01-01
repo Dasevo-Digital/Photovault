@@ -37,15 +37,20 @@ AssetData leitquelle(List<AssetData> quellen) {
   return reihe[(reihe.length - 1) ~/ 2];
 }
 
-/// Der Dateiname des Ergebnisses: der Name der Leitquelle mit `-HDR` bzw.
-/// `-Panorama`. Kein Zusatz, den die Formatstapel als „dieselbe Aufnahme
+/// Der Dateiname des Ergebnisses: der Name der Leitquelle mit `-HDR`,
+/// `-Panorama`, `-Fokusstapel` bzw. `-Mittelwert`. Kein Zusatz, den die Formatstapel als „dieselbe Aufnahme
 /// in einem anderen Format" lesen (siehe `formatstamm`) – sonst hinge das
 /// Ergebnis plötzlich am RAW seiner Leitquelle.
 String fuegeDateiname(AssetData leit, Fuegeart art) {
   final stamm = p
       .basenameWithoutExtension(leit.originalFileName)
       .replaceAll(RegExp(r'[/\\]'), '_');
-  final zusatz = art == Fuegeart.hdr ? 'HDR' : 'Panorama';
+  final zusatz = switch (art) {
+    Fuegeart.hdr => 'HDR',
+    Fuegeart.panorama => 'Panorama',
+    Fuegeart.fokus => 'Fokusstapel',
+    Fuegeart.mittelwert => 'Mittelwert',
+  };
   return '${stamm.isEmpty ? 'Foto' : stamm}-$zusatz.jpg';
 }
 

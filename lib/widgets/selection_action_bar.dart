@@ -247,6 +247,14 @@ class SelectionActionBar extends StatelessWidget {
                         value: Fuegeart.panorama,
                         child: Text(AppTexte.of(context).zusfPanorama),
                       ),
+                      PopupMenuItem(
+                        value: Fuegeart.fokus,
+                        child: Text(AppTexte.of(context).zusfFokus),
+                      ),
+                      PopupMenuItem(
+                        value: Fuegeart.mittelwert,
+                        child: Text(AppTexte.of(context).zusfMittelwert),
+                      ),
                     ],
                   ),
                 IconButton(

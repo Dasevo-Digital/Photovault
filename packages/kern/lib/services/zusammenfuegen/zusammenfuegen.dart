@@ -1,4 +1,5 @@
-/// HDR und Panorama aus mehreren Aufnahmen (#498): der Auftrag, die
+/// HDR, Panorama und Stapel aus mehreren Aufnahmen (#498, #616): der
+/// Auftrag, die
 /// Arbeit in einem eigenen Isolat mit Fortschritt und Abbruch, und was
 /// dabei herauskommt.
 ///
@@ -24,6 +25,7 @@ import 'belichtungsfusion.dart';
 import 'fehler.dart';
 import 'panorama.dart';
 import 'raster.dart';
+import 'stapel.dart';
 
 export 'belichtungsfusion.dart'
     show hdrMindestens, hdrHoechstens, hdrHoechstensPixel;
@@ -34,6 +36,7 @@ export 'panorama.dart'
         panoramaHoechstens,
         panoramaHoechstensPixel,
         panoramaHoechstensKante;
+export 'stapel.dart' show stapelMindestens, stapelHoechstens;
 
 /// Was zusammengefügt wird.
 enum Fuegeart {
@@ -42,13 +45,30 @@ enum Fuegeart {
   hdr,
 
   /// Die Aufnahmen eines Schwenks zu einem breiten Bild.
-  panorama;
+  panorama,
 
-  int get mindestens => this == hdr ? hdrMindestens : panoramaMindestens;
-  int get hoechstens => this == hdr ? hdrHoechstens : panoramaHoechstens;
+  /// Eine Reihe mit wanderndem Fokus zu einem durchgehend scharfen Bild
+  /// (#616).
+  fokus,
+
+  /// Eine Reihe gleicher Aufnahmen zu ihrem Mittel: weniger Rauschen, oder
+  /// wie eine lange Belichtung (#616).
+  mittelwert;
+
+  int get mindestens => switch (this) {
+    hdr => hdrMindestens,
+    panorama => panoramaMindestens,
+    fokus || mittelwert => stapelMindestens,
+  };
+  int get hoechstens => switch (this) {
+    hdr => hdrHoechstens,
+    panorama => panoramaHoechstens,
+    fokus || mittelwert => stapelHoechstens,
+  };
 
   /// So viele Bildpunkte darf eine Quelle haben, ehe sie verkleinert
-  /// gelesen wird. Beim HDR ist das zugleich die Grösse des Ergebnisses;
+  /// gelesen wird. Beim HDR und den Stapeln ist das zugleich die Grösse
+  /// des Ergebnisses;
   /// beim Panorama hält es das Lesen in Grenzen: Eine Quelle mit 48 MP
   /// belegte beim Dekodieren allein 150 MB, und das Ergebnis darf ohnehin
   /// höchstens 50 MP haben.
@@ -89,7 +109,7 @@ class Fuegeauftrag {
   /// der erste Durchgang die Quelle selbst.
   final List<String?> vorschauen;
 
-  /// Nur HDR: aus der Hand aufgenommen ausrichten, auch drehen.
+  /// HDR und Stapel: aus der Hand aufgenommen ausrichten, auch drehen.
   final bool ausrichten;
   final bool drehung;
 
@@ -199,6 +219,18 @@ Fuegeergebnis fuegeZusammenJetzt(
       );
       bild = e.bild;
       verwendet = e.verwendet;
+    case Fuegeart.fokus || Fuegeart.mittelwert:
+      final e = stapele(
+        a.art == Fuegeart.fokus ? Stapelart.fokus : Stapelart.mittelwert,
+        n,
+        lade,
+        ladeKlein: mitKlein ? ladeKlein : null,
+        ausrichten: a.ausrichten,
+        drehung: a.drehung,
+        fortschritt: fortschritt,
+      );
+      bild = e.bild;
+      verwendet = List<int>.generate(n, (i) => i);
   }
   File(a.ziel).writeAsBytesSync(bild.alsJpeg(qualitaet: a.qualitaet));
   return Fuegeergebnis(

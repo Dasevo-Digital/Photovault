@@ -14330,6 +14330,50 @@ class AppTexteEn extends AppTexte {
       'The panorama is ready and sits on top of the stack with its sources.';
 
   @override
+  String get zusfFokus => 'Focus stack …';
+
+  @override
+  String get zusfMittelwert => 'Average stack …';
+
+  @override
+  String get zusfFokusTitel => 'Focus stack';
+
+  @override
+  String get zusfMittelwertTitel => 'Average stack';
+
+  @override
+  String zusfFokusText(int anzahl) {
+    return '$anzahl shots with different focus are merged into one image in which every area comes from the shot that is sharpest there. The result becomes a new photo; the sources are kept behind it as variants.';
+  }
+
+  @override
+  String zusfMittelwertText(int anzahl) {
+    return '$anzahl shots of the same scene are averaged. This reduces noise; anything that moves blurs as in a long exposure. The result becomes a new photo; the sources are kept behind it as variants.';
+  }
+
+  @override
+  String get zusfFokusHinweis =>
+      'If the lens noticeably changes the framing while focusing, double edges may remain near the border.';
+
+  @override
+  String get zusfMittelwertHinweis =>
+      'Shot on a tripod? Then turn off “Handheld” – moving water or clouds would otherwise disturb the alignment.';
+
+  @override
+  String get zusfLaufFokus => 'Computing focus stack';
+
+  @override
+  String get zusfLaufMittelwert => 'Computing average';
+
+  @override
+  String get zusfFertigFokus =>
+      'The focus stack is ready and sits on top of the stack with its sources.';
+
+  @override
+  String get zusfFertigMittelwert =>
+      'The averaged image is ready and sits on top of the stack with its sources.';
+
+  @override
   String zusfTeilweise(int anzahl) {
     String _temp0 = intl.Intl.pluralLogic(
       anzahl,

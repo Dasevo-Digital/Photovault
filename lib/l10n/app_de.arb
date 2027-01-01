@@ -9286,6 +9286,32 @@
   "zusfLaufPanorama": "Panorama wird zusammengefügt",
   "zusfFertigHdr": "Das HDR-Bild ist fertig und liegt vorn im Stapel seiner Quellen.",
   "zusfFertigPanorama": "Das Panorama ist fertig und liegt vorn im Stapel seiner Quellen.",
+  "zusfFokus": "Fokus-Stapeln …",
+  "zusfMittelwert": "Zum Mittelwert stapeln …",
+  "zusfFokusTitel": "Fokus-Stapeln",
+  "zusfMittelwertTitel": "Zum Mittelwert stapeln",
+  "zusfFokusText": "{anzahl} Aufnahmen mit verschiedenem Fokus werden zu einem Bild verschmolzen, in dem jede Stelle aus der Aufnahme kommt, die dort am schärfsten ist. Das Ergebnis wird ein neues Foto; die Quellen liegen danach als Varianten dahinter.",
+  "@zusfFokusText": {
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      }
+    }
+  },
+  "zusfMittelwertText": "{anzahl} Aufnahmen desselben Motivs werden gemittelt. Das mindert das Rauschen; was sich bewegt, verwischt wie bei einer langen Belichtung. Das Ergebnis wird ein neues Foto; die Quellen liegen danach als Varianten dahinter.",
+  "@zusfMittelwertText": {
+    "placeholders": {
+      "anzahl": {
+        "type": "int"
+      }
+    }
+  },
+  "zusfFokusHinweis": "Ändert das Objektiv beim Fokussieren den Bildausschnitt merklich, können am Rand Doppelkanten bleiben.",
+  "zusfMittelwertHinweis": "Vom Stativ aufgenommen? Dann ohne „Aus der Hand aufgenommen“ – Bewegtes wie Wasser oder Wolken stört sonst das Ausrichten.",
+  "zusfLaufFokus": "Fokus-Stapel wird berechnet",
+  "zusfLaufMittelwert": "Mittelwert wird berechnet",
+  "zusfFertigFokus": "Der Fokus-Stapel ist fertig und liegt vorn im Stapel seiner Quellen.",
+  "zusfFertigMittelwert": "Das gemittelte Bild ist fertig und liegt vorn im Stapel seiner Quellen.",
   "zusfTeilweise": "{anzahl, plural, =1{Eine Aufnahme überlappt mit keiner anderen und wurde nicht eingefügt.} other{{anzahl} Aufnahmen überlappen mit keiner anderen und wurden nicht eingefügt.}}",
   "@zusfTeilweise": {
     "placeholders": {

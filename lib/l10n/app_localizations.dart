@@ -21694,6 +21694,78 @@ abstract class AppTexte {
   /// **'Das Panorama ist fertig und liegt vorn im Stapel seiner Quellen.'**
   String get zusfFertigPanorama;
 
+  /// No description provided for @zusfFokus.
+  ///
+  /// In de, this message translates to:
+  /// **'Fokus-Stapeln …'**
+  String get zusfFokus;
+
+  /// No description provided for @zusfMittelwert.
+  ///
+  /// In de, this message translates to:
+  /// **'Zum Mittelwert stapeln …'**
+  String get zusfMittelwert;
+
+  /// No description provided for @zusfFokusTitel.
+  ///
+  /// In de, this message translates to:
+  /// **'Fokus-Stapeln'**
+  String get zusfFokusTitel;
+
+  /// No description provided for @zusfMittelwertTitel.
+  ///
+  /// In de, this message translates to:
+  /// **'Zum Mittelwert stapeln'**
+  String get zusfMittelwertTitel;
+
+  /// No description provided for @zusfFokusText.
+  ///
+  /// In de, this message translates to:
+  /// **'{anzahl} Aufnahmen mit verschiedenem Fokus werden zu einem Bild verschmolzen, in dem jede Stelle aus der Aufnahme kommt, die dort am schärfsten ist. Das Ergebnis wird ein neues Foto; die Quellen liegen danach als Varianten dahinter.'**
+  String zusfFokusText(int anzahl);
+
+  /// No description provided for @zusfMittelwertText.
+  ///
+  /// In de, this message translates to:
+  /// **'{anzahl} Aufnahmen desselben Motivs werden gemittelt. Das mindert das Rauschen; was sich bewegt, verwischt wie bei einer langen Belichtung. Das Ergebnis wird ein neues Foto; die Quellen liegen danach als Varianten dahinter.'**
+  String zusfMittelwertText(int anzahl);
+
+  /// No description provided for @zusfFokusHinweis.
+  ///
+  /// In de, this message translates to:
+  /// **'Ändert das Objektiv beim Fokussieren den Bildausschnitt merklich, können am Rand Doppelkanten bleiben.'**
+  String get zusfFokusHinweis;
+
+  /// No description provided for @zusfMittelwertHinweis.
+  ///
+  /// In de, this message translates to:
+  /// **'Vom Stativ aufgenommen? Dann ohne „Aus der Hand aufgenommen“ – Bewegtes wie Wasser oder Wolken stört sonst das Ausrichten.'**
+  String get zusfMittelwertHinweis;
+
+  /// No description provided for @zusfLaufFokus.
+  ///
+  /// In de, this message translates to:
+  /// **'Fokus-Stapel wird berechnet'**
+  String get zusfLaufFokus;
+
+  /// No description provided for @zusfLaufMittelwert.
+  ///
+  /// In de, this message translates to:
+  /// **'Mittelwert wird berechnet'**
+  String get zusfLaufMittelwert;
+
+  /// No description provided for @zusfFertigFokus.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Fokus-Stapel ist fertig und liegt vorn im Stapel seiner Quellen.'**
+  String get zusfFertigFokus;
+
+  /// No description provided for @zusfFertigMittelwert.
+  ///
+  /// In de, this message translates to:
+  /// **'Das gemittelte Bild ist fertig und liegt vorn im Stapel seiner Quellen.'**
+  String get zusfFertigMittelwert;
+
   /// No description provided for @zusfTeilweise.
   ///
   /// In de, this message translates to:

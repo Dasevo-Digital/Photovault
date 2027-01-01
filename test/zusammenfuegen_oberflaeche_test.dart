@@ -53,6 +53,20 @@ void main() {
     expect(gewaehlt, Fuegeart.panorama);
   });
 
+  testWidgets('und die Stapel (#616)', (tester) async {
+    tester.view.physicalSize = const Size(2400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    Fuegeart? gewaehlt;
+    await tester.pumpWidget(leiste(zusammenfuegen: (a) => gewaehlt = a));
+    await tester.tap(find.byIcon(Icons.layers_outlined));
+    await tester.pumpAndSettle();
+    expect(find.text('Zum Mittelwert stapeln …'), findsOneWidget);
+    await tester.tap(find.text('Fokus-Stapeln …'));
+    await tester.pumpAndSettle();
+    expect(gewaehlt, Fuegeart.fokus);
+  });
+
   testWidgets('Gegenprobe: ohne Rückruf kein Eintrag', (tester) async {
     tester.view.physicalSize = const Size(2400, 800);
     tester.view.devicePixelRatio = 1;
@@ -133,6 +147,33 @@ void main() {
       expect(
         find.text('Auf das größte volle Rechteck zuschneiden'),
         findsOneWidget,
+      );
+      await tester.tap(find.text('Abbrechen'));
+      await tester.pumpAndSettle();
+      expect(library.lauf(zusammenfuegenSchluessel), isNull);
+    });
+
+    testWidgets('Fokus-Stapeln fragt wie das HDR nach dem Ausrichten '
+        '(#616)', (tester) async {
+      final kontext = await oeffne(tester);
+      await tester.runAsync(() async {
+        starteZusammenfuegen(kontext, library, ['a', 'b', 'c'], Fuegeart.fokus);
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+      });
+      await tester.pumpAndSettle();
+      expect(find.text('Fokus-Stapeln'), findsOneWidget);
+      expect(
+        find.textContaining('3 Aufnahmen mit verschiedenem Fokus'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Aus der Hand aufgenommen – Aufnahmen aneinander ausrichten'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Doppelkanten'), findsOneWidget);
+      expect(
+        find.text('Auf das größte volle Rechteck zuschneiden'),
+        findsNothing,
       );
       await tester.tap(find.text('Abbrechen'));
       await tester.pumpAndSettle();

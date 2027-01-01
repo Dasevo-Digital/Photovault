@@ -58,7 +58,12 @@ Future<void> starteZusammenfuegen(
   if (wahl == null || !context.mounted) return;
 
   Fuegeausgang? ausgang;
-  final titel = art == Fuegeart.hdr ? t.zusfLaufHdr : t.zusfLaufPanorama;
+  final titel = switch (art) {
+    Fuegeart.hdr => t.zusfLaufHdr,
+    Fuegeart.panorama => t.zusfLaufPanorama,
+    Fuegeart.fokus => t.zusfLaufFokus,
+    Fuegeart.mittelwert => t.zusfLaufMittelwert,
+  };
   // Nicht als rechenintensiv eingereiht: Solche Läufe warten, bis die
   // Hintergrundanalyse durch ist – nach einem grossen Import Stunden. Wer
   // hier ausdrücklich zusammenfügt, wartet auf genau dieses Bild. Den
@@ -99,7 +104,12 @@ Future<void> starteZusammenfuegen(
   // Was abgelegt ist, wird gemeldet – auch wenn erst während des Ablegens
   // abgebrochen wurde: Sonst läge ein Bild im Stapel, von dem niemand weiss.
   if (a != null) {
-    melde.erfolg(art == Fuegeart.hdr ? t.zusfFertigHdr : t.zusfFertigPanorama);
+    melde.erfolg(switch (art) {
+      Fuegeart.hdr => t.zusfFertigHdr,
+      Fuegeart.panorama => t.zusfFertigPanorama,
+      Fuegeart.fokus => t.zusfFertigFokus,
+      Fuegeart.mittelwert => t.zusfFertigMittelwert,
+    });
     if (a.zurueckgeholt) melde.hinweis(t.zusfZurueckgeholt);
     if (a.verwendet < a.angeboten) {
       melde.warnung(t.zusfTeilweise(a.angeboten - a.verwendet));
@@ -194,10 +204,30 @@ class _ZusammenfuegenDialogState extends State<_ZusammenfuegenDialog> {
   @override
   Widget build(BuildContext context) {
     final t = AppTexte.of(context);
-    final hdr = widget.art == Fuegeart.hdr;
+    // Alles ausser dem Panorama wird ausgerichtet statt zugeschnitten.
+    final ausrichtbar = widget.art != Fuegeart.panorama;
     final klein = Theme.of(context).textTheme.bodySmall;
+    final n = widget.anzahl;
+    final (titel, text, hinweis) = switch (widget.art) {
+      Fuegeart.hdr => (t.zusfHdrTitel, t.zusfHdrText(n), t.zusfGeisterHinweis),
+      Fuegeart.panorama => (
+        t.zusfPanoramaTitel,
+        t.zusfPanoramaText(n),
+        t.zusfGeisterHinweis,
+      ),
+      Fuegeart.fokus => (
+        t.zusfFokusTitel,
+        t.zusfFokusText(n),
+        '${t.zusfGeisterHinweis} ${t.zusfFokusHinweis}',
+      ),
+      Fuegeart.mittelwert => (
+        t.zusfMittelwertTitel,
+        t.zusfMittelwertText(n),
+        t.zusfMittelwertHinweis,
+      ),
+    };
     return AlertDialog(
-      title: Text(hdr ? t.zusfHdrTitel : t.zusfPanoramaTitel),
+      title: Text(titel),
       content: SizedBox(
         width: 440,
         child: SingleChildScrollView(
@@ -205,17 +235,13 @@ class _ZusammenfuegenDialogState extends State<_ZusammenfuegenDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                hdr
-                    ? t.zusfHdrText(widget.anzahl)
-                    : t.zusfPanoramaText(widget.anzahl),
-              ),
+              Text(text),
               if (widget.ausgelassen > 0) ...[
                 const SizedBox(height: AppSpacing.sm),
                 Text(t.zusfAusgelassen(widget.ausgelassen), style: klein),
               ],
               const SizedBox(height: AppSpacing.sm),
-              if (hdr) ...[
+              if (ausrichtbar) ...[
                 CheckboxListTile(
                   contentPadding: EdgeInsets.zero,
                   controlAffinity: ListTileControlAffinity.leading,
@@ -244,7 +270,7 @@ class _ZusammenfuegenDialogState extends State<_ZusammenfuegenDialog> {
                       : Text(t.zusfZuschneidenHinweis),
                 ),
               const SizedBox(height: AppSpacing.sm),
-              Text(t.zusfGeisterHinweis, style: klein),
+              Text(hinweis, style: klein),
             ],
           ),
         ),

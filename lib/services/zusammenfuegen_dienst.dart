@@ -291,7 +291,7 @@ Future<Fuegeablage?> _amServerAblegen(
 /// **Panorama:** 1600 Punkte, sicher über den 0,6 MP der Registrierung;
 /// die rechnet ohnehin auf einer verkleinerten Fassung.
 ///
-/// **HDR:** die Hälfte, ein Viertel … der Quelle, bis höchstens 3200 –
+/// **HDR und Stapel:** die Hälfte, ein Viertel … der Quelle, bis höchstens 3200 –
 /// genau die Stufe, auf der ausgerichtet wird. Ein ganzer Teiler und kein
 /// beliebiger: An 24-MP-Reihen lag die Lage aus einer Fassung mit 3200
 /// Punkten (Faktor 1,875) bis 0,7 Punkte daneben, weil feine Kanten in
