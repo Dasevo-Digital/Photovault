@@ -34,6 +34,7 @@ import '../widgets/automatisch_zugeordnet_marke.dart';
 import '../widgets/gesichtsmenue.dart';
 import '../widgets/gesichtsrahmen.dart';
 import '../widgets/tippfaenger.dart';
+import '../widgets/freistellen_start.dart';
 import '../widgets/hochskalieren_dialog.dart';
 import '../widgets/live_effekt_start.dart';
 import '../services/hochskalieren_ablegen.dart' show Hochskalierablage;
@@ -77,6 +78,7 @@ enum _ContextMenuAction {
   entwicklungEinfuegen,
   originalHerstellen,
   hochskalieren,
+  freistellen,
   liveLangzeitbelichtung,
   liveAbpraller,
   angabenKopieren,
@@ -1347,6 +1349,16 @@ class _AssetViewerScreenState extends State<AssetViewerScreen>
           Icons.open_in_full,
           t.hochskalierenMenue,
         ),
+      // Motiv freistellen (#616): ebenfalls nur Fotos ausserhalb des
+      // gesperrten Ordners, das Ergebnis wird eine offene Aufnahme.
+      if (widget.library != null &&
+          freistellenMoeglich(_currentAsset) &&
+          _bearbeitbar)
+        punkt(
+          _ContextMenuAction.freistellen,
+          Icons.content_cut,
+          t.freistellenMenue,
+        ),
       // Live-Effekte (#542): aus dem Video eines Live Photos eine neue
       // Variante – wie beim Hochskalieren nur ausserhalb des gesperrten
       // Ordners.
@@ -1537,6 +1549,10 @@ class _AssetViewerScreenState extends State<AssetViewerScreen>
           warteschlange: widget.library?.restoreQueue,
           asset: _currentAsset,
         );
+      case _ContextMenuAction.freistellen:
+        // Nicht abwarten: Der Lauf steht in der Aufgabenleiste und meldet
+        // sich am Ende selbst.
+        unawaited(starteFreistellen(context, widget.library!, _currentAsset));
       case _ContextMenuAction.liveLangzeitbelichtung:
       case _ContextMenuAction.liveAbpraller:
         // Nicht abwarten: Der Lauf steht in der Aufgabenleiste und meldet

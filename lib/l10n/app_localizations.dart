@@ -7565,6 +7565,90 @@ abstract class AppTexte {
   /// **'Hochskalieren …'**
   String get hochskalierenMenue;
 
+  /// No description provided for @freistellenMenue.
+  ///
+  /// In de, this message translates to:
+  /// **'Motiv freistellen …'**
+  String get freistellenMenue;
+
+  /// No description provided for @freistellenTitel.
+  ///
+  /// In de, this message translates to:
+  /// **'Motiv freistellen'**
+  String get freistellenTitel;
+
+  /// No description provided for @freistellenText.
+  ///
+  /// In de, this message translates to:
+  /// **'Das Motiv wird mit der Motiv-Maske des Entwickelns erkannt und als PNG in den Stapel des Fotos gelegt. Das Foto selbst bleibt unverändert.'**
+  String get freistellenText;
+
+  /// No description provided for @freistellenDurchsichtig.
+  ///
+  /// In de, this message translates to:
+  /// **'Durchsichtig'**
+  String get freistellenDurchsichtig;
+
+  /// No description provided for @freistellenWeiss.
+  ///
+  /// In de, this message translates to:
+  /// **'Weiß'**
+  String get freistellenWeiss;
+
+  /// No description provided for @freistellenSchwarz.
+  ///
+  /// In de, this message translates to:
+  /// **'Schwarz'**
+  String get freistellenSchwarz;
+
+  /// No description provided for @freistellenStarten.
+  ///
+  /// In de, this message translates to:
+  /// **'Freistellen'**
+  String get freistellenStarten;
+
+  /// No description provided for @freistellenDateizusatz.
+  ///
+  /// In de, this message translates to:
+  /// **'freigestellt'**
+  String get freistellenDateizusatz;
+
+  /// No description provided for @freistellenSamModell.
+  ///
+  /// In de, this message translates to:
+  /// **'das Segmentierungsmodell (SAM)'**
+  String get freistellenSamModell;
+
+  /// No description provided for @freistellenLaeuftSchon.
+  ///
+  /// In de, this message translates to:
+  /// **'Es wird schon ein Motiv freigestellt.'**
+  String get freistellenLaeuftSchon;
+
+  /// No description provided for @freistellenFertig.
+  ///
+  /// In de, this message translates to:
+  /// **'Das freigestellte Motiv liegt im Stapel des Fotos.'**
+  String get freistellenFertig;
+
+  /// No description provided for @freistellenUnlesbar.
+  ///
+  /// In de, this message translates to:
+  /// **'Das Foto ließ sich nicht lesen.'**
+  String get freistellenUnlesbar;
+
+  /// No description provided for @freistellenNichtsGefunden.
+  ///
+  /// In de, this message translates to:
+  /// **'Auf diesem Foto ließ sich kein Motiv erkennen.'**
+  String get freistellenNichtsGefunden;
+
+  /// No description provided for @freistellenFehler.
+  ///
+  /// In de, this message translates to:
+  /// **'Freistellen fehlgeschlagen: {grund}'**
+  String freistellenFehler(String grund);
+
   /// No description provided for @hochskalierenTitel.
   ///
   /// In de, this message translates to:

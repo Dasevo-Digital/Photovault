@@ -4573,6 +4573,53 @@ class AppTexteEn extends AppTexte {
   String get hochskalierenMenue => 'Upscale …';
 
   @override
+  String get freistellenMenue => 'Cut out subject …';
+
+  @override
+  String get freistellenTitel => 'Cut out subject';
+
+  @override
+  String get freistellenText =>
+      'The subject is detected with the subject mask from Develop and added to the photo\'s stack as a PNG. The photo itself stays unchanged.';
+
+  @override
+  String get freistellenDurchsichtig => 'Transparent';
+
+  @override
+  String get freistellenWeiss => 'White';
+
+  @override
+  String get freistellenSchwarz => 'Black';
+
+  @override
+  String get freistellenStarten => 'Cut out';
+
+  @override
+  String get freistellenDateizusatz => 'cutout';
+
+  @override
+  String get freistellenSamModell => 'the segmentation model (SAM)';
+
+  @override
+  String get freistellenLaeuftSchon => 'A subject is already being cut out.';
+
+  @override
+  String get freistellenFertig =>
+      'The cut-out subject is in the photo\'s stack.';
+
+  @override
+  String get freistellenUnlesbar => 'The photo could not be read.';
+
+  @override
+  String get freistellenNichtsGefunden =>
+      'No subject could be detected in this photo.';
+
+  @override
+  String freistellenFehler(String grund) {
+    return 'Cutting out failed: $grund';
+  }
+
+  @override
   String get hochskalierenTitel => 'Upscale';
 
   @override

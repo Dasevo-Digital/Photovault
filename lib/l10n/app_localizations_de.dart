@@ -4602,6 +4602,53 @@ class AppTexteDe extends AppTexte {
   String get hochskalierenMenue => 'Hochskalieren …';
 
   @override
+  String get freistellenMenue => 'Motiv freistellen …';
+
+  @override
+  String get freistellenTitel => 'Motiv freistellen';
+
+  @override
+  String get freistellenText =>
+      'Das Motiv wird mit der Motiv-Maske des Entwickelns erkannt und als PNG in den Stapel des Fotos gelegt. Das Foto selbst bleibt unverändert.';
+
+  @override
+  String get freistellenDurchsichtig => 'Durchsichtig';
+
+  @override
+  String get freistellenWeiss => 'Weiß';
+
+  @override
+  String get freistellenSchwarz => 'Schwarz';
+
+  @override
+  String get freistellenStarten => 'Freistellen';
+
+  @override
+  String get freistellenDateizusatz => 'freigestellt';
+
+  @override
+  String get freistellenSamModell => 'das Segmentierungsmodell (SAM)';
+
+  @override
+  String get freistellenLaeuftSchon => 'Es wird schon ein Motiv freigestellt.';
+
+  @override
+  String get freistellenFertig =>
+      'Das freigestellte Motiv liegt im Stapel des Fotos.';
+
+  @override
+  String get freistellenUnlesbar => 'Das Foto ließ sich nicht lesen.';
+
+  @override
+  String get freistellenNichtsGefunden =>
+      'Auf diesem Foto ließ sich kein Motiv erkennen.';
+
+  @override
+  String freistellenFehler(String grund) {
+    return 'Freistellen fehlgeschlagen: $grund';
+  }
+
+  @override
   String get hochskalierenTitel => 'Hochskalieren';
 
   @override

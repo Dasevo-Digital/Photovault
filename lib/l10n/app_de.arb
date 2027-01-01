@@ -2632,6 +2632,27 @@
   "restaurGrundNichtDekodiert": "Gerendertes Bild konnte nicht dekodiert werden.",
   "restaurNichtVerfuegbar": "KI-Restaurierung ist nicht verfügbar – Modell nicht installiert.",
   "hochskalierenMenue": "Hochskalieren …",
+  "freistellenMenue": "Motiv freistellen …",
+  "freistellenTitel": "Motiv freistellen",
+  "freistellenText": "Das Motiv wird mit der Motiv-Maske des Entwickelns erkannt und als PNG in den Stapel des Fotos gelegt. Das Foto selbst bleibt unverändert.",
+  "freistellenDurchsichtig": "Durchsichtig",
+  "freistellenWeiss": "Weiß",
+  "freistellenSchwarz": "Schwarz",
+  "freistellenStarten": "Freistellen",
+  "freistellenDateizusatz": "freigestellt",
+  "freistellenSamModell": "das Segmentierungsmodell (SAM)",
+  "freistellenLaeuftSchon": "Es wird schon ein Motiv freigestellt.",
+  "freistellenFertig": "Das freigestellte Motiv liegt im Stapel des Fotos.",
+  "freistellenUnlesbar": "Das Foto ließ sich nicht lesen.",
+  "freistellenNichtsGefunden": "Auf diesem Foto ließ sich kein Motiv erkennen.",
+  "freistellenFehler": "Freistellen fehlgeschlagen: {grund}",
+  "@freistellenFehler": {
+    "placeholders": {
+      "grund": {
+        "type": "String"
+      }
+    }
+  },
   "hochskalierenTitel": "Hochskalieren",
   "hochskalierenText": "Real-ESRGAN rechnet das Foto so, wie seine Entwicklung gespeichert ist, auf die vierfache Kantenlänge hoch; für 2× und 3× wird das Ergebnis danach verkleinert. Es kommt als eigene Variante neben das Original, das unverändert Hauptbild bleibt. Gerechnet wird in der Warteschlange der KI-Restaurierung, sobald die App eine Weile ruht – je nach Größe mehrere Minuten.",
   "hochskalierenQuelle": "Jetzt {breite} × {hoehe} px ({megapixel} MP)",
