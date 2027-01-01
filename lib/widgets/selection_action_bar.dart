@@ -1429,7 +1429,10 @@ Future<_Exportwahl?> _frageExportgroesse(
   int anzahl,
 ) async {
   final vorgaben = await library.db.alleExportPresets();
+  // „HDR erhalten“ (#669) nur, wo der Wandler eine Gain Map schreiben kann.
+  final kannHdr = await NativeImageConverter.kannGainMapSchreiben();
   if (!context.mounted) return null;
+  final hdr = ValueNotifier(false);
 
   return showDialog<_Exportwahl>(
     context: context,
@@ -1487,13 +1490,27 @@ Future<_Exportwahl?> _frageExportgroesse(
             ),
           ),
           const Divider(),
+          if (kannHdr)
+            ValueListenableBuilder<bool>(
+              valueListenable: hdr,
+              builder: (context, an, _) => SwitchListTile(
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.xl,
+                ),
+                secondary: const Icon(Icons.hdr_on_outlined),
+                title: Text(t.exportHdrTitel),
+                subtitle: Text(t.exportHdrText),
+                value: an,
+                onChanged: (wert) => hdr.value = wert,
+              ),
+            ),
           for (final g in Exportgroesse.values)
             // Das 16-Bit-TIFF mit Entwicklung rechnet nur Core Image (#788).
             if (g != Exportgroesse.tiff16 || tiff16MitEntwicklungMoeglich)
               SimpleDialogOption(
                 onPressed: () => Navigator.pop(
                   context,
-                  _WahlVorgabe(Exportvorgabe.ausGroesse(g)),
+                  _WahlVorgabe(Exportvorgabe.ausGroesse(g, mitHdr: hdr.value)),
                 ),
                 child: ListTile(
                   contentPadding: EdgeInsets.zero,
@@ -1521,7 +1538,7 @@ Future<_Exportwahl?> _frageExportgroesse(
                 SimpleDialogOption(
                   onPressed: () => Navigator.pop(
                     context,
-                    _WahlVorgabe(Exportvorgabe.ausPreset(v)),
+                    _WahlVorgabe(Exportvorgabe.ausPreset(v, mitHdr: hdr.value)),
                   ),
                   child: ListTile(
                     contentPadding: EdgeInsets.zero,
@@ -1561,7 +1578,7 @@ Future<_Exportwahl?> _frageExportgroesse(
         ],
       );
     },
-  );
+  ).whenComplete(hdr.dispose);
 }
 
 /// Wendet eine benannte Entwicklungs-Vorgabe auf [assetIds] an.

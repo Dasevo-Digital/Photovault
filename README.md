@@ -1233,6 +1233,15 @@ keine Gain Map. Der Schalter **HDR anzeigen** in den Einstellungen gilt
 für diesen Browser. Entwickelte und restaurierte Fotos und geteilte Fotos
 ohne Ortsfreigabe bleiben SDR.
 
+Beim Export nach JPEG geht die Gain Map mit, wenn im Exportdialog **HDR
+erhalten** eingeschaltet ist (macOS 15 und neuer): Core Image schreibt das
+SDR-Basisbild und daneben eine neue Gain Map nach ISO 21496-1. Das gilt
+nicht für entwickelte oder restaurierte Fotos, nicht mit Wasserzeichen,
+verdeckten Gesichtern oder im Datenschutzexport und nur mit dem
+Ausgabeprofil „Eingebetteten Farbraum beibehalten“ – jeder dieser Schritte
+kodiert das Bild neu, und die Gain Map fiele weg. Dann entsteht wie bisher
+ein SDR-JPEG. „Original“ kopiert die Datei und behält sie ohnehin.
+
 Status prüfbar unter **Werkzeuge → Vorschaubilder → HEIC/HEIF & RAW-
 Unterstützung**. JPG/PNG/WebP/GIF/BMP/TIFF funktionieren immer, unabhängig
 von diesen Komponenten.

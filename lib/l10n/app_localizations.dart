@@ -4619,6 +4619,18 @@ abstract class AppTexte {
   /// **'Datei unverändert, mit XMP-Datei daneben'**
   String get exportUnveraendert;
 
+  /// No description provided for @exportHdrTitel.
+  ///
+  /// In de, this message translates to:
+  /// **'HDR erhalten'**
+  String get exportHdrTitel;
+
+  /// No description provided for @exportHdrText.
+  ///
+  /// In de, this message translates to:
+  /// **'Fotos mit Gain Map bleiben im JPEG hell. Gilt nicht für entwickelte oder restaurierte Fotos, mit Wasserzeichen und mit einem anderen Ausgabeprofil als „Eingebetteten Farbraum beibehalten“.'**
+  String get exportHdrText;
+
   /// No description provided for @exportJpegKante.
   ///
   /// In de, this message translates to:

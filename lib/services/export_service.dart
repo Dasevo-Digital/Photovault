@@ -31,6 +31,8 @@ import 'package:farbverwaltung/farbverwaltung.dart' show FarbprofilFehler;
 import 'package:kern/services/jpeg_icc.dart';
 import 'package:kern/services/wasserzeichen.dart';
 import 'package:kern/services/gesichterwahl.dart';
+import 'package:kern/services/gain_map.dart' show jpegHatGainMap;
+import 'package:kern/db/rasterzeile.dart' show hdrFassung;
 export 'package:kern/services/gesichterwahl.dart' show Gesichterwahl;
 
 /// Größe und Format, in denen exportiert wird.
@@ -158,6 +160,17 @@ class Exportvorgabe {
   /// hinausgeben.
   final Wasserzeichen? wasserzeichen;
 
+  /// Fotos mit Gain Map bleiben im gerenderten JPEG HDR (#669), Schalter
+  /// „HDR erhalten“.
+  ///
+  /// Nur, wo zwischen Wandler und Datei nichts mehr neu kodiert: ohne
+  /// Wasserzeichen, ohne Datenschutz, ohne verdeckte Gesichter – und beim
+  /// Export nur mit dem Ausgabeprofil „Original“ und nur ohne Entwicklung
+  /// und Restaurierung (siehe `hdrFassung`). Jedes Neukodieren dekodiert
+  /// das Basisbild allein, und die Gain Map fiele weg. Wo es nicht geht,
+  /// wird wie bisher gerendert.
+  final bool mitHdr;
+
   const Exportvorgabe({
     this.nachJpeg = false,
     this.raw16 = false,
@@ -171,19 +184,30 @@ class Exportvorgabe {
     this.gesichterwahl = const Gesichterwahl.alle(),
     bool? ortMitgeben,
     Wasserzeichen? wasserzeichen,
+    bool mitHdr = false,
   }) : ortMitgeben =
            !metadatenEntfernen && (ortMitgeben ?? (!nachJpeg && !raw16)),
        tiff16 = tiff16 && nachJpeg && !raw16 && !metadatenEntfernen,
-       wasserzeichen = nachJpeg && !raw16 ? wasserzeichen : null;
+       wasserzeichen = nachJpeg && !raw16 ? wasserzeichen : null,
+       mitHdr =
+           mitHdr &&
+           nachJpeg &&
+           !raw16 &&
+           !tiff16 &&
+           !metadatenEntfernen &&
+           !gesichterVerdecken &&
+           wasserzeichen == null;
 
   /// Die Entsprechung einer der vier festen Grössen – damit der schnelle
   /// Weg und der Voreinstellungs-Weg denselben Code durchlaufen.
-  factory Exportvorgabe.ausGroesse(Exportgroesse g) => Exportvorgabe(
-    nachJpeg: g.maxKante != null || g == Exportgroesse.tiff16,
-    maxKante: g.maxKante,
-    raw16: g == Exportgroesse.raw16,
-    tiff16: g == Exportgroesse.tiff16,
-  );
+  factory Exportvorgabe.ausGroesse(Exportgroesse g, {bool mitHdr = false}) =>
+      Exportvorgabe(
+        nachJpeg: g.maxKante != null || g == Exportgroesse.tiff16,
+        maxKante: g.maxKante,
+        raw16: g == Exportgroesse.raw16,
+        tiff16: g == Exportgroesse.tiff16,
+        mitHdr: mitHdr,
+      );
 
   factory Exportvorgabe.datenschutz({
     Gesichterwahl gesichter = const Gesichterwahl.alle(),
@@ -204,16 +228,18 @@ class Exportvorgabe {
   ///
   /// Das Wasserzeichen ebenso nur beim Rendern (siehe [wasserzeichen]);
   /// eine Vorgabe von vor Schema 104 hat keines.
-  factory Exportvorgabe.ausPreset(ExportPresetData p) => Exportvorgabe(
-    nachJpeg: p.nachJpeg,
-    tiff16: p.format == exportformatTiff16,
-    maxKante: p.maxKante,
-    qualitaet: p.qualitaet,
-    namensmuster: p.namensmuster,
-    xmpDaneben: p.xmpDaneben,
-    ortMitgeben: p.nachJpeg ? p.ortMitgeben : null,
-    wasserzeichen: p.nachJpeg ? vorgabeWasserzeichen(p) : null,
-  );
+  factory Exportvorgabe.ausPreset(ExportPresetData p, {bool mitHdr = false}) =>
+      Exportvorgabe(
+        nachJpeg: p.nachJpeg,
+        tiff16: p.format == exportformatTiff16,
+        maxKante: p.maxKante,
+        qualitaet: p.qualitaet,
+        namensmuster: p.namensmuster,
+        xmpDaneben: p.xmpDaneben,
+        ortMitgeben: p.nachJpeg ? p.ortMitgeben : null,
+        wasserzeichen: p.nachJpeg ? vorgabeWasserzeichen(p) : null,
+        mitHdr: mitHdr,
+      );
 }
 
 /// `ExportPresets.format` einer Vorgabe, die als 16-Bit-TIFF mit
@@ -380,6 +406,34 @@ class ExportService {
     return (datei: File(p.join(ziel.path, name)), name: name, ohneOrt: true);
   }
 
+  /// [quelle] als JPEG mit Gain Map und den Aufnahmeangaben, fertig zum
+  /// Schreiben (#669); `null`, wenn es so nicht geht – dann rendert der
+  /// Export wie bisher, in SDR.
+  ///
+  /// Ein Ausgabeprofil rechnet das JPEG in Dart um und kodiert dabei nur
+  /// das Basisbild neu; deshalb nur mit „Original“ (dem Display-P3 des
+  /// Wandlers). Die Aufnahmeangaben ersetzen den EXIF-Block, den Core
+  /// Image vor das MPF setzt; die Abstände darin zählen ab dem MPF und
+  /// bleiben so gültig. Ob die Gain Map danach noch zu finden ist, wird
+  /// nachgesehen, statt es anzunehmen.
+  Future<Uint8List?> _mitGainMap(
+    AssetData asset,
+    File quelle,
+    Exportvorgabe v, {
+    required bool mitOrt,
+  }) async {
+    final farbe = await Farbverwaltung.fuer(_paths);
+    if (await farbe.exportziel() != null) return null;
+    final roh = await NativeImageConverter.convertToJpegMitGainMap(
+      quelle,
+      maxDimension: v.maxKante,
+      quality: v.qualitaet,
+    );
+    if (roh == null) return null;
+    final fertig = mitAufnahmeangaben(roh, asset, mitOrt: mitOrt);
+    return await jpegHatGainMap(fertig) ? fertig : null;
+  }
+
   Future<File> _dateiZu(AssetData asset, String relativ) async {
     return asset.isLocked && _library != null
         ? await _library.decryptForViewing(relativ)
@@ -453,6 +507,8 @@ class ExportService {
       throw const FormatException('pv_tiff16_nicht_hier');
     }
     Uint8List? gerendert;
+    // Trägt schon alles, was hinausgeht (#669), siehe [_mitGainMap].
+    var mitGainMap = false;
     if (v.raw16) gerendert = await RawPraezision.entwickle(sourceFile);
     if (v.tiff16 && asset.type == 'IMAGE') {
       gerendert = await _alsTiff16(
@@ -492,7 +548,13 @@ class ExportService {
         final renderQuelle = bearbeitet == null
             ? sourceFile
             : await _dateiZu(asset, bearbeitet);
-        gerendert = await NativeImageConverter.convertToJpegBytes(
+        // HDR erhalten (#669): nur ohne Entwicklung und Restaurierung,
+        // siehe [hdrFassung] – der Weg darüber kommt hier nie an.
+        if (v.mitHdr && hdrFassung(asset)) {
+          gerendert = await _mitGainMap(asset, renderQuelle, v, mitOrt: mitOrt);
+          mitGainMap = gerendert != null;
+        }
+        gerendert ??= await NativeImageConverter.convertToJpegBytes(
           renderQuelle,
           maxDimension: v.maxKante,
           quality: v.qualitaet,
@@ -512,8 +574,9 @@ class ExportService {
     }
 
     // Das 16-Bit-TIFF hat Farbraum, Zeichen und Angaben schon
-    // ([_alsTiff16]); alles Weitere hier ist JPEG.
-    if (gerendert != null && !v.raw16 && !v.tiff16) {
+    // ([_alsTiff16]), das JPEG mit Gain Map ebenso ([_mitGainMap]); alles
+    // Weitere hier ist gewöhnliches JPEG.
+    if (gerendert != null && !v.raw16 && !v.tiff16 && !mitGainMap) {
       final farbe = await Farbverwaltung.fuer(_paths);
       if (v.wasserzeichen case final zeichen?) {
         // Das Wasserzeichen im selben Durchgang wie die Farbumrechnung:

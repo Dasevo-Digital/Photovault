@@ -70,6 +70,39 @@ class ImageConverterChannel: NSObject {
                         }
                     }
                 }
+            case "canWriteGainMap":
+                // Ein JPEG mit Gain Map schreibt Core Image erst ab macOS 15
+                // (#669), siehe convertToJpegWithGainMap.
+                if #available(macOS 15.0, *) {
+                    result(true)
+                } else {
+                    result(false)
+                }
+            case "convertToJpegWithGainMap":
+                guard
+                    let args = call.arguments as? [String: Any],
+                    let path = args["path"] as? String
+                else {
+                    result(FlutterError(code: "bad_args", message: "path fehlt", details: nil))
+                    return
+                }
+                let maxDimension = (args["maxDimension"] as? NSNumber)?.intValue ?? 2048
+                let quality = (args["quality"] as? NSNumber)?.doubleValue ?? 0.9
+                guard #available(macOS 15.0, *) else {
+                    result(nil)
+                    return
+                }
+                DispatchQueue.global(qos: .userInitiated).async {
+                    let data = convertToJpegWithGainMap(
+                        path: path, maxDimension: maxDimension, quality: quality)
+                    DispatchQueue.main.async {
+                        if let data = data {
+                            result(FlutterStandardTypedData(bytes: data))
+                        } else {
+                            result(nil)
+                        }
+                    }
+                }
             case "currentLocation":
                 // Einmalige Standortabfrage fuer den Knopf in der
                 // Kartenansicht. Bewusst kein Dauerabo: Die App verfolgt
@@ -543,6 +576,41 @@ class ImageConverterChannel: NSObject {
         else { return nil }
 
         return encodeJpeg(cgImage, quality: quality)
+    }
+
+    /// Ein JPEG, das die HDR-Fassung von [path] als Gain Map mitträgt (#669)
+    /// – für den Export mit „HDR erhalten“.
+    ///
+    /// **Warum nicht [convertHdrAwareJpeg].** Der rechnet das HDR-Bild in
+    /// ein SDR-JPEG herunter; die Gain Map ist danach fort. Hier bleibt das
+    /// SDR-Basisbild, wie es in der Datei steht, und Core Image legt aus
+    /// dem HDR-Bild (`.expandToHDR`) eine neue Gain Map daneben – im
+    /// Format nach ISO 21496-1, das Safari, Chrome und die Fotos-App lesen.
+    /// Beide in derselben Grösse, so passt die Gain Map zum Basisbild.
+    ///
+    /// Die Angaben der Quelle (EXIF samt Ausrichtung und GPS) gehen nicht
+    /// mit: Das Bild ist schon gedreht, und was hinausgeht, setzt der
+    /// Export selbst (`mitAufnahmeangaben`), wie beim SDR-Weg.
+    ///
+    /// `nil`, wenn die Datei keine Gain Map mit Spielraum über SDR hat oder
+    /// ein Schritt scheitert; der Export rendert dann wie bisher.
+    @available(macOS 15.0, *)
+    private static func convertToJpegWithGainMap(path: String, maxDimension: Int, quality: Double) -> Data? {
+        let url = URL(fileURLWithPath: path)
+        guard
+            let sdr = CIImage(contentsOf: url, options: [.applyOrientationProperty: true]),
+            let hdr = CIImage(
+                contentsOf: url, options: [.expandToHDR: true, .applyOrientationProperty: true]),
+            hdr.contentHeadroom > 1
+        else { return nil }
+        let basis = downscale(sdr, maxDimension: maxDimension).settingProperties([:])
+        let hell = downscale(hdr, maxDimension: maxDimension)
+        guard let colorSpace = ausgabefarbraum else { return nil }
+        let optionen: [CIImageRepresentationOption: Any] = [
+            .hdrImage: hell,
+            CIImageRepresentationOption(rawValue: kCGImageDestinationLossyCompressionQuality as String): quality,
+        ]
+        return sharedCIContext.jpegRepresentation(of: basis, colorSpace: colorSpace, options: optionen)
     }
 
     /// Dateiendungen, die macOS' ImageIO/CIRAWFilter als Hersteller-RAW-

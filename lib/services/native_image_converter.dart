@@ -431,6 +431,49 @@ class NativeImageConverter {
     }
   }
 
+  /// Ob [convertToJpegMitGainMap] hier etwas liefern kann (#669): Core
+  /// Image schreibt eine Gain Map erst ab macOS 15. Unter Linux und
+  /// Windows nie.
+  static Future<bool> kannGainMapSchreiben() async {
+    if (!await _gainMapKanal()) return false;
+    try {
+      return await _channel.invokeMethod<bool>('canWriteGainMap') ?? false;
+    } on PlatformException {
+      return false;
+    } on MissingPluginException {
+      return false;
+    }
+  }
+
+  /// Nur der native Kanal schreibt eine Gain Map; [kanalFuerTests] nimmt
+  /// ihn auch hier auf jedem System als vorhanden.
+  static Future<bool> _gainMapKanal() async =>
+      (kanalFuerTests != null || !_ueberWerkzeuge) && await isSupported();
+
+  /// Wie [convertToJpegBytes], aber die HDR-Fassung geht als Gain Map mit
+  /// (#669). Das JPEG trägt keine Angaben aus der Quelle, auch keine
+  /// Ausrichtung: Es ist schon gedreht. `null`, wenn [file] keine Gain Map
+  /// trägt, das System keine schreiben kann oder etwas scheitert.
+  static Future<Uint8List?> convertToJpegMitGainMap(
+    File file, {
+    int? maxDimension,
+    double quality = 0.9,
+  }) async {
+    if (!await _gainMapKanal()) return null;
+    try {
+      return await _channel
+          .invokeMethod<Uint8List>('convertToJpegWithGainMap', {
+            'path': file.path,
+            'maxDimension': maxDimension ?? _ohneBegrenzung,
+            'quality': quality,
+          });
+    } on PlatformException {
+      return null;
+    } on MissingPluginException {
+      return null;
+    }
+  }
+
   /// Wie [convertToJpegBytes], aber verlustfrei als PNG – nur über die
   /// Werkzeuge unter Linux und Windows, siehe
   /// [DesktopImageTools.verlustfreiesZwischenbild] (#681). Unter macOS

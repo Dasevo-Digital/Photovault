@@ -2811,6 +2811,13 @@ class AppTexteEn extends AppTexte {
   String get exportUnveraendert => 'File unchanged, with an XMP file alongside';
 
   @override
+  String get exportHdrTitel => 'Keep HDR';
+
+  @override
+  String get exportHdrText =>
+      'Photos with a gain map stay bright in the JPEG. Does not apply to developed or restored photos, with a watermark, or with an output profile other than “Keep embedded colour space”.';
+
+  @override
   String exportJpegKante(int kante) {
     return 'As JPEG, long edge at most $kante px';
   }

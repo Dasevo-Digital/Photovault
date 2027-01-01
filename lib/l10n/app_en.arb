@@ -981,6 +981,8 @@
   "exportWeb": "Web – 2048 px",
   "exportEmail": "E-mail – 1024 px",
   "exportUnveraendert": "File unchanged, with an XMP file alongside",
+  "exportHdrTitel": "Keep HDR",
+  "exportHdrText": "Photos with a gain map stay bright in the JPEG. Does not apply to developed or restored photos, with a watermark, or with an output profile other than “Keep embedded colour space”.",
   "exportJpegKante": "As JPEG, long edge at most {kante} px",
   "allgUebernehmen": "Apply",
   "allgAlle": "All",
