@@ -2206,6 +2206,56 @@
             "dsl_features": []
           },
           {
+            "name": "dehaze",
+            "getter_name": "dehaze",
+            "moor_type": "double",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": "const CustomExpression('0.0')",
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "structure",
+            "getter_name": "structure",
+            "moor_type": "double",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": "const CustomExpression('0.0')",
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "grain",
+            "getter_name": "grain",
+            "moor_type": "double",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": "const CustomExpression('0.0')",
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "defringe_purple",
+            "getter_name": "defringePurple",
+            "moor_type": "double",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": "const CustomExpression('0.0')",
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "defringe_green",
+            "getter_name": "defringeGreen",
+            "moor_type": "double",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": "const CustomExpression('0.0')",
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
             "name": "lut_path",
             "getter_name": "lutPath",
             "moor_type": "string",
@@ -2415,6 +2465,56 @@
           {
             "name": "vignette",
             "getter_name": "vignette",
+            "moor_type": "double",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": "const CustomExpression('0.0')",
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "dehaze",
+            "getter_name": "dehaze",
+            "moor_type": "double",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": "const CustomExpression('0.0')",
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "structure",
+            "getter_name": "structure",
+            "moor_type": "double",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": "const CustomExpression('0.0')",
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "grain",
+            "getter_name": "grain",
+            "moor_type": "double",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": "const CustomExpression('0.0')",
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "defringe_purple",
+            "getter_name": "defringePurple",
+            "moor_type": "double",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": "const CustomExpression('0.0')",
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "defringe_green",
+            "getter_name": "defringeGreen",
             "moor_type": "double",
             "nullable": false,
             "customConstraints": null,
@@ -2825,6 +2925,36 @@
               "sqlite": "CHECK (\"lens_correction_enabled\" IN (0, 1))"
             },
             "default_dart": "const CustomExpression('1')",
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "dehaze",
+            "getter_name": "dehaze",
+            "moor_type": "double",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": "const CustomExpression('0.0')",
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "structure",
+            "getter_name": "structure",
+            "moor_type": "double",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": "const CustomExpression('0.0')",
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "saturation",
+            "getter_name": "saturation",
+            "moor_type": "double",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": "const CustomExpression('0.0')",
             "default_client_dart": null,
             "dsl_features": []
           },
@@ -3894,6 +4024,56 @@
             "dsl_features": []
           },
           {
+            "name": "dehaze",
+            "getter_name": "dehaze",
+            "moor_type": "double",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": "const CustomExpression('0.0')",
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "structure",
+            "getter_name": "structure",
+            "moor_type": "double",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": "const CustomExpression('0.0')",
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "grain",
+            "getter_name": "grain",
+            "moor_type": "double",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": "const CustomExpression('0.0')",
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "defringe_purple",
+            "getter_name": "defringePurple",
+            "moor_type": "double",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": "const CustomExpression('0.0')",
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "defringe_green",
+            "getter_name": "defringeGreen",
+            "moor_type": "double",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": "const CustomExpression('0.0')",
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
             "name": "lut_path",
             "getter_name": "lutPath",
             "moor_type": "string",
@@ -4084,6 +4264,16 @@
           {
             "name": "wasserzeichen",
             "getter_name": "wasserzeichen",
+            "moor_type": "string",
+            "nullable": true,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "format",
+            "getter_name": "format",
             "moor_type": "string",
             "nullable": true,
             "customConstraints": null,
@@ -6239,7 +6429,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"develop_settings\" (\"asset_id\" TEXT NOT NULL, \"crop_json\" TEXT NULL, \"exposure\" REAL NOT NULL DEFAULT 0.0, \"temperature\" REAL NULL, \"tint\" REAL NULL, \"contrast\" REAL NOT NULL DEFAULT 0.0, \"shadows\" REAL NOT NULL DEFAULT 0.0, \"highlights\" REAL NOT NULL DEFAULT 0.0, \"sharpness\" REAL NOT NULL DEFAULT 0.0, \"noise_reduction\" REAL NOT NULL DEFAULT 0.0, \"lens_correction_enabled\" INTEGER NOT NULL DEFAULT 1 CHECK (\"lens_correction_enabled\" IN (0, 1)), \"clarity\" REAL NOT NULL DEFAULT 0.0, \"vignette\" REAL NOT NULL DEFAULT 0.0, \"lut_path\" TEXT NULL, \"lut_strength\" REAL NOT NULL DEFAULT 1.0, \"tone_curve_json\" TEXT NULL, \"color_mixer_json\" TEXT NULL, \"updated_at\" INTEGER NOT NULL, PRIMARY KEY (\"asset_id\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"develop_settings\" (\"asset_id\" TEXT NOT NULL, \"crop_json\" TEXT NULL, \"exposure\" REAL NOT NULL DEFAULT 0.0, \"temperature\" REAL NULL, \"tint\" REAL NULL, \"contrast\" REAL NOT NULL DEFAULT 0.0, \"shadows\" REAL NOT NULL DEFAULT 0.0, \"highlights\" REAL NOT NULL DEFAULT 0.0, \"sharpness\" REAL NOT NULL DEFAULT 0.0, \"noise_reduction\" REAL NOT NULL DEFAULT 0.0, \"lens_correction_enabled\" INTEGER NOT NULL DEFAULT 1 CHECK (\"lens_correction_enabled\" IN (0, 1)), \"clarity\" REAL NOT NULL DEFAULT 0.0, \"vignette\" REAL NOT NULL DEFAULT 0.0, \"dehaze\" REAL NOT NULL DEFAULT 0.0, \"structure\" REAL NOT NULL DEFAULT 0.0, \"grain\" REAL NOT NULL DEFAULT 0.0, \"defringe_purple\" REAL NOT NULL DEFAULT 0.0, \"defringe_green\" REAL NOT NULL DEFAULT 0.0, \"lut_path\" TEXT NULL, \"lut_strength\" REAL NOT NULL DEFAULT 1.0, \"tone_curve_json\" TEXT NULL, \"color_mixer_json\" TEXT NULL, \"updated_at\" INTEGER NOT NULL, PRIMARY KEY (\"asset_id\"));"
         }
       ]
     },
@@ -6248,7 +6438,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"develop_history\" (\"crop_json\" TEXT NULL, \"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"asset_id\" TEXT NOT NULL, \"exposure\" REAL NOT NULL, \"temperature\" REAL NULL, \"tint\" REAL NULL, \"contrast\" REAL NOT NULL, \"shadows\" REAL NOT NULL, \"highlights\" REAL NOT NULL DEFAULT 0.0, \"sharpness\" REAL NOT NULL, \"noise_reduction\" REAL NOT NULL, \"lens_correction_enabled\" INTEGER NOT NULL CHECK (\"lens_correction_enabled\" IN (0, 1)), \"clarity\" REAL NOT NULL DEFAULT 0.0, \"vignette\" REAL NOT NULL DEFAULT 0.0, \"lut_path\" TEXT NULL, \"lut_strength\" REAL NOT NULL DEFAULT 1.0, \"tone_curve_json\" TEXT NULL, \"color_mixer_json\" TEXT NULL, \"created_at\" INTEGER NOT NULL);"
+          "sql": "CREATE TABLE IF NOT EXISTS \"develop_history\" (\"crop_json\" TEXT NULL, \"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"asset_id\" TEXT NOT NULL, \"exposure\" REAL NOT NULL, \"temperature\" REAL NULL, \"tint\" REAL NULL, \"contrast\" REAL NOT NULL, \"shadows\" REAL NOT NULL, \"highlights\" REAL NOT NULL DEFAULT 0.0, \"sharpness\" REAL NOT NULL, \"noise_reduction\" REAL NOT NULL, \"lens_correction_enabled\" INTEGER NOT NULL CHECK (\"lens_correction_enabled\" IN (0, 1)), \"clarity\" REAL NOT NULL DEFAULT 0.0, \"vignette\" REAL NOT NULL DEFAULT 0.0, \"dehaze\" REAL NOT NULL DEFAULT 0.0, \"structure\" REAL NOT NULL DEFAULT 0.0, \"grain\" REAL NOT NULL DEFAULT 0.0, \"defringe_purple\" REAL NOT NULL DEFAULT 0.0, \"defringe_green\" REAL NOT NULL DEFAULT 0.0, \"lut_path\" TEXT NULL, \"lut_strength\" REAL NOT NULL DEFAULT 1.0, \"tone_curve_json\" TEXT NULL, \"color_mixer_json\" TEXT NULL, \"created_at\" INTEGER NOT NULL);"
         }
       ]
     },
@@ -6284,7 +6474,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"develop_masks\" (\"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"asset_id\" TEXT NOT NULL, \"mask_relative_path\" TEXT NOT NULL, \"label\" TEXT NOT NULL, \"exposure\" REAL NOT NULL DEFAULT 0.0, \"temperature\" REAL NULL, \"tint\" REAL NULL, \"contrast\" REAL NOT NULL DEFAULT 0.0, \"shadows\" REAL NOT NULL DEFAULT 0.0, \"highlights\" REAL NOT NULL DEFAULT 0.0, \"sharpness\" REAL NOT NULL DEFAULT 0.0, \"noise_reduction\" REAL NOT NULL DEFAULT 0.0, \"lens_correction_enabled\" INTEGER NOT NULL DEFAULT 1 CHECK (\"lens_correction_enabled\" IN (0, 1)), \"created_at\" INTEGER NOT NULL, \"shape_definition_json\" TEXT NULL, \"automatik\" TEXT NULL);"
+          "sql": "CREATE TABLE IF NOT EXISTS \"develop_masks\" (\"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"asset_id\" TEXT NOT NULL, \"mask_relative_path\" TEXT NOT NULL, \"label\" TEXT NOT NULL, \"exposure\" REAL NOT NULL DEFAULT 0.0, \"temperature\" REAL NULL, \"tint\" REAL NULL, \"contrast\" REAL NOT NULL DEFAULT 0.0, \"shadows\" REAL NOT NULL DEFAULT 0.0, \"highlights\" REAL NOT NULL DEFAULT 0.0, \"sharpness\" REAL NOT NULL DEFAULT 0.0, \"noise_reduction\" REAL NOT NULL DEFAULT 0.0, \"lens_correction_enabled\" INTEGER NOT NULL DEFAULT 1 CHECK (\"lens_correction_enabled\" IN (0, 1)), \"dehaze\" REAL NOT NULL DEFAULT 0.0, \"structure\" REAL NOT NULL DEFAULT 0.0, \"saturation\" REAL NOT NULL DEFAULT 0.0, \"created_at\" INTEGER NOT NULL, \"shape_definition_json\" TEXT NULL, \"automatik\" TEXT NULL);"
         }
       ]
     },
@@ -6338,7 +6528,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"develop_presets\" (\"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"name\" TEXT NOT NULL UNIQUE, \"exposure\" REAL NOT NULL DEFAULT 0.0, \"temperature\" REAL NULL, \"tint\" REAL NULL, \"contrast\" REAL NOT NULL DEFAULT 0.0, \"shadows\" REAL NOT NULL DEFAULT 0.0, \"highlights\" REAL NOT NULL DEFAULT 0.0, \"sharpness\" REAL NOT NULL DEFAULT 0.0, \"noise_reduction\" REAL NOT NULL DEFAULT 0.0, \"lens_correction_enabled\" INTEGER NOT NULL DEFAULT 1 CHECK (\"lens_correction_enabled\" IN (0, 1)), \"clarity\" REAL NOT NULL DEFAULT 0.0, \"vignette\" REAL NOT NULL DEFAULT 0.0, \"lut_path\" TEXT NULL, \"lut_strength\" REAL NOT NULL DEFAULT 1.0, \"tone_curve_json\" TEXT NULL, \"color_mixer_json\" TEXT NULL, \"erstellt_am\" INTEGER NOT NULL, \"automasken_json\" TEXT NULL);"
+          "sql": "CREATE TABLE IF NOT EXISTS \"develop_presets\" (\"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"name\" TEXT NOT NULL UNIQUE, \"exposure\" REAL NOT NULL DEFAULT 0.0, \"temperature\" REAL NULL, \"tint\" REAL NULL, \"contrast\" REAL NOT NULL DEFAULT 0.0, \"shadows\" REAL NOT NULL DEFAULT 0.0, \"highlights\" REAL NOT NULL DEFAULT 0.0, \"sharpness\" REAL NOT NULL DEFAULT 0.0, \"noise_reduction\" REAL NOT NULL DEFAULT 0.0, \"lens_correction_enabled\" INTEGER NOT NULL DEFAULT 1 CHECK (\"lens_correction_enabled\" IN (0, 1)), \"clarity\" REAL NOT NULL DEFAULT 0.0, \"vignette\" REAL NOT NULL DEFAULT 0.0, \"dehaze\" REAL NOT NULL DEFAULT 0.0, \"structure\" REAL NOT NULL DEFAULT 0.0, \"grain\" REAL NOT NULL DEFAULT 0.0, \"defringe_purple\" REAL NOT NULL DEFAULT 0.0, \"defringe_green\" REAL NOT NULL DEFAULT 0.0, \"lut_path\" TEXT NULL, \"lut_strength\" REAL NOT NULL DEFAULT 1.0, \"tone_curve_json\" TEXT NULL, \"color_mixer_json\" TEXT NULL, \"erstellt_am\" INTEGER NOT NULL, \"automasken_json\" TEXT NULL);"
         }
       ]
     },
@@ -6347,7 +6537,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"export_presets\" (\"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"name\" TEXT NOT NULL UNIQUE, \"nach_jpeg\" INTEGER NOT NULL DEFAULT 0 CHECK (\"nach_jpeg\" IN (0, 1)), \"max_kante\" INTEGER NULL, \"qualitaet\" REAL NOT NULL DEFAULT 0.9, \"namensmuster\" TEXT NOT NULL DEFAULT '{name}', \"xmp_daneben\" INTEGER NOT NULL DEFAULT 1 CHECK (\"xmp_daneben\" IN (0, 1)), \"erstellt_am\" INTEGER NOT NULL, \"ort_mitgeben\" INTEGER NOT NULL DEFAULT 0 CHECK (\"ort_mitgeben\" IN (0, 1)), \"wasserzeichen\" TEXT NULL);"
+          "sql": "CREATE TABLE IF NOT EXISTS \"export_presets\" (\"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"name\" TEXT NOT NULL UNIQUE, \"nach_jpeg\" INTEGER NOT NULL DEFAULT 0 CHECK (\"nach_jpeg\" IN (0, 1)), \"max_kante\" INTEGER NULL, \"qualitaet\" REAL NOT NULL DEFAULT 0.9, \"namensmuster\" TEXT NOT NULL DEFAULT '{name}', \"xmp_daneben\" INTEGER NOT NULL DEFAULT 1 CHECK (\"xmp_daneben\" IN (0, 1)), \"erstellt_am\" INTEGER NOT NULL, \"ort_mitgeben\" INTEGER NOT NULL DEFAULT 0 CHECK (\"ort_mitgeben\" IN (0, 1)), \"wasserzeichen\" TEXT NULL, \"format\" TEXT NULL);"
         }
       ]
     },
