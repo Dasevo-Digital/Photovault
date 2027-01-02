@@ -97,6 +97,7 @@ import 'umzug.dart';
 import 'videofassung.dart';
 import 'darktable.dart';
 import 'vollbild.dart';
+import 'vollentwicklung.dart';
 import 'web.dart';
 import 'rueckblick_api.dart';
 import 'zeilen_json.dart';
@@ -132,6 +133,7 @@ Handler baueApi({
   Fernsehadressen? fernsehadressen,
   Heimnetzweg? heimnetz,
   Heikelquelle? heikelpruefung,
+  Vollentwicklungen? vollentwicklungen,
 }) {
   final von = absender ?? Absender();
   final dt = darktable ?? DarktableEntwickler();
@@ -151,6 +153,7 @@ Handler baueApi({
     video,
     netz,
     vollbilder: vollbilder,
+    vollentwicklungen: vollentwicklungen ?? Vollentwicklungen(),
     darktable: dt,
     karte: karte != null,
     teilungen: konten.albumteilungen,
@@ -1072,6 +1075,7 @@ class _Api {
     this.videofassungen,
     this._netz, {
     required this.vollbilder,
+    required this.vollentwicklungen,
     required this.darktable,
     this.karte = false,
     this.teilungen,
@@ -1106,6 +1110,9 @@ class _Api {
 
   /// Die gewandelten JPEGs von `jpeg`, einmal erzeugt (#594).
   final jpegFassungen = JpegFassungen.neu();
+
+  /// „JPEG – volle Grösse“ entwickelter Fotos aus dem Original (#793).
+  final Vollentwicklungen vollentwicklungen;
   final DarktableEntwickler darktable;
 
   /// Ob der Server Kartenkacheln holt (#180, siehe [Kartenkacheln]).
@@ -1194,6 +1201,12 @@ class _Api {
           // älterer Server kennt den Weg nicht; die Handy-App trägt dann
           // nur das Datum nach.
           'hauptversion': 1,
+          // „JPEG – volle Grösse“ eines entwickelten Fotos aus dem
+          // Original gerechnet (#793): `jpeg?entwicklung=voll`, vorher mit
+          // `&pruefen=1` nach dem Stand gefragt. Ein älterer Server kennt
+          // die Angabe nicht und schickt die gespeicherte Fassung mit
+          // höchstens 4096 Punkten; Browser und Handy sagen das dann.
+          'entwicklungVoll': 1,
         },
         'fassung': serverFassung,
         if (serverCommit.isNotEmpty) 'commit': serverCommit,
@@ -3764,6 +3777,18 @@ class _Api {
   /// Einmal gewandelt und aufgehoben ([JpegFassungen], #594). Mit
   /// [festeAngaben] gelten `kante` und `qualitaet` der Adresse nicht – für
   /// Gäste, die sonst beliebig viele Fassungen bestellen könnten.
+  ///
+  /// **Aus dem Original entwickelt (#793).** Mit `entwicklung=voll` und
+  /// voller Grösse rechnet der Server ein entwickeltes Foto aus dem
+  /// Original ([Vollentwicklungen]), statt die gespeicherte Fassung mit
+  /// höchstens 4096 Punkten zu wandeln. Das dauert Sekunden bis Minuten;
+  /// deshalb fragen Browser und Handy erst mit `pruefen=1`: `202` mit
+  /// `fortschritt` (0..1), solange gerechnet wird, danach `200` mit
+  /// `bereit` und `entwicklung` – `original`, oder `gespeichert` samt
+  /// `grund`, wenn es nicht ging und die gespeicherte Fassung kommt. Die
+  /// Datei selbst sagt dasselbe in `x-pv-entwicklung` und
+  /// `x-pv-entwicklung-grund`. Ohne `entwicklung=voll` bleibt alles wie
+  /// vorher – ältere Apps warten nicht plötzlich Minuten.
   Future<Response> _alsJpeg(
     Request anfrage,
     Bibliothek b,
@@ -3787,6 +3812,43 @@ class _Api {
     // Auf feste Stufen: Jede andere Zahl wäre eine eigene Wandlung (#618).
     final kante = JpegFassungen.kantenstufe(gewuenscht);
     final qualitaet = JpegFassungen.qualitaetsstufe(gewuenschteQualitaet);
+    Vollentwicklung? voll;
+    if (q['entwicklung'] == 'voll' && kante == 0) {
+      final pruefen = q['pruefen'] != null;
+      voll = pruefen
+          ? await vollentwicklungen.frage(b, a, qualitaet: qualitaet)
+          : await vollentwicklungen.hole(b, a, qualitaet: qualitaet);
+      if (pruefen) {
+        final (inhalt, status) = switch (voll) {
+          InArbeit(:final anteil) => (
+            {'bereit': false, 'fortschritt': anteil},
+            202,
+          ),
+          AusOriginal() => ({'bereit': true, 'entwicklung': 'original'}, 200),
+          NurGespeichert(:final grund) => (
+            {'bereit': true, 'entwicklung': 'gespeichert', 'grund': grund},
+            200,
+          ),
+          Unnoetig() => ({'bereit': true}, 200),
+        };
+        return _json(
+          inhalt,
+          status: status,
+        ).change(headers: {'cache-control': 'no-store'});
+      }
+      if (voll case AusOriginal(:final datei)) {
+        try {
+          return _jpegAntwort(
+            await datei.readAsBytes(),
+            a,
+            zusatz: {'x-pv-entwicklung': 'original'},
+          );
+        } on FileSystemException {
+          // Gerade von der Grenze verdrängt: dann die gespeicherte.
+          voll = const NurGespeichert(Vollentwicklungen.fehler);
+        }
+      }
+    }
     final datei = b.pfade.absolute(JpegFassungen.quelle(a));
     if (!p.isWithin(b.pfade.root.path, datei.path) || !await datei.exists()) {
       return Response.notFound(null);
@@ -3811,6 +3873,25 @@ class _Api {
       // Gescheitert – oder die Grenze hat sie gerade verdrängt.
       return _json({'fehler': 'nicht umwandelbar'}, status: 422);
     }
+    return _jpegAntwort(
+      bytes,
+      a,
+      zusatz: {
+        if (voll case NurGespeichert(:final grund)) ...{
+          'x-pv-entwicklung': 'gespeichert',
+          'x-pv-entwicklung-grund': grund,
+        },
+      },
+    );
+  }
+
+  /// [bytes] als Anhang `<Name des Originals>.jpg`, mit Aufnahmezeit und
+  /// Kamera ([mitAufnahmeangaben]).
+  Response _jpegAntwort(
+    Uint8List bytes,
+    AssetData a, {
+    Map<String, String> zusatz = const {},
+  }) {
     final fertig = mitAufnahmeangaben(bytes, a);
     final name = '${p.basenameWithoutExtension(a.originalFileName)}.jpg';
     final einfach = name.replaceAll(RegExp(r'[^A-Za-z0-9._ -]'), '_');
@@ -3823,6 +3904,7 @@ class _Api {
             'attachment; filename="$einfach"; '
             "filename*=UTF-8''${Uri.encodeComponent(name)}",
         'cache-control': 'private, no-store',
+        ...zusatz,
       },
     );
   }

@@ -53,6 +53,17 @@ void main() {
       expect(b.dateien, 9);
     });
 
+    test('JPEGs zum Herunterladen und Entwicklungen aus dem Original sind '
+        'Fassungen (#594, #793)', () async {
+      await lege('jpeg/a-k0-q90-0123456789ab.jpg', 40);
+      await lege('entwicklung/a-q90-0123456789abcdef.jpg', 60);
+      await lege('library.sqlite', 5);
+
+      final b = await Belegung.messe(ordner, jetzt: DateTime.utc(2027, 1, 2));
+      expect(b.fassungen, 100);
+      expect(b.sonstiges, 5);
+    });
+
     test('die Kopien vor dem Umstufen zählen nicht zum Konto (#789)', () async {
       await lege('library.sqlite', 5);
       await lege('library.vor-109.sqlite', 400);

@@ -69,11 +69,17 @@ class Belegung {
   /// Umstufen ([Umstufungskopie]).
   static final _datenbank = File('library.sqlite');
 
+  ///
+  /// Dazu die JPEGs zum Herunterladen (`jpeg/`, #594) – sie zählten bis
+  /// 3.91 als „Sonstiges“ – und die Entwicklungen aus dem Original
+  /// (`entwicklung/`, #793).
   static const _fassungenDesServers = {
     'vollbild',
     'abspielbar',
     'ohneort',
     'geteilt',
+    'jpeg',
+    'entwicklung',
   };
 
   /// Misst den Kontoordner [ordner]. [imPapierkorb] sind die Pfade der
