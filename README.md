@@ -674,9 +674,15 @@ echter Hardware.
   unverändert; jeder Schritt lässt sich zurückverfolgen. Ausserhalb von
   macOS rechnet derselbe Fragment-Shader, der auch die Live-Vorschau
   zeichnet, das gespeicherte Ergebnis. Die Objektivkorrektur greift dort
-  bei Sony-RAW, nach den Korrekturdaten, die die Kamera in die Datei
-  schreibt (`lib/services/objektivkorrektur.dart`); eine
-  Objektivdatenbank wie die von Apple gibt es dort nicht
+  bei Sony-RAW nach den Korrekturdaten, die die Kamera in die Datei
+  schreibt (`packages/kern/lib/services/objektivkorrektur.dart`), und bei
+  RAW aller Hersteller nach den Objektivprofilen von Lensfun
+  (Verzeichnung, Farbquerfehler, Randabdunklung;
+  `packages/kern/lib/services/lensfun_datenbank.dart`), sobald sie unter
+  Einstellungen → KI-Modelle geladen sind. Am Mac gelten sie nur für
+  Objektive, die Core Image nicht selbst kennt. Dazu kommen auf allen
+  Systemen, auch im Browser und am Telefon, vier Regler für Verzeichnung,
+  Randabdunklung und Farbquerfehler von Hand
 - **Tonwertkurve** – Punktkurve mit den Kanälen RGB, R, G und B; Punkte per
   Ziehen setzen und verschieben, langes Drücken entfernt sie. Monotone
   Interpolation nach Fritsch–Carlson, damit die Kurve zwischen zwei Punkten
@@ -1034,6 +1040,7 @@ Download-Button:
 | OPUS-MT de→en | Deutsche Suchanfragen und Schlagwörter für die Bildsuche übersetzen | Apache-2.0 (Helsinki-NLP) | Xenova/HuggingFace |
 | LaMa | Objektentfernung – Störendes wegretuschieren, die Lücke wird gefüllt | Apache-2.0 (Samsung Research), ONNX-Export von Carve | Carve/HuggingFace |
 | PaddleOCR (latin PP-OCRv5) | Texterkennung in Fotos, zwei Modelle mit zusammen 13,7 MB. **Unter macOS nicht nötig** – dort erledigt das Apples Vision-Framework ohne Download | Apache-2.0 (PaddleOCR) | PaddlePaddle |
+| Objektivprofile (Lensfun) | Kein Modell, sondern die Objektivdatenbank von Lensfun: Verzeichnung, Farbquerfehler und Randabdunklung beim Entwickeln von RAW, 56 XML-Dateien mit zusammen 5,2 MB. Ein fester Stand, der mit einer Version von Photo Vault angehoben wird | CC BY-SA 3.0 (Lensfun-Projekt) | lensfun/GitHub |
 
 Ein Klick auf "Herunterladen" lädt die Dateien direkt von GitHub bzw.
 HuggingFace in den `models/`-Ordner der App (der Pfad je Plattform steht

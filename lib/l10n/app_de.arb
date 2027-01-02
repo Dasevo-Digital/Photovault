@@ -4067,6 +4067,49 @@
   "entwKoernung": "Körnung",
   "entwFarbsaumViolett": "Farbsaum Violett",
   "entwFarbsaumGruen": "Farbsaum Grün",
+  "entwObjektivVerzeichnung": "Verzeichnung",
+  "entwObjektivRandabdunklung": "Randabdunklung",
+  "entwObjektivRot": "Farbquerfehler Rot",
+  "entwObjektivBlau": "Farbquerfehler Blau",
+  "entwObjektivTeilVerzeichnung": "Verzeichnung",
+  "entwObjektivTeilFarbquerfehler": "Farbquerfehler",
+  "entwObjektivTeilRandabdunklung": "Randabdunklung",
+  "entwObjektivHandHinweis": "Die Regler darunter korrigieren von Hand – zusätzlich zum Profil oder ohne eines.",
+  "entwObjektivprofilGefunden": "Profil aus Lensfun: {objektiv} an {kamera}. Korrigiert: {teile}.",
+  "@entwObjektivprofilGefunden": {
+    "placeholders": {
+      "objektiv": {
+        "type": "String"
+      },
+      "kamera": {
+        "type": "String"
+      },
+      "teile": {
+        "type": "String"
+      }
+    }
+  },
+  "entwObjektivprofilOhneVerzeichnung": "Die Verzeichnung korrigieren die Daten der Kamera, Farbquerfehler und Randabdunklung das Profil.",
+  "entwObjektivprofilKeineDatenbank": "Kein Objektivprofil: Die Objektivprofile (Lensfun) sind nicht geladen – unter Einstellungen → KI-Modelle.",
+  "entwObjektivprofilKeineAngaben": "Kein Objektivprofil: Die Datei nennt die Kamera nicht.",
+  "entwObjektivprofilKameraUnbekannt": "Kein Objektivprofil: Lensfun kennt die Kamera {kamera} nicht.",
+  "@entwObjektivprofilKameraUnbekannt": {
+    "placeholders": {
+      "kamera": {
+        "type": "String"
+      }
+    }
+  },
+  "entwObjektivprofilObjektivUnbekannt": "Kein Objektivprofil: Lensfun kennt das Objektiv {objektiv} an dieser Kamera nicht.",
+  "@entwObjektivprofilObjektivUnbekannt": {
+    "placeholders": {
+      "objektiv": {
+        "type": "String"
+      }
+    }
+  },
+  "entwObjektivprofilOhneObjektivname": "Kein Objektivprofil: Die Datei nennt das Objektiv nicht.",
+  "entwObjektivprofilKeineBrennweite": "Kein Objektivprofil: Die Datei nennt die Brennweite nicht.",
   "entwLutKeine": "Keine Farbtabelle",
   "entwLutWaehlen": "Farbtabelle wählen (.cube)",
   "entwLutEntfernen": "Farbtabelle entfernen",
@@ -5403,6 +5446,9 @@
   "modellOcrTitel": "Texterkennung (PaddleOCR)",
   "modellOcrText": "Findet Text in Fotos und liest ihn – zwei Modelle, zusammen 12,8 MB. Deckt das lateinische Alphabet samt Umlauten und ß ab. Unter macOS nicht nötig: Dort erledigt das Apples Vision-Framework ohne Download.",
   "modellOcrLizenz": "Apache 2.0 (PaddleOCR)",
+  "modellLensfunTitel": "Objektivprofile (Lensfun)",
+  "modellLensfunText": "Verzeichnung, Farbquerfehler und Randabdunklung von gut 1500 Objektiven an über 1000 Kameras, für RAW-Fotos im Entwickeln – vor allem unter Linux und Windows; am Mac nur, wo Core Image das Objektiv nicht selbst kennt. 56 Dateien, zusammen 5,2 MB. Ein fester Stand der Lensfun-Datenbank, der mit Photo Vault aktualisiert wird.",
+  "modellLensfunLizenz": "CC BY-SA 3.0 (Lensfun-Projekt)",
   "aufgOcrModell": "das Texterkennungs-Modell",
   "werkzDatumTitel": "Aufnahmedatum aus RAW und Videos nachtragen",
   "werkzDatumFrageTitel": "Aufnahmedatum richtigstellen?",

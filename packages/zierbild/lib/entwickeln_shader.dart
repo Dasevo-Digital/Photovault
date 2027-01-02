@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:kern/services/cube_lut.dart';
 import 'package:kern/services/develop_color.dart';
 import 'package:kern/services/entwicklungswerte.dart';
+import 'package:kern/services/objektivprofil.dart';
 
 /// Pfad des Shaders (siehe pubspec.yaml, Abschnitt `shaders:`).
 const developShaderAsset = 'shaders/develop_adjustments.frag';
@@ -25,6 +26,10 @@ const _iCurveActive = 9;
 const _iMixerActive = 10;
 const _iCubeSize = 11;
 const _iClipWarn = 12;
+
+/// Die Objektivkorrektur (#792) ab hier, in der Reihenfolge von
+/// [objektivUniforms].
+const _iLens = 13;
 
 /// Reihenfolge der Bildabtaster – eigener Indexraum, ebenfalls nach
 /// Deklarationsreihenfolge.
@@ -65,6 +70,37 @@ List<double> developUniforms(
     a.brauchtFarbwuerfel ? 1.0 : 0.0,
     wuerfelKante.toDouble(),
     beschneidungZeigen ? 1.0 : 0.0,
+  ];
+}
+
+/// Die Uniforms der Objektivkorrektur (#792) für ein [breite] × [hoehe]
+/// grosses Bild, ab `uLensActive`: an, Massstab, Verzeichnung (5),
+/// Farbquerfehler Rot und Blau (je 3), Randabdunklung (3), die drei Masse,
+/// die vier Handregler und die höchste Aufhellung – zusammen 24 Werte.
+///
+/// Die Zahlen sind die aus [Objektivprofil.alsKanalwerte], dieselben, die
+/// Core Image bekommt. Neutral bleibt alles bei 0 bzw. 1 und der Shader
+/// überspringt den Schritt.
+List<double> objektivUniforms(Objektivprofil p, int breite, int hoehe) {
+  final k = p.alsKanalwerte();
+  double z(String n) => (k[n] as num).toDouble();
+  List<double> l(String n) => (k[n] as List).cast<double>();
+  final an = !p.istNeutral;
+  return [
+    an ? 1 : 0,
+    an ? p.massstab(breite, hoehe) : 1,
+    ...l('verzeichnung'),
+    ...l('rot'),
+    ...l('blau'),
+    ...l('randabdunklung'),
+    z('verzeichnungsmass'),
+    z('farbquerfehlermass'),
+    z('randabdunklungsmass'),
+    z('handVerzeichnung'),
+    z('handRandabdunklung'),
+    z('handRot'),
+    z('handBlau'),
+    z('hoechsteAufhellung'),
   ];
 }
 
@@ -112,6 +148,16 @@ void setzeDevelopUniforms(
     ..setFloat(_iMixerActive, werte[8])
     ..setFloat(_iCubeSize, werte[9])
     ..setFloat(_iClipWarn, werte[10]);
+  // Das Verhältnis der Seiten aus dem Bild selbst: Die Vorschau zeichnet
+  // es verkleinert, der Massstab hängt aber nur an der Form.
+  final objektiv = objektivUniforms(
+    adjustments.objektiv,
+    bild.width,
+    bild.height,
+  );
+  for (var i = 0; i < objektiv.length; i++) {
+    shader.setFloat(_iLens + i, objektiv[i]);
+  }
   // Bilinear, ausdrücklich: Ohne Angabe tastet Flutter den nächsten
   // Pixel ab (FilterQuality.none). Kurve und Farbwürfel sind aber
   // Stützstellen, zwischen denen der Shader die Textur interpolieren

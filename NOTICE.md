@@ -73,6 +73,20 @@ Quell-URLs stehen in `lib/services/model_catalog.dart`.
 | DDColor tiny | Einfärben | Apache-2.0 (Kang u. a.), ONNX-Export von edgetools | [edgetools/HuggingFace](https://huggingface.co/edgetools/ddcolor) |
 | Kratzererkennung (U-Net) | Kratzer in Scans finden | MIT (Microsoft, „Bringing Old Photos Back to Life“), selbst nach ONNX umgewandelt mit `tool/kratzermodell/umwandeln.py` | [Release `modell-kratzer-1`](https://github.com/Dasevo-Digital/Photovault/releases/tag/modell-kratzer-1), Gewichte von [microsoft/Bringing-Old-Photos-Back-to-Life](https://github.com/microsoft/Bringing-Old-Photos-Back-to-Life) |
 
+### Objektivprofile
+
+Die Objektivkorrektur beim Entwickeln von RAW nutzt die Datenbank des
+[Lensfun-Projekts](https://lensfun.github.io/) (Lizenz
+[CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)). Sie wird
+nicht mitgeliefert, sondern auf Wunsch unter Einstellungen → KI-Modelle
+geladen: die XML-Dateien aus `data/db` im Stand
+[`87f8212f`](https://github.com/lensfun/lensfun/tree/87f8212fb2378b23f40b02cb9c826894970ebb3a/data/db)
+von [lensfun/lensfun](https://github.com/lensfun/lensfun), unverändert und
+mit Prüfsumme je Datei (`packages/kern/lib/services/model_catalog.dart`).
+Photo Vault liest die Dateien nur als Daten; die Formeln der Korrektur
+sind eigene Umsetzungen in Dart, Core Image und GLSL, kein Code aus der
+Bibliothek lensfun (LGPL).
+
 ### Geodaten
 
 Die Umkehr-Geokodierung nutzt den [GeoNames](https://www.geonames.org/)-

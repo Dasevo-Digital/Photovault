@@ -55,6 +55,10 @@ import '../widgets/stromhalter.dart';
 import '../utils/debouncer.dart';
 import '../widgets/color_mixer_panel.dart';
 import '../widgets/develop_preview.dart';
+import '../widgets/objektivprofil_anzeige.dart';
+import '../services/objektivprofile.dart';
+import 'package:kern/services/lensfun_datenbank.dart' show Objektivsuche;
+import 'package:kern/services/exif_camera.dart' show CameraInfo;
 import '../widgets/lupe.dart';
 import '../widgets/histogram_view.dart';
 import '../widgets/tone_curve_editor.dart';
@@ -342,6 +346,10 @@ abstract class _EntwickelnBasis extends State<DevelopScreen> {
   double _grain = 0;
   double _defringePurple = 0;
   double _defringeGreen = 0;
+  double _lensDistortion = 0;
+  double _lensVignetting = 0;
+  double _lensTcaRed = 0;
+  double _lensTcaBlue = 0;
 
   /// Die importierte Farbtabelle: der Pfad in der Bibliothek, die bereits
   /// eingelesene Tabelle und wie stark sie wirkt.
@@ -365,6 +373,12 @@ abstract class _EntwickelnBasis extends State<DevelopScreen> {
   /// ist, steht sie auf `unbekannt` und der Schalter verhält sich wie
   /// bisher.
   Objektivkorrekturstand _korrekturstand = Objektivkorrekturstand.unbekannt;
+
+  /// Das Lensfun-Profil dieser Aufnahme (#792), samt Grund, wenn es keines
+  /// gibt, und die Angaben der Datei dazu. `null`, bis gesucht ist, und bei
+  /// allem, was kein RAW ist.
+  Objektivsuche? _lensfunSuche;
+  CameraInfo? _lensfunKamera;
 
   /// Tonwertkurve und Farbmischer (siehe develop_color.dart). Anders als
   /// die Regler darüber tragen sie keinen einzelnen Zahlenwert, sondern

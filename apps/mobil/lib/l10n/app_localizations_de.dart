@@ -2018,6 +2018,18 @@ class AppTexteDe extends AppTexte {
   String get entwFarbsaumGruen => 'Farbsaum Grün';
 
   @override
+  String get entwObjektivVerzeichnung => 'Verzeichnung';
+
+  @override
+  String get entwObjektivRandabdunklung => 'Randabdunklung';
+
+  @override
+  String get entwObjektivRot => 'Farbquerfehler Rot';
+
+  @override
+  String get entwObjektivBlau => 'Farbquerfehler Blau';
+
+  @override
   String get entwAutoWeiss => 'Automatischer Weissabgleich';
 
   @override

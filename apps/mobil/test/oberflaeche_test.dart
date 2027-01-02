@@ -4043,7 +4043,7 @@ void main() {
       await f.writeAsBytes(img.encodeJpg(bild));
     });
     tester.view
-      ..physicalSize = const Size(800, 2400)
+      ..physicalSize = const Size(800, 3000)
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
@@ -4065,14 +4065,17 @@ void main() {
       await tester.pump();
     }
     final t = AppTexte.of(tester.element(find.byType(Entwickeln)));
-    // Fünfzehn Regler: die zehn bisherigen, dazu Struktur und Dunst
-    // entfernen (#663), Körnung (#616) und zweimal Farbsaum (#670).
-    expect(find.byType(Slider), findsNWidgets(15));
+    // Neunzehn Regler: die zehn bisherigen, dazu Struktur und Dunst
+    // entfernen (#663), Körnung (#616), zweimal Farbsaum (#670) und vier
+    // für das Objektiv (#792).
+    expect(find.byType(Slider), findsNWidgets(19));
     expect(find.text(t.entwBelichtung), findsOneWidget);
     expect(find.text(t.entwStruktur), findsOneWidget);
     expect(find.text(t.entwDunst), findsOneWidget);
     expect(find.text(t.entwKoernung), findsOneWidget);
     expect(find.text(t.entwFarbsaumViolett), findsOneWidget);
+    expect(find.text(t.entwObjektivVerzeichnung), findsOneWidget);
+    expect(find.text(t.entwObjektivBlau), findsOneWidget);
     expect(find.text(t.entwAutoWeiss), findsOneWidget);
     // Die Temperatur wie am Rechner (#466): höher ist wärmer, die Spur
     // zeigt links blau und rechts gelb, und 6500 K liegt auf einer Stufe.

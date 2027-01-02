@@ -46,6 +46,10 @@ void main() {
         grain: 0.3,
         defringePurple: 0.6,
         defringeGreen: 0.2,
+        lensDistortion: 0.15,
+        lensVignetting: -0.25,
+        lensTcaRed: 0.45,
+        lensTcaBlue: -0.55,
         clarity: 0.4,
         vignette: -0.3,
         lutPath: lutPath,
@@ -74,11 +78,15 @@ void main() {
         r.grain,
         r.defringePurple,
         r.defringeGreen,
+        r.lensDistortion,
+        r.lensVignetting,
+        r.lensTcaRed,
+        r.lensTcaBlue,
         r.lutStrength,
       ],
       [
         0.4, 5200, 6, 0.2, 0.1, -0.3, 0.25, 0.15, 0.4, -0.3, 0.35, -0.2, //
-        0.3, 0.6, 0.2, 0.5,
+        0.3, 0.6, 0.2, 0.15, -0.25, 0.45, -0.55, 0.5,
       ],
     );
     expect(r.lensCorrectionEnabled, isFalse);
@@ -103,7 +111,8 @@ void main() {
         'lens_correction_enabled', 'clarity', 'vignette', 'lut_path',
         'lut_strength', 'tone_curve_json', 'color_mixer_json',
         'dehaze', 'structure', 'grain', 'defringe_purple', //
-        'defringe_green',
+        'defringe_green', 'lens_distortion', 'lens_vignetting', //
+        'lens_tca_red', 'lens_tca_blue',
       },
     );
   });

@@ -1,3 +1,4 @@
+import '../services/objektivprofile.dart';
 import '../services/referenz_abgleich.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:kern/services/bearbeitung_speichern.dart';
@@ -1258,6 +1259,8 @@ class LibraryState extends ChangeNotifier {
     _modelsDir = p.join(datenordner.path, 'models');
     await Directory(_modelsDir!).create(recursive: true);
     modelDownloadService = ModelDownloadService(_modelsDir!);
+    // Die Objektivprofile aus Lensfun (#792) liegen bei den Modellen.
+    Objektivprofile.modellordner = _modelsDir;
 
     final geoDataDir = p.join(datenordner.path, 'geodata');
     await Directory(geoDataDir).create(recursive: true);
@@ -2021,6 +2024,9 @@ class LibraryState extends ChangeNotifier {
   /// aufgerufen (siehe settings_screen.dart) – legt frische Halter an, damit
   /// neu heruntergeladene Dateien als `installiert` erkannt werden.
   Future<void> reloadModels() async {
+    // Neu geladene oder entfernte Objektivprofile (#792) gelten ab dem
+    // nächsten Render.
+    Objektivprofile.vergiss();
     await _loadModelsIfPresent();
     notifyListeners();
     unawaited(restoreQueue.resumeWhenIdle());
@@ -4123,6 +4129,10 @@ class LibraryState extends ChangeNotifier {
       grain: v.grain,
       defringePurple: v.defringePurple,
       defringeGreen: v.defringeGreen,
+      lensDistortion: v.lensDistortion,
+      lensVignetting: v.lensVignetting,
+      lensTcaRed: v.lensTcaRed,
+      lensTcaBlue: v.lensTcaBlue,
       lutPath: v.lutPath,
       lutStrength: v.lutStrength,
       toneCurveJson: v.toneCurveJson,
@@ -4237,6 +4247,10 @@ class LibraryState extends ChangeNotifier {
             grain: Value(werte.grain),
             defringePurple: Value(werte.defringePurple),
             defringeGreen: Value(werte.defringeGreen),
+            lensDistortion: Value(werte.lensDistortion),
+            lensVignetting: Value(werte.lensVignetting),
+            lensTcaRed: Value(werte.lensTcaRed),
+            lensTcaBlue: Value(werte.lensTcaBlue),
             lutPath: Value(lutPfad),
             lutStrength: Value(werte.lutStrength),
             toneCurveJson: Value(quelle.toneCurveJson),

@@ -170,6 +170,44 @@ final List<_Regler> _regler = [
     vorgabe: 0,
     weissabgleich: false,
   ),
+  // Objektivkorrektur von Hand (#792); ein Profil aus Lensfun gibt es am
+  // Telefon nicht.
+  (
+    spalte: 'lens_distortion',
+    name: (t) => t.entwObjektivVerzeichnung,
+    min: -1,
+    max: 1,
+    schritt: 0.01,
+    vorgabe: 0,
+    weissabgleich: false,
+  ),
+  (
+    spalte: 'lens_vignetting',
+    name: (t) => t.entwObjektivRandabdunklung,
+    min: -1,
+    max: 1,
+    schritt: 0.01,
+    vorgabe: 0,
+    weissabgleich: false,
+  ),
+  (
+    spalte: 'lens_tca_red',
+    name: (t) => t.entwObjektivRot,
+    min: -1,
+    max: 1,
+    schritt: 0.01,
+    vorgabe: 0,
+    weissabgleich: false,
+  ),
+  (
+    spalte: 'lens_tca_blue',
+    name: (t) => t.entwObjektivBlau,
+    min: -1,
+    max: 1,
+    schritt: 0.01,
+    vorgabe: 0,
+    weissabgleich: false,
+  ),
 ];
 
 /// Formate, die das Telefon selbst dekodiert – wie im Browser
@@ -329,6 +367,10 @@ class _EntwickelnState extends State<Entwickeln> {
             'grain': e?.grain ?? 0,
             'defringe_purple': e?.defringePurple ?? 0,
             'defringe_green': e?.defringeGreen ?? 0,
+            'lens_distortion': e?.lensDistortion ?? 0,
+            'lens_vignetting': e?.lensVignetting ?? 0,
+            'lens_tca_red': e?.lensTcaRed ?? 0,
+            'lens_tca_blue': e?.lensTcaBlue ?? 0,
           });
       });
       await _rechne();
@@ -357,6 +399,10 @@ class _EntwickelnState extends State<Entwickeln> {
       grain: w('grain'),
       defringePurple: w('defringe_purple'),
       defringeGreen: w('defringe_green'),
+      lensDistortion: w('lens_distortion'),
+      lensVignetting: w('lens_vignetting'),
+      lensTcaRed: w('lens_tca_red'),
+      lensTcaBlue: w('lens_tca_blue'),
       lensCorrectionEnabled: _e?.lensCorrectionEnabled ?? true,
       toneCurve: _kurve,
       colorMixer: _mischer,
@@ -490,6 +536,10 @@ class _EntwickelnState extends State<Entwickeln> {
             grain: Value(w('grain')),
             defringePurple: Value(w('defringe_purple')),
             defringeGreen: Value(w('defringe_green')),
+            lensDistortion: Value(w('lens_distortion')),
+            lensVignetting: Value(w('lens_vignetting')),
+            lensTcaRed: Value(w('lens_tca_red')),
+            lensTcaBlue: Value(w('lens_tca_blue')),
             lensCorrectionEnabled: Value(e?.lensCorrectionEnabled ?? true),
             lutPath: Value(farbtabellenpfad(e?.lutPath)),
             lutStrength: Value(e?.lutStrength ?? 1),

@@ -5,6 +5,7 @@ import '../protokoll.dart';
 import 'cube_lut.dart';
 import 'develop_color.dart';
 import 'farbtabellen.dart';
+import 'objektivprofil.dart';
 import 'storage_paths.dart';
 import 'bildzuschnitt.dart';
 import 'weissabgleich.dart';
@@ -66,7 +67,25 @@ class DevelopAdjustments {
   final double defringePurple;
   final double defringeGreen;
 
+  /// Ob das Objektiv korrigiert wird: mit den Daten der Kamera (Core Image,
+  /// Sony) oder dem Profil aus Lensfun ([objektivprofil]).
   final bool lensCorrectionEnabled;
+
+  /// Objektivkorrektur von Hand, je -1..1 (#792): Verzeichnung (positiv
+  /// gegen Tonne), Randabdunklung (positiv hellt die Ecken auf) und der
+  /// Farbquerfehler von Rot und Blau. Zusätzlich zum Profil, auch ohne
+  /// eines. Nur für das ganze Bild. Was ±1 bedeutet, steht in
+  /// [Objektivprofil.handVerzeichnungsbeiwert] und daneben.
+  final double lensDistortion;
+  final double lensVignetting;
+  final double lensTcaRed;
+  final double lensTcaBlue;
+
+  /// Das Lensfun-Profil dieser Aufnahme, falls eins passt (#792). Steht
+  /// nicht in der Datenbank: Es folgt aus Kamera, Objektiv, Brennweite und
+  /// Blende der Datei und wird vor dem Rendern angehängt
+  /// ([mitObjektivprofil]). Wirkt nur mit [lensCorrectionEnabled].
+  final Objektivprofil? objektivprofil;
 
   /// Tonwertkurve und Farbmischer (siehe develop_color.dart). Anders als
   /// die Regler darüber gehen sie nicht als Zahl über den Kanal, sondern
@@ -101,6 +120,11 @@ class DevelopAdjustments {
     this.defringePurple = 0,
     this.defringeGreen = 0,
     this.lensCorrectionEnabled = true,
+    this.lensDistortion = 0,
+    this.lensVignetting = 0,
+    this.lensTcaRed = 0,
+    this.lensTcaBlue = 0,
+    this.objektivprofil,
     this.toneCurve = ToneCurve.neutral,
     this.colorMixer = ColorMixer.neutral,
     this.lut,
@@ -125,7 +149,18 @@ class DevelopAdjustments {
   /// die einen Ausschnitt in voller Grösse rechnet. Eine Stelle statt einer
   /// Liste aller Regler am Aufrufer, die beim nächsten neuen Regler einen
   /// vergässe.
-  DevelopAdjustments mitZuschnitt(Bildzuschnitt z) => DevelopAdjustments(
+  DevelopAdjustments mitZuschnitt(Bildzuschnitt z) =>
+      _mit(zuschnitt: z, objektivprofil: objektivprofil);
+
+  /// Dieselben Werte mit dem Lensfun-Profil der Aufnahme (#792), oder
+  /// ohne ([p] `null`).
+  DevelopAdjustments mitObjektivprofil(Objektivprofil? p) =>
+      _mit(zuschnitt: zuschnitt, objektivprofil: p);
+
+  DevelopAdjustments _mit({
+    required Bildzuschnitt zuschnitt,
+    required Objektivprofil? objektivprofil,
+  }) => DevelopAdjustments(
     exposure: exposure,
     temperature: temperature,
     tint: tint,
@@ -142,12 +177,31 @@ class DevelopAdjustments {
     defringePurple: defringePurple,
     defringeGreen: defringeGreen,
     lensCorrectionEnabled: lensCorrectionEnabled,
+    lensDistortion: lensDistortion,
+    lensVignetting: lensVignetting,
+    lensTcaRed: lensTcaRed,
+    lensTcaBlue: lensTcaBlue,
+    objektivprofil: objektivprofil,
     toneCurve: toneCurve,
     colorMixer: colorMixer,
     lut: lut,
     lutStrength: lutStrength,
-    zuschnitt: z,
+    zuschnitt: zuschnitt,
   );
+
+  /// Was an Objektivkorrektur tatsächlich gerechnet wird (#792): das
+  /// Profil, wenn eines angehängt und die Korrektur eingeschaltet ist, und
+  /// die Handregler. [Objektivprofil.neutral], wenn nichts zu tun ist.
+  Objektivprofil get objektiv =>
+      (lensCorrectionEnabled
+              ? objektivprofil ?? Objektivprofil.neutral
+              : Objektivprofil.neutral)
+          .mitHandreglern(
+            verzeichnung: lensDistortion,
+            randabdunklung: lensVignetting,
+            rot: lensTcaRed,
+            blau: lensTcaBlue,
+          );
 
   /// Neutrale Kurve bzw. neutraler Mischer werden gar nicht erst
   /// übertragen: Die native Seite lässt den jeweiligen Filter dann weg,
@@ -173,6 +227,13 @@ class DevelopAdjustments {
     'defringePurple': defringePurple,
     'defringeGreen': defringeGreen,
     'lensCorrectionEnabled': lensCorrectionEnabled,
+    // Die Objektivkorrektur fertig verrechnet (#792), einmal mit und einmal
+    // ohne Lensfun-Profil: Core Image nimmt die zweite, wenn es das
+    // Objektiv selbst kennt (isLensCorrectionSupported) – sonst wäre die
+    // Verzeichnung doppelt korrigiert.
+    if (!objektiv.istNeutral) 'objektiv': objektiv.alsKanalwerte(),
+    if (!objektiv.ohneProfil().istNeutral)
+      'objektivOhneProfil': objektiv.ohneProfil().alsKanalwerte(),
     if (!toneCurve.istNeutral) 'toneCurveLut': buildCurveLut(toneCurve),
     if (brauchtFarbwuerfel) ...{
       'colorCube': buildColorCube(
@@ -285,6 +346,10 @@ DevelopAdjustments reglerAusEinstellungen(
   defringePurple: d.defringePurple,
   defringeGreen: d.defringeGreen,
   lensCorrectionEnabled: d.lensCorrectionEnabled,
+  lensDistortion: d.lensDistortion,
+  lensVignetting: d.lensVignetting,
+  lensTcaRed: d.lensTcaRed,
+  lensTcaBlue: d.lensTcaBlue,
   toneCurve: toneCurveAus(d.toneCurveJson),
   colorMixer: colorMixerAus(d.colorMixerJson),
   lut: lut,

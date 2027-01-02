@@ -127,6 +127,10 @@ mixin _Vorschau on _EntwickelnBasis {
       _grain = settings.grain;
       _defringePurple = settings.defringePurple;
       _defringeGreen = settings.defringeGreen;
+      _lensDistortion = settings.lensDistortion;
+      _lensVignetting = settings.lensVignetting;
+      _lensTcaRed = settings.lensTcaRed;
+      _lensTcaBlue = settings.lensTcaBlue;
       _lutStaerke = settings.lutStrength;
       await _ladeLut(settings.lutPath);
       _lensCorrectionEnabled = settings.lensCorrectionEnabled;
@@ -160,6 +164,7 @@ mixin _Vorschau on _EntwickelnBasis {
     if (original == null) return;
     final stand = await NativeImageConverter.lensCorrectionStatus(original);
     if (mounted) setState(() => _korrekturstand = stand);
+    unawaited(_sucheObjektivprofil(original));
 
     if (settings == null && _masks.isEmpty) {
       // Unverändertes Foto: die bereits vorhandene Vorschau/Originaldatei
@@ -173,6 +178,20 @@ mixin _Vorschau on _EntwickelnBasis {
       await _requestPreview();
       unawaited(_initShaderVorschau(unbearbeitet: false));
     }
+  }
+
+  /// Sucht das Lensfun-Profil für die Anzeige (#792). Gerechnet wird mit
+  /// dem Profil ohnehin, siehe [Objektivprofile.haengeAn]; hier geht es
+  /// nur um den Satz dazu.
+  Future<void> _sucheObjektivprofil(File original) async {
+    if (!Objektivprofile.istRaw(original.path)) return;
+    final suche = await Objektivprofile.suche(original);
+    final kamera = await Objektivprofile.kamera(original);
+    if (!mounted) return;
+    setState(() {
+      _lensfunSuche = suche;
+      _lensfunKamera = kamera;
+    });
   }
 
   Future<void> _showExistingPreview() async {
@@ -338,6 +357,10 @@ mixin _Vorschau on _EntwickelnBasis {
     grain: _grain,
     defringePurple: _defringePurple,
     defringeGreen: _defringeGreen,
+    lensDistortion: _lensDistortion,
+    lensVignetting: _lensVignetting,
+    lensTcaRed: _lensTcaRed,
+    lensTcaBlue: _lensTcaBlue,
     lensCorrectionEnabled: _lensCorrectionEnabled,
     toneCurve: _toneCurve,
     colorMixer: _colorMixer,

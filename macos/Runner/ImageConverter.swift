@@ -203,7 +203,9 @@ class ImageConverterChannel: NSObject {
                     lensCorrectionEnabled: (args["lensCorrectionEnabled"] as? Bool) ?? true,
                     curveLut: floatArray(args["toneCurveLut"]),
                     colorCube: floatArray(args["colorCube"]),
-                    colorCubeSize: (args["colorCubeSize"] as? NSNumber)?.intValue ?? 0
+                    colorCubeSize: (args["colorCubeSize"] as? NSNumber)?.intValue ?? 0,
+                    objektiv: Entwicklungseffekte.Objektivwerte.aus(args["objektiv"]),
+                    objektivOhneProfil: Entwicklungseffekte.Objektivwerte.aus(args["objektivOhneProfil"])
                 )
                 // KI-Objektmasken (siehe MaskEditor/DevelopMasks): jede trägt
                 // eine Grauwert-PNG-Alphamaske + ihren eigenen Regler-Satz,
@@ -930,6 +932,14 @@ class ImageConverterChannel: NSObject {
         var curveLut: [Float]? = nil
         var colorCube: [Float]? = nil
         var colorCubeSize: Int = 0
+
+        /// Die Objektivkorrektur (#792), fertig verrechnet aus Dart
+        /// (DevelopAdjustments.toChannelMap): einmal mit dem Profil aus
+        /// Lensfun, einmal nur mit den Handreglern. Die zweite gilt, wenn
+        /// Core Image das Objektiv selbst kennt – sonst wäre doppelt
+        /// korrigiert. `nil`: nichts zu tun. Nur für das ganze Bild.
+        var objektiv: Entwicklungseffekte.Objektivwerte? = nil
+        var objektivOhneProfil: Entwicklungseffekte.Objektivwerte? = nil
     }
 
     /// Eine KI-Objektmaske (siehe MaskEditor/DevelopMasks): [path] zeigt auf
@@ -1180,15 +1190,24 @@ class ImageConverterChannel: NSObject {
             // deshalb als Nachkette auf seiner Ausgabe. Dieselbe Funktion
             // wie im Nicht-RAW-Zweig, die beiden Pfade teilen sich hier
             // erstmals Code, statt ihn zu spiegeln.
-            output = filter.outputImage.map {
+            // Lensfun nur, wo Core Image das Objektiv nicht kennt (#792).
+            let objektiv = filter.isLensCorrectionSupported
+                ? adjustments.objektivOhneProfil
+                : adjustments.objektiv
+            output = filter.outputImage.map { roh in
+                // Das Objektiv gleich auf der Ausgabe von CIRAWFilter, vor
+                // allen Reglern dieser Nachkette. Belichtung, Kontrast und
+                // Schatten hat CIRAWFilter dann schon gerechnet – anders als
+                // im Shader, wo die Korrektur ganz vorn steht.
+                let entzerrt = objektiv.map { Entwicklungseffekte.objektiv(roh, $0) } ?? roh
                 // Reihenfolge wie im Shader: Lichter nach dem Kontrast
                 // (den CIRAWFilter oben erledigt), vor Kurve und Mischer.
                 // Klarheit und Vignette kennt CIRAWFilter nicht; bis 3.29
                 // fehlten sie bei RAW deshalb ganz, die Regler bewegten
                 // sich ohne Wirkung.
-                klarheitUndVignette(
+                return klarheitUndVignette(
                     applyCurveAndMixer(
-                        lichterAnwenden(weissabgleich($0, adjustments), adjustments.highlights),
+                        lichterAnwenden(weissabgleich(entzerrt, adjustments), adjustments.highlights),
                         adjustments
                     ),
                     adjustments
@@ -1198,7 +1217,11 @@ class ImageConverterChannel: NSObject {
             guard let source = CIImage(contentsOf: url, options: [.applyOrientationProperty: true])
             else { return nil }
             let kante = zuschnitt?.kanteVorZuschnitt(source.extent.size, maxKante: maxDimension) ?? maxDimension
-            output = applyNonRawAdjustments(downscale(source, maxDimension: kante), adjustments)
+            let verkleinert = downscale(source, maxDimension: kante)
+            // Ein JPEG oder HEIC trägt kein Lensfun-Profil (#792), nur die
+            // Handregler.
+            let entzerrt = adjustments.objektiv.map { Entwicklungseffekte.objektiv(verkleinert, $0) } ?? verkleinert
+            output = applyNonRawAdjustments(entzerrt, adjustments)
         }
 
         guard var renderedImage = output else { return nil }

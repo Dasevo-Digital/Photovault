@@ -33,6 +33,22 @@ uniform float uCubeSize;          // Kantenlänge des Farbwürfels
 // exportierten Dateien die Markierungen. Dafür gibt es einen eigenen Test.
 uniform float uClipWarn;
 
+// Objektivkorrektur (#792): Verzeichnung, Farbquerfehler, Randabdunklung –
+// das Profil aus Lensfun und die Handregler. Die Zahlen kommen fertig aus
+// Objektivprofil.alsKanalwerte (packages/kern/lib/services/objektivprofil.dart),
+// dort stehen die Formeln und ihre Tests; hier werden sie nur eingesetzt.
+// Der Abstand r zählt in halben Bilddiagonalen, 1 in der Ecke.
+uniform float uLensActive;   // 0 = nichts zu tun
+uniform float uLensScale;    // Massstab, damit keine leeren Ränder entstehen
+uniform vec4 uDistortion;    // v0..v3 des Polynoms
+uniform float uDistortion4;  // v4
+uniform vec3 uTcaRed;        // Rot relativ zu Grün: v, c, b
+uniform vec3 uTcaBlue;       // Blau ebenso
+uniform vec3 uVignetting;    // k1, k2, k3 (Lensfun pa)
+uniform vec3 uLensUnits;     // Masse für Verzeichnung, Farbquerfehler, Randabdunklung
+uniform vec4 uLensManual;    // Handregler, schon mit ihren Beiwerten verrechnet
+uniform float uLensMaxGain;  // höchstens so stark aufhellen
+
 uniform sampler2D uTexture;
 
 // Fertig ausgerechnete Nachschlagetabellen aus develop_color.dart – hier
@@ -116,8 +132,39 @@ vec3 farbwuerfel(vec3 c) {
 
 void main() {
   vec2 uv = FlutterFragCoord().xy / uSize;
-  vec4 quelle = texture(uTexture, uv);
-  vec3 c = srgbToLinear(quelle.rgb);
+  vec4 quelle;
+  vec3 c;
+  if (uLensActive > 0.5) {
+    // 0. Objektivkorrektur: Jeder Punkt holt seine Farbe von dort, wo das
+    //    Objektiv ihn hingelegt hat – Rot und Blau je von einer eigenen
+    //    Stelle –, und wird linear um das aufgehellt, was der Rand an
+    //    Licht verlor. Wie Objektivprofil.quelle.
+    vec2 mitte = uSize * 0.5;
+    vec2 d = (FlutterFragCoord().xy - mitte) * uLensScale;
+    float r = length(d) / length(mitte);
+    float x = r * uLensUnits.x;
+    float g = (uDistortion.x + x * (uDistortion.y + x * (uDistortion.z +
+               x * (uDistortion.w + x * uDistortion4)))) *
+              (1.0 - uLensManual.x * r * r);
+    vec2 dg = d * g;
+    float rg = r * g;
+    float t = rg * uLensUnits.y;
+    float fr = (uTcaRed.x + t * (uTcaRed.y + t * uTcaRed.z)) * uLensManual.z;
+    float fb = (uTcaBlue.x + t * (uTcaBlue.y + t * uTcaBlue.z)) * uLensManual.w;
+    quelle = texture(uTexture, (mitte + dg) / uSize);
+    float rot = texture(uTexture, (mitte + dg * fr) / uSize).r;
+    float blau = texture(uTexture, (mitte + dg * fb) / uSize).b;
+    c = srgbToLinear(vec3(rot, quelle.g, blau));
+    float y = rg * uLensUnits.z;
+    float y2 = y * y;
+    float durchlass = (1.0 + y2 * (uVignetting.x + y2 * (uVignetting.y +
+                       y2 * uVignetting.z))) *
+                      (1.0 - uLensManual.y * rg * rg);
+    c *= 1.0 / max(durchlass, 1.0 / uLensMaxGain);
+  } else {
+    quelle = texture(uTexture, uv);
+    c = srgbToLinear(quelle.rgb);
+  }
 
   // 1. Belichtung (CIExposureAdjust: linearer Faktor 2^EV)
   c *= pow(2.0, uExposure);

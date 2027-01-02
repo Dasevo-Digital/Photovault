@@ -10363,6 +10363,106 @@ abstract class AppTexte {
   /// **'Farbsaum Grün'**
   String get entwFarbsaumGruen;
 
+  /// No description provided for @entwObjektivVerzeichnung.
+  ///
+  /// In de, this message translates to:
+  /// **'Verzeichnung'**
+  String get entwObjektivVerzeichnung;
+
+  /// No description provided for @entwObjektivRandabdunklung.
+  ///
+  /// In de, this message translates to:
+  /// **'Randabdunklung'**
+  String get entwObjektivRandabdunklung;
+
+  /// No description provided for @entwObjektivRot.
+  ///
+  /// In de, this message translates to:
+  /// **'Farbquerfehler Rot'**
+  String get entwObjektivRot;
+
+  /// No description provided for @entwObjektivBlau.
+  ///
+  /// In de, this message translates to:
+  /// **'Farbquerfehler Blau'**
+  String get entwObjektivBlau;
+
+  /// No description provided for @entwObjektivTeilVerzeichnung.
+  ///
+  /// In de, this message translates to:
+  /// **'Verzeichnung'**
+  String get entwObjektivTeilVerzeichnung;
+
+  /// No description provided for @entwObjektivTeilFarbquerfehler.
+  ///
+  /// In de, this message translates to:
+  /// **'Farbquerfehler'**
+  String get entwObjektivTeilFarbquerfehler;
+
+  /// No description provided for @entwObjektivTeilRandabdunklung.
+  ///
+  /// In de, this message translates to:
+  /// **'Randabdunklung'**
+  String get entwObjektivTeilRandabdunklung;
+
+  /// No description provided for @entwObjektivHandHinweis.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Regler darunter korrigieren von Hand – zusätzlich zum Profil oder ohne eines.'**
+  String get entwObjektivHandHinweis;
+
+  /// No description provided for @entwObjektivprofilGefunden.
+  ///
+  /// In de, this message translates to:
+  /// **'Profil aus Lensfun: {objektiv} an {kamera}. Korrigiert: {teile}.'**
+  String entwObjektivprofilGefunden(
+    String objektiv,
+    String kamera,
+    String teile,
+  );
+
+  /// No description provided for @entwObjektivprofilOhneVerzeichnung.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Verzeichnung korrigieren die Daten der Kamera, Farbquerfehler und Randabdunklung das Profil.'**
+  String get entwObjektivprofilOhneVerzeichnung;
+
+  /// No description provided for @entwObjektivprofilKeineDatenbank.
+  ///
+  /// In de, this message translates to:
+  /// **'Kein Objektivprofil: Die Objektivprofile (Lensfun) sind nicht geladen – unter Einstellungen → KI-Modelle.'**
+  String get entwObjektivprofilKeineDatenbank;
+
+  /// No description provided for @entwObjektivprofilKeineAngaben.
+  ///
+  /// In de, this message translates to:
+  /// **'Kein Objektivprofil: Die Datei nennt die Kamera nicht.'**
+  String get entwObjektivprofilKeineAngaben;
+
+  /// No description provided for @entwObjektivprofilKameraUnbekannt.
+  ///
+  /// In de, this message translates to:
+  /// **'Kein Objektivprofil: Lensfun kennt die Kamera {kamera} nicht.'**
+  String entwObjektivprofilKameraUnbekannt(String kamera);
+
+  /// No description provided for @entwObjektivprofilObjektivUnbekannt.
+  ///
+  /// In de, this message translates to:
+  /// **'Kein Objektivprofil: Lensfun kennt das Objektiv {objektiv} an dieser Kamera nicht.'**
+  String entwObjektivprofilObjektivUnbekannt(String objektiv);
+
+  /// No description provided for @entwObjektivprofilOhneObjektivname.
+  ///
+  /// In de, this message translates to:
+  /// **'Kein Objektivprofil: Die Datei nennt das Objektiv nicht.'**
+  String get entwObjektivprofilOhneObjektivname;
+
+  /// No description provided for @entwObjektivprofilKeineBrennweite.
+  ///
+  /// In de, this message translates to:
+  /// **'Kein Objektivprofil: Die Datei nennt die Brennweite nicht.'**
+  String get entwObjektivprofilKeineBrennweite;
+
   /// No description provided for @entwLutKeine.
   ///
   /// In de, this message translates to:
@@ -13068,6 +13168,24 @@ abstract class AppTexte {
   /// In de, this message translates to:
   /// **'Apache 2.0 (PaddleOCR)'**
   String get modellOcrLizenz;
+
+  /// No description provided for @modellLensfunTitel.
+  ///
+  /// In de, this message translates to:
+  /// **'Objektivprofile (Lensfun)'**
+  String get modellLensfunTitel;
+
+  /// No description provided for @modellLensfunText.
+  ///
+  /// In de, this message translates to:
+  /// **'Verzeichnung, Farbquerfehler und Randabdunklung von gut 1500 Objektiven an über 1000 Kameras, für RAW-Fotos im Entwickeln – vor allem unter Linux und Windows; am Mac nur, wo Core Image das Objektiv nicht selbst kennt. 56 Dateien, zusammen 5,2 MB. Ein fester Stand der Lensfun-Datenbank, der mit Photo Vault aktualisiert wird.'**
+  String get modellLensfunText;
+
+  /// No description provided for @modellLensfunLizenz.
+  ///
+  /// In de, this message translates to:
+  /// **'CC BY-SA 3.0 (Lensfun-Projekt)'**
+  String get modellLensfunLizenz;
 
   /// No description provided for @aufgOcrModell.
   ///

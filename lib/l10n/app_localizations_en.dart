@@ -6490,6 +6490,70 @@ class AppTexteEn extends AppTexte {
   String get entwFarbsaumGruen => 'Green fringe';
 
   @override
+  String get entwObjektivVerzeichnung => 'Distortion';
+
+  @override
+  String get entwObjektivRandabdunklung => 'Lens vignetting';
+
+  @override
+  String get entwObjektivRot => 'Chromatic aberration red';
+
+  @override
+  String get entwObjektivBlau => 'Chromatic aberration blue';
+
+  @override
+  String get entwObjektivTeilVerzeichnung => 'distortion';
+
+  @override
+  String get entwObjektivTeilFarbquerfehler => 'chromatic aberration';
+
+  @override
+  String get entwObjektivTeilRandabdunklung => 'vignetting';
+
+  @override
+  String get entwObjektivHandHinweis =>
+      'The sliders below correct by hand – on top of the profile or without one.';
+
+  @override
+  String entwObjektivprofilGefunden(
+    String objektiv,
+    String kamera,
+    String teile,
+  ) {
+    return 'Lensfun profile: $objektiv on $kamera. Corrects: $teile.';
+  }
+
+  @override
+  String get entwObjektivprofilOhneVerzeichnung =>
+      'Distortion is corrected from the camera\'s data, chromatic aberration and vignetting from the profile.';
+
+  @override
+  String get entwObjektivprofilKeineDatenbank =>
+      'No lens profile: the lens profiles (Lensfun) are not downloaded – see Settings → AI models.';
+
+  @override
+  String get entwObjektivprofilKeineAngaben =>
+      'No lens profile: the file does not name the camera.';
+
+  @override
+  String entwObjektivprofilKameraUnbekannt(String kamera) {
+    return 'No lens profile: Lensfun does not know the camera $kamera.';
+  }
+
+  @override
+  String entwObjektivprofilObjektivUnbekannt(String objektiv) {
+    return 'No lens profile: Lensfun does not know the lens $objektiv on this camera.';
+  }
+
+  @override
+  String get entwObjektivprofilOhneObjektivname =>
+      'No lens profile: the file does not name the lens.';
+
+  @override
+  String get entwObjektivprofilKeineBrennweite =>
+      'No lens profile: the file does not give the focal length.';
+
+  @override
   String get entwLutKeine => 'No colour table';
 
   @override
@@ -8458,6 +8522,16 @@ class AppTexteEn extends AppTexte {
 
   @override
   String get modellOcrLizenz => 'Apache 2.0 (PaddleOCR)';
+
+  @override
+  String get modellLensfunTitel => 'Lens profiles (Lensfun)';
+
+  @override
+  String get modellLensfunText =>
+      'Distortion, lateral chromatic aberration and vignetting of more than 1,500 lenses on over 1,000 cameras, for RAW photos in Develop – mainly on Linux and Windows; on the Mac only where Core Image does not know the lens itself. 56 files, 5.2 MB in total. A fixed state of the Lensfun database that is updated together with Photo Vault.';
+
+  @override
+  String get modellLensfunLizenz => 'CC BY-SA 3.0 (Lensfun project)';
 
   @override
   String get aufgOcrModell => 'the text recognition model';

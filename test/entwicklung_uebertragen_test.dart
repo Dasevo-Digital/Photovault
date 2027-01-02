@@ -152,6 +152,10 @@ void main() {
         grain: 0,
         defringePurple: 0,
         defringeGreen: 0,
+        lensDistortion: 0,
+        lensVignetting: 0,
+        lensTcaRed: 0,
+        lensTcaBlue: 0,
         updatedAt: DateTime.now(),
       ),
     );

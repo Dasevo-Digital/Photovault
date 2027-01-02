@@ -26,6 +26,10 @@ mixin _Verlauf on _EntwickelnBasis {
     grain: e.grain,
     defringePurple: e.defringePurple,
     defringeGreen: e.defringeGreen,
+    lensDistortion: e.lensDistortion,
+    lensVignetting: e.lensVignetting,
+    lensTcaRed: e.lensTcaRed,
+    lensTcaBlue: e.lensTcaBlue,
     lensCorrectionEnabled: e.lensCorrectionEnabled,
     toneCurve: toneCurveAus(e.toneCurveJson),
     colorMixer: colorMixerAus(e.colorMixerJson),
@@ -49,6 +53,10 @@ mixin _Verlauf on _EntwickelnBasis {
       _grain = stand.grain;
       _defringePurple = stand.defringePurple;
       _defringeGreen = stand.defringeGreen;
+      _lensDistortion = stand.lensDistortion;
+      _lensVignetting = stand.lensVignetting;
+      _lensTcaRed = stand.lensTcaRed;
+      _lensTcaBlue = stand.lensTcaBlue;
       _lutStaerke = stand.lutStrength;
       _lensCorrectionEnabled = stand.lensCorrectionEnabled;
       _toneCurve = stand.toneCurve;
@@ -281,6 +289,10 @@ mixin _Verlauf on _EntwickelnBasis {
           grain: Value(a.grain),
           defringePurple: Value(a.defringePurple),
           defringeGreen: Value(a.defringeGreen),
+          lensDistortion: Value(a.lensDistortion),
+          lensVignetting: Value(a.lensVignetting),
+          lensTcaRed: Value(a.lensTcaRed),
+          lensTcaBlue: Value(a.lensTcaBlue),
           lutPath: Value(_lutPfad),
           lutStrength: Value(a.lutStrength),
           toneCurveJson: Value(
@@ -346,6 +358,10 @@ mixin _Verlauf on _EntwickelnBasis {
       _grain = gewaehlt.grain;
       _defringePurple = gewaehlt.defringePurple;
       _defringeGreen = gewaehlt.defringeGreen;
+      _lensDistortion = gewaehlt.lensDistortion;
+      _lensVignetting = gewaehlt.lensVignetting;
+      _lensTcaRed = gewaehlt.lensTcaRed;
+      _lensTcaBlue = gewaehlt.lensTcaBlue;
       _lensCorrectionEnabled = gewaehlt.lensCorrectionEnabled;
       _lutStaerke = gewaehlt.lutStrength;
       _toneCurve = toneCurveAus(gewaehlt.toneCurveJson);
@@ -395,6 +411,10 @@ mixin _Verlauf on _EntwickelnBasis {
         grain: a.grain,
         defringePurple: a.defringePurple,
         defringeGreen: a.defringeGreen,
+        lensDistortion: a.lensDistortion,
+        lensVignetting: a.lensVignetting,
+        lensTcaRed: a.lensTcaRed,
+        lensTcaBlue: a.lensTcaBlue,
         lutPath: _lutPfad,
         lutStrength: a.lutStrength,
         lensCorrectionEnabled: a.lensCorrectionEnabled,
@@ -433,6 +453,10 @@ mixin _Verlauf on _EntwickelnBasis {
       _grain = w.grain;
       _defringePurple = w.defringePurple;
       _defringeGreen = w.defringeGreen;
+      _lensDistortion = w.lensDistortion;
+      _lensVignetting = w.lensVignetting;
+      _lensTcaRed = w.lensTcaRed;
+      _lensTcaBlue = w.lensTcaBlue;
       _lutStaerke = w.lutStrength;
       _lensCorrectionEnabled = w.lensCorrectionEnabled;
       _toneCurve = toneCurveAus(w.toneCurveJson);
@@ -469,6 +493,10 @@ mixin _Verlauf on _EntwickelnBasis {
       grain: a.grain,
       defringePurple: a.defringePurple,
       defringeGreen: a.defringeGreen,
+      lensDistortion: a.lensDistortion,
+      lensVignetting: a.lensVignetting,
+      lensTcaRed: a.lensTcaRed,
+      lensTcaBlue: a.lensTcaBlue,
       lutPath: _lutPfad,
       lutStrength: a.lutStrength,
       lensCorrectionEnabled: a.lensCorrectionEnabled,

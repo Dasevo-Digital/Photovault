@@ -1909,7 +1909,36 @@ END''',
         'hat_gain_map',
       );
     }
+    if (from < 113) {
+      // Objektivkorrektur von Hand (#792). 0 ist, was bis 112 für jedes
+      // Foto, jeden Verlaufseintrag und jede Vorgabe galt. Ältere Geräte
+      // lesen die Bibliothek weiter; die Spalten kennen sie nur nicht.
+      for (final (tabelle, name) in <(TableInfo, String)>[
+        (developSettings, 'develop_settings'),
+        (developHistory, 'develop_history'),
+        (developPresets, 'develop_presets'),
+      ]) {
+        for (final spalte in neueEntwicklungsspalten113) {
+          await _addColumnIfMissing(
+            m,
+            tabelle,
+            tabelle.columnsByName[spalte]!,
+            name,
+            spalte,
+          );
+        }
+      }
+    }
   }
+
+  /// Die Spalten, die Schritt 113 in Einstellungen, Verlauf und Vorgaben
+  /// anlegt, mit ihren Namen in SQL.
+  static const neueEntwicklungsspalten113 = [
+    'lens_distortion',
+    'lens_vignetting',
+    'lens_tca_red',
+    'lens_tca_blue',
+  ];
 
   /// Die Spalten, die Schritt 110 in den Entwicklungstabellen anlegt, mit
   /// ihren Namen in SQL. Nicht jede steht in jeder Tabelle – was eine

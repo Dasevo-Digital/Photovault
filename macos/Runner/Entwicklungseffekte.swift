@@ -391,4 +391,153 @@ enum Entwicklungseffekte {
         let licht = CIVector(x: CGFloat(karte.licht.0), y: CGFloat(karte.licht.1), z: CGFloat(karte.licht.2))
         return kern.apply(extent: e, arguments: [bild, kartenbild, licht, staerke]) ?? bild
     }
+
+    // MARK: Objektivkorrektur
+
+    /// Verzeichnung, Farbquerfehler und Randabdunklung (#792): ein Profil
+    /// aus Lensfun und die Handregler. Die Zahlen kommen fertig aus Dart
+    /// (Objektivprofil.alsKanalwerte in
+    /// packages/kern/lib/services/objektivprofil.dart, dort die Formeln und
+    /// ihre Tests); der Kern setzt sie nur ein, Zeile für Zeile wie der
+    /// Block „Objektivkorrektur“ in shaders/develop_adjustments.frag.
+    struct Objektivwerte {
+        var verzeichnung: [Float] = [1, 0, 0, 0, 0]
+        var rot: [Float] = [1, 0, 0]
+        var blau: [Float] = [1, 0, 0]
+        var randabdunklung: [Float] = [0, 0, 0]
+        var verzeichnungsmass: Float = 1
+        var farbquerfehlermass: Float = 1
+        var randabdunklungsmass: Float = 1
+        var handVerzeichnung: Float = 0
+        var handRandabdunklung: Float = 0
+        var handRot: Float = 1
+        var handBlau: Float = 1
+        var hoechsteAufhellung: Float = 8
+
+        /// Aus der Karte über den Kanal; `nil`, wenn sie fehlt oder nicht
+        /// vollständig ist – dann bleibt das Bild, wie es ist.
+        static func aus(_ wert: Any?) -> Objektivwerte? {
+            guard let m = wert as? [String: Any] else { return nil }
+            func liste(_ k: String, _ n: Int) -> [Float]? {
+                guard let l = m[k] as? [Any], l.count == n else { return nil }
+                let z = l.compactMap { ($0 as? NSNumber)?.floatValue }
+                return z.count == n ? z : nil
+            }
+            func zahl(_ k: String) -> Float? { (m[k] as? NSNumber)?.floatValue }
+            guard let v = liste("verzeichnung", 5), let r = liste("rot", 3),
+                  let b = liste("blau", 3), let k = liste("randabdunklung", 3),
+                  let mv = zahl("verzeichnungsmass"), let mt = zahl("farbquerfehlermass"),
+                  let mr = zahl("randabdunklungsmass"), let hv = zahl("handVerzeichnung"),
+                  let hr = zahl("handRandabdunklung"), let hrot = zahl("handRot"),
+                  let hblau = zahl("handBlau"), let hoechste = zahl("hoechsteAufhellung")
+            else { return nil }
+            return Objektivwerte(
+                verzeichnung: v, rot: r, blau: b, randabdunklung: k,
+                verzeichnungsmass: mv, farbquerfehlermass: mt, randabdunklungsmass: mr,
+                handVerzeichnung: hv, handRandabdunklung: hr, handRot: hrot, handBlau: hblau,
+                hoechsteAufhellung: hoechste
+            )
+        }
+
+        /// Wie Objektivprofil.faktor: um diesen Faktor liegt Grün im
+        /// Abstand r (halbe Diagonalen) weiter aussen.
+        func faktor(_ r: Double) -> Double {
+            let x = r * Double(verzeichnungsmass)
+            let v = verzeichnung.map(Double.init)
+            let profil = v[0] + x * (v[1] + x * (v[2] + x * (v[3] + x * v[4])))
+            return profil * (1 - Double(handVerzeichnung) * r * r)
+        }
+
+        func farbe(_ k: [Float], _ hand: Float, _ rg: Double) -> Double {
+            let t = rg * Double(farbquerfehlermass)
+            return (Double(k[0]) + t * (Double(k[1]) + t * Double(k[2]))) * Double(hand)
+        }
+
+        /// Ob Punkte verschoben werden; sonst wird nur aufgehellt.
+        var verschiebt: Bool {
+            verzeichnung != [1, 0, 0, 0, 0] || rot != [1, 0, 0] || blau != [1, 0, 0]
+                || handVerzeichnung != 0 || handRot != 1 || handBlau != 1
+        }
+
+        /// Wie Objektivprofil.massstab: der Massstab, mit dem das Ergebnis
+        /// den Rahmen ohne leere Ränder füllt.
+        func massstab(_ breite: Double, _ hoehe: Double) -> Double {
+            guard verschiebt, breite > 0, hoehe > 0 else { return 1 }
+            let innen = min(breite, hoehe) / (breite * breite + hoehe * hoehe).squareRoot()
+            var s = 1.0
+            for _ in 0..<30 {
+                var groesster = 0.0
+                for k in 0...64 {
+                    let r = s * (innen + (1 - innen) * Double(k) / 64)
+                    let g = faktor(r)
+                    let rg = r * g
+                    let m = g * max(1, max(farbe(rot, handRot, rg), farbe(blau, handBlau, rg)))
+                    if m > groesster { groesster = m }
+                }
+                if groesster <= 0 { return 1 }
+                let neu = min(2, max(0.5, 1 / groesster))
+                if abs(neu - s) < 1e-12 { return neu }
+                s = neu
+            }
+            return s
+        }
+    }
+
+    private static let objektivKern = CIKernel(source: """
+        kernel vec4 objektiv(sampler bild, vec2 mitte, float halbeDiagonale, float s,
+                             vec4 v, float v4, vec3 rot, vec3 blau, vec3 rand,
+                             vec3 masse, vec4 hand, float hoechste) {
+          vec2 d = (destCoord() - mitte) * s;
+          float r = length(d) / halbeDiagonale;
+          float x = r * masse.x;
+          float g = (v.x + x * (v.y + x * (v.z + x * (v.w + x * v4)))) * (1.0 - hand.x * r * r);
+          vec2 dg = d * g;
+          float rg = r * g;
+          float t = rg * masse.y;
+          float fr = (rot.x + t * (rot.y + t * rot.z)) * hand.z;
+          float fb = (blau.x + t * (blau.y + t * blau.z)) * hand.w;
+          vec4 q = sample(bild, samplerTransform(bild, mitte + dg));
+          float cr = sample(bild, samplerTransform(bild, mitte + dg * fr)).r;
+          float cb = sample(bild, samplerTransform(bild, mitte + dg * fb)).b;
+          float y = rg * masse.z;
+          float y2 = y * y;
+          float durchlass = (1.0 + y2 * (rand.x + y2 * (rand.y + y2 * rand.z))) * (1.0 - hand.y * rg * rg);
+          return vec4(vec3(cr, q.g, cb) / max(durchlass, 1.0 / hoechste), q.a);
+        }
+        """)
+
+    /// Wendet [w] auf [bild] an. Core Image rechnet linear, die Aufhellung
+    /// braucht also keine Umrechnung. Ohne übersetzbaren Kern bleibt das
+    /// Bild, wie es ist.
+    static func objektiv(_ bild: CIImage, _ w: Objektivwerte) -> CIImage {
+        guard let kern = objektivKern else { return bild }
+        let e = bild.extent
+        guard e.width > 0, e.height > 0, !e.isInfinite else { return bild }
+        let s = w.massstab(Double(e.width), Double(e.height))
+        let halbeDiagonale = (e.width * e.width + e.height * e.height).squareRoot() / 2
+        let v = w.verzeichnung.map { CGFloat($0) }
+        func vek3(_ l: [Float]) -> CIVector {
+            CIVector(x: CGFloat(l[0]), y: CGFloat(l[1]), z: CGFloat(l[2]))
+        }
+        return kern.apply(
+            extent: e,
+            // Jeder Punkt kann von überall her kommen; das ganze Bild genügt
+            // immer, weil der Massstab innerhalb des Rahmens bleibt.
+            roiCallback: { _, _ in e },
+            arguments: [
+                bild.clampedToExtent(),
+                CIVector(x: e.midX, y: e.midY),
+                Float(halbeDiagonale),
+                Float(s),
+                CIVector(x: v[0], y: v[1], z: v[2], w: v[3]),
+                Float(v[4]),
+                vek3(w.rot),
+                vek3(w.blau),
+                vek3(w.randabdunklung),
+                CIVector(x: CGFloat(w.verzeichnungsmass), y: CGFloat(w.farbquerfehlermass), z: CGFloat(w.randabdunklungsmass)),
+                CIVector(x: CGFloat(w.handVerzeichnung), y: CGFloat(w.handRandabdunklung), z: CGFloat(w.handRot), w: CGFloat(w.handBlau)),
+                w.hoechsteAufhellung,
+            ]
+        )?.cropped(to: e) ?? bild
+    }
 }

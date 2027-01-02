@@ -1380,16 +1380,58 @@ mixin _Bedienfelder on _EntwickelnBasis {
       // Stand noch geladen wird, bleibt er bedienbar – die Abfrage
       // dauert Millisekunden, aber ein kurz gesperrter Schalter wäre
       // irritierender als einer, der einmal zu viel reagiert.
+      //
+      // Ein Profil aus Lensfun (#792) gibt dem Schalter etwas zu tun, auch
+      // wo die Kamera selbst nichts weiss.
       value: _lensCorrectionEnabled,
       onChanged: switch (_korrekturstand) {
         Objektivkorrekturstand.keinRaw ||
-        Objektivkorrekturstand.nichtInDatenbank ||
         Objektivkorrekturstand.nichtLesbar => null,
+        Objektivkorrekturstand.nichtInDatenbank
+            when !(_lensfunSuche?.gefunden ?? false) =>
+          null,
         _ => (v) {
           setState(() => _lensCorrectionEnabled = v);
           _scheduleRerender();
         },
       },
+    ),
+    ObjektivprofilHinweis(
+      stand: _korrekturstand,
+      suche: _lensfunSuche,
+      kamera: _lensfunKamera,
+      coreImageKenntObjektiv: !DevelopRender.istMassgeblich,
+    ),
+    const SizedBox(height: AppSpacing.sm),
+    // Von Hand (#792): wirkt auf jedes Foto, mit oder ohne Profil. Der
+    // Shader rechnet dieselbe Formel wie Core Image – live genau.
+    _slider(
+      AppTexte.of(context).entwObjektivVerzeichnung,
+      _lensDistortion,
+      -1,
+      1,
+      (v) => setState(() => _lensDistortion = v),
+    ),
+    _slider(
+      AppTexte.of(context).entwObjektivRandabdunklung,
+      _lensVignetting,
+      -1,
+      1,
+      (v) => setState(() => _lensVignetting = v),
+    ),
+    _slider(
+      AppTexte.of(context).entwObjektivRot,
+      _lensTcaRed,
+      -1,
+      1,
+      (v) => setState(() => _lensTcaRed = v),
+    ),
+    _slider(
+      AppTexte.of(context).entwObjektivBlau,
+      _lensTcaBlue,
+      -1,
+      1,
+      (v) => setState(() => _lensTcaBlue = v),
     ),
   ];
 

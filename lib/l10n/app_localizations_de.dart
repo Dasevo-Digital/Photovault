@@ -6534,6 +6534,70 @@ class AppTexteDe extends AppTexte {
   String get entwFarbsaumGruen => 'Farbsaum Grün';
 
   @override
+  String get entwObjektivVerzeichnung => 'Verzeichnung';
+
+  @override
+  String get entwObjektivRandabdunklung => 'Randabdunklung';
+
+  @override
+  String get entwObjektivRot => 'Farbquerfehler Rot';
+
+  @override
+  String get entwObjektivBlau => 'Farbquerfehler Blau';
+
+  @override
+  String get entwObjektivTeilVerzeichnung => 'Verzeichnung';
+
+  @override
+  String get entwObjektivTeilFarbquerfehler => 'Farbquerfehler';
+
+  @override
+  String get entwObjektivTeilRandabdunklung => 'Randabdunklung';
+
+  @override
+  String get entwObjektivHandHinweis =>
+      'Die Regler darunter korrigieren von Hand – zusätzlich zum Profil oder ohne eines.';
+
+  @override
+  String entwObjektivprofilGefunden(
+    String objektiv,
+    String kamera,
+    String teile,
+  ) {
+    return 'Profil aus Lensfun: $objektiv an $kamera. Korrigiert: $teile.';
+  }
+
+  @override
+  String get entwObjektivprofilOhneVerzeichnung =>
+      'Die Verzeichnung korrigieren die Daten der Kamera, Farbquerfehler und Randabdunklung das Profil.';
+
+  @override
+  String get entwObjektivprofilKeineDatenbank =>
+      'Kein Objektivprofil: Die Objektivprofile (Lensfun) sind nicht geladen – unter Einstellungen → KI-Modelle.';
+
+  @override
+  String get entwObjektivprofilKeineAngaben =>
+      'Kein Objektivprofil: Die Datei nennt die Kamera nicht.';
+
+  @override
+  String entwObjektivprofilKameraUnbekannt(String kamera) {
+    return 'Kein Objektivprofil: Lensfun kennt die Kamera $kamera nicht.';
+  }
+
+  @override
+  String entwObjektivprofilObjektivUnbekannt(String objektiv) {
+    return 'Kein Objektivprofil: Lensfun kennt das Objektiv $objektiv an dieser Kamera nicht.';
+  }
+
+  @override
+  String get entwObjektivprofilOhneObjektivname =>
+      'Kein Objektivprofil: Die Datei nennt das Objektiv nicht.';
+
+  @override
+  String get entwObjektivprofilKeineBrennweite =>
+      'Kein Objektivprofil: Die Datei nennt die Brennweite nicht.';
+
+  @override
   String get entwLutKeine => 'Keine Farbtabelle';
 
   @override
@@ -8502,6 +8566,16 @@ class AppTexteDe extends AppTexte {
 
   @override
   String get modellOcrLizenz => 'Apache 2.0 (PaddleOCR)';
+
+  @override
+  String get modellLensfunTitel => 'Objektivprofile (Lensfun)';
+
+  @override
+  String get modellLensfunText =>
+      'Verzeichnung, Farbquerfehler und Randabdunklung von gut 1500 Objektiven an über 1000 Kameras, für RAW-Fotos im Entwickeln – vor allem unter Linux und Windows; am Mac nur, wo Core Image das Objektiv nicht selbst kennt. 56 Dateien, zusammen 5,2 MB. Ein fester Stand der Lensfun-Datenbank, der mit Photo Vault aktualisiert wird.';
+
+  @override
+  String get modellLensfunLizenz => 'CC BY-SA 3.0 (Lensfun-Projekt)';
 
   @override
   String get aufgOcrModell => 'das Texterkennungs-Modell';

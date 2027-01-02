@@ -2014,6 +2014,18 @@ class AppTexteEn extends AppTexte {
   String get entwFarbsaumGruen => 'Green fringe';
 
   @override
+  String get entwObjektivVerzeichnung => 'Distortion';
+
+  @override
+  String get entwObjektivRandabdunklung => 'Lens vignetting';
+
+  @override
+  String get entwObjektivRot => 'Chromatic aberration red';
+
+  @override
+  String get entwObjektivBlau => 'Chromatic aberration blue';
+
+  @override
   String get entwAutoWeiss => 'Automatic white balance';
 
   @override

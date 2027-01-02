@@ -46,9 +46,18 @@ class Entwicklungsstand {
       throw const FormatException('pv_variante_format');
     }
     final frueher = gelesen == 1;
-    var settings = DevelopSettingsData.fromJson(
-      (j['einstellungen'] as Map).cast<String, dynamic>(),
-    );
+    final einstellungen = (j['einstellungen'] as Map).cast<String, dynamic>();
+    // Die Handregler der Objektivkorrektur kamen mit Schema 113 (#792); ein
+    // Stand von davor kennt sie nicht und meinte 0.
+    for (final k in const [
+      'lensDistortion',
+      'lensVignetting',
+      'lensTcaRed',
+      'lensTcaBlue',
+    ]) {
+      einstellungen.putIfAbsent(k, () => 0.0);
+    }
+    var settings = DevelopSettingsData.fromJson(einstellungen);
     Bildzuschnitt.aus(settings.cropJson);
     var masken = [
       for (final m in j['masken'] as List)
@@ -93,6 +102,10 @@ class Entwicklungsstand {
       settings.grain,
       settings.defringePurple,
       settings.defringeGreen,
+      settings.lensDistortion,
+      settings.lensVignetting,
+      settings.lensTcaRed,
+      settings.lensTcaBlue,
       settings.lutStrength,
       if (settings.temperature != null) settings.temperature!,
       if (settings.tint != null) settings.tint!,

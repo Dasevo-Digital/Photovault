@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kern/db/database.dart';
 import 'package:kern/services/entwicklungsvariante.dart';
@@ -24,6 +26,10 @@ void main() {
     grain: 0,
     defringePurple: 0,
     defringeGreen: 0,
+    lensDistortion: 0,
+    lensVignetting: 0,
+    lensTcaRed: 0,
+    lensTcaBlue: 0,
     clarity: 0,
     vignette: 0,
     lutStrength: 1,
@@ -88,6 +94,23 @@ void main() {
     final s = Entwicklungsstand.decode(text(null, null, fassung: 1));
     expect(s.einstellungen.temperature, isNull);
     expect(s.masken.single.temperature, isNull);
+  });
+
+  test('ein Stand von vor Schema 113 liest sich ohne Handregler (#792)', () {
+    final j = jsonDecode(text(4000, null)) as Map<String, dynamic>;
+    final e = j['einstellungen'] as Map<String, dynamic>;
+    for (final k in [
+      'lensDistortion',
+      'lensVignetting',
+      'lensTcaRed',
+      'lensTcaBlue',
+    ]) {
+      expect(e.remove(k), 0.0, reason: k);
+    }
+    final s = Entwicklungsstand.decode(jsonEncode(j));
+    expect(s.einstellungen.lensDistortion, 0);
+    expect(s.einstellungen.lensTcaBlue, 0);
+    expect(s.einstellungen.exposure, 0.5);
   });
 
   test('eine unbekannte Fassung wird abgelehnt', () {

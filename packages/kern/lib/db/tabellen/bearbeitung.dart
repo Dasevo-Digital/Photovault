@@ -78,6 +78,12 @@ class DevelopPresets extends Table {
   RealColumn get defringePurple => real().withDefault(const Constant(0))();
   RealColumn get defringeGreen => real().withDefault(const Constant(0))();
 
+  /// Wie in [DevelopSettings]. Seit Schema 113 (#792).
+  RealColumn get lensDistortion => real().withDefault(const Constant(0))();
+  RealColumn get lensVignetting => real().withDefault(const Constant(0))();
+  RealColumn get lensTcaRed => real().withDefault(const Constant(0))();
+  RealColumn get lensTcaBlue => real().withDefault(const Constant(0))();
+
   /// Der Pfad der Farbtabelle wandert mit. Zeigt er ins Leere, weil die
   /// `.cube`-Datei inzwischen fehlt, greift die Vorgabe ohne sie – der
   /// Rest der Werte ist deswegen nicht falsch.
@@ -292,6 +298,18 @@ class DevelopSettings extends Table {
   RealColumn get defringePurple => real().withDefault(const Constant(0))();
   RealColumn get defringeGreen => real().withDefault(const Constant(0))();
 
+  /// Objektivkorrektur von Hand, je -1..1 (#792): Verzeichnung (positiv
+  /// gegen Tonne), Randabdunklung (positiv hellt die Ecken auf) und
+  /// Farbquerfehler für Rot und Blau. Sie wirken zusätzlich zum
+  /// Objektivprofil aus Lensfun oder statt seiner, wenn keines passt oder
+  /// [lensCorrectionEnabled] es abschaltet. Die Rechnung steht in
+  /// `services/objektivprofil.dart`. Seit Schema 113; 0 ist, was bis
+  /// dahin für jedes Foto galt.
+  RealColumn get lensDistortion => real().withDefault(const Constant(0))();
+  RealColumn get lensVignetting => real().withDefault(const Constant(0))();
+  RealColumn get lensTcaRed => real().withDefault(const Constant(0))();
+  RealColumn get lensTcaBlue => real().withDefault(const Constant(0))();
+
   /// Eine importierte Farbtabelle (`.cube`), relativ zur Bibliothek, und
   /// wie stark sie wirkt.
   ///
@@ -383,6 +401,12 @@ class DevelopHistory extends Table {
   RealColumn get grain => real().withDefault(const Constant(0))();
   RealColumn get defringePurple => real().withDefault(const Constant(0))();
   RealColumn get defringeGreen => real().withDefault(const Constant(0))();
+
+  /// Wie in [DevelopSettings]. Seit Schema 113 (#792).
+  RealColumn get lensDistortion => real().withDefault(const Constant(0))();
+  RealColumn get lensVignetting => real().withDefault(const Constant(0))();
+  RealColumn get lensTcaRed => real().withDefault(const Constant(0))();
+  RealColumn get lensTcaBlue => real().withDefault(const Constant(0))();
   TextColumn get lutPath => text().nullable()();
   RealColumn get lutStrength => real().withDefault(const Constant(1))();
 

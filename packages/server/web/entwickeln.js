@@ -33,6 +33,10 @@ uniform vec2 uSize;
 uniform vec2 uQuelle;
 uniform float uExposure, uTemperature, uTint, uContrast, uShadows, uHighlights;
 uniform float uApplyWhiteBalance, uCurveActive, uMixerActive, uCubeSize;
+// Objektivkorrektur von Hand (#792), wie entwObjektiv sie verrechnet. Ein
+// Profil aus Lensfun gibt es im Browser nicht.
+uniform float uLensActive, uLensScale;
+uniform vec4 uLensManual;
 uniform sampler2D uTexture, uCurveLut, uColorCube;
 out vec4 fragColor;
 ${ENTW_FARBRAUM}
@@ -61,8 +65,24 @@ vec3 farbwuerfel(vec3 c) {
 }
 void main() {
   vec2 uv = gl_FragCoord.xy / uSize;
-  vec4 quelle = texture(uTexture, uv);
-  vec3 c = srgbToLinear(quelle.rgb);
+  vec4 quelle;
+  vec3 c;
+  if (uLensActive > 0.5) {
+    vec2 mitte = uSize * 0.5;
+    vec2 d = (gl_FragCoord.xy - mitte) * uLensScale;
+    float r = length(d) / length(mitte);
+    float g = 1.0 - uLensManual.x * r * r;
+    vec2 dg = d * g;
+    float rg = r * g;
+    quelle = texture(uTexture, (mitte + dg) / uSize);
+    float rot = texture(uTexture, (mitte + dg * uLensManual.z) / uSize).r;
+    float blau = texture(uTexture, (mitte + dg * uLensManual.w) / uSize).b;
+    c = srgbToLinear(vec3(rot, quelle.g, blau));
+    c *= 1.0 / max(1.0 - uLensManual.y * rg * rg, 1.0 / 8.0);
+  } else {
+    quelle = texture(uTexture, uv);
+    c = srgbToLinear(quelle.rgb);
+  }
   c *= pow(2.0, uExposure);
   if (uApplyWhiteBalance > 0.5) c *= whiteBalanceGain(uTemperature, uTint);
   c = (c - 0.5) * (1.0 + uContrast) + 0.5;
@@ -347,7 +367,40 @@ const ENTW_REGLER = [
   { spalte: 'grain', name: 'Körnung', min: 0, max: 1, schritt: 0.01 },
   { spalte: 'defringe_purple', name: 'Farbsaum Violett', min: 0, max: 1, schritt: 0.01 },
   { spalte: 'defringe_green', name: 'Farbsaum Grün', min: 0, max: 1, schritt: 0.01 },
+  { spalte: 'lens_distortion', name: 'Verzeichnung', min: -1, max: 1, schritt: 0.01 },
+  { spalte: 'lens_vignetting', name: 'Randabdunklung', min: -1, max: 1, schritt: 0.01 },
+  { spalte: 'lens_tca_red', name: 'Farbquerfehler Rot', min: -1, max: 1, schritt: 0.01 },
+  { spalte: 'lens_tca_blue', name: 'Farbquerfehler Blau', min: -1, max: 1, schritt: 0.01 },
 ];
+
+// Die Handregler der Objektivkorrektur (#792) wie Objektivprofil in
+// packages/kern/lib/services/objektivprofil.dart: dieselben Beiwerte
+// (handVerzeichnungsbeiwert 0,12, handRandbeiwert 0,5, handFarbbeiwert
+// 0,001) und derselbe Massstab, damit keine leeren Ränder entstehen.
+function entwObjektiv(werte, breite, hoehe) {
+  const hv = 0.12 * (werte.lens_distortion || 0);
+  const hr = 0.5 * (werte.lens_vignetting || 0);
+  const fr = 1 + 0.001 * (werte.lens_tca_red || 0);
+  const fb = 1 + 0.001 * (werte.lens_tca_blue || 0);
+  const an = hv !== 0 || hr !== 0 || fr !== 1 || fb !== 1;
+  let s = 1;
+  if (an && (hv !== 0 || fr !== 1 || fb !== 1)) {
+    const innen = Math.min(breite, hoehe) / Math.hypot(breite, hoehe);
+    for (let schritt = 0; schritt < 30; schritt++) {
+      let groesster = 0;
+      for (let k = 0; k <= 64; k++) {
+        const r = s * (innen + ((1 - innen) * k) / 64);
+        const g = 1 - hv * r * r;
+        groesster = Math.max(groesster, g * Math.max(1, fr, fb));
+      }
+      if (groesster <= 0) break;
+      const neu = Math.min(2, Math.max(0.5, 1 / groesster));
+      if (Math.abs(neu - s) < 1e-12) { s = neu; break; }
+      s = neu;
+    }
+  }
+  return { an, s, hv, hr, fr, fb };
+}
 
 // develop_nachbarn.dart
 const ENTW_SCHAERFE_SIGMA = 1.69;
@@ -463,7 +516,11 @@ function entwRechne(k, werte, breite, hoehe, weg) {
   const neu = () => { const f = entwFlaeche(gl, breite, hoehe); weg.push(f); return f; };
   const wb = werte.temperature != null;
   let x = neu();
-  entwZeichne(k, k.anpassung, x, breite, hoehe, (f, bild) => {
+  const objektiv = entwObjektiv(werte, breite, hoehe);
+  entwZeichne(k, k.anpassung, x, breite, hoehe, (f, bild, f2, f4) => {
+    f('uLensActive', objektiv.an ? 1 : 0);
+    f('uLensScale', objektiv.s);
+    f4('uLensManual', objektiv.hv, objektiv.hr, objektiv.fr, objektiv.fb);
     f('uExposure', werte.exposure);
     f('uTemperature', wb ? werte.temperature : 6500);
     f('uTint', wb ? (werte.tint ?? 0) : 0);
@@ -605,7 +662,7 @@ function entwSchneide(quelle, z) {
   return ziel;
 }
 
-const ENTW_NEUTRAL = { exposure: 0, contrast: 0, highlights: 0, shadows: 0, temperature: null, tint: null, clarity: 0, sharpness: 0, noise_reduction: 0, vignette: 0, dehaze: 0, structure: 0, grain: 0, defringe_purple: 0, defringe_green: 0 };
+const ENTW_NEUTRAL = { exposure: 0, contrast: 0, highlights: 0, shadows: 0, temperature: null, tint: null, clarity: 0, sharpness: 0, noise_reduction: 0, vignette: 0, dehaze: 0, structure: 0, grain: 0, defringe_purple: 0, defringe_green: 0, lens_distortion: 0, lens_vignetting: 0, lens_tca_red: 0, lens_tca_blue: 0 };
 
 // Auf den Bildschirm, in der Grösse der Leinwand.
 function entwZeigeJetzt() {
@@ -748,6 +805,10 @@ async function zeigeEntwickeln(id) {
       grain: e.grain ?? 0,
       defringe_purple: e.defringe_purple ?? 0,
       defringe_green: e.defringe_green ?? 0,
+      lens_distortion: e.lens_distortion ?? 0,
+      lens_vignetting: e.lens_vignetting ?? 0,
+      lens_tca_red: e.lens_tca_red ?? 0,
+      lens_tca_blue: e.lens_tca_blue ?? 0,
     },
   };
   const { gl } = k;

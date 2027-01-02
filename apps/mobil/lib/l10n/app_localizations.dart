@@ -3085,6 +3085,30 @@ abstract class AppTexte {
   /// **'Farbsaum Grün'**
   String get entwFarbsaumGruen;
 
+  /// No description provided for @entwObjektivVerzeichnung.
+  ///
+  /// In de, this message translates to:
+  /// **'Verzeichnung'**
+  String get entwObjektivVerzeichnung;
+
+  /// No description provided for @entwObjektivRandabdunklung.
+  ///
+  /// In de, this message translates to:
+  /// **'Randabdunklung'**
+  String get entwObjektivRandabdunklung;
+
+  /// No description provided for @entwObjektivRot.
+  ///
+  /// In de, this message translates to:
+  /// **'Farbquerfehler Rot'**
+  String get entwObjektivRot;
+
+  /// No description provided for @entwObjektivBlau.
+  ///
+  /// In de, this message translates to:
+  /// **'Farbquerfehler Blau'**
+  String get entwObjektivBlau;
+
   /// No description provided for @entwAutoWeiss.
   ///
   /// In de, this message translates to:

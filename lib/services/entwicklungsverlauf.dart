@@ -155,7 +155,11 @@ List<Entwicklungswerkzeug> geaenderteWerkzeuge(
   );
   pruefe(
     Entwicklungswerkzeug.objektivkorrektur,
-    vorher.lensCorrectionEnabled != nachher.lensCorrectionEnabled,
+    vorher.lensCorrectionEnabled != nachher.lensCorrectionEnabled ||
+        _andersD(vorher.lensDistortion, nachher.lensDistortion) ||
+        _andersD(vorher.lensVignetting, nachher.lensVignetting) ||
+        _andersD(vorher.lensTcaRed, nachher.lensTcaRed) ||
+        _andersD(vorher.lensTcaBlue, nachher.lensTcaBlue),
   );
 
   return werkzeuge;

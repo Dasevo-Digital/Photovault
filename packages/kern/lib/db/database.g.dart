@@ -11220,6 +11220,54 @@ class $DevelopSettingsTable extends DevelopSettings
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _lensDistortionMeta = const VerificationMeta(
+    'lensDistortion',
+  );
+  @override
+  late final GeneratedColumn<double> lensDistortion = GeneratedColumn<double>(
+    'lens_distortion',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _lensVignettingMeta = const VerificationMeta(
+    'lensVignetting',
+  );
+  @override
+  late final GeneratedColumn<double> lensVignetting = GeneratedColumn<double>(
+    'lens_vignetting',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _lensTcaRedMeta = const VerificationMeta(
+    'lensTcaRed',
+  );
+  @override
+  late final GeneratedColumn<double> lensTcaRed = GeneratedColumn<double>(
+    'lens_tca_red',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _lensTcaBlueMeta = const VerificationMeta(
+    'lensTcaBlue',
+  );
+  @override
+  late final GeneratedColumn<double> lensTcaBlue = GeneratedColumn<double>(
+    'lens_tca_blue',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
   static const VerificationMeta _lutPathMeta = const VerificationMeta(
     'lutPath',
   );
@@ -11296,6 +11344,10 @@ class $DevelopSettingsTable extends DevelopSettings
     grain,
     defringePurple,
     defringeGreen,
+    lensDistortion,
+    lensVignetting,
+    lensTcaRed,
+    lensTcaBlue,
     lutPath,
     lutStrength,
     toneCurveJson,
@@ -11439,6 +11491,42 @@ class $DevelopSettingsTable extends DevelopSettings
         ),
       );
     }
+    if (data.containsKey('lens_distortion')) {
+      context.handle(
+        _lensDistortionMeta,
+        lensDistortion.isAcceptableOrUnknown(
+          data['lens_distortion']!,
+          _lensDistortionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('lens_vignetting')) {
+      context.handle(
+        _lensVignettingMeta,
+        lensVignetting.isAcceptableOrUnknown(
+          data['lens_vignetting']!,
+          _lensVignettingMeta,
+        ),
+      );
+    }
+    if (data.containsKey('lens_tca_red')) {
+      context.handle(
+        _lensTcaRedMeta,
+        lensTcaRed.isAcceptableOrUnknown(
+          data['lens_tca_red']!,
+          _lensTcaRedMeta,
+        ),
+      );
+    }
+    if (data.containsKey('lens_tca_blue')) {
+      context.handle(
+        _lensTcaBlueMeta,
+        lensTcaBlue.isAcceptableOrUnknown(
+          data['lens_tca_blue']!,
+          _lensTcaBlueMeta,
+        ),
+      );
+    }
     if (data.containsKey('lut_path')) {
       context.handle(
         _lutPathMeta,
@@ -11561,6 +11649,22 @@ class $DevelopSettingsTable extends DevelopSettings
         DriftSqlType.double,
         data['${effectivePrefix}defringe_green'],
       )!,
+      lensDistortion: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}lens_distortion'],
+      )!,
+      lensVignetting: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}lens_vignetting'],
+      )!,
+      lensTcaRed: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}lens_tca_red'],
+      )!,
+      lensTcaBlue: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}lens_tca_blue'],
+      )!,
       lutPath: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}lut_path'],
@@ -11640,6 +11744,18 @@ class DevelopSettingsData extends DataClass
   final double defringePurple;
   final double defringeGreen;
 
+  /// Objektivkorrektur von Hand, je -1..1 (#792): Verzeichnung (positiv
+  /// gegen Tonne), Randabdunklung (positiv hellt die Ecken auf) und
+  /// Farbquerfehler für Rot und Blau. Sie wirken zusätzlich zum
+  /// Objektivprofil aus Lensfun oder statt seiner, wenn keines passt oder
+  /// [lensCorrectionEnabled] es abschaltet. Die Rechnung steht in
+  /// `services/objektivprofil.dart`. Seit Schema 113; 0 ist, was bis
+  /// dahin für jedes Foto galt.
+  final double lensDistortion;
+  final double lensVignetting;
+  final double lensTcaRed;
+  final double lensTcaBlue;
+
   /// Eine importierte Farbtabelle (`.cube`), relativ zur Bibliothek, und
   /// wie stark sie wirkt.
   ///
@@ -11678,6 +11794,10 @@ class DevelopSettingsData extends DataClass
     required this.grain,
     required this.defringePurple,
     required this.defringeGreen,
+    required this.lensDistortion,
+    required this.lensVignetting,
+    required this.lensTcaRed,
+    required this.lensTcaBlue,
     this.lutPath,
     required this.lutStrength,
     this.toneCurveJson,
@@ -11711,6 +11831,10 @@ class DevelopSettingsData extends DataClass
     map['grain'] = Variable<double>(grain);
     map['defringe_purple'] = Variable<double>(defringePurple);
     map['defringe_green'] = Variable<double>(defringeGreen);
+    map['lens_distortion'] = Variable<double>(lensDistortion);
+    map['lens_vignetting'] = Variable<double>(lensVignetting);
+    map['lens_tca_red'] = Variable<double>(lensTcaRed);
+    map['lens_tca_blue'] = Variable<double>(lensTcaBlue);
     if (!nullToAbsent || lutPath != null) {
       map['lut_path'] = Variable<String>(lutPath);
     }
@@ -11749,6 +11873,10 @@ class DevelopSettingsData extends DataClass
       grain: Value(grain),
       defringePurple: Value(defringePurple),
       defringeGreen: Value(defringeGreen),
+      lensDistortion: Value(lensDistortion),
+      lensVignetting: Value(lensVignetting),
+      lensTcaRed: Value(lensTcaRed),
+      lensTcaBlue: Value(lensTcaBlue),
       lutPath: lutPath == null && nullToAbsent
           ? const Value.absent()
           : Value(lutPath),
@@ -11789,6 +11917,10 @@ class DevelopSettingsData extends DataClass
       grain: serializer.fromJson<double>(json['grain']),
       defringePurple: serializer.fromJson<double>(json['defringePurple']),
       defringeGreen: serializer.fromJson<double>(json['defringeGreen']),
+      lensDistortion: serializer.fromJson<double>(json['lensDistortion']),
+      lensVignetting: serializer.fromJson<double>(json['lensVignetting']),
+      lensTcaRed: serializer.fromJson<double>(json['lensTcaRed']),
+      lensTcaBlue: serializer.fromJson<double>(json['lensTcaBlue']),
       lutPath: serializer.fromJson<String?>(json['lutPath']),
       lutStrength: serializer.fromJson<double>(json['lutStrength']),
       toneCurveJson: serializer.fromJson<String?>(json['toneCurveJson']),
@@ -11818,6 +11950,10 @@ class DevelopSettingsData extends DataClass
       'grain': serializer.toJson<double>(grain),
       'defringePurple': serializer.toJson<double>(defringePurple),
       'defringeGreen': serializer.toJson<double>(defringeGreen),
+      'lensDistortion': serializer.toJson<double>(lensDistortion),
+      'lensVignetting': serializer.toJson<double>(lensVignetting),
+      'lensTcaRed': serializer.toJson<double>(lensTcaRed),
+      'lensTcaBlue': serializer.toJson<double>(lensTcaBlue),
       'lutPath': serializer.toJson<String?>(lutPath),
       'lutStrength': serializer.toJson<double>(lutStrength),
       'toneCurveJson': serializer.toJson<String?>(toneCurveJson),
@@ -11845,6 +11981,10 @@ class DevelopSettingsData extends DataClass
     double? grain,
     double? defringePurple,
     double? defringeGreen,
+    double? lensDistortion,
+    double? lensVignetting,
+    double? lensTcaRed,
+    double? lensTcaBlue,
     Value<String?> lutPath = const Value.absent(),
     double? lutStrength,
     Value<String?> toneCurveJson = const Value.absent(),
@@ -11869,6 +12009,10 @@ class DevelopSettingsData extends DataClass
     grain: grain ?? this.grain,
     defringePurple: defringePurple ?? this.defringePurple,
     defringeGreen: defringeGreen ?? this.defringeGreen,
+    lensDistortion: lensDistortion ?? this.lensDistortion,
+    lensVignetting: lensVignetting ?? this.lensVignetting,
+    lensTcaRed: lensTcaRed ?? this.lensTcaRed,
+    lensTcaBlue: lensTcaBlue ?? this.lensTcaBlue,
     lutPath: lutPath.present ? lutPath.value : this.lutPath,
     lutStrength: lutStrength ?? this.lutStrength,
     toneCurveJson: toneCurveJson.present
@@ -11911,6 +12055,18 @@ class DevelopSettingsData extends DataClass
       defringeGreen: data.defringeGreen.present
           ? data.defringeGreen.value
           : this.defringeGreen,
+      lensDistortion: data.lensDistortion.present
+          ? data.lensDistortion.value
+          : this.lensDistortion,
+      lensVignetting: data.lensVignetting.present
+          ? data.lensVignetting.value
+          : this.lensVignetting,
+      lensTcaRed: data.lensTcaRed.present
+          ? data.lensTcaRed.value
+          : this.lensTcaRed,
+      lensTcaBlue: data.lensTcaBlue.present
+          ? data.lensTcaBlue.value
+          : this.lensTcaBlue,
       lutPath: data.lutPath.present ? data.lutPath.value : this.lutPath,
       lutStrength: data.lutStrength.present
           ? data.lutStrength.value
@@ -11946,6 +12102,10 @@ class DevelopSettingsData extends DataClass
           ..write('grain: $grain, ')
           ..write('defringePurple: $defringePurple, ')
           ..write('defringeGreen: $defringeGreen, ')
+          ..write('lensDistortion: $lensDistortion, ')
+          ..write('lensVignetting: $lensVignetting, ')
+          ..write('lensTcaRed: $lensTcaRed, ')
+          ..write('lensTcaBlue: $lensTcaBlue, ')
           ..write('lutPath: $lutPath, ')
           ..write('lutStrength: $lutStrength, ')
           ..write('toneCurveJson: $toneCurveJson, ')
@@ -11975,6 +12135,10 @@ class DevelopSettingsData extends DataClass
     grain,
     defringePurple,
     defringeGreen,
+    lensDistortion,
+    lensVignetting,
+    lensTcaRed,
+    lensTcaBlue,
     lutPath,
     lutStrength,
     toneCurveJson,
@@ -12003,6 +12167,10 @@ class DevelopSettingsData extends DataClass
           other.grain == this.grain &&
           other.defringePurple == this.defringePurple &&
           other.defringeGreen == this.defringeGreen &&
+          other.lensDistortion == this.lensDistortion &&
+          other.lensVignetting == this.lensVignetting &&
+          other.lensTcaRed == this.lensTcaRed &&
+          other.lensTcaBlue == this.lensTcaBlue &&
           other.lutPath == this.lutPath &&
           other.lutStrength == this.lutStrength &&
           other.toneCurveJson == this.toneCurveJson &&
@@ -12029,6 +12197,10 @@ class DevelopSettingsCompanion extends UpdateCompanion<DevelopSettingsData> {
   final Value<double> grain;
   final Value<double> defringePurple;
   final Value<double> defringeGreen;
+  final Value<double> lensDistortion;
+  final Value<double> lensVignetting;
+  final Value<double> lensTcaRed;
+  final Value<double> lensTcaBlue;
   final Value<String?> lutPath;
   final Value<double> lutStrength;
   final Value<String?> toneCurveJson;
@@ -12054,6 +12226,10 @@ class DevelopSettingsCompanion extends UpdateCompanion<DevelopSettingsData> {
     this.grain = const Value.absent(),
     this.defringePurple = const Value.absent(),
     this.defringeGreen = const Value.absent(),
+    this.lensDistortion = const Value.absent(),
+    this.lensVignetting = const Value.absent(),
+    this.lensTcaRed = const Value.absent(),
+    this.lensTcaBlue = const Value.absent(),
     this.lutPath = const Value.absent(),
     this.lutStrength = const Value.absent(),
     this.toneCurveJson = const Value.absent(),
@@ -12080,6 +12256,10 @@ class DevelopSettingsCompanion extends UpdateCompanion<DevelopSettingsData> {
     this.grain = const Value.absent(),
     this.defringePurple = const Value.absent(),
     this.defringeGreen = const Value.absent(),
+    this.lensDistortion = const Value.absent(),
+    this.lensVignetting = const Value.absent(),
+    this.lensTcaRed = const Value.absent(),
+    this.lensTcaBlue = const Value.absent(),
     this.lutPath = const Value.absent(),
     this.lutStrength = const Value.absent(),
     this.toneCurveJson = const Value.absent(),
@@ -12107,6 +12287,10 @@ class DevelopSettingsCompanion extends UpdateCompanion<DevelopSettingsData> {
     Expression<double>? grain,
     Expression<double>? defringePurple,
     Expression<double>? defringeGreen,
+    Expression<double>? lensDistortion,
+    Expression<double>? lensVignetting,
+    Expression<double>? lensTcaRed,
+    Expression<double>? lensTcaBlue,
     Expression<String>? lutPath,
     Expression<double>? lutStrength,
     Expression<String>? toneCurveJson,
@@ -12134,6 +12318,10 @@ class DevelopSettingsCompanion extends UpdateCompanion<DevelopSettingsData> {
       if (grain != null) 'grain': grain,
       if (defringePurple != null) 'defringe_purple': defringePurple,
       if (defringeGreen != null) 'defringe_green': defringeGreen,
+      if (lensDistortion != null) 'lens_distortion': lensDistortion,
+      if (lensVignetting != null) 'lens_vignetting': lensVignetting,
+      if (lensTcaRed != null) 'lens_tca_red': lensTcaRed,
+      if (lensTcaBlue != null) 'lens_tca_blue': lensTcaBlue,
       if (lutPath != null) 'lut_path': lutPath,
       if (lutStrength != null) 'lut_strength': lutStrength,
       if (toneCurveJson != null) 'tone_curve_json': toneCurveJson,
@@ -12162,6 +12350,10 @@ class DevelopSettingsCompanion extends UpdateCompanion<DevelopSettingsData> {
     Value<double>? grain,
     Value<double>? defringePurple,
     Value<double>? defringeGreen,
+    Value<double>? lensDistortion,
+    Value<double>? lensVignetting,
+    Value<double>? lensTcaRed,
+    Value<double>? lensTcaBlue,
     Value<String?>? lutPath,
     Value<double>? lutStrength,
     Value<String?>? toneCurveJson,
@@ -12189,6 +12381,10 @@ class DevelopSettingsCompanion extends UpdateCompanion<DevelopSettingsData> {
       grain: grain ?? this.grain,
       defringePurple: defringePurple ?? this.defringePurple,
       defringeGreen: defringeGreen ?? this.defringeGreen,
+      lensDistortion: lensDistortion ?? this.lensDistortion,
+      lensVignetting: lensVignetting ?? this.lensVignetting,
+      lensTcaRed: lensTcaRed ?? this.lensTcaRed,
+      lensTcaBlue: lensTcaBlue ?? this.lensTcaBlue,
       lutPath: lutPath ?? this.lutPath,
       lutStrength: lutStrength ?? this.lutStrength,
       toneCurveJson: toneCurveJson ?? this.toneCurveJson,
@@ -12257,6 +12453,18 @@ class DevelopSettingsCompanion extends UpdateCompanion<DevelopSettingsData> {
     if (defringeGreen.present) {
       map['defringe_green'] = Variable<double>(defringeGreen.value);
     }
+    if (lensDistortion.present) {
+      map['lens_distortion'] = Variable<double>(lensDistortion.value);
+    }
+    if (lensVignetting.present) {
+      map['lens_vignetting'] = Variable<double>(lensVignetting.value);
+    }
+    if (lensTcaRed.present) {
+      map['lens_tca_red'] = Variable<double>(lensTcaRed.value);
+    }
+    if (lensTcaBlue.present) {
+      map['lens_tca_blue'] = Variable<double>(lensTcaBlue.value);
+    }
     if (lutPath.present) {
       map['lut_path'] = Variable<String>(lutPath.value);
     }
@@ -12299,6 +12507,10 @@ class DevelopSettingsCompanion extends UpdateCompanion<DevelopSettingsData> {
           ..write('grain: $grain, ')
           ..write('defringePurple: $defringePurple, ')
           ..write('defringeGreen: $defringeGreen, ')
+          ..write('lensDistortion: $lensDistortion, ')
+          ..write('lensVignetting: $lensVignetting, ')
+          ..write('lensTcaRed: $lensTcaRed, ')
+          ..write('lensTcaBlue: $lensTcaBlue, ')
           ..write('lutPath: $lutPath, ')
           ..write('lutStrength: $lutStrength, ')
           ..write('toneCurveJson: $toneCurveJson, ')
@@ -12532,6 +12744,54 @@ class $DevelopHistoryTable extends DevelopHistory
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _lensDistortionMeta = const VerificationMeta(
+    'lensDistortion',
+  );
+  @override
+  late final GeneratedColumn<double> lensDistortion = GeneratedColumn<double>(
+    'lens_distortion',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _lensVignettingMeta = const VerificationMeta(
+    'lensVignetting',
+  );
+  @override
+  late final GeneratedColumn<double> lensVignetting = GeneratedColumn<double>(
+    'lens_vignetting',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _lensTcaRedMeta = const VerificationMeta(
+    'lensTcaRed',
+  );
+  @override
+  late final GeneratedColumn<double> lensTcaRed = GeneratedColumn<double>(
+    'lens_tca_red',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _lensTcaBlueMeta = const VerificationMeta(
+    'lensTcaBlue',
+  );
+  @override
+  late final GeneratedColumn<double> lensTcaBlue = GeneratedColumn<double>(
+    'lens_tca_blue',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
   static const VerificationMeta _lutPathMeta = const VerificationMeta(
     'lutPath',
   );
@@ -12609,6 +12869,10 @@ class $DevelopHistoryTable extends DevelopHistory
     grain,
     defringePurple,
     defringeGreen,
+    lensDistortion,
+    lensVignetting,
+    lensTcaRed,
+    lensTcaBlue,
     lutPath,
     lutStrength,
     toneCurveJson,
@@ -12767,6 +13031,42 @@ class $DevelopHistoryTable extends DevelopHistory
         ),
       );
     }
+    if (data.containsKey('lens_distortion')) {
+      context.handle(
+        _lensDistortionMeta,
+        lensDistortion.isAcceptableOrUnknown(
+          data['lens_distortion']!,
+          _lensDistortionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('lens_vignetting')) {
+      context.handle(
+        _lensVignettingMeta,
+        lensVignetting.isAcceptableOrUnknown(
+          data['lens_vignetting']!,
+          _lensVignettingMeta,
+        ),
+      );
+    }
+    if (data.containsKey('lens_tca_red')) {
+      context.handle(
+        _lensTcaRedMeta,
+        lensTcaRed.isAcceptableOrUnknown(
+          data['lens_tca_red']!,
+          _lensTcaRedMeta,
+        ),
+      );
+    }
+    if (data.containsKey('lens_tca_blue')) {
+      context.handle(
+        _lensTcaBlueMeta,
+        lensTcaBlue.isAcceptableOrUnknown(
+          data['lens_tca_blue']!,
+          _lensTcaBlueMeta,
+        ),
+      );
+    }
     if (data.containsKey('lut_path')) {
       context.handle(
         _lutPathMeta,
@@ -12893,6 +13193,22 @@ class $DevelopHistoryTable extends DevelopHistory
         DriftSqlType.double,
         data['${effectivePrefix}defringe_green'],
       )!,
+      lensDistortion: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}lens_distortion'],
+      )!,
+      lensVignetting: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}lens_vignetting'],
+      )!,
+      lensTcaRed: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}lens_tca_red'],
+      )!,
+      lensTcaBlue: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}lens_tca_blue'],
+      )!,
       lutPath: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}lut_path'],
@@ -12954,6 +13270,12 @@ class DevelopHistoryData extends DataClass
   final double grain;
   final double defringePurple;
   final double defringeGreen;
+
+  /// Wie in [DevelopSettings]. Seit Schema 113 (#792).
+  final double lensDistortion;
+  final double lensVignetting;
+  final double lensTcaRed;
+  final double lensTcaBlue;
   final String? lutPath;
   final double lutStrength;
 
@@ -12983,6 +13305,10 @@ class DevelopHistoryData extends DataClass
     required this.grain,
     required this.defringePurple,
     required this.defringeGreen,
+    required this.lensDistortion,
+    required this.lensVignetting,
+    required this.lensTcaRed,
+    required this.lensTcaBlue,
     this.lutPath,
     required this.lutStrength,
     this.toneCurveJson,
@@ -13017,6 +13343,10 @@ class DevelopHistoryData extends DataClass
     map['grain'] = Variable<double>(grain);
     map['defringe_purple'] = Variable<double>(defringePurple);
     map['defringe_green'] = Variable<double>(defringeGreen);
+    map['lens_distortion'] = Variable<double>(lensDistortion);
+    map['lens_vignetting'] = Variable<double>(lensVignetting);
+    map['lens_tca_red'] = Variable<double>(lensTcaRed);
+    map['lens_tca_blue'] = Variable<double>(lensTcaBlue);
     if (!nullToAbsent || lutPath != null) {
       map['lut_path'] = Variable<String>(lutPath);
     }
@@ -13056,6 +13386,10 @@ class DevelopHistoryData extends DataClass
       grain: Value(grain),
       defringePurple: Value(defringePurple),
       defringeGreen: Value(defringeGreen),
+      lensDistortion: Value(lensDistortion),
+      lensVignetting: Value(lensVignetting),
+      lensTcaRed: Value(lensTcaRed),
+      lensTcaBlue: Value(lensTcaBlue),
       lutPath: lutPath == null && nullToAbsent
           ? const Value.absent()
           : Value(lutPath),
@@ -13097,6 +13431,10 @@ class DevelopHistoryData extends DataClass
       grain: serializer.fromJson<double>(json['grain']),
       defringePurple: serializer.fromJson<double>(json['defringePurple']),
       defringeGreen: serializer.fromJson<double>(json['defringeGreen']),
+      lensDistortion: serializer.fromJson<double>(json['lensDistortion']),
+      lensVignetting: serializer.fromJson<double>(json['lensVignetting']),
+      lensTcaRed: serializer.fromJson<double>(json['lensTcaRed']),
+      lensTcaBlue: serializer.fromJson<double>(json['lensTcaBlue']),
       lutPath: serializer.fromJson<String?>(json['lutPath']),
       lutStrength: serializer.fromJson<double>(json['lutStrength']),
       toneCurveJson: serializer.fromJson<String?>(json['toneCurveJson']),
@@ -13127,6 +13465,10 @@ class DevelopHistoryData extends DataClass
       'grain': serializer.toJson<double>(grain),
       'defringePurple': serializer.toJson<double>(defringePurple),
       'defringeGreen': serializer.toJson<double>(defringeGreen),
+      'lensDistortion': serializer.toJson<double>(lensDistortion),
+      'lensVignetting': serializer.toJson<double>(lensVignetting),
+      'lensTcaRed': serializer.toJson<double>(lensTcaRed),
+      'lensTcaBlue': serializer.toJson<double>(lensTcaBlue),
       'lutPath': serializer.toJson<String?>(lutPath),
       'lutStrength': serializer.toJson<double>(lutStrength),
       'toneCurveJson': serializer.toJson<String?>(toneCurveJson),
@@ -13155,6 +13497,10 @@ class DevelopHistoryData extends DataClass
     double? grain,
     double? defringePurple,
     double? defringeGreen,
+    double? lensDistortion,
+    double? lensVignetting,
+    double? lensTcaRed,
+    double? lensTcaBlue,
     Value<String?> lutPath = const Value.absent(),
     double? lutStrength,
     Value<String?> toneCurveJson = const Value.absent(),
@@ -13180,6 +13526,10 @@ class DevelopHistoryData extends DataClass
     grain: grain ?? this.grain,
     defringePurple: defringePurple ?? this.defringePurple,
     defringeGreen: defringeGreen ?? this.defringeGreen,
+    lensDistortion: lensDistortion ?? this.lensDistortion,
+    lensVignetting: lensVignetting ?? this.lensVignetting,
+    lensTcaRed: lensTcaRed ?? this.lensTcaRed,
+    lensTcaBlue: lensTcaBlue ?? this.lensTcaBlue,
     lutPath: lutPath.present ? lutPath.value : this.lutPath,
     lutStrength: lutStrength ?? this.lutStrength,
     toneCurveJson: toneCurveJson.present
@@ -13223,6 +13573,18 @@ class DevelopHistoryData extends DataClass
       defringeGreen: data.defringeGreen.present
           ? data.defringeGreen.value
           : this.defringeGreen,
+      lensDistortion: data.lensDistortion.present
+          ? data.lensDistortion.value
+          : this.lensDistortion,
+      lensVignetting: data.lensVignetting.present
+          ? data.lensVignetting.value
+          : this.lensVignetting,
+      lensTcaRed: data.lensTcaRed.present
+          ? data.lensTcaRed.value
+          : this.lensTcaRed,
+      lensTcaBlue: data.lensTcaBlue.present
+          ? data.lensTcaBlue.value
+          : this.lensTcaBlue,
       lutPath: data.lutPath.present ? data.lutPath.value : this.lutPath,
       lutStrength: data.lutStrength.present
           ? data.lutStrength.value
@@ -13259,6 +13621,10 @@ class DevelopHistoryData extends DataClass
           ..write('grain: $grain, ')
           ..write('defringePurple: $defringePurple, ')
           ..write('defringeGreen: $defringeGreen, ')
+          ..write('lensDistortion: $lensDistortion, ')
+          ..write('lensVignetting: $lensVignetting, ')
+          ..write('lensTcaRed: $lensTcaRed, ')
+          ..write('lensTcaBlue: $lensTcaBlue, ')
           ..write('lutPath: $lutPath, ')
           ..write('lutStrength: $lutStrength, ')
           ..write('toneCurveJson: $toneCurveJson, ')
@@ -13289,6 +13655,10 @@ class DevelopHistoryData extends DataClass
     grain,
     defringePurple,
     defringeGreen,
+    lensDistortion,
+    lensVignetting,
+    lensTcaRed,
+    lensTcaBlue,
     lutPath,
     lutStrength,
     toneCurveJson,
@@ -13318,6 +13688,10 @@ class DevelopHistoryData extends DataClass
           other.grain == this.grain &&
           other.defringePurple == this.defringePurple &&
           other.defringeGreen == this.defringeGreen &&
+          other.lensDistortion == this.lensDistortion &&
+          other.lensVignetting == this.lensVignetting &&
+          other.lensTcaRed == this.lensTcaRed &&
+          other.lensTcaBlue == this.lensTcaBlue &&
           other.lutPath == this.lutPath &&
           other.lutStrength == this.lutStrength &&
           other.toneCurveJson == this.toneCurveJson &&
@@ -13345,6 +13719,10 @@ class DevelopHistoryCompanion extends UpdateCompanion<DevelopHistoryData> {
   final Value<double> grain;
   final Value<double> defringePurple;
   final Value<double> defringeGreen;
+  final Value<double> lensDistortion;
+  final Value<double> lensVignetting;
+  final Value<double> lensTcaRed;
+  final Value<double> lensTcaBlue;
   final Value<String?> lutPath;
   final Value<double> lutStrength;
   final Value<String?> toneCurveJson;
@@ -13370,6 +13748,10 @@ class DevelopHistoryCompanion extends UpdateCompanion<DevelopHistoryData> {
     this.grain = const Value.absent(),
     this.defringePurple = const Value.absent(),
     this.defringeGreen = const Value.absent(),
+    this.lensDistortion = const Value.absent(),
+    this.lensVignetting = const Value.absent(),
+    this.lensTcaRed = const Value.absent(),
+    this.lensTcaBlue = const Value.absent(),
     this.lutPath = const Value.absent(),
     this.lutStrength = const Value.absent(),
     this.toneCurveJson = const Value.absent(),
@@ -13396,6 +13778,10 @@ class DevelopHistoryCompanion extends UpdateCompanion<DevelopHistoryData> {
     this.grain = const Value.absent(),
     this.defringePurple = const Value.absent(),
     this.defringeGreen = const Value.absent(),
+    this.lensDistortion = const Value.absent(),
+    this.lensVignetting = const Value.absent(),
+    this.lensTcaRed = const Value.absent(),
+    this.lensTcaBlue = const Value.absent(),
     this.lutPath = const Value.absent(),
     this.lutStrength = const Value.absent(),
     this.toneCurveJson = const Value.absent(),
@@ -13429,6 +13815,10 @@ class DevelopHistoryCompanion extends UpdateCompanion<DevelopHistoryData> {
     Expression<double>? grain,
     Expression<double>? defringePurple,
     Expression<double>? defringeGreen,
+    Expression<double>? lensDistortion,
+    Expression<double>? lensVignetting,
+    Expression<double>? lensTcaRed,
+    Expression<double>? lensTcaBlue,
     Expression<String>? lutPath,
     Expression<double>? lutStrength,
     Expression<String>? toneCurveJson,
@@ -13456,6 +13846,10 @@ class DevelopHistoryCompanion extends UpdateCompanion<DevelopHistoryData> {
       if (grain != null) 'grain': grain,
       if (defringePurple != null) 'defringe_purple': defringePurple,
       if (defringeGreen != null) 'defringe_green': defringeGreen,
+      if (lensDistortion != null) 'lens_distortion': lensDistortion,
+      if (lensVignetting != null) 'lens_vignetting': lensVignetting,
+      if (lensTcaRed != null) 'lens_tca_red': lensTcaRed,
+      if (lensTcaBlue != null) 'lens_tca_blue': lensTcaBlue,
       if (lutPath != null) 'lut_path': lutPath,
       if (lutStrength != null) 'lut_strength': lutStrength,
       if (toneCurveJson != null) 'tone_curve_json': toneCurveJson,
@@ -13484,6 +13878,10 @@ class DevelopHistoryCompanion extends UpdateCompanion<DevelopHistoryData> {
     Value<double>? grain,
     Value<double>? defringePurple,
     Value<double>? defringeGreen,
+    Value<double>? lensDistortion,
+    Value<double>? lensVignetting,
+    Value<double>? lensTcaRed,
+    Value<double>? lensTcaBlue,
     Value<String?>? lutPath,
     Value<double>? lutStrength,
     Value<String?>? toneCurveJson,
@@ -13511,6 +13909,10 @@ class DevelopHistoryCompanion extends UpdateCompanion<DevelopHistoryData> {
       grain: grain ?? this.grain,
       defringePurple: defringePurple ?? this.defringePurple,
       defringeGreen: defringeGreen ?? this.defringeGreen,
+      lensDistortion: lensDistortion ?? this.lensDistortion,
+      lensVignetting: lensVignetting ?? this.lensVignetting,
+      lensTcaRed: lensTcaRed ?? this.lensTcaRed,
+      lensTcaBlue: lensTcaBlue ?? this.lensTcaBlue,
       lutPath: lutPath ?? this.lutPath,
       lutStrength: lutStrength ?? this.lutStrength,
       toneCurveJson: toneCurveJson ?? this.toneCurveJson,
@@ -13581,6 +13983,18 @@ class DevelopHistoryCompanion extends UpdateCompanion<DevelopHistoryData> {
     if (defringeGreen.present) {
       map['defringe_green'] = Variable<double>(defringeGreen.value);
     }
+    if (lensDistortion.present) {
+      map['lens_distortion'] = Variable<double>(lensDistortion.value);
+    }
+    if (lensVignetting.present) {
+      map['lens_vignetting'] = Variable<double>(lensVignetting.value);
+    }
+    if (lensTcaRed.present) {
+      map['lens_tca_red'] = Variable<double>(lensTcaRed.value);
+    }
+    if (lensTcaBlue.present) {
+      map['lens_tca_blue'] = Variable<double>(lensTcaBlue.value);
+    }
     if (lutPath.present) {
       map['lut_path'] = Variable<String>(lutPath.value);
     }
@@ -13621,6 +14035,10 @@ class DevelopHistoryCompanion extends UpdateCompanion<DevelopHistoryData> {
           ..write('grain: $grain, ')
           ..write('defringePurple: $defringePurple, ')
           ..write('defringeGreen: $defringeGreen, ')
+          ..write('lensDistortion: $lensDistortion, ')
+          ..write('lensVignetting: $lensVignetting, ')
+          ..write('lensTcaRed: $lensTcaRed, ')
+          ..write('lensTcaBlue: $lensTcaBlue, ')
           ..write('lutPath: $lutPath, ')
           ..write('lutStrength: $lutStrength, ')
           ..write('toneCurveJson: $toneCurveJson, ')
@@ -20866,6 +21284,54 @@ class $DevelopPresetsTable extends DevelopPresets
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _lensDistortionMeta = const VerificationMeta(
+    'lensDistortion',
+  );
+  @override
+  late final GeneratedColumn<double> lensDistortion = GeneratedColumn<double>(
+    'lens_distortion',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _lensVignettingMeta = const VerificationMeta(
+    'lensVignetting',
+  );
+  @override
+  late final GeneratedColumn<double> lensVignetting = GeneratedColumn<double>(
+    'lens_vignetting',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _lensTcaRedMeta = const VerificationMeta(
+    'lensTcaRed',
+  );
+  @override
+  late final GeneratedColumn<double> lensTcaRed = GeneratedColumn<double>(
+    'lens_tca_red',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _lensTcaBlueMeta = const VerificationMeta(
+    'lensTcaBlue',
+  );
+  @override
+  late final GeneratedColumn<double> lensTcaBlue = GeneratedColumn<double>(
+    'lens_tca_blue',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
   static const VerificationMeta _lutPathMeta = const VerificationMeta(
     'lutPath',
   );
@@ -20953,6 +21419,10 @@ class $DevelopPresetsTable extends DevelopPresets
     grain,
     defringePurple,
     defringeGreen,
+    lensDistortion,
+    lensVignetting,
+    lensTcaRed,
+    lensTcaBlue,
     lutPath,
     lutStrength,
     toneCurveJson,
@@ -21094,6 +21564,42 @@ class $DevelopPresetsTable extends DevelopPresets
         ),
       );
     }
+    if (data.containsKey('lens_distortion')) {
+      context.handle(
+        _lensDistortionMeta,
+        lensDistortion.isAcceptableOrUnknown(
+          data['lens_distortion']!,
+          _lensDistortionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('lens_vignetting')) {
+      context.handle(
+        _lensVignettingMeta,
+        lensVignetting.isAcceptableOrUnknown(
+          data['lens_vignetting']!,
+          _lensVignettingMeta,
+        ),
+      );
+    }
+    if (data.containsKey('lens_tca_red')) {
+      context.handle(
+        _lensTcaRedMeta,
+        lensTcaRed.isAcceptableOrUnknown(
+          data['lens_tca_red']!,
+          _lensTcaRedMeta,
+        ),
+      );
+    }
+    if (data.containsKey('lens_tca_blue')) {
+      context.handle(
+        _lensTcaBlueMeta,
+        lensTcaBlue.isAcceptableOrUnknown(
+          data['lens_tca_blue']!,
+          _lensTcaBlueMeta,
+        ),
+      );
+    }
     if (data.containsKey('lut_path')) {
       context.handle(
         _lutPathMeta,
@@ -21225,6 +21731,22 @@ class $DevelopPresetsTable extends DevelopPresets
         DriftSqlType.double,
         data['${effectivePrefix}defringe_green'],
       )!,
+      lensDistortion: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}lens_distortion'],
+      )!,
+      lensVignetting: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}lens_vignetting'],
+      )!,
+      lensTcaRed: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}lens_tca_red'],
+      )!,
+      lensTcaBlue: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}lens_tca_blue'],
+      )!,
       lutPath: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}lut_path'],
@@ -21283,6 +21805,12 @@ class DevelopPresetData extends DataClass
   final double defringePurple;
   final double defringeGreen;
 
+  /// Wie in [DevelopSettings]. Seit Schema 113 (#792).
+  final double lensDistortion;
+  final double lensVignetting;
+  final double lensTcaRed;
+  final double lensTcaBlue;
+
   /// Der Pfad der Farbtabelle wandert mit. Zeigt er ins Leere, weil die
   /// `.cube`-Datei inzwischen fehlt, greift die Vorgabe ohne sie – der
   /// Rest der Werte ist deswegen nicht falsch.
@@ -21320,6 +21848,10 @@ class DevelopPresetData extends DataClass
     required this.grain,
     required this.defringePurple,
     required this.defringeGreen,
+    required this.lensDistortion,
+    required this.lensVignetting,
+    required this.lensTcaRed,
+    required this.lensTcaBlue,
     this.lutPath,
     required this.lutStrength,
     this.toneCurveJson,
@@ -21352,6 +21884,10 @@ class DevelopPresetData extends DataClass
     map['grain'] = Variable<double>(grain);
     map['defringe_purple'] = Variable<double>(defringePurple);
     map['defringe_green'] = Variable<double>(defringeGreen);
+    map['lens_distortion'] = Variable<double>(lensDistortion);
+    map['lens_vignetting'] = Variable<double>(lensVignetting);
+    map['lens_tca_red'] = Variable<double>(lensTcaRed);
+    map['lens_tca_blue'] = Variable<double>(lensTcaBlue);
     if (!nullToAbsent || lutPath != null) {
       map['lut_path'] = Variable<String>(lutPath);
     }
@@ -21391,6 +21927,10 @@ class DevelopPresetData extends DataClass
       grain: Value(grain),
       defringePurple: Value(defringePurple),
       defringeGreen: Value(defringeGreen),
+      lensDistortion: Value(lensDistortion),
+      lensVignetting: Value(lensVignetting),
+      lensTcaRed: Value(lensTcaRed),
+      lensTcaBlue: Value(lensTcaBlue),
       lutPath: lutPath == null && nullToAbsent
           ? const Value.absent()
           : Value(lutPath),
@@ -21434,6 +21974,10 @@ class DevelopPresetData extends DataClass
       grain: serializer.fromJson<double>(json['grain']),
       defringePurple: serializer.fromJson<double>(json['defringePurple']),
       defringeGreen: serializer.fromJson<double>(json['defringeGreen']),
+      lensDistortion: serializer.fromJson<double>(json['lensDistortion']),
+      lensVignetting: serializer.fromJson<double>(json['lensVignetting']),
+      lensTcaRed: serializer.fromJson<double>(json['lensTcaRed']),
+      lensTcaBlue: serializer.fromJson<double>(json['lensTcaBlue']),
       lutPath: serializer.fromJson<String?>(json['lutPath']),
       lutStrength: serializer.fromJson<double>(json['lutStrength']),
       toneCurveJson: serializer.fromJson<String?>(json['toneCurveJson']),
@@ -21464,6 +22008,10 @@ class DevelopPresetData extends DataClass
       'grain': serializer.toJson<double>(grain),
       'defringePurple': serializer.toJson<double>(defringePurple),
       'defringeGreen': serializer.toJson<double>(defringeGreen),
+      'lensDistortion': serializer.toJson<double>(lensDistortion),
+      'lensVignetting': serializer.toJson<double>(lensVignetting),
+      'lensTcaRed': serializer.toJson<double>(lensTcaRed),
+      'lensTcaBlue': serializer.toJson<double>(lensTcaBlue),
       'lutPath': serializer.toJson<String?>(lutPath),
       'lutStrength': serializer.toJson<double>(lutStrength),
       'toneCurveJson': serializer.toJson<String?>(toneCurveJson),
@@ -21492,6 +22040,10 @@ class DevelopPresetData extends DataClass
     double? grain,
     double? defringePurple,
     double? defringeGreen,
+    double? lensDistortion,
+    double? lensVignetting,
+    double? lensTcaRed,
+    double? lensTcaBlue,
     Value<String?> lutPath = const Value.absent(),
     double? lutStrength,
     Value<String?> toneCurveJson = const Value.absent(),
@@ -21517,6 +22069,10 @@ class DevelopPresetData extends DataClass
     grain: grain ?? this.grain,
     defringePurple: defringePurple ?? this.defringePurple,
     defringeGreen: defringeGreen ?? this.defringeGreen,
+    lensDistortion: lensDistortion ?? this.lensDistortion,
+    lensVignetting: lensVignetting ?? this.lensVignetting,
+    lensTcaRed: lensTcaRed ?? this.lensTcaRed,
+    lensTcaBlue: lensTcaBlue ?? this.lensTcaBlue,
     lutPath: lutPath.present ? lutPath.value : this.lutPath,
     lutStrength: lutStrength ?? this.lutStrength,
     toneCurveJson: toneCurveJson.present
@@ -21562,6 +22118,18 @@ class DevelopPresetData extends DataClass
       defringeGreen: data.defringeGreen.present
           ? data.defringeGreen.value
           : this.defringeGreen,
+      lensDistortion: data.lensDistortion.present
+          ? data.lensDistortion.value
+          : this.lensDistortion,
+      lensVignetting: data.lensVignetting.present
+          ? data.lensVignetting.value
+          : this.lensVignetting,
+      lensTcaRed: data.lensTcaRed.present
+          ? data.lensTcaRed.value
+          : this.lensTcaRed,
+      lensTcaBlue: data.lensTcaBlue.present
+          ? data.lensTcaBlue.value
+          : this.lensTcaBlue,
       lutPath: data.lutPath.present ? data.lutPath.value : this.lutPath,
       lutStrength: data.lutStrength.present
           ? data.lutStrength.value
@@ -21602,6 +22170,10 @@ class DevelopPresetData extends DataClass
           ..write('grain: $grain, ')
           ..write('defringePurple: $defringePurple, ')
           ..write('defringeGreen: $defringeGreen, ')
+          ..write('lensDistortion: $lensDistortion, ')
+          ..write('lensVignetting: $lensVignetting, ')
+          ..write('lensTcaRed: $lensTcaRed, ')
+          ..write('lensTcaBlue: $lensTcaBlue, ')
           ..write('lutPath: $lutPath, ')
           ..write('lutStrength: $lutStrength, ')
           ..write('toneCurveJson: $toneCurveJson, ')
@@ -21632,6 +22204,10 @@ class DevelopPresetData extends DataClass
     grain,
     defringePurple,
     defringeGreen,
+    lensDistortion,
+    lensVignetting,
+    lensTcaRed,
+    lensTcaBlue,
     lutPath,
     lutStrength,
     toneCurveJson,
@@ -21661,6 +22237,10 @@ class DevelopPresetData extends DataClass
           other.grain == this.grain &&
           other.defringePurple == this.defringePurple &&
           other.defringeGreen == this.defringeGreen &&
+          other.lensDistortion == this.lensDistortion &&
+          other.lensVignetting == this.lensVignetting &&
+          other.lensTcaRed == this.lensTcaRed &&
+          other.lensTcaBlue == this.lensTcaBlue &&
           other.lutPath == this.lutPath &&
           other.lutStrength == this.lutStrength &&
           other.toneCurveJson == this.toneCurveJson &&
@@ -21688,6 +22268,10 @@ class DevelopPresetsCompanion extends UpdateCompanion<DevelopPresetData> {
   final Value<double> grain;
   final Value<double> defringePurple;
   final Value<double> defringeGreen;
+  final Value<double> lensDistortion;
+  final Value<double> lensVignetting;
+  final Value<double> lensTcaRed;
+  final Value<double> lensTcaBlue;
   final Value<String?> lutPath;
   final Value<double> lutStrength;
   final Value<String?> toneCurveJson;
@@ -21713,6 +22297,10 @@ class DevelopPresetsCompanion extends UpdateCompanion<DevelopPresetData> {
     this.grain = const Value.absent(),
     this.defringePurple = const Value.absent(),
     this.defringeGreen = const Value.absent(),
+    this.lensDistortion = const Value.absent(),
+    this.lensVignetting = const Value.absent(),
+    this.lensTcaRed = const Value.absent(),
+    this.lensTcaBlue = const Value.absent(),
     this.lutPath = const Value.absent(),
     this.lutStrength = const Value.absent(),
     this.toneCurveJson = const Value.absent(),
@@ -21739,6 +22327,10 @@ class DevelopPresetsCompanion extends UpdateCompanion<DevelopPresetData> {
     this.grain = const Value.absent(),
     this.defringePurple = const Value.absent(),
     this.defringeGreen = const Value.absent(),
+    this.lensDistortion = const Value.absent(),
+    this.lensVignetting = const Value.absent(),
+    this.lensTcaRed = const Value.absent(),
+    this.lensTcaBlue = const Value.absent(),
     this.lutPath = const Value.absent(),
     this.lutStrength = const Value.absent(),
     this.toneCurveJson = const Value.absent(),
@@ -21766,6 +22358,10 @@ class DevelopPresetsCompanion extends UpdateCompanion<DevelopPresetData> {
     Expression<double>? grain,
     Expression<double>? defringePurple,
     Expression<double>? defringeGreen,
+    Expression<double>? lensDistortion,
+    Expression<double>? lensVignetting,
+    Expression<double>? lensTcaRed,
+    Expression<double>? lensTcaBlue,
     Expression<String>? lutPath,
     Expression<double>? lutStrength,
     Expression<String>? toneCurveJson,
@@ -21793,6 +22389,10 @@ class DevelopPresetsCompanion extends UpdateCompanion<DevelopPresetData> {
       if (grain != null) 'grain': grain,
       if (defringePurple != null) 'defringe_purple': defringePurple,
       if (defringeGreen != null) 'defringe_green': defringeGreen,
+      if (lensDistortion != null) 'lens_distortion': lensDistortion,
+      if (lensVignetting != null) 'lens_vignetting': lensVignetting,
+      if (lensTcaRed != null) 'lens_tca_red': lensTcaRed,
+      if (lensTcaBlue != null) 'lens_tca_blue': lensTcaBlue,
       if (lutPath != null) 'lut_path': lutPath,
       if (lutStrength != null) 'lut_strength': lutStrength,
       if (toneCurveJson != null) 'tone_curve_json': toneCurveJson,
@@ -21821,6 +22421,10 @@ class DevelopPresetsCompanion extends UpdateCompanion<DevelopPresetData> {
     Value<double>? grain,
     Value<double>? defringePurple,
     Value<double>? defringeGreen,
+    Value<double>? lensDistortion,
+    Value<double>? lensVignetting,
+    Value<double>? lensTcaRed,
+    Value<double>? lensTcaBlue,
     Value<String?>? lutPath,
     Value<double>? lutStrength,
     Value<String?>? toneCurveJson,
@@ -21848,6 +22452,10 @@ class DevelopPresetsCompanion extends UpdateCompanion<DevelopPresetData> {
       grain: grain ?? this.grain,
       defringePurple: defringePurple ?? this.defringePurple,
       defringeGreen: defringeGreen ?? this.defringeGreen,
+      lensDistortion: lensDistortion ?? this.lensDistortion,
+      lensVignetting: lensVignetting ?? this.lensVignetting,
+      lensTcaRed: lensTcaRed ?? this.lensTcaRed,
+      lensTcaBlue: lensTcaBlue ?? this.lensTcaBlue,
       lutPath: lutPath ?? this.lutPath,
       lutStrength: lutStrength ?? this.lutStrength,
       toneCurveJson: toneCurveJson ?? this.toneCurveJson,
@@ -21916,6 +22524,18 @@ class DevelopPresetsCompanion extends UpdateCompanion<DevelopPresetData> {
     if (defringeGreen.present) {
       map['defringe_green'] = Variable<double>(defringeGreen.value);
     }
+    if (lensDistortion.present) {
+      map['lens_distortion'] = Variable<double>(lensDistortion.value);
+    }
+    if (lensVignetting.present) {
+      map['lens_vignetting'] = Variable<double>(lensVignetting.value);
+    }
+    if (lensTcaRed.present) {
+      map['lens_tca_red'] = Variable<double>(lensTcaRed.value);
+    }
+    if (lensTcaBlue.present) {
+      map['lens_tca_blue'] = Variable<double>(lensTcaBlue.value);
+    }
     if (lutPath.present) {
       map['lut_path'] = Variable<String>(lutPath.value);
     }
@@ -21958,6 +22578,10 @@ class DevelopPresetsCompanion extends UpdateCompanion<DevelopPresetData> {
           ..write('grain: $grain, ')
           ..write('defringePurple: $defringePurple, ')
           ..write('defringeGreen: $defringeGreen, ')
+          ..write('lensDistortion: $lensDistortion, ')
+          ..write('lensVignetting: $lensVignetting, ')
+          ..write('lensTcaRed: $lensTcaRed, ')
+          ..write('lensTcaBlue: $lensTcaBlue, ')
           ..write('lutPath: $lutPath, ')
           ..write('lutStrength: $lutStrength, ')
           ..write('toneCurveJson: $toneCurveJson, ')
@@ -38752,6 +39376,10 @@ typedef $$DevelopSettingsTableCreateCompanionBuilder =
       Value<double> grain,
       Value<double> defringePurple,
       Value<double> defringeGreen,
+      Value<double> lensDistortion,
+      Value<double> lensVignetting,
+      Value<double> lensTcaRed,
+      Value<double> lensTcaBlue,
       Value<String?> lutPath,
       Value<double> lutStrength,
       Value<String?> toneCurveJson,
@@ -38779,6 +39407,10 @@ typedef $$DevelopSettingsTableUpdateCompanionBuilder =
       Value<double> grain,
       Value<double> defringePurple,
       Value<double> defringeGreen,
+      Value<double> lensDistortion,
+      Value<double> lensVignetting,
+      Value<double> lensTcaRed,
+      Value<double> lensTcaBlue,
       Value<String?> lutPath,
       Value<double> lutStrength,
       Value<String?> toneCurveJson,
@@ -38883,6 +39515,26 @@ class $$DevelopSettingsTableFilterComposer
 
   ColumnFilters<double> get defringeGreen => $composableBuilder(
     column: $table.defringeGreen,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get lensDistortion => $composableBuilder(
+    column: $table.lensDistortion,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get lensVignetting => $composableBuilder(
+    column: $table.lensVignetting,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get lensTcaRed => $composableBuilder(
+    column: $table.lensTcaRed,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get lensTcaBlue => $composableBuilder(
+    column: $table.lensTcaBlue,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -39011,6 +39663,26 @@ class $$DevelopSettingsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<double> get lensDistortion => $composableBuilder(
+    column: $table.lensDistortion,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get lensVignetting => $composableBuilder(
+    column: $table.lensVignetting,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get lensTcaRed => $composableBuilder(
+    column: $table.lensTcaRed,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get lensTcaBlue => $composableBuilder(
+    column: $table.lensTcaBlue,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get lutPath => $composableBuilder(
     column: $table.lutPath,
     builder: (column) => ColumnOrderings(column),
@@ -39112,6 +39784,26 @@ class $$DevelopSettingsTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<double> get lensDistortion => $composableBuilder(
+    column: $table.lensDistortion,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get lensVignetting => $composableBuilder(
+    column: $table.lensVignetting,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get lensTcaRed => $composableBuilder(
+    column: $table.lensTcaRed,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get lensTcaBlue => $composableBuilder(
+    column: $table.lensTcaBlue,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<String> get lutPath =>
       $composableBuilder(column: $table.lutPath, builder: (column) => column);
 
@@ -39189,6 +39881,10 @@ class $$DevelopSettingsTableTableManager
                 Value<double> grain = const Value.absent(),
                 Value<double> defringePurple = const Value.absent(),
                 Value<double> defringeGreen = const Value.absent(),
+                Value<double> lensDistortion = const Value.absent(),
+                Value<double> lensVignetting = const Value.absent(),
+                Value<double> lensTcaRed = const Value.absent(),
+                Value<double> lensTcaBlue = const Value.absent(),
                 Value<String?> lutPath = const Value.absent(),
                 Value<double> lutStrength = const Value.absent(),
                 Value<String?> toneCurveJson = const Value.absent(),
@@ -39214,6 +39910,10 @@ class $$DevelopSettingsTableTableManager
                 grain: grain,
                 defringePurple: defringePurple,
                 defringeGreen: defringeGreen,
+                lensDistortion: lensDistortion,
+                lensVignetting: lensVignetting,
+                lensTcaRed: lensTcaRed,
+                lensTcaBlue: lensTcaBlue,
                 lutPath: lutPath,
                 lutStrength: lutStrength,
                 toneCurveJson: toneCurveJson,
@@ -39241,6 +39941,10 @@ class $$DevelopSettingsTableTableManager
                 Value<double> grain = const Value.absent(),
                 Value<double> defringePurple = const Value.absent(),
                 Value<double> defringeGreen = const Value.absent(),
+                Value<double> lensDistortion = const Value.absent(),
+                Value<double> lensVignetting = const Value.absent(),
+                Value<double> lensTcaRed = const Value.absent(),
+                Value<double> lensTcaBlue = const Value.absent(),
                 Value<String?> lutPath = const Value.absent(),
                 Value<double> lutStrength = const Value.absent(),
                 Value<String?> toneCurveJson = const Value.absent(),
@@ -39266,6 +39970,10 @@ class $$DevelopSettingsTableTableManager
                 grain: grain,
                 defringePurple: defringePurple,
                 defringeGreen: defringeGreen,
+                lensDistortion: lensDistortion,
+                lensVignetting: lensVignetting,
+                lensTcaRed: lensTcaRed,
+                lensTcaBlue: lensTcaBlue,
                 lutPath: lutPath,
                 lutStrength: lutStrength,
                 toneCurveJson: toneCurveJson,
@@ -39334,6 +40042,10 @@ typedef $$DevelopHistoryTableCreateCompanionBuilder =
       Value<double> grain,
       Value<double> defringePurple,
       Value<double> defringeGreen,
+      Value<double> lensDistortion,
+      Value<double> lensVignetting,
+      Value<double> lensTcaRed,
+      Value<double> lensTcaBlue,
       Value<String?> lutPath,
       Value<double> lutStrength,
       Value<String?> toneCurveJson,
@@ -39361,6 +40073,10 @@ typedef $$DevelopHistoryTableUpdateCompanionBuilder =
       Value<double> grain,
       Value<double> defringePurple,
       Value<double> defringeGreen,
+      Value<double> lensDistortion,
+      Value<double> lensVignetting,
+      Value<double> lensTcaRed,
+      Value<double> lensTcaBlue,
       Value<String?> lutPath,
       Value<double> lutStrength,
       Value<String?> toneCurveJson,
@@ -39469,6 +40185,26 @@ class $$DevelopHistoryTableFilterComposer
 
   ColumnFilters<double> get defringeGreen => $composableBuilder(
     column: $table.defringeGreen,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get lensDistortion => $composableBuilder(
+    column: $table.lensDistortion,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get lensVignetting => $composableBuilder(
+    column: $table.lensVignetting,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get lensTcaRed => $composableBuilder(
+    column: $table.lensTcaRed,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get lensTcaBlue => $composableBuilder(
+    column: $table.lensTcaBlue,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -39602,6 +40338,26 @@ class $$DevelopHistoryTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<double> get lensDistortion => $composableBuilder(
+    column: $table.lensDistortion,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get lensVignetting => $composableBuilder(
+    column: $table.lensVignetting,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get lensTcaRed => $composableBuilder(
+    column: $table.lensTcaRed,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get lensTcaBlue => $composableBuilder(
+    column: $table.lensTcaBlue,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get lutPath => $composableBuilder(
     column: $table.lutPath,
     builder: (column) => ColumnOrderings(column),
@@ -39706,6 +40462,26 @@ class $$DevelopHistoryTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<double> get lensDistortion => $composableBuilder(
+    column: $table.lensDistortion,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get lensVignetting => $composableBuilder(
+    column: $table.lensVignetting,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get lensTcaRed => $composableBuilder(
+    column: $table.lensTcaRed,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get lensTcaBlue => $composableBuilder(
+    column: $table.lensTcaBlue,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<String> get lutPath =>
       $composableBuilder(column: $table.lutPath, builder: (column) => column);
 
@@ -39784,6 +40560,10 @@ class $$DevelopHistoryTableTableManager
                 Value<double> grain = const Value.absent(),
                 Value<double> defringePurple = const Value.absent(),
                 Value<double> defringeGreen = const Value.absent(),
+                Value<double> lensDistortion = const Value.absent(),
+                Value<double> lensVignetting = const Value.absent(),
+                Value<double> lensTcaRed = const Value.absent(),
+                Value<double> lensTcaBlue = const Value.absent(),
                 Value<String?> lutPath = const Value.absent(),
                 Value<double> lutStrength = const Value.absent(),
                 Value<String?> toneCurveJson = const Value.absent(),
@@ -39809,6 +40589,10 @@ class $$DevelopHistoryTableTableManager
                 grain: grain,
                 defringePurple: defringePurple,
                 defringeGreen: defringeGreen,
+                lensDistortion: lensDistortion,
+                lensVignetting: lensVignetting,
+                lensTcaRed: lensTcaRed,
+                lensTcaBlue: lensTcaBlue,
                 lutPath: lutPath,
                 lutStrength: lutStrength,
                 toneCurveJson: toneCurveJson,
@@ -39836,6 +40620,10 @@ class $$DevelopHistoryTableTableManager
                 Value<double> grain = const Value.absent(),
                 Value<double> defringePurple = const Value.absent(),
                 Value<double> defringeGreen = const Value.absent(),
+                Value<double> lensDistortion = const Value.absent(),
+                Value<double> lensVignetting = const Value.absent(),
+                Value<double> lensTcaRed = const Value.absent(),
+                Value<double> lensTcaBlue = const Value.absent(),
                 Value<String?> lutPath = const Value.absent(),
                 Value<double> lutStrength = const Value.absent(),
                 Value<String?> toneCurveJson = const Value.absent(),
@@ -39861,6 +40649,10 @@ class $$DevelopHistoryTableTableManager
                 grain: grain,
                 defringePurple: defringePurple,
                 defringeGreen: defringeGreen,
+                lensDistortion: lensDistortion,
+                lensVignetting: lensVignetting,
+                lensTcaRed: lensTcaRed,
+                lensTcaBlue: lensTcaBlue,
                 lutPath: lutPath,
                 lutStrength: lutStrength,
                 toneCurveJson: toneCurveJson,
@@ -43127,6 +43919,10 @@ typedef $$DevelopPresetsTableCreateCompanionBuilder =
       Value<double> grain,
       Value<double> defringePurple,
       Value<double> defringeGreen,
+      Value<double> lensDistortion,
+      Value<double> lensVignetting,
+      Value<double> lensTcaRed,
+      Value<double> lensTcaBlue,
       Value<String?> lutPath,
       Value<double> lutStrength,
       Value<String?> toneCurveJson,
@@ -43154,6 +43950,10 @@ typedef $$DevelopPresetsTableUpdateCompanionBuilder =
       Value<double> grain,
       Value<double> defringePurple,
       Value<double> defringeGreen,
+      Value<double> lensDistortion,
+      Value<double> lensVignetting,
+      Value<double> lensTcaRed,
+      Value<double> lensTcaBlue,
       Value<String?> lutPath,
       Value<double> lutStrength,
       Value<String?> toneCurveJson,
@@ -43258,6 +44058,26 @@ class $$DevelopPresetsTableFilterComposer
 
   ColumnFilters<double> get defringeGreen => $composableBuilder(
     column: $table.defringeGreen,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get lensDistortion => $composableBuilder(
+    column: $table.lensDistortion,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get lensVignetting => $composableBuilder(
+    column: $table.lensVignetting,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get lensTcaRed => $composableBuilder(
+    column: $table.lensTcaRed,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get lensTcaBlue => $composableBuilder(
+    column: $table.lensTcaBlue,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -43391,6 +44211,26 @@ class $$DevelopPresetsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<double> get lensDistortion => $composableBuilder(
+    column: $table.lensDistortion,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get lensVignetting => $composableBuilder(
+    column: $table.lensVignetting,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get lensTcaRed => $composableBuilder(
+    column: $table.lensTcaRed,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get lensTcaBlue => $composableBuilder(
+    column: $table.lensTcaBlue,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get lutPath => $composableBuilder(
     column: $table.lutPath,
     builder: (column) => ColumnOrderings(column),
@@ -43497,6 +44337,26 @@ class $$DevelopPresetsTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<double> get lensDistortion => $composableBuilder(
+    column: $table.lensDistortion,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get lensVignetting => $composableBuilder(
+    column: $table.lensVignetting,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get lensTcaRed => $composableBuilder(
+    column: $table.lensTcaRed,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get lensTcaBlue => $composableBuilder(
+    column: $table.lensTcaBlue,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<String> get lutPath =>
       $composableBuilder(column: $table.lutPath, builder: (column) => column);
 
@@ -43581,6 +44441,10 @@ class $$DevelopPresetsTableTableManager
                 Value<double> grain = const Value.absent(),
                 Value<double> defringePurple = const Value.absent(),
                 Value<double> defringeGreen = const Value.absent(),
+                Value<double> lensDistortion = const Value.absent(),
+                Value<double> lensVignetting = const Value.absent(),
+                Value<double> lensTcaRed = const Value.absent(),
+                Value<double> lensTcaBlue = const Value.absent(),
                 Value<String?> lutPath = const Value.absent(),
                 Value<double> lutStrength = const Value.absent(),
                 Value<String?> toneCurveJson = const Value.absent(),
@@ -43606,6 +44470,10 @@ class $$DevelopPresetsTableTableManager
                 grain: grain,
                 defringePurple: defringePurple,
                 defringeGreen: defringeGreen,
+                lensDistortion: lensDistortion,
+                lensVignetting: lensVignetting,
+                lensTcaRed: lensTcaRed,
+                lensTcaBlue: lensTcaBlue,
                 lutPath: lutPath,
                 lutStrength: lutStrength,
                 toneCurveJson: toneCurveJson,
@@ -43633,6 +44501,10 @@ class $$DevelopPresetsTableTableManager
                 Value<double> grain = const Value.absent(),
                 Value<double> defringePurple = const Value.absent(),
                 Value<double> defringeGreen = const Value.absent(),
+                Value<double> lensDistortion = const Value.absent(),
+                Value<double> lensVignetting = const Value.absent(),
+                Value<double> lensTcaRed = const Value.absent(),
+                Value<double> lensTcaBlue = const Value.absent(),
                 Value<String?> lutPath = const Value.absent(),
                 Value<double> lutStrength = const Value.absent(),
                 Value<String?> toneCurveJson = const Value.absent(),
@@ -43658,6 +44530,10 @@ class $$DevelopPresetsTableTableManager
                 grain: grain,
                 defringePurple: defringePurple,
                 defringeGreen: defringeGreen,
+                lensDistortion: lensDistortion,
+                lensVignetting: lensVignetting,
+                lensTcaRed: lensTcaRed,
+                lensTcaBlue: lensTcaBlue,
                 lutPath: lutPath,
                 lutStrength: lutStrength,
                 toneCurveJson: toneCurveJson,

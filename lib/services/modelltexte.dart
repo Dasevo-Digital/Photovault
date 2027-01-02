@@ -31,6 +31,7 @@ String modellTitel(AppTexte t, String id) => switch (id) {
   'translation_en_de' => t.modellEnDeTitel,
   'translation_de_en' => t.modellDeEnTitel,
   'ocr_ppocr_latin' => t.modellOcrTitel,
+  'lensfun_objektivprofile' => t.modellLensfunTitel,
   // Lieber die Kennung als eine leere Karte: Ein neu aufgenommenes
   // Modell fällt so sofort auf, statt still ohne Namen dazustehen.
   _ => id,
@@ -54,6 +55,7 @@ String modellBeschreibung(AppTexte t, String id) => switch (id) {
   'translation_en_de' => t.modellEnDeText,
   'translation_de_en' => t.modellDeEnText,
   'ocr_ppocr_latin' => t.modellOcrText,
+  'lensfun_objektivprofile' => t.modellLensfunText,
   _ => '',
 };
 
@@ -75,5 +77,6 @@ String modellLizenz(AppTexte t, String id) => switch (id) {
   'translation_en_de' => t.modellEnDeLizenz,
   'translation_de_en' => t.modellDeEnLizenz,
   'ocr_ppocr_latin' => t.modellOcrLizenz,
+  'lensfun_objektivprofile' => t.modellLensfunLizenz,
   _ => '',
 };

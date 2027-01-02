@@ -15,6 +15,7 @@ import 'package:kern/services/dateikennung.dart';
 import 'bilddekodierung.dart' show verkleinertesJpeg;
 import 'package:kern/services/entwicklungswerte.dart';
 import 'develop_render.dart';
+import 'objektivprofile.dart';
 import 'tiff16_export.dart' show Bild16;
 import 'package:kern/services/exif_camera.dart';
 import 'package:kern/services/objektivkorrektur.dart';
@@ -520,6 +521,9 @@ class NativeImageConverter {
     double quality = 0.9,
     ({Bildzuschnitt zuschnitt, int kante})? ausschnittAus,
   }) async {
+    // Das Lensfun-Profil der Aufnahme (#792) – hier, weil jeder Render
+    // hier vorbeikommt, auf jedem System.
+    adjustments = await Objektivprofile.haengeAn(file, adjustments);
     // Ausserhalb von macOS gibt es kein Core Image. Dort rechnet derselbe
     // Shader, der auch die Live-Vorschau zeichnet – siehe DevelopRender.
     // Vorher war das der einzige Regler-Satz der App, der auf manchen
@@ -568,6 +572,7 @@ class NativeImageConverter {
   }) async {
     if (DevelopRender.istMassgeblich) return null;
     if (!await isSupported()) return null;
+    adjustments = await Objektivprofile.haengeAn(file, adjustments);
     try {
       final antwort = await _channel.invokeMethod<Uint8List>('developImage', {
         'path': file.path,
