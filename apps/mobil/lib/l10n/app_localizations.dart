@@ -6085,6 +6085,84 @@ abstract class AppTexte {
   /// **'Die Fotos werden als JPEG geholt …'**
   String get teilenWandelt;
 
+  /// No description provided for @teilenJpegAusOriginal.
+  ///
+  /// In de, this message translates to:
+  /// **'Entwickelte Fotos rechnet der Server dafür aus dem Original – bei grossen Fotos kann das eine Weile dauern.'**
+  String get teilenJpegAusOriginal;
+
+  /// No description provided for @teilenJpegGespeichert.
+  ///
+  /// In de, this message translates to:
+  /// **'Entwickelte Fotos kommen von diesem Server in ihrer gespeicherten Entwicklung, höchstens 4096 px.'**
+  String get teilenJpegGespeichert;
+
+  /// No description provided for @teilenEntwickelt.
+  ///
+  /// In de, this message translates to:
+  /// **'Das Foto wird aus dem Original entwickelt … {prozent} %'**
+  String teilenEntwickelt(int prozent);
+
+  /// No description provided for @teilenEntwickeltVon.
+  ///
+  /// In de, this message translates to:
+  /// **'Foto {nummer} von {anzahl} wird aus dem Original entwickelt … {prozent} %'**
+  String teilenEntwickeltVon(int nummer, int anzahl, int prozent);
+
+  /// No description provided for @teilenNurGespeichert.
+  ///
+  /// In de, this message translates to:
+  /// **'{n, plural, =1{1 Foto kam in seiner gespeicherten Entwicklung (höchstens 4096 px): Die Entwicklung liess sich nicht aus dem Original rechnen, etwa weil das Original, eine Maske oder die Farbtabelle fehlt.} other{{n} Fotos kamen in ihrer gespeicherten Entwicklung (höchstens 4096 px): Die Entwicklung liess sich nicht aus dem Original rechnen, etwa weil das Original, eine Maske oder die Farbtabelle fehlt.}}'**
+  String teilenNurGespeichert(int n);
+
+  /// No description provided for @teilenNurGespeichertWeil.
+  ///
+  /// In de, this message translates to:
+  /// **'Das Foto kam in seiner gespeicherten Entwicklung (höchstens 4096 px). {grund}'**
+  String teilenNurGespeichertWeil(String grund);
+
+  /// No description provided for @teilenGrundMaske.
+  ///
+  /// In de, this message translates to:
+  /// **'Eine Maske fehlt.'**
+  String get teilenGrundMaske;
+
+  /// No description provided for @teilenGrundFarbtabelle.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Farbtabelle fehlt.'**
+  String get teilenGrundFarbtabelle;
+
+  /// No description provided for @teilenGrundOriginal.
+  ///
+  /// In de, this message translates to:
+  /// **'Das Original fehlt.'**
+  String get teilenGrundOriginal;
+
+  /// No description provided for @teilenGrundNichtLesbar.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Server kann das Original nicht lesen.'**
+  String get teilenGrundNichtLesbar;
+
+  /// No description provided for @teilenGrundZuGross.
+  ///
+  /// In de, this message translates to:
+  /// **'Das Original ist zu gross.'**
+  String get teilenGrundZuGross;
+
+  /// No description provided for @teilenGrundZeit.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Rechnung dauerte zu lange.'**
+  String get teilenGrundZeit;
+
+  /// No description provided for @teilenGrundFremd.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Entwicklung stammt nicht aus den Reglern, etwa aus darktable.'**
+  String get teilenGrundFremd;
+
   /// No description provided for @abgabeTitel.
   ///
   /// In de, this message translates to:

@@ -8,6 +8,7 @@ import 'package:kern/db/database.dart';
 import 'package:kern/services/search_filters.dart';
 import 'package:path/path.dart' as p;
 import 'package:photo_vault_mobil/sicherung/stand.dart';
+import 'package:photo_vault_mobil/seiten/als_jpeg.dart';
 import 'package:photo_vault_mobil/sitzung.dart';
 
 import 'hilfen/testserver.dart';
@@ -112,6 +113,17 @@ void main() {
       'Jahrescollage (#687)', () async {
     await sitzung.holeServerfassung();
     expect(sitzung.jahrescollageMoeglich, isTrue);
+  });
+
+  test('der Server rechnet die volle Grösse entwickelter Fotos aus dem '
+      'Original, und die App fragt danach (#793)', () async {
+    await sitzung.holeServerfassung();
+    expect(sitzung.entwicklungVollMoeglich, isTrue);
+    // Ein Foto ohne Entwicklung ist gleich bereit; nichts wird gerechnet.
+    final z = (await sitzung.db.alleRasterzeilen()).single;
+    expect(await warteAufEntwicklung(sitzung.abgleich!.verbindung, z.id), {
+      'bereit': true,
+    });
   });
 
   test('Bilder kommen erst, wenn man sie ansieht, und bleiben', () async {
@@ -250,6 +262,7 @@ void main() {
     await sitzung.abmelden();
     expect(sitzung.serverfassung, isNull);
     expect(sitzung.jahrescollageMoeglich, isFalse);
+    expect(sitzung.entwicklungVollMoeglich, isFalse);
     expect(sitzung.fotokammer, isNull);
     expect(sitzung.kammerErinnerung.value, isNull);
 

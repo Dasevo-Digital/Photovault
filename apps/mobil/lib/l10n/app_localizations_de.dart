@@ -4067,6 +4067,65 @@ class AppTexteDe extends AppTexte {
   String get teilenWandelt => 'Die Fotos werden als JPEG geholt …';
 
   @override
+  String get teilenJpegAusOriginal =>
+      'Entwickelte Fotos rechnet der Server dafür aus dem Original – bei grossen Fotos kann das eine Weile dauern.';
+
+  @override
+  String get teilenJpegGespeichert =>
+      'Entwickelte Fotos kommen von diesem Server in ihrer gespeicherten Entwicklung, höchstens 4096 px.';
+
+  @override
+  String teilenEntwickelt(int prozent) {
+    return 'Das Foto wird aus dem Original entwickelt … $prozent %';
+  }
+
+  @override
+  String teilenEntwickeltVon(int nummer, int anzahl, int prozent) {
+    return 'Foto $nummer von $anzahl wird aus dem Original entwickelt … $prozent %';
+  }
+
+  @override
+  String teilenNurGespeichert(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other:
+          '$n Fotos kamen in ihrer gespeicherten Entwicklung (höchstens 4096 px): Die Entwicklung liess sich nicht aus dem Original rechnen, etwa weil das Original, eine Maske oder die Farbtabelle fehlt.',
+      one:
+          '1 Foto kam in seiner gespeicherten Entwicklung (höchstens 4096 px): Die Entwicklung liess sich nicht aus dem Original rechnen, etwa weil das Original, eine Maske oder die Farbtabelle fehlt.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String teilenNurGespeichertWeil(String grund) {
+    return 'Das Foto kam in seiner gespeicherten Entwicklung (höchstens 4096 px). $grund';
+  }
+
+  @override
+  String get teilenGrundMaske => 'Eine Maske fehlt.';
+
+  @override
+  String get teilenGrundFarbtabelle => 'Die Farbtabelle fehlt.';
+
+  @override
+  String get teilenGrundOriginal => 'Das Original fehlt.';
+
+  @override
+  String get teilenGrundNichtLesbar =>
+      'Der Server kann das Original nicht lesen.';
+
+  @override
+  String get teilenGrundZuGross => 'Das Original ist zu gross.';
+
+  @override
+  String get teilenGrundZeit => 'Die Rechnung dauerte zu lange.';
+
+  @override
+  String get teilenGrundFremd =>
+      'Die Entwicklung stammt nicht aus den Reglern, etwa aus darktable.';
+
+  @override
   String get abgabeTitel => 'Für eine andere App';
 
   @override

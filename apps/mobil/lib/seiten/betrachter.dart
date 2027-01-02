@@ -249,15 +249,14 @@ class _BetrachterState extends State<Betrachter> {
         mitFotos: true,
         mitVideos: false,
         privatzone: privat,
+        entwicklungVoll: widget.sitzung.entwicklungVollMoeglich,
       );
       if (art == null) return;
       if (!art.original) {
-        bote.showSnackBar(SnackBar(content: Text(t.teilenWandelt)));
         try {
-          await teileAlsJpeg(widget.sitzung, [
+          await teileAlsJpegMitMeldung(bote, t, widget.sitzung, [
             (id: a.id, name: a.originalFileName, video: false),
           ], art.kante);
-          bote.hideCurrentSnackBar();
           unawaited(widget.sitzung.merkeGeteilt([a.id]));
         } catch (_) {
           bote

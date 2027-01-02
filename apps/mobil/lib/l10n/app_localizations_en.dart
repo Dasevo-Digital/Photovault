@@ -4057,6 +4057,64 @@ class AppTexteEn extends AppTexte {
   String get teilenWandelt => 'Fetching the photos as JPEG …';
 
   @override
+  String get teilenJpegAusOriginal =>
+      'For developed photos the server renders this from the original – for large photos this can take a while.';
+
+  @override
+  String get teilenJpegGespeichert =>
+      'Developed photos come from this server in their saved development, at most 4096 px.';
+
+  @override
+  String teilenEntwickelt(int prozent) {
+    return 'Developing the photo from the original … $prozent %';
+  }
+
+  @override
+  String teilenEntwickeltVon(int nummer, int anzahl, int prozent) {
+    return 'Developing photo $nummer of $anzahl from the original … $prozent %';
+  }
+
+  @override
+  String teilenNurGespeichert(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other:
+          '$n photos came in their saved development (at most 4096 px): the development could not be rendered from the original, for example because the original, a mask or the colour table is missing.',
+      one:
+          '1 photo came in its saved development (at most 4096 px): the development could not be rendered from the original, for example because the original, a mask or the colour table is missing.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String teilenNurGespeichertWeil(String grund) {
+    return 'The photo came in its saved development (at most 4096 px). $grund';
+  }
+
+  @override
+  String get teilenGrundMaske => 'A mask is missing.';
+
+  @override
+  String get teilenGrundFarbtabelle => 'The colour table is missing.';
+
+  @override
+  String get teilenGrundOriginal => 'The original is missing.';
+
+  @override
+  String get teilenGrundNichtLesbar => 'The server cannot read the original.';
+
+  @override
+  String get teilenGrundZuGross => 'The original is too large.';
+
+  @override
+  String get teilenGrundZeit => 'Rendering took too long.';
+
+  @override
+  String get teilenGrundFremd =>
+      'The development does not come from the sliders, for example from darktable.';
+
+  @override
   String get abgabeTitel => 'For another app';
 
   @override

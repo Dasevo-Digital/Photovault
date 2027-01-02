@@ -21,11 +21,17 @@ typedef Teilart = ({bool original, int kante});
 /// der vier Grössen. Ohne Fotos ([mitFotos]) stehen die JPEG-Zeilen
 /// ausgegraut da. Mit [privatzone] sagt „Original“, dass es aus einer
 /// Privatzone ohne Ort hinausgeht (#542, siehe `Weitergabe`).
+///
+/// [entwicklungVoll]: ob der Server entwickelte Fotos für die volle Grösse
+/// aus dem Original rechnet (#793, [Sitzung.entwicklungVollMoeglich]).
+/// Sonst sagt die Zeile, dass sie höchstens 4096 px gross kommen – bis
+/// hierher stand dort „volle Grösse“ ohne Einschränkung.
 Future<Teilart?> frageTeilart(
   BuildContext context, {
   required bool mitFotos,
   required bool mitVideos,
   bool privatzone = false,
+  bool entwicklungVoll = false,
 }) {
   final t = AppTexte.of(context);
   String groesse(int kante) =>
@@ -61,6 +67,9 @@ Future<Teilart?> frageTeilart(
                     ? Text(
                         [
                           t.teilenJpegHinweis,
+                          entwicklungVoll
+                              ? t.teilenJpegAusOriginal
+                              : t.teilenJpegGespeichert,
                           if (mitVideos) t.teilenOhneVideos,
                         ].join(' '),
                       )
@@ -131,30 +140,154 @@ Future<int> raeumeTemporaereOrdnerAuf(String praefix, {Directory? in_}) async {
   return frei;
 }
 
+/// Wie viele der geholten Fotos nur in ihrer gespeicherten Entwicklung
+/// kamen (#793), und bei genau einem der Grund, den der Server nennt.
+typedef JpegBilanz = ({int gespeichert, String? grund});
+
 /// Holt die Fotos [aufnahmen] als JPEG vom Server – gewandelt wird dort,
 /// mit der Bearbeitung (`GET /api/v1/aufnahmen/<id>/jpeg`) – und teilt sie.
 /// Videos bleiben aussen vor, wie im Browser.
-Future<void> teileAlsJpeg(
+///
+/// **Volle Grösse (#793).** Kann der Server es
+/// ([Sitzung.entwicklungVollMoeglich]), rechnet er ein entwickeltes Foto
+/// aus dem Original – Sekunden, bei grossen Fotos Minuten. Die App fragt
+/// dann erst nach ([warteAufEntwicklung]) und meldet [fortschritt] mit
+/// der Nummer des Fotos, ihrer Anzahl und dem Anteil (0..1); geladen wird,
+/// wenn es fertig ist.
+Future<JpegBilanz> teileAlsJpeg(
   Sitzung sitzung,
   List<({String id, String name, bool video})> aufnahmen,
-  int kante,
-) async {
+  int kante, {
+  void Function(int nummer, int anzahl, double anteil)? fortschritt,
+}) async {
   final verbindung = sitzung.abgleich?.verbindung;
   if (verbindung == null) throw KeineVerbindung('ohne Server');
+  final voll = kante == 0 && sitzung.entwicklungVollMoeglich;
+  final fotos = [
+    for (final a in aufnahmen)
+      if (!a.video) a,
+  ];
   final ordner = await neuerTeilordner();
   final dateien = <XFile>[];
   final namen = <String>[];
-  for (final a in aufnahmen) {
-    if (a.video) continue;
+  var gespeichert = 0;
+  String? grund;
+  for (final (i, a) in fotos.indexed) {
     final ziel = File(p.join(ordner.path, '${a.id}.jpg'));
+    final pfad = 'api/v1/aufnahmen/${Uri.encodeComponent(a.id)}/jpeg';
+    if (voll) {
+      final stand = await warteAufEntwicklung(
+        verbindung,
+        a.id,
+        fortschritt: (anteil) => fortschritt?.call(i + 1, fotos.length, anteil),
+      );
+      if (stand['entwicklung'] == 'gespeichert') {
+        gespeichert++;
+        grund = stand['grund'] as String?;
+      }
+    }
     await verbindung.ladeHerunter(
-      'api/v1/aufnahmen/${Uri.encodeComponent(a.id)}/jpeg'
-      '${kante > 0 ? '?kante=$kante' : ''}',
+      voll
+          ? '$pfad?entwicklung=voll'
+          : '$pfad${kante > 0 ? '?kante=$kante' : ''}',
       ziel,
     );
     dateien.add(XFile(ziel.path, mimeType: 'image/jpeg'));
     namen.add('${p.basenameWithoutExtension(a.name)}.jpg');
   }
-  if (dateien.isEmpty) return;
-  await teileDateien(dateien, namen);
+  if (dateien.isNotEmpty) await teileDateien(dateien, namen);
+  return (gespeichert: gespeichert, grund: gespeichert == 1 ? grund : null);
+}
+
+/// Fragt den Server nach der Entwicklung von [id] aus dem Original, bis
+/// sie fertig ist (#793): `jpeg?entwicklung=voll&pruefen=1` antwortet mit
+/// `bereit: false` und dem Fortschritt, solange er rechnet. Gibt die
+/// letzte Antwort zurück – mit `entwicklung` `original`, `gespeichert`
+/// (samt `grund`) oder ohne, wenn es nichts zu rechnen gab. Nach
+/// [hoechstens] gibt die App auf; der Server bricht nach zehn Minuten
+/// selbst ab.
+Future<Map<String, Object?>> warteAufEntwicklung(
+  Serververbindung verbindung,
+  String id, {
+  void Function(double anteil)? fortschritt,
+  Duration abstand = const Duration(seconds: 1),
+  Duration hoechstens = const Duration(minutes: 30),
+}) async {
+  final uhr = Stopwatch()..start();
+  while (true) {
+    final d = await verbindung.hole(
+      'api/v1/aufnahmen/${Uri.encodeComponent(id)}/jpeg',
+      parameter: const {'entwicklung': 'voll', 'pruefen': '1'},
+    );
+    if (d['bereit'] != false || uhr.elapsed > hoechstens) return d;
+    final anteil = d['fortschritt'];
+    if (anteil is num) fortschritt?.call(anteil.toDouble().clamp(0, 1));
+    await Future<void>.delayed(abstand);
+  }
+}
+
+/// [teileAlsJpeg] mit Meldungen: erst „wird geholt“, bei der vollen
+/// Grösse der Fortschritt der Entwicklung, danach, ob Fotos nur in ihrer
+/// gespeicherten Entwicklung kamen – wie der Export am Rechner (#788).
+/// Wirft wie [teileAlsJpeg]; die Meldung des Fortschritts ist dann schon
+/// zu.
+Future<void> teileAlsJpegMitMeldung(
+  ScaffoldMessengerState bote,
+  AppTexte t,
+  Sitzung sitzung,
+  List<({String id, String name, bool video})> aufnahmen,
+  int kante,
+) async {
+  final text = ValueNotifier(t.teilenWandelt);
+  bote.showSnackBar(
+    SnackBar(
+      content: ValueListenableBuilder<String>(
+        valueListenable: text,
+        builder: (_, s, _) => Text(s),
+      ),
+      // Bis alles geholt ist; danach geht sie von selbst.
+      duration: const Duration(hours: 1),
+    ),
+  );
+  final JpegBilanz bilanz;
+  try {
+    bilanz = await teileAlsJpeg(
+      sitzung,
+      aufnahmen,
+      kante,
+      fortschritt: (nummer, anzahl, anteil) {
+        final prozent = (anteil * 100).round();
+        text.value = anzahl == 1
+            ? t.teilenEntwickelt(prozent)
+            : t.teilenEntwickeltVon(nummer, anzahl, prozent);
+      },
+    );
+  } finally {
+    bote.hideCurrentSnackBar();
+  }
+  if (bilanz.gespeichert == 0) return;
+  bote.showSnackBar(
+    SnackBar(
+      content: Text(nurGespeichertHinweis(t, bilanz)),
+      duration: const Duration(seconds: 8),
+    ),
+  );
+}
+
+/// Was die App sagt, wenn Fotos nur in ihrer gespeicherten Entwicklung
+/// kamen (#793): bei einem der Grund des Servers, sonst wie viele.
+String nurGespeichertHinweis(AppTexte t, JpegBilanz bilanz) {
+  final grund = switch (bilanz.grund) {
+    'maske_fehlt' => t.teilenGrundMaske,
+    'farbtabelle_fehlt' => t.teilenGrundFarbtabelle,
+    'original_fehlt' => t.teilenGrundOriginal,
+    'nicht_dekodierbar' => t.teilenGrundNichtLesbar,
+    'zu_gross' => t.teilenGrundZuGross,
+    'zeit' => t.teilenGrundZeit,
+    'fremd' => t.teilenGrundFremd,
+    _ => null,
+  };
+  return grund != null && bilanz.gespeichert == 1
+      ? t.teilenNurGespeichertWeil(grund)
+      : t.teilenNurGespeichert(bilanz.gespeichert);
 }

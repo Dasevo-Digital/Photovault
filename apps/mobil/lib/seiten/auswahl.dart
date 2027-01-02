@@ -244,16 +244,15 @@ class _AuswahlleisteState extends State<Auswahlleiste> {
       mitFotos: zeilen.any((z) => z.type != 'VIDEO'),
       mitVideos: zeilen.any((z) => z.type == 'VIDEO'),
       privatzone: privat > 0,
+      entwicklungVoll: sitzung.entwicklungVollMoeglich,
     );
     if (art == null) return;
     if (!art.original) {
-      bote.showSnackBar(SnackBar(content: Text(t.teilenWandelt)));
       try {
-        await teileAlsJpeg(sitzung, [
+        await teileAlsJpegMitMeldung(bote, t, sitzung, [
           for (final z in zeilen)
             (id: z.id, name: z.originalFileName, video: z.type == 'VIDEO'),
         ], art.kante);
-        bote.hideCurrentSnackBar();
         unawaited(sitzung.merkeGeteilt([for (final z in zeilen) z.id]));
         aufheben();
       } catch (_) {

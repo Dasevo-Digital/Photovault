@@ -1101,6 +1101,12 @@ class Sitzung extends ChangeNotifier {
   /// Vorlage nicht; dann bietet der Jahresrückblick sie nicht an.
   bool jahrescollageMoeglich = false;
 
+  /// Ob der Server „JPEG – volle Grösse“ eines entwickelten Fotos aus dem
+  /// Original rechnet (#793, `funktionen.entwicklungVoll`). Ein älterer
+  /// schickt die gespeicherte Entwicklung mit höchstens 4096 px; dann sagt
+  /// die Auswahl der Grösse das.
+  bool entwicklungVollMoeglich = false;
+
   http.Client? _kachelnetz;
 
   /// Über diesen Client holen Karte und Landschaft ihre Kacheln – **nur**
@@ -1149,6 +1155,7 @@ class Sitzung extends ChangeNotifier {
       beschreibungenUebersetzenMoeglich =
           funktionen?['beschreibungenUebersetzen'] != null;
       jahrescollageMoeglich = funktionen?['jahresrueckblick'] != null;
+      entwicklungVollMoeglich = funktionen?['entwicklungVoll'] != null;
       _fassungGeholt = true;
       unawaited(lerneHeimnetz());
       notifyListeners();
@@ -1335,6 +1342,7 @@ class Sitzung extends ChangeNotifier {
     kartenUeberServer = false;
     beschreibungenUebersetzenMoeglich = false;
     jahrescollageMoeglich = false;
+    entwicklungVollMoeglich = false;
     // Fassung und Fotokammer gehören zum Server dieser Sitzung (#454):
     // Nach dem Ummelden stand sonst die Fassung des alten auf der
     // Kontoseite, und die Kammer des neuen wurde nie gezählt.
