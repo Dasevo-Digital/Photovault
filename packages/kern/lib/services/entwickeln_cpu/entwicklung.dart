@@ -33,7 +33,8 @@ import 'rechenkreis.dart';
 import 'stufen.dart';
 
 export 'bildpuffer.dart';
-export 'rechenkreis.dart' show Rechenkreis, EntwicklungAbgebrochen;
+export 'rechenkreis.dart'
+    show Rechenkreis, EntwicklungAbgebrochen, HelferFehler;
 export 'stufen.dart' show Objektivabbildung;
 
 /// **Der Einstieg für den geometrischen Schritt aus #792** (Objektivprofil:
@@ -48,6 +49,12 @@ export 'stufen.dart' show Objektivabbildung;
 /// beziehen.
 typedef Objektivprofilschritt =
     Future<Objektivabbildung?> Function(int breite, int hoehe);
+
+/// Der Stand der Rechnung. Steigt, sobald dieselben Regler ein anderes
+/// Bild ergeben (eine neue Stufe, ein geänderter Schritt, ein Objektivprofil
+/// aus #792) – der Server nimmt ihn in den Schlüssel seiner
+/// zwischengespeicherten Entwicklungen, damit keine veraltete bleibt.
+const prozessorentwicklungStand = 1;
 
 /// Eine Maske für [Prozessorentwicklung.entwickleMitMasken]: die Datei
 /// der Maske (Graustufen-PNG, weiß = ausgewählt) und ihre Regler.
@@ -78,6 +85,17 @@ class BildNichtLesbar implements Exception {
   String toString() => 'pv_bild_nicht_lesbar $grund';
 }
 
+/// Das Ausgangsbild hat mehr Punkte, als die Rechnung annimmt
+/// ([Prozessorentwicklung.entwickleZuJpeg] mit `hoechstensPunkte`).
+class BildZuGross implements Exception {
+  const BildZuGross(this.breite, this.hoehe);
+
+  final int breite, hoehe;
+
+  @override
+  String toString() => 'pv_bild_zu_gross: $breite x $hoehe';
+}
+
 /// Die Kette über einem [Rechenkreis].
 ///
 /// **Wem die Puffer gehören.** Jeder Puffer, den die Kette anlegt oder
@@ -106,7 +124,9 @@ class Prozessorentwicklung {
   /// [quelle] ist die Bilddatei (JPEG, PNG, WebP, TIFF … – was
   /// `package:image` liest) oder, wenn gesetzt, [bytes] deren Inhalt (zum
   /// Beispiel das Zwischenbild eines RAW). Wirft [BildNichtLesbar],
-  /// [MaskeNichtLesbar] oder [EntwicklungAbgebrochen].
+  /// [MaskeNichtLesbar], [EntwicklungAbgebrochen] oder, mit
+  /// [hoechstensPunkte], [BildZuGross] – das schon nach dem Kopf der
+  /// Datei, bevor der Speicher für das ganze Bild belegt ist.
   Future<Uint8List> entwickleZuJpeg({
     String? quelle,
     Uint8List? bytes,
@@ -114,6 +134,7 @@ class Prozessorentwicklung {
     List<Prozessormaske> masken = const [],
     int qualitaet = 90,
     Objektivprofilschritt? objektivprofil,
+    int? hoechstensPunkte,
   }) async {
     // Dekodieren und Kodieren zählen je drei Durchgänge.
     _gesamt =
@@ -122,7 +143,11 @@ class Prozessorentwicklung {
         (regler.lensCorrectionEnabled && objektivprofil != null ? 1 : 0);
     _getan = 0;
     try {
-      var bild = await dekodiere(quelle: quelle, bytes: bytes);
+      var bild = await dekodiere(
+        quelle: quelle,
+        bytes: bytes,
+        hoechstensPunkte: hoechstensPunkte,
+      );
       _schritt(3);
       if (regler.lensCorrectionEnabled && objektivprofil != null) {
         final abbildung = await objektivprofil(bild.breite, bild.hoehe);
@@ -205,11 +230,16 @@ class Prozessorentwicklung {
   }
 
   /// Dekodiert [quelle] (Pfad) oder [bytes] in einem Helfer.
-  Future<Bildpuffer> dekodiere({String? quelle, Uint8List? bytes}) async {
+  Future<Bildpuffer> dekodiere({
+    String? quelle,
+    Uint8List? bytes,
+    int? hoechstensPunkte,
+  }) async {
     final (adresse, breite, hoehe) = await kreis.einzeln(
       _Dekodierung(
         pfad: quelle,
         bytes: bytes == null ? null : TransferableTypedData.fromList([bytes]),
+        hoechstensPunkte: hoechstensPunkte,
       ),
     );
     return uebernimm(Bildpuffer.vonAdresse(adresse, breite, hoehe));
@@ -513,22 +543,37 @@ class Prozessorentwicklung {
 /// Ausrichtung aus den EXIF-Daten angewandt wie beim Dekoder der
 /// Oberfläche.
 class _Dekodierung extends Einzelaufgabe<(int, int, int)> {
-  const _Dekodierung({this.pfad, this.bytes});
+  const _Dekodierung({this.pfad, this.bytes, this.hoechstensPunkte});
 
   final String? pfad;
   final TransferableTypedData? bytes;
+  final int? hoechstensPunkte;
 
   @override
   (int, int, int) rechne() {
     final daten =
         bytes?.materialize().asUint8List() ?? File(pfad!).readAsBytesSync();
+    final grenze = hoechstensPunkte;
     img.Image? bild;
     try {
+      // Erst der Kopf: Die Masse stehen darin, und ein zu grosses Bild
+      // soll gar nicht erst ganz im Speicher landen.
+      final kopf = grenze == null
+          ? null
+          : img.findDecoderForData(daten)?.startDecode(daten);
+      if (grenze != null && kopf != null && kopf.width * kopf.height > grenze) {
+        throw BildZuGross(kopf.width, kopf.height);
+      }
       bild = img.decodeImage(daten);
+    } on BildZuGross {
+      rethrow;
     } catch (e) {
       throw BildNichtLesbar('$e');
     }
     if (bild == null) throw const BildNichtLesbar();
+    if (grenze != null && bild.width * bild.height > grenze) {
+      throw BildZuGross(bild.width, bild.height);
+    }
     final ifd = bild.exif.imageIfd;
     if (ifd.hasOrientation && ifd.orientation != 1) {
       bild = img.bakeOrientation(bild);

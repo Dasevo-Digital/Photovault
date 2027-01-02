@@ -243,6 +243,29 @@ void main() {
       );
     });
 
+    test('ein zu grosses Bild scheitert schon am Kopf', () async {
+      final f = png('gross.png', 60, 40, (x, y, k) => 80);
+      await expectLater(
+        Prozessorentwicklung(kreis).entwickleZuJpeg(
+          quelle: f.path,
+          regler: DevelopAdjustments.neutral,
+          hoechstensPunkte: 60 * 40 - 1,
+        ),
+        throwsA(
+          isA<BildZuGross>()
+              .having((e) => e.breite, 'breite', 60)
+              .having((e) => e.hoehe, 'hoehe', 40),
+        ),
+      );
+      // Genau an der Grenze geht es.
+      final jpeg = await Prozessorentwicklung(kreis).entwickleZuJpeg(
+        quelle: f.path,
+        regler: DevelopAdjustments.neutral,
+        hoechstensPunkte: 60 * 40,
+      );
+      expect(img.decodeJpg(jpeg)!.width, 60);
+    });
+
     test('ein Abbruch beendet die Kette', () async {
       final f = png('q4.png', 60, 60, (x, y, k) => 80);
       var n = 0;
