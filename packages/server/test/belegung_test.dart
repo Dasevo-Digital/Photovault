@@ -53,6 +53,20 @@ void main() {
       expect(b.dateien, 9);
     });
 
+    test('die Kopien vor dem Umstufen zählen nicht zum Konto (#789)', () async {
+      await lege('library.sqlite', 5);
+      await lege('library.vor-109.sqlite', 400);
+      await lege('library.vor-108.sqlite', 300);
+      await lege('library.vor-wiederherstellung.sqlite', 200);
+      // Nur die Kopien neben der Datenbank; ähnliche Namen zählen weiter.
+      await lege('library.vor-109.sqlite.teil', 1);
+      await lege('fotokammer/library.vor-109.sqlite', 2);
+
+      final b = await Belegung.messe(ordner, jetzt: DateTime.utc(2027, 1, 2));
+      expect(b.sonstiges, 5 + 1 + 2);
+      expect(b.gesamt, 8);
+    });
+
     test('ein fehlender Ordner belegt nichts', () async {
       final b = await Belegung.messe(Directory('${ordner.path}/fehlt'));
       expect(b.gesamt, 0);

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:kern/db/umstufungskopie.dart';
 import 'package:kern/protokoll.dart';
 
 import 'bibliotheken.dart';
@@ -15,7 +16,9 @@ const kontingentVollCode = 'pv_kontingent_voll';
 
 /// Was die Bibliothek eines Kontos auf dem Server belegt (#698), getrennt
 /// nach Art. Die Summe ([gesamt]) ist die Grösse des Kontoordners
-/// `bibliotheken/<Konto>` zur Zeit der Messung.
+/// `bibliotheken/<Konto>` zur Zeit der Messung – ohne die Kopien der
+/// Bibliothek vor einem Umstufen des Schemas (#789): Die legt der Server
+/// selbst an, nicht das Konto, und sie verschwinden von allein.
 class Belegung {
   const Belegung({
     this.originale = 0,
@@ -62,6 +65,10 @@ class Belegung {
   };
 
   /// Neben `library/` – was nur der Server errechnet.
+  /// Die Datenbank im Kontoordner; neben ihr liegen die Kopien vor dem
+  /// Umstufen ([Umstufungskopie]).
+  static final _datenbank = File('library.sqlite');
+
   static const _fassungenDesServers = {
     'vollbild',
     'abspielbar',
@@ -83,6 +90,10 @@ class Belegung {
       ordner,
       jeDatei: (relativ, bytes) {
         final teile = relativ.split('/');
+        if (teile.length == 1 &&
+            Umstufungskopie.istKopie(_datenbank, relativ)) {
+          return;
+        }
         if (teile.length > 2 && teile.first == 'library') {
           final innen = relativ.substring('library/'.length);
           if (teile[1] == 'trash' || imPapierkorb.contains(innen)) {

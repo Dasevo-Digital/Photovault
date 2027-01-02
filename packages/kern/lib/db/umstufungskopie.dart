@@ -94,6 +94,15 @@ abstract final class Umstufungskopie {
 
   static String _stamm(File datei) => p.basenameWithoutExtension(datei.path);
 
+  /// Ob [name] – ein Dateiname im Ordner von [datei] – eine dieser Kopien
+  /// ist: eine vor dem Umstufen ([kopie]) oder der beiseitegelegte Stand
+  /// vor einem Wiederherstellen ([beiseite]). Der Server zählt sie nicht
+  /// zum Speicher eines Kontos (#789).
+  static bool istKopie(File datei, String name) => RegExp(
+    '^${RegExp.escape(_stamm(datei))}'
+    r'\.vor-(\d+|wiederherstellung)\.sqlite$',
+  ).hasMatch(name);
+
   /// Die Kopien neben [datei], die der höchsten Stufe zuerst.
   static List<({int stufe, File datei})> vorhandene(File datei) {
     final ordner = Directory(p.dirname(datei.path));
