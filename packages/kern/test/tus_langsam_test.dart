@@ -172,7 +172,12 @@ void main() {
     expect(server.stuecke.first, stueck);
     // 1 MB in gut 320 ms: In 100 ms geht etwa ein Drittel davon.
     expect(server.stuecke[1], lessThan(stueck ~/ 2));
-    expect(server.stuecke.every((s) => s >= 64 * 1024), isTrue);
+    // Das letzte Stück ist der Rest der Datei und darf kleiner sein. Bis
+    // hierher prüfte der Test alle: Unter Last wurden die Stücke kleiner,
+    // der Rest fiel unter 64 KB, und der Test schlug ab und zu fehl.
+    final vorDemRest = server.stuecke.take(server.stuecke.length - 1);
+    expect(vorDemRest.every((s) => s >= 64 * 1024), isTrue);
+    expect(server.stuecke.last, lessThanOrEqualTo(stueck));
   });
 
   test(
