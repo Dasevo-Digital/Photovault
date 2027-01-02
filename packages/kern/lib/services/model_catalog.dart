@@ -431,7 +431,9 @@ class ModelCatalog {
   /// sind die des Git-LFS-Objekts, auf GitHub und Hugging Face gleich.
   ///
   /// Eingabe laut Beispiel des Zoos ein Bild beliebiger Grösse als
-  /// [1,3,h,w] float32 RGB 0..1, Ausgabe gleich gross. Die Namen der Ein-
+  /// [1,3,h,w] float32 RGB 0..1, Ausgabe gleich gross – aber je Kante
+  /// mindestens 384 px (`Schaerfdienst.mindestkante`, beim ersten Lauf mit
+  /// dem echten Modell gefunden). Die Namen der Ein-
   /// und Ausgabe nennt der Zoo nicht; `Schaerfdienst` nimmt die, die die
   /// Sitzung meldet. Gerechnet wird wie beim Entrauschen kachelweise auf
   /// der CPU, die Kanten auf ein Vielfaches von 16 aufgefüllt.

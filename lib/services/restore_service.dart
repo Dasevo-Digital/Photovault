@@ -114,6 +114,7 @@ class RestoreService {
         massstab: scaleFactor,
         ziel: scaleFactor,
         vielfaches: 1,
+        mindestkante: 0,
         staerke: 1.0,
       ),
     );
@@ -145,6 +146,7 @@ class RestoreService {
         massstab: scaleFactor,
         ziel: faktor,
         vielfaches: 1,
+        mindestkante: 0,
         staerke: 1.0,
       ),
     );
@@ -158,14 +160,16 @@ class RestoreService {
 /// Was den einen Lauf vom anderen unterscheidet: Kachelgrösse und
 /// Überlappung, wie stark das Netz vergrössert ([massstab]) und wie gross
 /// das Ergebnis werden soll ([ziel], beim Hochskalieren auch kleiner als
-/// das Netz, #500), auf welches Vielfache eine Kachel aufzufüllen ist, und
-/// wie viel vom Ergebnis über das Original kommt (1 = alles).
+/// das Netz, #500), auf welches Vielfache und welche Mindestkante eine
+/// Kachel aufzufüllen ist, und wie viel vom Ergebnis über das Original
+/// kommt (1 = alles).
 typedef _Laufart = ({
   int kachel,
   int overlap,
   int massstab,
   int ziel,
   int vielfaches,
+  int mindestkante,
   double staerke,
 });
 
@@ -220,6 +224,7 @@ class Entrauschdienst {
       massstab: 1,
       ziel: 1,
       vielfaches: 16,
+      mindestkante: 0,
       staerke: staerke.clamp(0.0, 1.0),
     ),
   );
@@ -246,6 +251,16 @@ class Schaerfdienst {
   static const datei = 'deblur_nafnet_2025may.onnx';
   static const kachelGroesse = 512;
   static const overlap = 32;
+
+  /// So lang muss jede Kante einer Kachel mindestens sein. Der Export
+  /// mittelt in seiner Kanal-Aufmerksamkeit über ein festes Fenster von
+  /// 384 Pixeln (die „lokale“ Fassung von NAFNet für Bilder grösser als
+  /// das Training); eine schmalere Kachel bricht im Modell ab („Cannot use
+  /// 'edge' mode to pad dimension with a value of 0“). So geschehen beim
+  /// ersten Lauf mit dem echten Modell: Ein 1024 px breites Bild zerfiel
+  /// in Kacheln von 368 px. Kleinere Kacheln werden deshalb wie beim
+  /// Vielfachen von 16 mit den Randpixeln aufgefüllt.
+  static const mindestkante = 384;
 
   static bool isAvailable(String modelsDir) =>
       ModelCatalog.dateiVollstaendig(modelsDir, datei);
@@ -274,6 +289,7 @@ class Schaerfdienst {
       massstab: 1,
       ziel: 1,
       vielfaches: 16,
+      mindestkante: mindestkante,
       staerke: 1.0,
     ),
   );
@@ -355,8 +371,9 @@ Future<img.Image> _rechneKachel(
   img.Image kachel, {
   int massstab = RestoreService.scaleFactor,
   int vielfaches = 1,
+  int mindestkante = 0,
 }) async {
-  final tile = fuelleAuf(kachel, vielfaches);
+  final tile = fuelleAuf(kachel, vielfaches, mindestkante: mindestkante);
   final width = tile.width;
   final height = tile.height;
   final ebene = width * height;
@@ -528,6 +545,7 @@ Future<void> _restaurierungImIsolat(
           kachel,
           massstab: a.art.massstab,
           vielfaches: a.art.vielfaches,
+          mindestkante: a.art.mindestkante,
         );
       },
       onProgress: (fertig, gesamt) =>
@@ -619,12 +637,15 @@ void mische(img.Image original, img.Image ergebnis, double staerke) {
 }
 
 /// Füllt [kachel] rechts und unten auf ein Vielfaches von [vielfaches]
-/// auf – mit den Randpixeln, nicht mit Schwarz, sonst sähe das Netz eine
-/// Kante, die es nicht gibt. Passt sie schon, kommt sie selbst zurück.
+/// und mindestens auf [mindestkante] je Kante auf – mit den Randpixeln,
+/// nicht mit Schwarz, sonst sähe das Netz eine Kante, die es nicht gibt.
+/// Passt sie schon, kommt sie selbst zurück.
 @visibleForTesting
-img.Image fuelleAuf(img.Image kachel, int vielfaches) {
-  final breite = (kachel.width + vielfaches - 1) ~/ vielfaches * vielfaches;
-  final hoehe = (kachel.height + vielfaches - 1) ~/ vielfaches * vielfaches;
+img.Image fuelleAuf(img.Image kachel, int vielfaches, {int mindestkante = 0}) {
+  int auf(int n) =>
+      (math.max(n, mindestkante) + vielfaches - 1) ~/ vielfaches * vielfaches;
+  final breite = auf(kachel.width);
+  final hoehe = auf(kachel.height);
   if (breite == kachel.width && hoehe == kachel.height) return kachel;
   final aus = img.Image(width: breite, height: hoehe);
   for (var y = 0; y < hoehe; y++) {

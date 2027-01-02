@@ -42,6 +42,29 @@ void main() {
     expect(ausgabename(const ['a', 'b']), 'output');
   });
 
+  test('jede Kachel hat für das Modell mindestens 384 px je Kante', () {
+    // Sonst bricht der Export ab (siehe Schaerfdienst.mindestkante).
+    expect(Schaerfdienst.mindestkante, 384);
+    final schmal = img.Image(width: 368, height: 480)
+      ..clear(img.ColorRgb8(10, 20, 30));
+    final aufgefuellt = fuelleAuf(
+      schmal,
+      16,
+      mindestkante: Schaerfdienst.mindestkante,
+    );
+    expect((aufgefuellt.width, aufgefuellt.height), (384, 480));
+    final klein = fuelleAuf(
+      img.Image(width: 300, height: 200),
+      16,
+      mindestkante: 384,
+    );
+    expect((klein.width, klein.height), (384, 384));
+    // Aufgefüllt mit den Randpixeln, nicht mit Schwarz.
+    expect(aufgefuellt.getPixel(383, 479).b, 30);
+    final gross = img.Image(width: 512, height: 400);
+    expect(identical(fuelleAuf(gross, 16, mindestkante: 384), gross), isTrue);
+  });
+
   test('das Modell steht im Katalog, festgelegt auf einen Commit', () {
     final e = ModelCatalog.all.singleWhere(
       (m) => m.id == 'deblur_nafnet_opencv',
