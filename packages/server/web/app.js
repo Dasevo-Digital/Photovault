@@ -7140,7 +7140,7 @@ function ladeDateien(aufnahmen, url, name) {
 // die gespeicherte Entwicklung mit höchstens 4096 px. Der Browser fragt
 // erst nach (`pruefen=1`), zeigt, wie weit es ist, und lädt die Datei, wenn
 // sie fertig ist; nicht entwickelte Fotos sind sofort „bereit“.
-const vollUrl = (id, pruefen) => `${aufnahmeUrl(id, 'jpeg')}?entwicklung=voll${pruefen ? '&pruefen=1' : ''}`;
+const entwickeltUrl = (id, pruefen) => `${aufnahmeUrl(id, 'jpeg')}?entwicklung=voll${pruefen ? '&pruefen=1' : ''}`;
 const GESPEICHERT_WEIL = {
   maske_fehlt: 'Eine Maske fehlt.',
   farbtabelle_fehlt: 'Die Farbtabelle fehlt.',
@@ -7160,7 +7160,7 @@ function ladeEine(url, name) {
   l.remove();
 }
 
-async function ladeVoll(fotos) {
+async function ladeEntwickeltVoll(fotos) {
   const gespeichert = [];
   for (let i = 0; i < fotos.length; i++) {
     const a = fotos[i];
@@ -7169,7 +7169,7 @@ async function ladeVoll(fotos) {
     // Minuten selbst ab und liefert dann die gespeicherte Fassung.
     for (let n = 0; n < 1800; n++) {
       let r;
-      try { r = await holen(vollUrl(a.id, true), { credentials: 'same-origin', cache: 'no-store' }); } catch (_) { break; }
+      try { r = await holen(entwickeltUrl(a.id, true), { credentials: 'same-origin', cache: 'no-store' }); } catch (_) { break; }
       try { d = await r.json(); } catch (_) { d = null; }
       if (r.status !== 202) break;
       const p = Math.round(100 * ((d && d.fortschritt) || 0));
@@ -7181,7 +7181,7 @@ async function ladeVoll(fotos) {
     }
     if (d && d.entwicklung === 'gespeichert') gespeichert.push(d.grund);
     // Auch ohne Antwort: Der Server schickt dann, was er hat.
-    ladeEine(vollUrl(a.id, false), jpegName(a));
+    ladeEine(entwickeltUrl(a.id, false), jpegName(a));
     if (i + 1 < fotos.length) await new Promise((fertig) => setTimeout(fertig, 400));
   }
   if (!gespeichert.length) { meldung(''); return; }
@@ -7206,7 +7206,7 @@ function herunterladenWaehlen(aufnahmen) {
       text: t(g.text),
       hinweis: i === 0 ? `${t('Mit der Bearbeitung. Datum und Kamera kommen mit, der Ort nicht.')} ${t('Entwickelte Fotos rechnet der Server dafür aus dem Original – bei grossen Fotos kann das eine Weile dauern.')}${ohneVideos}` : null,
       an: fotos.length > 0,
-      aktion: () => (g.kante === 0 ? ladeVoll(fotos) : ladeDateien(fotos, (a) => jpegUrl(a.id, g.kante), jpegName)),
+      aktion: () => (g.kante === 0 ? ladeEntwickeltVoll(fotos) : ladeDateien(fotos, (a) => jpegUrl(a.id, g.kante), jpegName)),
     })),
   ]);
 }

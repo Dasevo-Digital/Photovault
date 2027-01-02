@@ -413,8 +413,19 @@ void main() {
     final texte = File('web/texte.js').readAsStringSync();
     expect(app, contains('?entwicklung=voll'));
     expect(app, contains("'&pruefen=1'"));
-    expect(app, contains('g.kante === 0 ? ladeVoll(fotos)'));
-    final beginn = app.indexOf('async function ladeVoll(fotos)');
+    expect(app, contains('g.kante === 0 ? ladeEntwickeltVoll(fotos)'));
+    // Ein eigener Name: `ladeVoll` lädt im Betrachter die volle Auflösung,
+    // und in einem Skript ohne Module überschriebe die zweite Funktion
+    // dieses Namens die erste.
+    for (final name in ['ladeEntwickeltVoll', 'entwickeltUrl', 'ladeEine']) {
+      expect(
+        RegExp('(function|const) $name\\b').allMatches(app),
+        hasLength(1),
+        reason: name,
+      );
+    }
+    expect(RegExp(r'function ladeVoll\(').allMatches(app), hasLength(1));
+    final beginn = app.indexOf('async function ladeEntwickeltVoll(fotos)');
     expect(beginn, isNot(-1));
     final rumpf = app.substring(beginn, app.indexOf('\n}\n', beginn));
     expect(rumpf, contains('d.fortschritt'));
