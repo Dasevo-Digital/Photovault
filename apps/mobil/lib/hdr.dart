@@ -5,8 +5,8 @@
 // (ios/Runner/HdrBild.swift) über das Foto, die das Original als
 // EDR-Inhalt zeigt – solange es nicht vergrössert ist und keine
 // Gesichtsrahmen darüber liegen. Der Schalter „HDR anzeigen“ gilt für
-// dieses Gerät (Sitzung.hdrAnzeigen); Vorgabe aus, bis die Ansicht auf
-// echten Geräten geprüft ist.
+// dieses Gerät (Sitzung.hdrAnzeigen); Vorgabe an. Die Ansicht greift ohnehin
+// nur auf einem HDR-Bildschirm und bei Fotos mit Gain Map.
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart' show PlatformViewHitTestBehavior;

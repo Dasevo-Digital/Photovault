@@ -63,7 +63,7 @@ class Verbindungsdatei {
     this.listenspalten,
     this.sprache,
     this.videosMobil,
-    this.hdrAnzeigen = false,
+    this.hdrAnzeigen = true,
     this.tokenkennung,
     this.heimadresse,
   });
@@ -122,7 +122,8 @@ class Verbindungsdatei {
   final String? videosMobil;
 
   /// Ob der Betrachter der Handy-App HDR-Fotos mit Gain Map hell zeigt
-  /// (#669), Schalter „HDR anzeigen“ – nur für dieses Gerät.
+  /// (#669), Schalter „HDR anzeigen“ – nur für dieses Gerät. Vorgabe an:
+  /// In der Datei steht es nur, wenn es ausgeschaltet ist.
   final bool hdrAnzeigen;
 
   Verbindungsdatei _mit({
@@ -233,7 +234,7 @@ class Verbindungsdatei {
       listenspalten: j['listenspalten'] as String?,
       sprache: j['sprache'] as String?,
       videosMobil: j['videosMobil'] as String?,
-      hdrAnzeigen: j['hdrAnzeigen'] == true,
+      hdrAnzeigen: j['hdrAnzeigen'] != false,
       tokenkennung: kennung,
       heimadresse: Heimadresse.ausJson(j['heimnetz']),
     );
@@ -302,7 +303,7 @@ class Verbindungsdatei {
         if (listenspalten != null) 'listenspalten': listenspalten,
         if (sprache != null) 'sprache': sprache,
         if (videosMobil != null) 'videosMobil': videosMobil,
-        if (hdrAnzeigen) 'hdrAnzeigen': true,
+        if (!hdrAnzeigen) 'hdrAnzeigen': false,
         if (heimadresse case final h?) 'heimnetz': h.alsJson(),
       }),
       flush: true,

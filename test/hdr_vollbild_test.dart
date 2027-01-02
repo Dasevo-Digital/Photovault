@@ -163,7 +163,14 @@ void main() {
     await schliesse(tester);
   });
 
+  testWidgets('ohne Eintrag gilt die Vorgabe an', (tester) async {
+    await oeffne(tester);
+    expect(erstellt, hasLength(1));
+    await schliesse(tester);
+  });
+
   testWidgets('ohne Schalter bleibt es beim Bild von Flutter', (tester) async {
+    await tester.runAsync(() => HdrAnzeige.setze(false));
     await oeffne(tester);
     expect(erstellt, isEmpty);
     await schliesse(tester);
@@ -197,7 +204,11 @@ void main() {
 
   test('der Schalter gilt für dieses Gerät und bleibt gemerkt', () async {
     await HdrAnzeige.lies();
-    expect(HdrAnzeige.an.value, isFalse, reason: 'Vorgabe aus');
+    expect(HdrAnzeige.an.value, isTrue, reason: 'Vorgabe an');
+    await HdrAnzeige.setze(false);
+    HdrAnzeige.zuruecksetzen();
+    await HdrAnzeige.lies();
+    expect(HdrAnzeige.an.value, isFalse);
     await HdrAnzeige.setze(true);
     HdrAnzeige.zuruecksetzen();
     await HdrAnzeige.lies();

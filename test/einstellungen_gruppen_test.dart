@@ -200,13 +200,13 @@ void main() {
         SwitchListTile,
         de.einstHdrAnzeigenTitel,
       );
-      expect(tester.widget<SwitchListTile>(schalter).value, isFalse);
+      expect(tester.widget<SwitchListTile>(schalter).value, isTrue);
       await tester.tap(schalter);
       await takte(tester);
-      expect(tester.widget<SwitchListTile>(schalter).value, isTrue);
+      expect(tester.widget<SwitchListTile>(schalter).value, isFalse);
       HdrAnzeige.zuruecksetzen();
       await HdrAnzeige.lies();
-      expect(HdrAnzeige.an.value, isTrue);
+      expect(HdrAnzeige.an.value, isFalse);
       await raeumeAb(tester);
     });
   });

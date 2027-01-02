@@ -583,8 +583,8 @@ class Sitzung extends ChangeNotifier {
   }
 
   /// Ob der Betrachter HDR-Fotos mit Gain Map hell zeigt (#669) – nur auf
-  /// diesem Gerät; Vorgabe aus.
-  bool get hdrAnzeigen => verbindung?.hdrAnzeigen ?? false;
+  /// diesem Gerät; Vorgabe an.
+  bool get hdrAnzeigen => verbindung?.hdrAnzeigen ?? true;
 
   Future<void> setzeHdrAnzeigen(bool an) async {
     final v = verbindung;

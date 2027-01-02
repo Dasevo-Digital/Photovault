@@ -197,7 +197,7 @@ void main() {
   ) async {
     await tester.binding.setSurfaceSize(const Size(500, 3000));
     addTearDown(() => tester.binding.setSurfaceSize(null));
-    sitzung.verbindung = verbindung(hdr: false);
+    sitzung.verbindung = verbindung(hdr: true);
     Future<void> zeige() async {
       await tester.pumpWidget(
         MaterialApp(
@@ -231,7 +231,7 @@ void main() {
       ),
       matching: find.byType(Switch),
     );
-    expect(tester.widget<Switch>(schalter).value, isFalse);
+    expect(tester.widget<Switch>(schalter).value, isTrue, reason: 'Vorgabe an');
     // Ausserhalb der Testuhr: Das Schreiben der Verbindungsdatei braucht
     // echte Zeit, gemeldet wird danach.
     final datei = File('${ordner.path}/verbindung.json');
@@ -247,20 +247,21 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 20));
     });
     await tester.pump();
-    expect(sitzung.hdrAnzeigen, isTrue);
-    expect(tester.widget<Switch>(schalter).value, isTrue);
+    expect(sitzung.hdrAnzeigen, isFalse);
+    expect(tester.widget<Switch>(schalter).value, isFalse);
     await tester.pumpWidget(const SizedBox());
     debugDefaultTargetPlatformOverride = null;
   });
 
-  test('der Schalter steht in der Verbindungsdatei, „aus“ als Lücke', () async {
-    sitzung.verbindung = verbindung(hdr: false);
-    expect(sitzung.hdrAnzeigen, isFalse);
-    await sitzung.setzeHdrAnzeigen(true);
-    expect((await Verbindungsdatei.lies(ordner))!.hdrAnzeigen, isTrue);
+  test('der Schalter steht in der Verbindungsdatei, „an“ als Lücke', () async {
+    // Vorgabe an: Eine Datei von vor #669 – ohne den Eintrag – zeigt HDR.
+    sitzung.verbindung = verbindung(hdr: true);
+    expect(sitzung.hdrAnzeigen, isTrue);
     await sitzung.setzeHdrAnzeigen(false);
+    expect((await Verbindungsdatei.lies(ordner))!.hdrAnzeigen, isFalse);
+    await sitzung.setzeHdrAnzeigen(true);
     final gelesen = await Verbindungsdatei.lies(ordner);
-    expect(gelesen!.hdrAnzeigen, isFalse);
+    expect(gelesen!.hdrAnzeigen, isTrue);
     expect(
       File('${ordner.path}/verbindung.json').readAsStringSync(),
       isNot(contains('hdrAnzeigen')),

@@ -16,7 +16,8 @@ import 'library_location.dart';
 /// Der Schalter „HDR anzeigen“ gilt für diesen Rechner und steht in einer
 /// eigenen Datei im Datenordner, wie die fixierte Seitenleiste: Ob ein
 /// Bildschirm HDR kann, ist eine Sache des Geräts, nicht der Bibliothek.
-/// **Vorgabe aus**, bis die Ansicht auf echten Geräten geprüft ist.
+/// **Vorgabe an**: Nur eine Datei mit `0` schaltet es aus. Die Ansicht
+/// greift ohnehin nur auf einem HDR-Bildschirm und bei Fotos mit Gain Map.
 abstract final class HdrAnzeige {
   static const _kanal = MethodChannel('photo_vault/hdr');
 
@@ -25,7 +26,7 @@ abstract final class HdrAnzeige {
   static const _datei = 'hdr_anzeigen';
 
   /// Der Schalter; gelesen mit [lies].
-  static final an = ValueNotifier<bool>(false);
+  static final an = ValueNotifier<bool>(true);
   static Future<void>? _gelesen;
 
   /// Nur macOS hat die native Ansicht.
@@ -41,9 +42,9 @@ abstract final class HdrAnzeige {
       final f = File(
         p.join((await LibraryLocation.datenordner()).path, _datei),
       );
-      an.value = await f.exists() && (await f.readAsString()).trim() == '1';
+      an.value = !await f.exists() || (await f.readAsString()).trim() != '0';
     } catch (_) {
-      // Unlesbar: bleibt aus.
+      // Unlesbar: bleibt bei der Vorgabe.
     }
   }();
 
@@ -74,6 +75,6 @@ abstract final class HdrAnzeige {
   @visibleForTesting
   static void zuruecksetzen() {
     _gelesen = null;
-    an.value = false;
+    an.value = true;
   }
 }
