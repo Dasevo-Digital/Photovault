@@ -8,6 +8,11 @@
 //
 // Dazu der Kanal "de.dasevo.photovault/hdr": ob der Bildschirm mehr als
 // SDR zeigen kann.
+//
+// Erst ab iOS 17: Die Gain Map auspacken (`.expandToHDR`) und eine Ebene
+// auf EDR schalten kann Core Image bzw. Core Animation erst dort. Die App
+// läuft ab iOS 15; darunter meldet `kannHdr` nein, und der Betrachter
+// bleibt bei SDR (#794).
 
 import CoreImage
 import Flutter
@@ -22,6 +27,10 @@ enum HdrBildKanal {
         kanal.setMethodCallHandler { aufruf, antwort in
             switch aufruf.method {
             case "kannHdr":
+                guard #available(iOS 17.0, *) else {
+                    antwort(false)
+                    return
+                }
                 // Der mögliche Spielraum, nicht der gerade freie: Der
                 // wächst erst, wenn etwas EDR zeigt.
                 let bildschirm = UIApplication.shared.connectedScenes
@@ -83,6 +92,7 @@ enum HdrBildLader {
     /// Weiss. Ab iOS 18 mit dem Spielraum markiert; ohne Spielraum über
     /// SDR `nil`.
     static func lade(pfad: String, hoechstens: CGFloat) -> CGImage? {
+        guard #available(iOS 17.0, *) else { return nil }
         let url = URL(fileURLWithPath: pfad)
         guard
             var bild = CIImage(
@@ -117,8 +127,11 @@ enum HdrBildLader {
     static func zeige(_ bild: CGImage, in ebene: CALayer) {
         if #available(iOS 26.0, *) {
             ebene.preferredDynamicRange = .high
-        } else {
+        } else if #available(iOS 17.0, *) {
             ebene.wantsExtendedDynamicRangeContent = true
+        } else {
+            // Kommt nicht vor: [lade] liefert darunter nichts.
+            return
         }
         ebene.contents = bild
     }
