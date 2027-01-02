@@ -3,7 +3,8 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:flutter/foundation.dart' show compute, debugPrint;
+import 'package:flutter/foundation.dart'
+    show compute, debugPrint, visibleForTesting;
 import 'package:image/image.dart' as img;
 import 'package:kern/services/develop_color.dart';
 import 'package:kern/services/entwicklungswerte.dart';
@@ -92,6 +93,44 @@ class Entwicklungsrechnung {
       basis?.dispose();
       for (final b in aufraeumen) {
         b.dispose();
+      }
+      shader.dispose();
+      nachbarn?.dispose();
+    }
+  }
+
+  /// Die Kette ohne Dekodieren und Kodieren: [basis] entwickelt, mit
+  /// Masken, Zuschnitt und Drehung, als Bild – genau das, was [rendere]
+  /// kodieren würde. Für den Abgleich mit der Entwicklung auf dem
+  /// Prozessor am Server (#793); das Ergebnis gibt der Aufrufer frei.
+  @visibleForTesting
+  static Future<ui.Image?> rechneBild(
+    ui.Image basis, {
+    required DevelopAdjustments adjustments,
+    List<MaskAdjustmentLayer> masks = const [],
+  }) async {
+    final shader = await ladeDevelopShader();
+    if (shader == null) return null;
+    final nachbarn = await ladeNachbarShader();
+    final aufraeumen = <ui.Image>[];
+    ui.Image? ergebnis;
+    try {
+      final ganz = await _zeichne(
+        shader: shader,
+        nachbarn: nachbarn,
+        basis: basis,
+        adjustments: adjustments,
+        masks: masks,
+        aufraeumen: aufraeumen,
+      );
+      ergebnis = await schneideAufDerGpu(ganz, adjustments.zuschnitt);
+      // Ein neues Bild, damit der Aufrufer es unabhängig von [basis] und
+      // den Zwischenbildern freigeben kann.
+      if (identical(ergebnis, basis)) ergebnis = ergebnis.clone();
+      return ergebnis;
+    } finally {
+      for (final b in aufraeumen) {
+        if (!identical(b, ergebnis)) b.dispose();
       }
       shader.dispose();
       nachbarn?.dispose();
