@@ -28,6 +28,7 @@ import '../develop_color.dart';
 import '../dunstkarte.dart';
 import '../entwicklungswerte.dart';
 import '../nachbarregler.dart';
+import '../objektivprofil.dart';
 import 'bildpuffer.dart';
 import 'rechenkreis.dart';
 import 'stufen.dart';
@@ -37,24 +38,52 @@ export 'rechenkreis.dart'
     show Rechenkreis, EntwicklungAbgebrochen, HelferFehler;
 export 'stufen.dart' show Objektivabbildung;
 
-/// **Der Einstieg für den geometrischen Schritt aus #792** (Objektivprofil:
-/// Verzeichnung, Farbquerfehler, Randabdunklung).
+/// Eine eigene Abbildung statt der aus den Reglern, für Tests.
 ///
 /// Bekommt die Masse des dekodierten Ausgangsbildes und gibt die
 /// Abbildung zurück, mit der [Prozessorentwicklung] es umrechnet – oder
-/// `null`, wenn es für dieses Foto kein Profil gibt. Gefragt wird nur,
-/// wenn die Objektivkorrektur des Fotos eingeschaltet ist
-/// ([DevelopAdjustments.lensCorrectionEnabled]); der Schritt läuft vor
-/// allen Reglern, damit Zuschnitt und Masken sich auf das entzerrte Bild
-/// beziehen.
+/// `null` für keine. Gefragt wird nur, wenn die Objektivkorrektur des
+/// Fotos eingeschaltet ist ([DevelopAdjustments.lensCorrectionEnabled]).
+///
+/// Ohne sie gilt [DevelopAdjustments.objektiv]: das Lensfun-Profil (#792),
+/// das der Aufrufer mit [DevelopAdjustments.mitObjektivprofil] angehängt
+/// hat, und die Handregler – diese auch bei ausgeschalteter Korrektur,
+/// wie im Shader.
 typedef Objektivprofilschritt =
     Future<Objektivabbildung?> Function(int breite, int hoehe);
+
+/// Die Abbildung eines [Objektivprofil]s für ein Bild von [breite] ×
+/// [hoehe] Punkten: genau [Objektivprofil.quelle] mit seinem
+/// [Objektivprofil.massstab], so wie der Shader rechnet.
+class Profilabbildung extends Objektivabbildung {
+  Profilabbildung(this.profil, this.breite, this.hoehe)
+    : _massstab = profil.massstab(breite, hoehe);
+
+  final Objektivprofil profil;
+  final int breite;
+  final int hoehe;
+  final double _massstab;
+
+  @override
+  void quelle(double x, double y, Float64List aus) {
+    final q = profil.quelle(x, y, breite, hoehe, _massstab);
+    aus[0] = q.rotX;
+    aus[1] = q.rotY;
+    aus[2] = q.gruenX;
+    aus[3] = q.gruenY;
+    aus[4] = q.blauX;
+    aus[5] = q.blauY;
+    aus[6] = q.aufhellung;
+  }
+}
 
 /// Der Stand der Rechnung. Steigt, sobald dieselben Regler ein anderes
 /// Bild ergeben (eine neue Stufe, ein geänderter Schritt, ein Objektivprofil
 /// aus #792) – der Server nimmt ihn in den Schlüssel seiner
 /// zwischengespeicherten Entwicklungen, damit keine veraltete bleibt.
-const prozessorentwicklungStand = 1;
+///
+/// 2: das Objektivprofil und die Handregler des Objektivs (#792).
+const prozessorentwicklungStand = 2;
 
 /// Eine Maske für [Prozessorentwicklung.entwickleMitMasken]: die Datei
 /// der Maske (Graustufen-PNG, weiß = ausgewählt) und ihre Regler.
@@ -136,11 +165,12 @@ class Prozessorentwicklung {
     Objektivprofilschritt? objektivprofil,
     int? hoechstensPunkte,
   }) async {
+    final objektiv = regler.objektiv;
+    final mitObjektiv = objektivprofil != null
+        ? regler.lensCorrectionEnabled
+        : !objektiv.istNeutral;
     // Dekodieren und Kodieren zählen je drei Durchgänge.
-    _gesamt =
-        planeArbeit(regler, masken) +
-        6 +
-        (regler.lensCorrectionEnabled && objektivprofil != null ? 1 : 0);
+    _gesamt = planeArbeit(regler, masken) + 6 + (mitObjektiv ? 1 : 0);
     _getan = 0;
     try {
       var bild = await dekodiere(
@@ -149,11 +179,20 @@ class Prozessorentwicklung {
         hoechstensPunkte: hoechstensPunkte,
       );
       _schritt(3);
-      if (regler.lensCorrectionEnabled && objektivprofil != null) {
-        final abbildung = await objektivprofil(bild.breite, bild.hoehe);
-        if (abbildung != null) bild = await verzerre(bild, abbildung);
-      }
-      bild = await entwickleMitMasken(bild, regler, masken);
+      // Vor allen Reglern wie im Shader: Zuschnitt und Masken beziehen
+      // sich auf das entzerrte Bild.
+      final abbildung = !mitObjektiv
+          ? null
+          : objektivprofil != null
+          ? await objektivprofil(bild.breite, bild.hoehe)
+          : Profilabbildung(objektiv, bild.breite, bild.hoehe);
+      if (mitObjektiv && abbildung == null) _schritt(1);
+      bild = await entwickleMitMasken(
+        bild,
+        regler,
+        masken,
+        objektiv: abbildung,
+      );
       bild = await schneide(bild, regler.zuschnitt);
       _schritt(1);
       final jpeg = await kodiere(bild, qualitaet);
@@ -254,13 +293,15 @@ class Prozessorentwicklung {
     return ziel;
   }
 
-  /// Entwickelt [bild] mit [a] und legt jede Maske darüber.
+  /// Entwickelt [bild] mit [a] und legt jede Maske darüber; mit
+  /// [objektiv] vorher entzerrt (#792), siehe [entwickle].
   Future<Bildpuffer> entwickleMitMasken(
     Bildpuffer bild,
     DevelopAdjustments a,
-    List<Prozessormaske> masken,
-  ) async {
-    var aktuell = await entwickle(bild, a);
+    List<Prozessormaske> masken, {
+    Objektivabbildung? objektiv,
+  }) async {
+    var aktuell = await entwickle(bild, a, objektiv: objektiv);
     for (final m in masken) {
       final maske = await _ladeMaske(m.datei);
       _schritt(1);
@@ -295,9 +336,28 @@ class Prozessorentwicklung {
 
   /// Ein Durchgang des Entwickeln-Shaders über [bild] (an Ort und
   /// Stelle), danach die Nachbarpixel-Stufen.
-  Future<Bildpuffer> entwickle(Bildpuffer bild, DevelopAdjustments a) async {
+  ///
+  /// Mit [objektiv] wird [bild] vorher entzerrt (#792) – im selben
+  /// Durchgang wie die Regler, wie im Shader, sonst für sich
+  /// ([verzerre]). [bild] ist danach freigegeben.
+  Future<Bildpuffer> entwickle(
+    Bildpuffer bild,
+    DevelopAdjustments a, {
+    Objektivabbildung? objektiv,
+  }) async {
     uebernimm(bild);
-    if (!istNeutralerDurchgang(a)) {
+    if (objektiv != null && istNeutralerDurchgang(a)) {
+      bild = await verzerre(bild, objektiv);
+    } else if (objektiv != null) {
+      final ziel = _neu(bild.breite, bild.hoehe);
+      await _verteile(
+        entwickelnstufe(ziel, a, quelle: bild, abbildung: objektiv),
+        bild.hoehe,
+      );
+      _frei(bild);
+      bild = ziel;
+      _schritt(2);
+    } else if (!istNeutralerDurchgang(a)) {
       await _verteile(entwickelnstufe(bild, a), bild.hoehe);
       _schritt(1);
     }
@@ -309,8 +369,10 @@ class Prozessorentwicklung {
   /// wie die Texturen (`farbwuerfelTextur` im Paket zierbild).
   static Entwickelnstufe entwickelnstufe(
     Bildpuffer bild,
-    DevelopAdjustments a,
-  ) {
+    DevelopAdjustments a, {
+    Bildpuffer? quelle,
+    Objektivabbildung? abbildung,
+  }) {
     Uint8List? wuerfel;
     if (a.brauchtFarbwuerfel) {
       final staerke = a.lutStrength.clamp(0.0, 1.0);
@@ -338,6 +400,8 @@ class Prozessorentwicklung {
           : packCurveLutForTexture(buildCurveLut(a.toneCurve)),
       wuerfel: wuerfel,
       wuerfelKante: colorCubeSize,
+      quelle: quelle,
+      abbildung: abbildung,
     );
   }
 

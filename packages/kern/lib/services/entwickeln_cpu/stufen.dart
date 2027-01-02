@@ -3,7 +3,8 @@
 ///
 /// | Stufe | Shader |
 /// |---|---|
-/// | [Entwickelnstufe] | develop_adjustments.frag |
+/// | [Entwickelnstufe] | develop_adjustments.frag (samt Objektiv) |
+/// | [Verzerrungsstufe] | develop_adjustments.frag, nur das Objektiv |
 /// | [WeichWaagerecht], [WeichSenkrecht] | develop_weich.frag |
 /// | [Nachbarstufe] | develop_nachbarn.frag |
 /// | [Dunststufe] | develop_dunst.frag |
@@ -48,9 +49,20 @@ class Entwickelnstufe extends Teilaufgabe {
     this.kurve,
     this.wuerfel,
     this.wuerfelKante = 0,
+    this.quelle,
+    this.abbildung,
   });
 
   final Bildpuffer bild;
+
+  /// Mit [abbildung] das Bild vor dem Objektiv (#792), gleich gross wie
+  /// [bild], das dann nur Ziel ist: Jeder Punkt holt seine Farbe über die
+  /// Abbildung aus [quelle] und rechnet ohne Runden weiter – wie der
+  /// Shader, der das Objektiv im selben Durchgang nimmt. Ein eigener
+  /// Schritt davor ([Verzerrungsstufe]) legte das entzerrte Bild in Bytes
+  /// ab, und Belichtung und Kontrast verstärkten dieses Runden.
+  final Bildpuffer? quelle;
+  final Objektivabbildung? abbildung;
 
   /// `pow(2, EV)`.
   final double belichtung;
@@ -78,11 +90,25 @@ class Entwickelnstufe extends Teilaufgabe {
     final mitSchatten = schatten.abs() > 0.001;
     final mitLichtern = lichter.abs() > 0.001;
     final kv = kurve, wv = wuerfel;
-    final ende = bis * bild.breite * 3;
-    for (var i = von * bild.breite * 3; i < ende; i += 3) {
-      var r = lin[d[i]] * belichtung;
-      var g = lin[d[i + 1]] * belichtung;
-      var b = lin[d[i + 2]] * belichtung;
+    final ab = abbildung, q = quelle;
+    final aus = Float64List(7);
+    final breite = bild.breite;
+    final ende = bis * breite * 3;
+    for (var i = von * breite * 3; i < ende; i += 3) {
+      double r, g, b;
+      if (ab != null && q != null) {
+        final punkt = i ~/ 3;
+        aus[6] = 1;
+        ab.quelle(punkt % breite + 0.5, punkt ~/ breite + 0.5, aus);
+        final f = aus[6] * belichtung;
+        r = linearAus(_abgetastet(q, aus[0], aus[1], 0) / 255) * f;
+        g = linearAus(_abgetastet(q, aus[2], aus[3], 1) / 255) * f;
+        b = linearAus(_abgetastet(q, aus[4], aus[5], 2) / 255) * f;
+      } else {
+        r = lin[d[i]] * belichtung;
+        g = lin[d[i + 1]] * belichtung;
+        b = lin[d[i + 2]] * belichtung;
+      }
       if (w != null) {
         r *= wr;
         g *= wg;
@@ -993,7 +1019,13 @@ abstract class Objektivabbildung {
 }
 
 /// Rechnet [quelle] mit [abbildung] nach [ziel] um (gleiche Grösse): je
-/// Kanal bilinear im linearen Licht abgetastet, am Rand fortgesetzt.
+/// Kanal bilinear zwischen den sRGB-Werten abgetastet, am Rand
+/// fortgesetzt, dann im linearen Licht aufgehellt.
+///
+/// Zwischen den sRGB-Werten wie im Shader, dessen Textur so mittelt, und
+/// wie `wendeObjektivprofilAn` – nicht im linearen Licht, auch wenn das
+/// physikalisch richtiger wäre: Der Server soll dasselbe Bild rechnen wie
+/// der Rechner.
 class Verzerrungsstufe extends Teilaufgabe {
   const Verzerrungsstufe(this.quelle, this.ziel, this.abbildung);
 
@@ -1003,9 +1035,8 @@ class Verzerrungsstufe extends Teilaufgabe {
 
   @override
   void rechne(int von, int bis) {
-    final q = quelle.bytes, z = ziel.bytes;
-    final w = quelle.breite, h = quelle.hoehe;
-    final lin = linearAusByte;
+    final z = ziel.bytes;
+    final w = quelle.breite;
     final aus = Float64List(7);
     for (var y = von; y < bis; y++) {
       for (var x = 0; x < w; x++) {
@@ -1013,18 +1044,30 @@ class Verzerrungsstufe extends Teilaufgabe {
         abbildung.quelle(x + 0.5, y + 0.5, aus);
         final i = (y * w + x) * 3;
         for (var k = 0; k < 3; k++) {
-          final u = aus[2 * k] - 0.5, v = aus[2 * k + 1] - 0.5;
-          final x0 = u.floor(), y0 = v.floor();
-          final fx = u - x0, fy = v - y0;
-          final xa = x0.clamp(0, w - 1), xb = (x0 + 1).clamp(0, w - 1);
-          final ya = y0.clamp(0, h - 1) * w, yb = (y0 + 1).clamp(0, h - 1) * w;
-          final a = lin[q[(ya + xa) * 3 + k]], b = lin[q[(ya + xb) * 3 + k]];
-          final c = lin[q[(yb + xa) * 3 + k]], d = lin[q[(yb + xb) * 3 + k]];
-          final o = a + (b - a) * fx;
-          final un = c + (d - c) * fx;
-          z[i + k] = byteAusLinear((o + (un - o) * fy) * aus[6]);
+          final wert = _abgetastet(quelle, aus[2 * k], aus[2 * k + 1], k);
+          z[i + k] = aus[6] == 1
+              ? wert.round().clamp(0, 255)
+              : byteAusLinear(linearAus(wert / 255) * aus[6]);
         }
       }
     }
   }
+}
+
+/// Kanal [k] von [bild] an der Stelle ([x], [y]) in Punkten (die Mitte des
+/// ersten liegt bei 0,5): bilinear zwischen den sRGB-Werten, am Rand
+/// fortgesetzt – wie die Textur im Shader.
+double _abgetastet(Bildpuffer bild, double x, double y, int k) {
+  final q = bild.bytes;
+  final w = bild.breite, h = bild.hoehe;
+  final u = x - 0.5, v = y - 0.5;
+  final x0 = u.floor(), y0 = v.floor();
+  final fx = u - x0, fy = v - y0;
+  final xa = x0.clamp(0, w - 1), xb = (x0 + 1).clamp(0, w - 1);
+  final ya = y0.clamp(0, h - 1) * w, yb = (y0 + 1).clamp(0, h - 1) * w;
+  final a = q[(ya + xa) * 3 + k], b = q[(ya + xb) * 3 + k];
+  final c = q[(yb + xa) * 3 + k], d = q[(yb + xb) * 3 + k];
+  final o = a + (b - a) * fx;
+  final un = c + (d - c) * fx;
+  return o + (un - o) * fy;
 }

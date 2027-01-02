@@ -54,8 +54,10 @@ export 'src/meldeziel.dart' show Meldeart, Meldeziel;
 export 'src/nachlass.dart'
     show Nachlassablauf, Nachlasskontakt, Nachlasskontakte;
 export 'src/neuigkeiten_api.dart' show Neuigkeitenapi;
+export 'src/objektivprofile.dart' show Serverobjektivprofile;
 export 'src/oidc.dart' show Oidc, OidcEinstellungen;
 export 'src/onnx_ffi.dart' show FfiOnnxPlattform, geprueftFassung;
 export 'src/papierkorb.dart' show Papierkorbablauf, leereImBereich;
 export 'src/verwaltung.dart' show hilfe, qrImTerminal, verwalte;
+export 'src/vollentwicklung.dart' show Vollentwicklungen;
 export 'src/zwischenordner.dart' show Zwischenordner;

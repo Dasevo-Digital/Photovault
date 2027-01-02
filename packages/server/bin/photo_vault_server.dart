@@ -219,6 +219,10 @@ Future<void> main(List<String> argumente) async {
       gastpruefung: gastpruefung,
       karte: karte,
       heimnetz: heimnetz,
+      // Die Objektivprofile aus Lensfun (#792) liegen bei den Modellen.
+      vollentwicklungen: Vollentwicklungen(
+        objektivprofil: Serverobjektivprofile(e.modelle).suche,
+      ),
     ),
   );
   final server = await shelf_io.serve(api, e.adresse, e.port);

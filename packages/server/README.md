@@ -117,6 +117,13 @@ des Modellordners der App (Einstellungen → KI-Modelle) nach `PV_MODELLE`
 kopieren. Fehlt ein Modell, überspringt der Server die Auswertung, die es
 braucht; ohne ONNX Runtime alle, die ein Modell brauchen.
 
+**Objektivprofile:** Die Dateien `lensfun_*.xml` (in der App unter
+Einstellungen → KI-Modelle → „Objektivprofile (Lensfun)“) gehören
+ebenfalls nach `PV_MODELLE`. Mit ihnen korrigiert „JPEG – volle Grösse“
+ein entwickeltes RAW aus dem Original wie die App; ohne sie gelten nur
+die Handregler des Objektivs. Gelesen werden sie beim ersten Gebrauch,
+nach dem Kopieren also den Server neu starten.
+
 **Ortsnamen:** `cities1000.txt`, `admin1CodesASCII.txt` und
 `countryInfo.txt` von GeoNames (dieselben Dateien wie in der App) nach
 `PV_GEODATEN`. Ohne sie bleiben die Ortsnamen leer, die Koordinaten nicht.

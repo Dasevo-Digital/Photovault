@@ -15,10 +15,12 @@ import 'package:kern/services/entwicklungsauftrag.dart';
 import 'package:kern/services/entwicklungswerte.dart';
 import 'package:kern/services/farbtabellen.dart';
 import 'package:kern/services/nachbarregler.dart' show brauchtNachbarn;
+import 'package:kern/services/objektivprofil.dart';
 import 'package:kern/services/platform/desktop_image_tools.dart';
 import 'package:path/path.dart' as p;
 
 import 'bibliothek.dart';
+import 'objektivprofile.dart' show Serverobjektivprofile;
 import 'fassungen_aufraeumen.dart';
 
 /// Wandelt ein RAW oder HEIC in ein verlustfreies Ausgangsbild (PNG) in
@@ -27,12 +29,14 @@ import 'fassungen_aufraeumen.dart';
 typedef Zwischenbildwandler =
     Future<Uint8List?> Function(File datei, {required bool objektivkorrektur});
 
-/// Das Objektivprofil für eine Aufnahme (#792): der Schritt, den
-/// [Prozessorentwicklung.entwickleZuJpeg] nach dem Dekodieren anwendet,
-/// oder `null`, wenn es für [aufnahme] keins gibt. [original] ist die
-/// Datei, aus der gerechnet wird (für EXIF und Objektivangaben).
+/// Das Lensfun-Profil für eine Aufnahme (#792), oder `null`, wenn es für
+/// [aufnahme] keins gibt. [original] ist die Datei, aus der gerechnet
+/// wird. Gefragt wird nur mit eingeschalteter Objektivkorrektur; das
+/// Profil hängt an den Reglern ([DevelopAdjustments.mitObjektivprofil]),
+/// und [Prozessorentwicklung.entwickleZuJpeg] entzerrt damit vor allen
+/// Reglern. Siehe [Serverobjektivprofile].
 typedef Objektivprofilsuche =
-    Future<Objektivprofilschritt?> Function(AssetData aufnahme, File original);
+    Future<Objektivprofil?> Function(AssetData aufnahme, File original);
 
 /// Was [Vollentwicklungen] zu einer Aufnahme sagt.
 sealed class Vollentwicklung {
@@ -143,9 +147,8 @@ class Vollentwicklungen {
 
   final Zwischenbildwandler zwischenbild;
 
-  /// Der Einstieg für die Objektivprofile aus #792. Ohne ihn rechnet die
-  /// Kette wie bisher ohne (eine Korrektur des Wandlers für RAW gilt
-  /// weiter).
+  /// Die Objektivprofile aus #792. Ohne sie gelten nur die Handregler des
+  /// Objektivs (und für RAW die Korrektur des Wandlers).
   final Objektivprofilsuche? objektivprofil;
 
   static Future<Uint8List?> _zwischenbildDerWerkzeuge(
@@ -239,6 +242,9 @@ class Vollentwicklungen {
     if (stand.type != FileSystemEntityType.file) {
       return const NurGespeichert(originalFehlt);
     }
+    final profil = regler.lensCorrectionEnabled
+        ? await objektivprofil?.call(a, original)
+        : null;
     Future<List<Object?>> dateistand(String? relativ) async {
       if (relativ == null) return const [];
       final s = await b.pfade.absolute(relativ).stat();
@@ -264,6 +270,9 @@ class Vollentwicklungen {
           ],
       ],
       'qualitaet': qualitaet,
+      // Das Profil selbst, nicht der Stand der Datenbank: Eine neuere
+      // Fassung, die für dieses Objektiv dasselbe sagt, rechnet nicht neu.
+      'objektiv': profil?.alsKanalwerte(),
     });
     final pruefteil = sha256
         .convert(utf8.encode(schluessel))
@@ -276,13 +285,17 @@ class Vollentwicklungen {
     if (_gescheitert[ziel.path] case final grund?) {
       return NurGespeichert(grund);
     }
-    return _Plan(ziel, original, qualitaet);
+    return _Plan(ziel, original, qualitaet, profil);
   }
 
+  /// Ob die Regler nichts ändern. Das Lensfun-Profil zählt dabei nicht:
+  /// Die Objektivkorrektur ist von sich aus an, auch für eine Entwicklung
+  /// aus darktable. Die Handregler des Objektivs zählen.
   static bool _nichtsZuTun(DevelopAdjustments r) =>
       Prozessorentwicklung.istNeutralerDurchgang(r) &&
       !brauchtNachbarn(r) &&
-      r.zuschnitt.istGanz;
+      r.zuschnitt.istGanz &&
+      r.mitObjektivprofil(null).objektiv.istNeutral;
 
   _Lauf _starte(Bibliothek b, AssetData a, _Plan plan) =>
       _laufend.putIfAbsent(plan.ziel.path, () {
@@ -371,7 +384,6 @@ class Vollentwicklungen {
         lauf.anteil = 0.2;
       }
       final anfang = lauf.anteil;
-      final schritt = await objektivprofil?.call(a, plan.original);
       kreis = await Rechenkreis.oeffne(helfer: helfer);
       final jpeg =
           await Prozessorentwicklung(
@@ -381,13 +393,12 @@ class Vollentwicklungen {
           ).entwickleZuJpeg(
             quelle: zwischen == null ? plan.original.path : null,
             bytes: zwischen,
-            regler: auftrag.regler,
+            regler: auftrag.regler.mitObjektivprofil(plan.profil),
             masken: [
               for (final m in auftrag.masken)
                 Prozessormaske(m.maskFilePath, m.adjustments),
             ],
             qualitaet: plan.qualitaet,
-            objektivprofil: schritt,
             hoechstensPunkte: hoechstensPunkte,
           );
       await _lege(plan.ziel, jpeg);
@@ -471,11 +482,12 @@ class Vollentwicklungen {
 
 /// Was zu rechnen ist: wohin, woraus, in welcher Qualität.
 class _Plan {
-  const _Plan(this.ziel, this.original, this.qualitaet);
+  const _Plan(this.ziel, this.original, this.qualitaet, this.profil);
 
   final File ziel;
   final File original;
   final int qualitaet;
+  final Objektivprofil? profil;
 }
 
 /// Eine laufende (oder wartende) Rechnung.

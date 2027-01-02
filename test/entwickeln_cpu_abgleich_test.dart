@@ -10,6 +10,7 @@ import 'package:kern/services/cube_lut.dart';
 import 'package:kern/services/develop_color.dart';
 import 'package:kern/services/entwickeln_cpu/entwicklung.dart';
 import 'package:kern/services/entwicklungswerte.dart';
+import 'package:kern/services/objektivprofil.dart';
 import 'package:path/path.dart' as p;
 import 'package:zierbild/entwickeln_rechnung.dart';
 import 'package:zierbild/entwickeln_shader.dart' show texturVonBytes;
@@ -162,9 +163,13 @@ void main() {
   ) async {
     final e = Prozessorentwicklung(kreis);
     try {
+      // Wie entwickleZuJpeg: das Objektiv vor allen Reglern (#792).
+      final objektiv = a.objektiv.istNeutral
+          ? null
+          : Profilabbildung(a.objektiv, b, h);
       var x = await e.entwickleMitMasken(Bildpuffer.aus(rgb, b, h), a, [
         for (final m in masken) Prozessormaske(m.maskFilePath, m.adjustments),
-      ]);
+      ], objektiv: objektiv);
       x = await e.schneide(x, a.zuschnitt);
       return Uint8List.fromList(x.bytes);
     } finally {
@@ -364,6 +369,44 @@ void main() {
           lutStrength: 0.8,
         ),
         max: 1,
+      );
+    });
+  });
+
+  group('Objektiv (#792)', () {
+    const profil = Objektivprofil(
+      verzeichnung: [1.02, 0, -0.03, 0, 0.01],
+      rot: [1.001, 0.0005, 0],
+      blau: [0.999, -0.0004, 0],
+      randabdunklung: [-0.35, 0.05, 0],
+    );
+    test('Profil und Handregler', () async {
+      await vergleiche(
+        'Objektiv',
+        const DevelopAdjustments(
+          lensDistortion: 0.4,
+          lensVignetting: -0.3,
+          lensTcaRed: 0.2,
+          lensTcaBlue: -0.1,
+        ).mitObjektivprofil(profil),
+        max: 1,
+        fotoartig: true,
+      );
+    });
+    // Im selben Durchgang wie die Regler, wie im Shader: Legte der
+    // Prozessor das entzerrte Bild erst in Bytes ab, verstärkten
+    // Belichtung und Kontrast dieses Runden (bis zu 5 Stufen, im Mittel
+    // 0,31).
+    test('mit den Grundreglern im selben Durchgang', () async {
+      await vergleiche(
+        'Objektiv und Grundregler',
+        const DevelopAdjustments(
+          exposure: 0.5,
+          contrast: 0.2,
+          lensVignetting: 0.5,
+        ).mitObjektivprofil(profil),
+        max: 1,
+        fotoartig: true,
       );
     });
   });

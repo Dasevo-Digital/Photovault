@@ -9,6 +9,7 @@ import 'package:kern/services/entwickeln_cpu/farbwerte.dart';
 import 'package:kern/services/entwickeln_cpu/rechenkreis.dart';
 import 'package:kern/services/entwickeln_cpu/stufen.dart';
 import 'package:kern/services/entwicklungswerte.dart';
+import 'package:kern/services/objektivprofil.dart';
 import 'package:test/test.dart';
 
 /// Die Bausteine der Entwicklung auf dem Prozessor (#793). Der Abgleich
@@ -302,6 +303,95 @@ void main() {
         expect(aus.getPixel(15, 5).r, an ? greaterThan(240) : lessThan(15));
       }
       expect(gefragt, [(40, 10)]);
+    });
+
+    // Ein Profil mit allen drei Teilen, dazu die Handregler.
+    const profil = Objektivprofil(
+      verzeichnung: [1.02, 0, -0.03, 0, 0.01],
+      rot: [1.001, 0.0005, 0],
+      blau: [0.999, -0.0004, 0],
+      randabdunklung: [-0.35, 0.05, 0],
+    );
+
+    test(
+      'das Objektivprofil rechnet wie wendeObjektivprofilAn (#792)',
+      () async {
+        const b = 90, h = 60;
+        final z = math.Random(4);
+        final rgb = Uint8List.fromList([
+          for (var i = 0; i < b * h * 3; i++) z.nextInt(256),
+        ]);
+        final p = profil.mitHandreglern(
+          verzeichnung: 0.4,
+          randabdunklung: -0.3,
+          rot: 0.2,
+          blau: -0.1,
+        );
+        final e = Prozessorentwicklung(kreis);
+        try {
+          final aus = await e.verzerre(
+            e.uebernimm(Bildpuffer.aus(rgb, b, h)),
+            Profilabbildung(p, b, h),
+          );
+          final soll = wendeObjektivprofilAn(
+            img.Image.fromBytes(
+              width: b,
+              height: h,
+              bytes: rgb.buffer,
+              numChannels: 3,
+              order: img.ChannelOrder.rgb,
+            ),
+            p,
+          ).getBytes(order: img.ChannelOrder.rgb);
+          var groesster = 0;
+          for (var i = 0; i < soll.length; i++) {
+            groesster = math.max(groesster, (soll[i] - aus.bytes[i]).abs());
+          }
+          // wendeObjektivprofilAn rechnet mit pow, der Prozessor mit
+          // Tabellen: höchstens eine Stufe.
+          expect(groesster, lessThanOrEqualTo(1));
+        } finally {
+          e.raeumeAuf();
+        }
+      },
+    );
+
+    test('ohne eigene Abbildung gelten Profil und Handregler der Regler; '
+        'die Handregler auch bei ausgeschalteter Korrektur', () async {
+      // Ein weisses Bild: Die Randabdunklung hellt nicht weiter auf, eine
+      // negative Randabdunklung von Hand dunkelt die Ecken ab.
+      final f = png('q6.png', 60, 40, (x, y, k) => 128);
+      Future<img.Image> rechne(DevelopAdjustments a) async => jpeg(
+        await Prozessorentwicklung(
+          kreis,
+        ).entwickleZuJpeg(quelle: f.path, regler: a, qualitaet: 100),
+      );
+      int ecke(img.Image i) => i.getPixel(1, 1).r.toInt();
+      int mitte(img.Image i) => i.getPixel(30, 20).r.toInt();
+
+      final neutral = await rechne(const DevelopAdjustments());
+      expect(ecke(neutral), inInclusiveRange(126, 130));
+      // Das Profil hellt die Ecken auf (es gleicht die Randabdunklung
+      // des Objektivs aus) – nur mit eingeschalteter Korrektur.
+      final mitProfil = await rechne(
+        const DevelopAdjustments().mitObjektivprofil(profil),
+      );
+      expect(ecke(mitProfil), greaterThan(ecke(neutral) + 10));
+      expect(mitte(mitProfil), inInclusiveRange(126, 130));
+      final aus = await rechne(
+        const DevelopAdjustments(
+          lensCorrectionEnabled: false,
+        ).mitObjektivprofil(profil),
+      );
+      expect(ecke(aus), inInclusiveRange(126, 130));
+      // Die Handregler wirken auch ohne Korrektur.
+      final vonHand = await rechne(
+        const DevelopAdjustments(
+          lensCorrectionEnabled: false,
+          lensVignetting: -1,
+        ),
+      );
+      expect(ecke(vonHand), lessThan(ecke(neutral) - 10));
     });
   });
 }

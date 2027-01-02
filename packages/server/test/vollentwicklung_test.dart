@@ -7,10 +7,10 @@ import 'package:drift/drift.dart' show Value;
 import 'package:image/image.dart' as img;
 import 'package:kern/db/database.dart';
 import 'package:kern/services/bildwerkzeuge.dart';
+import 'package:kern/services/objektivprofil.dart';
 import 'package:path/path.dart' as p;
 import 'package:photo_vault_server/photo_vault_server.dart';
 import 'package:photo_vault_server/src/fassungen_aufraeumen.dart';
-import 'package:photo_vault_server/src/vollentwicklung.dart';
 import 'package:shelf/shelf.dart';
 import 'package:test/test.dart';
 
@@ -38,6 +38,7 @@ void main() {
   Handler baue({
     Duration frist = const Duration(minutes: 1),
     int hoechstensPunkte = 120 * 1000 * 1000,
+    Future<Objektivprofil?> Function(AssetData, File)? objektivprofil,
   }) => baueApi(
     konten: konten,
     bibliotheken: bibliotheken,
@@ -46,6 +47,7 @@ void main() {
       frist: frist,
       hoechstensPunkte: hoechstensPunkte,
       zwischenbild: zwischen.wandle,
+      objektivprofil: objektivprofil,
     ),
   );
 
@@ -396,6 +398,99 @@ void main() {
       expect(bild.width, breite);
     },
   );
+
+  group('Objektivprofil (#792)', () {
+    // Das Objektiv verlor am Rand 40 % des Lichts; die Korrektur hellt
+    // dort auf.
+    const profil = Objektivprofil(randabdunklung: [-0.4, 0, 0]);
+    late List<String> gefragt;
+    Objektivprofil? liefert;
+
+    setUp(() {
+      gefragt = [];
+      liefert = profil;
+      api = baue(
+        objektivprofil: (a, original) async {
+          gefragt.add(a.id);
+          return liefert;
+        },
+      );
+    });
+
+    Future<void> regler(String id, DevelopSettingsCompanion werte) =>
+        (b.db.update(
+          b.db.developSettings,
+        )..where((t) => t.assetId.equals(id))).write(werte);
+
+    Future<(int, int)> randUndMitte(String id) async {
+      expect((await warte(id))['entwicklung'], 'original');
+      final bild = img.decodeJpg(
+        await inhalt(await jpeg(id, '?entwicklung=voll')),
+      )!;
+      return (
+        bild.getPixel(0, 3).r.toInt(),
+        bild.getPixel(breite ~/ 2, 3).r.toInt(),
+      );
+    }
+
+    test(
+      'ein RAW wird am Rand aufgehellt; ohne Profil neu gerechnet',
+      () async {
+        await entwickelt('r', endung: 'dng', bytes: List.filled(500, 7));
+        final (rand, mitte) = await randUndMitte('r');
+        expect(rand, greaterThan(mitte + 10));
+        expect(gefragt, contains('r'));
+        final erste = abgelegt().single.path;
+
+        // Ein anderes Profil (hier: keins) steht im Schlüssel.
+        liefert = null;
+        final (rand2, mitte2) = await randUndMitte('r');
+        expect(abgelegt().single.path, isNot(erste));
+        expect((rand2 - mitte2).abs(), lessThanOrEqualTo(2));
+      },
+    );
+
+    test('ausgeschaltete Korrektur fragt nicht nach dem Profil; die '
+        'Handregler wirken trotzdem', () async {
+      await entwickelt('h', endung: 'dng', bytes: List.filled(500, 7));
+      await regler(
+        'h',
+        const DevelopSettingsCompanion(
+          lensCorrectionEnabled: Value(false),
+          lensVignetting: Value(-1),
+        ),
+      );
+      final (rand, mitte) = await randUndMitte('h');
+      expect(gefragt, isEmpty);
+      expect(rand, lessThan(mitte - 10));
+    });
+
+    test('neutrale Regler bleiben „fremd“, auch wenn ein Profil passt – '
+        'nicht aber mit einem Handregler des Objektivs', () async {
+      await entwickelt(
+        't',
+        endung: 'dng',
+        bytes: List.filled(500, 7),
+        belichtung: 0,
+      );
+      expect(await warte('t'), {
+        'bereit': true,
+        'entwicklung': 'gespeichert',
+        'grund': Vollentwicklungen.fremd,
+      });
+      await entwickelt(
+        'v',
+        endung: 'dng',
+        bytes: List.filled(500, 7),
+        belichtung: 0,
+      );
+      await regler(
+        'v',
+        const DevelopSettingsCompanion(lensDistortion: Value(0.3)),
+      );
+      expect((await warte('v'))['entwicklung'], 'original');
+    });
+  });
 
   test('ein HEIC unter einem Videonamen geht mit der richtigen Endung an den '
       'Wandler', () async {
