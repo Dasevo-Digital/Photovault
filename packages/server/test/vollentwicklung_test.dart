@@ -407,6 +407,51 @@ void main() {
     expect(zwischen.auftraege.single.name, 'quelle.heic');
   });
 
+  test('der Browser fragt nach, zeigt den Fortschritt und sagt, warum es '
+      'die gespeicherte Fassung wurde – in beiden Sprachen', () {
+    final app = File('web/app.js').readAsStringSync();
+    final texte = File('web/texte.js').readAsStringSync();
+    expect(app, contains('?entwicklung=voll'));
+    expect(app, contains("'&pruefen=1'"));
+    expect(app, contains('g.kante === 0 ? ladeVoll(fotos)'));
+    final beginn = app.indexOf('async function ladeVoll(fotos)');
+    expect(beginn, isNot(-1));
+    final rumpf = app.substring(beginn, app.indexOf('\n}\n', beginn));
+    expect(rumpf, contains('d.fortschritt'));
+    final gruende = RegExp(
+      r'const GESPEICHERT_WEIL = \{([^}]*)\}',
+    ).firstMatch(app)?[1];
+    expect(gruende, isNotNull);
+    final eintraege = {
+      for (final m in RegExp(r"(\w+): '([^']+)'").allMatches(gruende!))
+        m[1]!: m[2]!,
+    };
+    // Jeder Grund des Servers ausser dem allgemeinen Fehler.
+    expect(
+      eintraege.keys,
+      unorderedEquals([
+        Vollentwicklungen.maskeFehlt,
+        Vollentwicklungen.farbtabelleFehlt,
+        Vollentwicklungen.originalFehlt,
+        Vollentwicklungen.nichtLesbar,
+        Vollentwicklungen.zuGross,
+        Vollentwicklungen.zeit,
+        Vollentwicklungen.fremd,
+      ]),
+    );
+    final woerter = [
+      for (final m in RegExp(r"t\('([^']+)'").allMatches(rumpf)) m[1]!,
+      ...eintraege.values,
+      'Entwickelte Fotos rechnet der Server dafür aus dem Original – bei '
+          'grossen Fotos kann das eine Weile dauern.',
+    ];
+    expect(woerter, hasLength(greaterThan(10)));
+    for (final text in woerter) {
+      expect(app, contains(text));
+      expect(texte, contains("'$text':"), reason: 'Englisch für „$text“');
+    }
+  });
+
   test('das Aufräumen nimmt die Entwicklungen gelöschter und nicht mehr '
       'entwickelter Aufnahmen mit', () async {
     await entwickelt('a');

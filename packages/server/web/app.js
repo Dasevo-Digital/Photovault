@@ -7135,6 +7135,63 @@ function ladeDateien(aufnahmen, url, name) {
   naechste();
 }
 
+// „JPEG – volle Grösse“ eines entwickelten Fotos rechnet der Server aus dem
+// Original (#793) – Sekunden, bei sehr grossen Fotos Minuten. Bis dahin kam
+// die gespeicherte Entwicklung mit höchstens 4096 px. Der Browser fragt
+// erst nach (`pruefen=1`), zeigt, wie weit es ist, und lädt die Datei, wenn
+// sie fertig ist; nicht entwickelte Fotos sind sofort „bereit“.
+const vollUrl = (id, pruefen) => `${aufnahmeUrl(id, 'jpeg')}?entwicklung=voll${pruefen ? '&pruefen=1' : ''}`;
+const GESPEICHERT_WEIL = {
+  maske_fehlt: 'Eine Maske fehlt.',
+  farbtabelle_fehlt: 'Die Farbtabelle fehlt.',
+  original_fehlt: 'Das Original fehlt.',
+  nicht_dekodierbar: 'Der Server kann das Original nicht lesen.',
+  zu_gross: 'Das Original ist zu gross.',
+  zeit: 'Die Rechnung dauerte zu lange.',
+  fremd: 'Die Entwicklung stammt nicht aus den Reglern, etwa aus darktable.',
+};
+
+function ladeEine(url, name) {
+  const l = el('a');
+  l.href = url;
+  l.download = name;
+  document.body.append(l);
+  l.click();
+  l.remove();
+}
+
+async function ladeVoll(fotos) {
+  const gespeichert = [];
+  for (let i = 0; i < fotos.length; i++) {
+    const a = fotos[i];
+    let d = null;
+    // Höchstens eine halbe Stunde je Foto; der Server bricht nach zehn
+    // Minuten selbst ab und liefert dann die gespeicherte Fassung.
+    for (let n = 0; n < 1800; n++) {
+      let r;
+      try { r = await holen(vollUrl(a.id, true), { credentials: 'same-origin', cache: 'no-store' }); } catch (_) { break; }
+      try { d = await r.json(); } catch (_) { d = null; }
+      if (r.status !== 202) break;
+      const p = Math.round(100 * ((d && d.fortschritt) || 0));
+      meldung(fotos.length === 1
+        ? t('Das Foto wird aus dem Original entwickelt … {p} %', { p })
+        : t('Foto {i} von {n} wird aus dem Original entwickelt … {p} %', { i: i + 1, n: fotos.length, p }), true);
+      d = null;
+      await new Promise((fertig) => setTimeout(fertig, 1000));
+    }
+    if (d && d.entwicklung === 'gespeichert') gespeichert.push(d.grund);
+    // Auch ohne Antwort: Der Server schickt dann, was er hat.
+    ladeEine(vollUrl(a.id, false), jpegName(a));
+    if (i + 1 < fotos.length) await new Promise((fertig) => setTimeout(fertig, 400));
+  }
+  if (!gespeichert.length) { meldung(''); return; }
+  // Wie am Rechner seit #788: sagen, dass es nicht die volle Grösse ist.
+  const grund = gespeichert.length === 1 && GESPEICHERT_WEIL[gespeichert[0]];
+  meldung(gespeichert.length === 1
+    ? `${t('Das Foto kam in seiner gespeicherten Entwicklung (höchstens 4096 px).')} ${grund ? t(grund) : t('Die Entwicklung liess sich nicht aus dem Original rechnen.')}`
+    : t('{n} Fotos kamen in ihrer gespeicherten Entwicklung (höchstens 4096 px): Die Entwicklung liess sich nicht aus dem Original rechnen, etwa weil das Original, eine Maske oder die Farbtabelle fehlt.', { n: gespeichert.length }), true);
+}
+
 function herunterladenWaehlen(aufnahmen) {
   if (!aufnahmen.length) return;
   const fotos = aufnahmen.filter((a) => a.art !== 'video');
@@ -7147,9 +7204,9 @@ function herunterladenWaehlen(aufnahmen) {
     },
     ...JPEG_GROESSEN.map((g, i) => ({
       text: t(g.text),
-      hinweis: i === 0 ? t('Mit der Bearbeitung. Datum und Kamera kommen mit, der Ort nicht.') + ohneVideos : null,
+      hinweis: i === 0 ? `${t('Mit der Bearbeitung. Datum und Kamera kommen mit, der Ort nicht.')} ${t('Entwickelte Fotos rechnet der Server dafür aus dem Original – bei grossen Fotos kann das eine Weile dauern.')}${ohneVideos}` : null,
       an: fotos.length > 0,
-      aktion: () => ladeDateien(fotos, (a) => jpegUrl(a.id, g.kante), jpegName),
+      aktion: () => (g.kante === 0 ? ladeVoll(fotos) : ladeDateien(fotos, (a) => jpegUrl(a.id, g.kante), jpegName)),
     })),
   ]);
 }
