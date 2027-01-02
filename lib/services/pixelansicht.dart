@@ -2,10 +2,12 @@ import 'dart:math' as math;
 import 'dart:ui' show Offset, Size;
 
 import 'package:kern/services/bildzuschnitt.dart';
+import 'package:kern/services/entwicklungsauftrag.dart'
+    show entwicklungSpeicherkante;
 
-/// Die lange Kante, mit der der Entwickeln-Bildschirm speichert – und auf
-/// die sich die Ansicht in echter Pixelgrösse bezieht (#662).
-const entwicklungSpeicherkante = 4096;
+// Die Speicherkante steht seit #793 im Kern (der Server braucht sie auch).
+export 'package:kern/services/entwicklungsauftrag.dart'
+    show entwicklungSpeicherkante;
 
 /// Wie gross der Entwickeln-Bildschirm das Bild zeigt (#662).
 ///
