@@ -139,7 +139,14 @@ class NativeImageConverter {
   /// Regel. Stünde hier eine Aufzählung, hätte jede weitere Plattform
   /// stillschweigend gar keine Bildumwandlung – so wie Windows es bis
   /// hierher hatte.
-  static bool get _ueberWerkzeuge => !Platform.isMacOS;
+  ///
+  /// Mit [kanalFuerTests] gilt auf jedem System der Kanal, wie am Mac. Bis
+  /// #795 galt der Haken nur in [isSupported]: Unter Linux gingen
+  /// [convertToJpegBytes] und die Entwicklung trotzdem über die Werkzeuge,
+  /// und sechs Export-Tests, die den Kanal nachbilden, sahen dort keinen
+  /// Aufruf.
+  static bool get _ueberWerkzeuge =>
+      kanalFuerTests == null && !Platform.isMacOS;
 
   /// Welche Fähigkeiten hier verfügbar sind – für Diagnose und um in der
   /// UI ehrlich anzuzeigen, was fehlt. Leere Map = alles über den nativen
@@ -449,7 +456,7 @@ class NativeImageConverter {
   /// Nur der native Kanal schreibt eine Gain Map; [kanalFuerTests] nimmt
   /// ihn auch hier auf jedem System als vorhanden.
   static Future<bool> _gainMapKanal() async =>
-      (kanalFuerTests != null || !_ueberWerkzeuge) && await isSupported();
+      !_ueberWerkzeuge && await isSupported();
 
   /// Wie [convertToJpegBytes], aber die HDR-Fassung geht als Gain Map mit
   /// (#669). Das JPEG trägt keine Angaben aus der Quelle, auch keine
